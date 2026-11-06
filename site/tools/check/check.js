@@ -33,8 +33,10 @@ for (const s of ["fail", "warn", "pass"]) {
   }
 }
 const dir = path.join(root, "משרד", "ביקורת");
-fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(dir, "דוח-בודק.md"), md.join("\n"));
-console_.push("הדוח המלא: משרד\\ביקורת\\דוח-בודק.md");
+if (!process.argv.includes("--no-report")) {   // the deploy gate reads only the summary, and must not replace the full report with a shorter one
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "דוח-בודק.md"), md.join("\n"));
+  console_.push("הדוח המלא: משרד\\ביקורת\\דוח-בודק.md");
+}
 console.log(console_.join("\n"));
 process.exit(count("fail") ? 1 : 0);

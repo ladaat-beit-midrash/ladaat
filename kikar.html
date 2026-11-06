@@ -2795,6 +2795,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // and the update emails list them since the last email
   function notify(st, to, kind, text, target, ts) {
     if (!to || to === AI || !st.users.some(function (u) { return u.id === to; })) return;
+    // on the real site the database writes what reaches another member (update-54.sql); the management's own notices and a member's note to himself stay here
+    if (LIVE && kind !== "admin" && to !== st.me) return;
     (st.notes = st.notes || []).push({ id: uid("n"), to: to, kind: kind, text: text, target: target, ts: ts || Date.now() });
   }
   function replyNote(st, p, list, s, t) {
@@ -7779,7 +7781,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function countView(t) {
     t.viewedBy = t.viewedBy || [];
-    if (t.viewedBy.indexOf(state.me) === -1) { t.viewedBy.push(state.me); t.views = (t.views || 0) + 1; save(); }
+    if (t.viewedBy.indexOf(state.me) !== -1) return;
+    t.viewedBy.push(state.me); t.views = (t.views || 0) + 1;
+    if (LIVE) window.LADAAT_DB.threadViewed(t.id); else save();
   }
 
   function renderTopic() {

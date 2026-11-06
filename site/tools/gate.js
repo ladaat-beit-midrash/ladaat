@@ -1,0 +1,33 @@
+// What must pass before anything goes up. site\deploy.ps1 runs it and stops on exit code 1.
+//   - the behaviour tests of saving
+//   - the code checker, without the live database. It may report only failures already known and listed in gate-known.txt: a new one stops the deploy
+//   - no key in what is about to be committed, and a word if the code is not committed, because then this version could not be returned to
+// After a failure listed here is fixed, delete its line from gate-known.txt.
+const { spawnSync } = require("child_process"), fs = require("fs"), path = require("path");
+const here = __dirname, root = path.resolve(here, "..", "..");
+const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
+const problems = [];
+
+const tests = run(process.execPath, [path.join(here, "tests", "save-queue.js")]);
+if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
+
+const check = run(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"]);
+const failed = (check.stdout || "").split("\n").filter((l) => l.startsWith("נכשל: ")).map((l) => l.slice(6).trim());
+const knownFile = path.join(here, "gate-known.txt");
+const known = fs.existsSync(knownFile) ? fs.readFileSync(knownFile, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
+const fresh = failed.filter((f) => !known.includes(f));
+if (!failed.length && check.status) problems.push("הבודק לא רץ: " + (check.stderr || "").slice(0, 300));
+if (fresh.length) problems.push("הבודק מצא כשל חדש:\n  " + fresh.join("\n  "));
+if (process.argv.includes("--list")) { console.log(failed.join("\n")); process.exit(0); }
+
+const git = "C:\\Program Files\\Git\\cmd\\git.exe";
+if (fs.existsSync(git)) {
+  const keys = run(git, ["grep", "--cached", "-I", "-l", "-E", "sbp_[a-z0-9]{20,}|eyJ[A-Za-z0-9_-]{20,}\\.eyJ|sk-ant-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}"]);
+  const hit = (keys.stdout || "").split("\n").filter(Boolean);
+  if (hit.length) problems.push("נראה שיש מפתח בקבצים שב-git:\n  " + hit.join("\n  "));
+  const dirty = (run(git, ["status", "--porcelain"]).stdout || "").split("\n").filter(Boolean).length;
+  if (dirty) console.log("שימו לב: " + dirty + " קבצים עוד לא נשמרו ב-git, ואי אפשר יהיה לחזור בדיוק לגרסה הזו.");
+}
+
+if (problems.length) { console.error("ההעלאה נעצרה.\n\n" + problems.join("\n\n")); process.exit(1); }
+console.log("השער עבר" + (known.length ? " (" + known.length + " כשלים ידועים)" : "") + ".");

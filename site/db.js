@@ -340,7 +340,7 @@
     }
     st.threads.forEach(function (t) {
       var row = { id: t.id, space_id: spaceDbId(t.spaceId), kind: t.kind === "article" ? "article" : "thread", title: t.title, abstract: t.abstract || null,
-        author: t.author, pinned: !!t.pinned, tags: t.tags || [], views: t.views || 0, created_at: ISO(t.ts) };
+        author: t.author, pinned: !!t.pinned, tags: t.tags || [], created_at: ISO(t.ts) };   // the view count is the server's (threadViewed)
       if (st.v43) row.flavor = t.flavor || null;
       if (st.v47) row.flavors = t.flavors && t.flavors.length ? t.flavors : (t.flavor ? [t.flavor] : []);
       add("threads", t.id, row, t.author === me ? "upsert" : "update");
@@ -795,6 +795,12 @@
   // ---------------------------------------------------------------------------
   // the AI assistant: the server function (site/functions/ai) holds the keys, picks the provider and charges the credits
   // ---------------------------------------------------------------------------
+  // one more view of a thread, counted by the server; a lost one is not worth a retry or a word to the member. Before update-54 it just answers with an error.
+  function threadViewed(id) {
+    var row = raw && raw.threads.get(String(id));
+    if (row) row.views = (row.views || 0) + 1;   // the next rebuild keeps showing it until the database's own row arrives
+    sb.rpc("thread_viewed", { t: id }).then(function () {}, function () {});
+  }
   // a vote (opt = 0, 1, ... or null to take it back), counted by the database; returns { voters, counts } (counts only while the member has a vote)
   async function pollVote(postId, opt) {
     var r = await sb.rpc("poll_vote", { p: postId, opt: opt });
@@ -893,7 +899,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     sendTyping: function (spaceKey) { if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
