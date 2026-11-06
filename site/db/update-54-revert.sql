@@ -4,6 +4,7 @@ drop trigger if exists notes_on_reaction on public.reactions;
 drop trigger if exists notes_on_event on public.events;
 drop trigger if exists notes_on_space_member on public.space_members;
 drop trigger if exists post_in_its_space on public.posts;
+drop function if exists public.chat_opened(uuid);
 drop function if exists public.notes_on_post();
 drop function if exists public.notes_on_reaction();
 drop function if exists public.notes_on_event();

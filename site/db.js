@@ -321,6 +321,8 @@
       var dbId = spaceDbId(s.id);
       if (!s.fixed) add("spaces", dbId, { id: dbId, kind: s.kind, is_public: false, name: s.name || "", owner: s.owner || me, created_at: ISO(s.created) }, s.owner === me ? "upsert" : "skip");
       if (!s.fixed && s.owner === me) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
+      // after the rows it needs, in the same queue; the count makes inviting someone more a new request
+      if (s.announce && s.owner === me) add("chat_opened", dbId, { s: dbId, n: s.members.length }, "rpc");
     });
 
     function postRow(p, s, t) {
@@ -497,6 +499,7 @@
   function announce() { try { if (window.LADAAT_DB.onSaveState) window.LADAAT_DB.onSaveState(saveState()); } catch (e) {} }
 
   async function sendRow(e) {
+    if (e.how === "rpc") return sb.rpc(e.table, { s: e.row.s });
     if (e.how === "delete") return keyFilter(sb.from(e.table).delete(), e.table, e.row, e.id);
     if (e.how === "insertOnly") return sb.from(e.table).insert(e.row);
     if (e.how !== "update") return sb.from(e.table).upsert(e.row);

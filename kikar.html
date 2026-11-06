@@ -10863,6 +10863,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function sendInvites(s, ids) {
     ids.forEach(function (id) { notify(state, id, "invite", inviteText(s), { s: s.id }); });
+    if (LIVE && s.kind === "chat" && !s.name) s.announce = true;   // the server announces it (chat_opened, update-54.sql); a chat opened by clicking a name stays silent
   }
   // the management: a member who was invited finished registering (the server writes this note, update-30.sql); one popup per event,
   // on the next visit, or at once when the manager is online (the note arrives live)

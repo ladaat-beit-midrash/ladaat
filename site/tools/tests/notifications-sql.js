@@ -121,6 +121,24 @@ const newId = () => id(++n);
       assert.deepStrictEqual(f.map((x) => [x.to_member, x.text]), [[BE, "אב הזמין אותך לפורום ״סודי״"]]);
       const c = await notes(() => pg.query("insert into space_members values ($1,$2)", [CHAT, BE]));
       assert.strictEqual(c.length, 0);
+      const n = await notes(() => pg.query("select chat_opened($1)", [CHAT]));
+      assert.deepStrictEqual(n.map((x) => [x.to_member, x.text]), [[BE, "אב פתח איתך צ'אט פרטי"]]);
+      const again = (await pg.query("select chat_opened($1)", [CHAT]), (await pg.query("select count(*)::int c from notifications")).rows[0].c);
+      assert.strictEqual(again, 1, "פעם אחת לכל משתתף");
+      await as(BE);
+      assert.strictEqual((await notes(() => pg.query("select chat_opened($1)", [CHAT]))).length, 0, "רק בעל השיחה");
+    },
+    "פורום בלי שם לא נדחה, וסימון ״וואו״ בצ'אט": async () => {
+      const F = newId(); await as(AV);
+      await pg.query("insert into spaces (id, kind, is_public, owner) values ($1,'forum',false,$2)", [F, AV]);
+      const f = await notes(() => pg.query("insert into space_members values ($1,$2)", [F, BE]));
+      assert.strictEqual(f[0].text, "אב הזמין אותך לפורום ״״");
+      const C = newId(), M = newId();
+      await pg.query("insert into spaces (id, kind, is_public, owner) values ($1,'chat',false,$2)", [C, AV]);
+      await pg.query("insert into space_members values ($1,$2)", [C, BE]);
+      await post(AV, { id: M, space: C, thread: null }); await as(BE);
+      const w = await notes(() => pg.query("insert into reactions values ($1,$2,'😮')", [M, BE]));
+      assert.strictEqual(w[0].text, "בת סימן ״וואו״ על ההודעה שלך");
     },
     "שרת בלי חבר מחובר (גשר המייל): הטריגרים שותקים": async () => {
       await as(null);

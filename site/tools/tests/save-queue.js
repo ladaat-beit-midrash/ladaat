@@ -44,7 +44,11 @@ function tab(sv, storage) {
   const box = { console, Date, Promise, JSON, Math, Map, Object, Array, String, Number, setTimeout: shortTimer, clearTimeout, crypto: { randomUUID: crypto.randomUUID },
     location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false }, localStorage: storage };
   const on = {};
-  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc: () => Promise.resolve({ data: null, error: null }), auth: {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
+  const rpc = (name, args) => {
+    if (name !== "poll_tally") sv.calls.push({ table: "rpc:" + name, how: "rpc", row: args });
+    return Promise.resolve(sv.mode === "offline" && name !== "poll_tally" ? { data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 } : { data: null, error: null, status: 200 });
+  };
+  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc, auth: {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(DB_FILE, "utf8"), box);
   return { DB: box.window.LADAAT_DB, on };
@@ -184,6 +188,27 @@ const CASES = {
     assert.strictEqual(DB.saveState().waiting, 1);
     sv.mode = "ok"; await pause(60);
     assert.strictEqual(postsOf(sv).length, 1);
+  },
+  "הודעה על צ'אט חדש: אחרי השורות שלו, גם אחרי ניתוק, ורק פעם אחת": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    const CHAT = "00000000-0000-4000-8000-0000000000fa";
+    sv.mode = "offline";
+    st.spaces.push({ id: CHAT, kind: "chat", public: false, name: "", owner: ME, members: [ME, OTHER], created: Date.now(), messages: [], announce: true });
+    await DB.sync(st); sv.calls.length = 0;
+    sv.mode = "ok"; await pause(60);
+    const order = sv.calls.map((c) => c.table);
+    assert.strictEqual(order.filter((t) => t === "rpc:chat_opened").length, 1, order.join());
+    assert(order.lastIndexOf("space_members") < order.indexOf("rpc:chat_opened"), order.join());
+    assert.strictEqual(sv.calls.find((c) => c.table === "rpc:chat_opened").row.s, CHAT);
+    sv.calls.length = 0; await DB.sync(st);
+    assert(!sv.calls.some((c) => c.table === "rpc:chat_opened"));
+    assert.strictEqual(DB.saveState().waiting, 0);
+  },
+  "צ'אט שנפתח בלחיצה על שם: בלי הודעה": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    st.spaces.push({ id: "00000000-0000-4000-8000-0000000000fb", kind: "chat", public: false, name: "", owner: ME, members: [ME, OTHER], created: Date.now(), messages: [] });
+    await DB.sync(st);
+    assert(!sv.calls.some((c) => c.table === "rpc:chat_opened"));
   },
   "לפני שהדף קיבל נתונים לא נשלח כלום": async () => {
     const sv = server(seed()), t = tab(sv, browserStorage()), st = await t.DB.load(ME);

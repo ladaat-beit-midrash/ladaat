@@ -100,12 +100,12 @@ language plpgsql security definer set search_path = public as $$
 declare who text; po record; th_title text; label text;
 begin
   if auth.uid() is null then return new; end if;
-  select id, author, space_id, thread_id into po from posts where id = new.post_id;
+  select p.id, p.author, p.space_id, p.thread_id, sp.kind as space_kind into po from posts p join spaces sp on sp.id = p.space_id where p.id = new.post_id;
   if po.author is null or po.author = new.member_id then return new; end if;
   select name into who from profiles where id = new.member_id;
   if po.thread_id is not null then select title into th_title from threads where id = po.thread_id; end if;
   label := case new.emoji when '👍' then 'לייק' when '💪' then 'בריונות' when '🙏' then 'יישר כח' when '💡' then 'חידוש' when '❤️' then 'מסכים'
-    when '😮' then 'צריך עיון' when '😊' then 'חיוך' when '😢' then 'עצוב' when '🤝' then 'ישר-כוח' else 'לייק' end;
+    when '😮' then case when po.space_kind = 'chat' then 'וואו' else 'צריך עיון' end when '😊' then 'חיוך' when '😢' then 'עצוב' when '🤝' then 'ישר-כוח' else 'לייק' end;
   perform public.note_send(po.author, 'like',
     coalesce(who, 'מישהו') || ' סימן ״' || label || '״ על ההודעה שלך' || case when th_title is not null then ' בדיון "' || th_title || '"' else '' end,
     jsonb_build_object('s', po.space_id, 't', po.thread_id, 'p', po.id));
@@ -139,13 +139,29 @@ begin
   if sp.kind <> 'forum' and coalesce(sp.name, '') = '' then return new; end if;
   who := coalesce(who, 'מישהו');
   perform public.note_send(new.member_id, 'invite',
-    case when sp.kind = 'forum' then who || ' הזמין אותך לפורום ״' || sp.name || '״'
+    case when sp.kind = 'forum' then who || ' הזמין אותך לפורום ״' || coalesce(sp.name, '') || '״'
          else who || ' הזמין אותך לקבוצה ״' || sp.name || '״' end,
     jsonb_build_object('s', sp.id));
   return new;
 end $$;
 drop trigger if exists notes_on_space_member on public.space_members;
 create trigger notes_on_space_member after insert on public.space_members for each row execute function public.notes_on_space_member();
+
+-- a private chat opened from the "שיחה חדשה" window announces itself; one opened by clicking a member's name does not, so the page asks for it.
+-- The wording is fixed here, only the chat's owner may ask, and each participant hears it once however often it is asked
+create or replace function public.chat_opened(s uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare who text;
+begin
+  if not exists (select 1 from spaces sp where sp.id = s and sp.owner = auth.uid() and sp.kind = 'chat' and coalesce(sp.name, '') = '') then return; end if;
+  select name into who from profiles where id = auth.uid();
+  perform public.note_send(m.member_id, 'invite', coalesce(who, 'מישהו') || ' פתח איתך צ''אט פרטי', jsonb_build_object('s', s))
+  from space_members m
+  where m.space_id = s and m.member_id <> auth.uid()
+    and not exists (select 1 from notifications n where n.to_member = m.member_id and n.kind = 'invite' and n.target->>'s' = s::text);
+end $$;
+revoke execute on function public.chat_opened(uuid) from public, anon;
+grant execute on function public.chat_opened(uuid) to authenticated;
 
 -- the view count goes up only through this function, one at a time, so a page's old copy of the number can no longer overwrite it
 create or replace function public.thread_viewed(t uuid) returns void
