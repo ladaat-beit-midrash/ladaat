@@ -1,0 +1,7 @@
+// how the site goes up to Cloudflare: the folder "public", as the Worker "divine-sunset-7d29"
+{
+  "name": "divine-sunset-7d29",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public" },
+  "preview_urls": false
+}

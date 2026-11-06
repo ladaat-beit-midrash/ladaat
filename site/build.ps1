@@ -1,0 +1,36 @@
+# builds the real site (site\public) from the prototype file kikar.html:
+# the same page, with the database connection added. Run it again after every change to kikar.html.
+$root = Split-Path -Parent $PSScriptRoot
+$src = [IO.File]::ReadAllText((Join-Path $root "kikar.html"))
+$out = Join-Path $PSScriptRoot "public"
+New-Item -ItemType Directory -Force $out | Out-Null
+
+$head = @'
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+'@
+$scripts = @'
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="db.js"></script>
+'@
+# the database scripts go just before the site's own script, so it finds them when it starts
+$marker = "<script>`n(function () {"
+$at = $src.IndexOf($marker)
+if ($at -lt 0) { $marker = "<script>`r`n(function () {"; $at = $src.IndexOf($marker) }
+if ($at -lt 0) { throw "the main script was not found in kikar.html" }
+$page = $head + $src.Substring(0, $at) + $scripts + $src.Substring($at)
+[IO.File]::WriteAllText((Join-Path $out "index.html"), $page, (New-Object Text.UTF8Encoding $false))
+# the demonstration site: the same page with no database scripts at all, only the sample content (kikar.html: DEMO_SITE)
+$demo = $head + '<meta name="robots" content="noindex">' + "`n" + $src.Substring(0, $at) + "<script>window.LADAAT_DEMO = true;</script>`n" + $src.Substring($at)
+[IO.File]::WriteAllText((Join-Path $out "demo.html"), $demo, (New-Object Text.UTF8Encoding $false))
+Copy-Item (Join-Path $PSScriptRoot "config.js"), (Join-Path $PSScriptRoot "db.js") $out -Force
+Copy-Item (Join-Path $root "media") $out -Recurse -Force
+# the app files: the icon, the manifest that lets the browser install the site as an app, and its minimal service worker (it stores nothing)
+if (Test-Path (Join-Path $PSScriptRoot "pwa")) { Copy-Item (Join-Path $PSScriptRoot "pwa\*") $out -Force }
+# how long browsers keep the photos (Cloudflare reads this file from the assets folder)
+if (Test-Path (Join-Path $PSScriptRoot "_headers")) { Copy-Item (Join-Path $PSScriptRoot "_headers") $out -Force }
+"built: " + (Join-Path $out "index.html")

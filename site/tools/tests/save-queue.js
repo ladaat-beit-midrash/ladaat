@@ -1,0 +1,203 @@
+// What must never happen to a member's writing, tested on the real site\db.js against an in-memory database, with no network.
+// Run: node site\tools\tests\save-queue.js [path to a db.js, for testing a copy]     Exit code 1 if a case fails.
+const fs = require("fs"), path = require("path"), vm = require("vm"), crypto = require("crypto"), assert = require("assert");
+const DB_FILE = process.argv[2] || path.join(__dirname, "..", "..", "db.js");
+
+const PK = { posts: ["id"], reactions: ["post_id", "member_id", "emoji"], notifications: ["id"], threads: ["id"], profiles: ["id"], spaces: ["id"], reads: ["member_id", "key"] };
+const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+
+// the server, shared by every tab: `mode` says how it behaves now
+function server(tables) {
+  return { db: JSON.parse(JSON.stringify(tables)), calls: [], mode: "ok", refuse: {} };
+}
+const same = (t, a, b) => (PK[t] || ["id"]).every((k) => a[k] === b[k]);
+
+function tab(sv, storage) {
+  const query = (table) => {
+    let how = "select", payload = null, filters = [], range = null;
+    const q = {
+      select: () => q, order: () => q, limit: () => q,
+      eq: (k, v) => { filters.push([k, v]); return q; },
+      range: (a, b) => { range = [a, b]; return q; },
+      insert: (p) => { how = "insert"; payload = p; return q; }, upsert: (p) => { how = "upsert"; payload = p; return q; },
+      update: (p) => { how = "update"; payload = p; return q; }, delete: () => { how = "delete"; return q; },
+      then: (ok, no) => {
+        const rows = sv.db[table] = sv.db[table] || [];
+        if (how === "select") { let out = rows.filter((x) => filters.every(([k, v]) => x[k] === v)); if (range) out = out.slice(range[0], range[1] + 1); return Promise.resolve({ data: out, error: null, status: 200 }).then(ok, no); }
+        sv.calls.push({ table, how, row: payload });
+        if (sv.mode === "offline") return Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 }).then(ok, no);
+        if (sv.mode === "throws") return Promise.reject(new Error("network")).then(ok, no);
+        if (sv.mode === "error500") return Promise.resolve({ data: null, error: { message: "bad gateway", code: "" }, status: 502 }).then(ok, no);
+        if (sv.refuse[table]) return Promise.resolve({ data: null, error: { message: "new row violates row-level security policy", code: "42501" }, status: 403 }).then(ok, no);
+        let res = { data: [], error: null, status: 201 };
+        if (how === "insert") { if (rows.some((x) => same(table, x, payload))) res = { data: null, error: { message: 'duplicate key value violates unique constraint', code: "23505" }, status: 409 }; else rows.push({ ...payload }); }
+        else if (how === "upsert") { const at = rows.findIndex((x) => same(table, x, payload)); if (at === -1) rows.push({ ...payload }); else rows[at] = { ...rows[at], ...payload }; }
+        else if (how === "update") { rows.filter((x) => filters.every(([k, v]) => x[k] === v)).forEach((x) => Object.assign(x, payload)); res.data = [{ id: 1 }]; }
+        else if (how === "delete") sv.db[table] = rows.filter((x) => !filters.every(([k, v]) => x[k] === v));
+        if (sv.mode === "lostAnswer") { sv.mode = "ok"; return Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 }).then(ok, no); }
+        return Promise.resolve(res).then(ok, no);
+      },
+    };
+    return q;
+  };
+  const shortTimer = (fn, ms) => setTimeout(fn, Math.min(ms, 15));   // a retry of 3 seconds runs at once here, and it still has to come from a timer
+  const box = { console, Date, Promise, JSON, Math, Map, Object, Array, String, Number, setTimeout: shortTimer, clearTimeout, crypto: { randomUUID: crypto.randomUUID },
+    location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false }, localStorage: storage };
+  const on = {};
+  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc: () => Promise.resolve({ data: null, error: null }), auth: {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(DB_FILE, "utf8"), box);
+  return { DB: box.window.LADAAT_DB, on };
+}
+function browserStorage() { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; }
+
+const ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SPACE = "00000000-0000-4000-8000-0000000000aa", THREAD = "00000000-0000-4000-8000-0000000000bb", POST = "00000000-0000-4000-8000-0000000000cc", NEW = "00000000-0000-4000-8000-0000000000dd";
+const seed = () => ({
+  profiles: [{ id: ME, name: "א", is_admin: false, prefs: {} }, { id: OTHER, name: "ב", is_admin: false, prefs: {} }],
+  spaces: [{ id: SPACE, slug: "general", kind: "forum", is_public: true }],
+  threads: [{ id: THREAD, space_id: SPACE, kind: "thread", title: "ת", author: OTHER, tags: [], views: 1, pinned: false, created_at: "2026-11-01T00:00:00Z" }],
+  posts: [{ id: POST, space_id: SPACE, thread_id: THREAD, author: OTHER, text: "שלום", created_at: "2026-11-01T00:00:00Z" }],
+  reactions: [],
+});
+const write = (st, text = "הודעה חשובה", id = NEW) => { st.threads[0].posts.push({ id, author: ME, text, ts: Date.now(), reactions: {} }); };
+const open = async (sv, storage) => { const t = tab(sv, storage); const st = await t.DB.load(ME); t.DB.remember(st); return { ...t, st }; };
+const postsOf = (sv, id = NEW) => sv.db.posts.filter((p) => p.id === id);
+
+const CASES = {
+  "בלי רשת: ההודעה נשלחת לבד כשהרשת חוזרת, גם אחרי הרבה ניסיונות": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.mode = "offline"; write(st);
+    for (let i = 0; i < 5; i++) await DB.sync(st);
+    await pause();
+    assert.strictEqual(postsOf(sv).length, 0);
+    assert.strictEqual(DB.saveState().waiting, 1, "מוצגת כממתינה");
+    sv.mode = "ok"; await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1, "נשלחה בלי שהחבר עשה דבר");
+    assert.strictEqual(DB.saveState().waiting, 0);
+  },
+  "שגיאת רשת שנזרקת ושגיאת שרת 502 נחשבות כניתוק, לא כסירוב": async () => {
+    for (const mode of ["throws", "error500"]) {
+      const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+      sv.mode = mode; write(st); await DB.sync(st);
+      assert.strictEqual(DB.saveState().refused.length, 0, mode);
+      assert.strictEqual(DB.saveState().waiting, 1, mode);
+      sv.mode = "ok"; await pause(60);
+      assert.strictEqual(postsOf(sv).length, 1, mode);
+    }
+  },
+  "סירוב של השרת: לא נזנח, לא חוזר לנצח, מסומן קבוע, ושאר השורות ממשיכות": async () => {
+    const sv = server(seed()), errs = []; sv.refuse.posts = true;
+    const { DB, st } = await open(sv, browserStorage());
+    DB.onError = (e) => errs.push(e);
+    write(st); st.notes.push({ id: "00000000-0000-4000-8000-0000000000ee", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() });
+    await DB.sync(st); await pause(60);
+    assert.strictEqual(DB.saveState().refused.length, 1);
+    assert.strictEqual(DB.saveState().refused[0].text, "הודעה חשובה", "החבר רואה מה לא נשמר");
+    assert.strictEqual(sv.calls.filter((c) => c.table === "posts").length, 1, "לא חוזר על עצמו");
+    assert.strictEqual(sv.db.notifications.length, 1, "השורה הבאה נשלחה");
+    assert(errs.length, "דווח לדף");
+    assert(DB.build().threads[0].posts.some((p) => p.id === NEW), "עדיין על המסך");
+    sv.refuse.posts = false; await DB.retrySaves();
+    assert.strictEqual(postsOf(sv).length, 1, "ניסיון חוזר ביד מצליח");
+    assert.strictEqual(DB.saveState().refused.length, 0);
+  },
+  "ויתור על סירוב מוציא מהתור ומהמסך": async () => {
+    const sv = server(seed()); sv.refuse.posts = true;
+    const { DB, st } = await open(sv, browserStorage());
+    write(st); await DB.sync(st);
+    DB.dropRefused();
+    assert.strictEqual(DB.saveState().refused.length, 0);
+    const st2 = await DB.load(ME);
+    assert(!st2.threads[0].posts.some((p) => p.id === NEW));
+  },
+  "טעינה מחדש באמצע: ההודעה עדיין על המסך, נשלחת פעם אחת": async () => {
+    const sv = server(seed()), storage = browserStorage(), first = await open(sv, storage);
+    sv.mode = "offline"; write(first.st); await first.DB.sync(first.st);
+    const second = await open(sv, storage);   // אותו דפדפן, אחרי רענון
+    assert(second.st.threads[0].posts.some((p) => p.id === NEW), "על המסך בלי שהגיעה למסד");
+    assert.strictEqual(postsOf(sv).length, 0);
+    sv.mode = "ok"; await second.DB.sync(second.st); await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1);
+    assert.strictEqual(second.DB.saveState().waiting, 0);
+  },
+  "התשובה אבדה אחרי שהשורה נכתבה: אין כפילות": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.refuse = {}; sv.mode = "lostAnswer"; write(st);
+    await DB.sync(st); await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1);
+    assert.strictEqual(DB.saveState().waiting, 0);
+    assert.strictEqual(DB.saveState().refused.length, 0, "מפתח כפול אינו סירוב");
+  },
+  "הוספה שמזהה שלה כבר קיים נחשבת הצלחה": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.mode = "lostAnswer"; st.threads[0].posts[0].reactions = { ok: [ME] };
+    await DB.sync(st); await pause(60);
+    assert.strictEqual(sv.db.reactions.length, 1);
+    assert.strictEqual(DB.saveState().refused.length, 0);
+  },
+  "טעינה מלאה שנזרקה לא מוחקת סימון של החבר": async () => {
+    const sv = server(seed()), { DB, st: stale } = await open(sv, browserStorage());
+    sv.db.reactions.push({ post_id: POST, member_id: ME, emoji: "ok" });   // סימן בכרטיסייה אחרת
+    await DB.load(ME);                                                     // טעינה שהדף זורק (refreshLive)
+    sv.calls.length = 0; await DB.sync(stale);
+    assert(!sv.calls.some((c) => c.table === "reactions" && c.how === "delete"));
+    assert.strictEqual(sv.db.reactions.length, 1);
+  },
+  "מחיקה שנכשלה ברשת נשלחת שוב": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    st.threads[0].posts[0].reactions = { ok: [ME] }; await DB.sync(st);
+    sv.mode = "offline"; st.threads[0].posts[0].reactions = {}; await DB.sync(st);
+    assert.strictEqual(sv.db.reactions.length, 1);
+    sv.mode = "ok"; await pause(60);
+    assert.strictEqual(sv.db.reactions.length, 0);
+  },
+  "הסדר נשמר: הודעה לפני ההתראה עליה": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.mode = "offline"; write(st); await DB.sync(st);
+    st.notes.push({ id: "00000000-0000-4000-8000-0000000000ef", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() }); await DB.sync(st);
+    sv.calls.length = 0; sv.mode = "ok"; await pause(60);
+    const order = sv.calls.map((c) => c.table);
+    assert(order.indexOf("posts") < order.indexOf("notifications"), order.join());
+  },
+  "עריכה בזמן ניתוק: נשלח רק הנוסח האחרון, פעם אחת": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.mode = "offline"; write(st, "ראשון"); await DB.sync(st);
+    st.threads[0].posts[1].text = "אחרון"; await DB.sync(st);
+    assert.strictEqual(DB.saveState().waiting, 1);
+    sv.mode = "ok"; await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1);
+    assert.strictEqual(postsOf(sv)[0].text, "אחרון");
+  },
+  "שתי כרטיסיות, אותו תור: אין כפילות ושום דבר לא אובד": async () => {
+    const sv = server(seed()), storage = browserStorage(), a = await open(sv, storage), b = await open(sv, storage);
+    sv.mode = "offline"; write(a.st, "מ-א", NEW); await a.DB.sync(a.st);
+    write(b.st, "מ-ב", "00000000-0000-4000-8000-0000000000de"); await b.DB.sync(b.st);
+    sv.mode = "ok"; await pause(80);
+    assert.strictEqual(postsOf(sv).length, 1);
+    assert.strictEqual(postsOf(sv, "00000000-0000-4000-8000-0000000000de").length, 1);
+    assert.strictEqual(a.DB.saveState().waiting + b.DB.saveState().waiting, 0);
+  },
+  "האחסון של הדפדפן מלא: התור ממשיך בזיכרון": async () => {
+    const sv = server(seed()), s = browserStorage(); s.setItem = () => { throw new Error("QuotaExceededError"); };
+    const { DB, st } = await open(sv, s);
+    sv.mode = "offline"; write(st); await DB.sync(st);
+    assert.strictEqual(DB.saveState().waiting, 1);
+    sv.mode = "ok"; await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1);
+  },
+  "לפני שהדף קיבל נתונים לא נשלח כלום": async () => {
+    const sv = server(seed()), t = tab(sv, browserStorage()), st = await t.DB.load(ME);
+    sv.calls.length = 0; await t.DB.sync(st);
+    assert.strictEqual(sv.calls.length, 0);
+  },
+};
+
+(async () => {
+  let failed = 0;
+  for (const name of Object.keys(CASES)) {
+    try { await CASES[name](); console.log("עובר  " + name); }
+    catch (e) { failed++; console.log("נכשל  " + name + "\n       " + e.message); }
+  }
+  console.log(failed ? failed + " נכשלו" : "הכול עובר");
+  setTimeout(() => process.exit(failed ? 1 : 0), 30);   // retry timers still pending in the tabs that stayed offline
+})();

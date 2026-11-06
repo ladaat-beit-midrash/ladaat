@@ -1,0 +1,101 @@
+// Local tests for the pure part of the mail bridge. Run: node site/functions/mailbridge/test.mjs
+// It cuts the <core> part out of index.ts, saves it in משרד\זמני, and checks parsing, stripping and authentication.
+import fs from "node:fs";
+import path from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = fs.readFileSync(path.join(here, "index.ts"), "utf8");
+const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
+const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
+fs.mkdirSync(tmpDir, { recursive: true });
+const tmp = path.join(tmpDir, "bridge-core-test.ts");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText };\n");
+const m = await import(pathToFileURL(tmp).href);
+
+const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
+const bin = (s) => Buffer.from(s, "utf8").toString("latin1");   // the function reads raw bytes as a binary string
+const AR = (extra) => `Authentication-Results: mx.google.com;\r\n       dkim=pass header.i=@gmail.com header.s=20230601 header.b=abc;\r\n       spf=pass (google.com: domain of moshe@gmail.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=moshe@gmail.com;\r\n       dmarc=pass (p=NONE) header.from=gmail.com${extra || ""}\r\n`;
+const mail = ({ from = "Moshe <moshe@gmail.com>", to = `"לדעת" <site.ladaat+${TOK}@gmail.com>`, auth = AR(), extra = "", ct = "text/plain; charset=UTF-8", body = "שלום וברכה\nתודה", enc = "" } = {}) =>
+  bin(`Delivered-To: ${ME}\r\n${auth}From: ${from}\r\nTo: ${to}\r\nSubject: Re: x\r\nMessage-ID: <1@x>\r\nContent-Type: ${ct}\r\n${enc}${extra}\r\n`) + (typeof body === "string" ? bin(body) : body.toString("latin1"));
+
+let n = 0;
+const t = (name, f) => { try { f(); n++; } catch (e) { console.error("FAIL:", name, "\n", e.message); process.exitCode = 1; } };
+
+t("a good Hebrew reply is accepted", () => {
+  const v = m.judge(mail(), ME);
+  assert.equal(v.skip, undefined); assert.equal(v.token, TOK); assert.equal(v.from, "moshe@gmail.com"); assert.equal(v.text, "שלום וברכה\nתודה");
+});
+t("base64 and windows-1255 are read", () => {
+  const b64 = Buffer.from("תשובה בבסיס 64", "utf8").toString("base64");
+  assert.equal(m.judge(mail({ enc: "Content-Transfer-Encoding: base64\r\n", body: b64 }), ME).text, "תשובה בבסיס 64");
+  const win = Buffer.from([0xF9, 0xEC, 0xE5, 0xED]);   // שלום in windows-1255
+  assert.equal(m.judge(mail({ ct: "text/plain; charset=windows-1255", body: win }), ME).text, "שלום");
+  assert.equal(m.judge(mail({ enc: "Content-Transfer-Encoding: quoted-printable\r\n", body: "=D7=A9=D7=9C=D7=95=D7=9D=\r\n!" }), ME).text, "שלום!");
+});
+t("multipart: plain text is used, html and attachments are not", () => {
+  const body = "--B\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nהטקסט\r\n--B\r\nContent-Type: text/html\r\n\r\n<b>x</b><script>alert(1)</script>\r\n--B\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=a.pdf\r\n\r\nJVBER\r\n--B--\r\n";
+  const v = m.judge(mail({ ct: 'multipart/alternative; boundary="B"', body }), ME);
+  assert.equal(v.text, "הטקסט");
+  const htmlOnly = m.judge(mail({ ct: "text/html", body: "<p>hi</p>" }), ME);
+  assert.match(htmlOnly.skip, /טקסט פשוט/);
+});
+t("token: missing, malformed, two, wrong mailbox", () => {
+  assert.ok(m.judge(mail({ to: `site.ladaat@gmail.com` }), ME).skip);
+  assert.ok(m.judge(mail({ to: `site.ladaat+${"a".repeat(10)}@gmail.com` }), ME).skip);
+  assert.ok(m.judge(mail({ to: `site.ladaat+${TOK}@gmail.com, site.ladaat+${"b".repeat(64)}@gmail.com` }), ME).skip);
+  assert.ok(m.judge(mail({ to: `other+${TOK}@gmail.com` }), ME).skip);
+  assert.equal(m.judge(mail({ to: `SITE.Ladaat+${TOK.toUpperCase()}@Gmail.com` }), ME).token, TOK);   // case does not matter
+});
+t("sender: a display name that hides another address, two senders, a list", () => {
+  assert.equal(m.singleAddress(['"victim@gmail.com" <attacker@evil.com>']), "attacker@evil.com");
+  assert.equal(m.singleAddress(["a@x.com, b@y.com"]), null);
+  assert.equal(m.singleAddress(["<a@x.com>, <b@y.com>"]), null);
+  assert.equal(m.singleAddress(["a@x.com", "b@y.com"]), null);          // two From headers
+  assert.equal(m.singleAddress(["Moshe Cohen (home) <Moshe@Gmail.com>"]), "moshe@gmail.com");
+  const v = m.judge(mail({ from: '"moshe@gmail.com" <attacker@evil.com>' }), ME);   // the site then compares with the member's email, which is different
+  assert.equal(v.from, undefined === v.skip ? "attacker@evil.com" : v.from);
+});
+t("authentication: needs a pass for the sender's own domain", () => {
+  const ok = (auth, from) => m.authFailure(m.parseHeaders(auth), from) === null;
+  assert.ok(ok(AR(), "moshe@gmail.com"));
+  assert.ok(!ok(AR(), "moshe@evil.com"));                                                        // passes belong to another domain
+  assert.ok(!ok("Authentication-Results: mx.google.com; dkim=fail header.d=gmail.com; spf=softfail smtp.mailfrom=moshe@gmail.com\r\n", "moshe@gmail.com"));
+  assert.ok(!ok("Authentication-Results: mx.google.com; dkim=none; spf=neutral smtp.mailfrom=moshe@gmail.com\r\n", "moshe@gmail.com"));
+  assert.ok(!ok("Authentication-Results: evil.example; dkim=pass header.d=gmail.com\r\n", "moshe@gmail.com"));   // not Gmail's header
+  assert.ok(!ok("", "moshe@gmail.com"));
+  assert.ok(ok("Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=bounce.yahoo.com; dkim=pass header.d=yahoo.com\r\n", "me@yahoo.com"));
+  assert.ok(ok("Authentication-Results: mx.google.com; dkim=pass header.i=@mail.corp.co.il\r\n", "me@corp.co.il"));
+  // a forged header further down is ignored: only the first one counts
+  const two = "Authentication-Results: mx.google.com; dkim=fail header.d=evil.com\r\nAuthentication-Results: mx.google.com; dkim=pass header.d=evil.com\r\n";
+  assert.ok(!ok(two, "a@evil.com"));
+  assert.ok(m.judge(mail({ auth: "Authentication-Results: mx.google.com; dkim=fail header.d=gmail.com; spf=fail smtp.mailfrom=moshe@gmail.com\r\n" }), ME).skip);
+});
+t("automatic mail and bounces are ignored", () => {
+  for (const extra of ["Auto-Submitted: auto-replied\r\n", "Precedence: bulk\r\n", "X-Autoreply: yes\r\n", "List-Id: <x.y>\r\n"])
+    assert.ok(m.judge(mail({ extra }), ME).skip, extra);
+  assert.equal(m.judge(mail({ extra: "Auto-Submitted: no\r\n" }), ME).skip, undefined);
+  assert.ok(m.judge(mail({ from: "Mail Delivery Subsystem <mailer-daemon@googlemail.com>" }), ME).skip);
+  assert.ok(m.judge(mail({ from: `Site <${ME}>` }), ME).skip);                                  // the site's own mail never comes back
+});
+t("quoted history and signatures are cut", () => {
+  assert.equal(m.cleanBody("תשובה\n\nOn Mon, 3 Nov 2026 at 10:00, לדעת <site.ladaat@gmail.com> wrote:\n> הודעה\n> קודמת"), "תשובה");
+  assert.equal(m.cleanBody("תשובה\n\nOn Mon, 3 Nov 2026 at 10:00, Some Person\n<x@y.com> wrote:\n> q"), "תשובה");
+  assert.equal(m.cleanBody("כן, מסכים\n\n‫בתאריך יום ב׳, 3 בנוב׳ 2026 ב-10:00 מאת ‏לדעת ‏<site.ladaat@gmail.com>‏:‬\n> x"), "כן, מסכים\n\n‫בתאריך יום ב׳, 3 בנוב׳ 2026 ב-10:00 מאת ‏לדעת ‏<site.ladaat@gmail.com>‏:‬".split("\n\n")[0]);
+  assert.equal(m.cleanBody("תשובה\n\n-- \nמשה כהן\n050-1234567"), "תשובה");
+  assert.equal(m.cleanBody("שלום\n> ציטוט\nהמשך"), "שלום\nהמשך");
+  assert.equal(m.cleanBody("תודה\n\nנשלח מה-iPhone שלי\n"), "תודה");
+  assert.equal(m.cleanBody("ok\n\n-----Original Message-----\nFrom: a\n"), "ok");
+  assert.equal(m.cleanBody("ok\nFrom: Dana <d@x.com>\nSent: Monday\nTo: me\nSubject: s\n\ntext"), "ok");
+  assert.equal(m.cleanBody("> רק ציטוט\n> עוד"), "");
+});
+t("dangerous characters and size", () => {
+  assert.equal(m.cleanBody("a‮b\u0000c​d⁦e\r\nf"), "abcde\nf");
+  assert.equal(m.cleanBody("<script>alert(1)</script> & \"x\""), "<script>alert(1)</script> & \"x\"");   // kept as text: the site shows it as text, never as HTML
+  const long = m.cleanBody(("מילה ").repeat(2000));
+  assert.ok(long.length <= 4003 && long.endsWith("…"));
+  assert.equal(m.cleanBody("a\n\n\n\n\nb"), "a\n\nb");
+});
+console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
+fs.rmSync(tmp, { force: true });

@@ -1,0 +1,9 @@
+# every page: no framing by other sites, no MIME guessing, and links send only the site's address
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# the site's photos: the browser keeps them for a week, so they show at once on every visit
+/media/*
+  Cache-Control: public, max-age=604800

@@ -1,0 +1,346 @@
+// לדעת · update emails (a Supabase Edge Function), sent from the site's Gmail account.
+// Called only by the database (site/db/update-10.sql): by a trigger on new notifications ("now"),
+// and by pg_cron for the daily and weekly digests. The database decides who gets what (mail_claim),
+// checks the call's key, and never hands over a notification the member can't see.
+// Secrets (set by the owner in Supabase › Edge Functions › Secrets):
+//   GMAIL_USER, GMAIL_APP_PASSWORD: the Gmail account and its app password (Google › App passwords).
+//   RESEND_API_KEY: the fallback, used only while the Gmail secrets are missing (it reaches only the Resend owner).
+// Supabase blocks outgoing port 587, so Gmail is reached on 465 (TLS from the start).
+import { createClient } from "jsr:@supabase/supabase-js@2";
+import nodemailer from "npm:nodemailer@6.9.16";
+
+const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+const GMAIL_USER = Deno.env.get("GMAIL_USER") || "", GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+const FROM = GMAIL_USER ? `"לדעת" <${GMAIL_USER}>` : "לדעת <onboarding@resend.dev>";
+
+// the entry page's look (kikar.html, #gate, blue-only): the landscape, a white page with an inner hairline frame,
+// the "לדעת" wordmark with the motto (an image, since mail clients don't load Suez One or Noto Rashi Hebrew)
+const C = { night: "#0c2230", page: "#ffffff", line: "#d3dde1", ink: "#14202b", muted: "#55636d", accent: "#17325c", orn: "#3d6a96" };
+const BG = SITE + "media/landscape-1.jpg?v=2", BRAND = SITE + "media/mail-brand.png?v=1";
+const SERIF = "'Frank Ruhl Libre','David Libre','David','Times New Roman',serif";
+const SANS = "Assistant,'Segoe UI',Heebo,Arial,sans-serif";
+
+type Note = { id: string; text: string; kind: string; p?: string };
+type Hot = { t: string; title: string; n: number };
+type Row = { member_id: string; email: string; name: string; title: string; kind: "updates" | "tag" | "weekly"; prev: string | null; notes: Note[] | null; hot: Hot[] | null };
+
+const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const noteWord = (n: number) => n === 1 ? "עדכון חדש אחד" : n + " עדכונים חדשים";
+
+// one row per update, hairlines between them, like the lists on the site
+function links(list: { text: string; href: string }[]) {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-top:1px solid ${C.line};">` + list.map((x) =>
+    `<tr><td style="padding:12px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;line-height:1.6;text-align:right;"><a href="${esc(x.href)}" style="color:${C.accent};text-decoration:none;">${esc(x.text)}</a></td></tr>`).join("") + `</table>`;
+}
+const para = (html: string, color = C.ink, align = "right") => `<p style="margin:0 0 16px;font-family:${SANS};color:${color};line-height:1.75;font-size:16px;text-align:${align};">${html}</p>`;
+const MOTTO = "ולא יהיה עסק כל העולם אלא לדעת את ה׳";
+// a section head, set like the gate card's heading
+const label = (t: string) => `<p style="margin:4px 0 10px;font-family:${SERIF};font-weight:700;font-size:19px;color:${C.accent};">${esc(t)}</p>`;
+
+// likes on the same message become one row: "3 חברים סימנו ״יישר כח״ על ההודעה שלך בדיון ..."
+function grouped(notes: Note[]) {
+  const out: { text: string; id: string }[] = [];
+  const seen = new Map<string, { n: number; row: { text: string; id: string }; rest: string }>();
+  for (const n of notes) {
+    const at = n.kind === "like" ? n.text.indexOf(" סימן ") : -1;
+    if (at < 0) { out.push({ text: n.text, id: n.id }); continue; }
+    const rest = n.text.slice(at + 6), key = (n.p || "") + "|" + rest, g = seen.get(key);
+    if (g) { g.n++; g.row.text = g.n + " חברים סימנו " + g.rest; continue; }
+    const row = { text: n.text, id: n.id };
+    out.push(row); seen.set(key, { n: 1, row, rest });
+  }
+  return out;
+}
+
+// the same content as updatesMail() on the site, on the entry page's landscape: wordmark, greeting, the rows, a button
+function letter(m: Row, parts: Row[]) {
+  const hello = "שלום " + (/^הרב/.test(m.title || "") ? "הרב " : "") + m.name + ",";
+  let body = "", count = 0;
+  for (const p of parts) {
+    if (p.kind === "weekly") {
+      body += label("הדיונים שהיו פעילים השבוע");
+      body += links((p.hot || []).map((h) => ({ text: h.title + " · " + h.n + " הודעות", href: SITE + "#t-" + h.t })));
+    } else if (p.notes && p.notes.length) {
+      count += p.notes.length;
+      const tagsOnly = p.notes.every((n) => n.kind === "tag");
+      body += label(p.kind !== "tag" ? noteWord(p.notes.length) + " מאז המייל הקודם"
+        : !tagsOnly ? "סימונים ותיוגים מהיום" : p.notes.length === 1 ? "תייגו אותך" : "תייגו אותך " + p.notes.length + " פעמים");
+      body += links(grouped(p.notes).map((n) => ({ text: n.text, href: SITE + "#n-" + n.id })));
+    }
+  }
+  if (!body) body = para("אין עדכונים חדשים מאז המייל הקודם.", C.muted);
+  const only = parts.length === 1 ? parts[0] : null;
+  const subject = only?.kind === "tag" && only.notes?.length === 1 ? only.notes[0].text
+    : only?.kind === "weekly" ? "הסיכום השבועי מ״לדעת״"
+    : "עדכונים מ״לדעת״ · " + noteWord(count);
+  const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
+  const text = [hello, ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => "• " + h.title + ": " + SITE + "#t-" + h.t)
+    : (p.notes || []).map((n) => "• " + n.text + ": " + SITE + "#n-" + n.id)), "", SITE].join("\n");
+  return { from: FROM, to: [m.email], subject, html, text };
+}
+
+const button = (href: string, text: string) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 0;"><tr>
+<td bgcolor="${C.accent}" style="border-radius:6px;background:${C.accent};"><a href="${esc(href)}" style="display:inline-block;padding:11px 28px;font-family:${SERIF};font-weight:700;font-size:17px;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(text)}</a></td>
+</tr></table>`;
+
+// an invitation: the text the management wrote, line by line, justified. The join link becomes the button,
+// the demonstration link the linked words "אתר ההדגמה" in its sentence, any other address a plain link,
+// and the closing motto an italic quote in the ornament blue
+type Invite = { id: string; email: string; subject: string | null; note: string };
+function invitation(inv: Invite) {
+  const url = /https?:\/\/[^\s<>"]+/g;
+  const link = (u: string, t = u) => `<a href="${esc(u)}" style="color:${C.accent};text-decoration:underline;">${esc(t)}</a>`;
+  const blocks = String(inv.note || "").replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const body = blocks.map((b) => {
+    if (/^https?:\/\/\S+#inv-\S+$/.test(b)) return `<div style="margin:4px 0 20px;">${button(b, "להצטרפות לבית המדרש")}</div>`;
+    if (/^https?:\/\/\S+demo\.html\S*$/.test(b)) return para(link(b, "לאתר ההדגמה"));
+    if (b.replace(/['׳]/g, "") === MOTTO.replace(/['׳]/g, ""))
+      return `<p style="margin:24px 0 4px;font-family:${SERIF};font-style:italic;font-size:19px;line-height:1.6;color:${C.orn};text-align:center;">${esc(b)}</p>`;
+    const html = b.split("\n").map((line) => {
+      let out = "", last = 0;
+      for (const m of line.matchAll(url)) {
+        out += esc(line.slice(last, m.index)) + (/demo\.html/.test(m[0]) ? link(m[0], "אתר ההדגמה") : link(m[0]));
+        last = m.index! + m[0].length;
+      }
+      return out + esc(line.slice(last));
+    }).join("<br>");
+    return para(html, C.ink, "justify");
+  }).join("");
+  const html = page(body, "ההזמנה נשלחה מטעם הנהלת בית המדרש ״לדעת״.");
+  return { from: FROM, to: [inv.email], subject: inv.subject || "הזמנה אישית לבית המדרש ״לדעת״", html, text: inv.note };
+}
+
+// ---- the mail bridge (update-40): new posts of a space, emailed to a bridged member, with a personal Reply-To ----
+type BridgePost = { by: string; text: string; at: string };
+type BridgeRow = { member_id: string; email: string; name: string; prev: string; space_id: string; space_name: string; space_kind: string;
+  thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[] };
+const MAX_SHOWN = 15;
+// a post's writing marks (## heading, **bold**, __underline__, *italic*, ||hidden||, [word](link), {{word|note}}, "> " quotes, list dashes) are not shown raw in mail
+const plain = (t: string) => String(t ?? "")
+  .replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*>[ \t]?/gm, "").replace(/^[ \t]*[•-][ \t]+/gm, "")
+  .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
+  .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
+const stamp = (iso: string) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+function replyAddress(token: string) {
+  const [local, domain] = GMAIL_USER.split("@");
+  return `${local}+${token}@${domain || "gmail.com"}`;
+}
+function bridgeLetter(r: BridgeRow) {
+  const where = r.thread_id ? `בפורום ״${r.space_name || "הפורום"}״, בשרשור ״${r.thread_title || ""}״`
+    : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
+  const shown = r.posts.slice(-MAX_SHOWN), skipped = r.posts.length - shown.length;
+  const names = [...new Set(shown.map((p) => p.by))];
+  const subject = (r.thread_title || r.space_name || "הודעה חדשה") + " · לדעת";
+  const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
+  const rows = shown.map((p) => `<div style="margin:0 0 18px;padding:0 14px 0 0;border-right:2px solid ${C.line};">
+<p style="margin:0 0 4px;font-family:${SANS};font-size:13px;color:${C.muted};text-align:right;"><b style="color:${C.accent};">${esc(p.by)}</b> · ${esc(stamp(p.at))}</p>
+<p style="margin:0;font-family:${SANS};font-size:16px;line-height:1.75;color:${C.ink};text-align:right;">${esc(plain(p.text)).replace(/\r?\n/g, "<br>")}</p></div>`).join("");
+  const more = skipped > 0 ? para(`ועוד ${skipped} הודעות קודמות באתר.`, C.muted) : "";
+  const html = page(para(esc(intro)) + more + rows + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום.", C.muted)
+    + button(SITE, "לכניסה לבית המדרש"),
+    "המייל נשלח לפי הגדרת הנהלת בית המדרש. תוכן שיחות פרטיות מגיע לתיבת המייל שלך. כל מי שיש לו גישה לתיבה הזאת יכול לקרוא אותו.");
+  const text = [intro, ...(skipped > 0 ? [`ועוד ${skipped} הודעות קודמות באתר.`] : []), "",
+    ...shown.map((p) => `${p.by} · ${stamp(p.at)}\n${plain(p.text)}\n`), "כדי להשיב: השיבו למייל הזה, והתשובה תתפרסם באתר בשמכם.", SITE].join("\n");
+  return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token) };
+}
+
+// the management's summary: the numbers of the site, in sections, as rows of label and value
+function reportLetter(r: { email: string; name: string; data: Record<string, unknown> }) {
+  const d = r.data;
+  const num = (k: string) => Number(d[k] ?? 0);
+  const rows = (list: [string, string | number][]) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-top:1px solid ${C.line};">` + list.map(([a, b]) =>
+    `<tr><td style="padding:9px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;color:${C.ink};text-align:right;">${esc(a)}</td><td style="padding:9px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;font-weight:600;color:${C.accent};text-align:left;white-space:nowrap;">${esc(String(b))}</td></tr>`).join("") + `</table>`;
+  const hot = (d.hot || []) as { title: string; n: number }[];
+  const pool = d.pool == null ? "לא הוגדרה" : num("pool") + " קרדיטים";
+  const sections: [string, [string, string | number][]][] = [
+    ["החברים", [["חברים בבית המדרש", num("members")], ["הצטרפו השבוע", num("new_week")], ["כתבו השבוע", num("active_week")], ["בקשות הצטרפות שממתינות", num("apps_wait")], ["הזמנות שטרם נענו", num("inv_open")], ["הזמנות שמולאו", num("inv_used")]]],
+    ["הפעילות", [["הודעות השבוע", num("posts_week")], ["הודעות ב-30 הימים האחרונים", num("posts_month")], ["הודעות מאז ומעולם", num("posts_all")], ["שרשורים חדשים השבוע", num("threads_week")], ["סימוני לייק על הודעות השבוע", num("likes_week")], ["מרחבים פרטיים", num("private")]]],
+    ["קרדיטים ועוזר", [["מכסה שנשארה למכירה", pool], ["יתרות החברים יחד", num("balances") + " קרדיטים"], ["קניות שנרשמו", num("bought")], ["סך הקניות", num("bought_ils") + " ₪"], ["שאלות ל-Claude ב-30 יום", num("ai_claude")], ["שאלות ל-Gemini ב-30 יום", num("ai_gemini")], ["עלות ב-30 יום", "$" + num("ai_usd")]]],
+    ["מצב המערכת", [["תקלות פתוחות אצל עוזר הבאגים", num("bugs_open")], ["שגיאות שנרשמו השבוע", num("errors_week")], ["חברים בגשר המייל", num("bridged")], ["מיילים שיצאו היום", num("mails_today")]]],
+  ];
+  const body = para(esc("שלום " + r.name + ", זהו מצב האתר ברגע זה.")) +
+    sections.map(([t, l]) => label(t) + rows(l)).join("") +
+    (hot.length ? label("הדיונים הפעילים השבוע") + links(hot.map((h) => ({ text: h.title + " · " + h.n + " הודעות", href: SITE }))) : "") +
+    button(SITE, "לכניסה לבית המדרש");
+  const text = sections.map(([t, l]) => t + "\n" + l.map(([a, b]) => a + ": " + b).join("\n")).join("\n\n");
+  return { from: FROM, to: [r.email], subject: "סיכום מצב האתר · לדעת", html: page(body, "המייל נשלח למנהלי ״לדעת״ בלבד. כולל מספרים בלבד, ללא תוכן ממרחבים פרטיים."), text };
+}
+
+// the entry page's landscape, the white page with its hairline frame, the wordmark, then the content
+function page(inner: string, foot: string) {
+  return `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+</head>
+<body style="margin:0;padding:0;background:${C.page};">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.night}" background="${BG}" style="background:${C.night} url('${BG}') center center / cover no-repeat;">
+<tr><td class="scene" align="center" style="padding:48px 24px 44px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:680px;background:${C.page};border-radius:10px;box-shadow:0 30px 80px rgba(0,10,20,.45);">
+<tr><td style="padding:12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:6px;">
+<tr><td class="frame" style="padding:38px 48px 32px;text-align:right;direction:rtl;">
+<div style="text-align:center;margin:0 0 26px;"><img class="brand" src="${BRAND}" width="300" alt="לדעת" style="display:block;margin:0 auto;width:300px;max-width:100%;height:auto;border:0;font-family:${SERIF};font-size:30px;font-weight:700;color:${C.accent};"></div>
+${inner}
+<p style="margin:26px 0 0;font-family:${SANS};font-size:12px;line-height:1.6;color:${C.muted};text-align:center;">${esc(foot)}</p>
+</td></tr></table>
+</td></tr></table>
+</td></tr></table></body></html>`;
+}
+
+// a free-text notice from the management (update-51.sql): the text as written, in blocks and lines, addresses made links, everything escaped
+function noticeLetter(to: string, subject: string, text: string) {
+  const url = /https?:\/\/[^\s<>"]+/g;
+  const blocks = String(text || "").replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const body = blocks.map((b) => para(b.split("\n").map((line) => {
+    let out = "", last = 0;
+    for (const m of line.matchAll(url)) {
+      out += esc(line.slice(last, m.index)) + `<a href="${esc(m[0])}" style="color:${C.accent};text-decoration:underline;">${esc(m[0])}</a>`;
+      last = m.index! + m[0].length;
+    }
+    return out + esc(line.slice(last));
+  }).join("<br>"), C.ink, "justify")).join("");
+  return { from: FROM, to: [to], subject, html: page(body, "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״."), text: String(text) };
+}
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+const EMAIL = /^[^\s@<>"',;:()\[\]\\]{1,64}@[^\s@<>"',;:()\[\]\\]{1,190}\.[^\s@<>"',;:()\[\]\\]{2,24}$/;
+const DAILY = 95;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  if (req.method !== "POST") return new Response("POST only", { status: 405 });
+  let body: { mode?: string; member?: string | null; key?: string; subject?: string; text?: string; members?: unknown; extra?: unknown; send?: boolean };
+  try { body = await req.json(); } catch { return new Response("bad json", { status: 400 }); }
+  const mode = String(body.mode || "");
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice"].includes(mode)) return new Response("bad mode", { status: 400 });
+  const resendKey = Deno.env.get("RESEND_API_KEY");
+  const gmail = !!(GMAIL_USER && GMAIL_PASS);
+  if (!gmail && !resendKey) return new Response("no mail account: set GMAIL_USER and GMAIL_APP_PASSWORD", { status: 500 });
+
+  // sends each email; returns the indexes of the ones that were refused
+  async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string }[]) {
+    const bad: number[] = [];
+    if (gmail) {
+      // one connection for the whole run, one message per address
+      const smtp = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, pool: true, maxConnections: 1,
+        auth: { user: GMAIL_USER, pass: GMAIL_PASS } });
+      for (let i = 0; i < mails.length; i++) {
+        const m = mails[i];
+        try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}) }); }
+        catch (e) { console.error("gmail", String(e)); bad.push(i); }
+      }
+      smtp.close();
+    } else {
+      // Resend takes up to 100 emails in one batch call
+      for (let i = 0; i < mails.length; i += 100) {
+        const r = await fetch("https://api.resend.com/emails/batch", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+          body: JSON.stringify(mails.slice(i, i + 100)),
+        });
+        if (!r.ok) { console.error("resend", r.status, await r.text()); for (let j = i; j < Math.min(i + 100, mails.length); j++) bad.push(j); }
+      }
+    }
+    return bad;
+  }
+
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  // the management's free-text notice. Allowed ONLY for a signed-in admin: the caller's JWT is checked here and profiles.is_admin is read from the database,
+  // never taken from the page. The member addresses are looked up here from member ids; the free addresses are validated. All or nothing: if the
+  // list does not fit what is left of today's shared 95 mails (mail_count), nothing is sent. Not on Shabbat or a holiday (is_quiet).
+  if (mode === "notice") {
+    if (!gmail) return reply({ error: "שליחה חופשית דורשת את חשבון ה-Gmail של האתר" }, 500);
+    let me: string | undefined;
+    if (body.key) {
+      // the site's manager, through notice_call() in the database (update-52.sql): the vault key stands in for a signed-in admin, and the log names the first admin
+      const st = await sb.rpc("bridge_status", { key: body.key });
+      if (st.error) return reply({ error: "מפתח לא תקין" }, 403);
+      const { data: ad } = await sb.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
+      me = ad?.id;
+      if (!me) return reply({ error: "לא נמצא מנהל" }, 500);
+    } else {
+      const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
+      const { data: u } = jwt ? await sb.auth.getUser(jwt) : { data: null };
+      me = u?.user?.id;
+      if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
+      const { data: prof } = await sb.from("profiles").select("id, is_admin").eq("id", me).maybeSingle();
+      if (!prof || !prof.is_admin) return reply({ error: "רק מנהלי בית המדרש יכולים לשלוח מייל חופשי" }, 403);
+    }
+    const subject = String(body.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 150), text = String(body.text ?? "").trim();
+    if (!subject) return reply({ error: "חסר נושא" }, 400);
+    if (!text || text.length > 8000) return reply({ error: text ? "הטקסט ארוך מדי (עד 8000 תווים)" : "חסר טקסט" }, 400);
+    const ids = Array.isArray(body.members) ? [...new Set(body.members.map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 300) : [];
+    const free = Array.isArray(body.extra) ? body.extra.map((x) => String(x).trim().toLowerCase()) : [];
+    const badAddr = free.filter((x) => x.length > 254 || !EMAIL.test(x));
+    if (badAddr.length) return reply({ error: "כתובת לא תקינה: " + badAddr.slice(0, 3).join(", ") }, 400);
+    const emails = new Set<string>(free);
+    if (ids.length) {
+      const { data: ps } = await sb.from("profiles").select("email").in("id", ids);
+      for (const p of ps || []) { const e = String(p.email || "").trim().toLowerCase(); if (EMAIL.test(e)) emails.add(e); }
+    }
+    const list = [...emails];
+    if (!list.length) return reply({ error: "לא נבחרו נמענים" }, 400);
+    if (list.length > DAILY) return reply({ error: "יותר מדי נמענים. המכסה היומית היא " + DAILY, remaining: DAILY }, 409);
+    const dry = body.send !== true;
+    const { data: r, error: re } = await sb.rpc("notice_reserve", { who: me, cnt: list.length, subj: subject, dry });
+    if (re) { console.error("notice_reserve", re.message); return reply({ error: "בדיקת המכסה נכשלה" }, 500); }
+    if (!r?.ok) {
+      return reply(r?.why === "quiet" ? { error: "עכשיו שבת או חג, ואין שולחים מיילים. אפשר לנסות אחרי צאת החג.", quiet: true, remaining: r?.room ?? 0 }
+        : { error: "נשארו להיום " + (r?.room ?? 0) + " מיילים בלבד, ובקשת " + list.length + ". לא נשלח כלום.", remaining: r?.room ?? 0 }, 409);
+    }
+    if (dry) return reply({ ok: true, recipients: list.length, remaining: r.room });
+    const mails = list.map((to) => noticeLetter(to, subject, text));
+    const bad = await deliver(mails);
+    if (bad.length) await sb.rpc("notice_refund", { cnt: bad.length });
+    return reply({ ok: true, sent: mails.length - bad.length, failed: bad.length, failedTo: bad.map((i) => list[i]), remaining: r.room });
+  }
+
+  if (mode === "bridge") {
+    if (!gmail) return new Response("the bridge needs the Gmail account", { status: 500 });   // replies come back through it
+    const { data, error } = await sb.rpc("bridge_claim", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const rows = (data || []) as BridgeRow[];
+    const bad = await deliver(rows.map(bridgeLetter));
+    // a member with any refused email goes back to where he was, so the next run tries again
+    const back = new Map<string, { prev: string; n: number }>();
+    for (const i of bad) { const b = back.get(rows[i].member_id); back.set(rows[i].member_id, { prev: rows[i].prev, n: (b?.n || 0) + 1 }); }
+    for (const [member, b] of back) await sb.rpc("bridge_unclaim", { key: body.key || "", member, prev: b.prev, emails: b.n });
+    return Response.json({ sent: rows.length - bad.length, failed: bad.length });
+  }
+
+  if (mode === "report") {
+    const { data, error } = await sb.rpc("mail_admin_report", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const rows = (data || []) as { email: string; name: string; data: Record<string, unknown> }[];
+    const bad = await deliver(rows.map(reportLetter));
+    return Response.json({ sent: rows.length - bad.length, failed: bad.length });
+  }
+
+  if (mode === "invite") {
+    const { data, error } = await sb.rpc("mail_invites", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const invs = (data || []) as Invite[];
+    const bad = await deliver(invs.map(invitation));
+    for (const i of bad) await sb.rpc("mail_uninvite", { key: body.key || "", inv: invs[i].id });
+    return Response.json({ sent: invs.length - bad.length, failed: bad.length });
+  }
+
+  const { data, error } = await sb.rpc("mail_claim", { key: body.key || "", mode, member: body.member || null });
+  if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+  const rows = (data || []) as Row[];
+  if (!rows.length) return Response.json({ sent: 0 });
+
+  // one email per member, even when the weekly summary and the updates fall on the same run
+  const byMember = new Map<string, Row[]>();
+  for (const r of rows) byMember.set(r.member_id, [...(byMember.get(r.member_id) || []), r]);
+  const groups = [...byMember.values()];
+  const mails = groups.map((g) => letter(g[0], g));
+
+  const failed = (await deliver(mails)).map((i) => groups[i]);
+  // what was refused goes back, so the next run tries again
+  for (const g of failed) for (const r of g) {
+    if (mode !== "test") await sb.rpc("mail_unclaim", { key: body.key || "", member: r.member_id, kind: r.kind, prev: r.prev });
+  }
+  return Response.json({ sent: mails.length - failed.length, failed: failed.length });
+});

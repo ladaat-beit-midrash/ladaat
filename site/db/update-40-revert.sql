@@ -1,0 +1,20 @@
+-- undo update 40 (the mail bridge). Posts that came by mail stay; only the marker column goes.
+select cron.unschedule('ladaat-bridge-out') where exists (select 1 from cron.job where jobname = 'ladaat-bridge-out');
+select cron.unschedule('ladaat-bridge-in') where exists (select 1 from cron.job where jobname = 'ladaat-bridge-in');
+drop function if exists public.bridge_in_call(text);
+drop function if exists public.bridge_post(text, text, text, text, text, boolean);
+drop function if exists public.bridge_log(text, text, text, text, text);
+drop function if exists public.bridge_status(text);
+drop function if exists public.bridge_unclaim(text, uuid, timestamptz, int);
+drop function if exists public.bridge_claim(text);
+drop function if exists public.admin_bridge_events();
+drop function if exists public.admin_bridge_list();
+drop function if exists public.admin_bridge_set(uuid, boolean);
+drop function if exists public.bridge_key_ok(text);
+drop function if exists public.bridge_sees(uuid, uuid);
+drop table if exists public.bridge_events;
+drop table if exists public.bridge_seen;
+drop table if exists public.bridge_tokens;
+drop table if exists public.mail_bridge;
+alter table public.posts drop column if exists via_mail;
+select 'עדכון 40 הוסר' as status;

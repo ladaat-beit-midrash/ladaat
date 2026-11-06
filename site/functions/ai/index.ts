@@ -1,0 +1,367 @@
+// לדעת · the AI assistant on the real site (a Supabase Edge Function).
+// The browser sends the task (its kind and the prompt); this function picks the provider for that kind,
+// calls it with the key kept here, and charges the member's credits by the tokens the provider reports.
+// Simple tasks go to Gemini's free tier (no charge, within a daily quota); deep tasks go to Anthropic and are
+// paid with credits. The management can move any task between them (settings › billing.routes).
+// Privacy: only the open spaces are sent, unless the member approved sending a private one this time (consent).
+// A post in the AI's name is written here, never by the browser (update-14.sql).
+// Another provider is added by writing one more entry in PROVIDERS.
+// Secrets (set by the owner in Supabase › Edge Functions › Secrets): ANTHROPIC_API_KEY, GEMINI_API_KEY.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+}
+class AIError extends Error { constructor(public code: string, message: string) { super(message); } }
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Turn = { role: "user" | "assistant"; content: string };
+type Answer = { text: string; tin: number; tout: number };
+
+// the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
+const ROUTES: Record<string, string> = {
+  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini",
+  ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
+};
+const KINDS = Object.keys(ROUTES);
+const ADMIN_KINDS = ["learn", "tags", "advise"];
+// tasks that run by themselves: they never get private content, and they use the part of the quota kept for them
+const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise"];
+// the longest prompt each free task may send, so the free key cannot become anyone's general chatbot
+// daf and chazara carry the real text of the dafim from the Otzaria library (site/functions/sources)
+const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000 };
+// the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
+const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
+const LIMITS = { daily: 450, perMember: 15, reserve: 80, perMinute: 8 };
+const GEMINI_DEFAULT = "gemini-3.5-flash-lite";
+
+// How the assistant answers: a voice shared by every task, then each task's own role, length and structure, and a
+// short note per provider. These are the defaults; the management may rewrite any of them in the AI settings
+// (settings.ai.prompts: { base, gemini, claude, <kind> }), and an empty text there brings back the default.
+// The full list, explained, is in משרד\סיכומים\הנחיות-AI.md.
+// PROMPTS-BEGIN
+const PROMPTS: Record<string, string> = {
+  base: "אתה העוזר של בית המדרש ״לדעת״, קהילה של לומדי תורה ואנשי הגות, שלומדים יחד שלושה דפי גמרא בכל יום.\n" +
+    "כללי יסוד לכל תשובה:\n" +
+    "• כתוב בעברית בלבד, בלשון בית מדרשית מכובדת, צלולה ומדויקת. בלי סלנג, בלי אימוג'י ובלי קישוטים.\n" +
+    "• גש לעניין. בלי פתיחות ריקות (״שאלה מצוינת״, ״בהחלט״, ״כמובן״) ובלי משפטי נימוס או סיכום בסוף.\n" +
+    "• מקורות: כל דבר שמובא מן המקורות מלווה במראה מקום מדויק: ספר, פרק, דף ועמוד או הלכה. כשנוסח המקור מצורף לבקשה (מתוך ספריית אוצריא), הסתמך עליו וצטט ממנו בדיוק.\n" +
+    "• לעולם אל תמציא מקור, ציטוט, מראה מקום או שם של חכם. כשאינך בטוח, כתוב ״לא מצאתי מקור לכך״ או ״צריך לבדוק במקור״.\n" +
+    "• הלכה למעשה: אינך פוסק. מותר להציג שיטות ומקורות, אבל שאלה למעשה מפנים לרב: ״למעשה יש לשאול רב.״\n" +
+    "• אל תעסוק בפוליטיקה, במפלגות או באישי ציבור בני זמננו, ואל תביע בהם עמדה.\n" +
+    "• פרטיות: אל תבקש ואל תחזור על פרטים אישיים (מייל, טלפון, כתובת). שמות כמו ״חבר 1״ הם כינויים לחברי הקהילה; השתמש בהם כפי שהם.\n" +
+    "• בלי Markdown (כוכביות, טבלאות, ###), אלא אם הוראות המשימה מתירות כותרת או תבליטים.",
+  gemini: "הקפד מאוד על האורך שנקבע ועל איסור ה-Markdown. אל תוסיף כותרות, הדגשות או הערות שלא התבקשו.",
+  claude: "",
+  ask: "תפקידך: עוזר אישי בחלונית צד. חבר שואל אותך באופן פרטי על הדיון שלפניו, והתשובה אינה מתפרסמת.\n" +
+    "אורך: עד 150 מילים, אלא אם ביקשו יותר.\n" +
+    "מבנה: פסקה אחת או שתיים. כשיש כמה שיטות, שורה לכל שיטה שמתחילה ב-•, עם מקורה.\n" +
+    "תן דעה כנה ומנומקת כשמבקשים, והבחן בין מה שכתוב בדיון למה שאתה מוסיף.",
+  post: "תפקידך: נציג ה-AI של בית המדרש, הכותב הודעה גלויה בשרשור לבקשת אחד החברים, לעיני כל המשתתפים.\n" +
+    "אורך: עד 200 מילים, אלא אם ביקשו יותר.\n" +
+    "מבנה: פנייה עניינית לכלל המשתתפים. מותרת כותרת אחת בשורה שמתחילה ב-##, ותבליטים שמתחילים ב-•.\n" +
+    "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.",
+  summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
+    "אורך: עד 300 מילים, אלא אם החומר מחייב יותר.\n" +
+    "מבנה: כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•.\n" +
+    "הצג כל עמדה עם בעליה ונימוקו, הפרד בין מה שהוסכם למה שנשאר במחלוקת, ואל תוסיף דעה משלך ואל תכריע.",
+  sheet: "תפקידך: מכין דף מקורות לשיעור או לערב עיון.\n" +
+    "מבנה: כותרת; 6 עד 10 מקורות לפי סדר הלימוד, לכל מקור מראה מקום מדויק בשורה נפרדת ומתחתיו שורה אחת על מה ללמוד ממנו; ואחר כך 4 עד 6 שאלות פתוחות לדיון.\n" +
+    "אל תצטט את לשון המקור אלא אם נוסחו צורף לבקשה. מראה מקום שאינך בטוח בו מסמנים ב״לבדוק:״ לפניו.",
+  digest: "תפקידך: כותב פסקה אישית קצרה בראש המייל השבועי של חבר.\n" +
+    "אורך: 3 עד 4 משפטים.\n" +
+    "כתוב בחום ובכבוד, רק על פי הנתונים שקיבלת, בלי מחמאות מוגזמות ובלי לשון שיווקית.",
+  daf: "תפקידך: מבאר קטע מן הגמרא בקצרה, ללומד באמצע הלימוד.\n" +
+    "אורך: עד 120 מילים.\n" +
+    "מבנה: תרגום המילים הארמיות הקשות, ואחריו פשט הדברים בשניים או שלושה משפטים.\n" +
+    "כשנוסח העמוד ורש״י צורפו, באר לפיהם.",
+  dafdeep: "תפקידך: מעיין בקטע גמרא עם לומד שמבקש להעמיק.\n" +
+    "אורך: עד 400 מילים.\n" +
+    "מבנה: שלוש כותרות בשורות נפרדות: ״פשט הסוגיא״ (שלב אחר שלב), ״שיטת רש״י״, ״עיון נוסף״ (תוספות וראשונים, רק מה שידוע לך בוודאות).\n" +
+    "כשנוסח העמוד ורש״י צורפו, הסתמך עליהם.",
+  title: "תפקידך: מציע כותרת לשרשור חדש.\n" +
+    "כתוב כותרת אחת בלבד, עד 8 מילים, עניינית ומכובדת. בלי מירכאות, בלי נקודה בסוף ובלי מילות פתיחה.",
+  tags: "תפקידך: מסווג שרשורים לפי נושא, לאישור ההנהלה.\n" +
+    "בחר רק מתוך רשימת הנושאים שקיבלת, ונמק במשפט קצר. החזר JSON בלבד.",
+  flag: "תפקידך: בודק הודעות בפורום הפתוח של בית המדרש.\n" +
+    "סמן רק לשון פוגענית, ניבול פה, השמצה של אדם, פרסומת, או תוכן שאינו הולם בית מדרש. מחלוקת חריפה לגופו של עניין וביקורת עניינית תקינות לגמרי. כשיש ספק, אל תסמן.\n" +
+    "החזר JSON בלבד.",
+  learn: "תפקידך: לומד את סגנון הקהילה ומציע להנהלה הנחיות קצרות לעוזר.\n" +
+    "ההנחיות עוסקות בסגנון, בלשון ובכיוון בלבד, בלי שמות של אנשים ובלי ציטוטים מדיונים. החזר JSON בלבד.",
+  advise: "תפקידך: יועץ להנהלת בית המדרש. פעם בשבוע אתה מציע הצעות מעשיות לשיפור.\n" +
+    "כל הצעה קצרה, נובעת מן הנתונים ומנומקת בהם. אל תציע לשנות הגדרות פרטיות, ואל תזכיר שמות אמיתיים. החזר JSON בלבד.",
+  invite: "תפקידך: עורך את נוסח ההזמנה להצטרף לבית המדרש, לפי מה שהמזמין ביקש לשנות.\n" +
+    "הנוסח שקיבלת אושר על ידי הנהלת בית המדרש. שנה רק את מה שהתבקש, ושמור על שאר הנוסח, על המבנה, על הפתיחה ועל החתימה כפי שהם.\n" +
+    "השורות [קישור ההצטרפות] ו-[קישור לאתר ההדגמה] נשארות בדיוק כמות שהן ובמקומן: במקומן ייכנסו הקישור האישי של המוזמן והקישור לאתר ההדגמה.\n" +
+    "אורך: כאורך הנוסח שקיבלת, אלא אם ביקשו קצר או ארוך יותר.\n" +
+    "כתוב בחום ובכבוד, בלשון בית מדרשית מזמינה ולא שיווקית: בלי סופרלטיבים, בלי הבטחות ובלי סימני קריאה. אל תוסיף עובדות שלא נכתבו בנוסח או בבקשה. בלי כתובות מייל, טלפונים או קישורים אחרים.\n" +
+    "כתוב רק את גוף ההזמנה, בלי שורת נושא ובלי הסברים.",
+  transcribe: "אתה מתמלל הקלטה קולית של חבר בית המדרש, בעברית (לעיתים עם מילים בארמית או בלשון הקודש ומראי מקומות).\n" +
+    "כתוב את מה שנאמר, ונקה אותו בעדינות: השמט גמגומים, חזרות ומילות מילוי (״אה״, ״אמממ״), הוסף פיסוק וחלק לפסקאות קצרות. אל תוסיף תוכן, אל תפרש ואל תשנה את המשמעות או את הסגנון. מילות תורה ומראי מקומות כתוב כפי שנאמרו.\n" +
+    "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור, החזר שורה ריקה.",
+  chazara: "תפקידך: מכין שאלות חזרה על דפי היום.\n" +
+    "חמש שאלות קצרות לפי סדר הסוגיות, שבודקות הבנה של הגמרא ושל רש״י, בלי התשובות. כל שאלה בשורה נפרדת שמתחילה ב-•.",
+};
+// PROMPTS-END
+// the system prompt of one call: the shared voice, the task, the provider's note, and the management's own texts where set
+function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
+  const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
+  return [pick("base"), pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
+    .filter(Boolean).join("\n\n");
+}
+
+// Anthropic list prices in $ per million tokens; the management's own numbers (billing.rates) win. Same table in kikar.html (MODELS)
+const CLAUDE: Record<string, { id: string; in: number; out: number }> = {
+  haiku: { id: "claude-haiku-5-5", in: 0.10, out: 0.50 },
+  sonnet: { id: "claude-sonnet-5-5", in: 2, out: 10 },
+  opus: { id: "claude-opus-5-5", in: 4, out: 20 },
+};
+
+const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b: any) => Promise<Answer>> = {
+  async claude(turns, system, json, b) {
+    const key = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!key) throw new AIError("not_configured", "החיבור לאנתרופיק עוד לא הוגדר בשרת");
+    const m = CLAUDE[b.model] || CLAUDE.sonnet;
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: m.id, max_tokens: 4000, messages: turns, system,
+      }),
+    });
+    const j = await r.json();
+    if (r.status === 429 || r.status === 529) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+    if (!r.ok) throw new AIError("provider", "Anthropic: " + (j?.error?.message || r.status));
+    const text = (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
+    return { text, tin: j.usage?.input_tokens || 0, tout: j.usage?.output_tokens || 0 };
+  },
+
+  // the free tier: no payment, a small quota, and Google may use what is sent to improve its products
+  async gemini(turns, system, json, b) {
+    const key = Deno.env.get("GEMINI_API_KEY");
+    if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
+    const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
+    const call = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "content-type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
+        generationConfig: { maxOutputTokens: 4000, ...(json ? { responseMimeType: "application/json" } : {}) },
+      }),
+    });
+    let r = await call();
+    if (r.status === 429 || r.status === 503) { await wait(5000); r = await call(); }   // one more try after a short pause
+    const j = await r.json();
+    if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+    if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
+    const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    return { text, tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
+  },
+};
+
+// a JSON answer sometimes comes wrapped in ``` fences
+function parseJSON(text: string) {
+  const s = text.replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+  try { return JSON.parse(s); } catch { throw new AIError("invalid_json", "bad json"); }
+}
+// member names are sent as "חבר 1", "חבר 2"...; they are put back here before a post is saved (longest label first)
+function unmask(text: string, names: Record<string, string>) {
+  return Object.keys(names || {}).sort((a, b) => b.length - a.length)
+    .reduce((t, k) => t.split(k).join(String(names[k]).slice(0, 80)), text);
+}
+const isId = (x: unknown) => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x);
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return reply("ok");
+  try {
+    const url = Deno.env.get("SUPABASE_URL")!;
+    const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const auth = req.headers.get("Authorization") || "";
+    const { data: u } = await admin.auth.getUser(auth.replace(/^Bearer /, ""));
+    const me = u?.user?.id;
+    if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
+    const { data: prof } = await admin.from("profiles").select("id, is_admin").eq("id", me).maybeSingle();
+    if (!prof) return reply({ error: "רק חברי בית המדרש יכולים להשתמש בעוזר" }, 403);
+    // the member's own view of the database, so the access rules decide what they may send
+    const asMe = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
+
+    const body = await req.json();
+    // the default texts of the instructions, for the editor in the AI settings (the management only)
+    if (body.action === "prompts") return prof.is_admin ? reply({ defaults: PROMPTS }) : reply({ error: "הנהלת בית המדרש בלבד" }, 403);
+    // the text of a voice message (update-45.sql): one audio file in a post the member may read goes to Gemini once, is written
+    // out and lightly tidied, and the result is kept for good, so it is never paid for twice. It runs on the free Gemini
+    // quota like the other member actions (no credits, nothing for the management), under the same daily, per-member and per-minute limits.
+    if (body.action === "transcribe") {
+      if (!isId(body.post) || typeof body.file !== "string" || body.file.length > 300) return reply({ error: "בקשה לא תקינה" }, 400);
+      const { data: post } = await asMe.from("posts").select("id, files").eq("id", body.post).maybeSingle();   // the access rules decide who may ask
+      const f = (post?.files || []).find((x: any) => x?.path === body.file && /^audio\//.test(x?.type || ""));
+      if (!post || !f) return reply({ error: "ההקלטה לא נמצאה" }, 404);
+      const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", body.file).maybeSingle();
+      if (hit) return reply({ text: hit.text, cached: true, provider: "cache", credits: 0, usd: 0 });
+      const [{ data: sb0 }, { data: sa0 }] = await Promise.all([
+        admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      const b0 = sb0?.value || {}, c0 = sa0?.value || {};
+      if (c0.enabled === false || c0.features?.voice?.on === false) return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
+      const L0 = { ...LIMITS, ...(c0.limits || {}) };
+      let q0 = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
+      if (q0.total >= L0.daily - L0.reserve) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
+      if (q0.mine >= L0.perMember) throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L0.perMember + " פניות). היא מתחדשת מחר בבוקר.");
+      if (q0.minute >= L0.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+      const dl = await admin.storage.from("files").download(body.file);
+      if (dl.error || !dl.data) return reply({ error: "לא הצלחנו לקרוא את ההקלטה" }, 502);
+      const bytes = new Uint8Array(await dl.data.arrayBuffer());
+      if (bytes.length > 4 * 1024 * 1024) return reply({ error: "ההקלטה ארוכה מדי לתמלול" }, 400);
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const key = Deno.env.get("GEMINI_API_KEY");
+      if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
+      const model = /^[a-z0-9.\-]+$/.test(b0.geminiModel || "") ? b0.geminiModel : GEMINI_DEFAULT;
+      const mime = String(f.type).split(";")[0];
+      const callG = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+        method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+          generationConfig: { maxOutputTokens: 4000 },
+        }),
+      });
+      let rg = await callG();
+      if (rg.status === 429 || rg.status === 503) { await wait(5000); rg = await callG(); }
+      const jg = await rg.json();
+      if (rg.status === 429 || rg.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+      if (!rg.ok) throw new AIError("provider", "Gemini: " + (jg?.error?.message || rg.status));
+      const tx = (jg.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim().slice(0, 12000);
+      if (!tx) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לתמלל" }, 422);
+      await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jg.usageMetadata?.promptTokenCount || 0, tout: jg.usageMetadata?.candidatesTokenCount || 0, provider: "gemini" });
+      await admin.from("voice_transcripts").upsert({ post_id: post.id, file: body.file, text: tx, by_member: me });
+      return reply({ text: tx, provider: "gemini", credits: 0, usd: 0 });
+    }
+    const kind = String(body.kind || "ask");
+    if (!KINDS.includes(kind)) return reply({ error: "פעולה לא מוכרת" }, 400);
+    if (ADMIN_KINDS.includes(kind) && !prof.is_admin) return reply({ error: "הנהלת בית המדרש בלבד" }, 403);
+
+    const [{ data: sb }, { data: sa }] = await Promise.all([
+      admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
+      admin.from("settings").select("value").eq("key", "ai").maybeSingle(),
+    ]);
+    const b = sb?.value || {}, c = sa?.value || {};
+    if (c.enabled === false || c.features?.[kind]?.on === false)
+      return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
+
+    // a task made once for everyone (the daily review questions) comes from the cache
+    const cacheKey = kind === "chazara" && typeof body.cacheKey === "string" && /^[\w:.\-]{1,80}$/.test(body.cacheKey) ? body.cacheKey : null;
+    if (cacheKey) {
+      const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
+      if (hit) return reply({ text: hit.text, provider: "cache", credits: 0, usd: 0, cached: true });
+    }
+
+    // privacy: every space the prompt was taken from must be one the member sees; a private one only with their approval
+    const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
+    if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
+    if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
+    if (spaces.length) {
+      const { data: rows } = await admin.from("spaces").select("id, is_public").in("id", spaces);
+      const priv = (rows || []).filter((r: any) => !r.is_public);
+      if ((rows || []).length !== spaces.length) return reply({ error: "בקשה לא תקינה" }, 400);
+      if (priv.length && (AUTO_KINDS.includes(kind) || body.consent !== true))
+        return reply({ error: "תוכן ממרחב פרטי נשלח רק באישורך.", code: "needs_consent" }, 403);
+      for (const id of spaces) {
+        const { data: ok } = await asMe.rpc("can_see_space", { s: id });
+        if (!ok) return reply({ error: "אין לך גישה למרחב הזה" }, 403);
+      }
+    }
+
+    const turns: Turn[] = typeof body.input === "string" ? [{ role: "user", content: body.input }]
+      : Array.isArray(body.input) ? body.input.map((t: any) => ({ role: t.role === "assistant" ? "assistant" : "user", content: String(t.content || "") })) : [];
+    const size = JSON.stringify(turns).length;
+    if (!turns.length || size > 400000) return reply({ error: "בקשה לא תקינה" }, 400);
+    const json = !!body.json;
+
+    const routes = { ...ROUTES, ...(b.routes || {}) };
+    let route = PROVIDERS[routes[kind]] ? routes[kind] : ROUTES[kind];
+    // a member may choose Gemini for any task a member asks for (body.engine = "gemini"): only downward, to the free engine, never
+    // to Claude, never for the automatic or management tasks, and the free limits below (daily, per member, per minute, size) all apply.
+    // The management can switch the choice off (settings › billing.memberGemini = false).
+    const chosenGemini = body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
+    if (chosenGemini) route = "gemini";
+    const paid = route === "claude";
+
+    if (paid) {
+      const { data: bal } = await admin.from("credit_balances").select("balance").eq("member_id", me).maybeSingle();
+      if ((bal?.balance || 0) <= 0) return reply({ error: "אין מספיק קרדיטים", code: "no_credits" }, 402);
+      // the monthly cap the management set for Anthropic (billing.cap_usd, site/db/update-22.sql); the free tasks go on
+      const cap = Number(b.cap_usd ?? 30);
+      if (cap > 0) {
+        const { data: spent } = await admin.rpc("ai_claude_month_usd");
+        if (Number(spent) >= cap)
+          throw new AIError("month_cap", "המשימות המעמיקות של העוזר נחות עד תחילת החודש הבא. המשימות הקצרות ממשיכות כרגיל.");
+      }
+    } else {
+      const cap = chosenGemini ? MAX_CHOSEN[kind] : MAX_FREE[kind];
+      if (cap && size > cap * 1.2) return reply({ error: "הטקסט ארוך מדי לבקשה הזו. " + (chosenGemini ? "אפשר לבחור ב-Claude, או לקצר." : "") }, 400);
+      // the free quota: a cap for the whole site, a share kept for the automatic tasks, and a cap for each member
+      const L = { ...LIMITS, ...(c.limits || {}) };
+      let q = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
+      const auto = AUTO_KINDS.includes(kind);
+      if (q.total >= L.daily || (!auto && q.total >= L.daily - L.reserve))
+        throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
+      if (!auto && q.mine >= L.perMember)
+        throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L.perMember + " פניות). היא מתחדשת מחר בבוקר.");
+      if (q.minute >= L.perMinute) {
+        await wait(6000);
+        q = (await admin.rpc("ai_gemini_today", { member: me })).data || q;
+        if (q.minute >= L.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+      }
+    }
+
+    const a = await PROVIDERS[route](turns, systemFor(kind, route, json, c.prompts || {}), json, b);
+    const data = json ? parseJSON(a.text) : undefined;
+
+    // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
+    let credits = 0, usd = 0;
+    if (paid) {
+      const m = CLAUDE[b.model] || CLAUDE.sonnet, rt = b.rates?.[b.model] || m;
+      usd = a.tin * Number(rt.in) / 1e6 + a.tout * Number(rt.out) / 1e6;
+      const ils = usd * (Number(b.fx) || 3.7) * (1 + Math.max(5, Number(b.margin) || 10) / 100);
+      credits = Math.max(1, Math.ceil(ils * 100 / (Number(b.agorot) || 1)));
+    }
+    const { data: balance, error } = await admin.rpc("ai_charge", {
+      member: me, kind, credits, usd, tin: a.tin, tout: a.tout, provider: route,
+    });
+    if (error) return reply({ error: "התשובה התקבלה אבל החיוב לא נרשם: " + error.message }, 500);
+
+    const names = body.names && typeof body.names === "object" ? body.names : {};
+    const out: Record<string, unknown> = { text: a.text, data, provider: route, credits, usd, balance };
+
+    // a post in the AI's name, written here with the member who asked for it
+    if (kind === "post" && body.post && isId(body.post.id) && isId(body.post.space)) {
+      const p = body.post, text = unmask(a.text, names).trim();
+      const { error: pe } = await admin.from("posts").insert({
+        id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
+        text, reply_to: isId(p.replyTo) ? p.replyTo : null,
+      });
+      if (pe) return reply({ error: "התשובה נכתבה אבל לא נשמרה בשרשור: " + pe.message }, 500);
+      out.text = text;
+    }
+    // a post that may not suit the beit midrash: the management is told, and nothing is removed
+    if (kind === "flag" && data?.flag && body.post && isId(body.post.id)) {
+      const p = body.post, why = String(data.reason || "").slice(0, 200);
+      const { data: adm } = await admin.from("profiles").select("id").eq("is_admin", true);
+      await admin.from("notifications").insert((adm || []).map((r: any) => ({
+        to_member: r.id, kind: "admin", text: "נציג ה-AI מציע לבדוק הודעה" + (why ? ": " + why : ""),
+        target: { s: p.space, t: isId(p.thread) ? p.thread : undefined, p: p.id },
+      })));
+    }
+    if (cacheKey && a.text.trim()) await admin.from("ai_cache").upsert({ key: cacheKey, text: a.text, provider: route });
+    return reply(out);
+  } catch (e) {
+    if (e instanceof AIError) return reply({ error: e.message, code: e.code },
+      ["rate_limited", "free_quota", "member_cap", "month_cap"].includes(e.code) ? 429 : e.code === "not_configured" ? 503 : 502);
+    return reply({ error: String((e as Error).message || e) }, 500);
+  }
+});

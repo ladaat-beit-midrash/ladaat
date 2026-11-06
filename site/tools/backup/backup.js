@@ -1,0 +1,85 @@
+// A nightly copy of the database on this computer, because the free plan keeps none.
+//   node site\tools\backup\backup.js          writes a dated folder, keeps the last 14
+//   node site\tools\backup\backup.js --dry    only counts rows, writes nothing
+// Reads through a read-only transaction with the key in site\secrets.txt, which is never printed. The folder is outside the project, so it never
+// reaches a version copy or the site. It holds members' data: it stays on this computer and is not sent or synced anywhere.
+// What it does NOT hold: the files in Storage (only their list; their bytes would need the service key) and the secrets in the vault and in Edge Functions.
+const fs = require("fs"), path = require("path"), os = require("os");
+
+const REF = "jclvtrmxlqnuxopfcwyv", KEEP = 14, PAGE = 5000;
+const ROOT = path.resolve(__dirname, "..", "..", "..");
+// the home folder itself, because Documents and Desktop are what cloud sync usually takes
+const HOME = process.env.LADAAT_BACKUP_DIR || path.join(os.homedir(), "לדעת-גיבויים");
+// no secrets on disk: password hashes and login, recovery and bridge tokens stay out. After a restore members set a new password, and the mail bridge issues new links
+const SECRET_COLUMN = /(token|secret|password|api_?key)/i;
+const DRY = process.argv.includes("--dry");
+const key = fs.readFileSync(path.join(ROOT, "site", "secrets.txt"), "utf8").split(/\r?\n/).find((l) => /^\s*sbp_\S+\s*$/.test(l)).trim();
+
+async function ask(sql) {
+  for (let attempt = 1; ; attempt++) {
+    const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
+      method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: `begin read only; ${sql}; ` }), signal: AbortSignal.timeout(120000),
+    }).catch((e) => ({ ok: false, status: 0, json: async () => ({ message: e.message }) }));
+    if (r.ok) return r.json();
+    const why = await r.json().catch(() => ({}));
+    if (attempt >= 4 || (r.status >= 400 && r.status < 500 && r.status !== 429)) throw new Error(`${r.status} ${String(why.message || "").slice(0, 200)}`);
+    await new Promise((ok) => setTimeout(ok, attempt * attempt * 5000));
+  }
+}
+
+// the tables that make up the site; auth is here because without its accounts the members' rows cannot be restored
+const DATA = async () => [...(await ask(`select schemaname||'.'||quote_ident(tablename) t from pg_tables where schemaname='public' order by 1`)).map((x) => x.t),
+  "auth.users", "auth.identities", "storage.objects", "storage.buckets", "cron.job"];
+
+const STRUCTURE = {
+  columns: `select table_schema s, table_name t, column_name c, ordinal_position o, data_type d, udt_name u, is_nullable n, column_default v from information_schema.columns where table_schema='public' order by 2,4`,
+  constraints: `select conrelid::regclass::text t, conname n, pg_get_constraintdef(oid) d from pg_constraint where connamespace='public'::regnamespace order by 1,2`,
+  indexes: `select tablename t, indexname n, indexdef d from pg_indexes where schemaname='public' order by 1,2`,
+  policies: `select schemaname s, tablename t, policyname n, permissive p, roles::text r, cmd c, qual q, with_check w from pg_policies where schemaname in ('public','storage') order by 1,2,3`,
+  functions: `select p.proname n, pg_get_function_identity_arguments(p.oid) a, pg_get_functiondef(p.oid) d from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and not exists (select 1 from pg_depend x where x.objid=p.oid and x.deptype='e') order by 1,2`,
+  triggers: `select c.relname t, tg.tgname n, pg_get_triggerdef(tg.oid) d from pg_trigger tg join pg_class c on c.oid=tg.tgrelid where c.relnamespace='public'::regnamespace and not tg.tgisinternal order by 1,2`,
+  views: `select viewname n, definition d from pg_views where schemaname='public'`,
+  publication: `select tablename t from pg_publication_tables where pubname='supabase_realtime' order by 1`,
+};
+
+(async () => {
+  const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).replace(" ", "_").replace(/:/g, "-");
+  const tables = await DATA();
+  const dir = path.join(HOME, stamp), tmp = dir + ".partial", counts = {};
+  if (!DRY) fs.mkdirSync(path.join(tmp, "data"), { recursive: true });
+
+  for (const t of tables) {
+    const [{ n }] = await ask(`select count(*)::int n from ${t}`);
+    counts[t] = n;
+    if (DRY || !n) continue;
+    const [schema, name] = t.split(".");
+    const cols = (await ask(`select column_name c from information_schema.columns where table_schema='${schema}' and table_name='${name}' order by ordinal_position`))
+      .map((x) => x.c).filter((c) => !SECRET_COLUMN.test(c)).map((c) => `"${c}"`).join(", ");
+    // one JSON row per line, so a big table never has to fit in memory and a damaged line loses only itself
+    const out = fs.createWriteStream(path.join(tmp, "data", t + ".jsonl"));
+    let written = 0;
+    for (let from = 0; from < n; from += PAGE) {
+      const rows = await ask(`select to_jsonb(x) j from (select ${cols} from ${t} offset ${from} limit ${PAGE}) x`);
+      for (const r of rows) { out.write(JSON.stringify(r.j) + "\n"); written++; }
+      if (!rows.length) break;
+    }
+    await new Promise((ok, no) => out.end((e) => (e ? no(e) : ok())));
+    if (written < n) throw new Error(`${t}: נכתבו ${written} מתוך ${n}`);
+  }
+
+  if (DRY) { Object.entries(counts).forEach(([t, n]) => console.log(String(n).padStart(7), t)); console.log("בדיקה בלבד. לא נכתב דבר."); return; }
+
+  const structure = {};
+  for (const name of Object.keys(STRUCTURE)) structure[name] = await ask(STRUCTURE[name]);
+  fs.writeFileSync(path.join(tmp, "structure.json"), JSON.stringify(structure, null, 1));
+  fs.writeFileSync(path.join(tmp, "manifest.json"), JSON.stringify({ at: new Date().toISOString(), project: REF, counts, notIncluded: ["storage file bytes", "vault secrets", "edge function secrets"] }, null, 1));
+  // only a finished copy gets its real name, so a run that died never looks like a backup
+  fs.renameSync(tmp, dir);
+
+  const old = fs.readdirSync(HOME).filter((d) => /^\d{4}-\d\d-\d\d_/.test(d)).sort();
+  old.filter((d) => d.endsWith(".partial")).forEach((d) => fs.rmSync(path.join(HOME, d), { recursive: true, force: true }));
+  const whole = old.filter((d) => !d.endsWith(".partial"));
+  whole.slice(0, Math.max(0, whole.length - KEEP)).forEach((d) => fs.rmSync(path.join(HOME, d), { recursive: true, force: true }));
+  console.log("נשמר:", dir, "·", Object.values(counts).reduce((a, b) => a + b, 0), "שורות");
+})().catch((e) => { console.error("הגיבוי נכשל:", e.message); process.exit(1); });

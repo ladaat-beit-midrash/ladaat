@@ -1,0 +1,28 @@
+# Only what is named here is tracked. A new file at the top of the project stays out until someone adds it, so a stray file with a key cannot slip in.
+/*
+!/.gitignore
+!/kikar.html
+!/media/
+!/site/
+!/משרד/
+
+# secrets, by name, anywhere
+secrets*
+*secret*
+*סיסמה*
+*סיסמא*
+*סוד*
+*.env
+.env*
+
+# what is built, kept elsewhere or temporary
+/site/public/
+/site/.wrangler/
+/משרד/זמני/
+/משרד/תמונות/
+/משרד/תפוס.txt
+/משרד/גיבוי-kikar-*
+node_modules/
+
+# an old account's password, written in plain text (the account was removed in update-20)
+/site/db/update-5.sql
