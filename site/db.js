@@ -10,7 +10,9 @@
 (function () {
   "use strict";
   var cfg = window.LADAAT_CONFIG;
-  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
+  // the connection's heartbeat runs in a worker, because browsers slow down the timers of a page in the background and the server cuts a socket that is silent for a minute
+  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true },
+    realtime: { worker: !!window.Worker, heartbeatCallback: function (status) { if (status === "disconnected") try { sb.realtime.connect(); } catch (e) {} } } });
 
   // the two open spaces and the inner circle keep the short names the site uses
   var slugToId = {}, idToSlug = {};
@@ -671,8 +673,9 @@
     if (err && err.message) outage.why = String(err.message).slice(0, 80);
   }
   function outageEnd() { if (!outage) return; var o = outage; outage = null; clearTimeout(stillT); outageWrite(o, true); }
-  // the socket's own reason, and how many times it fell; the older client library has these hooks too, and without them the row just says less
-  if (sb.realtime && sb.realtime.onClose) sb.realtime.onClose(function (e) { if (outage) { outage.tries++; if (e && e.code) outage.code = e.code; } });
+  // the socket's own reason, and how many times it fell; if a future library moves this hook, the row just says less
+  var socketHooks = sb.realtime && sb.realtime.socketAdapter;
+  if (socketHooks && socketHooks.onClose) socketHooks.onClose(function (e) { if (outage) { outage.tries++; if (e && e.code) outage.code = e.code; } });
   var LIVE_TABLES = ["posts", "threads", "reactions", "poll_votes", "notifications", "events", "event_answers", "space_members", "spaces", "chavruta", "simchas", "simcha_wishes",
     // added by update-33.sql: members, tags, texts, settings, credits and applications also arrive without a refresh
     "profiles", "categories", "site_texts", "settings", "credit_balances", "applications", "app_recommenders", "invitations", "contacts", "purchases", "ai_usage", "tag_access",

@@ -1,0 +1,133 @@
+// The whole of Supabase on this computer, just enough for the real client library to talk to: REST, sign-in and a real WebSocket for the live connection.
+// The page is the real build, with the real db.js and the real library, so what is tested is what members run. Nothing leaves this computer.
+// Run: node site\tools\tests\fake-server.js [path to supabase.js]     then open http://127.0.0.1:8794
+// Control and watch: /debug (what happened), /debug/drop (cut every socket), /debug/refuse?n=3 (refuse the next joins), /debug/push (a new post arrives live)
+const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const SITE = path.join(__dirname, "..", ".."), PUBLIC = path.join(SITE, "public");
+const LIB = process.argv[2] || path.join(SITE, "..", "משרד", "זמני", "lib", "supabase.js");
+const PORT = 8794, ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
+
+const db = {
+  profiles: [{ id: ME, name: "משה בדיקה", email: "a@example.com", is_admin: false, is_inner: false, joined_at: "2026-01-01T00:00:00Z", prefs: { ui: { toured: true, noTips: true, aboutSeen: true, aiToured: true } } }, { id: OTHER, name: "ראובן בדיקה", email: "b@example.com", is_admin: false, joined_at: "2026-01-01T00:00:00Z", prefs: {} }],
+  spaces: [{ id: SP, slug: "general", kind: "forum", is_public: true, name: "", created_at: "2026-01-01T00:00:00Z" }],
+  threads: [{ id: TH, space_id: SP, kind: "thread", title: "דיון לבדיקה", author: OTHER, tags: [], views: 1, pinned: false, created_at: "2026-11-01T00:00:00Z" }],
+  posts: [{ id: "00000000-0000-4000-8000-0000000000cc", space_id: SP, thread_id: TH, author: OTHER, text: "הודעה ראשונה", created_at: "2026-11-01T00:00:00Z" }],
+  categories: [{ name: "כללי", sort: 1, restricted: false }],
+};
+const seen = { connections: 0, closed: 0, joins: [], heartbeats: [], presence: [], writes: [], formats: new Set(), frames: 0, errors: [] };
+let sockets = new Set(), refuseNext = 0, restMode = "ok";
+
+// ---------- a WebSocket by hand: Node has a client built in, but no server ----------
+function frame(text) {
+  const body = Buffer.from(text), n = body.length;
+  const head = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : (() => { const h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(n), 2); return h; })();
+  return Buffer.concat([head, body]);
+}
+function readFrames(sock, onText) {
+  let buf = Buffer.alloc(0);
+  sock.on("data", (d) => {
+    buf = Buffer.concat([buf, d]);
+    for (;;) {
+      if (buf.length < 2) return;
+      const op = buf[0] & 15, masked = buf[1] & 128;
+      let n = buf[1] & 127, at = 2;
+      if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); at = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); at = 10; }
+      if (buf.length < at + (masked ? 4 : 0) + n) return;
+      const mask = masked ? buf.subarray(at, at + 4) : null; if (masked) at += 4;
+      const body = Buffer.from(buf.subarray(at, at + n)); if (mask) for (let i = 0; i < n; i++) body[i] ^= mask[i % 4];
+      buf = buf.subarray(at + n);
+      if (op === 8) { sock.end(); return; }
+      if (op === 9) { sock.write(Buffer.concat([Buffer.from([0x8a, body.length]), body])); continue; }
+      if (op === 1) onText(body.toString());
+      else if (op === 2) seen.errors.push("binary frame " + body.length);
+    }
+  });
+}
+function onSocket(sock) {
+  seen.connections++; sockets.add(sock);
+  sock.topics = new Map();
+  const close = () => { if (sockets.delete(sock)) seen.closed++; };
+  sock.on("close", close); sock.on("error", close);
+  readFrames(sock, (text) => {
+    seen.frames++;
+    const m = JSON.parse(text), isArr = Array.isArray(m);
+    seen.formats.add(isArr ? "array" : "object");
+    const [joinRef, ref, topic, event, payload] = isArr ? m : [m.join_ref, m.ref, m.topic, m.event, m.payload];
+    const say = (jr, r, t, e, p) => sock.write(frame(JSON.stringify(isArr ? [jr, r, t, e, p] : { join_ref: jr, ref: r, topic: t, event: e, payload: p })));
+    const ok = (response = {}) => say(joinRef, ref, topic, "phx_reply", { status: "ok", response });
+    if (event === "heartbeat") { seen.heartbeats.push(Date.now()); return ok(); }
+    if (event === "phx_join") {
+      seen.joins.push({ at: Date.now(), topic, config: Object.keys((payload && payload.config) || {}) });
+      if (refuseNext > 0) { refuseNext--; return say(joinRef, ref, topic, "phx_reply", { status: "error", response: { reason: "InitializingProjectConnection" } }); }
+      const changes = ((payload.config && payload.config.postgres_changes) || []).map((c, i) => ({ ...c, id: i + 1 }));
+      sock.topics.set(topic, { changes, joinRef });
+      return ok({ postgres_changes: changes });
+    }
+    if (event === "phx_leave") { sock.topics.delete(topic); return ok(); }
+    if (event === "presence") { seen.presence.push({ at: Date.now(), what: payload && payload.event }); return ok(); }
+    if (event === "access_token") return ok();
+    return ok();
+  });
+}
+function push(table, record) {
+  for (const sock of sockets) for (const [topic, t] of sock.topics) {
+    const hit = t.changes.find((c) => c.table === table); if (!hit) continue;
+    const payload = { ids: [hit.id], data: { type: "INSERT", schema: "public", table, commit_timestamp: new Date().toISOString(), errors: null, columns: Object.keys(record).map((name) => ({ name, type: "text" })), record } };
+    sock.write(frame(JSON.stringify(seen.formats.has("array") ? [null, null, topic, "postgres_changes", payload] : { topic, event: "postgres_changes", payload, ref: null })));
+  }
+}
+
+// ---------- the page, REST and sign-in ----------
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const FAR = Math.floor(Date.now() / 1000) + 86400;
+const token = b64({ alg: "HS256" }) + "." + b64({ sub: ME, role: "authenticated", exp: FAR, aud: "authenticated" }) + ".x";
+const user = { id: ME, aud: "authenticated", role: "authenticated", email: "a@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+const SEED = `<script>localStorage.setItem("sb-127-auth-token", ${JSON.stringify(JSON.stringify({ access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user }))});
+window.__workers = 0; (function () { var W = window.Worker; window.Worker = function (u) { window.__workers++; window.__workerUrl = String(u).slice(0, 5); return new W(u); }; })();</script>`;
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Expose-Headers": "*" };
+const json = (res, status, o) => { res.writeHead(status, { ...CORS, "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };
+
+http.createServer((req, res) => {
+  const u = new URL(req.url, "http://x"), p = decodeURIComponent(u.pathname);
+  if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
+  if (p === "/") {
+    const page = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8").replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^"]*"[^>]*><\/script>/, SEED + '<script src="supabase.js"></script>');
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end(page);
+  }
+  if (p === "/supabase.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(LIB)); }
+  if (p === "/db.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(SITE, "db.js"))); }
+  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key" };`); }
+  if (p === "/debug") { const hb = seen.heartbeats, gaps = hb.slice(1).map((t, i) => Math.round((t - hb[i]) / 1000)); return json(res, 200, { ...seen, formats: [...seen.formats], heartbeats: hb.length, heartbeatGaps: gaps.slice(-6), open: sockets.size, posts: db.posts.length, joins: seen.joins.length, joinConfig: seen.joins.slice(-1)[0], presence: seen.presence.slice(-4).map((x) => x.what) }); }
+  if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
+  if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
+  if (p === "/debug/refuse") { refuseNext = +u.searchParams.get("n") || 1; return json(res, 200, { refuseNext }); }
+  if (p === "/debug/push") { const r = { id: crypto.randomUUID(), space_id: SP, thread_id: TH, author: OTHER, text: u.searchParams.get("text") || "הודעה חיה", created_at: new Date().toISOString() }; db.posts.push(r); push("posts", r); return json(res, 200, { pushed: r.id }); }
+  if (p.startsWith("/auth/v1/user")) return json(res, 200, user);
+  if (p.startsWith("/auth/v1/token")) return json(res, 200, { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user });
+  if (p.startsWith("/auth/v1/logout")) { res.writeHead(204, CORS); return res.end(); }
+  if (p.startsWith("/rest/v1/rpc/")) return json(res, 200, null);
+  if (p.startsWith("/rest/v1/")) {
+    const table = p.split("/").pop(); let body = ""; req.on("data", (d) => (body += d));
+    return req.on("end", () => {
+      const rows = (db[table] = db[table] || []);
+      const eq = [...u.searchParams].filter(([, v]) => /^eq\./.test(v)).map(([k, v]) => [k, v.slice(3)]);
+      const hit = (x) => eq.every(([k, v]) => String(x[k]) === v);
+      if (req.method === "GET") { const from = +u.searchParams.get("offset") || 0, n = +u.searchParams.get("limit") || 1000; return json(res, 200, rows.filter(hit).slice(from, from + n)); }
+      seen.writes.push([table, req.method]);
+      if (restMode === "down" && table !== "client_errors") return req.socket.destroy();
+      if (restMode === "refuse" && table === "posts") return json(res, 403, { code: "42501", message: "new row violates row-level security policy", details: null, hint: null });
+      if (req.method === "POST") { const row = JSON.parse(body); const list = Array.isArray(row) ? row : [row]; list.forEach((r) => { const at = r.id ? rows.findIndex((x) => x.id === r.id) : -1; if (at >= 0) Object.assign(rows[at], r); else rows.push(r); }); return json(res, 201, []); }
+      if (req.method === "PATCH") { rows.filter(hit).forEach((x) => Object.assign(x, JSON.parse(body))); return json(res, 200, rows.filter(hit)); }
+      if (req.method === "DELETE") { db[table] = rows.filter((x) => !hit(x)); return json(res, 200, []); }
+      return json(res, 405, {});
+    });
+  }
+  const file = path.join(PUBLIC, p);
+  if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { "Content-Type": { ".js": "text/javascript; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".json": "application/json" }[path.extname(file)] || "application/octet-stream" });
+  res.end(fs.readFileSync(file));
+}).on("upgrade", (req, sock) => {
+  const accept = crypto.createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+  sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+  onSocket(sock);
+}).listen(PORT, "127.0.0.1", () => console.log("http://127.0.0.1:" + PORT));
