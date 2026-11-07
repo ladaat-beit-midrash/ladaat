@@ -390,6 +390,15 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .react-pill .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .react-pill span { margin-inline-start: 2px; }
 .react-pill:hover { background: var(--sunk); }
+/* quick reactions: a thin row on the top edge of another member's message, shown while the pointer is on it */
+.hov-reacts { position: absolute; top: -17px; inset-inline-end: 6px; z-index: 3; display: none; gap: 1px; padding: 2px 3px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+.chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { display: flex; }
+.chat-panel .bubble.menu-on .hov-reacts { display: none; }
+.hov-reacts button { width: 26px; height: 26px; border: none; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.hov-reacts button:hover, .hov-reacts button:focus-visible { background: var(--sunk); }
+.hov-reacts button.on { background: var(--accent-soft); }
+.hov-reacts .ic { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dock-head .dock-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-panel .bubble.menu-on .bx { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent); }
 .fwd-note { display: flex; align-items: center; gap: 4px; font-size: .72rem; color: var(--muted); font-style: italic; }
 .fwd-note .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; }
@@ -3299,20 +3308,33 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (id === AI || id === state.me) return null;
     return h("i", { class: "pdot" + (ONLINE[id] ? " on" : ""), "data-m": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
   }
-  // "מקליד…": only in the open private chat, from a member of that chat; it goes after about 5 seconds of silence, and when their message arrives
-  var TYPING_MS = 5000, typingT = 0;
+  // "מקליד…": in the open chat (the main window or the side panel), private or the beit midrash chat, from a member who may write there;
+  // it goes after about 5 seconds of silence, and when their message arrives. Several people at once: "X ו-Y מקלידים…". Nothing is stored.
+  var TYPING_MS = 5000;
   function typingText(s) {
-    var tp = ui.typing && ui.typing[s.id];
-    if (!tp || Date.now() - tp.ts >= TYPING_MS || s.public) return "";
-    if ((s.messages || []).some(function (m) { return m.author === tp.from && m.ts >= tp.ts - 1500; })) return "";
-    return first(tp.from) + " מקליד…";
+    var tp = ui.typing && ui.typing[s.id], now = Date.now(), names = [];
+    if (!tp) return "";
+    Object.keys(tp).forEach(function (id) {
+      if (now - tp[id] >= TYPING_MS) return;
+      if ((s.messages || []).some(function (m) { return m.author === id && m.ts >= tp[id] - 1500; })) return;
+      names.push(first(id));
+    });
+    return !names.length ? "" : names.length === 1 ? names[0] + " מקליד…" : names.length === 2 ? names[0] + " ו" + names[1] + " מקלידים…" : "כמה חברים מקלידים…";
+  }
+  function paintTyping(spaceId) {
+    var s = space(spaceId); if (!s) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.typing-note[data-space="' + spaceId + '"]'), function (el) { el.textContent = typingText(s); });
   }
   function onTyping(from, spaceId) {
+    if (!state || !state.me) return;
     var s = space(spaceId);
-    if (!state || !s || s.kind !== "chat" || s.public || s.members.indexOf(from) === -1 || from === state.me || ui.space !== s.id) return;
-    (ui.typing = ui.typing || {})[s.id] = { from: from, ts: Date.now() };
-    var el = document.getElementById("typing-note"); if (el) el.textContent = typingText(s);
-    clearTimeout(typingT); typingT = setTimeout(function () { var e2 = document.getElementById("typing-note"); if (e2) e2.textContent = ""; }, TYPING_MS);
+    if (!s || s.kind !== "chat" || from === state.me) return;
+    if (s.public ? !state.users.some(function (u) { return u.id === from; }) : s.members.indexOf(from) === -1) return;
+    // only a chat that is on the screen now (the main window or the side panel) is told; the rest is dropped at once
+    if (ui.space !== s.id && !(ui.dockOpen && (ui.dockSpace || "lobby") === s.id)) return;
+    ((ui.typing = ui.typing || {})[s.id] = ui.typing[s.id] || {})[from] = Date.now();
+    paintTyping(s.id);
+    setTimeout(function () { paintTyping(s.id); }, TYPING_MS + 100);
   }
   function setPresence(ids) {
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
@@ -3950,6 +3972,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, "+ הזמנת משתתפים") : null,
+        // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בצד") : null,
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm", type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           style: ui.confirmDelSpace === s.id ? "color:var(--danger);font-weight:700" : null,
@@ -3986,6 +4010,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (ui.thread) return "thread";
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
+  // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
+  var sceneBoxes = {};
   function natureScene() {
     var main = document.getElementById("main");
     main.querySelectorAll(":scope > .sw-scene").forEach(function (e) { e.remove(); });
@@ -4001,35 +4027,82 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     if (c[1] === "end") main.appendChild(box); else main.insertBefore(box, main.firstChild);
   }
+  // a message slides in only the first time it is shown, not again on every redraw of the page
+  var shownPosts = {};
+  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return " fresh"; }
   function renderMain() { renderMainCore(); renderDock(); natureScene(); }
 
   // ---------- floating chat of the beit midrash ----------
+  // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
+  // moves through the site and writes in the main window; only the X (or the round button) closes it. A chat that is open in the main window
+  // is never also at the side (the two boxes would share one draft).
+  function dockSpaceObj() {
+    var s = space(ui.dockSpace || "lobby");
+    return s && s.kind === "chat" && canSee(s) ? s : null;
+  }
+  function closeDock() {
+    var ds = dockSpaceObj();
+    ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
+    ui.dockSpace = null; renderDock(); renderSide();
+  }
+  function dockChat(s) {
+    ui.dockSpace = s.id === "lobby" ? null : s.id; ui.dockOpen = true;
+    delete ui.seen[keyOf(s)];
+    if (ui.space === s.id) go("__home"); else { renderDock(); renderSide(); }
+  }
   function renderDock() {
     var dock = document.getElementById("dock");
-    var s = space("lobby");
-    if (!state.me || !s || !FEATURES.chat) { dock.replaceChildren(); return; }
-    var key = "s:lobby", n = ui.dockOpen ? 0 : spaceNew(s);
+    var lobby = space("lobby");
+    if (!state.me || !lobby || !FEATURES.chat) { dock.replaceChildren(); return; }
+    var s = dockSpaceObj();
+    if (!s) { ui.dockSpace = null; s = lobby; }
+    if (ui.dockOpen && s.id !== "lobby" && s.id === ui.space) { ui.dockOpen = false; ui.dockSpace = null; s = lobby; }
+    var key = keyOf(s), n = ui.dockOpen && s.id === "lobby" ? 0 : spaceNew(lobby);
     if (ui.dockOpen && !Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); }
+    var title = s.id === "lobby" ? "צ'אט בית המדרש" : spaceTitle(s);
     var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש",
-      onclick: function () { ui.dockOpen = !ui.dockOpen; if (!ui.dockOpen) delete ui.seen[key]; renderDock(); renderSide(); } },
+      onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
       icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null);
-  // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
-  var sceneBoxes = {};
-    var panel = ui.dockOpen ? h("section", { class: "dock-panel", "aria-label": "צ'אט בית המדרש" },
-      h("div", { class: "dock-head" },
-        h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: function () { ui.dockOpen = false; delete ui.seen[key]; renderDock(); } }, icon("close")),
-        icon("chat"), h("b", { text: "צ'אט בית המדרש" }), h("span", { class: "where", text: state.users.length + " חברים" })),
-      renderChat(s)) : null;
+    var head = h("div", { class: "dock-head" },
+      h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
+      icon("chat"), h("b", { class: "dock-title", text: title }),
+      s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
+        : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"));
     var was = dock.querySelector(".dock-panel:not(.genie-out)");
+    // the same chat still open: the panel itself stays (no new pop-up, no jump), only its contents are renewed, and the scroll place and the cursor are kept
+    if (ui.dockOpen && was && was.getAttribute("data-s") === s.id) {
+      var ob = was.querySelector(".bubbles"), stick = !ob || ob.scrollHeight - ob.scrollTop - ob.clientHeight < 40, oy = ob ? ob.scrollTop : 0;
+      var a = document.activeElement, at = a && was.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+      was.setAttribute("aria-label", title);
+      was.replaceChildren(head, renderChat(s, true));
+      var nb = was.querySelector(".bubbles"); if (nb) nb.scrollTop = stick ? nb.scrollHeight : oy;
+      if (at) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
+      var oldFab = dock.querySelector(".fab"); if (oldFab) oldFab.replaceWith(fab); else dock.appendChild(fab);
+      return;
+    }
+    var panel = ui.dockOpen ? h("section", { class: "dock-panel", "data-s": s.id, "aria-label": title }, head, renderChat(s, true)) : null;
     dock.replaceChildren(panel || document.createTextNode(""), fab);
     if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
     // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
     if (CHAT_GENIE && !STILL) { if (panel && !was) genie(panel, fab, "in"); else if (!panel && was) { dock.insertBefore(was, fab); genie(was, fab, "out"); } }
   }
+  // a message that arrives while the member writes in the side panel or in the main window: only the list of messages in the panel is replaced
+  function softDock() {
+    if (!ui.dockOpen) return false;
+    var s = dockSpaceObj(), list = document.getElementById("bubbles-dock");
+    if (!s || !list) return false;
+    try {
+      var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40, y = list.scrollTop;
+      var fresh = renderChat(s, true).querySelector("#bubbles-dock"); list.replaceWith(fresh);
+      fresh.scrollTop = stick ? fresh.scrollHeight : y;
+      paintTyping(s.id);
+      // the panel is on the screen, so what arrives in it is read
+      var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
+      if (!document.hidden && last > readTs(keyOf(s))) markRead(keyOf(s));
+      return true;
+    } catch (e) { return false; }
+  }
 
-  // a message slides in only the first time it is shown, not again on every redraw of the page
-  var shownPosts = {};
-  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return " fresh"; }
   function renderMainCore() {
     var main = document.getElementById("main");
     if (ui.space === "__network") {
@@ -4452,6 +4525,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // each ranking: { member: number } over the chosen period
   var GL_COUNT = {
     likes: function (xs) { var c = {}; xs.forEach(function (x) { var n = glLikes(x.p); if (n) c[x.p.author] = (c[x.p.author] || 0) + n; }); return c; },
+    // who gave the most marks to others' messages: counted over the same open messages, never one's own message (update-56.sql does the same on the server)
+    given: function (xs) {
+      var c = {};
+      xs.forEach(function (x) { if (!rankable(x.p.author)) return; var r = x.p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== x.p.author) c[who] = (c[who] || 0) + 1; }); }); });
+      return c;
+    },
     posts: function (xs) { var c = {}; xs.forEach(function (x) { c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; },
     tagged: function (xs) { var c = {}; xs.forEach(function (x) { glTagged(x.p).forEach(function (id) { c[id] = (c[id] || 0) + 1; }); }); return c; },
     answers: function (xs) { var c = {}; xs.forEach(function (x) { var q = glParent(x); if (q && q.author !== x.p.author) c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; },
@@ -4803,6 +4882,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       WEEK_CARD ? weekCard() : null,
       h("div", { class: "gl-grid" },
         glCard("likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים", glRank("likes", "סימונים")),
+        glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
         glCard("posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות", glRank("posts", "הודעות")),
         glCard("tagged", "המתויגים", "מי שתויג הכי הרבה פעמים", glRank("tagged", "תיוגים")),
         glCard("streak", "המתמידים", "הכי הרבה ימים ברצף עם הודעה", glRank("streak", "ימים"), { per: "month" }),
@@ -5945,7 +6025,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var x = allItems().find(function (y) { return y.p === p; });
       if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + (x.t ? " " + W("בדיון", "בחידוש") + " \"" + x.t.title + "\"" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
-    save(); renderMain();
+    // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
+    var ds = ui.dockOpen && dockSpaceObj();
+    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { save(); renderDock(); } else { save(); renderMain(); }
     // a mark just added gives a small pop, on the redrawn button (LX_REACT)
     if (LX_REACT && !STILL && i === -1) document.querySelectorAll('#post-' + p.id + ' [data-rx="' + e + '"]').forEach(function (b) { b.classList.add("lx-pop"); });
   }
@@ -6056,7 +6138,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // ----- chat -----
-  function renderChat(s) {
+  // quick reactions on hover: a small row on the edge of another member's message (never on one's own: the database holds the same rule).
+  // The right-click menu keeps its own, longer row.
+  var HOVER_EMOJI = ["👍", "🤝", "😊", "😮"];
+  function hoverReacts(m) {
+    if (m.author === state.me || m.deleted || m.pending || ui.editing === m.id) return null;
+    return h("div", { class: "hov-reacts", role: "group", "aria-label": "סימון מהיר" }, HOVER_EMOJI.map(function (e) {
+      var on = ((m.reactions || {})[e] || []).indexOf(state.me) !== -1, info = CHAT_REACT[e];
+      return h("button", { type: "button", class: on ? "on" : null, title: info.label, "aria-label": info.label, "aria-pressed": on ? "true" : "false", "data-rx": e,
+        onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } }, icon(info.icon));
+    }));
+  }
+  function renderChat(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     var key = keyOf(s, null), seen = seenTs(key), divided = false;
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
@@ -6073,7 +6166,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // with the name and picture shown once, and a day line between days
     var dayFmt = hebFmt({ weekday: "long", day: "numeric", month: "long" });
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: "bubbles" }, s.messages.length ? s.messages.map(function (m, i) {
+      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, s.messages.length ? s.messages.map(function (m, i) {
         var mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
@@ -6099,11 +6192,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
                 mine && !m.deleted && !m.pending ? (partner && m.ts <= partnerRead ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null)
             ),
-            chatReactions(s, m)
+            chatReactions(s, m),
+            hoverReacts(m)
           ))];
       }) : h("div", { class: "empty", text: "עוד אין הודעות. כתבו משהו כדי להתחיל." })),
-      s.public ? null : h("div", { class: "typing-note", id: "typing-note", "aria-live": "polite", text: typingText(s) }),
-      h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null))
+      h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite", text: typingText(s) }),
+      h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock))
     );
   }
 
@@ -6120,7 +6214,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return el;
   }
 
-  function composer(s, t) {
+  function composer(s, t, inDock) {
     var key = t ? t.id : s.id;
     var id = "reply-" + key;
     var rep = ui.reply[key];
@@ -6147,7 +6241,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       replyNote(state, msg, t ? t.posts : s.messages, s, t);
       if (t) { followNotes(t, msg); autoFollow(t); }
       delete ui.drafts[id]; delete ui.reply[key];
-      save(); render();
+      // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
+      if (inDock) { save(); renderDock(); renderSide(); } else { save(); render(); }
       aiCheckPost(s, t, msg);
       var b = document.getElementById("post-" + msg.id); if (b) b.scrollIntoView({ block: "nearest" });
       // one's own new message eases into place and glows softly for a moment, so it is clear it went out (LX_NEWPOST)
@@ -6199,13 +6294,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }
     });
     ta.addEventListener("input", updatePop);
-    // "מקליד…" for the other side of a private chat: one small broadcast, at most once every 3 seconds, nothing stored
-    if (!t && LIVE && s.kind === "chat" && !s.public) {
-      var lastTypingSent = 0;
+    // "מקליד…" for the other side of a chat: one small broadcast, at most once every 3 seconds (4 in the beit midrash chat, where many are listening),
+    // nothing stored. A redrawn box keeps the time of the last one, so a redraw does not send a second note at once.
+    if (!t && LIVE && s.kind === "chat") {
+      var gap = s.public ? 4000 : 3000;
       ta.addEventListener("input", function () {
         var now = Date.now();
-        if (!ta.value.trim() || now - lastTypingSent < 3000) return;
-        lastTypingSent = now; window.LADAAT_DB.sendTyping(s.id);
+        if (!ta.value.trim() || now - (composer.lastTyping[s.id] || 0) < gap) return;
+        composer.lastTyping[s.id] = now;
+        window.LADAAT_DB.sendTyping(s.id);
       });
     }
     ta.addEventListener("blur", function () { setTimeout(hidePop, 150); });
@@ -6238,6 +6335,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       )
     );
   }
+
+  composer.lastTyping = {};
 
   function srcForm(key) {
     var ref = h("input", { id: "src-ref-" + key, type: "text", placeholder: "המקום, למשל: ברכות ב ע\"א" });
@@ -10230,6 +10329,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!st || !state.me) return;
       // the member changed something while everything was being read: read again once it is saved
       if (save.count !== saves) { refreshLive(true); return; }
+      // a full read that brought nothing new (after a reconnect, or back from another window) leaves the screen as it is
+      if (wantFull && !window.LADAAT_DB.loadChanged()) return;
       var keep = { drafts: state.drafts, aiChats: state.aiChats };
       state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
       window.LADAAT_DB.remember(state);
@@ -10240,8 +10341,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
-    var s = space(ui.space);
-    if (!s) return false;
+    var dockDone = softDock(), s = space(ui.space);
+    if (!s) return dockDone;
     try {
       var sc = document.getElementById("scroller"), y = sc ? sc.scrollTop : 0;
       var list = document.getElementById("bubbles"), t = s.kind === "forum" && ui.thread && thread(ui.thread);
@@ -10329,8 +10430,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             var missing = found.find(function (x) { return !x.id; });
             if (missing) { err.textContent = "לא מצאנו חבר בשם ״" + missing.n + "״. כתבו את השם המלא כפי שהוא רשום בבית המדרש."; return; }
             var ids = found.map(function (x) { return x.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
-      // a full read that brought nothing new (after a reconnect, or back from another window) leaves the screen as it is
-      if (wantFull && !window.LADAAT_DB.loadChanged()) return;
             return window.LADAAT_DB.apply({ name: name, email: em, title: titleIn.value.trim(), bio: bioIn.value.trim(), background: bgIn.value.trim(), photo: photo || null,
               prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, inviteId: invite ? invite.id : null, recommenders: ids.map(function (id) { return { id: id }; }) })
               .then(function (r) {
@@ -11204,14 +11303,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.modal) closeModal(); });
-  // a double click anywhere outside the floating chat closes it
-  document.addEventListener("dblclick", function (e) {
-    if (!ui.dockOpen || ui.modal) return;
-    var dock = document.getElementById("dock");
-    if (dock && dock.contains(e.target)) return;
-    ui.dockOpen = false; delete ui.seen["s:lobby"]; renderDock();
-    var sel = window.getSelection && window.getSelection(); if (sel) sel.removeAllRanges();
-  });
 
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
