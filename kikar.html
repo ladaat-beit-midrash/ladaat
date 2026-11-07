@@ -3639,6 +3639,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     state.drafts = state.drafts || {};
     ui.drafts = state.drafts[state.me] = state.drafts[state.me] || {};
     applyPersonal();
+  // the member is in the middle of writing: the cursor is in a writing box, or a box on the screen already holds words
+  function writingNow() {
+    var a = document.activeElement;
+    if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
+    return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
+  }
     renderPersona();
     renderTop();
     renderMain();
@@ -3660,16 +3666,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // on the demo site a small window asks first, once per load, whether the visitor would like the tour
     if (DEMO_SITE) { if (FEATURES.tour && !tourAsked && ui.tour == null && !ui.modal) { tourAsked = true; ui.modal = { kind: "tourAsk" }; } }
     else if (FEATURES.tour && !(state.toured || {})[state.me] && ui.tour == null && !ui.modal) ui.tour = 0;
-    if (!ui.modal && ui.tour == null && !DEMO_SITE) { var rq = nextRecRequest(); if (rq) ui.modal = { kind: "recommend", appId: rq.id }; }
+    // the windows below wait while the member is writing (the cursor in a box, or words already in one); they come at the next redraw after that
+    var writing = writingNow();
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var rq = nextRecRequest(); if (rq) ui.modal = { kind: "recommend", appId: rq.id }; }
     // and an invitation to a forum or chat pops up on the invitee's next visit
-    if (!ui.modal && ui.tour == null && !DEMO_SITE) { var iv = nextInvite(); if (iv) ui.modal = { kind: "invite", noteId: iv.id }; }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var iv = nextInvite(); if (iv) ui.modal = { kind: "invite", noteId: iv.id }; }
     // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin()) {
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
       if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; ui.modal = { kind: "waitingApps" }; }
     }
     // a member who was invited finished registering: the management is told once per event
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin()) {
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var jn = joinedNotes();
       if (jn.length) {
         jn.forEach(function (n) { n.popped = true; });
@@ -3679,9 +3687,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
-    if (!ui.modal && ui.tour == null && !nextSimcha.shown) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
-    if (!ui.modal && ui.tour == null && !DEMO_SITE) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
     setTimeout(renderTip, 120);
     renderModal();
