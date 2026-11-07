@@ -3115,9 +3115,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   // ----- @mentions -----
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function mentionRe() {
-    var names = state.users.map(function (u) { return nameNorm(u.name); }).filter(Boolean).sort(function (a, b) { return b.length - a.length; }).map(nameRe);
-    return new RegExp("@(?:" + names.join("|") + ")", "g");
+  function mentionRe() { return new RegExp("@(?:" + mentionAlt() + ")", "g"); }
+  // the members' names as one pattern, longest first; made again only when the list of members changes (a rebuild brings a new list),
+  // not for every line of every message on every redraw
+  var mentionMemo = { users: null, n: -1, alt: "" };
+  function mentionAlt() {
+    if (mentionMemo.users !== state.users || mentionMemo.n !== state.users.length) {
+      mentionMemo = { users: state.users, n: state.users.length,
+        alt: state.users.map(function (u) { return nameNorm(u.name); }).filter(Boolean).sort(function (a, b) { return b.length - a.length; }).map(nameRe).join("|") };
+    }
+    return mentionMemo.alt;
   }
   // a member's name as it is matched after "@": spaces of any kind count as one, so a tag still works when the stored name or the text has a double or non-breaking space
   function nameNorm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
@@ -9682,7 +9689,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // and a link only opens when it is http or https
   var URL_OK = /^https?:\/\/[^\s<>"']+$/i;
   function inlineInto(el, text, depth) {
-    var names = state.users.map(function (u) { return nameNorm(u.name); }).filter(Boolean).sort(function (a, b) { return b.length - a.length; }).map(nameRe);
+    var names = [mentionAlt()];
     var re = new RegExp("\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
