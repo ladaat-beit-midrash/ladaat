@@ -61,7 +61,7 @@ module.exports = function (root) {
 
   const broad = L(d.pols).filter((p) => {
     const txt = (p.q || "") + " " + (p.w || "");
-    return !/auth\.uid\(\)|is_admin\(\)|is_member\(\)|can_see_space\(|can_see_event\(|tags_open_to\(|thread_open_to\(|EXISTS/.test(txt) && !OPEN_INSERT_OK.includes(p.t + "|" + p.n);
+    return !/auth\.uid\(\)|is_admin\(\)|is_member\(\)|can_see_space\(|can_see_event\(|tags_open_to\(|thread_open_to\(|sees_tags\(|sees_thread\(|marks_ok\(|EXISTS/.test(txt) && !OPEN_INSERT_OK.includes(p.t + "|" + p.n);
   }).map((p) => `${p.t}: ${p.n} (${p.c})`);
   add("broad", "כללי כתיבה בלי בדיקה מי כותב", "כלל כתיבה שלא בודק זהות מאפשר לכל אחד לשנות. שני כללי ההצטרפות מותרים במכוון.", broad.length ? FAIL : PASS, broad);
   add("anon-write", "כתיבה בלי כניסה, בלי הגבלת גודל או קצב", "הטפסים של ההצטרפות פתוחים לכל העולם. בלי מגבלה, אפשר למלא את המסד עד שהאתר עובר למצב קריאה בלבד.",

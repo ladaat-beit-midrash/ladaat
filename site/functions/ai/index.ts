@@ -341,6 +341,11 @@ Deno.serve(async (req) => {
     // a post in the AI's name, written here with the member who asked for it
     if (kind === "post" && body.post && isId(body.post.id) && isId(body.post.space)) {
       const p = body.post, text = unmask(a.text, names).trim();
+      // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
+      if (isId(p.thread)) {
+        const { data: th } = await asMe.from("threads").select("id").eq("id", p.thread).maybeSingle();
+        if (!th) return reply({ error: "אין לך גישה לדיון הזה" }, 403);
+      }
       const { error: pe } = await admin.from("posts").insert({
         id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
         text, reply_to: isId(p.replyTo) ? p.replyTo : null,
