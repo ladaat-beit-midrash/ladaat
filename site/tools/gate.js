@@ -10,6 +10,8 @@ const problems = [];
 
 const tests = run(process.execPath, [path.join(here, "tests", "save-queue.js")]);
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
+const registry = run(process.execPath, [path.join(here, "tests", "table-registry.js")]);
+if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
 
 const check = run(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"]);
 const failed = (check.stdout || "").split("\n").filter((l) => l.startsWith("נכשל: ")).map((l) => l.slice(6).trim());

@@ -29,21 +29,65 @@
   // by others arrive as single rows (see live) and our own writes are copied in (see sync), so
   // the page is rebuilt from `raw` without asking the database again.
   // ---------------------------------------------------------------------------
-  var TABLES = ["profiles", "spaces", "space_members", "threads", "posts", "reactions", "poll_votes", "categories", "events", "event_answers",
-    "chavruta", "notifications", "reads", "follows", "credit_balances", "site_texts", "settings", "contacts", "purchases", "ai_usage",
+  // Every table the page reads or writes is described here, once; the lists the code uses are made from this. A new table is one line.
+  //   key       the columns that make a row unique
+  //   read      "member": read at every sign-in; "admin": read only for the management; absent: only written
+  //   order     the order it is read in, page by page (default: its key)
+  //   newest    read only the newest N rows
+  //   optional  read as empty while its update has not run yet, instead of stopping the sign-in; a live one waits for update-28 (hasV28)
+  //   late      the same, for a table added later that is never live
+  //   live      a change by someone else arrives at once
+  //   deletable a row that leaves the page is deleted in the database (taking back a mark, removing a tag); otherwise it stays
+  var TABLE_DEFS = {
+    profiles: { key: ["id"], read: "member", live: true },
+    spaces: { key: ["id"], read: "member", live: true },
+    space_members: { key: ["space_id", "member_id"], read: "member", live: true },
+    threads: { key: ["id"], read: "member", live: true },
+    posts: { key: ["id"], read: "member", order: ["created_at", "id"], live: true },
+    reactions: { key: ["post_id", "member_id", "emoji"], read: "member", live: true, deletable: true },
+    poll_votes: { key: ["post_id", "member_id"], read: "member", live: true, deletable: true },
+    categories: { key: ["name"], read: "member", order: ["sort", "name"], live: true, deletable: true },
+    events: { key: ["id"], read: "member", live: true, deletable: true },
+    event_answers: { key: ["event_id", "member_id"], read: "member", live: true },
+    chavruta: { key: ["id"], read: "member", live: true, deletable: true },
+    notifications: { key: ["id"], read: "member", newest: 300, live: true },
+    // a chat partner's read time arrives live, for the read mark (update-48.sql); the member's own rows are not pushed back to the page
+    reads: { key: ["member_id", "key"], read: "member", live: true },
+    follows: { key: ["member_id", "thread_id"], read: "member" },
+    credit_balances: { key: ["member_id"], read: "member", live: true },
+    site_texts: { key: ["key"], read: "member", live: true },
+    settings: { key: ["key"], read: "member", live: true },
+    contacts: { key: ["id"], read: "member", live: true },
+    purchases: { key: ["id"], read: "member", live: true },
+    ai_usage: { key: ["id"], read: "member", live: true },
     // recommenders see the applications that name them; the management sees all
-    "applications", "app_recommenders",
-    // simchas and their wishes (update-28.sql); before that update runs they read as empty
-    "simchas", "simcha_wishes",
-    // which members were invited to a restricted tag (update-33.sql); before that update it reads as empty
-    "tag_access",
+    applications: { key: ["id"], read: "member", live: true },
+    app_recommenders: { key: ["app_id", "member_id"], read: "member", live: true },
+    // simchas and their wishes (update-28.sql)
+    simchas: { key: ["id"], read: "member", optional: true, live: true, deletable: true },
+    simcha_wishes: { key: ["simcha_id", "member_id"], read: "member", optional: true, live: true, deletable: true },
+    // which members were invited to a restricted tag (update-33.sql)
+    tag_access: { key: ["tag", "member_id"], read: "member", optional: true, live: true, deletable: true },
     // each member's own bookmarks (update-44.sql); before that update they stay in prefs, as they were
-    "saved_items"];
-  var OPTIONAL_TABLES = { simchas: 1, simcha_wishes: 1, bug_marks: 1, tag_access: 1, saved_items: 1 }, hasV28 = false, hasV44 = false;
-  // bug_marks: the bug helper's groups (update-30.sql), for the management only; read as empty before that update
-  var ADMIN_TABLES = ["invitations", "admin_log", "reports", "ai_guides", "ai_proposals", "ai_ideas", "ai_advice", "client_errors", "bug_marks"];
-  // tables added later (update-18): until the update runs they read as empty instead of stopping the sign-in
-  var LATE_TABLES = { ai_advice: 1, client_errors: 1 };
+    saved_items: { key: ["member_id", "thread_id", "post_id"], read: "member", optional: true, deletable: true },
+    invitations: { key: ["id"], read: "admin", live: true },
+    admin_log: { key: ["id"], read: "admin", newest: 1000 },
+    reports: { key: ["post_id", "member_id"], read: "admin" },
+    ai_guides: { key: ["id"], read: "admin", deletable: true },
+    ai_proposals: { key: ["id"], read: "admin", deletable: true },
+    ai_ideas: { key: ["id"], read: "admin", deletable: true },
+    // added by update-18
+    ai_advice: { key: ["id"], read: "admin", newest: 300, late: true },
+    client_errors: { key: ["id"], read: "admin", newest: 500, late: true },
+    // the bug helper's groups (update-30.sql)
+    bug_marks: { key: ["signature"], read: "admin", optional: true },
+  };
+  var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
+  var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
+  var TABLES = defNames(function (d) { return d.read === "member"; }), ADMIN_TABLES = defNames(function (d) { return d.read === "admin"; });
+  var OPTIONAL_TABLES = defSet(function (d) { return d.optional; }), DELETABLE = defSet(function (d) { return d.deletable; }), LIVE_TABLES = defNames(function (d) { return d.live; });
+  var KEYS = {}; Object.keys(TABLE_DEFS).forEach(function (t) { KEYS[t] = TABLE_DEFS[t].key; });
+  var hasV28 = false, hasV44 = false;
   var raw = null, meNow = null, loading = 0, queued = [], pollTally = null;
 
   async function one(q) { var r = await q; if (r.error) throw r.error; return r.data || []; }
@@ -62,12 +106,10 @@
     // the bookmarks table exists only after update-44: until then it reads as empty and the bookmarks stay in prefs
     if (t === "saved_items") return all(function () { return sb.from(t).select("*").order("thread_id").order("post_id"); })
       .then(function (rows) { hasV44 = true; return rows; }, function () { hasV44 = false; return []; });
-    if (OPTIONAL_TABLES[t]) return all(function () { var q = sb.from(t).select("*"); KEYS[t].forEach(function (k) { q = q.order(k); }); return q; }).catch(function () { return []; });
-    if (LATE_TABLES[t]) return one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(t === "client_errors" ? 500 : 300)).catch(function () { return []; });
-    if (t === "notifications") return one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(300));
-    if (t === "admin_log") return one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(1000));
-    var order = t === "posts" ? ["created_at", "id"] : t === "categories" ? ["sort", "name"] : KEYS[t];
-    return all(function () { var q = sb.from(t).select("*"); order.forEach(function (k) { q = q.order(k); }); return q; });
+    var d = TABLE_DEFS[t], read;
+    if (d.newest) read = one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(d.newest));
+    else read = all(function () { var q = sb.from(t).select("*"); (d.order || d.key).forEach(function (k) { q = q.order(k); }); return q; });
+    return d.optional || d.late ? read.catch(function () { return []; }) : read;
   }
 
   // a row's key: its key columns joined by "|" (a row written without them takes them from `id`)
@@ -450,17 +492,6 @@
   }
 
   // the key columns of each table, to update or delete one row
-  var KEYS = {
-    profiles: ["id"], spaces: ["id"], space_members: ["space_id", "member_id"], threads: ["id"], posts: ["id"],
-    reactions: ["post_id", "member_id", "emoji"], poll_votes: ["post_id", "member_id"], reports: ["post_id", "member_id"],
-    categories: ["name"], events: ["id"], event_answers: ["event_id", "member_id"], chavruta: ["id"], notifications: ["id"],
-    reads: ["member_id", "key"], follows: ["member_id", "thread_id"], contacts: ["id"], applications: ["id"], app_recommenders: ["app_id", "member_id"],
-    invitations: ["id"], admin_log: ["id"], site_texts: ["key"], settings: ["key"], ai_guides: ["id"], ai_proposals: ["id"], ai_ideas: ["id"], ai_advice: ["id"], client_errors: ["id"],
-    saved_items: ["member_id", "thread_id", "post_id"],
-    credit_balances: ["member_id"], purchases: ["id"], ai_usage: ["id"], simchas: ["id"], simcha_wishes: ["simcha_id", "member_id"], bug_marks: ["signature"], tag_access: ["tag", "member_id"]
-  };
-  // rows that disappear from the site are deleted only where that is the meaning (taking back a reaction, removing a tag, ...)
-  var DELETABLE = { reactions: 1, poll_votes: 1, categories: 1, chavruta: 1, events: 1, ai_guides: 1, ai_proposals: 1, ai_ideas: 1, invitations: 0, simchas: 1, simcha_wishes: 1, tag_access: 1, saved_items: 1 };
 
   function keyFilter(q, table, row, id) {
     var ks = KEYS[table];
@@ -699,11 +730,6 @@
   // the socket's own reason, and how many times it fell; if a future library moves this hook, the row just says less
   var socketHooks = sb.realtime && sb.realtime.socketAdapter;
   if (socketHooks && socketHooks.onClose) socketHooks.onClose(function (e) { if (outage) { outage.tries++; if (e && e.code) outage.code = e.code; } });
-  var LIVE_TABLES = ["posts", "threads", "reactions", "poll_votes", "notifications", "events", "event_answers", "space_members", "spaces", "chavruta", "simchas", "simcha_wishes",
-    // added by update-33.sql: members, tags, texts, settings, credits and applications also arrive without a refresh
-    "profiles", "categories", "site_texts", "settings", "credit_balances", "applications", "app_recommenders", "invitations", "contacts", "purchases", "ai_usage", "tag_access",
-    // added by update-48.sql: a chat partner's read time, for the read mark (the member's own rows are not pushed back to the page)
-    "reads"];
   function live(onChange) {
     if (channel) sb.removeChannel(channel);
     onLive = onChange;
