@@ -3221,7 +3221,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             ev.currentTarget.setAttribute("aria-pressed", i === -1 ? "true" : "false");
           } }, FLAVORS[k]);
         })) : null;
-      var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().map(function (c) {
+      // a discussion becomes married only when it is opened; later only the management may mark it (update-59.sql)
+      var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().filter(function (c) { return isAdmin() || !(state.tagMarried || {})[c] || (th.tags || []).indexOf(c) !== -1; }).map(function (c) {
         return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
           h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
       }))) : null;
@@ -5983,7 +5984,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // the tag's options open on hover (or keyboard focus), with no arrow to click
   function tagEditor(t, canRemove) {
     var open = ui.tagAdd === t.id;
-    var free = shownTags().filter(function (c) { return (t.tags || []).indexOf(c) === -1; });
+    var free = shownTags().filter(function (c) { return (t.tags || []).indexOf(c) === -1 && (isAdmin() || !(state.tagMarried || {})[c]); });   // married: only when opened (update-59.sql)
     function addTag(v) {
       t.tags = t.tags || [];
       if (state.categories.indexOf(v) !== -1 && t.tags.indexOf(v) === -1) t.tags.push(v);

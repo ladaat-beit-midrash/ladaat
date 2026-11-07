@@ -158,7 +158,9 @@ const HIDDEN = [MFORUM, MCHAT, MPUB, T_MTAG, T_MSPACE, T_MPUB, P_MTAG, P_MSPACE,
     await as(MAR, "select thread_viewed($1)", [T_MTAG]);
   });
   await check("רווק לא כותב בתגית לנשואים ולא מוסיף אותה לדיון של אחר", async () => {
-    assert.match((await tryAs(SIN, `insert into threads (id, space_id, title, author, tags) values ($1, $2, 'x', $3, '{${MTAG}}')`, [id(208), OPEN, SIN])).error || "", /row-level security/);
+    // update-59: the tag is dropped quietly, so no error tells the single that it exists
+    assert.deepStrictEqual(await as(SIN, `insert into threads (id, space_id, title, author, tags) values ($1, $2, 'x', $3, '{${MTAG}}') returning tags`, [id(208), OPEN, SIN]), [{ tags: [] }]);
+    await sys("delete from threads where id = $1", [id(208)]);
     await as(SIN, `update threads set tags = '{${MTAG}}' where id = $1`, [T_OPEN]);
     await as(MAR2, `update threads set tags = '{${MTAG}}' where id = $1`, [T_OPEN]);
     assert.deepStrictEqual((await sys("select tags from threads where id = $1", [T_OPEN])).rows[0].tags, []);
@@ -188,7 +190,11 @@ const HIDDEN = [MFORUM, MCHAT, MPUB, T_MTAG, T_MSPACE, T_MPUB, P_MTAG, P_MSPACE,
       assert.deepStrictEqual(hasHidden(await as(who[0], "select * from poll_tally()")), []);
       assert.match((await tryAs(who[0], "select poll_vote($1, 1)", [P_POLL])).error || "", /לא זמינה/);
       assert.deepStrictEqual(await as(who[0], "select * from space_peers()"), []);
-      for (const [fn, arg] of [["sees_thread", T_MTAG], ["can_see_space", MFORUM], ["can_see_space", MPUB]]) assert.deepStrictEqual(Object.values((await as(who[0], `select ${fn}($1) v`, [arg]))[0]), [false]);
+      for (const [fn, arg] of [["can_see_space", MFORUM], ["can_see_space", MPUB]]) assert.deepStrictEqual(Object.values((await as(who[0], `select ${fn}($1) v`, [arg]))[0]), [false]);
+      // update-59: nothing in the API's schema answers a member about their own mark
+      for (const q of ["select public.sees_thread($1)", "select public.sees_tags(array[$1::text])", "select public.marks_ok(true)"]) {
+        assert.match((await tryAs(who[0], q, q.includes("$1") ? [q.includes("tags") ? MTAG : T_MTAG] : [])).error || "", /does not exist/);
+      }
       const before = (await sys("select views from threads where id = $1", [T_MTAG])).rows[0].views;
       await as(who[0], "select thread_viewed($1)", [T_MTAG]);
       assert.strictEqual((await sys("select views from threads where id = $1", [T_MTAG])).rows[0].views, before);
@@ -263,12 +269,59 @@ const HIDDEN = [MFORUM, MCHAT, MPUB, T_MTAG, T_MSPACE, T_MPUB, P_MTAG, P_MSPACE,
     assert.strictEqual((await sys("select count(*)::int n from spaces where id in ($1, $2) and deleted_at is not null", [F, C])).rows[0].n, 2);
   });
 
+  // ---- update-59: what the privacy review found (משרד\ביקורת\פרטיות-נשואים.md) ----
+  await check("59/1: הכותב הנשוי לא הופך דיון קיים לנשואים; ההודעה של הרווק נשארת לו", async () => {
+    const T = id(220), P = id(330), R = id(331);
+    await as(MAR, "insert into threads (id, space_id, title, author) values ($1, $2, 'רגיל', $3)", [T, OPEN, MAR]);
+    await as(MAR, "insert into posts (id, space_id, thread_id, author, text) values ($1, $2, $3, $4, 'פתיחה')", [P, OPEN, T, MAR]);
+    await as(SIN, "insert into posts (id, space_id, thread_id, author, text) values ($1, $2, $3, $4, 'תשובת רווק')", [R, OPEN, T, SIN]);
+    await as(MAR, `update threads set tags = '{${MTAG}}' where id = $1`, [T]);
+    assert.deepStrictEqual((await sys("select tags from threads where id = $1", [T])).rows[0].tags, []);
+    assert.strictEqual((await as(SIN, "select id from posts where id = $1", [R])).length, 1);
+  });
+  await check("59/1: ההנהלה לא מסמנת דיון שהשתתף בו מי שאינו נשוי; דיון של נשואים בלבד כן", async () => {
+    assert.match((await tryAs(ADM, `update threads set tags = '{${MTAG}}' where id = $1`, [id(220)])).error || "", /אינם מסומנים כנשואים/);
+    assert.match((await tryAs(ADM, `update threads set tags = '{${MTAG}}' where id = $1`, [T_OPEN])).error || "", /^$/);   // only married wrote there
+    assert.deepStrictEqual((await sys("select tags from threads where id = $1", [T_OPEN])).rows[0].tags, [MTAG]);
+    await sys("update threads set tags = '{}' where id = $1", [T_OPEN]);
+  });
+  await check("59/2: קבוצה לא הופכת לנשואים אחרי שנפתחה; ההנהלה לא מסמנת קבוצה שיש בה רווק", async () => {
+    await as(MAR, "update spaces set married_only = true where id = $1", [NFORUM]);
+    assert.strictEqual((await sys("select married_only from spaces where id = $1", [NFORUM])).rows[0].married_only, false);
+    assert.strictEqual((await as(SIN, "select id from spaces where id in ($1, $2)", [NFORUM, NCHAT])).length, 2);
+    assert.match((await sys("update spaces set married_only = true where id = $1", [NFORUM]).then(() => "", (e) => e.message)), /אינם מסומנים כנשואים/);
+    const F = id(170), C = id(171);
+    await as(MAR, "insert into spaces (id, kind, is_public, name, owner, circle) values ($1, 'forum', false, 'נשואים בלבד', $3, $1), ($2, 'chat', false, 'נשואים בלבד', $3, $1)", [F, C, MAR]);
+    await as(MAR, "insert into space_members (space_id, member_id) values ($1, $2), ($1, $3)", [F, MAR, MAR2]);
+    await sys("update spaces set married_only = true where id = $1", [F]);
+    assert.strictEqual((await sys("select married_only from spaces where id = $1", [C])).rows[0].married_only, true);
+  });
+  await check("59/4: קובץ של דיון לנשואים בפורום פתוח לא נקרא בידי רווק; קובץ שלו ושל דיון פתוח כן", async () => {
+    const married = "spaces/" + OPEN + "/" + MAR + "/secret.png", open = "spaces/" + OPEN + "/" + MAR + "/open.png", own = "spaces/" + OPEN + "/" + SIN + "/mine.png";
+    await as(MAR, "insert into posts (id, space_id, thread_id, author, text, files) values ($1, $2, $3, $4, 'קובץ', $5), ($6, $2, $7, $4, 'קובץ פתוח', $8)",
+      [id(340), OPEN, T_MTAG, MAR, JSON.stringify([{ path: married, name: "a", type: "image/png" }]), id(341), T_OPEN, JSON.stringify([{ path: open, name: "b", type: "image/png" }])]);
+    const read = async (who, p) => (await as(who, "select can_read_file('files', $1) v", [p]))[0].v;
+    assert.strictEqual(await read(SIN, married), false);
+    assert.strictEqual(await read(UNM, married), false);
+    assert.strictEqual(await read(MAR2, married), true);
+    assert.strictEqual(await read(SIN, open), true);
+    assert.strictEqual(await read(SIN, own), true);
+    assert.strictEqual(await read(SIN, "spaces/" + OPEN + "/" + MAR + "/never-posted.png"), false);
+  });
+  await check("59/5: תשובה להודעה לנשואים לא נכתבת במקום פתוח", async () => {
+    assert.match((await tryAs(MAR, "insert into posts (id, space_id, thread_id, author, text, reply_to) values ($1, $2, $3, $4, 'x', $5)", [id(350), OPEN, T_OPEN, MAR, P_MTAG])).error || "", /אי אפשר להעביר/);
+  });
+  await check("59/7: התגיות וחברי המקומות לא נשלחים בחיבור החי (מחיקה שולחת את המפתח לכולם)", async () => {
+    const t = (await sys("select tablename from pg_publication_tables where pubname = 'supabase_realtime' and tablename in ('categories', 'space_members')")).rows;
+    assert.deepStrictEqual(t, []);
+  });
+
   await check("קובץ ההחזרה רץ, האתר ממשיך לעבוד בלעדיו, והעדכון אפשר להריץ שוב", async () => {
+    await pg.exec(fs.readFileSync(path.join(DB, "update-59-revert.sql"), "utf8"));
     await pg.exec(fs.readFileSync(path.join(DB, "update-57-revert.sql"), "utf8"));
     assert.strictEqual((await as(SIN, "select id from threads where id = $1", [T_OPEN])).length, 1);
     assert.strictEqual((await as(MAR, "select id from spaces where id = $1", [NFORUM])).length, 1);
-    await pg.exec(fs.readFileSync(path.join(DB, "update-57.sql"), "utf8"));
-    await pg.exec(fs.readFileSync(path.join(DB, "update-57.sql"), "utf8"));
+    for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await pg.exec(fs.readFileSync(path.join(DB, f), "utf8"));
     assert.ok((await as(SIN, "select name from categories")).every((r) => r.name !== MTAG));
   });
 

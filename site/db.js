@@ -41,12 +41,14 @@
   var TABLE_DEFS = {
     profiles: { key: ["id"], read: "member", live: true },
     spaces: { key: ["id"], read: "member", live: true },
-    space_members: { key: ["space_id", "member_id"], read: "member", live: true },
+    // not on the live connection (update-59.sql): a deleted row's key goes to everyone, and here it is a group's id; an invitation reloads instead
+    space_members: { key: ["space_id", "member_id"], read: "member", live: false },
     threads: { key: ["id"], read: "member", live: true },
     posts: { key: ["id"], read: "member", order: ["created_at", "id"], live: true },
     reactions: { key: ["post_id", "member_id", "emoji"], read: "member", live: true, deletable: true },
     poll_votes: { key: ["post_id", "member_id"], read: "member", live: true, deletable: true },
-    categories: { key: ["name"], read: "member", order: ["sort", "name"], live: true, deletable: true },
+    // not on the live connection (update-59.sql): a deleted tag's name would go to everyone; tags are read again on the next load
+    categories: { key: ["name"], read: "member", order: ["sort", "name"], live: false, deletable: true },
     events: { key: ["id"], read: "member", live: true, deletable: true },
     event_answers: { key: ["event_id", "member_id"], read: "member", live: true },
     chavruta: { key: ["id"], read: "member", live: true, deletable: true },
@@ -751,6 +753,9 @@
           return poke(false);
         }
         if (table === "space_members" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
+        // space_members is not live (update-59.sql): an invitation to me, or a message in a place this page does not know yet, reads everything again
+        if (table === "notifications" && row && row.to_member === meNow && row.kind === "invite" && m.eventType === "INSERT") return poke(true);
+        if (table === "posts" && row && row.space_id && raw && raw.spaces && !raw.spaces.get(String(row.space_id))) return poke(true);
         // a tag opened or closed to me changes which discussions I am allowed to see: read everything again
         if (table === "tag_access" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
         if (table === "categories" && (m.eventType !== "UPDATE" || (row && "restricted" in row))) { var cc = true; try { cc = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) {} return cc ? poke(true) : undefined; }
@@ -974,6 +979,7 @@
 
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
-    sendTyping: function (spaceKey) { if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
+    // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
+    sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();
