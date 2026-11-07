@@ -32,12 +32,22 @@ async function ask(sql) {
 const DATA = async () => [...(await ask(`select schemaname||'.'||quote_ident(tablename) t from pg_tables where schemaname='public' order by 1`)).map((x) => x.t),
   "auth.users", "auth.identities", "storage.objects", "storage.buckets", "cron.job"];
 
+// enough to build the same database again on an empty project (site/tools/staging/restore.js)
 const STRUCTURE = {
   columns: `select table_schema s, table_name t, column_name c, ordinal_position o, data_type d, udt_name u, is_nullable n, column_default v from information_schema.columns where table_schema='public' order by 2,4`,
+  tables: `select c.relname t, c.relrowsecurity rls, c.relforcerowsecurity force_rls, obj_description(c.oid) note,
+    (select json_agg(json_build_object('c', a.attname, 'type', format_type(a.atttypid, a.atttypmod), 'notnull', a.attnotnull, 'def', pg_get_expr(d.adbin, d.adrelid), 'identity', a.attidentity, 'generated', a.attgenerated) order by a.attnum)
+       from pg_attribute a left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum where a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped) cols
+    from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' order by 1`,
+  sequences: `select c.relname n, format_type(s.seqtypid, null) type, s.seqstart start, s.seqincrement inc, s.seqmin min, s.seqmax max, s.seqcycle cycle from pg_sequence s join pg_class c on c.oid = s.seqrelid where c.relnamespace = 'public'::regnamespace order by 1`,
+  types: `select t.typname n, (select json_agg(e.enumlabel order by e.enumsortorder) from pg_enum e where e.enumtypid = t.oid) labels from pg_type t where t.typnamespace = 'public'::regnamespace and t.typtype = 'e' order by 1`,
+  extensions: `select extname n from pg_extension order by 1`,
+  constraintsFull: `select c.conrelid::regclass::text t, c.conname n, c.contype k, pg_get_constraintdef(c.oid) d from pg_constraint c where c.connamespace = 'public'::regnamespace and c.conrelid <> 0 order by case c.contype when 'p' then 1 when 'u' then 2 when 'c' then 3 else 4 end, 1, 2`,
+  storagePolicies: `select policyname n, permissive p, roles::text r, cmd c, qual q, with_check w from pg_policies where schemaname = 'storage' and tablename = 'objects' order by 1`,
   constraints: `select conrelid::regclass::text t, conname n, pg_get_constraintdef(oid) d from pg_constraint where connamespace='public'::regnamespace order by 1,2`,
   indexes: `select tablename t, indexname n, indexdef d from pg_indexes where schemaname='public' order by 1,2`,
   policies: `select schemaname s, tablename t, policyname n, permissive p, roles::text r, cmd c, qual q, with_check w from pg_policies where schemaname in ('public','storage') order by 1,2,3`,
-  functions: `select p.proname n, pg_get_function_identity_arguments(p.oid) a, pg_get_functiondef(p.oid) d from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and not exists (select 1 from pg_depend x where x.objid=p.oid and x.deptype='e') order by 1,2`,
+  functions: `select p.proname n, pg_get_function_identity_arguments(p.oid) a, pg_get_functiondef(p.oid) d, p.proacl::text acl from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and not exists (select 1 from pg_depend x where x.objid=p.oid and x.deptype='e') order by 1,2`,
   triggers: `select c.relname t, tg.tgname n, pg_get_triggerdef(tg.oid) d from pg_trigger tg join pg_class c on c.oid=tg.tgrelid where c.relnamespace='public'::regnamespace and not tg.tgisinternal order by 1,2`,
   views: `select viewname n, definition d from pg_views where schemaname='public'`,
   publication: `select tablename t from pg_publication_tables where pubname='supabase_realtime' order by 1`,

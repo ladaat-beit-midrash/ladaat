@@ -1,0 +1,105 @@
+// Builds a backup into the STAGING project: the database's structure, then (with --data) its rows. It cannot reach the real site:
+// every call goes through api.js, which refuses any project but staging and reads only staging's own key.
+//   node site\tools\staging\restore.js <backup folder> --print     writes the structure as SQL to look at, touches nothing
+//   node site\tools\staging\restore.js <backup folder>             builds the structure on staging (an empty project)
+//   node site\tools\staging\restore.js <backup folder> --data      also loads the rows and compares the counts with the backup
+//   node site\tools\staging\restore.js --wipe                      removes every row and account from staging, for the demo data
+// What a backup does not hold and so is not restored: passwords (members set a new one), file contents, secrets, scheduled jobs.
+const fs = require("fs"), path = require("path"), readline = require("readline");
+const { STAGING, PRODUCTION, sql } = require("./api");
+
+const args = process.argv.slice(2), dir = args.find((a) => !a.startsWith("--")), PRINT = args.includes("--print"), DATA = args.includes("--data"), WIPE = args.includes("--wipe");
+const q = (n) => '"' + String(n).replace(/"/g, '""') + '"';
+const roles = (r) => String(r).replace(/[{}]/g, "").split(",").map((x) => (x === "public" ? "public" : q(x))).join(", ");
+
+function structureSql(s) {
+  const out = [];
+  out.push("-- built by site/tools/staging/restore.js for project " + STAGING, "set check_function_bodies = off;");
+  // pg_cron is left out on purpose: staging must not send mail or run the site's jobs
+  for (const e of ["pgcrypto", "uuid-ossp", "pg_net"]) out.push(`create extension if not exists ${q(e)} with schema extensions;`);
+  for (const x of s.sequences) out.push(`create sequence if not exists public.${q(x.n)} as ${x.type} start ${x.start} increment ${x.inc} minvalue ${x.min} maxvalue ${x.max}${x.cycle ? " cycle" : ""};`);
+  for (const t of s.types) out.push(`do $$ begin create type public.${q(t.n)} as enum (${t.labels.map((l) => "'" + l.replace(/'/g, "''") + "'").join(", ")}); exception when duplicate_object then null; end $$;`);
+  // tables first with plain columns; defaults come after the functions they may call
+  for (const t of s.tables) out.push(`create table if not exists public.${q(t.t)} (${t.cols.map((c) => `${q(c.c)} ${c.type}${c.notnull ? " not null" : ""}`).join(", ")});`);
+  for (const f of s.functions) out.push(f.d.trim().replace(/;?\s*$/, ";"));
+  for (const t of s.tables) for (const c of t.cols) if (c.def && !c.identity && !c.generated) out.push(`alter table public.${q(t.t)} alter column ${q(c.c)} set default ${c.def};`);
+  for (const c of s.constraintsFull) out.push(`alter table public.${q(c.t.replace(/^public\./, ""))} add constraint ${q(c.n)} ${c.d};`);
+  const owned = new Set(s.constraintsFull.map((c) => c.n));
+  for (const i of s.indexes) if (!owned.has(i.n)) out.push(i.d.replace(/^CREATE (UNIQUE )?INDEX /, (m) => m + "IF NOT EXISTS ") + ";");
+  for (const v of s.views) out.push(`create or replace view public.${q(v.n)} with (security_invoker = true) as ${v.d.trim().replace(/;?$/, ";")}`);
+  for (const t of s.tables) { if (t.rls) out.push(`alter table public.${q(t.t)} enable row level security;`); if (t.force_rls) out.push(`alter table public.${q(t.t)} force row level security;`); }
+  const policy = (schema, table, p) => `create policy ${q(p.n || p.p)} on ${schema}.${q(table)} as ${String(p.p || p.permissive).toLowerCase()} for ${String(p.c || p.cmd).toLowerCase()} to ${roles(p.r)}${p.q ? ` using (${p.q})` : ""}${p.w ? ` with check (${p.w})` : ""};`;
+  for (const p of s.policies.filter((x) => x.s === "public")) out.push(policy("public", p.t, { n: p.n, p: p.p, c: p.c, r: p.r, q: p.q, w: p.w }));
+  for (const p of s.storagePolicies) out.push(`drop policy if exists ${q(p.n)} on storage.objects;`, policy("storage", "objects", p));
+  for (const t of s.triggers) out.push(t.d + ";");
+  // who may run each function, as on the real site (a new function is open to everyone until this)
+  for (const f of s.functions) {
+    const sig = `public.${q(f.n)}(${f.a})`;
+    out.push(`revoke all on function ${sig} from public, anon, authenticated;`);
+    const acl = String(f.acl || "").replace(/[{}"]/g, "");
+    if (!f.acl) { out.push(`grant execute on function ${sig} to public;`); continue; }
+    for (const entry of acl.split(",")) { const [who, rights] = entry.split("=")[0] !== undefined ? [entry.split("=")[0], (entry.split("=")[1] || "").split("/")[0]] : []; if (rights && rights.includes("X")) out.push(`grant execute on function ${sig} to ${who ? q(who) : "public"};`); }
+  }
+  for (const p of s.publication) out.push(`do $$ begin alter publication supabase_realtime add table public.${q(p.t)}; exception when duplicate_object then null; end $$;`);
+  // functions that call the server (mail, the mail bridge) name the real project in their address: on staging they must call staging, never the real site
+  const ddl = out.join("\n").split(PRODUCTION).join(STAGING);
+  if (ddl.includes(PRODUCTION)) throw new Error("נשארה הפניה לאתר החי");
+  return ddl;
+}
+
+// rows go in with triggers and foreign keys held back (replica), in chunks small enough for one request
+async function loadRows(folder) {
+  const files = fs.readdirSync(path.join(folder, "data")).filter((f) => f.endsWith(".jsonl"));
+  const order = ["auth.users.jsonl", "auth.identities.jsonl", "storage.buckets.jsonl"];
+  const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public.")));
+  for (const f of list) {
+    const table = f.replace(/\.jsonl$/, "").split(".").map(q).join(".");
+    let batch = [], size = 0, n = 0;
+    const send = async () => {
+      if (!batch.length) return;
+      const json = JSON.stringify(batch).replace(/\$tag\$/g, "");
+      await sql(STAGING, `set session_replication_role = replica; insert into ${table} select * from jsonb_populate_recordset(null::${table}, $tag$${json}$tag$::jsonb) on conflict do nothing; set session_replication_role = origin;`);
+      n += batch.length; batch = []; size = 0;
+    };
+    for await (const line of readline.createInterface({ input: fs.createReadStream(path.join(folder, "data", f)) })) {
+      if (!line.trim()) continue;
+      batch.push(JSON.parse(line)); size += line.length;
+      if (size > 300000) await send();
+    }
+    await send();
+    console.log(String(n).padStart(6), table);
+  }
+  for (const x of JSON.parse(fs.readFileSync(path.join(folder, "structure.json"), "utf8")).sequences) await sql(STAGING, `select setval('public.${q(x.n)}', greatest(1, coalesce((select max(id) from public.${q(x.n.replace(/_id_seq$/, ""))}), 1)));`).catch(() => {});
+}
+
+async function compare(folder) {
+  const want = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json"), "utf8")).counts, bad = [];
+  for (const [t, n] of Object.entries(want)) {
+    if (t === "cron.job" || t === "storage.objects") continue;   // not restored, on purpose
+    const [{ c }] = await sql(STAGING, `select count(*)::int c from ${t.split(".").map(q).join(".")}`);
+    if (c !== n) bad.push(`${t}: ${c} מתוך ${n}`);
+  }
+  console.log(bad.length ? "חסרות שורות:\n  " + bad.join("\n  ") : "כל הטבלאות זהות בספירה לגיבוי");
+  return !bad.length;
+}
+
+async function wipe() {
+  const tables = await sql(STAGING, `select string_agg('public.' || quote_ident(tablename), ', ') t from pg_tables where schemaname = 'public'`);
+  if (tables[0].t) await sql(STAGING, `truncate ${tables[0].t} restart identity cascade;`);
+  await sql(STAGING, `delete from auth.identities; delete from auth.users;`);
+  console.log("הפרויקט ריק מנתונים");
+}
+
+(async () => {
+  if (WIPE) return wipe();
+  if (!dir) throw new Error("צריך לתת תיקיית גיבוי");
+  const s = JSON.parse(fs.readFileSync(path.join(dir, "structure.json"), "utf8"));
+  if (!s.tables || !s.constraintsFull) throw new Error("הגיבוי הזה ישן מדי: אין בו את המבנה המלא. הריצו גיבוי חדש");
+  const ddl = structureSql(s);
+  if (PRINT) { const out = path.join(__dirname, "..", "..", "..", "משרד", "זמני", "staging-structure.sql"); fs.writeFileSync(out, ddl); return console.log("נכתב:", out); }
+  const [{ n }] = await sql(STAGING, `select count(*)::int n from pg_tables where schemaname = 'public'`);
+  if (n > 0) throw new Error("בפרויקט הבדיקה כבר יש " + n + " טבלאות. הוא צריך להיות ריק לבנייה");
+  await sql(STAGING, ddl);
+  console.log("המבנה נבנה");
+  if (DATA) { await loadRows(dir); await compare(dir); }
+})().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

@@ -1,0 +1,38 @@
+// Builds the staging site into site\public-staging, from the last commit (not from files someone is in the middle of editing).
+// The page is the same as the real one; only its config points at the staging project, and a quiet mark says it is staging.
+//   node site\tools\staging\build.js              then deploy with: npx wrangler@4 deploy --config wrangler.staging.jsonc   (from the site folder)
+// The staging key for the browser is the project's PUBLISHABLE key: public by design, read here through api.js.
+const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
+const { STAGING, PRODUCTION, api, ROOT } = require("./api");
+const SITE = path.join(ROOT, "site"), OUT = path.join(SITE, "public-staging");
+const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
+
+(async () => {
+  const keys = await api(STAGING, "/api-keys?reveal=false");
+  if (!keys.ok) throw new Error("לא הצלחתי לקרוא את המפתח הציבורי של פרויקט הבדיקה (" + keys.status + ")");
+  const pub = (keys.body || []).find((k) => k.type === "publishable" || k.name === "anon");
+  if (!pub || !pub.api_key) throw new Error("אין לפרויקט הבדיקה מפתח ציבורי");
+  if (/^sb_secret_|service_role/.test(pub.api_key + pub.name)) throw new Error("זה לא מפתח ציבורי");
+
+  const src = execFileSync(GIT, ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+  const build = fs.readFileSync(path.join(SITE, "build.ps1"), "utf8");
+  const lib = /<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[\d.]+\/dist\/umd\/supabase\.js)"><\/script>/.exec(build)[1];
+  const marker = /<script>\r?\n\(function \(\) \{/.exec(src);
+  if (!marker) throw new Error("the main script was not found in kikar.html");
+  const head = '<!doctype html>\n<html lang="he" dir="rtl">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="robots" content="noindex">\n';
+  const mark = '<div style="position:fixed;top:0;inset-inline-start:0;z-index:9999;padding:2px 10px;background:#7a3b00;color:#fff;font:13px/1.6 Arial,sans-serif">סביבת בדיקה</div>\n';
+  const scripts = `<script src="${lib}"></script>\n<script src="config.js"></script>\n<script src="db.js"></script>\n`;
+  const page = head + src.slice(0, marker.index) + mark + scripts + src.slice(marker.index);
+  if (page.includes(PRODUCTION)) throw new Error("נמצאה הפניה לאתר החי בדף");
+
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT, { recursive: true });
+  fs.writeFileSync(path.join(OUT, "index.html"), page);
+  fs.writeFileSync(path.join(OUT, "config.js"), `// staging: the test project, never the real site\nwindow.LADAAT_CONFIG = {\n  supabaseUrl: "https://${STAGING}.supabase.co",\n  supabaseKey: "${pub.api_key}",\n  paypalClientId: ""\n};\n`);
+  fs.writeFileSync(path.join(OUT, "db.js"), execFileSync(GIT, ["show", "HEAD:site/db.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
+  fs.cpSync(path.join(ROOT, "media"), path.join(OUT, "media"), { recursive: true });
+  for (const f of fs.readdirSync(path.join(SITE, "pwa"))) fs.copyFileSync(path.join(SITE, "pwa", f), path.join(OUT, f));
+  fs.copyFileSync(path.join(SITE, "_headers"), path.join(OUT, "_headers"));
+  for (const f of ["index.html", "config.js", "db.js"]) if (fs.readFileSync(path.join(OUT, f), "utf8").includes(PRODUCTION)) throw new Error("נמצאה הפניה לאתר החי ב-" + f);
+  console.log("נבנה:", OUT);
+})().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

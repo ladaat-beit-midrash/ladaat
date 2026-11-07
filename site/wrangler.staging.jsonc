@@ -1,0 +1,9 @@
+// the staging site: its own Worker and its own folder. The real site is wrangler.jsonc ("divine-sunset-7d29"), never this file.
+// deploy from the site folder: npx wrangler@4 deploy --config wrangler.staging.jsonc
+{
+  "name": "ladaat-staging",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./public-staging" },
+  "workers_dev": true,
+  "preview_urls": false
+}
