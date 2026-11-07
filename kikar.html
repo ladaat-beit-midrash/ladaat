@@ -8412,13 +8412,40 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function bugsNew() { return state.bugs ? state.bugs.filter(function (b) { return b.status === "new" || b.status === "recurring"; }).length : 0; }
   var BUG_STATUS = { "new": "חדש", recurring: "חזר", open: "פתוח", resolved: "טופל" };
+  // display only: a plain Hebrew title and one line for what members felt, made from the logged text (never changes what is logged).
+  // an unknown kind returns null and the row shows the raw text as before
+  function bugSecs(s) { s = Math.round(s); if (s < 60) return s === 1 ? "שנייה" : s + " שניות"; var m = Math.round(s / 60); return m === 1 ? "דקה" : m === 2 ? "שתי דקות" : m + " דקות"; }
+  function bugInfo(b) {
+    var m = String(b.sample || ""), pl = String(b.place || ""), t = m.toLowerCase(), r;
+    if (b.source === "cron") return { title: "משימה מתוזמנת נכשלה", what: "משימה שרצה מעצמה בשרת לא הסתיימה כראוי. חברים לא בהכרח הרגישו בכך, אבל מה שהיא אמורה לעשות (מיילים, ניקוי, סריקה) לא נעשה." };
+    if (/^\[live connection\]/.test(m)) {
+      var q = /(\d+)s, in front (\d+)s · tries (\d+)/.exec(pl), n = q ? "נותק " + bugSecs(+q[1]) + (+q[2] < +q[1] ? ", מתוכם " + bugSecs(+q[2]) + " כשהחלון היה פתוח" : "") + ", " + (+q[3] === 1 ? "ניסיון חיבור אחד" : q[3] + " ניסיונות חיבור") : "";
+      if (/browser offline/.test(pl)) n += (n ? ". " : "") + "המחשב היה בלי אינטרנט";
+      if (/^still down/.test(pl)) n += (n ? ". " : "") + "הניתוק עוד נמשך כשנרשם";
+      return { title: "החיבור החי נותק", what: "ההודעות החדשות, הצ׳אט והנוכחות לא התעדכנו לבד אצל החבר עד שהחיבור חזר, ואפשר היה לרענן את הדף.", nums: n };
+    }
+    if (r = /^\[save ([a-z_]+) update changed no row\]/.exec(m) || /^\[save ([a-z_]+) [a-z]+\]/.exec(m)) return { title: "שמירה לא הצליחה", what: "משהו שחבר כתב או שינה לא נשמר במסד. " + (/42501|refused|rule/.test(t) ? "כלל ההרשאות סירב לו." : "ייתכן שנשמר שוב בניסיון הבא."), nums: "בחלק: " + r[1] };
+    if (/^\[save (waiting for connection|queue)\]/.test(m)) return { title: "שמירה ממתינה לחיבור", what: "שינויים של חבר המתינו בדפדפן כי החיבור לשרת נפל, ונשלחים כשהוא חוזר." };
+    if (/^\[upload /.test(m)) return { title: "העלאת קובץ נכשלה", what: "תמונה, קובץ או הקלטה שחבר ניסה לצרף לא עלו. ההודעה שלו לא קיבלה את הקובץ." };
+    if (/^\[load /.test(m)) return { title: "קריאת נתונים נכשלה", what: "חלק מהתוכן לא נטען אצל חבר. רענון הדף בדרך כלל פותר זאת." };
+    if (/^\[build post\]/.test(m)) return { title: "הודעה אחת לא הוצגה", what: "הודעה שמורה במסד אבל לא הצליחה להיבנות על המסך, ולכן חסרה בדיון אצל החבר." };
+    if (/^\[rpc /.test(m)) return { title: "פעולה בשרת נכשלה", what: "עמוד או פעולה שמבקשים נתונים מהשרת (״בית המדרש במבט״, מפת הקשרים, הסרה שקטה) לא קיבלו תשובה." };
+    if (/paypal|payment|purchase/.test(t)) return { title: "בעיה בתשלום ב-PayPal", what: "תשלום או קניית קרדיטים לא הושלמו כרגיל. כדאי לבדוק ביומן התשלומים שחבר לא חויב בלי שקיבל קרדיטים." };
+    if (/gemini|anthropic|claude|\bai\b|credit/.test(t)) return { title: "תקלה בעוזר החכם", what: "בקשה לעוזר לא נענתה. אם הייתה בה עלות, לא חויבו עליה." };
+    if (/mail|resend|smtp/.test(t)) return { title: "תקלה בשליחת מייל", what: "מייל (הזמנה, עדכון או התראה) לא יצא, ועלול לא להגיע לחבר." };
+    if (/:\d+ · /.test(pl) || /^promise · /.test(pl)) return { title: "תקלה בקוד האתר", what: "משהו באתר נשבר בדפדפן של חבר, ולרוב הדף ממשיך לעבוד חלקית. הבדיקה היומית קוראת זאת ומתקנת." };
+    return null;
+  }
   function renderBugs() {
     var list = bugList(), open = list.filter(function (b) { return b.status !== "resolved"; }), done = list.filter(function (b) { return b.status === "resolved"; });
     function row(b) {
+      var info = bugInfo(b);
       return h("li", null,
         h("div", { style: "flex:1;min-width:0" },
           h("div", { class: "row", style: "gap:8px" }, h("span", { class: "chip" + (b.status === "new" || b.status === "recurring" ? " lock" : ""), text: BUG_STATUS[b.status] || b.status }),
-            h("b", { text: (b.source === "cron" ? "משימה מתוזמנת · " : "") + snippet(b.sample, 140) })),
+            h("b", { text: info ? info.title : (b.source === "cron" ? "משימה מתוזמנת · " : "") + snippet(b.sample, 140) })),
+          info ? h("p", { class: "legend", style: "margin:4px 0", text: info.what + (info.nums ? " " + info.nums + "." : "") }) : null,
+          info ? h("details", { style: "font-size:.82rem;color:var(--muted);margin:2px 0" }, h("summary", { text: "פרטים טכניים" }), h("div", { dir: "ltr", style: "text-align:left;word-break:break-word" }, snippet(b.sample, 300) + (b.place ? " | " + b.place : ""))) : null,
           h("div", { class: "where", text: b.n + " פעמים" + (b.members ? " · " + b.members + " חברים" : "") + " · לראשונה " + ago(b.first) + " · לאחרונה " + ago(b.last) + (b.place ? " · " + b.place : "") })),
         state.bugs ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           if (b.status === "resolved") { b.status = "open"; b.resolvedAt = null; b.resolvedBy = null; adminLog("פתח מחדש תקלה: " + snippet(b.sample, 60)); }
