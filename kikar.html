@@ -6975,12 +6975,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function libPicker(st, rerender, onPick) {
     st.cat = st.cat || "bavli";
     var list = libMem["list:" + st.cat];
-    if (!list && !st.loading) {
+    // a list that failed is not asked for again by itself (every redraw would ask again, hundreds of times a second); "לנסות שוב" asks once more
+    if (!list && !st.loading && st.failed !== st.cat) {
       st.loading = true;
-      lib({ action: "list", cat: st.cat }).then(function () {}, function () { st.err = "הספרייה לא זמינה כרגע. נסו שוב בעוד רגע."; })
+      var askedCat = st.cat;
+      lib({ action: "list", cat: askedCat }).then(function () { if (st.failed === askedCat) st.failed = null; }, function () { st.failed = askedCat; st.err = "הספרייה לא זמינה כרגע."; })
         .then(function () { st.loading = false; rerender(); });
     }
-    var cat = h("select", { "aria-label": "סוג המקור", onchange: function () { st.cat = cat.value; st.book = ""; st.err = ""; rerender(); } },
+    var cat = h("select", { "aria-label": "סוג המקור", onchange: function () { st.cat = cat.value; st.book = ""; st.err = ""; st.failed = null; rerender(); } },
       LIB_CATS.map(function (c) { return h("option", { value: c[0], selected: st.cat === c[0] }, c[1]); }));
     var book = h("select", { "aria-label": "הספר", onchange: function () { st.book = book.value; } },
       h("option", { value: "" }, list ? "בחירת " + (st.cat === "rambam" ? "הלכות" : "מסכת") : "טוען…"),
@@ -7016,7 +7018,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("span", { class: "lib-col-h", text: "מספריית אוצריא" }),
       h("div", { class: "row", style: "gap:8px;flex-wrap:wrap;align-items:center" }, cat, book, place, sub,
         h("button", { class: "btn sm", type: "button", disabled: !!st.busy || !list, onclick: fetchIt }, st.busy ? "מביא…" : "הבאת הנוסח")),
-      st.err ? h("div", { class: "err", text: st.err }) : null);
+      st.err ? h("div", { class: "err" }, st.err,
+        st.failed === st.cat ? h("button", { class: "act", type: "button", onclick: function () { st.failed = null; st.err = ""; rerender(); } }, "לנסות שוב") : null) : null);
   }
 
   // a place written by hand ("ברכות ח ע״א", "משנה ברכות א ב", "רמב״ם הלכות תלמוד תורה א ב") read as a place in the library
