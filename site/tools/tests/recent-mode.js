@@ -1,0 +1,139 @@
+// Phase 2a in site\db.js (recentDays): reading the recent days only, older history on demand, keyset pages and reading only the changes.
+// Runs the real db.js against the in-memory database (fake-rest.js). Run: node site\tools\tests\recent-mode.js
+const fs = require("fs"), path = require("path"), vm = require("vm"), assert = require("assert");
+const { fakeRest } = require("./fake-rest");
+
+const DAY = 864e5, now = Date.now(), iso = (ms) => new Date(ms).toISOString();
+let n = 0; const id = () => "00000000-0000-4000-8000-" + String(++n).padStart(12, "0");
+const ME = id(), OTHER = id(), FORUM = id(), CHAT = id();
+
+function world() {
+  const old = now - 200 * DAY, T = {
+    profiles: [{ id: ME, name: "א", is_admin: false, prefs: {} }, { id: OTHER, name: "ב", is_admin: false, prefs: {} }],
+    spaces: [{ id: FORUM, slug: "general", kind: "forum", is_public: true, created_at: iso(old) }, { id: CHAT, slug: "lobby", kind: "chat", is_public: true, created_at: iso(old) }],
+    threads: [], posts: [], reactions: [], notifications: [], deleted_rows: [], categories: [{ name: "כללי", sort: 1 }],
+  };
+  const thread = (daysAgo, pinned) => { const t = { id: id(), space_id: FORUM, kind: "thread", title: "דיון", author: OTHER, tags: [], pinned: !!pinned, created_at: iso(now - daysAgo * DAY), updated_at: iso(now - daysAgo * DAY) }; T.threads.push(t); return t; };
+  const post = (t, daysAgo, space) => { const p = { id: id(), space_id: space || FORUM, thread_id: t ? t.id : null, author: OTHER, text: "x", created_at: iso(now - daysAgo * DAY), updated_at: iso(now - daysAgo * DAY) }; T.posts.push(p); return p; };
+  const oldQuiet = thread(150), oldActive = thread(150), fresh = thread(10), pinned = thread(170, true);
+  post(oldQuiet, 150); post(oldQuiet, 149);
+  const oldMsg = post(oldActive, 150); post(oldActive, 5);
+  post(fresh, 10); post(pinned, 170);
+  for (let i = 0; i < 450; i++) post(null, 100 + i * 0.1, CHAT);   // an old chat history, older than the window
+  post(null, 1, CHAT);
+  T.reactions.push({ post_id: oldMsg.id, member_id: ME, emoji: "👍", updated_at: iso(now - 150 * DAY) });
+  return { T, oldQuiet, oldActive, fresh, pinned, oldMsg };
+}
+const rpcs = {
+  threads_active_since: (a, db) => { const act = new Set(db.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return db.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
+  reactions_since: (a, db) => { const ok = new Set(db.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return db.reactions.filter((r) => ok.has(r.post_id)); },
+};
+function site(T, days = 90) {
+  const rest = fakeRest(T, rpcs), redraws = [];
+  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, setTimeout, clearTimeout, crypto: { randomUUID: id }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
+  box.window = { addEventListener() {}, LADAAT_CONFIG: { recentDays: days }, supabase: { createClient: () => rest.client } };
+  vm.createContext(box);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
+  const DB = box.window.LADAAT_DB;
+  return { DB, rest, redraws };
+}
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const threadOf = (st, t) => st.threads.find((x) => x.id === t.id);
+// the page's redraw after an on-demand read goes through live(onChange); here a stand-in records it
+function listen(DB, redraws) { DB.client = null; }
+
+const CASES = {
+  "קריאה ראשונה: רק הימים האחרונים, ודיונים שיש בהם משהו עכשווי": async () => {
+    const w = world(), { DB } = site(w.T), st = await DB.load(ME);
+    assert(!threadOf(st, w.oldQuiet), "דיון ישן ושקט לא נקרא");
+    assert(threadOf(st, w.oldActive) && threadOf(st, w.fresh) && threadOf(st, w.pinned), "פעיל, חדש ונעוץ נקראים");
+    assert.strictEqual(threadOf(st, w.oldActive).posts.length, 1, "רק ההודעה העכשווית");
+    assert.strictEqual(threadOf(st, w.oldActive).older, true);
+    assert.strictEqual(threadOf(st, w.fresh).older, undefined);
+    assert.strictEqual(st.spaces.find((s) => s.kind === "chat").older, true);
+    assert.strictEqual(st.spaces.find((s) => s.kind === "forum").olderThreads, true);
+  },
+  "פתיחת דיון עם עבר: כל ההודעות והסימונים מגיעים, והדף מתבקש לצייר": async () => {
+    const w = world(), { DB } = site(w.T); await DB.load(ME);
+    let redraw = 0; DB.live(() => { redraw++; });
+    assert.strictEqual(DB.loadThread(w.oldActive.id), true);
+    await settle();
+    const st = DB.build(), t = threadOf(st, w.oldActive);
+    assert.strictEqual(t.posts.length, 2); assert.strictEqual(t.older, undefined);
+    assert.strictEqual(JSON.stringify(Object.keys(t.posts[0].reactions)), JSON.stringify(["👍"]));
+    assert(redraw >= 1, "הדף התבקש לצייר");
+    assert.strictEqual(DB.loadThread(w.oldActive.id), false, "אין מה לקרוא שוב");
+  },
+  "קישור לדיון שלא נקרא כלל: נקרא; דיון שלא קיים: מסומן ולא נקרא שוב": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME); DB.live(() => {});
+    DB.loadThread(w.oldQuiet.id); await settle();
+    assert.strictEqual(threadOf(DB.build(), w.oldQuiet).posts.length, 2);
+    const ghost = id(); assert.strictEqual(DB.loadThread(ghost), true); await settle();
+    const before = rest.stats.requests;
+    assert.strictEqual(DB.loadThread(ghost), false); assert.strictEqual(rest.stats.requests, before);
+  },
+  "צ'אט: הודעות קודמות במנות של 200 עד הסוף": async () => {
+    const w = world(), { DB } = site(w.T); await DB.load(ME); DB.live(() => {});
+    const chat = () => DB.build().spaces.find((s) => s.kind === "chat");
+    assert.strictEqual(chat().messages.length, 1);
+    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 201); assert.strictEqual(chat().older, true);
+    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 401);
+    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 451); assert.strictEqual(chat().older, undefined);
+    assert.strictEqual(DB.loadOlderChat("lobby"), false);
+  },
+  "פורום: דיונים ישנים יותר, כל אחד עם כל הודעותיו": async () => {
+    const w = world(), { DB } = site(w.T); await DB.load(ME); DB.live(() => {});
+    DB.loadOlderThreads("general"); await settle();
+    const st = DB.build();
+    assert(threadOf(st, w.oldQuiet) && threadOf(st, w.oldQuiet).posts.length === 2 && !threadOf(st, w.oldQuiet).older);
+    assert.strictEqual(st.spaces.find((s) => s.kind === "forum").olderThreads, undefined);
+  },
+  "חזרה לדף: רק מה שהשתנה, כולל עריכה, הודעה חדשה ומחיקה": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
+    const later = iso(now + 1000), fresh = w.T.posts.find((p) => p.thread_id === w.fresh.id);
+    fresh.text = "נערך"; fresh.updated_at = later;
+    w.T.posts.push({ id: id(), space_id: FORUM, thread_id: w.fresh.id, author: OTHER, text: "חדש", created_at: later, updated_at: later });
+    const gone = w.T.posts.find((p) => p.thread_id === w.oldActive.id && p.created_at > iso(now - 90 * DAY));
+    w.T.posts = w.T.posts.filter((p) => p !== gone);
+    w.T.deleted_rows.push({ id: 1, tbl: "posts", key: gone.id, at: later });
+    rest.stats.byTable = {};
+    const st = await DB.load(ME);
+    assert.strictEqual(rest.stats.byTable.posts !== undefined, true);
+    assert(!("rpc:threads_active_since" in rest.stats.byTable), "לא קריאה מלאה");
+    const t = threadOf(st, w.fresh);
+    assert.strictEqual(JSON.stringify(t.posts.map((p) => p.text)), JSON.stringify(["נערך", "חדש"]));
+    assert(!threadOf(st, w.oldActive).posts.some((p) => p.id === gone.id), "ההודעה שנמחקה ירדה");
+  },
+  "שינוי במה שמותר לראות: קריאה מלאה, לא רק שינויים": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
+    let cb; DB.live((full) => { cb = full; });
+    // the hide broadcast is one of the triggers; here the switch is reached through the exported path a test can touch: a sign-out and in
+    await DB.signOut().catch(() => {});
+    rest.stats.byTable = {};
+    await DB.load(ME);
+    assert("rpc:threads_active_since" in rest.stats.byTable, "קריאה מלאה");
+  },
+  "דפדוף לפי ערך: ערכים עם מירכאות, פסיקים וסוגריים, יותר מעמוד אחד, כל שורה פעם אחת": async () => {
+    const w = world();
+    w.T.categories = Array.from({ length: 2500 }, (_, i) => ({ name: `ת"ג, (${String(i).padStart(4, "0")}) \\ "כ"`, sort: 1 }));
+    const { DB } = site(w.T), st = await DB.load(ME);
+    assert.strictEqual(st.categories.length, 2500);
+    assert.strictEqual(new Set(st.categories).size, 2500);
+  },
+  "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
+    const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);
+    assert(threadOf(st, w.oldQuiet)); assert.strictEqual(st.spaces.find((s) => s.kind === "chat").messages.length, 451);
+    assert(!Object.keys(rest.stats.byTable).some((k) => k.startsWith("rpc:threads") || k.startsWith("rpc:reactions")));
+    assert.strictEqual(DB.loadThread(w.oldQuiet.id), false);
+  },
+};
+
+(async () => {
+  let failed = 0;
+  for (const name of Object.keys(CASES)) {
+    try { await CASES[name](); console.log("עובר  " + name); }
+    catch (e) { failed++; console.log("נכשל  " + name + "\n       " + String(e.message).split("\n").slice(0, 3).join(" ")); }
+  }
+  console.log(failed ? failed + " נכשלו" : "הכול עובר");
+  setTimeout(() => process.exit(failed ? 1 : 0), 20);
+})();

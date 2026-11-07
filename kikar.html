@@ -1329,6 +1329,8 @@ td.num { font-variant-numeric: tabular-nums; }
 .save-state .said { flex-basis: 100%; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .save-state button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media print { .save-state { display: none; } }
+/* older history in recent mode: a quiet line, never a card */
+.older-line { margin: 12px 0; text-align: center; color: var(--muted); font-size: .9rem; }
 
 /* unread, mentions, sub-threads */
 .post.root { border-color: var(--line); }
@@ -3837,6 +3839,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!m || !state.me) return;
     var x = allItems().find(function (y) { return y.p.id === m[1]; });
     if (!x) { toast("ההודעה בקישור לא זמינה לך"); return; }
+      // recent mode: an older discussion is read first, then the link is tried once more
+      if (!tx && LIVE && !openFromHash.retry && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(tt[1])) {
+        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { openFromHash.retry = true; openFromHash(); openFromHash.retry = false; });
+        return;
+      }
     go(x.s.id, x.t ? x.t.id : null, x.p.id);
   }
 
@@ -4200,6 +4207,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- floating chat of the beit midrash ----------
   // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
   // moves through the site and writes in the main window; only the X (or the round button) closes it. A chat that is open in the main window
+  // recent mode (site/db.js, config recentDays): older history is read only when it is asked for, and the page redraws when it arrives
+  function olderLine(label, load) {
+    var b = h("button", { class: "btn quiet sm", type: "button", onclick: function () { b.disabled = true; b.textContent = "טוען…"; load(); } }, label);
+    return h("div", { class: "older-line" }, b);
+  }
+  function olderChatLine(s) { return LIVE && s.older ? olderLine("הודעות קודמות", function () { window.LADAAT_DB.loadOlderChat(s.id); }) : null; }
+  function olderThreadsLine(s) { return olderLine("דיונים ישנים יותר", function () { window.LADAAT_DB.loadOlderThreads(s.id); }); }
   // is never also at the side (the two boxes would share one draft).
   function dockSpaceObj() {
     var s = space(ui.dockSpace || "lobby");
@@ -4322,8 +4336,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); if (t) countView(t); }
     }
     if (s.kind === "chat") { main.replaceChildren(headFor(s), renderChat(s)); return; }
-    main.replaceChildren(headFor(s), t ? renderThread(s, t) : renderThreadList(s));
+    if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
+    main.replaceChildren.apply(main, [headFor(s), t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
+      t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
   }
+    // a discussion not here yet (older than the recent days, opened from a link, a notice or a bookmark) is read, and meanwhile a quiet line says so
+    if (!t && ui.thread && s.kind === "forum" && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(ui.thread)) { main.replaceChildren(headFor(s), h("p", { class: "older-line", text: "טוען את הדיון…" })); return; }
 
   // ---------- what's new ----------
   function feedRow(x, extra) {
@@ -6369,7 +6387,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // with the name and picture shown once, and a day line between days
     var dayFmt = hebFmt({ weekday: "long", day: "numeric", month: "long" });
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, s.messages.length ? s.messages.map(function (m, i) {
+      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, olderChatLine(s), s.messages.length ? s.messages.map(function (m, i) {
         var mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();

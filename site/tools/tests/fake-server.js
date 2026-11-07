@@ -2,9 +2,12 @@
 // The page is the real build, with the real db.js and the real library, so what is tested is what members run. Nothing leaves this computer.
 // Run: node site\tools\tests\fake-server.js [path to supabase.js]     then open http://127.0.0.1:8794
 // Control and watch: /debug (what happened), /debug/drop (cut every socket), /debug/refuse?n=3 (refuse the next joins), /debug/push (a new post arrives live)
+// --recent=90: the page reads in recent mode (config recentDays), and the forum and a chat get an old history to ask for
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const SITE = path.join(__dirname, "..", ".."), PUBLIC = path.join(SITE, "public");
-const LIB = process.argv[2] || path.join(SITE, "..", "משרד", "זמני", "lib", "supabase.js");
+const LIB = process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(SITE, "..", "משרד", "זמני", "lib", "supabase.js");
+const { fakeRest } = require("./fake-rest");
+const RECENT = +((process.argv.find((a) => a.startsWith("--recent=")) || "=0").split("=")[1]);
 const PORT = 8794, ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
 
 const db = {
@@ -14,6 +17,36 @@ const db = {
   posts: [{ id: "00000000-0000-4000-8000-0000000000cc", space_id: SP, thread_id: TH, author: OTHER, text: "הודעה ראשונה", created_at: "2026-11-01T00:00:00Z" }],
   categories: [{ name: "כללי", sort: 1, restricted: false }],
 };
+if (RECENT) {
+  const DAY = 864e5, ago = (d) => new Date(Date.now() - d * DAY).toISOString(), CH = "00000000-0000-4000-8000-0000000000ab", OLD = "00000000-0000-4000-8000-0000000000bc";
+  db.spaces[0].created_at = ago(400);
+  db.spaces.push({ id: CH, slug: "lobby", kind: "chat", is_public: true, name: "", created_at: ago(400) });
+  db.threads.push({ id: OLD, space_id: SP, kind: "thread", title: "דיון ישן", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(200) });
+  db.posts.push({ id: "00000000-0000-4000-8000-0000000000bd", space_id: SP, thread_id: OLD, author: OTHER, text: "הודעה ישנה בדיון ישן", created_at: ago(200) });
+  for (let i = 0; i < 260; i++) db.posts.push({ id: "00000000-0000-4000-8000-1" + String(i).padStart(11, "0"), space_id: CH, thread_id: null, author: OTHER, text: "הודעה ישנה " + i, created_at: ago(100 + i / 10) });
+  db.posts.push({ id: "00000000-0000-4000-8000-0000000000be", space_id: CH, thread_id: null, author: OTHER, text: "הודעה מאתמול", created_at: ago(1) });
+}
+const rest = fakeRest(db, {
+  threads_active_since: (a, d) => { const act = new Set(d.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return d.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
+  reactions_since: (a, d) => { const ok = new Set(d.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return (d.reactions || []).filter((r) => ok.has(r.post_id)); },
+});
+// PostgREST's query string, read into the in-memory engine's calls
+function readQuery(q, params) {
+  for (const [k, v] of params) {
+    if (k === "select" || k === "columns") continue;
+    if (k === "order") { v.split(",").forEach((o) => { const [c, dir] = o.split("."); q = q.order(c, { ascending: dir !== "desc" }); }); continue; }
+    if (k === "limit") { q = q.limit(+v); continue; }
+    if (k === "offset") continue;
+    if (k === "or") { q = q.or(v.slice(1, -1)); continue; }
+    const dot = v.indexOf("."), op = v.slice(0, dot), val = v.slice(dot + 1);
+    if (op === "in") q = q.in(k, val.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")));
+    else if (op === "is") q = q.is(k, val === "null" ? null : val);
+    else q = q[op](k, val.replace(/^"|"$/g, ""));
+  }
+  const off = +params.get("offset") || 0, lim = params.get("limit");
+  if (off) q = q.range(off, off + (lim ? +lim : 1000) - 1);
+  return q;
+}
 const seen = { connections: 0, closed: 0, joins: [], heartbeats: [], presence: [], writes: [], formats: new Set(), frames: 0, errors: [] };
 let sockets = new Set(), refuseNext = 0, restMode = "ok";
 
@@ -96,7 +129,7 @@ http.createServer((req, res) => {
   }
   if (p === "/supabase.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(LIB)); }
   if (p === "/db.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(SITE, "db.js"))); }
-  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key" };`); }
+  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT} };`); }
   if (p === "/debug") { const hb = seen.heartbeats, gaps = hb.slice(1).map((t, i) => Math.round((t - hb[i]) / 1000)); return json(res, 200, { ...seen, formats: [...seen.formats], heartbeats: hb.length, heartbeatGaps: gaps.slice(-6), open: sockets.size, posts: db.posts.length, joins: seen.joins.length, joinConfig: seen.joins.slice(-1)[0], presence: seen.presence.slice(-4).map((x) => x.what) }); }
   if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
   if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
@@ -105,14 +138,22 @@ http.createServer((req, res) => {
   if (p.startsWith("/auth/v1/user")) return json(res, 200, user);
   if (p.startsWith("/auth/v1/token")) return json(res, 200, { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user });
   if (p.startsWith("/auth/v1/logout")) { res.writeHead(204, CORS); return res.end(); }
-  if (p.startsWith("/rest/v1/rpc/")) return json(res, 200, null);
+  if (p.startsWith("/rest/v1/rpc/")) {
+    let body = ""; req.on("data", (d) => (body += d));
+    return req.on("end", async () => {
+      const name = p.split("/").pop(), args = body ? JSON.parse(body) : Object.fromEntries(u.searchParams);
+      if (!["threads_active_since", "reactions_since"].includes(name)) return json(res, 200, null);
+      const r = await readQuery(rest.client.rpc(name, args), u.searchParams);
+      return json(res, 200, r.data);
+    });
+  }
   if (p.startsWith("/rest/v1/")) {
     const table = p.split("/").pop(); let body = ""; req.on("data", (d) => (body += d));
     return req.on("end", () => {
       const rows = (db[table] = db[table] || []);
       const eq = [...u.searchParams].filter(([, v]) => /^eq\./.test(v)).map(([k, v]) => [k, v.slice(3)]);
       const hit = (x) => eq.every(([k, v]) => String(x[k]) === v);
-      if (req.method === "GET") { const from = +u.searchParams.get("offset") || 0, n = +u.searchParams.get("limit") || 1000; return json(res, 200, rows.filter(hit).slice(from, from + n)); }
+      if (req.method === "GET") return readQuery(rest.client.from(table), u.searchParams).then((r) => json(res, 200, r.data));
       seen.writes.push([table, req.method]);
       if (restMode === "down" && table !== "client_errors") return req.socket.destroy();
       if (restMode === "refuse" && table === "posts") return json(res, 403, { code: "42501", message: "new row violates row-level security policy", details: null, hint: null });

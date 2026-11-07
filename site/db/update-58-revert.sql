@@ -1,0 +1,23 @@
+-- undoes update-58.sql. A site with config.js recentDays falls back to reading everything once this has run.
+drop function if exists public.threads_active_since(timestamptz);
+drop function if exists public.reactions_since(timestamptz);
+drop trigger if exists note_deleted on public.posts;
+drop trigger if exists note_deleted on public.threads;
+drop trigger if exists note_deleted on public.reactions;
+drop trigger if exists note_deleted on public.notifications;
+drop function if exists public.note_deleted();
+drop table if exists public.deleted_rows;
+drop trigger if exists touch_updated_at on public.posts;
+drop trigger if exists touch_updated_at on public.threads;
+drop trigger if exists touch_updated_at on public.reactions;
+drop trigger if exists touch_updated_at on public.notifications;
+drop function if exists public.touch_updated_at();
+drop index if exists public.posts_updated;
+drop index if exists public.threads_updated;
+drop index if exists public.reactions_updated;
+drop index if exists public.notifications_updated;
+alter table public.posts drop column if exists updated_at;
+alter table public.threads drop column if exists updated_at;
+alter table public.reactions drop column if exists updated_at;
+alter table public.notifications drop column if exists updated_at;
+drop index if exists public.posts_time_id;

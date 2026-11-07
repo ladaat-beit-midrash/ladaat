@@ -93,6 +93,42 @@
   var raw = null, meNow = null, loading = 0, queued = [], pollTally = null;
 
   async function one(q) { var r = await q; if (r.error) throw r.error; return r.data || []; }
+
+  // ---------- phase 2a: recent history only (config.js: recentDays; 0 or absent = read everything, as before) ----------
+  // With a number of days, a sign-in reads the messages of those days and the discussions they belong to; older ones come when they are opened.
+  // Pages are found by the last row's values (keyset) instead of by position, so a page deep in the history costs the same as the first.
+  // Coming back to the page reads only what changed since (update-58.sql: updated_at and the list of deleted rows); after an hour away, everything.
+  var RECENT_DAYS = Math.max(0, +(cfg.recentDays || 0));
+  var recentSince = null, syncPoint = null, fullAt = 0, needFull = true;
+  var complete = { threads: {}, chats: {}, lists: {}, cursor: {} }, missing = {}, pending = {};
+  var DELTA_TABLES = { posts: 1, threads: 1, reactions: 1, notifications: 1 };
+  function afterRow(cols, row) {
+    var lit = function (v) { return '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; };
+    return cols.map(function (c, i) {
+      var gt = c + ".gt." + lit(row[c]), eqs = cols.slice(0, i).map(function (p) { return p + ".eq." + lit(row[p]); });
+      return eqs.length ? "and(" + eqs.concat(gt).join(",") + ")" : gt;
+    }).join(",");
+  }
+  async function keysetAll(make, cols) {
+    var out = [], last = null;
+    for (;;) {
+      var q = make();
+      cols.forEach(function (c) { q = q.order(c); });
+      if (last) q = q.or(afterRow(cols, last));
+      var r = await q.limit(PAGE);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      out = out.concat(rows);
+      if (rows.length < PAGE) return out;
+      last = rows[rows.length - 1];
+      if (cols.some(function (c) { return last[c] == null; })) throw new Error("keyset: an empty value in " + cols.join(","));
+    }
+  }
+  // the reactions of messages read on demand, a hundred messages a request
+  async function reactionsOf(postIds) {
+    for (var i = 0; i < postIds.length; i += 100) (await one(sb.from("reactions").select("*").in("post_id", postIds.slice(i, i + 100)))).forEach(function (r) { patch("reactions", r); });
+  }
+  function noteSync(rows) { rows.forEach(function (x) { var u = x.updated_at || x.at; if (u && (!syncPoint || u > syncPoint)) syncPoint = u; }); }
   // the database hands out at most 1000 rows per request, so a table is read page by page
   var PAGE = 1000;
   async function all(make) {
@@ -109,7 +145,16 @@
     if (t === "saved_items") return all(function () { return sb.from(t).select("*").order("thread_id").order("post_id"); })
       .then(function (rows) { hasV44 = true; return rows; }, function () { hasV44 = false; return []; });
     var d = TABLE_DEFS[t], read;
-    if (d.newest) read = one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(d.newest));
+    if (RECENT_DAYS && !d.newest) {
+      var cols = d.order || d.key;
+      if (t === "posts") read = keysetAll(function () { return sb.from("posts").select("*").gte("created_at", recentSince); }, cols);
+      // the discussions with a recent message, the new ones and the pinned ones; the server knows which (update-58.sql). Without it: all of them
+      else if (t === "threads") read = keysetAll(function () { return sb.rpc("threads_active_since", { since: recentSince }); }, cols).catch(function () { return keysetAll(function () { return sb.from(t).select("*"); }, cols); });
+      else if (t === "reactions") read = keysetAll(function () { return sb.rpc("reactions_since", { since: recentSince }); }, cols).catch(function () { return keysetAll(function () { return sb.from(t).select("*"); }, cols); });
+      else read = keysetAll(function () { return sb.from(t).select("*"); }, cols);
+      read = read.then(function (rows) { if (DELTA_TABLES[t]) noteSync(rows); return rows; });
+    }
+    else if (d.newest) read = one(sb.from(t).select("*").order("created_at", { ascending: false }).limit(d.newest)).then(function (rows) { if (RECENT_DAYS && DELTA_TABLES[t]) noteSync(rows); return rows; });
     else read = all(function () { var q = sb.from(t).select("*"); (d.order || d.key).forEach(function (k) { q = q.order(k); }); return q; });
     return d.optional || d.late ? read.catch(function () { return []; }) : read;
   }
@@ -139,6 +184,11 @@
   function sigOfRaw() { return raw ? Object.keys(raw).map(function (t) { return t + JSON.stringify(Array.from(raw[t].values())); }).join("") + JSON.stringify(pollTally) : null; }
 
   async function load(meId) {
+    if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
+      try { return await loadDelta(); } catch (e) { logFail("load changes", e); }
+    }
+    if (RECENT_DAYS) { recentSince = ISO(Date.now() - RECENT_DAYS * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+    needFull = false; fullAt = Date.now();
     var mine = await one(sb.from("profiles").select("*").eq("id", meId));
     if (!mine.length) return null;
     var names = TABLES.concat(mine[0].is_admin ? ADMIN_TABLES : []);
@@ -166,6 +216,82 @@
     announce();
     flushQueue();
     return st;
+  }
+
+  // what changed since the last read, for the four big tables; the small ones are read whole. Ends like load(): a rebuilt state
+  async function loadDelta() {
+    var from = syncPoint, me = raw.profiles.get(String(meNow));
+    var small = TABLES.concat(me && me.is_admin ? ADMIN_TABLES : []).filter(function (t) { return !DELTA_TABLES[t]; });
+    var big = Object.keys(DELTA_TABLES);
+    var changed = await Promise.all(big.map(function (t) {
+      return keysetAll(function () { return sb.from(t).select("*").gt("updated_at", from); }, ["updated_at"].concat(KEYS[t]));
+    }));
+    var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", from); }, ["at", "id"]);
+    var whole = await Promise.all(small.map(fetchTable));
+    small.forEach(function (t, i) { var m = new Map(); whole[i].forEach(function (row) { m.set(keyOf(t, row), row); }); raw[t] = m; });
+    big.forEach(function (t, i) { changed[i].forEach(function (row) { patch(t, row); }); noteSync(changed[i]); });
+    gone.forEach(function (g) { if (raw[g.tbl]) unpatch(g.tbl, {}, g.key); });
+    noteSync(gone);
+    var prevSig = shownSig, st = build(), sig = sigOfRaw();
+    lastLoadChanged = sig !== prevSig; shownSig = sig;
+    announce(); flushQueue();
+    return st;
+  }
+  // older history, read when it is opened; each one tells the page to redraw when it arrives (onLive(false))
+  function onDemand(name, work) {
+    if (pending[name]) return true;
+    pending[name] = work().then(function () { delete pending[name]; if (onLive) onLive(false); }, function (e) { delete pending[name]; logFail("load " + name.split(" ")[0], e); });
+    return true;
+  }
+  // a whole discussion: its messages from before the recent days, or a discussion not read at all (a link, a notification, a bookmark).
+  // true while it is on its way; false when there is nothing to read or it does not exist for this member
+  function loadThread(id) {
+    if (!RECENT_DAYS || !raw || missing[id] || complete.threads[id]) return false;
+    return onDemand("thread " + id, async function () {
+      if (!raw.threads.get(String(id))) {
+        var th = await one(sb.from("threads").select("*").eq("id", id));
+        if (!th.length) { missing[id] = true; return; }
+        patch("threads", th[0]);
+      }
+      var posts = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", id); }, ["created_at", "id"]);
+      posts.forEach(function (p) { patch("posts", p); });
+      await reactionsOf(posts.map(function (p) { return p.id; }));
+      complete.threads[id] = true;
+    });
+  }
+  // the next two hundred older messages of a chat
+  function loadOlderChat(spaceKey) {
+    var id = spaceDbId(spaceKey);
+    if (!RECENT_DAYS || !raw || complete.chats[id]) return false;
+    return onDemand("chat " + id, async function () {
+      var oldest = null;
+      raw.posts.forEach(function (p) { if (p.space_id === id && !p.thread_id && (!oldest || p.created_at < oldest)) oldest = p.created_at; });
+      var q = sb.from("posts").select("*").eq("space_id", id).is("thread_id", null);
+      if (oldest) q = q.lt("created_at", oldest);
+      var rows = await one(q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(200));
+      rows.forEach(function (p) { patch("posts", p); });
+      await reactionsOf(rows.map(function (p) { return p.id; }));
+      if (rows.length < 200) complete.chats[id] = true;
+    });
+  }
+  // the next hundred older discussions of a forum, each with all its messages
+  function loadOlderThreads(spaceKey) {
+    var id = spaceDbId(spaceKey);
+    if (!RECENT_DAYS || !raw || complete.lists[id]) return false;
+    return onDemand("list " + id, async function () {
+      // walks back from the start of the recent days, page after page; a discussion already here (pinned, or active again) just comes again
+      var at = complete.cursor[id], q = sb.from("threads").select("*").eq("space_id", id);
+      q = at ? q.or("created_at.lt." + JSON.stringify(at.created_at) + ",and(created_at.eq." + JSON.stringify(at.created_at) + ",id.lt." + at.id + ")") : q.lt("created_at", recentSince);
+      var rows = await one(q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100));
+      if (rows.length) complete.cursor[id] = rows[rows.length - 1];
+      rows.forEach(function (t) { patch("threads", t); });
+      var ids = rows.map(function (t) { return t.id; }), posts = [];
+      for (var i = 0; i < ids.length; i += 100) { var part = ids.slice(i, i + 100); posts = posts.concat(await keysetAll(function () { return sb.from("posts").select("*").in("thread_id", part); }, ["created_at", "id"])); }
+      posts.forEach(function (p) { patch("posts", p); });
+      await reactionsOf(posts.map(function (p) { return p.id; }));
+      ids.forEach(function (x) { complete.threads[x] = true; });
+      if (rows.length < 100) complete.lists[id] = true;
+    });
   }
 
   function groupBy(list, k) { var g = {}; list.forEach(function (x) { (g[x[k]] = g[x[k]] || []).push(x); }); return g; }
@@ -285,6 +411,8 @@
       if (s.circle) sp.circle = key(s.circle);
       if (s.married_only) sp.married = true;
       if (s.kind === "chat") sp.messages = postsOf(chatPosts[s.id] || []);
+      // recent mode: older history exists and can be asked for
+      if (RECENT_DAYS && recentSince && s.created_at < recentSince) { if (s.kind === "chat" && !complete.chats[s.id]) sp.older = true; if (s.kind !== "chat" && !complete.lists[s.id]) sp.olderThreads = true; }
       st.spaces.push(sp);
     });
     threads.forEach(function (t) {
@@ -292,7 +420,7 @@
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       st.threads.push({ id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" ? "article" : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
-        posts: postsOf(threadPosts[t.id] || []) });
+        posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });
 
     events.forEach(function (e) {
@@ -666,7 +794,7 @@
   async function signUp(email, password) { return authHe(await sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: location.origin + location.pathname } })); }
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
-  async function signOut() { raw = null; meNow = null; last = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
+  async function signOut() { raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
   async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
   async function applicationStatus(email) { var r = await sb.rpc("application_status", { applicant_email: email }); return r.data || null; }
 
@@ -738,6 +866,8 @@
     var t, full = false;
     // a short pause gathers a burst of rows into one redraw, but a message in a chat is shown almost at once
     var poke = function (all, fast) { if (all) full = true; clearTimeout(t); t = setTimeout(function () { var f = full; full = false; onChange(f); }, fast ? 40 : 160); };
+    // what this member may see has changed: only a full read can take away what is no longer theirs (a reconnect may read just the changes)
+    var fullRead = function () { needFull = true; poke(true); };
     // who is on the site now: the same connection also carries presence, one small note per open page (nothing is stored)
     var mine = channel = sb.channel("ladaat", { config: { presence: { key: String(meNow) } } });
     channel.on("presence", { event: "sync" }, function () {
@@ -752,21 +882,21 @@
           if (row.member_id === meNow) return;   // my own note coming back: nothing to redraw
           return poke(false);
         }
-        if (table === "space_members" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
+        if (table === "space_members" && ((row && row.member_id === meNow) || old.member_id === meNow)) return fullRead();
         // space_members is not live (update-59.sql): an invitation to me, or a message in a place this page does not know yet, reads everything again
-        if (table === "notifications" && row && row.to_member === meNow && row.kind === "invite" && m.eventType === "INSERT") return poke(true);
-        if (table === "posts" && row && row.space_id && raw && raw.spaces && !raw.spaces.get(String(row.space_id))) return poke(true);
+        if (table === "notifications" && row && row.to_member === meNow && row.kind === "invite" && m.eventType === "INSERT") return fullRead();
+        if (table === "posts" && row && row.space_id && raw && raw.spaces && !raw.spaces.get(String(row.space_id))) return fullRead();
         // a tag opened or closed to me changes which discussions I am allowed to see: read everything again
-        if (table === "tag_access" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
-        if (table === "categories" && (m.eventType !== "UPDATE" || (row && "restricted" in row))) { var cc = true; try { cc = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) {} return cc ? poke(true) : undefined; }
-        if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return poke(true);
+        if (table === "tag_access" && ((row && row.member_id === meNow) || old.member_id === meNow)) return fullRead();
+        if (table === "categories" && (m.eventType !== "UPDATE" || (row && "restricted" in row))) { var cc = true; try { cc = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) {} return cc ? fullRead() : undefined; }
+        if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return fullRead();
         var changed;
-        try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return poke(true); }
+        try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return fullRead(); }
         if (changed) poke(false, table === "posts" || table === "reactions");
       });
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
-    channel.on("broadcast", { event: "hide" }, function () { poke(true); });
+    channel.on("broadcast", { event: "hide" }, function () { fullRead(); });
     // "מקליד…" in a private chat: a small note on the same connection (nothing is stored); the page checks that the sender belongs to that chat
     channel.on("broadcast", { event: "typing" }, function (m) {
       var p = m && m.payload;
@@ -977,7 +1107,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
