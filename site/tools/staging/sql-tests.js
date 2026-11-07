@@ -107,6 +107,60 @@ const T61 = {
   },
 };
 
+// update-57 + update-59 (circles and married-only content). Each check builds its own married content as the owner, then reads as a
+// demo member: B married, C marked single, D unmarked, A the management. Everything is rolled back.
+const D = "00000000-0000-4000-8000-00000000d004", TM = "00000000-0000-4000-8000-00000000f571", PM = "00000000-0000-4000-8000-00000000f572",
+  TO = "00000000-0000-4000-8000-00000000f573", PC = "00000000-0000-4000-8000-00000000f574", MT = "לנשואים";
+const M_SETUP = `insert into member_marital (member_id, married) values ('${B}', true), ('${C}', false) on conflict (member_id) do update set married = excluded.married;
+  insert into threads (id, space_id, kind, title, author, tags) values ('${TM}', '${FORUM}', 'thread', 'סוד', '${B}', '{${MT}}'), ('${TO}', '${FORUM}', 'thread', 'פתוח', '${B}', '{}');
+  insert into posts (id, space_id, thread_id, author, text, files) values ('${PM}', '${FORUM}', '${TM}', '${B}', 'סוד', '[{"path":"spaces/${FORUM}/${B}/s.png","type":"image/png","name":"s"}]');
+  insert into posts (id, space_id, thread_id, author, text) values ('${PC}', '${FORUM}', '${TO}', '${C}', 'תשובת רווק')`;
+async function scen(who, steps, check) {
+  const role = who === "anon" ? `set local role anon; set local "request.jwt.claims" = '{"role":"anon"}';`
+    : who ? `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';` : "";
+  try { return { rows: await sql(STAGING, `begin; ${M_SETUP}; ${role} ${steps}; ${check ? "reset role; " + check + ";" : ""} rollback;`) }; }
+  catch (e) { return { error: e.message.replace(/^SQL \d+: /, "").slice(0, 200) }; }
+}
+const SEEN = `select ((select count(*) from threads where id = '${TM}') + (select count(*) from posts where id = '${PM}') + (select count(*) from categories where married_only))::int n`;
+const T57 = {
+  "רווק ובלי סימון: אפס דיונים, הודעות ותגיות לנשואים; הנשוי רואה שלושה": async () => {
+    const r = [await scen(C, SEEN), await scen(D, SEEN), await scen(B, SEEN)].map((x) => x.error || one(x).n);
+    return JSON.stringify(r) === "[0,0,3]" || JSON.stringify(r);
+  },
+  "אורח שלא נכנס: אפס שורות, בלי שגיאה": async () => {
+    const r = await scen("anon", `select ((select count(*) from threads) + (select count(*) from categories) + (select count(*) from posts) + (select count(*) from spaces))::int n`);
+    return one(r).n === 0 || r.error || JSON.stringify(one(r));
+  },
+  "שום פונקציה ב-public לא עונה לחבר על הסימון שלו": async () => {
+    const r = await scen(C, `select public.marks_ok(true)`);
+    return /does not exist/.test(r.error || "") || JSON.stringify(r);
+  },
+  "הכותב הנשוי מוסיף את התגית לדיון שרווק כתב בו: היא נשמטת": async () => {
+    const r = await scen(B, `update threads set tags = '{${MT}}' where id = '${TO}'`, `select tags = '{}' ok from threads where id = '${TO}'`);
+    return one(r).ok === true || r.error || JSON.stringify(one(r));
+  },
+  "ההנהלה לא מסמנת לנשואים תגית שרווק השתתף בדיון שלה": async () => {
+    const r = await scen(A, `reset role; insert into categories (name, sort) values ('טבע-בדיקה', 90); update threads set tags = '{טבע-בדיקה}' where id = '${TO}';
+      set local role authenticated; update categories set married_only = true where name = 'טבע-בדיקה'`);
+    return /אינם מסומנים כנשואים/.test(r.error || "") || JSON.stringify(r);
+  },
+  "קובץ של דיון לנשואים: רווק לא, נשוי כן": async () => {
+    const q = `select can_read_file('files', 'spaces/${FORUM}/${B}/s.png') v`;
+    const r = [await scen(C, q), await scen(B, q)].map((x) => x.error || one(x).v);
+    return JSON.stringify(r) === "[false,true]" || JSON.stringify(r);
+  },
+  "ציטוט ותשובה מתוכן לנשואים למקום פתוח: נדחים": async () => {
+    const r = await scen(B, `insert into posts (id, space_id, thread_id, author, text, reply_to) values (gen_random_uuid(), '${FORUM}', '${TO}', '${B}', 'x', '${PM}')`);
+    return /אי אפשר להעביר/.test(r.error || "") || JSON.stringify(r);
+  },
+  "בית המדרש במבט רץ, ולא סופר את הודעת הסוד": async () => {
+    const q = `select (glance_stats()->'all'->'totals'->>'posts')::int n`;
+    const withSecret = await scen(C, q), base = await sql(STAGING, `begin; set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; ${q}; rollback;`);
+    // the setup adds one open post (the single's reply) and one married post: only the open one may count
+    return (!withSecret.error && one(withSecret).n === base[0].n + 1) || withSecret.error || JSON.stringify([one(withSecret), base[0]]);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -138,7 +192,18 @@ async function runAll(tests) {
     if (left.col || left.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות"); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
     await sql(STAGING, file("update-61.sql"));
   }
-  else throw new Error("איזה עדכון? 54, 58 או 61");
+  else if (which === "57") {
+    // 57 and 59 go together: 59 closes what the privacy review found in 57
+    for (const f of ["update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
+    console.log("update-57 ו-update-59 הורצו על פרויקט הבדיקה");
+    bad += await runAll(T57);
+    for (const f of ["update-59-revert.sql", "update-57-revert.sql"]) await sql(STAGING, file(f));
+    const [left] = await sql(STAGING, `select to_regclass('public.member_marital') is null no_table, (select count(*) from information_schema.columns where table_name in ('spaces','categories') and column_name in ('married_only','circle'))::int cols, (select count(*) from pg_namespace where nspname = 'private')::int priv`);
+    if (!left.no_table || left.cols || left.priv) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובצי ההחזרה מחזירים למצב הקודם");
+    for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
+    console.log("57 ו-59 הורצו שוב, פעמיים (בטוחים להרצה חוזרת)");
+  }
+  else throw new Error("איזה עדכון? 54, 57, 58 או 61");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
