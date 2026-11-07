@@ -5577,7 +5577,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("div", { class: "row", style: "padding:0 16px 14px" },
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים (" + myNotes(pref.lastMail || Date.now() - 7 * DAY).length + ")"),
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "week" }); } }, "תצוגה מקדימה של הסיכום"),
-              h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "box" }); } }, "המיילים שלי (" + myMail + ")")));
+              // the letters sent are kept only in the demonstration; on the real site the mail server keeps them, and the list here would always be empty
+              LIVE ? null : h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "box" }); } }, "המיילים שלי (" + myMail + ")")));
+  }
+  // leaving the account: on the real site the session with the database ends; the next one to open the browser sees the entry page
+  function signOutNow() {
+    if (LIVE) { window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return; }
+    state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
+  }
+  function signOutPanel() {
+    if (!LIVE) return null;
+    return h("div", { class: "panel prefs-panel" }, h("h4", null, "החשבון"),
+      h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך." }),
+      h("div", { class: "row", style: "padding:0 16px 14px" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));
   }
 
   // "הגדרות אישיות": each member's own choices. They only turn off, for this member, what the management turned on for the site
@@ -5614,7 +5627,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
           h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
       sigAllowed() ? sigPanel() : null,
-      emailPrefsPanel());
+      emailPrefsPanel(),
+      signOutPanel());
   }
   function renderProfile(id) {
     var u = user(id), mine = id === state.me;
@@ -5640,7 +5654,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "row" },
           mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
-          mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null)) :
+          mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null,
+          mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null)) :
       h("div", { class: "profile-head panel" },
         avatar(id, "xl"),
         h("div", { class: "pinfo" },
@@ -5651,11 +5666,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           u.bio ? h("p", { class: "pbio", text: u.bio }) : (mine ? h("p", { class: "pbio", style: "color:var(--muted)", text: "עוד לא כתבת כמה מילים על עצמך." }) : null),
           h("div", { class: "row" },
             mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
-                 : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית")))),
+                 : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
+            mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null))),
       h("div", { class: "stats" },
         stat(items.length, mine ? "הודעות שכתבת" : "הודעות במרחבים שלך"),
         stat(threadsOpened, W("דיונים שנפתחו", "חידושים שנכתבו")),
-        stat(reacts, "תגובות ואימוג'ים שקיבל"),
+        stat(reacts, mine ? "סימונים שקיבלת" : "סימונים שקיבל"),
         stat(shared.length, mine ? "מרחבים שאתה חבר בהם" : "מרחבים משותפים לכם")),
       // with PERSONAL_SETTINGS the email choices live with the other personal choices, in "הגדרות אישיות"
       mine && !PERSONAL_SETTINGS ? emailPrefsPanel() : null,
@@ -5678,7 +5694,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var err = h("div", { class: "err", "aria-live": "polite" });
     var titleIn = h("input", { id: "pf-title", type: "text", placeholder: "לדוגמה: מגיד שיעור, חוקר מחשבה" }); titleIn.value = u.title || "";
     var bioIn = h("textarea", { id: "pf-bio", rows: 4, placeholder: "כמה מילים על עצמך: מה אתה לומד, מה מעניין אותך" }); bioIn.value = u.bio || "";
-    var emailIn = h("input", { id: "pf-email", type: "email", dir: "ltr" }); emailIn.value = u.email || "";
+    // on the real site the address is the one the member signs in with, and the database does not take a change from here: it is shown, not edited
+    var emailIn = h("input", { id: "pf-email", type: "email", dir: "ltr", readonly: LIVE }); emailIn.value = u.email || "";
     var file = h("input", { id: "pf-photo", type: "file", accept: "image/*", onchange: function (e) {
       readPhoto(e.target.files && e.target.files[0], function (url, preview) {
         photo = url; prev.replaceChildren(h("img", { class: "av xl", src: preview || photo, alt: "" }));
@@ -5686,9 +5703,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     } });
     function submit(e) {
       e.preventDefault();
-      var em = emailIn.value.trim();
-      if (!validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; return; }
-      if (state.users.some(function (x) { return x.id !== u.id && (x.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה אצל חבר אחר."; return; }
+      var em = LIVE ? u.email : emailIn.value.trim();
+      if (!LIVE && !validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; return; }
+      if (!LIVE && state.users.some(function (x) { return x.id !== u.id && (x.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה אצל חבר אחר."; return; }
       u.email = em; u.title = titleIn.value.trim(); u.bio = bioIn.value.trim(); if (PROFILE_PHOTOS) u.photo = photo || undefined;
       save(); ui.modal = null; render(); toast("הפרופיל עודכן");
     }
@@ -5699,7 +5716,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           photo ? h("button", { class: "act", type: "button", style: "align-self:flex-start", onclick: function () {
             photo = ""; prev.replaceChildren(h("span", { class: "av xl", text: u.name.charAt(0) }));
           } }, "הסרת התמונה") : null)) : h("div", { class: "row" }, prev),
-      h("label", { class: "field", for: "pf-email" }, "כתובת מייל", emailIn),
+      h("label", { class: "field", for: "pf-email" }, "כתובת מייל", emailIn,
+        LIVE ? h("small", { class: "where", text: "זו הכתובת שאיתה נכנסים לאתר. לשינוי שלה, כתבו להנהלה ב״פנייה להנהלה״." }) : null),
       h("label", { class: "field", for: "pf-title" }, "תפקיד או תיאור קצר", titleIn),
       h("label", { class: "field", for: "pf-bio" }, "על עצמי", bioIn),
       err,
@@ -10937,7 +10955,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("p", { text: intro }),
         list.length ? mailLinks(list) : h("p", { class: "dm-none", text: "אין עדכונים חדשים מאז המייל הקודם." }),
         h("div", { class: "dm-cta" }, h("button", { class: "btn", type: "button", onclick: function () { ui.modal = null; go("__home"); } }, "כניסה לבית המדרש")),
-        h("p", { class: "dm-foot", text: "קיבלת את המייל כי אתה חבר ב״לדעת״. את תדירות המיילים אפשר לשנות בעמוד הפרופיל." }))));
+        h("p", { class: "dm-foot", text: "קיבלת את המייל כי אתה חבר ב״לדעת״. את תדירות המיילים אפשר לשנות ב״הגדרות אישיות״." }))));
   }
   function noteWord(n) { return n === 1 ? "עדכון חדש אחד" : n + " עדכונים חדשים"; }
 
@@ -10945,7 +10963,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var u = me();
     var pref = prefsOf(state.me);
     var tabs = h("div", { class: "seg", role: "group", "aria-label": "תצוגה" },
-      [["updates", "מייל העדכונים"], ["week", "הסיכום השבועי"], ["box", "מיילים שנשלחו אליי"]].map(function (x) {
+      [["updates", "מייל העדכונים"], ["week", "הסיכום השבועי"]].concat(LIVE ? [] : [["box", "מיילים שנשלחו אליי"]]).map(function (x) {
         return h("button", { type: "button", "aria-pressed": m.tab === x[0] ? "true" : "false", onclick: function () { m.tab = x[0]; renderModal(); } }, x[1]);
       }));
     var content;
@@ -10960,7 +10978,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("span", { class: "where", text: "תדירות: " + FREQ[pref.freq] + ". המייל הקודם: " + (pref.lastMail ? dfmt.format(pref.lastMail) : "לא נשלח") }),
           h("span", { class: "spacer" }),
           notes.length ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { pref.lastMail = Date.now(); save(); renderModal(); toast("המייל סומן כנשלח"); } }, "סימון כנשלח") : null));
-    } else if (m.tab === "box") {
+    } else if (m.tab === "box" && !LIVE) {
       var box = state.outbox.filter(function (x) { return x.to === state.me; }).sort(function (a, b) { return b.ts - a.ts; });
       content = box.length ? h("ul", { class: "outbox" }, box.map(function (x) {
         if (x.kind === "recommend") return h("li", { class: "mail-rec" }, h("b", { text: x.subject }), h("small", { text: "אל " + (u.email || "") + " · " + ago(x.ts) }),
@@ -11018,7 +11036,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("ul", { class: "mail-list" }, d.active.slice(0, 6).map(function (x) { return h("li", null, mailA(spaceTitle(x.s) + " · " + x.n + " הודעות", function () { go(x.s.id); })); }))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
             h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + x.n + " הודעות חדשות", function () { go(x.t.spaceId, x.t.id); })); }))) : null,
-          h("p", { class: "legend", text: "הלייקים והתודות נספרים על ההודעות שכתבת בחודש האחרון. המייל כולל רק מרחבים שאתה חבר בהם. לביטול: הגדרות ההתראות בעמוד 'מה חדש'." })));
+          h("p", { class: "legend", text: "הלייקים והתודות נספרים על ההודעות שכתבת בחודש האחרון. המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));
     }
     return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "מיילים" },
       h("h3", { text: "מיילים מבית המדרש" }),
@@ -11592,10 +11610,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   });
   document.getElementById("searchbtn").appendChild(icon("search"));
   document.getElementById("searchbtn").addEventListener("click", function () { openModal({ kind: "search" }); });
-  document.getElementById("logout").addEventListener("click", function () {
-    if (LIVE) { window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return; }
-    state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
-  });
+  document.getElementById("logout").addEventListener("click", signOutNow);
   var resetArmed = false, resetBtn = document.getElementById("reset");
   resetBtn.addEventListener("click", function () {
     if (!resetArmed) {
