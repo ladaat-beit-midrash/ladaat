@@ -37,6 +37,44 @@ const T58 = {
       `select count(*)::int n, bool_and(h ~ '^[0-9a-f]{64}$') shape from deleted_rows where tbl = 'posts'`);
     return (one(r).n === 1 && one(r).shape === true) || r.error || JSON.stringify(one(r));
   },
+  "רווק לא רואה מחיקה של הודעה בדיון לנשואים; נשוי ומנהל רואים": async () => {
+    // demo: A is the management (married everywhere), B is marked married, C has no mark (single)
+    const r = await as(null, `insert into categories (name, sort, married_only) values ('לנשואים-בדיקה', 98, true) on conflict (name) do update set married_only = true;
+        insert into member_marital (member_id, married, set_by) values ('${B}', true, '${A}') on conflict (member_id) do update set married = true;
+        insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-00000000f058', '${FORUM}', 'thread', 'לנשואים', '${A}', '{לנשואים-בדיקה}');
+        insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-00000000f059', '${FORUM}', '00000000-0000-4000-8000-00000000f058', '${A}', 'x');
+        delete from posts where id = '00000000-0000-4000-8000-00000000f059';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table single on commit drop as select count(*)::int n from deleted_rows; reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
+        create temp table married on commit drop as select count(*)::int n from deleted_rows; reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
+        create temp table admin on commit drop as select count(*)::int n from deleted_rows`,
+      `select (select n from single) single, (select n from married) married, (select n from admin) admin`);
+    const o = one(r); return (o.single === 0 && o.married === 1 && o.admin === 1) || r.error || JSON.stringify(o);
+  },
+  "מחיקה בפורום פרטי: מי שאינו חבר לא רואה אותה": async () => {
+    const r = await as(null, `insert into spaces (id, kind, is_public, name, owner, created_at) values ('00000000-0000-4000-8000-00000000e058', 'forum', false, 'פרטי', '${A}', now());
+        insert into space_members values ('00000000-0000-4000-8000-00000000e058', '${B}');
+        insert into threads (id, space_id, kind, title, author) values ('00000000-0000-4000-8000-00000000f060', '00000000-0000-4000-8000-00000000e058', 'thread', 'פרטי', '${B}');
+        delete from threads where id = '00000000-0000-4000-8000-00000000f060';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table outsider on commit drop as select count(*)::int n from deleted_rows; reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
+        create temp table member on commit drop as select count(*)::int n from deleted_rows`,
+      `select (select n from outsider) outsider, (select n from member) member`);
+    const o = one(r); return (o.outsider === 0 && o.member === 1) || r.error || JSON.stringify(o);
+  },
+  "מחיקת התראה: רק מי שהיא נשלחה אליו רואה": async () => {
+    const r = await as(null, `insert into notifications (id, to_member, kind, text) values ('00000000-0000-4000-8000-00000000f061', '${B}', 'reply', 'x');
+        delete from notifications where id = '00000000-0000-4000-8000-00000000f061';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table other on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications'; reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
+        create temp table mine on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications'`,
+      `select (select n from other) other, (select n from mine) mine`);
+    const o = one(r); return (o.other === 0 && o.mine === 1) || r.error || JSON.stringify(o);
+  },
   "הוצאת חבר ממרחב נרשמת לו בלבד, וחבר אחר לא רואה אותה": async () => {
     const r = await as(null, `insert into space_members values ('${FORUM}', '${C}'); delete from space_members where space_id = '${FORUM}' and member_id = '${C}';
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';

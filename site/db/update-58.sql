@@ -36,23 +36,45 @@ create trigger touch_updated_at before update on public.notifications for each r
 
 -- what was deleted, so a page coming back takes it away too: the table and a SHA-256 fingerprint of the row's key, nothing else.
 -- A page compares fingerprints with the keys it already holds; anyone else learns only that something was deleted. Kept for 30 days.
+-- Each entry also keeps where the row was (its space, the tags of its discussion) or whom it was for (a notification), and is shown only to
+-- a member who could have seen it there: the same can_see_space and tags_open_to the rows themselves answer to (married-only included).
 create table if not exists public.deleted_rows (
   id bigserial primary key,
   tbl text not null,
   h text not null,
+  space_id uuid,
+  tags text[],
+  to_member uuid,
   at timestamptz not null default now()
 );
 create index if not exists deleted_rows_at on public.deleted_rows (at, id);
 alter table public.deleted_rows enable row level security;
 drop policy if exists "members read what was deleted" on public.deleted_rows;
-create policy "members read what was deleted" on public.deleted_rows for select to authenticated using (public.is_member());
+drop policy if exists "members read what they could see" on public.deleted_rows;
+-- the same check the discussions themselves answer to: private.sees_tags after update-59, public.tags_open_to before it
+do $$ begin
+  execute format($p$create policy "members read what they could see" on public.deleted_rows for select to authenticated using (
+    to_member = auth.uid()
+    or (to_member is null and space_id is not null and public.can_see_space(space_id) and %s(coalesce(tags, '{}'))))$p$,
+    case when to_regprocedure('private.sees_tags(text[])') is not null then 'private.sees_tags' else 'public.tags_open_to' end);
+end $$;
 
 create or replace function public.note_deleted() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r jsonb := to_jsonb(old);   -- read as a document: a table without "id" (reactions) must not trip over the other branch
+  sp uuid; tg text[]; who uuid;
 begin
-  insert into deleted_rows (tbl, h) values (tg_table_name, encode(sha256(convert_to(
-    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end, 'UTF8')), 'hex'));
+  if tg_table_name = 'notifications' then who := (r->>'to_member')::uuid;
+  elsif tg_table_name = 'threads' then sp := (r->>'space_id')::uuid; tg := array(select jsonb_array_elements_text(coalesce(r->'tags', '[]'::jsonb)));
+  elsif tg_table_name = 'posts' then
+    sp := (r->>'space_id')::uuid;
+    select t.tags into tg from threads t where t.id = (r->>'thread_id')::uuid;
+  else   -- reactions: where its message was. A message deleted together with it is already gone, and then the entry is shown to no one
+    select p.space_id, t.tags into sp, tg from posts p left join threads t on t.id = p.thread_id where p.id = (r->>'post_id')::uuid;
+  end if;
+  insert into deleted_rows (tbl, h, space_id, tags, to_member) values (tg_table_name, encode(sha256(convert_to(
+    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end, 'UTF8')), 'hex'),
+    sp, tg, who);
   -- the list stays short: a page away longer than this reads everything anyway
   delete from deleted_rows where at < now() - interval '30 days';
   return old;
