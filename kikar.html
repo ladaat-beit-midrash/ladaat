@@ -5086,10 +5086,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             mine && n ? h("span", { class: "sim-wishers", text: "איחלו: " + s.wishes.map(function (id) { return user(id).name; }).join(", ") }) : null),
           mine ? null : done ? h("span", { class: "sim-done", text: "איחלת" }) :
             h("button", { class: "btn sm mazal-btn", type: "button", onclick: function () { wish(s); toast("האיחול נשלח"); renderMain(); } }, "מזל טוב!"),
-          s.by === state.me || isAdmin() ? h("button", { class: "act", type: "button", onclick: function () {
-            if (!confirm("להסיר את הבשורה?")) return;
-            state.simchas = state.simchas.filter(function (x) { return x.id !== s.id; }); save(); renderMain();
-          } }, "הסרה") : null);
+          s.by === state.me || isAdmin() ? armBtn("simcha-" + s.id, "הסרה", "ללחוץ שוב להסרה", function () {
+            state.simchas = state.simchas.filter(function (x) { return x.id !== s.id; }); save(); renderMain(); toast("הבשורה הוסרה");
+          }) : null);
       })) : h("p", { class: "gl-empty", text: "אין בשורות בחודש האחרון. כשיש שמחה, אפשר לבשר עליה כאן." }));
   }
 
@@ -5405,10 +5404,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("button", { class: "rsvp-btn" + (unsure ? " on maybe" : ""), type: "button", "aria-pressed": unsure ? "true" : "false", title: S("נזכיר לך לענות כשהסיום יתקרב"), onclick: function () { answer("maybe"); } }, "עוד לא יודע"),
               h("button", { class: "rsvp-btn" + (cant ? " on no" : ""), type: "button", "aria-pressed": cant ? "true" : "false", onclick: function () { answer("notGoing"); } }, "לצערי לא אוכל")) : null),
           !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited }); } }, S("✦ הכנת דף מקורות לסיום"))) : null,
-          isAdmin() || e.by === state.me ? h("div", { class: "row end" }, h("button", { class: "act event-del", type: "button", onclick: function () {
-              if (!confirm(S("למחוק את הסיום ״") + e.title + "״?")) return;
+          isAdmin() || e.by === state.me ? h("div", { class: "row end" }, armBtn("event-" + e.id, S("מחיקת הסיום"), "ללחוץ שוב למחיקה", function () {
               state.events = state.events.filter(function (x) { return x.id !== e.id; }); save(); render(); toast(S("הסיום נמחק"));
-            } }, S("מחיקת הסיום"))) : null));
+            }, "act event-del")) : null));
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
@@ -6299,6 +6297,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
   // MODAL_RISE: a small window or card on its way out drops down and fades, instead of vanishing
+  // a quiet delete in two clicks, the same as under a forum message: the first arms it (red ground, "ללחוץ שוב…"), the second does it;
+  // left alone it disarms after a few seconds. Never the browser's own grey confirm window
+  function armBtn(key, label, armedLabel, onDo, cls) {
+    var on = ui.armed === key;
+    return h("button", { class: (cls || "act") + " danger" + (on ? " armed" : ""), type: "button", onclick: function (e) {
+      e.stopPropagation();
+      if (!on) {
+        ui.armed = key; renderMain(); clearTimeout(armBtn.t);
+        armBtn.t = setTimeout(function () { if (ui.armed === key) { ui.armed = null; renderMain(); } }, 4000);
+        return;
+      }
+      ui.armed = null; clearTimeout(armBtn.t); onDo();
+    } }, on ? armedLabel : label);
+  }
   function dropOut(el) {
     if (!MODAL_RISE || STILL) { el.remove(); return; }
     el.removeAttribute("id"); el.classList.add("lx-drop-out"); el.style.pointerEvents = "none";
@@ -6341,12 +6353,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           (state.reads[state.me] = state.reads[state.me] || {})["s:" + s.id] = m.ts - 1; ui.seen["s:" + s.id] = m.ts - 1; save(); render(); toast("ההודעות מכאן והלאה סומנו כלא נקראו");
         }),
         mine || isAdmin() ? item("edit", "עריכה", function () { ui.editing = m.id; renderMain(); }) : null,
-        mine || isAdmin() ? item("trash", "מחיקה", function () {
-          if (!confirm("למחוק את ההודעה? במקומה יופיע ״ההודעה נמחקה״.")) return;
+        // deleting asks once more inside the menu itself (the quiet two-click delete of the forum), never in the browser's grey window
+        mine || isAdmin() ? h("button", { type: "button", role: "menuitem", class: "danger", title: "במקום ההודעה יופיע ״ההודעה נמחקה״", onclick: function (e) {
+          e.stopPropagation();
+          var b = e.currentTarget;
+          if (!b.classList.contains("armed")) { b.classList.add("armed"); b.lastChild.textContent = "ללחוץ שוב למחיקה"; return; }
+          closeChatMenu();
           if (m.author !== state.me) adminLog("מחק הודעה של " + user(m.author).name + ": ״" + snippet(m.text, 60) + "״");
           m.deleted = true; m.deletedBy = state.me; m.text = ""; m.sources = []; m.reactions = {}; m.reports = []; delete m.files; delete m.poll; delete m.edited;
           save(); render(); toast("ההודעה נמחקה");
-        }, "danger") : null,
+        } }, icon("trash"), h("span", { text: "מחיקה" })) : null,
+        // another member's message may be reported to the management, as in the forum (on the real site, where the management reads the reports)
+        !mine && LIVE && !m.deleted && m.author !== AI ? ((m.reports || []).indexOf(state.me) !== -1
+          ? h("button", { type: "button", role: "menuitem", disabled: true, style: "opacity:.6;cursor:default" }, icon("msgs"), h("span", { text: "דווח להנהלה" }))
+          : item("msgs", "דיווח להנהלה", function () { (m.reports = m.reports || []).push(state.me); save(); render(); toast("ההודעה דווחה להנהלה. תודה."); })) : null,
         isAdmin() ? item("trash", "מחיקה שקטה", function () { askHidePost(m); }, "danger") : null));
     document.body.appendChild(menu);
     // inside the window, next to where the click was
