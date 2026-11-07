@@ -3014,7 +3014,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // "בית המדרש במבט" is a draft until the management shows it to the members (state.glanceOn, ניהול); the management always sees it
   function glanceVisible() { return GLANCE && (state.glanceOn === true || isAdmin()); }
   function first(id) { return user(id).name.split(" ")[0]; }
-  function space(id) { return state.spaces.find(function (s) { return s.id === id; }); }
+  function space(id) { return state.spaces.find(function (s) { return s.id === id; }) || (typeof ui !== "undefined" && ui && ui.dmDraft && ui.dmDraft.id === id ? ui.dmDraft : undefined); }
   function thread(id) { return state.threads.find(function (t) { return t.id === id; }); }
   function members(s) { return s.public ? state.users.map(function (u) { return u.id; }) : s.members; }
   var PROPOSALS_FORUM = false;   // "הפורום של הפורום": hidden for now (Moshe, 6.11.2026); true brings it back as it was
@@ -3469,10 +3469,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function dmWith(id, prefill) {
     var s = state.spaces.find(function (x) { return x.kind === "chat" && !x.public && !x.name && x.members.length === 2 && x.members.indexOf(id) !== -1 && x.members.indexOf(state.me) !== -1; });
-    if (!s) {
-      s = { id: uid("c"), kind: "chat", public: false, name: "", owner: state.me, members: [state.me, id], created: Date.now(), messages: [] };
-      state.spaces.push(s); save();
-    }
+    // a new talk is only drawn until the member writes or attaches something in it (keepDm): a click on a name alone leaves nothing behind,
+    // so the other member never finds an empty talk in his list
+    if (!s && ui.dmDraft && ui.dmDraft.members.indexOf(id) !== -1 && ui.dmDraft.members.indexOf(state.me) !== -1) s = ui.dmDraft;
+    if (!s) s = ui.dmDraft = { id: uid("c"), kind: "chat", public: false, name: "", owner: state.me, members: [state.me, id], created: Date.now(), messages: [] };
     if (prefill && !ui.drafts["reply-" + s.id]) ui.drafts["reply-" + s.id] = prefill;
     go(s.id);
   }
@@ -3483,6 +3483,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (Math.abs(s) < 60) return "עכשיו";
     if (Math.abs(s) < 3600) return agoClean(rtf.format(Math.round(s / 60), "minute"));
     if (Math.abs(s) < 86400) return agoClean(rtf.format(Math.round(s / 3600), "hour"));
+  function keepDm(id) {
+    var d = ui.dmDraft;
+    if (!d || d.id !== id) return;
+    ui.dmDraft = null; d.created = Date.now(); state.spaces.push(d); save(); renderSide();
+  }
     return agoClean(rtf.format(Math.round(s / 86400), "day"));
   }
   // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
@@ -4341,7 +4346,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!t) ui.thread = null;
     if (s.kind === "chat" || t) {
       var key = keyOf(s, t);
-      if (!Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); if (t) countView(t); }
+      // a talk not saved yet (dmWith) has nothing to mark as read, and its read mark must not reach the database before the talk itself
+      if (!Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); if (s !== ui.dmDraft) markRead(key); if (t) countView(t); }
     }
     if (s.kind === "chat") { main.replaceChildren(headFor(s), renderChat(s)); return; }
     if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
@@ -6313,7 +6319,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           e.stopPropagation(); dateIn.classList.toggle("open"); dateIn.classList.remove("flip");
           if (dateIn.classList.contains("open") && dateIn.getBoundingClientRect().left < 8) dateIn.classList.add("flip");
         } }, icon("cal"), h("span", { text: "מעבר לתאריך…" }), dateIn),
-        item("forward", "העברה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); }),
+        // only words are forwarded: a recording, a file or a poll stays in its own talk (its file is open only to that talk's members), so it has no "העברה"
+        (m.files && m.files.length) || m.poll ? null : item("forward", "העברה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); }),
         item("unread", "סימון כלא-נקרא מכאן", function () {
           (state.reads[state.me] = state.reads[state.me] || {})["s:" + s.id] = m.ts - 1; ui.seen["s:" + s.id] = m.ts - 1; save(); render(); toast("ההודעות מכאן והלאה סומנו כלא נקראו");
         }),
@@ -6458,6 +6465,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // a message that is only a recording still has a text, for the mail, the search and the bridge
       if (!text) { var vo = (ui.att[key] || []).find(function (a) { return a.voice; }); if (vo) text = "הקלטה קולית (" + fmtDur(vo.dur) + ")"; }
       var msg = { id: uid("p"), author: state.me, text: text, ts: Date.now(), reactions: {} };
+      if (!t) keepDm(s.id);
       if (rep) { msg.replyTo = rep.to; if (rep.quote) msg.quote = rep.more && rep.more.length ? Object.assign({}, rep.quote, { more: rep.more }) : rep.quote; }
       if (srcs.length) msg.sources = srcs;
       delete ui.src[key]; delete ui.srcOpen[key];
@@ -6536,7 +6544,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     ta.addEventListener("blur", function () { setTimeout(hidePop, 150); });
     var pv = t && !ta.rich ? previewBox(ta, function () { return (ui.src[key] || []).length ? sourcesEl({ sources: ui.src[key] }) : null; }) : null;
-    return h("form", { class: (t ? "panel " : "") + "composer", onsubmit: send },
+    // a talk not saved yet is saved as soon as the member writes in it or starts attaching something (a file needs its talk in the database)
+    return h("form", { class: (t ? "panel " : "") + "composer", onsubmit: send,
+      oninput: t ? null : function () { keepDm(s.id); }, onpointerdown: t ? null : function (e) { if (e.target.closest && e.target.closest("button") ) keepDm(s.id); } },
       rep ? h("div", { class: "replying" },
         h("span", { text: (rep.quote ? "מצטטים את " : "מגיבים ל") + user(rep.author).name + ": \"" + (rep.quote ? rep.quote.text : rep.preview) + "\"" }),
         (rep.more || []).map(function (x, i) {
