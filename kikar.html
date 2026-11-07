@@ -2863,9 +2863,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     st.spaces.forEach(function (s) { (s.messages || []).forEach(function (p) { tagMails(st, p, s, null); replyNote(st, p, s.messages, s, null); likeNotes(st, p, s, null); }); });
     // the invitation to the next meeting
     st.events.filter(function (e) { return e.ts > now; }).forEach(function (e) {
-      st.users.forEach(function (u) { if (u.id !== e.by && e.going.indexOf(u.id) === -1) notify(st, u.id, "event", "הוזמנת לסיום \"" + e.title + "\"", { ev: e.id }, now - 2 * h); });
+      st.users.forEach(function (u) { if (u.id !== e.by && e.going.indexOf(u.id) === -1) notify(st, u.id, "event", S("הוזמנת לסיום \"") + e.title + "\"", { ev: e.id }, now - 2 * h); });
     });
-    notify(st, "u1", "invite", "איציק קלאר הזמין אותך לפורום ״חבורת עיון במורה נבוכים״", { s: "f1" }, now - 3 * h);
+    notify(st, "u1", "invite", "איציק קלאר הזמין אותך לפורום ״חבורת עיון במסכת שבת״", { s: "f1" }, now - 3 * h);
     function likeNotes(st, p, s, t) {
       Object.keys(p.reactions || {}).forEach(function (e) {
         p.reactions[e].forEach(function (who) {
@@ -3479,12 +3479,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function ago(ts) {
     var s = (ts - Date.now()) / 1000;
     if (Math.abs(s) < 60) return "עכשיו";
-    if (Math.abs(s) < 3600) return rtf.format(Math.round(s / 60), "minute");
-    if (Math.abs(s) < 86400) return rtf.format(Math.round(s / 3600), "hour");
-    return rtf.format(Math.round(s / 86400), "day");
+    if (Math.abs(s) < 3600) return agoClean(rtf.format(Math.round(s / 60), "minute"));
+    if (Math.abs(s) < 86400) return agoClean(rtf.format(Math.round(s / 3600), "hour"));
+    return agoClean(rtf.format(Math.round(s / 86400), "day"));
   }
   // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
   // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts
+  // Chrome's Hebrew adds the number after a word that already says it ("לפני שעתיים (2)", "לפני שעה (1)"); the number in brackets goes
+  function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
   var HEB_PARTS = new Intl.DateTimeFormat("he-u-ca-hebrew", { day: "numeric", month: "long", year: "numeric" });
   var WEEKDAY = new Intl.DateTimeFormat("he", { weekday: "long" }), GREG = new Intl.DateTimeFormat("he", { day: "numeric", month: "numeric", year: "numeric" });
   function hebFmt(o) {
@@ -4352,8 +4354,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { sel: "#main .composer .tools-row", at: "thread", title: "מקור, קובץ וסקר", text: "בתיבת הכתיבה: ״הוספת מקור״ מצרפת מקור עם קישור לפתיחתו. ״צירוף קובץ״ מוסיפה תמונה, PDF או הקלטה. ״סקר״ פותח שאלה עם כמה תשובות, והחברים בוחרים." },
     { sel: "#main .ai-toggle", at: "thread", title: "עוזר ה-AI", text: "העוזר עונה על שאלות על הדיון, מסכם דיון ארוך, ויכול גם לכתוב בשרשור לבקשתך. הוא לא מתערב מעצמו, רק כשמבקשים ממנו." },
     { sel: "#side .nav-credits", title: "קרדיטים לעוזר", text: "כל שימוש בעוזר עולה כמה קרדיטים. כאן רואים כמה נשארו לך וקונים עוד. המחיר הוא מחיר העלות בלבד, בלי רווח." },
-    { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו. לחיצה כפולה במקום אחר במסך סוגרת אותו." },
-    { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן מעלים תמונה, כותבים כמה מילים על עצמך, ובוחרים כל כמה זמן לקבל מייל עדכונים." },
+    { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו, ולחיצה נוספת על אותו כפתור, או על ״סגירה״, סוגרת אותו." },
+    { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן כותבים כמה מילים על עצמך ומה אתה לומד כעת. ב״הגדרות אישיות״ בוחרים אילו מיילים לקבל ובאיזו תדירות." },
     { sel: null, at: "home", title: "זהו, אפשר להתחיל", text: "בפעם הראשונה שתיכנס לכל חלק באתר יקפוץ טיפ קצר שמסביר אותו. כל ההסברים נמצאים גם ב״מדריך לאתר״. לימוד מועיל!" }
   ];
   // open the page a step talks about, without adding the tour's moves to the back arrows
@@ -4467,7 +4469,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { key: "chat", when: function () { var s = space(ui.space); return !!s && s.kind === "chat"; }, sel: "#main .chat-panel .composer", title: "איך כותבים בצ'אט",
       text: "בצ'אט Enter שולח, ו-Shift+Enter יורד שורה. בדיון בפורום Enter יורד שורה, ו-Ctrl+Enter שולח. עמידה עם העכבר על הודעה מציגה: השב, ציטוט ולייק. בהודעה שלך יש גם עריכה ומחיקה (בכפתור ⋯)." },
     { key: "events", when: function () { return ui.space === "__events"; }, sel: "#main .head", title: S("סיומים"),
-      text: S("כל סיום מופיע עם התאריך העברי, השעה והמקום. לחיצה על ״אגיע״ מאשרת הגעה, וכולם רואים מי מגיע. אפשר גם לפתוח סיום חדש.") },
+      text: S("כל סיום מופיע עם התאריך העברי, השעה והמקום. לחיצה על ״מגיע״ מאשרת הגעה, וכולם רואים מי מגיע. אפשר גם לפתוח סיום חדש.") },
     { key: "chavruta", when: function () { return ui.space === "__chavruta"; }, sel: "#main .head", title: "לוח החברותא",
       text: "כאן מחפשים חברותא. כותבים מה רוצים ללמוד, מתי ובאיזה סגנון, ומי שמתאים לו פונה אליך בשיחה פרטית." },
     { key: "articles", when: function () { return ui.space === "__articles"; }, sel: "#main .head", title: "מאמרים לדיון",
@@ -4475,7 +4477,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { key: "publish", when: function () { return ui.space === "__publish"; }, sel: "#main .composer", title: "כתיבה ופרסום",
       text: "בוחרים אם זה מאמר או דיון, כותבים כותרת ותוכן, ומסמנים נושא. הטיוטה נשמרת לבד, גם אם יוצאים באמצע." },
     { key: "profile", when: function () { return ui.space === "__profile" && (!ui.profile || ui.profile === state.me); }, sel: "#main", title: "הפרופיל שלך",
-      text: "כאן מעדכנים תמונה ופרטים, ובוחרים כל כמה זמן לקבל מייל עדכונים: מיד, פעם ביום, פעם בשבוע, או בכלל לא." },
+      text: "כאן מעדכנים את הפרטים שלך ומה אתה לומד כעת. כל כמה זמן לקבל מייל עדכונים בוחרים ב״הגדרות אישיות״: מיד, פעם ביום, פעם בשבוע, או בכלל לא." },
     { key: "ai", when: function () { return ui.aiOpen && !!document.querySelector("#aside:not([hidden])"); }, sel: "#aside", title: "עוזר ה-AI",
       text: "אפשר לשאול כאן שאלה על הדיון או לבקש סיכום. העוזר רואה רק את מה שאתה רשאי לראות. כל שימוש עולה כמה קרדיטים, לפי העלות בפועל." }
   ];
@@ -4541,7 +4543,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         ["שיחות פרטיות", "chat", "שיחה עם חבר אחד או עם כמה חברים, ב״שיחה חדשה״ שבסרגל הצד. רק המשתתפים רואים אותה. בשיחה עם חבר אחד, סימן אחד ליד הודעה שלכם אומר שנשלחה, ושני סימנים אומרים שהחבר קרא אותה. כשהצד השני כותב מופיע ״מקליד…״.", function () { openModal({ kind: "chat" }); }, "שיחה חדשה"],
         FEATURES.chat ? ["שיחה בחלונית בצד", "chat", "שיחה פרטית אפשר לפתוח בחלונית בצד, בכפתור ״פתיחה בצד״ שבראש השיחה, ולהמשיך לגלוש ולכתוב בשאר האתר. החלונית נשארת פתוחה עד שסוגרים אותה.", null, ""] : null,
         FEATURES.chat ? ["סימון מהיר בצ'אט", "chat", "כשהעכבר עומד על הודעה של חבר אחר בצ'אט, מופיעה בראשה שורה קטנה של חמישה סימונים. לחיצה אחת מסמנת. אי אפשר לסמן הודעה שלכם.", null, ""] : null,
-        FEATURES.chat ? ["צ'אט בית המדרש", "chat", "שיחה פתוחה לכולם, בחלון צף בפינת המסך. לחיצה כפולה מחוץ לחלון סוגרת אותו.", null, ""] : null,
+        FEATURES.chat ? ["צ'אט בית המדרש", "chat", "שיחה פתוחה לכולם, בחלון צף בפינת המסך. הכפתור העגול פותח וסוגר אותו.", null, ""] : null,
         [S("סיומים"), "cal", S("הסיומים של בית המדרש, עם תאריך עברי ומקום. עונים בלחיצה אם מגיעים, ומי שעוד לא בטוח מקבל תזכורת יומיים לפני. סיום יכול להיות פתוח לכולם, או לחברים שהוזמנו אליו בלבד."), function () { go("__events"); }, S("לסיומים")],
         ["חברותא", "book", "לוח בקשות ללימוד בחברותא: מה ללמוד, מתי, איך, ובאיזה סגנון (בקיאותי, עיוני, לפי העניין, לפי הספק).", function () { go("__chavruta"); }, "ללוח החברותא"],
         ["חברי בית המדרש", "people", "כל חברי בית המדרש ברשימה אחת. כשהעכבר עומד רגע על שם של חבר, בכל מקום באתר, נפתח כרטיס קטן: מה הוא עושה, מה הוא לומד כעת, כמה מילים עליו, וכפתור לשיחה פרטית. לחיצה על השם פותחת את הכרטיס המלא.", function () { go("__members"); }, "לחברי בית המדרש"],
@@ -6449,7 +6451,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // one's own new message eases into place and glows softly for a moment, so it is clear it went out (LX_NEWPOST)
       if (b && LX_NEWPOST && !STILL) b.classList.add("lx-new");
       var ta2 = document.getElementById(id); if (ta2) ta2.focus();
-      if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + ". הם יקבלו התראה ב'מה חדש' ובמייל.");
+      if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + (tagged.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
     }
 
     // @-mention picker
@@ -7405,7 +7407,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function needSample() {
     if (sample) return true;
-    toast("עוזר ה-AI לא זמין בתצוגה הזו. פתחו את הדף ב-claude.ai כשאתם מחוברים.");
+    toast(DEMO_SITE ? "באתר ההדגמה העוזר לא עונה. באתר עצמו הוא עונה לחברי בית המדרש." : "עוזר ה-AI לא זמין כרגע. נסו שוב בעוד רגע.");
     return false;
   }
 
@@ -9916,7 +9918,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var counts, total;
     if (p.poll.voters != null) { total = p.poll.voters; counts = opts.map(function (o) { return o.n == null ? 0 : o.n; }); }
     else { counts = opts.map(function (o) { return o.votes.length; }); total = counts.reduce(function (a, n) { return a + n; }, 0); }
-    return { mine: mine, counts: counts, total: total, members: Math.max(1, state.users.length), othersVoted: total - (mine === -1 ? 0 : 1) > 0 };
+    // out of the members who can see the poll: everyone in an open place, only the space's members in a private forum or chat
+    var at = findPost(p.id), who = at && at.s ? members(at.s).length : state.users.length;
+    return { mine: mine, counts: counts, total: total, members: Math.max(1, who, total), othersVoted: total - (mine === -1 ? 0 : 1) > 0 };
   }
   function pollEl(p) {
     if (!p.poll) return null;
