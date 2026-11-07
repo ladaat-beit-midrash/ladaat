@@ -92,4 +92,17 @@ const STRUCTURE = {
   const whole = old.filter((d) => !d.endsWith(".partial"));
   whole.slice(0, Math.max(0, whole.length - KEEP)).forEach((d) => fs.rmSync(path.join(HOME, d), { recursive: true, force: true }));
   console.log("נשמר:", dir, "·", Object.values(counts).reduce((a, b) => a + b, 0), "שורות");
+
+  // a second copy in Moshe's Google Drive (Drive for desktop, drive G:), so a broken computer loses nothing. Only this folder goes there,
+  // never the project. If Drive isn't running, the local copy stands and the run still succeeds.
+  const DRIVE = process.env.LADAAT_DRIVE_DIR || ["G:\\האחסון שלי", "G:\\My Drive"].map((p) => path.join(p, "לדעת-גיבויים")).find((p) => fs.existsSync(path.dirname(p)));
+  if (DRIVE) {
+    try {
+      fs.mkdirSync(DRIVE, { recursive: true });
+      fs.cpSync(dir, path.join(DRIVE, stamp), { recursive: true });
+      const inDrive = fs.readdirSync(DRIVE).filter((d) => /^\d{4}-\d\d-\d\d_/.test(d)).sort();
+      inDrive.slice(0, Math.max(0, inDrive.length - KEEP)).forEach((d) => fs.rmSync(path.join(DRIVE, d), { recursive: true, force: true }));
+      console.log("ועותק ב-Google Drive:", path.join(DRIVE, stamp));
+    } catch (e) { console.error("העותק ב-Google Drive נכשל, הגיבוי במחשב קיים:", e.message); }
+  }
 })().catch((e) => { console.error("הגיבוי נכשל:", e.message); process.exit(1); });
