@@ -76,17 +76,23 @@
     return ks.map(function (k, i) { return row[k] != null ? String(row[k]) : ks.length === 1 ? String(id) : parts[i]; }).join("|");
   }
   // copy a row into `raw`; an update changes only a row we already have
+  // both answer whether anything really changed: a row the page already holds (its own write coming back) needs no redraw
   function patch(table, row, id, onlyIfThere) {
-    if (loading) queued.push([table, row, id, onlyIfThere, false]);
-    var m = raw && raw[table]; if (!m) return;
+    if (loading) { queued.push([table, row, id, onlyIfThere, false]); return true; }
+    var m = raw && raw[table]; if (!m) return false;
     var k = keyOf(table, row, id), before = m.get(k);
-    if (onlyIfThere && !before) return;
-    m.set(k, Object.assign({}, before || {}, row));
+    if (onlyIfThere && !before) return false;
+    var after = Object.assign({}, before || {}, row);
+    m.set(k, after);
+    return !before || JSON.stringify(before) !== JSON.stringify(after);
   }
   function unpatch(table, row, id) {
-    if (loading) queued.push([table, row, id, false, true]);
-    var m = raw && raw[table]; if (m) m.delete(keyOf(table, row, id));
+    if (loading) { queued.push([table, row, id, false, true]); return true; }
+    var m = raw && raw[table]; return !!m && m.delete(keyOf(table, row, id));
   }
+  // what the page shows, as one string: a full read that ends the same leaves the screen alone (see loadChanged)
+  var shownSig = null, lastLoadChanged = true;
+  function sigOfRaw() { return raw ? Object.keys(raw).map(function (t) { return t + JSON.stringify(Array.from(raw[t].values())); }).join("") + JSON.stringify(pollTally) : null; }
 
   async function load(meId) {
     var mine = await one(sb.from("profiles").select("*").eq("id", meId));
@@ -110,7 +116,9 @@
     } finally { loading--; }
     // what arrived while the tables were being read goes in again, on top
     if (!loading) { var q = queued; queued = []; q.forEach(function (x) { if (x[4]) unpatch(x[0], x[1], x[2]); else patch(x[0], x[1], x[2], x[3]); }); }
-    var st = build();
+    var prevSig = shownSig, st = build();   // build forgets the signature, so it is kept first
+    var sig = sigOfRaw();
+    lastLoadChanged = sig !== prevSig; shownSig = sig;
     announce();
     flushQueue();
     return st;
@@ -122,6 +130,7 @@
   function build() {
     if (!raw || !meNow) return null;
     overlay();   // what is still on its way to the database stays on the page
+    if (!loading) shownSig = null;   // set again by load(); a build from live rows makes the next full read compare afresh
     var meId = meNow, mine = raw.profiles.get(String(meId));
     if (!mine) return null;
     var isAdmin = mine.is_admin;
@@ -700,18 +709,18 @@
         var row = m.new && Object.keys(m.new).length ? m.new : null, old = m.old || {};
         if (table === "reads") {
           if (m.eventType === "DELETE" || !row) return;
-          try { patch(table, row); } catch (e) { return; }
+          try { if (!patch(table, row)) return; } catch (e) { return; }
           if (row.member_id === meNow) return;   // my own note coming back: nothing to redraw
           return poke(false);
         }
         if (table === "space_members" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
         // a tag opened or closed to me changes which discussions I am allowed to see: read everything again
         if (table === "tag_access" && ((row && row.member_id === meNow) || old.member_id === meNow)) return poke(true);
-        if (table === "categories" && (m.eventType !== "UPDATE" || (row && "restricted" in row))) { try { if (m.eventType === "DELETE") unpatch(table, old); else if (row) patch(table, row); } catch (e) {} return poke(true); }
+        if (table === "categories" && (m.eventType !== "UPDATE" || (row && "restricted" in row))) { var cc = true; try { cc = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) {} return cc ? poke(true) : undefined; }
         if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return poke(true);
-        if (table === "posts" || table === "reactions") { try { if (m.eventType === "DELETE") unpatch(table, old); else if (row) patch(table, row); } catch (e) { return poke(true); } return poke(false, true); }
-        try { if (m.eventType === "DELETE") unpatch(table, old); else if (row) patch(table, row); poke(false); }
-        catch (e) { poke(true); }
+        var changed;
+        try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return poke(true); }
+        if (changed) poke(false, table === "posts" || table === "reactions");
       });
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
@@ -902,7 +911,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     sendTyping: function (spaceKey) { if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
