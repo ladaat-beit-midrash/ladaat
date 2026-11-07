@@ -3483,6 +3483,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (prefill && !ui.drafts["reply-" + s.id]) ui.drafts["reply-" + s.id] = prefill;
     go(s.id);
   }
+  function keepDm(id) {
+    var d = ui.dmDraft;
+    if (!d || d.id !== id) return;
+    ui.dmDraft = null; d.created = Date.now(); state.spaces.push(d); save(); renderSide();
+  }
 
   var rtf = new Intl.RelativeTimeFormat("he", { numeric: "auto" });
   function ago(ts) {
@@ -3490,17 +3495,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (Math.abs(s) < 60) return "עכשיו";
     if (Math.abs(s) < 3600) return agoClean(rtf.format(Math.round(s / 60), "minute"));
     if (Math.abs(s) < 86400) return agoClean(rtf.format(Math.round(s / 3600), "hour"));
-  function keepDm(id) {
-    var d = ui.dmDraft;
-    if (!d || d.id !== id) return;
-    ui.dmDraft = null; d.created = Date.now(); state.spaces.push(d); save(); renderSide();
-  }
     return agoClean(rtf.format(Math.round(s / 86400), "day"));
   }
-  // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
-  // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts
   // Chrome's Hebrew adds the number after a word that already says it ("לפני שעתיים (2)", "לפני שעה (1)"); the number in brackets goes
   function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
+  // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
+  // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts
   var HEB_PARTS = new Intl.DateTimeFormat("he-u-ca-hebrew", { day: "numeric", month: "long", year: "numeric" });
   var WEEKDAY = new Intl.DateTimeFormat("he", { weekday: "long" }), GREG = new Intl.DateTimeFormat("he", { day: "numeric", month: "numeric", year: "numeric" });
   function hebFmt(o) {
@@ -3639,6 +3639,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // ---------- render ----------
+  // the member is in the middle of writing: the cursor is in a writing box, or a box on the screen already holds words
+  function writingNow() {
+    var a = document.activeElement;
+    if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
+    return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
+  }
   function render() {
     var gate = document.getElementById("gate");
     // the demo has no entry page and no choosing who to be: it is always the one sample member
@@ -3651,12 +3657,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     state.drafts = state.drafts || {};
     ui.drafts = state.drafts[state.me] = state.drafts[state.me] || {};
     applyPersonal();
-  // the member is in the middle of writing: the cursor is in a writing box, or a box on the screen already holds words
-  function writingNow() {
-    var a = document.activeElement;
-    if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
-    return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
-  }
     renderPersona();
     renderTop();
     renderMain();
@@ -3851,6 +3851,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (tt) {
       if (!state.me) return;
       var tx = allItems().find(function (y) { return y.t && y.t.id === tt[1]; });
+      // recent mode: an older discussion is read first, then the link is tried once more
+      if (!tx && LIVE && !openFromHash.retry && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(tt[1])) {
+        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { openFromHash.retry = true; openFromHash(); openFromHash.retry = false; });
+        return;
+      }
       if (!tx) { toast("הדיון בקישור לא זמין לך"); return; }
       go(tx.s.id, tx.t.id);
       return;
@@ -3859,11 +3864,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!m || !state.me) return;
     var x = allItems().find(function (y) { return y.p.id === m[1]; });
     if (!x) { toast("ההודעה בקישור לא זמינה לך"); return; }
-      // recent mode: an older discussion is read first, then the link is tried once more
-      if (!tx && LIVE && !openFromHash.retry && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(tt[1])) {
-        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { openFromHash.retry = true; openFromHash(); openFromHash.retry = false; });
-        return;
-      }
     go(x.s.id, x.t ? x.t.id : null, x.p.id);
   }
 
@@ -4219,6 +4219,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     if (c[1] === "end") main.appendChild(box); else main.insertBefore(box, main.firstChild);
   }
+  // recent mode (site/db.js, config recentDays): older history is read only when it is asked for, and the page redraws when it arrives
+  function olderLine(label, load) {
+    var b = h("button", { class: "btn quiet sm", type: "button", onclick: function () { b.disabled = true; b.textContent = "טוען…"; load(); } }, label);
+    return h("div", { class: "older-line" }, b);
+  }
+  function olderChatLine(s) { return LIVE && s.older ? olderLine("הודעות קודמות", function () { window.LADAAT_DB.loadOlderChat(s.id); }) : null; }
+  function olderThreadsLine(s) { return olderLine("דיונים ישנים יותר", function () { window.LADAAT_DB.loadOlderThreads(s.id); }); }
   // a message slides in only the first time it is shown, not again on every redraw of the page
   var shownPosts = {};
   function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return " fresh"; }
@@ -4227,13 +4234,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- floating chat of the beit midrash ----------
   // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
   // moves through the site and writes in the main window; only the X (or the round button) closes it. A chat that is open in the main window
-  // recent mode (site/db.js, config recentDays): older history is read only when it is asked for, and the page redraws when it arrives
-  function olderLine(label, load) {
-    var b = h("button", { class: "btn quiet sm", type: "button", onclick: function () { b.disabled = true; b.textContent = "טוען…"; load(); } }, label);
-    return h("div", { class: "older-line" }, b);
-  }
-  function olderChatLine(s) { return LIVE && s.older ? olderLine("הודעות קודמות", function () { window.LADAAT_DB.loadOlderChat(s.id); }) : null; }
-  function olderThreadsLine(s) { return olderLine("דיונים ישנים יותר", function () { window.LADAAT_DB.loadOlderThreads(s.id); }); }
   // is never also at the side (the two boxes would share one draft).
   function dockSpaceObj() {
     var s = space(ui.dockSpace || "lobby");
@@ -4350,6 +4350,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var s = space(ui.space);
     if (!s || !canSee(s)) { ui.space = "__home"; ui.thread = null; main.replaceChildren(renderHome()); return; }
     var t = s.kind === "forum" && ui.thread && state.threads.find(function (x) { return x.id === ui.thread && x.spaceId === s.id; });
+    // a discussion not here yet (older than the recent days, opened from a link, a notice or a bookmark) is read, and meanwhile a quiet line says so
+    if (!t && ui.thread && s.kind === "forum" && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(ui.thread)) { main.replaceChildren(headFor(s), h("p", { class: "older-line", text: "טוען את הדיון…" })); return; }
     if (!t) ui.thread = null;
     if (s.kind === "chat" || t) {
       var key = keyOf(s, t);
@@ -4361,8 +4363,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     main.replaceChildren.apply(main, [headFor(s), t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
       t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
   }
-    // a discussion not here yet (older than the recent days, opened from a link, a notice or a bookmark) is read, and meanwhile a quiet line says so
-    if (!t && ui.thread && s.kind === "forum" && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(ui.thread)) { main.replaceChildren(headFor(s), h("p", { class: "older-line", text: "טוען את הדיון…" })); return; }
 
   // ---------- what's new ----------
   function feedRow(x, extra) {
@@ -6465,6 +6465,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (e) e.preventDefault();
       // a live update replaces the state but keeps this composer on screen: write into the current copy, or the message is lost
       s = space(s.id) || s; if (t) t = thread(t.id) || t;
+      if (!t) keepDm(s.id);
       var ta = document.getElementById(id), text = ta.value.trim();
       var srcs = ui.src[key] || [];
       if (!text && !srcs.length && !(ui.att[key] || []).length && !ui.poll[key]) return;
@@ -6472,7 +6473,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // a message that is only a recording still has a text, for the mail, the search and the bridge
       if (!text) { var vo = (ui.att[key] || []).find(function (a) { return a.voice; }); if (vo) text = "הקלטה קולית (" + fmtDur(vo.dur) + ")"; }
       var msg = { id: uid("p"), author: state.me, text: text, ts: Date.now(), reactions: {} };
-      if (!t) keepDm(s.id);
       if (rep) { msg.replyTo = rep.to; if (rep.quote) msg.quote = rep.more && rep.more.length ? Object.assign({}, rep.quote, { more: rep.more }) : rep.quote; }
       if (srcs.length) msg.sources = srcs;
       delete ui.src[key]; delete ui.srcOpen[key];
