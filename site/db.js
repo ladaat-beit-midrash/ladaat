@@ -187,7 +187,7 @@
 
   async function load(meId) {
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
-      try { return await loadDelta(); } catch (e) { logFail("load changes", e); }
+      try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
     if (RECENT_DAYS) { recentSince = ISO(Date.now() - RECENT_DAYS * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
     needFull = false; fullAt = Date.now();
@@ -221,8 +221,20 @@
   }
 
   // what changed since the last read, for the four big tables; the small ones are read whole. Ends like load(): a rebuilt state
+  var MUST_READ_ALL = {}, hashOf = new Map();
+  // the list of deletions holds a SHA-256 fingerprint of each key (update-58.sql), so it says nothing to anyone who does not have the row;
+  // the page finds its own rows by fingerprinting the keys it holds, once each
+  async function fingerprint(key) {
+    if (hashOf.has(key)) return hashOf.get(key);
+    var bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+    var hex = Array.from(new Uint8Array(bytes), function (b) { return b.toString(16).padStart(2, "0"); }).join("");
+    hashOf.set(key, hex);
+    return hex;
+  }
   async function loadDelta() {
     var from = syncPoint, me = raw.profiles.get(String(meNow));
+    // a change in what this member may see (a membership, a status, a closed or married tag, a removal) cannot be read as "what changed"
+    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) return MUST_READ_ALL;
     var small = TABLES.concat(me && me.is_admin ? ADMIN_TABLES : []).filter(function (t) { return !DELTA_TABLES[t]; });
     var big = Object.keys(DELTA_TABLES);
     var changed = await Promise.all(big.map(function (t) {
@@ -232,7 +244,12 @@
     var whole = await Promise.all(small.map(fetchTable));
     small.forEach(function (t, i) { var m = new Map(); whole[i].forEach(function (row) { m.set(keyOf(t, row), row); }); raw[t] = m; });
     big.forEach(function (t, i) { changed[i].forEach(function (row) { patch(t, row); }); noteSync(changed[i]); });
-    gone.forEach(function (g) { if (raw[g.tbl]) unpatch(g.tbl, {}, g.key); });
+    var byTable = {};
+    gone.forEach(function (g) { if (raw[g.tbl]) (byTable[g.tbl] = byTable[g.tbl] || {})[g.h] = true; });
+    for (var t in byTable) {
+      var keys = Array.from(raw[t].keys());
+      for (var i = 0; i < keys.length; i++) if (byTable[t][await fingerprint(keys[i])]) unpatch(t, {}, keys[i]);
+    }
     noteSync(gone);
     var prevSig = shownSig, st = build(), sig = sigOfRaw();
     lastLoadChanged = sig !== prevSig; shownSig = sig;

@@ -11,7 +11,7 @@ function world() {
   const old = now - 200 * DAY, T = {
     profiles: [{ id: ME, name: "א", is_admin: false, prefs: {} }, { id: OTHER, name: "ב", is_admin: false, prefs: {} }],
     spaces: [{ id: FORUM, slug: "general", kind: "forum", is_public: true, created_at: iso(old) }, { id: CHAT, slug: "lobby", kind: "chat", is_public: true, created_at: iso(old) }],
-    threads: [], posts: [], reactions: [], notifications: [], deleted_rows: [], categories: [{ name: "כללי", sort: 1 }],
+    threads: [], posts: [], reactions: [], notifications: [], deleted_rows: [], access_changes: [], categories: [{ name: "כללי", sort: 1 }],
   };
   const thread = (daysAgo, pinned) => { const t = { id: id(), space_id: FORUM, kind: "thread", title: "דיון", author: OTHER, tags: [], pinned: !!pinned, created_at: iso(now - daysAgo * DAY), updated_at: iso(now - daysAgo * DAY) }; T.threads.push(t); return t; };
   const post = (t, daysAgo, space) => { const p = { id: id(), space_id: space || FORUM, thread_id: t ? t.id : null, author: OTHER, text: "x", created_at: iso(now - daysAgo * DAY), updated_at: iso(now - daysAgo * DAY) }; T.posts.push(p); return p; };
@@ -30,7 +30,7 @@ const rpcs = {
 };
 function site(T, days = 90) {
   const rest = fakeRest(T, rpcs), redraws = [];
-  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, setTimeout, clearTimeout, crypto: { randomUUID: id }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
+  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout, clearTimeout, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
   box.window = { addEventListener() {}, LADAAT_CONFIG: { recentDays: days }, supabase: { createClient: () => rest.client } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
@@ -95,7 +95,8 @@ const CASES = {
     w.T.posts.push({ id: id(), space_id: FORUM, thread_id: w.fresh.id, author: OTHER, text: "חדש", created_at: later, updated_at: later });
     const gone = w.T.posts.find((p) => p.thread_id === w.oldActive.id && p.created_at > iso(now - 90 * DAY));
     w.T.posts = w.T.posts.filter((p) => p !== gone);
-    w.T.deleted_rows.push({ id: 1, tbl: "posts", key: gone.id, at: later });
+    // the list holds only a fingerprint of the key (update-58.sql), as the database writes it
+    w.T.deleted_rows.push({ id: 1, tbl: "posts", h: require("crypto").createHash("sha256").update(gone.id, "utf8").digest("hex"), at: later });
     rest.stats.byTable = {};
     const st = await DB.load(ME);
     assert.strictEqual(rest.stats.byTable.posts !== undefined, true);
@@ -103,6 +104,25 @@ const CASES = {
     const t = threadOf(st, w.fresh);
     assert.strictEqual(JSON.stringify(t.posts.map((p) => p.text)), JSON.stringify(["נערך", "חדש"]));
     assert(!threadOf(st, w.oldActive).posts.some((p) => p.id === gone.id), "ההודעה שנמחקה ירדה");
+  },
+  "שינוי בהרשאות בזמן שהדף היה בחוץ (access_changes): החזרה קוראת הכול": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
+    w.T.access_changes.push({ id: 1, member_id: ME, at: iso(now + 1000) });
+    rest.stats.byTable = {};
+    await DB.load(ME);
+    assert("rpc:threads_active_since" in rest.stats.byTable, "קריאה מלאה");
+  },
+  "סימון שנמחק נמצא לפי טביעת האצבע ויורד": async () => {
+    const w = world(), { DB } = site(w.T), st = await DB.load(ME);
+    const r = w.T.reactions[0], key = r.post_id + "|" + r.member_id + "|" + r.emoji;
+    // the reaction is on a message from before the window: read its discussion first, so the page holds it
+    DB.live(() => {}); DB.loadThread(w.oldActive.id); await settle();
+    assert(DB.build().threads.find((t) => t.id === w.oldActive.id).posts[0].reactions["👍"], "הסימון על המסך");
+    w.T.reactions = []; const later = iso(now + 2000);
+    w.T.deleted_rows.push({ id: 9, tbl: "reactions", h: require("crypto").createHash("sha256").update(key, "utf8").digest("hex"), at: later });
+    w.T.posts[0].updated_at = later;   // something changed, so the return reads changes at all
+    const st2 = await DB.load(ME);
+    assert(!st2.threads.find((t) => t.id === w.oldActive.id).posts[0].reactions["👍"], "הסימון ירד");
   },
   "שינוי במה שמותר לראות: קריאה מלאה, לא רק שינויים": async () => {
     const w = world(), { DB, rest } = site(w.T); await DB.load(ME);

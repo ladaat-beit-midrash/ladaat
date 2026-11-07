@@ -1,6 +1,10 @@
 -- update-58: phase 2a, what the page needs to read only the recent days and, on returning, only what changed. Undo with update-58-revert.sql.
--- Nothing here changes what anyone may see: the two functions run with the caller's own rights (security invoker), under the same rules.
+-- Nothing here changes what anyone may see: the two reading functions run with the caller's own rights (security invoker), under the same rules.
 -- The site keeps working without this file; with config.js recentDays it uses it, and without the file it falls back to reading everything.
+-- Second version, before it ever ran on the live site, after code-reviewer's test (משרד\ביקורת\פרטיות-נשואים.md):
+--   * the list of deletions holds only a fingerprint of each key, so it tells nothing about a private or married-only message or a member
+--   * a change in what a member may see (membership, status, a closed or married tag, a removal) makes their next return a full read
+--   * the two reading functions can be folded into each page's query (no SET, every name written in full), instead of running whole per page
 
 -- reading messages by time, page after page, goes straight through an index (the sign-in and the keyset pages in site/db.js)
 create index if not exists posts_time_id on public.posts (created_at, id);
@@ -30,11 +34,12 @@ create trigger touch_updated_at before update on public.reactions for each row e
 drop trigger if exists touch_updated_at on public.notifications;
 create trigger touch_updated_at before update on public.notifications for each row execute function public.touch_updated_at();
 
--- what was deleted, so a page coming back takes it away too. Only the table and the row's key; kept for 30 days
+-- what was deleted, so a page coming back takes it away too: the table and a SHA-256 fingerprint of the row's key, nothing else.
+-- A page compares fingerprints with the keys it already holds; anyone else learns only that something was deleted. Kept for 30 days.
 create table if not exists public.deleted_rows (
   id bigserial primary key,
   tbl text not null,
-  key text not null,
+  h text not null,
   at timestamptz not null default now()
 );
 create index if not exists deleted_rows_at on public.deleted_rows (at, id);
@@ -46,8 +51,8 @@ create or replace function public.note_deleted() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r jsonb := to_jsonb(old);   -- read as a document: a table without "id" (reactions) must not trip over the other branch
 begin
-  insert into deleted_rows (tbl, key) values (tg_table_name,
-    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end);
+  insert into deleted_rows (tbl, h) values (tg_table_name, encode(sha256(convert_to(
+    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end, 'UTF8')), 'hex'));
   -- the list stays short: a page away longer than this reads everything anyway
   delete from deleted_rows where at < now() - interval '30 days';
   return old;
@@ -62,20 +67,77 @@ create trigger note_deleted after delete on public.reactions for each row execut
 drop trigger if exists note_deleted on public.notifications;
 create trigger note_deleted after delete on public.notifications for each row execute function public.note_deleted();
 
--- the discussions a sign-in reads in recent mode: new ones, pinned ones, and those with a recent message
+-- what a member may see changed: their next return reads everything, because "only what changed" cannot take away rows they may no longer see.
+-- member_id is the member concerned; empty means everyone (a tag or a place changed its rules, the management removed something).
+create table if not exists public.access_changes (
+  id bigserial primary key,
+  member_id uuid,
+  at timestamptz not null default now()
+);
+create index if not exists access_changes_at on public.access_changes (at, id);
+alter table public.access_changes enable row level security;
+drop policy if exists "members read their own changes" on public.access_changes;
+create policy "members read their own changes" on public.access_changes for select to authenticated using (member_id = auth.uid() or member_id is null);
+
+create or replace function public.note_access_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r jsonb := to_jsonb(coalesce(new, old)); who uuid;
+begin
+  who := case tg_table_name
+    when 'space_members' then (r->>'member_id')::uuid
+    when 'tag_access' then (r->>'member_id')::uuid
+    when 'member_marital' then (r->>'member_id')::uuid
+    when 'profiles' then (r->>'id')::uuid
+    else null end;   -- categories, spaces, threads and posts: everyone
+  insert into access_changes (member_id) values (who);
+  delete from access_changes where at < now() - interval '2 days';   -- a page away longer than an hour reads everything anyway
+  return null;
+end $$;
+revoke execute on function public.note_access_change() from public, anon, authenticated;
+drop trigger if exists note_access_change on public.space_members;
+create trigger note_access_change after insert or delete on public.space_members for each row execute function public.note_access_change();
+drop trigger if exists note_access_change on public.tag_access;
+create trigger note_access_change after insert or delete on public.tag_access for each row execute function public.note_access_change();
+drop trigger if exists note_access_change on public.profiles;
+create trigger note_access_change after update of is_admin, is_inner on public.profiles for each row
+  when (old.is_admin is distinct from new.is_admin or old.is_inner is distinct from new.is_inner) execute function public.note_access_change();
+drop trigger if exists note_access_change on public.categories;
+create trigger note_access_change after insert or update or delete on public.categories for each row execute function public.note_access_change();
+drop trigger if exists note_access_change on public.spaces;
+create trigger note_access_change after update of is_public, deleted_at on public.spaces for each row execute function public.note_access_change();
+drop trigger if exists note_access_change on public.threads;
+create trigger note_access_change after update of deleted_at, tags on public.threads for each row
+  when (old.deleted_at is distinct from new.deleted_at or old.tags is distinct from new.tags) execute function public.note_access_change();
+drop trigger if exists note_access_change on public.posts;
+create trigger note_access_change after update of hidden_at on public.posts for each row
+  when (old.hidden_at is distinct from new.hidden_at) execute function public.note_access_change();
+-- married-only content (update-57): only where those columns and that table already exist
+do $$ begin
+  if to_regclass('public.member_marital') is not null then
+    execute 'drop trigger if exists note_access_change on public.member_marital';
+    execute 'create trigger note_access_change after insert or update or delete on public.member_marital for each row execute function public.note_access_change()';
+  end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'spaces' and column_name = 'married_only') then
+    execute 'drop trigger if exists note_access_change_married on public.spaces';
+    execute 'create trigger note_access_change_married after update of married_only on public.spaces for each row execute function public.note_access_change()';
+  end if;
+end $$;
+
+-- the discussions a sign-in reads in recent mode: new ones, pinned ones, and those with a recent message.
+-- No SET and every name in full, so the database folds it into each keyset page's query instead of running it whole each time
 create or replace function public.threads_active_since(since timestamptz) returns setof public.threads
-language sql stable security invoker set search_path = public as $$
-  select t.* from threads t
+language sql stable security invoker as $$
+  select t.* from public.threads t
   where t.created_at >= since or t.pinned
-     or exists (select 1 from posts p where p.thread_id = t.id and p.created_at >= since)
+     or exists (select 1 from public.posts p where p.thread_id = t.id and p.created_at >= since)
 $$;
 revoke execute on function public.threads_active_since(timestamptz) from public, anon;
 grant execute on function public.threads_active_since(timestamptz) to authenticated;
 
 -- the marks on the messages of the recent days
 create or replace function public.reactions_since(since timestamptz) returns setof public.reactions
-language sql stable security invoker set search_path = public as $$
-  select r.* from reactions r join posts p on p.id = r.post_id where p.created_at >= since
+language sql stable security invoker as $$
+  select r.* from public.reactions r join public.posts p on p.id = r.post_id where p.created_at >= since
 $$;
 revoke execute on function public.reactions_since(timestamptz) from public, anon;
 grant execute on function public.reactions_since(timestamptz) to authenticated;

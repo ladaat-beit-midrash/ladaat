@@ -25,15 +25,40 @@ const T58 = {
       `select (updated_at > created_at + interval '1 second') ok from posts where author = '${A}' order by created_at limit 1`);
     return one(r).ok === true || r.error;
   },
-  "מחיקת סימון נרשמת עם המפתח post|member|emoji": async () => {
-    const r = await as(B, `delete from reactions where member_id = '${B}' and post_id = (select post_id from reactions where member_id = '${B}' limit 1)`,
-      `select key ~ '^[0-9a-f-]{36}\\|${B}\\|' ok from deleted_rows where tbl = 'reactions' order by at desc limit 1`);
-    return one(r).ok === true || r.error || "לא נרשם";
+  "מחיקת סימון נרשמת רק כטביעת אצבע, זהה לזו שהדף מחשב": async () => {
+    const [x] = await sql(STAGING, `select post_id, member_id, emoji from reactions where member_id = '${B}' limit 1`);
+    const want = require("crypto").createHash("sha256").update(x.post_id + "|" + x.member_id + "|" + x.emoji, "utf8").digest("hex");
+    const r = await as(B, `delete from reactions where member_id = '${B}' and post_id = '${x.post_id}'`,
+      `select h, (select count(*)::int from information_schema.columns where table_name = 'deleted_rows' and column_name = 'key') has_key from deleted_rows where tbl = 'reactions' order by at desc limit 1`);
+    return (one(r).h === want && one(r).has_key === 0) || r.error || JSON.stringify(one(r)) + " רצוי " + want;
   },
   "מחיקת הודעה נרשמת (חבר מוחק דרך השרת, ולכן נבדק כשרת)": async () => {
     const r = await as(null, `delete from posts where id = (select id from posts where author = '${A}' and thread_id is null order by created_at limit 1)`,
-      `select count(*)::int n, bool_and(key ~ '^[0-9a-f-]{36}$') shape from deleted_rows where tbl = 'posts'`);
+      `select count(*)::int n, bool_and(h ~ '^[0-9a-f]{64}$') shape from deleted_rows where tbl = 'posts'`);
     return (one(r).n === 1 && one(r).shape === true) || r.error || JSON.stringify(one(r));
+  },
+  "הוצאת חבר ממרחב נרשמת לו בלבד, וחבר אחר לא רואה אותה": async () => {
+    const r = await as(null, `insert into space_members values ('${FORUM}', '${C}'); delete from space_members where space_id = '${FORUM}' and member_id = '${C}';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
+        create temp table seen_b on commit drop as select count(*)::int n from access_changes; reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table seen_c on commit drop as select count(*)::int n from access_changes`,
+      `select (select n from seen_b) b, (select n from seen_c) c`);
+    return (one(r).b === 0 && one(r).c === 2) || r.error || JSON.stringify(one(r));
+  },
+  "שינוי לכולם (תגית) נראה לכל חבר": async () => {
+    const r = await as(null, `update categories set sort = sort where false; insert into categories (name, sort) values ('בדיקה-58', 99);
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
+        create temp table seen on commit drop as select count(*)::int n from access_changes where member_id is null`,
+      `select n from seen`);
+    return one(r).n >= 1 || r.error || JSON.stringify(one(r));
+  },
+  "הפונקציות מתקפלות לתוך השאילתה (בלי Function Scan)": async () => {
+    const r = await as(A, `create temp table p on commit drop as select 1`, `select 1`);
+    if (r.error) return r.error;
+    const plan = await sql(STAGING, `explain select * from public.threads_active_since(now() - interval '90 days') order by created_at, id limit 1000`);
+    const text = plan.map((x) => x["QUERY PLAN"]).join(" ");
+    return !/Function Scan/.test(text) || text.slice(0, 200);
   },
   "מחיקת דיון ומחיקה בשרשרת: כל הודעה שנמחקה עמו נרשמת": async () => {
     const r = await as(null, `create temp table d on commit drop as select id, (select count(*) from posts p where p.thread_id = t.id)::int n from threads t order by created_at limit 1; delete from threads where id = (select id from d)`,
@@ -161,6 +186,22 @@ const T57 = {
   },
 };
 
+const T55 = {
+  "חבר לא יכול לכתוב התראה ישירות": async () => {
+    const r = await as(B, `insert into notifications (to_member, kind, text) values ('${A}', 'event', 'זר')`, "select 1");
+    return /row-level security/.test(r.error || "") || "התקבלה";
+  },
+  "ההנהלה עדיין כותבת התראת הנהלה": async () => {
+    const r = await as(A, `insert into notifications (to_member, kind, text) values ('${B}', 'admin', 'תזכורת')`, `select count(*)::int n from notifications where to_member = '${B}' and text = 'תזכורת'`);
+    return one(r).n === 1 || r.error || JSON.stringify(one(r));
+  },
+  "התראה מתשובה עדיין נוצרת (בשרת, update-54)": async () => {
+    const r = await as(B, `insert into posts (id, space_id, thread_id, author, text, reply_to) select gen_random_uuid(), space_id, thread_id, '${B}', 'תשובה', id from posts where author = '${A}' and thread_id is not null order by created_at desc limit 1`,
+      `select count(*)::int n from notifications where to_member = '${A}' and kind = 'reply'`);
+    return one(r).n >= 1 || r.error || JSON.stringify(one(r));
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -177,12 +218,17 @@ async function runAll(tests) {
     console.log("update-58 הורץ על פרויקט הבדיקה");
     bad += await runAll(T58);
     await sql(STAGING, file("update-58-revert.sql"));
-    const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('threads_active_since','reactions_since','touch_updated_at','note_deleted'))::int funcs, (select count(*) from information_schema.columns where table_schema='public' and column_name='updated_at' and table_name in ('posts','threads','reactions','notifications'))::int cols, to_regclass('public.deleted_rows') is null no_table`);
+    const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('threads_active_since','reactions_since','touch_updated_at','note_deleted'))::int funcs, (select count(*) from information_schema.columns where table_schema='public' and column_name='updated_at' and table_name in ('posts','threads','reactions','notifications'))::int cols, to_regclass('public.deleted_rows') is null and to_regclass('public.access_changes') is null no_table`);
     if (left.funcs || left.cols || !left.no_table) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
   } else if (which === "54") bad += await runAll(T54);
+  else if (which === "55") {
+    await sql(STAGING, file("update-55.sql"));
+    console.log("update-55 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T55);
+  }
   else if (which === "61") {
     await sql(STAGING, file("update-61.sql"));
     console.log("update-61 הורץ על פרויקט הבדיקה");

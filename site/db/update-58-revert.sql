@@ -1,6 +1,19 @@
 -- undoes update-58.sql. A site with config.js recentDays falls back to reading everything once this has run.
 drop function if exists public.threads_active_since(timestamptz);
 drop function if exists public.reactions_since(timestamptz);
+drop trigger if exists note_access_change on public.space_members;
+drop trigger if exists note_access_change on public.tag_access;
+drop trigger if exists note_access_change on public.profiles;
+drop trigger if exists note_access_change on public.categories;
+drop trigger if exists note_access_change on public.spaces;
+drop trigger if exists note_access_change_married on public.spaces;
+drop trigger if exists note_access_change on public.threads;
+drop trigger if exists note_access_change on public.posts;
+do $$ begin
+  if to_regclass('public.member_marital') is not null then execute 'drop trigger if exists note_access_change on public.member_marital'; end if;
+end $$;
+drop function if exists public.note_access_change();
+drop table if exists public.access_changes;
 drop trigger if exists note_deleted on public.posts;
 drop trigger if exists note_deleted on public.threads;
 drop trigger if exists note_deleted on public.reactions;
