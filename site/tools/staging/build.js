@@ -28,7 +28,7 @@ const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, "index.html"), page);
-  fs.writeFileSync(path.join(OUT, "config.js"), `// staging: the test project, never the real site\nwindow.LADAAT_CONFIG = {\n  supabaseUrl: "https://${STAGING}.supabase.co",\n  supabaseKey: "${pub.api_key}",\n  paypalClientId: ""\n};\n`);
+  fs.writeFileSync(path.join(OUT, "config.js"), `// staging: the test project, never the real site\nwindow.LADAAT_CONFIG = {\n  supabaseUrl: "https://${STAGING}.supabase.co",\n  supabaseKey: "${pub.api_key}",\n  paypalClientId: "",\n  // phase 2a, tried here first: the sign-in reads 90 days, older history on demand\n  recentDays: 90\n};\n`);
   fs.writeFileSync(path.join(OUT, "db.js"), execFileSync(GIT, ["show", "HEAD:site/db.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
   fs.cpSync(path.join(ROOT, "media"), path.join(OUT, "media"), { recursive: true });
   for (const f of fs.readdirSync(path.join(SITE, "pwa"))) fs.copyFileSync(path.join(SITE, "pwa", f), path.join(OUT, f));

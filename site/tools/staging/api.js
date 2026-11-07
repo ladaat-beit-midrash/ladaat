@@ -14,8 +14,16 @@ function guard(ref) {
   if (ref === PRODUCTION) throw new Error("סירוב: זה האתר החי");
   if (ref !== STAGING) throw new Error("סירוב: פרויקט לא מוכר " + ref);
 }
+// the key in secrets-staging.txt can reach the real project too, so the check is by address on every call, and once more by the project's own name
+let checkedName = false;
 async function api(ref, p, init = {}) {
   guard(ref);
+  if (!checkedName) {
+    const r = await fetch("https://api.supabase.com/v1/projects/" + ref, { headers: { Authorization: "Bearer " + key() }, signal: AbortSignal.timeout(60000) });
+    const proj = await r.json().catch(() => ({}));
+    if (!r.ok || proj.ref !== STAGING || proj.name === "ladaat") throw new Error("סירוב: הפרויקט לא נראה כמו פרויקט הבדיקה");
+    checkedName = true;
+  }
   const r = await fetch("https://api.supabase.com/v1/projects/" + ref + p, { ...init, headers: { Authorization: "Bearer " + key(), "Content-Type": "application/json", ...(init.headers || {}) }, signal: AbortSignal.timeout(180000) });
   const text = await r.text();
   let body; try { body = JSON.parse(text); } catch { body = text; }

@@ -44,9 +44,10 @@ create policy "members read what was deleted" on public.deleted_rows for select 
 
 create or replace function public.note_deleted() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare r jsonb := to_jsonb(old);   -- read as a document: a table without "id" (reactions) must not trip over the other branch
 begin
   insert into deleted_rows (tbl, key) values (tg_table_name,
-    case tg_table_name when 'reactions' then old.post_id || '|' || old.member_id || '|' || old.emoji else old.id::text end);
+    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end);
   -- the list stays short: a page away longer than this reads everything anyway
   delete from deleted_rows where at < now() - interval '30 days';
   return old;
