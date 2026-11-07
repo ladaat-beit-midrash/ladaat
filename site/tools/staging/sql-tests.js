@@ -256,7 +256,7 @@ async function runAll(tests) {
     console.log("update-58 הורץ על פרויקט הבדיקה");
     bad += await runAll(T58);
     await sql(STAGING, file("update-58-revert.sql"));
-    const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('threads_active_since','reactions_since','touch_updated_at','note_deleted'))::int funcs, (select count(*) from information_schema.columns where table_schema='public' and column_name='updated_at' and table_name in ('posts','threads','reactions','notifications'))::int cols, to_regclass('public.deleted_rows') is null and to_regclass('public.access_changes') is null no_table`);
+    const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('threads_active_since','reactions_since','touch_updated_at','note_deleted'))::int funcs, (select count(*) from information_schema.columns where table_schema='public' and column_name='updated_at' and table_name in ('posts','threads','reactions','notifications'))::int cols, to_regclass('public.deleted_rows') is null and to_regclass('public.access_changes') is null and to_regnamespace('delta') is null no_table`);
     if (left.funcs || left.cols || !left.no_table) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
@@ -287,7 +287,28 @@ async function runAll(tests) {
     for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
     console.log("57 ו-59 הורצו שוב, פעמיים (בטוחים להרצה חוזרת)");
   }
-  else throw new Error("איזה עדכון? 54, 57, 58 או 61");
+  else if (which === "order") {
+    // the order the live site may meet: 57, 58, 59 one after the other, and the reverts while 58 stays. Every member must still read the list
+    const reads = async (label) => {
+      for (const [who, name] of [[A, "מנהל"], [B, "נשוי"], [C, "רווק"]]) {
+        const r = await as(who, "create temp table n on commit drop as select count(*)::int n from deleted_rows", "select n from n");
+        if (r.error) { bad++; console.log("נכשל  " + label + ": " + name + " לא קורא את רשימת המחיקות\n       " + r.error); }
+      }
+      console.log("עובר  " + label + ": מנהל, נשוי ורווק קוראים את רשימת המחיקות");
+    };
+    const run = async (files, label) => {
+      try { for (const f of files) await sql(STAGING, file(f)); console.log("עובר  " + label); }
+      catch (e) { bad++; console.log("נכשל  " + label + "\n       " + e.message.slice(0, 200)); }
+    };
+    await run(["update-59-revert.sql", "update-57-revert.sql"], "החזרת 59 ו-57 כש-58 עדיין בפנים");
+    await reads("בלי 57");
+    await run(["update-58-revert.sql", "update-57.sql", "update-58.sql"], "57 ואחריו 58");
+    await reads("57 ו-58, עוד בלי 59");
+    await run(["update-59.sql"], "ואחריהם 59");
+    await reads("57, 58, 59");
+    bad += await runAll(T58);
+  }
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

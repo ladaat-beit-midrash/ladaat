@@ -20,6 +20,8 @@ drop trigger if exists note_deleted on public.reactions;
 drop trigger if exists note_deleted on public.notifications;
 drop function if exists public.note_deleted();
 drop table if exists public.deleted_rows;
+drop function if exists delta.sees_deleted(uuid, text[]);
+drop schema if exists delta;
 drop trigger if exists touch_updated_at on public.posts;
 drop trigger if exists touch_updated_at on public.threads;
 drop trigger if exists touch_updated_at on public.reactions;

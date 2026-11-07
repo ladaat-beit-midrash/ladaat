@@ -6,6 +6,9 @@
 --   the list of tags; discussions that carried it keep the word in their tags, and become visible to all who see the space.
 -- ============================================================================
 
+-- update-58 watches spaces.married_only with a trigger of its own; it goes first, or dropping the column below fails
+drop trigger if exists note_access_change_married on public.spaces;
+
 -- the rules, as in updates 31 and 33
 drop policy if exists "closed tags hide threads" on public.threads;
 create policy "closed tags hide threads" on public.threads as restrictive for select using (public.tags_open_to(tags));

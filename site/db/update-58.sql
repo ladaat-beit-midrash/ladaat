@@ -51,13 +51,21 @@ create index if not exists deleted_rows_at on public.deleted_rows (at, id);
 alter table public.deleted_rows enable row level security;
 drop policy if exists "members read what was deleted" on public.deleted_rows;
 drop policy if exists "members read what they could see" on public.deleted_rows;
--- the same check the discussions themselves answer to: private.sees_tags after update-59, public.tags_open_to before it
-do $$ begin
-  execute format($p$create policy "members read what they could see" on public.deleted_rows for select to authenticated using (
-    to_member = auth.uid()
-    or (to_member is null and space_id is not null and public.can_see_space(space_id) and %s(coalesce(tags, '{}'))))$p$,
-    case when to_regprocedure('private.sees_tags(text[])') is not null then 'private.sees_tags' else 'public.tags_open_to' end);
-end $$;
+-- the same check the discussions themselves answer to. It calls tags_open_to with the caller's own id, as the owner: that function
+-- exists before update-57, after it and after update-59 alike, and 57 closes it to members, so a rule calling it directly would refuse
+-- every member once 57 ran. The check sits in a schema of its own that the site's API does not serve (as update-59 does with "private"),
+-- so a browser cannot call it to learn its own mark; and not in "private" itself, which update-59-revert drops.
+create schema if not exists delta;
+revoke all on schema delta from public;
+grant usage on schema delta to authenticated;
+create or replace function delta.sees_deleted(sp uuid, t text[]) returns boolean
+language sql stable security definer set search_path = public as $$
+  select sp is not null and public.can_see_space(sp) and public.tags_open_to(coalesce(t, '{}'), auth.uid());
+$$;
+revoke all on function delta.sees_deleted(uuid, text[]) from public, anon;
+grant execute on function delta.sees_deleted(uuid, text[]) to authenticated;
+create policy "members read what they could see" on public.deleted_rows for select to authenticated using (
+  to_member = auth.uid() or (to_member is null and delta.sees_deleted(space_id, tags)));
 
 create or replace function public.note_deleted() returns trigger
 language plpgsql security definer set search_path = public as $$
