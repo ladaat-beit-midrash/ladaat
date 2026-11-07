@@ -2060,6 +2060,47 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { opacity: 1; visibility: visible; transform: none;
   transition: opacity var(--m-fast) ease, transform var(--m-base) var(--m-spring), visibility 0s; }
 .chat-panel .bubble.menu-on .hov-reacts { display: none; }
+/* QUIET CONTROLS (8.11.2026): one calm look for the action row under a message, the inline choice and confirm groups, and the format toolbar.
+   No hard frames: a faint tinted ground with a hairline, quiet ink at rest, the site's blue only for what is on, danger red only for deleting */
+/* the action row: lighter weight and quieter ink, more air, a soft ground under the pointer; what the member has given stays blue */
+.post .acts, .article .acts { gap: 2px; margin-top: 8px; }
+.post .acts .act, .article .acts .act { color: color-mix(in srgb, var(--ink) 60%, transparent) !important; font-weight: 500; font-size: .84rem; padding: 4px 9px; border-radius: 8px; gap: 6px; }
+.post .acts .act .ic, .article .acts .act .ic { width: 15px; height: 15px; stroke-width: 1.6; }
+.post .acts .act:hover, .article .acts .act:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 5.5%, transparent); }
+.post .acts .act:not([aria-pressed="true"]):hover .ic, .article .acts .act:not([aria-pressed="true"]):hover .ic { fill: none; }
+.post .acts .act[aria-pressed="true"], .article .acts .act[aria-pressed="true"] { color: var(--accent) !important; font-weight: 600; }
+.post .acts .react, .article .acts .react { margin-inline-end: 4px; }
+.acts-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--line); }
+/* the inline group that opens from "⋯" (and any confirm like it): a soft capsule, no frame; a round close control at its end */
+.more-menu { align-items: center; gap: 2px; padding: 3px; border: none; border-radius: 11px; background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
+.post .more-menu .act, .article .more-menu .act { padding: 4px 10px; }
+.post .more-menu .act:hover, .article .more-menu .act:hover { background: var(--surface); box-shadow: 0 1px 2px rgb(15 35 64 / .08); }
+/* deleting: plain red text, then, once armed, a light red ground with the same words in a firmer weight */
+.act.danger, .btn.danger, .post .acts .act.danger, .article .acts .act.danger { color: var(--danger) !important; }
+.act.danger .ic { stroke: currentColor; }
+.act.danger:hover, .btn.danger:hover, .post .acts .act.danger:hover, .article .acts .act.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent) !important; box-shadow: none !important; }
+.act.danger.armed, .btn.danger.armed, .post .acts .act.danger.armed, .article .acts .act.danger.armed { background: color-mix(in srgb, var(--danger) 11%, var(--surface)) !important; font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 22%, transparent) !important; }
+@media (prefers-reduced-motion: no-preference) { .act.danger.armed, .btn.danger.armed { animation: armed-in var(--m-base) var(--m-spring) both; } }
+@keyframes armed-in { from { transform: scale(.96); } to { transform: none; } }
+.act.qx, .post .acts .act.qx { width: 26px; height: 26px; padding: 0 !important; justify-content: center; border-radius: 50%; color: var(--muted) !important; }
+.act.qx .ic { width: 13px; height: 13px; stroke-width: 2; }
+.act.qx:hover, .post .acts .act.qx:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 8%, transparent) !important; box-shadow: none !important; }
+/* the small question bar inside the editor (a link's address, a note's text): the same quiet ground instead of a blue frame */
+.rich-ask { border: none; border-radius: 11px; padding: 5px 6px 5px 12px; background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
+.rich-ask label { color: var(--ink); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) { .rich-ask { animation: mac-sheet var(--m-base) var(--m-spring) both; } }
+/* the format toolbar: one segmented bar on a faint ground, three groups split by hairlines; the format under the caret stays lit like a pressed key */
+.fmt-bar { display: inline-flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 1px; padding: 3px; border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
+.fmt-bar button { border: none; background: transparent; border-radius: 7px; padding: 4px 11px; font: inherit; font-size: .83rem; font-weight: 500; line-height: 1.5;
+  color: color-mix(in srgb, var(--ink) 72%, transparent); cursor: pointer; }
+.fmt-bar button b { font-weight: 700; }
+.fmt-bar button:hover { border: none; color: var(--ink); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.fmt-bar button[aria-pressed="true"] { color: var(--accent); background: var(--surface); box-shadow: 0 1px 2px rgb(15 35 64 / .1), inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); }
+.fmt-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
 /* small floating pills and cards (quote a selection, back to the top, a source's opening) fade out as softly as they came in */
 .lx-quote[hidden], .lx-top-pill[hidden], .lx-peek[hidden] { display: block; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .14s ease, visibility 0s .14s; }
 /* the settings page: the font size buttons and the hints under each line */
@@ -3284,15 +3325,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id
-        ? h("button", { class: "act", type: "button", style: "color:var(--danger);font-weight:700", onclick: function () {
+        ? h("button", { class: "act danger armed", type: "button", onclick: function () {
             if (p.author !== state.me) {   // the management removes someone else's message: it stays as "ההודעה הוסרה"
               adminLog("מחק הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
               p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; p.reactions = {}; p.reports = []; delete p.files; delete p.poll; delete p.edited;
               ui.more = null; ui.confirmDel = null; save(); render(); toast("ההודעה נמחקה");
             } else deleteOwnPost(p);
-          } }, "ללחוץ שוב למחיקה")
-        : h("button", { class: "act", type: "button", title: mine && answeredByOthers(p) ? "כבר הגיבו להודעה: היא תישאר במקומה כ״ההודעה נמחקה״" : null, onclick: function () { ui.confirmDel = p.id; renderMain(); } }, "מחיקה"),
-      h("button", { class: "act", type: "button", "aria-label": "סגירה", onclick: function () { ui.more = null; renderMain(); } }, "✕"));
+          } }, icon("trash"), "ללחוץ שוב למחיקה")
+        : h("button", { class: "act danger", type: "button", title: mine && answeredByOthers(p) ? "כבר הגיבו להודעה: היא תישאר במקומה כ״ההודעה נמחקה״" : null, onclick: function () { ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה"),
+      h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; ui.confirmDel = null; renderMain(); } }, icon("close")));
   }
   function hl(text, q) {
     if (!q) return [text];
@@ -4097,8 +4138,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
         s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בצד") : null,
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
-        ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm", type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
-          style: ui.confirmDelSpace === s.id ? "color:var(--danger);font-weight:700" : null,
+        ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
           ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
         aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle() : null
@@ -5907,7 +5947,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
           canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
           isAdmin() ? h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: t.id, title: t.title }); } }, icon("trash"), "מחיקת השרשור")
-            : ownThreadDeletable(t) ? h("button", { class: "act", type: "button", style: ui.confirmDelThread === t.id ? "color:var(--danger);font-weight:700" : null,
+            : ownThreadDeletable(t) ? h("button", { class: "act danger" + (ui.confirmDelThread === t.id ? " armed" : ""), type: "button",
                 title: "אפשר למחוק את השרשור רק כל עוד אף אחד אחר לא כתב בו",
                 onclick: function () { if (ui.confirmDelThread === t.id) deleteOwnThread(s, t); else { ui.confirmDelThread = t.id; renderMain(); } } },
                 icon("trash"), ui.confirmDelThread === t.id ? "ללחוץ שוב למחיקת השרשור" : "מחיקת השרשור") : null),
@@ -6080,6 +6120,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
+      // a thin line between answering the message and keeping it (link, save, unread, edit)
+      h("span", { class: "acts-sep", "aria-hidden": "true" }),
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); } }, icon("link"), "קישור"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
@@ -9478,17 +9520,32 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }, true);
   function fmtBar(taId) {
     function go2(kind) { return function () { fmtApply(document.getElementById(taId), kind); }; }
-    return h("div", { class: "fmt-bar", role: "toolbar", "aria-label": "עיצוב טקסט", onmousedown: function (ev) { if (ev.target.closest && ev.target.closest("button")) ev.preventDefault(); } },
-      h("button", { type: "button", title: "הדגשה (Ctrl+B)", onclick: go2("bold") }, h("b", null, "מודגש")),
-      h("button", { type: "button", title: "נטוי (Ctrl+I)", onclick: go2("italic") }, h("i", null, "נטוי")),
-      h("button", { type: "button", title: "קו תחתון (Ctrl+U)", onclick: go2("underline") }, h("u", null, "קו תחתון")),
-      h("button", { type: "button", title: "כותרת משנה", onclick: go2("heading") }, "כותרת"),
-      h("button", { type: "button", title: "רשימה", onclick: go2("list") }, "• רשימה"),
-      h("button", { type: "button", title: "ציטוט", onclick: go2("quote") }, "❝ ציטוט"),
-      h("button", { type: "button", title: "מילה עם קישור: מסמנים מילה ולוחצים (Ctrl+K)", onclick: go2("link") }, "קישור"),
-      h("button", { type: "button", title: "הסבר שיופיע כשעומדים על מילה", onclick: go2("note") }, "הערה על מילה"),
-      h("button", { type: "button", title: "טקסט מוסתר שנחשף בלחיצה", onclick: go2("spoiler") }, "הסתרה"));
+    function b(k, title, label) { return h("button", { type: "button", title: title, "data-k": k, "aria-pressed": "false", onclick: go2(k) }, label); }
+    function sep() { return h("span", { class: "fmt-sep", "aria-hidden": "true" }); }
+    // one toolbar in three quiet groups: the letters, the shape of a line, and marks on words. The button under the caret's format stays lit
+    return h("div", { class: "fmt-bar", role: "toolbar", "aria-label": "עיצוב טקסט", "data-ta": taId, onmousedown: function (ev) { if (ev.target.closest && ev.target.closest("button")) ev.preventDefault(); } },
+      b("bold", "הדגשה (Ctrl+B)", h("b", null, "מודגש")), b("italic", "נטוי (Ctrl+I)", h("i", null, "נטוי")), b("underline", "קו תחתון (Ctrl+U)", h("u", null, "קו תחתון")),
+      sep(), b("heading", "כותרת משנה", "כותרת"), b("list", "רשימה", "רשימה"), b("quote", "ציטוט", "ציטוט"),
+      sep(), b("link", "מילה עם קישור: מסמנים מילה ולוחצים (Ctrl+K)", "קישור"), b("note", "הסבר שיופיע כשעומדים על מילה", "הערה על מילה"), b("spoiler", "טקסט מוסתר שנחשף בלחיצה", "הסתרה"));
   }
+  // lights the toolbar buttons whose format is under the caret, in the writing box that toolbar belongs to (one listener for the whole page)
+  var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil" };
+  document.addEventListener("selectionchange", function () {
+    var bars = document.querySelectorAll(".fmt-bar[data-ta]"); if (!bars.length) return;
+    var sel = window.getSelection(), n = sel && sel.rangeCount ? sel.anchorNode : null, el = n && (n.nodeType === 3 ? n.parentElement : n);
+    var box = el && el.closest ? el.closest(".rich-ta") : null;
+    bars.forEach(function (bar) {
+      var here = !!box && box.id === bar.getAttribute("data-ta");
+      bar.querySelectorAll("button[data-k]").forEach(function (btn) {
+        var k = btn.getAttribute("data-k"), on = false;
+        if (here) {
+          if (FMT_ON[k]) on = !!el.closest(FMT_ON[k]) && box.contains(el.closest(FMT_ON[k]));
+          else { try { on = document.queryCommandState(k); } catch (e) { on = false; } }
+        }
+        if ((btn.getAttribute("aria-pressed") === "true") !== on) btn.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    });
+  });
   // a short list of members under the text box when "@" is typed (the same picker as in the reply box); for the edit form and the new-thread form
   function mentionFor(ta, s) {
     var pop = h("div", { class: "mention-pop", role: "listbox", hidden: true }), items = [], at = 0, act = 0, qLen = 0;
