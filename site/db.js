@@ -165,6 +165,10 @@
     st.tagRestricted = {}; st.tagAccess = {};
     cats.forEach(function (c) { if ("restricted" in c) st.v33 = true; if (c.restricted) st.tagRestricted[c.name] = true; });
     tagAccess.forEach(function (a) { (st.tagAccess[a.tag] = st.tagAccess[a.tag] || []).push(a.member_id); });
+    // circles and content for married members only (update-57.sql). The database sends the married tag and married places only to
+    // those who may see them, so for anyone else st.tagMarried stays empty and nothing of it shows
+    st.tagMarried = {};
+    cats.forEach(function (c) { if ("married_only" in c) st.v57 = true; if (c.married_only) st.tagMarried[c.name] = true; });
 
     // the member's own bookmarks (update-44.sql): [{ t: thread, p: message or null, ts }]. Before that update they are in prefs.saved.
     if (hasV44) {
@@ -233,6 +237,9 @@
       var sp = { id: k, kind: s.kind, public: s.is_public, name: s.name || "", owner: s.owner || "", created: T(s.created_at),
         members: (members[s.id] || []).map(function (m) { return m.member_id; }) };
       if (s.fixed) sp.fixed = true;
+      if ("circle" in s) st.v57 = true;
+      if (s.circle) sp.circle = key(s.circle);
+      if (s.married_only) sp.married = true;
       if (s.kind === "chat") sp.messages = postsOf(chatPosts[s.id] || []);
       st.spaces.push(sp);
     });
@@ -328,8 +335,11 @@
     st.spaces.forEach(function (s) {
       if (s.public) return;
       var dbId = spaceDbId(s.id);
-      if (!s.fixed) add("spaces", dbId, { id: dbId, kind: s.kind, is_public: false, name: s.name || "", owner: s.owner || me, created_at: ISO(s.created) }, s.owner === me ? "upsert" : "skip");
-      if (!s.fixed && s.owner === me) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
+      var srow = { id: dbId, kind: s.kind, is_public: false, name: s.name || "", owner: s.owner || me, created_at: ISO(s.created) };
+      if (st.v57) { srow.married_only = !!s.married; srow.circle = s.circle ? spaceDbId(s.circle) : null; }
+      if (!s.fixed) add("spaces", dbId, srow, s.owner === me ? "upsert" : "skip");
+      // a circle's chat takes its members from the circle's forum, in the database (update-57.sql); writing them twice would be refused
+      if (!s.fixed && s.owner === me && !(s.circle && s.circle !== s.id)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
       // after the rows it needs, in the same queue; the count makes inviting someone more a new request
       if (s.announce && s.owner === me) add("chat_opened", dbId, { s: dbId, n: s.members.length }, "rpc");
     });
@@ -363,6 +373,7 @@
       if (!isAdmin) return;
       var row = { name: c, sort: i + 1 };
       if (st.v33) row.restricted = !!(st.tagRestricted || {})[c];
+      if (st.v57) row.married_only = !!(st.tagMarried || {})[c];
       add("categories", c, row);
     });
     // who was invited to a restricted tag; the management writes it, a removal is a delete
@@ -831,6 +842,30 @@
     var r = await sb.rpc("delete_own_space", { s: spaceDbId(id) });
     if (r.error) throw r.error;
   }
+  // circles and married-only content (update-57.sql)
+  // the owner takes a member out of a circle; the database takes them out of its chat too
+  async function circleRemove(spaceId, member) {
+    var id = spaceDbId(spaceId);
+    var r = await sb.from("space_members").delete().eq("space_id", id).eq("member_id", member);
+    if (r.error) throw r.error;
+    if (last) delete last["space_members|" + id + "|" + member];   // so adding them again is written again
+  }
+  // who may be invited to a married place: for a married member the married members, for anyone else nobody
+  async function marriedPeers() {
+    var r = await sb.rpc("space_peers");
+    if (r.error) throw r.error;
+    return (r.data || []).map(function (x) { return typeof x === "string" ? x : x.space_peers; });
+  }
+  // the management only: who is marked married ({ id: true | false }), and setting the mark (true, false, or null to clear it)
+  async function maritalList() {
+    var r = await sb.rpc("admin_marital_list");
+    if (r.error) throw r.error;
+    var out = {}; (r.data || []).forEach(function (x) { out[x.member_id] = !!x.married; }); return out;
+  }
+  async function maritalSet(member, married) {
+    var r = await sb.rpc("admin_marital_set", { member: member, married: married });
+    if (r.error) throw r.error;
+  }
   async function deleteOwnThread(id) {
     var r = await sb.rpc("delete_own_thread", { t: id });
     if (r.error) throw r.error;
@@ -914,5 +949,5 @@
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     sendTyping: function (spaceKey) { if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
-    uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();

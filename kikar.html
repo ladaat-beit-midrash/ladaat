@@ -2984,11 +2984,41 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // a closed tag ("תגית סגורה"): only the members the management invited, and the management, see it and the discussions that carry it.
   // On the real site the database enforces this (update-33.sql); this keeps the prototype, and the page, in step with it.
   function tagClosedFor(g) { return !!(state.tagRestricted || {})[g] && !isAdmin() && ((state.tagAccess || {})[g] || []).indexOf(state.me) === -1; }
+  // "החבר'ה שלי" (update-57.sql): a circle is a private forum and a private chat of one owner that share s.circle (the forum's id).
+  // The database keeps their members in step; the page shows the circle as one place, with its forum and its chat
+  function circlesOn() { return !LIVE || !!state.v57; }
+  function circleForum(s) { return s && s.circle ? space(s.circle) : null; }
+  function circleChat(s) { var f = circleForum(s); return f ? state.spaces.find(function (x) { return x.circle === f.id && x.id !== f.id; }) : null; }
+  function circlePartner(s) { return !s || !s.circle ? null : s.circle === s.id ? circleChat(s) : circleForum(s); }
+  function myCircles() { return state.spaces.filter(function (s) { return s.circle && s.circle === s.id && canSee(s); }); }
+  // the members of the circles the member opened: first in every list of people and in the feeds, and nobody else is hidden
+  function favIds() {
+    var o = {};
+    state.spaces.forEach(function (s) { if (s.circle && s.circle === s.id && s.owner === state.me) s.members.forEach(function (m) { if (m !== state.me) o[m] = 1; }); });
+    return o;
+  }
+  function favFirst(list, whoOf) {
+    var f = favIds();
+    return list.map(function (x, i) { return [x, i]; })
+      .sort(function (a, b) { return (f[whoOf(b[0])] ? 1 : 0) - (f[whoOf(a[0])] ? 1 : 0) || a[1] - b[1]; })
+      .map(function (x) { return x[0]; });
+  }
+  // content for married members only: the database gives the married tag and married places only to those who may see them,
+  // so for anyone else this is false and the option shows nowhere
+  function marriedOn() { return Object.keys(state.tagMarried || {}).length > 0; }
+  function marriedThread(t) { return (t.tags || []).some(function (g) { return (state.tagMarried || {})[g]; }); }
+  // who may be in a married place: asked once, when a married member first needs it
+  var marriedPeers = null;
+  function loadMarriedPeers(then) {
+    if (marriedPeers || !LIVE || !marriedOn()) { then(); return; }
+    window.LADAAT_DB.marriedPeers().then(function (ids) { marriedPeers = ids; then(); }, function () { then(); });
+  }
   function threadHidden(t) { return (t.tags || []).some(tagClosedFor); }
   function shownTags() { return state.categories.filter(function (c) { return !tagClosedFor(c); }); }
   function threadsOf(sid) {
     return state.threads.filter(function (t) { return t.spaceId === sid && !threadHidden(t); })
-      .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || lastTs(b) - lastTs(a); });
+      // after the pinned ones, discussions opened by the members of the member's circles come first; otherwise the order is as it was
+      .sort((function (f) { return function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (f[b.author] ? 1 : 0) - (f[a.author] ? 1 : 0) || lastTs(b) - lastTs(a); }; })(favIds()));
   }
   function lastTs(t) { return t.posts.length ? t.posts[t.posts.length - 1].ts : t.ts; }
   function itemsOfSpace(s) {
@@ -3848,6 +3878,34 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     s.members = state.users.filter(function (u) { return u.inner; }).map(function (u) { return u.id; });
     return s;
   }
+  // married members (update-57.sql): the management marks them quietly. The mark is kept where no member can read it, not even their own;
+  // whoever is not marked married sees nothing married: not the tag, not the places, not their content, counts or notifications
+  var maritalMap = null;
+  function renderMaritalAdmin() {
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "נשואים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }));
+    var legend = h("p", { class: "legend", text: "תוכן שמסומן ״לנשואים״ (תגית, פורום, צ'אט או קבוצה) מגיע רק למי שמסומן כאן כנשוי. מי שלא סומן נחשב לא נשוי, ולא יודע שהאפשרות קיימת. ההנהלה רואה הכול." });
+    if (!maritalMap) {
+      window.LADAAT_DB.maritalList().then(function (m) { maritalMap = m; if (ui.space === "__marital") renderMain(); }, function () { toast("הרשימה לא נטענה"); });
+      return h("div", { class: "main" }, head, legend, h("div", { class: "panel empty", text: "טוען…" }));
+    }
+    function setTo(u, v) {
+      var before = u.id in maritalMap ? maritalMap[u.id] : null;
+      if (v === null) delete maritalMap[u.id]; else maritalMap[u.id] = v;
+      renderMain();
+      window.LADAAT_DB.maritalSet(u.id, v).then(function () { toast("נשמר"); }, function () {
+        if (before === null) delete maritalMap[u.id]; else maritalMap[u.id] = before; renderMain(); toast("לא נשמר. נסו שוב.");
+      });
+    }
+    return h("div", { class: "main" }, head, legend,
+      h("div", { class: "panel" }, h("ul", { class: "inner-admin" }, state.users.filter(function (u) { return !u.admin; }).map(function (u) {
+        var cur = u.id in maritalMap ? (maritalMap[u.id] ? "yes" : "no") : "";
+        var sel = h("select", { "aria-label": "מצב משפחתי: " + u.name, onchange: function (e) { setTo(u, e.target.value === "yes" ? true : e.target.value === "no" ? false : null); } },
+          h("option", { value: "", selected: cur === "" }, "לא סומן"), h("option", { value: "yes", selected: cur === "yes" }, "נשוי"), h("option", { value: "no", selected: cur === "no" }, "לא נשוי"));
+        return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null, h("span", { class: "spacer" }), sel);
+      }))));
+  }
   function renderInnerAdmin() {
     var nameIn = h("input", { id: "inner-name", type: "text", value: innerSpace().name, maxlength: "40" });
     return h("div", { class: "main" },
@@ -3883,11 +3941,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "fold-body", id: id }, body));
     return sec;
   }
-  function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && canSee(s); }); }
-  // the inner circle's chat sits first among the chats, looking like any other
+  function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && !s.circle && canSee(s); }); }
+  // the inner circle's chat sits first among the chats, looking like any other (a circle's chat lives under "החבר'ה שלי")
   function myChatsList() {
     var inner = innerSpace();
-    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && canSee(s); }));
+    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s); }));
   }
   // all the member's private forums, or all the private chats, as tiles: newest activity first (SIDE_LINKS)
   function renderSpaceTiles(kind) {
@@ -3968,6 +4026,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       HIST_FLOAT && histEl ? histEl : null,
       h("div", { class: "side-cat cat-spaces" }, h("section", null, h("h3", null, "מרחבים"), mainList)),
       h("div", { class: "side-cat cat-private" },
+      // "החבר'ה שלי": the member's own permanent groups, each with a forum and a chat; the count joins both
+      circlesOn() ? h("section", null,
+        h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלכם, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
+        myCircles().length
+          ? h("ul", { class: "navlist" }, myCircles().map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          : h("div", { class: "empty-note", text: "בחרו חברים לקבוצה קבועה, עם פורום וצ'אט משלה." })) : null,
       h("section", null,
         h("h3", null, sideHead("פורומים פרטיים", "__forums"), h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
         myForums.length
@@ -4016,15 +4080,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function headFor(s) {
     var chip = s.public
       ? h("span", { class: "chip pub" }, "פתוח לכל " + state.users.length + " החברים")
-      : h("span", { class: "chip lock" }, "פרטי · " + s.members.length + " משתתפים");
+      : h("span", { class: "chip lock" }, (s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
+    var partner = circlePartner(s);
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
       h("h2", { text: spaceTitle(s) }),
       chip,
+      s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
-        !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, "+ הזמנת משתתפים") : null,
+        // a circle's forum and chat are two doors of one place
+        partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
+        s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
+        !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, s.circle ? "+ צירוף חברים" : "+ הזמנת משתתפים") : null,
         // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
         s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בצד") : null,
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
@@ -4189,8 +4258,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
-    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs") {
-      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
     }
     if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
@@ -5031,6 +5100,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     if (!total) return null;
     order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
+    order = favFirst(order, function (k) { return groups[k].last.author; });   // the member's circles first, nothing left out
     return h("div", { class: "panel since-panel" }, h("h4", null, "מה חדש מאז ביקורך"),
       h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
         var g = groups[k];
@@ -5052,7 +5122,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // visibleThreads leaves them out, and a deleted message is skipped)
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
-      .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; }).slice(0, 8);
+      .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
+    recent = favFirst(recent.slice(0, 30), function (x) { return favIds()[x.t.author] ? x.t.author : x.p.author; }).slice(0, 8);   // the member's circles first
     var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
@@ -5143,7 +5214,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var is = state.issue; is.past = is.past || [];
     // only discussions that every member can read may be chosen: a public forum, no closed tag
     var pick = state.threads.filter(function (t) {
-      var sp = space(t.spaceId); return sp && sp.public && !sp.fixed && sp.kind === "forum" && !(t.tags || []).some(function (g) { return (state.tagRestricted || {})[g]; });
+      var sp = space(t.spaceId); return sp && sp.public && !sp.fixed && !sp.married && sp.kind === "forum" && !marriedThread(t) && !(t.tags || []).some(function (g) { return (state.tagRestricted || {})[g]; });
     }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
     var sel = h("select", { id: "is-thread", "aria-label": "דיון" }, h("option", { value: "" }, "בלי דיון, כותרת בלבד"), pick.map(function (t) { return h("option", { value: t.id }, t.title); }));
     var ttl = h("input", { id: "is-title", type: "text", maxlength: "120", placeholder: "כותרת הסוגיה" });
@@ -6180,7 +6251,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function forwardModal(m) {
     var src = space(m.spaceId), msg = src && (src.messages || []).find(function (x) { return x.id === m.msgId; });
     if (!msg) return h("div", { class: "modal" }, h("p", { text: "ההודעה כבר אינה זמינה." }));
-    var targets = state.spaces.filter(function (s) { return s.kind === "chat" && canSee(s) && s.id !== src.id; });
+    // a message from a married place goes only to another married place (the database refuses the rest, update-57.sql)
+    var targets = state.spaces.filter(function (s) { return s.kind === "chat" && canSee(s) && s.id !== src.id && (!src.married || s.married); });
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "העברת הודעה" },
       h("h3", { text: "העברת הודעה" }),
       h("blockquote", { class: "q" }, h("b", { text: user(msg.author).name + ":" }), " " + snippet(msg.text, 200)),
@@ -6324,7 +6396,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var m = before.match(/(^|\s)@([^\s@]{0,20})$/);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
-      popItems = members(s).filter(function (uid2) { return uid2 !== state.me; }).map(user).filter(function (u) {
+      popItems = favFirst(members(s).filter(function (uid2) { return uid2 !== state.me; }), function (x) { return x; }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
       }).slice(0, 6);
       if (!popItems.length) { hidePop(); return; }
@@ -8283,6 +8355,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         C("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", appsWaiting(), function () { go("__applications"); }),
         C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
         C("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", null, function () { go("__inner"); }),
+        C("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד, ואף חבר לא רואה אותו", null, function () { maritalMap = null; go("__marital"); }, LIVE && !!state.v57),
         C("מייל לחברים", "שליחת מייל חופשי מכתובת האתר, לחברים שנבחרו ולכתובות נוספות", null, function () { ui.notice = null; go("__notice"); }),
         C("גשר מייל", "חבר שמגיע לאתר רק דרך המייל: מקבל את ההודעות החדשות במייל ומשיב להן משם", null, function () { bridgeData = null; go("__bridge"); })]),
       F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
@@ -8557,6 +8630,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             state.categories[i] = v;
             state.tagRestricted = state.tagRestricted || {}; state.tagAccess = state.tagAccess || {};
             if (state.tagRestricted[c]) { state.tagRestricted[v] = true; delete state.tagRestricted[c]; }
+            if ((state.tagMarried || {})[c]) { state.tagMarried[v] = true; delete state.tagMarried[c]; }
             if (state.tagAccess[c]) { state.tagAccess[v] = state.tagAccess[c]; delete state.tagAccess[c]; }
             state.threads.forEach(function (t) { t.tags = (t.tags || []).map(function (g) { return g === c ? v : g; }); });
             adminLog("שינה את שם התגית ״" + c + "״ ל״" + v + "״"); save(); render(); toast("שם התגית עודכן");
@@ -8575,6 +8649,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
                 if (e.target.checked) state.tagRestricted[c] = true; else delete state.tagRestricted[c];
                 adminLog((e.target.checked ? "סגר את התגית ״" : "פתח את התגית ״") + c + "״" + (e.target.checked ? " למוזמנים בלבד" : " לכל החברים")); save(); render();
               } }), "רק מוזמנים") : null,
+            // a tag for married members only (update-57.sql): its discussions are hidden completely from everyone else, and the tag too
+            LIVE && state.v57 ? h("label", { class: "tag-close", title: "לנשואים בלבד: מי שלא סומן כנשוי לא רואה את התגית ואת השרשורים שסומנו בה" },
+              h("input", { type: "checkbox", checked: !!(state.tagMarried || {})[c], onchange: function (e) {
+                state.tagMarried = state.tagMarried || {};
+                if (e.target.checked) state.tagMarried[c] = true; else delete state.tagMarried[c];
+                adminLog((e.target.checked ? "סימן את התגית ״" : "הוריד את הסימון מהתגית ״") + c + "״ " + (e.target.checked ? "לנשואים בלבד" : "לנשואים")); save(); render();
+              } }), "לנשואים בלבד") : null,
             canClose && closed ? h("details", { class: "tag-invites" }, h("summary", null, count),
               h("div", { class: "tag-invite-list" }, state.users.filter(function (u) { return !u.admin; }).map(function (u) {
                 return h("label", null, h("input", { type: "checkbox", checked: invited.indexOf(u.id) !== -1, onchange: function (e) {
@@ -10894,7 +10975,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" ? inviteModal(m) : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
     document.body.appendChild(overlay);
@@ -11039,6 +11120,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   // an invitation is logged for the email and pops up the next time the invitee comes in
   function inviteText(s) {
+    if (s.circle) return me().name + " צירף אותך לקבוצה ״" + s.name + "״";
     return s.kind === "forum" ? me().name + " הזמין אותך לפורום ״" + s.name + "״"
       : s.name ? me().name + " הזמין אותך לקבוצה ״" + s.name + "״" : me().name + " פתח איתך צ'אט פרטי";
   }
@@ -11082,34 +11164,63 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   function peopleModal(m) {
-    var s = space(ui.space);
-    var others = state.users.filter(function (u) { return u.id !== state.me; });
+    var s = space(ui.space), circle = m.kind === "circle";
+    // the members of the member's own circles come first ("החבר'ה שלי"); everyone else follows, in the usual order
+    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me; }), function (u) { return u.id; });
     var title, intro, cta;
-    if (m.kind === "forum") { title = "פורום פרטי חדש"; intro = "בחרו את מי להזמין. רק המוזמנים יראו את הפורום ואת השרשורים שבו."; cta = "פתיחת הפורום"; }
+    if (circle) { title = "קבוצה חדשה"; intro = "קבוצה קבועה משלכם, עם פורום וצ'אט שרק חבריה רואים. מי שתצרפו יידע שהוא בקבוצה."; cta = "פתיחת הקבוצה"; }
+    else if (m.kind === "forum") { title = "פורום פרטי חדש"; intro = "בחרו את מי להזמין. רק המוזמנים יראו את הפורום ואת השרשורים שבו."; cta = "פתיחת הפורום"; }
     else if (m.kind === "chat") { title = "צ'אט פרטי חדש"; intro = "בחרו אדם אחד לשיחה פרטית, או כמה אנשים לקבוצה."; cta = "פתיחת הצ'אט"; }
-    else { title = "הזמנת משתתפים"; intro = "המוזמנים יראו מיד את כל התוכן ב\"" + spaceTitle(s) + "\"."; cta = "הזמנה"; }
+    else { title = s.circle ? "צירוף חברים לקבוצה" : "הזמנת משתתפים"; intro = (s.circle ? "החברים שתצרפו יראו מיד את הפורום והצ'אט של " : "המוזמנים יראו מיד את כל התוכן ב") + "\"" + spaceTitle(s) + "\"."; cta = s.circle ? "צירוף" : "הזמנה"; }
     var err = h("div", { class: "err", "aria-live": "polite" });
-    var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.kind === "chat" ? "שם לקבוצה (לא חובה)" : "לדוגמה: חבורת לימוד גמרא" }) : null;
+    var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
+    var labels = {};
     var picks = h("div", { class: "pick" }, others.map(function (u) {
       var already = m.kind === "invite" && s.members.indexOf(u.id) !== -1;
-      return h("label", null,
+      return labels[u.id] = h("label", null,
         h("input", { type: "checkbox", value: u.id, checked: already, disabled: already, id: "m-pick-" + u.id }),
         avatar(u.id), h("span", { text: u.name }));
     }));
+    // a place for married members only: offered only to whom the database shows married content, and then only married members can be chosen
+    var marriedBox = m.kind !== "invite" && marriedOn() ? h("input", { type: "checkbox", id: "m-married", onchange: function () { onlyMarried(marriedBox.checked); } }) : null;
+    function onlyMarried(on) {
+      loadMarriedPeers(function () {
+        Object.keys(labels).forEach(function (id) {
+          var hide = on && marriedPeers && marriedPeers.indexOf(id) === -1;
+          labels[id].hidden = hide; if (hide) labels[id].querySelector("input").checked = false;
+        });
+      });
+    }
+    if (m.kind === "invite" && s.married) onlyMarried(true);
     function submit(e) {
       e.preventDefault();
-      var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).map(function (i) { return i.value; });
+      var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).filter(function (i) { return !i.parentNode.hidden; }).map(function (i) { return i.value; });
       var name = nameIn ? nameIn.value.trim() : "";
-      if (m.kind === "forum" && !name) { err.textContent = "תנו לפורום שם."; return; }
+      var married = !!(marriedBox && marriedBox.checked);
+      if ((m.kind === "forum" || circle) && !name) { err.textContent = circle ? "תנו לקבוצה שם." : "תנו לפורום שם."; return; }
       if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחרו לפחות אדם אחד להזמנה." : "בחרו לפחות משתתף אחד."; return; }
       if (m.kind === "invite") {
         s.members = s.members.concat(chosen);
-        sendInvites(s, chosen);
+        var other = circlePartner(s); if (other) other.members = other.members.concat(chosen.filter(function (id) { return other.members.indexOf(id) === -1; }));
+        sendInvites(s.circle ? circleForum(s) : s, chosen);
         save(); ui.modal = null; render();
-        toast("הוזמנו " + chosen.length + " משתתפים");
+        toast((s.circle ? "צורפו " : "הוזמנו ") + chosen.length + (s.circle ? " חברים" : " משתתפים"));
         return;
       }
-      var ns = { id: uid(m.kind === "forum" ? "f" : "c"), kind: m.kind, public: false, name: name, owner: state.me, members: [state.me].concat(chosen), created: Date.now() };
+      var mem = [state.me].concat(chosen);
+      if (circle) {
+        var fid = uid("f");
+        var f = { id: fid, kind: "forum", public: false, name: name, owner: state.me, members: mem, created: Date.now(), circle: fid };
+        var c = { id: uid("c"), kind: "chat", public: false, name: name, owner: state.me, members: mem.slice(), created: Date.now(), circle: fid, messages: [] };
+        if (married) { f.married = true; c.married = true; }
+        state.spaces.push(f, c);
+        sendInvites(f, chosen);
+        save(); ui.modal = null; go(fid);
+        toast("הקבוצה נפתחה");
+        return;
+      }
+      var ns = { id: uid(m.kind === "forum" ? "f" : "c"), kind: m.kind, public: false, name: name, owner: state.me, members: mem, created: Date.now() };
+      if (married) ns.married = true;
       if (m.kind === "chat") ns.messages = [];
       state.spaces.push(ns);
       sendInvites(ns, chosen);
@@ -11118,7 +11229,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
       h("h3", { text: title }), h("p", { text: intro }),
-      nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
+      nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
+      marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
         h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה")), picks),
@@ -11126,6 +11238,29 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "submit" }, cta)));
+  }
+
+  // the owner of a circle sees its members and may take one out; the database takes them out of the forum and the chat together
+  function circleMembersModal() {
+    var s = space(ui.space), f = circleForum(s);
+    if (!f || f.owner !== state.me) return h("div", { class: "modal" }, h("p", { text: "הקבוצה לא נמצאה." }));
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    function remove(id) {
+      function local() { [f, circleChat(f)].forEach(function (x) { if (x) x.members = x.members.filter(function (m) { return m !== id; }); }); save(); renderModal(); render(); toast(first(id) + " הוצא מהקבוצה"); }
+      if (!LIVE) { local(); return; }
+      window.LADAAT_DB.circleRemove(f.id, id).then(local, function () { err.textContent = "ההסרה לא נשמרה. נסו שוב."; });
+    }
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "חברי הקבוצה" },
+      h("h3", { text: "חברי הקבוצה ״" + f.name + "״" }),
+      h("p", { text: "מי שתוציאו לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
+      h("ul", { class: "inner-admin" }, f.members.filter(function (id) { return id !== state.me; }).map(function (id) {
+        return h("li", null, avatar(id, "sm"), h("b", { text: user(id).name }), h("span", { class: "spacer" }),
+          h("button", { class: "act", type: "button", onclick: function () { remove(id); } }, "הוצאה מהקבוצה"));
+      })),
+      err,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
+        h("button", { class: "btn", type: "button", onclick: function () { ui.modal = { kind: "invite" }; renderModal(); } }, "+ צירוף חברים")));
   }
 
   function aiSettings() {
