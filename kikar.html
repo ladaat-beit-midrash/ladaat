@@ -3328,7 +3328,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function moreMenu(p) {
     var mine = p.author === state.me;
-    if (!mine && !isAdmin()) return null;
+    // another member's message: the one thing to do is to tell the management, once (renderMod shows it to them)
+    if (!mine && !isAdmin()) {
+      if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
+      var told = (p.reports || []).indexOf(state.me) !== -1;
+      if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
+      return h("span", { class: "more-menu" },
+        told ? h("span", { class: "act", text: "דווח להנהלה" })
+          : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
+        h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
+    }
     if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"));
     var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
     return h("span", { class: "more-menu" },

@@ -12,6 +12,8 @@ const tests = run(process.execPath, [path.join(here, "tests", "save-queue.js")])
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 const recent = run(process.execPath, [path.join(here, "tests", "recent-mode.js")]);
 if (recent.status !== 0) problems.push("בדיקות הקריאה החלקית נכשלו:\n" + recent.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
+const rules = run(process.execPath, [path.join(here, "tests", "save-rules.js")]);
+if (rules.status !== 0) problems.push("בדיקות כללי השמירה נכשלו:\n" + rules.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 const registry = run(process.execPath, [path.join(here, "tests", "table-registry.js")]);
 if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
 

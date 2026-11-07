@@ -50,7 +50,8 @@
     // not on the live connection (update-59.sql): a deleted tag's name would go to everyone; tags are read again on the next load
     categories: { key: ["name"], read: "member", order: ["sort", "name"], live: false, deletable: true },
     events: { key: ["id"], read: "member", live: true, deletable: true },
-    event_answers: { key: ["event_id", "member_id"], read: "member", live: true },
+    // taking back an answer deletes it (the database allows it: update-2.sql, "own answer")
+    event_answers: { key: ["event_id", "member_id"], read: "member", live: true, deletable: true },
     chavruta: { key: ["id"], read: "member", live: true, deletable: true },
     notifications: { key: ["id"], read: "member", newest: 300, live: true },
     // a chat partner's read time arrives live, for the read mark (update-48.sql); the member's own rows are not pushed back to the page
@@ -74,7 +75,8 @@
     saved_items: { key: ["member_id", "thread_id", "post_id"], read: "member", optional: true, deletable: true },
     invitations: { key: ["id"], read: "admin", live: true },
     admin_log: { key: ["id"], read: "admin", newest: 1000 },
-    reports: { key: ["post_id", "member_id"], read: "admin" },
+    // the management closes a report by deleting it (schema.sql: "management closes reports")
+    reports: { key: ["post_id", "member_id"], read: "admin", deletable: true },
     ai_guides: { key: ["id"], read: "admin", deletable: true },
     ai_proposals: { key: ["id"], read: "admin", deletable: true },
     ai_ideas: { key: ["id"], read: "admin", deletable: true },
@@ -418,7 +420,8 @@
     threads.forEach(function (t) {
       if ("flavor" in t) st.v43 = true;   // thread kinds (update-43.sql): written back only once the column exists
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
-      st.threads.push({ id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" ? "article" : undefined, title: t.title,
+      if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
+      st.threads.push({ tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" ? "article" : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
         posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });
@@ -529,13 +532,18 @@
       if (mineP || (isAdmin && (p.deleted || p.edited))) add("posts", p.id, postRow(p, s, t), mineP ? "upsert" : "update");
       Object.keys(p.reactions || {}).forEach(function (e) { if (p.author !== me && (p.reactions[e] || []).indexOf(me) !== -1) add("reactions", p.id + "|" + me + "|" + e, { post_id: p.id, member_id: me, emoji: e }, "insertOnly"); });
       if (p.poll && !st.pollPriv) p.poll.opts.forEach(function (o, i) { if (o.votes.indexOf(me) !== -1) add("poll_votes", p.id + "|" + me, { post_id: p.id, member_id: me, option_no: i }); });
-      if ((p.reports || []).indexOf(me) !== -1) add("reports", p.id + "|" + me, { post_id: p.id, member_id: me }, "insertOnly");
+      (p.reports || []).forEach(function (m) {
+        // a member writes their own report; the management remembers the others' unwritten, so closing one (taking it off the post) deletes it
+        if (m === me) add("reports", p.id + "|" + me, { post_id: p.id, member_id: me }, "insertOnly");
+        else if (isAdmin) add("reports", p.id + "|" + m, { post_id: p.id, member_id: m }, "skip");
+      });
     }
     st.threads.forEach(function (t) {
       var row = { id: t.id, space_id: spaceDbId(t.spaceId), kind: t.kind === "article" ? "article" : "thread", title: t.title, abstract: t.abstract || null,
         author: t.author, pinned: !!t.pinned, tags: t.tags || [], created_at: ISO(t.ts) };   // the view count is the server's (threadViewed)
       if (st.v43) row.flavor = t.flavor || null;
       if (st.v47) row.flavors = t.flavors && t.flavors.length ? t.flavors : (t.flavor ? [t.flavor] : []);
+      if (st.v61 && isAdmin) row.tag_suggest = t.tagSuggest || null;   // only the management keeps or clears a suggestion
       add("threads", t.id, row, t.author === me ? "upsert" : "update");
       t.posts.forEach(function (p) { postSide(p, t.spaceId, t.id); });
     });
@@ -556,6 +564,8 @@
 
     st.events.forEach(function (e) {
       if (e.by === me) add("events", e.id, { id: e.id, title: e.title, starts_at: ISO(e.ts), place: e.place, description: e.desc || "", created_by: e.by, invited: e.invited || null }, "insertOnly");
+      // the management may delete someone else's meeting: remembered unwritten, so its removal is sent (as with simchas)
+      else if (isAdmin) add("events", e.id, { id: e.id }, "skip");
       var ans = (e.going || []).indexOf(me) !== -1 ? "going" : (e.maybe || []).indexOf(me) !== -1 ? "maybe" : (e.notGoing || []).indexOf(me) !== -1 ? "not" : null;
       if (ans) add("event_answers", e.id + "|" + me, { event_id: e.id, member_id: me, answer: ans, asked_again: !!(e.asked || {})[me] });
     });
@@ -954,7 +964,8 @@
   function fileUrl(ref) {
     var now = fileUrlNow(ref);
     if (now) return Promise.resolve(now);
-    if (refused[ref]) return Promise.reject(new Error("no access"));
+    // a refusal is remembered for a minute only: a member just added to a space can see its files without reloading the page
+    if (refused[ref] && Date.now() - refused[ref] < 60000) return Promise.reject(new Error("no access"));
     if (waiting[ref]) return waiting[ref].p;
     var w = waiting[ref] = {};
     w.p = new Promise(function (ok, no) { w.ok = ok; w.no = no; });
@@ -971,7 +982,7 @@
       paths.forEach(function (p, i) {
         var ref = b + ":" + p, x = r.data && (r.data.find(function (d) { return d.path === p; }) || r.data[i]);
         if (x && x.signedUrl && !x.error) { urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl); }
-        else { if (!r.error) refused[ref] = true; batch[ref].no(r.error || new Error("no access")); }
+        else { if (!r.error) refused[ref] = Date.now(); batch[ref].no(r.error || new Error("no access")); }
       });
     }
   }

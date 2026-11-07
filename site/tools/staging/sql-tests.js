@@ -89,6 +89,24 @@ const T54 = {
   },
 };
 
+const T61 = {
+  "ההנהלה שומרת הצעת תגיות": async () => {
+    const r = await as(A, `update threads set tag_suggest = '{"tags":["כללי"]}' where id = (select id from threads order by created_at desc limit 1)`,
+      `select tag_suggest->'tags'->>0 t from threads order by created_at desc limit 1`);
+    return one(r).t === "כללי" || r.error || JSON.stringify(one(r));
+  },
+  "חבר אחר לא יכול לשים או לשנות הצעה, גם בדיון שלו": async () => {
+    const r = await as(B, `update threads set tag_suggest = '{"tags":["פרוץ"]}' where author = '${B}'`,
+      `select count(*) filter (where tag_suggest is not null)::int n from threads where author = '${B}'`);
+    return one(r).n === 0 || r.error || JSON.stringify(one(r));
+  },
+  "חבר שפותח דיון עם הצעה: היא לא נשמרת": async () => {
+    const r = await as(B, `insert into threads (id, space_id, kind, title, author, tag_suggest) values ('00000000-0000-4000-8000-00000000f061', '${FORUM}', 'thread', 'ת', '${B}', '{"tags":["x"]}')`,
+      `select tag_suggest is null ok from threads where id = '00000000-0000-4000-8000-00000000f061'`);
+    return one(r).ok === true || r.error || JSON.stringify(one(r));
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -111,7 +129,16 @@ async function runAll(tests) {
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
   } else if (which === "54") bad += await runAll(T54);
-  else throw new Error("איזה עדכון? 54 או 58");
+  else if (which === "61") {
+    await sql(STAGING, file("update-61.sql"));
+    console.log("update-61 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T61);
+    await sql(STAGING, file("update-61-revert.sql"));
+    const [left] = await sql(STAGING, `select (select count(*) from information_schema.columns where table_name='threads' and column_name='tag_suggest')::int col, (select count(*) from pg_proc where proname='guard_tag_suggest')::int fn`);
+    if (left.col || left.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות"); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
+    await sql(STAGING, file("update-61.sql"));
+  }
+  else throw new Error("איזה עדכון? 54, 58 או 61");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
