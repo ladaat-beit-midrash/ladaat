@@ -47,6 +47,8 @@ create policy "see own spaces" on public.spaces for select
 
 drop trigger if exists guard_thread_marks on public.threads;
 drop function if exists public.guard_thread_marks();
+drop trigger if exists guard_tag_marks on public.categories;
+drop function if exists public.guard_tag_marks();
 
 create or replace function public.guard_space_marks() returns trigger
 language plpgsql security definer set search_path = public as $$

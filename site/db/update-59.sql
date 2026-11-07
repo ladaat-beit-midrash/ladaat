@@ -1,6 +1,8 @@
 -- ============================================================================
 -- לדעת · update 59: closing what the privacy review of update 57 found (משרד\ביקורת\פרטיות-נשואים.md)
 --
+--   0. (added after the second review, before 59 ever ran) A tag the management marks married, and a visitor not signed in:
+--      the switch is refused while an unmarked member took part in a discussion carrying the tag; a visitor gets no rows, not an error.
 --   1. A discussion becomes married only when it is opened. The married tag added later by its author is quietly dropped.
 --      The management may still add it, and the database refuses that while anyone not marked married took part
 --      (wrote, asked the AI, marked, voted or follows). A single never sees his own message disappear.
@@ -23,8 +25,9 @@
 
 -- 3. the rules' checks, out of the API's reach ------------------------------------
 create schema if not exists private;
-revoke all on schema private from public, anon;
-grant usage on schema private to authenticated;
+revoke all on schema private from public;
+-- anon too: the rules run for a visitor who has not signed in, and must give him nothing rather than an error
+grant usage on schema private to authenticated, anon;
 
 create or replace function private.sees_tags(t text[]) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -38,8 +41,8 @@ create or replace function private.marks_ok(married_only boolean) returns boolea
 language sql stable security definer set search_path = public as $$
   select not coalesce(married_only, false) or public.married_ok(auth.uid());
 $$;
-revoke all on function private.sees_tags(text[]), private.sees_thread(uuid), private.marks_ok(boolean) from public, anon;
-grant execute on function private.sees_tags(text[]), private.sees_thread(uuid), private.marks_ok(boolean) to authenticated;
+revoke all on function private.sees_tags(text[]), private.sees_thread(uuid), private.marks_ok(boolean) from public;
+grant execute on function private.sees_tags(text[]), private.sees_thread(uuid), private.marks_ok(boolean) to authenticated, anon;
 
 drop policy if exists "closed tags hide threads" on public.threads;
 create policy "closed tags hide threads" on public.threads as restrictive for select using (private.sees_tags(tags));
@@ -55,11 +58,9 @@ drop policy if exists "closed tags hide notes" on public.notifications;
 create policy "closed tags hide notes" on public.notifications as restrictive for select using (
   coalesce(target->>'t', '') !~ '^[0-9a-f-]{36}$' or private.sees_thread((target->>'t')::uuid));
 drop policy if exists "members read tags" on public.categories;
-create policy "members read tags" on public.categories for select using (
-  public.is_member()
-  and (not restricted or public.is_admin()
-       or exists (select 1 from public.tag_access a where a.tag = categories.name and a.member_id = auth.uid()))
-  and (not married_only or private.sees_tags(array[name])));
+-- one check for closed and married tags alike (tags_open_to: the management, the invited, the married); it reads tag_access as the
+-- database itself, so a visitor who has not signed in gets no rows instead of an error on tag_access
+create policy "members read tags" on public.categories for select using (public.is_member() and private.sees_tags(array[name]));
 drop policy if exists "see own spaces" on public.spaces;
 create policy "see own spaces" on public.spaces for select
   using (public.can_see_space(id) or (owner = auth.uid() and deleted_at is null and private.marks_ok(married_only)));
@@ -138,6 +139,21 @@ begin
   end if;
   return new;
 end $$;
+
+-- 2b. a tag that becomes married (the management's switch on the tags screen, or a new tag named like one already in use):
+--     refused while anyone not marked married took part in a discussion that carries it
+create or replace function public.guard_tag_marks() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.married_only
+     and (case when tg_op = 'INSERT' then not exists (select 1 from categories c where c.name = new.name) else not old.married_only end)
+     and exists (select 1 from threads t where new.name = any(t.tags) and public.married_blocked_thread(t.id)) then
+    raise exception 'אי אפשר לסמן את התגית לנשואים: בדיונים שמסומנים בה השתתפו חברים שאינם מסומנים כנשואים';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_tag_marks on public.categories;
+create trigger guard_tag_marks before insert or update of married_only on public.categories for each row execute function public.guard_tag_marks();
 
 -- 5. a reply to a married message, like a quote, stays in a married place ------------------------------------------
 create or replace function public.guard_married_copy() returns trigger

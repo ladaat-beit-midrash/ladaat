@@ -316,6 +316,31 @@ const HIDDEN = [MFORUM, MCHAT, MPUB, T_MTAG, T_MSPACE, T_MPUB, P_MTAG, P_MSPACE,
     assert.deepStrictEqual(t, []);
   });
 
+  await check("59/0: ההנהלה לא מסמנת לנשואים תגית שבדיוניה השתתף מי שאינו נשוי; תגית של נשואים בלבד כן", async () => {
+    await sys("insert into categories (name, sort) values ('טבע', 50), ('שקט', 51)");
+    await sys("update threads set tags = '{טבע}' where id = $1", [id(220)]);   // the single replied there (59/1)
+    await sys("update threads set tags = '{שקט}' where id = $1", [T_OPEN]);    // only married members took part
+    assert.match((await tryAs(ADM, "update categories set married_only = true where name = 'טבע'")).error || "", /אינם מסומנים כנשואים/);
+    assert.strictEqual((await as(SIN, "select id from posts where id = $1", [id(331)])).length, 1);
+    await as(ADM, "update categories set married_only = true where name = 'שקט'");
+    assert.strictEqual((await sys("select married_only from categories where name = 'שקט'")).rows[0].married_only, true);
+    // a new tag named like one a single's discussion already carries
+    await sys("update threads set tags = '{חדשה}' where id = $1", [id(220)]);
+    assert.match((await sys("insert into categories (name, sort, married_only) values ('חדשה', 52, true)").then(() => "", (e) => e.message)), /אינם מסומנים כנשואים/);
+    await sys("update threads set tags = '{}' where id in ($1, $2)", [id(220), T_OPEN]);
+    await sys("delete from categories where name in ('טבע', 'שקט')");
+  });
+  await check("59/0: אורח שלא נכנס מקבל אפס שורות, לא שגיאה", async () => {
+    for (const t of ["threads", "categories", "posts", "spaces", "space_members", "notifications", "reactions"]) {
+      const rows = await pg.transaction(async (tx) => {
+        await tx.query("select set_config('test.uid', '', true)");
+        await tx.exec("set local role anon");
+        return (await tx.query("select * from " + t)).rows;
+      });
+      assert.strictEqual(rows.length, 0, t);
+    }
+  });
+
   await check("קובץ ההחזרה רץ, האתר ממשיך לעבוד בלעדיו, והעדכון אפשר להריץ שוב", async () => {
     await pg.exec(fs.readFileSync(path.join(DB, "update-59-revert.sql"), "utf8"));
     await pg.exec(fs.readFileSync(path.join(DB, "update-57-revert.sql"), "utf8"));
