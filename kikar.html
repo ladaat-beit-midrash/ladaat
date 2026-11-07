@@ -8424,7 +8424,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (/^still down/.test(pl)) n += (n ? ". " : "") + "הניתוק עוד נמשך כשנרשם";
       return { title: "החיבור החי נותק", what: "ההודעות החדשות, הצ׳אט והנוכחות לא התעדכנו לבד אצל החבר עד שהחיבור חזר, ואפשר היה לרענן את הדף.", nums: n };
     }
-    if (r = /^\[save ([a-z_]+) update changed no row\]/.exec(m) || /^\[save ([a-z_]+) [a-z]+\]/.exec(m)) return { title: "שמירה לא הצליחה", what: "משהו שחבר כתב או שינה לא נשמר במסד. " + (/42501|refused|rule/.test(t) ? "כלל ההרשאות סירב לו." : "ייתכן שנשמר שוב בניסיון הבא."), nums: "בחלק: " + r[1] };
+    if (r = /^\[save ([a-z_]+) update changed no row\]/.exec(m) || /^\[save ([a-z_]+) [a-z]+\]/.exec(m)) return { title: "שמירה לא הצליחה", what: "משהו שחבר כתב או שינה לא נשמר במסד. " + (/42501|refused|rule/.test(t) ? "כלל ההרשאות סירב לו." : "ייתכן שנשמר שוב בניסיון הבא.") };
     if (/^\[save (waiting for connection|queue)\]/.test(m)) return { title: "שמירה ממתינה לחיבור", what: "שינויים של חבר המתינו בדפדפן כי החיבור לשרת נפל, ונשלחים כשהוא חוזר." };
     if (/^\[upload /.test(m)) return { title: "העלאת קובץ נכשלה", what: "תמונה, קובץ או הקלטה שחבר ניסה לצרף לא עלו. ההודעה שלו לא קיבלה את הקובץ." };
     if (/^\[load /.test(m)) return { title: "קריאת נתונים נכשלה", what: "חלק מהתוכן לא נטען אצל חבר. רענון הדף בדרך כלל פותר זאת." };
