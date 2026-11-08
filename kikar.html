@@ -1874,21 +1874,37 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .wk-faces button:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
 /* the network map */
 .net-wrap { display: flex; flex-direction: column; gap: 8px; }
-.net-map { width: 100%; height: auto; display: block; border-radius: 10px; background: color-mix(in srgb, var(--accent) 2.5%, transparent); }
-.net-line { stroke: var(--accent); stroke-opacity: .22; stroke-linecap: round; transition: stroke-opacity .2s ease; }
-.net-line { stroke-opacity: .4; }
-.net-legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; color: var(--accent); font-size: .84rem; }
-.net-legend li { display: inline-flex; align-items: center; gap: 8px; }
-.net-legend span { color: var(--muted); }
-.net-map.focus .net-line { stroke-opacity: .08; }
-.net-map.focus .net-line.on { stroke-opacity: .6; }
-.net-node { cursor: pointer; outline: none; }
-.net-node circle { fill: var(--surface); stroke: var(--accent); stroke-width: 1.5; transition: fill .2s ease, stroke-width .2s ease; }
-.net-node .net-ini { font-family: var(--f-body); font-size: 11px; font-weight: 700; fill: var(--accent); pointer-events: none; }
-.net-node .net-label { font-family: var(--f-body); font-size: 12px; font-weight: 600; fill: var(--ink); opacity: 0; transition: opacity .2s ease; pointer-events: none; }
-.net-map.focus .net-node:not(.on) { opacity: .55; }
-.net-node.on circle, .net-node:focus-visible circle { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke-width: 2.2; }
-.net-node.on .net-label, .net-node:focus-visible .net-label { opacity: 1; }
+/* the network map: no box, soft tapered ties in the site's blue, members as their seals with the gold presence ring, gold only for tags and the focused member */
+.net-map { width: 100%; height: auto; display: block; background: none; overflow: visible; }
+.net-line { fill: var(--accent); stroke: none; transition: opacity var(--m-base) ease; }
+.net-kind, .net-dot { fill: var(--accent); }
+.net-kind.k-t, .net-dot.k-t { fill: var(--pres-gold); }
+.net-kind.k-l, .net-dot.k-l { fill: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.net-kind { opacity: .85; transition: opacity var(--m-base) ease; }
+.net-tie { transition: opacity var(--m-base) ease; }
+.net-map.focus .net-tie { opacity: .12; }
+.net-map.focus .net-tie.hl { opacity: 1; }
+.net-node { cursor: pointer; outline: none; transition: opacity var(--m-base) ease; }
+.net-node .net-disc { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1;
+  transition: fill var(--m-fast) ease, stroke var(--m-fast) ease; }
+.net-node .net-pres { fill: none; stroke: var(--pres-soft); stroke-width: 1; opacity: 0; }
+.net-node.on .net-pres { opacity: 1; }
+.net-node .net-ini { font-family: var(--f-display); font-size: 11.5px; font-weight: 700; fill: var(--accent); pointer-events: none; }
+.net-node .net-label { font-family: var(--f-body); font-size: 12px; font-weight: 600; fill: var(--ink); opacity: 0; transition: opacity var(--m-base) ease; pointer-events: none;
+  paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.net-map.focus .net-node { opacity: .35; }
+.net-map.focus .net-node.hl, .net-map.focus .net-node.near { opacity: 1; }
+.net-node.hl .net-disc, .net-node:focus-visible .net-disc { fill: var(--accent); stroke: var(--pres-gold); stroke-width: 1.5; }
+.net-node.hl .net-ini, .net-node:focus-visible .net-ini { fill: var(--accent-ink); }
+.net-node.hl .net-label, .net-node.near .net-label, .net-node:focus-visible .net-label { opacity: 1; }
+.net-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin: 2px 0 0; padding: 10px 2px 0; list-style: none; border-top: 1px solid var(--line); font-size: .8rem; }
+.net-legend li { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); }
+.net-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.net-dot.k-t { background: var(--pres-gold); }
+.net-dot.k-l { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.net-legend .net-weight { margin-inline-start: auto; }
+.net .net-ring { stroke: var(--pres-soft); opacity: 0; }
+.net .net-ring.on { opacity: 1; }
 /* MAZAL_TOV: dignified and festive; a fine gold rule and gold display type, nothing more */
 .sim-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .sim-list li { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); }
@@ -5202,23 +5218,35 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     function el(tag, attrs) { var e = document.createElementNS(SVG, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
     var svg = el("svg", { class: "net-map", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "מפת הקשרים בין חברי בית המדרש" });
-    // one line per kind of tie between two members, side by side: a solid line for replies, a dashed one for tags, a dotted one for likes
-    var lineEls = [];
-    links.forEach(function (l) {
-      var used = NET_KINDS.filter(function (k) { return l.kinds[k[0]] > 0; });
-      used.forEach(function (k, i) {
-        var e = el("line", { class: "net-line", "stroke-width": "1.6" });
-        if (k[2]) e.setAttribute("stroke-dasharray", k[2]);
-        e._l = l; e._off = (i - (used.length - 1) / 2) * 3.4; svg.appendChild(e); lineEls.push(e);
-      });
+    // one connection per pair: a soft curve that is thin at both members and fuller in its middle (a filled crescent, not a stroke),
+    // its weight and its depth of colour by how strong the tie is, relative to the strongest on the map (no numbers here).
+    // The kinds of tie sit as tiny dots on the curve's middle: blue for replies, gold for tags, pale blue for marks
+    var maxW = Math.max.apply(null, links.map(function (l) { return l.w; })) || 1;
+    var linkEls = links.map(function (l) {
+      var rel = l.w / maxW, g = el("g", { class: "net-tie" });
+      var p = el("path", { class: "net-line", "fill-opacity": (.16 + .4 * rel).toFixed(2) });
+      g.appendChild(p);
+      var dots = NET_KINDS.filter(function (k) { return l.kinds[k[0]] > 0; }).map(function (k) { var d = el("circle", { class: "net-kind k-" + k[0], r: "2.1" }); g.appendChild(d); return d; });
+      // a pair bows to one side or the other by its names, so neighbouring ties curve apart instead of crossing on top of each other
+      g._l = l; g._p = p; g._dots = dots; g._wd = .7 + 2.4 * rel; g._bow = ((l.a + l.b).length % 2 ? 1 : -1) * .14;
+      svg.appendChild(g); return g;
     });
     var nodeEls = list.map(function (n) {
-      var g = el("g", { class: "net-node", tabindex: "0", role: "button", "aria-label": user(n.id).name });
+      // a node is the member's seal, as everywhere on the site: initials in the display type on a pale blue disc with a fine blue rim,
+      // and the gold ring of "באתר עכשיו" around it when they are on the site (data-pres: the live presence toggles it in place)
+      var g = el("g", { class: "net-node" + (isHere(n.id) ? " on" : ""), "data-pres": n.id, tabindex: "0", role: "button", "aria-label": user(n.id).name });
       var t = el("title", {}); t.textContent = user(n.id).name; g.appendChild(t);
-      g.appendChild(el("circle", { r: String(n.r) }));
+      g.appendChild(el("circle", { class: "net-pres", r: String(n.r + 4) }));
+      g.appendChild(el("circle", { class: "net-disc", r: String(n.r) }));
       var ini = el("text", { class: "net-ini", "text-anchor": "middle", dy: ".35em" }); ini.textContent = initials(user(n.id).name); g.appendChild(ini);
-      var lab = el("text", { class: "net-label", "text-anchor": "middle", dy: String(n.r + 15) }); lab.textContent = user(n.id).name; g.appendChild(lab);
-      function hi(on) { svg.classList.toggle("focus", on); g.classList.toggle("on", on); lineEls.forEach(function (e) { e.classList.toggle("on", on && (e._l.a === n.id || e._l.b === n.id)); }); }
+      var lab = el("text", { class: "net-label", "text-anchor": "middle", dy: String(n.r + 16) }); lab.textContent = user(n.id).name; g.appendChild(lab);
+      // under the pointer: this member's own ties come forward and the rest of the map fades back
+      function hi(on) {
+        svg.classList.toggle("focus", on); g.classList.toggle("hl", on);
+        var near = {}; near[n.id] = 1;
+        linkEls.forEach(function (e) { var mine = on && (e._l.a === n.id || e._l.b === n.id); e.classList.toggle("hl", mine); if (mine) { near[e._l.a] = 1; near[e._l.b] = 1; } });
+        nodeEls.forEach(function (o) { o.classList.toggle("near", on && !!near[o._n.id] && o !== g); });
+      }
       g.addEventListener("mouseenter", function () { hi(true); }); g.addEventListener("mouseleave", function () { hi(false); });
       g.addEventListener("focus", function () { hi(true); }); g.addEventListener("blur", function () { hi(false); });
       g.addEventListener("click", function () { openProfile(n.id); });
@@ -5227,10 +5255,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     function draw(t) {
       list.forEach(function (n) { n.dx = STILL ? 0 : Math.sin(t / 5200 + n.ph) * 3; n.dy = STILL ? 0 : Math.cos(t / 6100 + n.ph * 1.3) * 2.5; });
-      lineEls.forEach(function (e) {
+      linkEls.forEach(function (e) {
         var a = nodes[e._l.a], b = nodes[e._l.b], x1 = a.x + a.dx, y1 = a.y + a.dy, x2 = b.x + b.dx, y2 = b.y + b.dy;
-        var len = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)) || 1, ox = -(y2 - y1) / len * e._off, oy = (x2 - x1) / len * e._off;
-        e.setAttribute("x1", (x1 + ox).toFixed(1)); e.setAttribute("y1", (y1 + oy).toFixed(1)); e.setAttribute("x2", (x2 + ox).toFixed(1)); e.setAttribute("y2", (y2 + oy).toFixed(1));
+        var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len;
+        // the curve's control point, bowed off the straight line; the crescent is that curve widened at its middle and pinched at its ends
+        var cx = (x1 + x2) / 2 + nx * len * e._bow, cy = (y1 + y2) / 2 + ny * len * e._bow, wd = e._wd, we = .35;
+        e._p.setAttribute("d", "M" + (x1 + nx * we).toFixed(1) + " " + (y1 + ny * we).toFixed(1) +
+          " Q" + (cx + nx * wd).toFixed(1) + " " + (cy + ny * wd).toFixed(1) + " " + (x2 + nx * we).toFixed(1) + " " + (y2 + ny * we).toFixed(1) +
+          " L" + (x2 - nx * we).toFixed(1) + " " + (y2 - ny * we).toFixed(1) +
+          " Q" + (cx - nx * wd).toFixed(1) + " " + (cy - ny * wd).toFixed(1) + " " + (x1 - nx * we).toFixed(1) + " " + (y1 - ny * we).toFixed(1) + "Z");
+        // the kind dots, side by side along the curve's middle
+        var mx = .25 * x1 + .5 * cx + .25 * x2, my = .25 * y1 + .5 * cy + .25 * y2, tx = dx / len, ty = dy / len;
+        e._dots.forEach(function (d, i) { var o = (i - (e._dots.length - 1) / 2) * 6; d.setAttribute("cx", (mx + tx * o).toFixed(1)); d.setAttribute("cy", (my + ty * o).toFixed(1)); });
       });
       nodeEls.forEach(function (g) { var n = g._n; g.setAttribute("transform", "translate(" + (n.x + n.dx).toFixed(1) + " " + (n.y + n.dy).toFixed(1) + ")"); });
     }
@@ -5242,12 +5278,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       requestAnimationFrame(loop);
     })(0);
     var NS2 = "http://www.w3.org/2000/svg";
+    // the legend: the three kinds as the same small dots, and a tapered stroke for "a fuller line is a stronger tie"
     var legend = h("ul", { class: "net-legend", "aria-label": "מקרא" }, NET_KINDS.map(function (k) {
-      var s2 = document.createElementNS(NS2, "svg"); s2.setAttribute("width", "34"); s2.setAttribute("height", "8"); s2.setAttribute("aria-hidden", "true");
-      var ln = document.createElementNS(NS2, "line"); ln.setAttribute("x1", "1"); ln.setAttribute("x2", "33"); ln.setAttribute("y1", "4"); ln.setAttribute("y2", "4");
-      ln.setAttribute("stroke", "currentColor"); ln.setAttribute("stroke-width", "2"); ln.setAttribute("stroke-linecap", "round"); if (k[2]) ln.setAttribute("stroke-dasharray", k[2]);
-      s2.appendChild(ln); return h("li", null, s2, h("span", { text: k[1] }));
-    }));
+      return h("li", null, h("i", { class: "net-dot k-" + k[0], "aria-hidden": "true" }), h("span", { text: k[1] }));
+    }).concat([h("li", { class: "net-weight" }, (function () {
+      var s2 = document.createElementNS(NS2, "svg"); s2.setAttribute("width", "40"); s2.setAttribute("height", "10"); s2.setAttribute("viewBox", "0 0 40 10"); s2.setAttribute("aria-hidden", "true");
+      var pth = document.createElementNS(NS2, "path"); pth.setAttribute("d", "M1 5 Q20 1.2 39 5 Q20 8.8 1 5Z"); pth.setAttribute("class", "net-line"); pth.setAttribute("fill-opacity", ".5");
+      s2.appendChild(pth); return s2;
+    })(), h("span", { text: "קו מלא יותר: קשר חזק יותר" }))]));
     return h("div", { class: "net-wrap" }, svg, legend, h("p", { class: "gl-note", text: "קו מחבר בין שני חברים שהשיבו זה לזה, תייגו זה את זה או סימנו זה את דברי זה, בדיונים הפתוחים בלבד. מעבר עם העכבר מראה את השם, ולחיצה פותחת את הפרופיל." }));
   }
 
@@ -7182,23 +7220,23 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var NS = "http://www.w3.org/2000/svg";
     function sv(tag, attrs, text) { var el = document.createElementNS(NS, tag); for (var k in attrs) el.setAttribute(k, attrs[k]); if (text) el.textContent = text; return el; }
     var svg = sv("svg", { viewBox: "0 0 " + W + " 385", role: "img", "aria-label": "מפת הקשרים בין חברי הרשת" });
-    svg.appendChild(sv("circle", { cx: cx, cy: cy, r: R, fill: "none", style: "stroke:var(--line)", "stroke-dasharray": "2 5" }));
-    svg.appendChild(sv("circle", { cx: cx, cy: cy, r: R * .45, fill: "none", style: "stroke:var(--line)", "stroke-dasharray": "1 6" }));
+    // the same look as the members' map: no guide rings, soft blue ties whose weight and depth follow their strength, gold for the chosen member
     Object.keys(E).forEach(function (k) {
       var ab = k.split("|"), p1 = pos[ab[0]], p2 = pos[ab[1]];
       if (!p1 || !p2) return;
       var on = !sel || ab[0] === sel || ab[1] === sel;
       var mx = (p1.x + p2.x) / 2 + (cy - (p1.y + p2.y) / 2) * .18, my = (p1.y + p2.y) / 2 + ((p1.x + p2.x) / 2 - cx) * -.18;
       svg.appendChild(sv("path", { d: "M" + p1.x + " " + p1.y + " Q" + mx + " " + my + " " + p2.x + " " + p2.y, fill: "none",
-        style: "stroke:" + (sel && on ? "var(--gilt)" : "var(--muted)"), "stroke-opacity": on ? (sel ? .85 : .3) : .06, "stroke-width": .8 + 3.2 * E[k] / maxE, "stroke-linecap": "round" }));
+        style: "stroke:" + (sel && on ? "var(--pres-gold)" : "var(--accent)") + ";transition:stroke-opacity .24s ease", "stroke-opacity": on ? (sel ? .8 : .14 + .4 * E[k] / maxE) : .05, "stroke-width": .7 + 2.6 * E[k] / maxE, "stroke-linecap": "round" }));
     });
     state.users.forEach(function (u) {
       var p = pos[u.id], r = 10 + Math.min(perUser[u.id].msgs, 10) * 1.1;
       var dim = sel && sel !== u.id && !E[u.id < sel ? u.id + "|" + sel : sel + "|" + u.id];
       var g = sv("g", { tabindex: "0", role: "button", "aria-label": u.name, style: "cursor:pointer;opacity:" + (dim ? .3 : 1) });
       g.appendChild(sv("title", {}, u.name + " · " + perUser[u.id].msgs + " הודעות ב-30 יום"));
-      if (sel === u.id) g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r + 6, fill: "none", style: "stroke:var(--gilt)", "stroke-width": 1, "stroke-dasharray": "2 3" }));
-      g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r, style: "fill:" + (sel === u.id ? "var(--accent)" : "var(--surface)") + ";stroke:var(--accent)", "stroke-width": 1.3 }));
+      // the presence ring (gold, thin, set apart) when the member is on the site; the chosen member a deep blue seal with a gold rim
+      g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r + 4, fill: "none", "data-pres": u.id, class: "net-ring" + (isHere(u.id) ? " on" : ""), "stroke-width": 1 }));
+      g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r, style: "fill:" + (sel === u.id ? "var(--accent)" : "color-mix(in srgb, var(--accent) 10%, var(--surface))") + ";stroke:" + (sel === u.id ? "var(--pres-gold)" : "color-mix(in srgb, var(--accent) 55%, transparent)"), "stroke-width": sel === u.id ? 1.5 : 1 }));
       g.appendChild(sv("text", { x: p.x, y: p.y + 5, "text-anchor": "middle", style: "fill:" + (sel === u.id ? "var(--surface)" : "var(--accent)"), "font-size": 14, "font-weight": 700, "font-family": "Frank Ruhl Libre, serif", "pointer-events": "none" }, u.name.charAt(0)));
       var below = p.y > cy + 10, ly = below ? p.y + r + 16 : p.y - r - 8;
       g.appendChild(sv("text", { x: p.x, y: ly, "text-anchor": "middle", style: "fill:var(--ink)", "font-size": 13.5, "font-weight": sel === u.id ? 700 : 500, "font-family": "Frank Ruhl Libre, serif" }, first(u.id)));
