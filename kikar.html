@@ -5838,8 +5838,61 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
       sigAllowed() ? sigPanel() : null,
       emailPrefsPanel(),
+      LIVE && deskSupported() ? deskPanel() : null,
       LIVE ? passwordPanel() : null,
       signOutPanel());
+  }
+  // ---------- browser notifications: from the page only (the Notification API), no push server ----------
+  // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
+  // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows
+  // the member's own "which updates to bring" choices. A private chat shows the name only, never the text.
+  var deskBase = null;
+  function deskSupported() { return typeof window.Notification === "function"; }
+  function deskNotify() {
+    try {
+      if (!LIVE || !state.me || !deskSupported()) return;
+      var pool = [];
+      myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag") pool.push({ ts: n.ts, id: n.id, note: n }); });
+      state.spaces.forEach(function (s) {
+        if (s.kind !== "chat" || s.public || s.circle || s.married || !canSee(s)) return;
+        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
+      });
+      var newest = pool.reduce(function (m, x) { return Math.max(m, x.ts); }, 0);
+      if (deskBase == null) { deskBase = newest; return; }
+      var fresh = pool.filter(function (x) { return x.ts > deskBase; }).sort(function (a, b) { return a.ts - b.ts; });
+      deskBase = Math.max(deskBase, newest);
+      if (!fresh.length || !document.hidden || quietNow() || window.Notification.permission !== "granted" || !prefsOf(state.me).desk) return;
+      function show(title, body, tag, onclick) {
+        var n = new window.Notification(title, { body: body, tag: tag, lang: "he", dir: "rtl", icon: "icon-192.png" });
+        n.onclick = function () { try { window.focus(); n.close(); onclick(); } catch (e) {} };
+      }
+      if (fresh.length > 3) { show("לדעת", fresh.length + " עדכונים חדשים בבית המדרש", "ladaat-many", function () { go("__home"); }); return; }
+      fresh.forEach(function (x) {
+        if (x.note) show("לדעת", x.note.text, "ladaat-" + x.id, function () { openNote(x.note); });
+        else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
+      });
+    } catch (e) {}
+  }
+  function deskPanel() {
+    var pref = prefsOf(state.me), note = h("small", { class: "pref-hint" });
+    function hint() {
+      var p = window.Notification.permission;
+      note.textContent = p === "denied" ? "הדפדפן חוסם התראות לאתר הזה. אפשר לשנות זאת בסמל שליד כתובת האתר." : "";
+    }
+    hint();
+    return h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות בדפדפן"),
+      h("label", { class: "pref", for: "pref-desk" },
+        h("input", { type: "checkbox", id: "pref-desk", checked: !!pref.desk && window.Notification.permission === "granted", onchange: function (e) {
+          var box = e.target;
+          if (!box.checked) { pref.desk = false; save(); return; }
+          Promise.resolve(window.Notification.permission === "default" ? window.Notification.requestPermission() : window.Notification.permission).then(function (r) {
+            if (r === "granted") { pref.desk = true; save(); toast("ההתראות הופעלו"); } else { box.checked = false; pref.desk = false; save(); }
+            hint();
+          });
+        } }),
+        h("span", null, "התראה על המסך כשמגיבים לי, מתייגים אותי או כותבים לי בשיחה פרטית",
+          h("small", { text: "רק כשהאתר פתוח בלשונית ברקע, ולא בשבת ובחג. בשיחה פרטית יופיע השם בלבד. ההתראות לפי הבחירות שלמעלה." }))),
+      note);
   }
   // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
   function passwordPanel() {
@@ -11022,6 +11075,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
         window.LADAAT_DB.remember(state);
       }
+      deskNotify();
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       else if (!(PARTIAL && st === state && partialLive())) render();
