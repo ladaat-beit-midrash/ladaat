@@ -1219,7 +1219,13 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 
 .posts { display: flex; flex-direction: column; gap: 10px; }
 .post { display: flex; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
-.post.flash { box-shadow: 0 0 0 2px var(--accent); }
+/* the message a click led to (a quote, "בתגובה ל", a notice): a soft blue light that rises over it and fades away */
+.post.flash, .bubble.flash, .article.flash { position: relative; }
+.post.flash::after, .bubble.flash::after, .article.flash::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; z-index: 1;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 22px -4px color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent); opacity: 0; animation: flash-glow 1.4s var(--m-out) both; }
+@keyframes flash-glow { 0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 0; } }
+html.sw-still .post.flash::after, html.sw-still .bubble.flash::after, html.sw-still .article.flash::after { animation: none; opacity: 1; }
 .post .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .meta { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .meta b { font-size: .95rem; }
@@ -1904,6 +1910,14 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .fold-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s var(--m-out); }
 .fold.open .fold-body { grid-template-rows: 1fr; }
 .fold-body > * { min-height: 0; overflow: hidden; }
+/* a sidebar group's items fade and settle in as it opens, and fade as it closes, while the group itself slides open */
+@media (prefers-reduced-motion: no-preference) {
+  .fold-body > * > * { transition: opacity var(--m-base) ease, transform var(--m-panel) var(--m-out); }
+  .fold:not(.open) .fold-body > * > * { opacity: 0; transform: translateY(-4px); transition-duration: var(--m-fast); }
+}
+/* the "replying to" strip over the writing box, when a reply or a quote has just been chosen */
+@media (prefers-reduced-motion: no-preference) { .replying.rp-in { animation: rp-in var(--m-panel) var(--m-out) both; } }
+@keyframes rp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .fold:not(.open) .fold-body > * { visibility: hidden; transition: visibility 0s .28s; }
 @media (prefers-reduced-motion: reduce) { .fold-body, .fold .chev { transition: none; } .fold:not(.open) .fold-body > * { transition: none; } }
 /* reading a thread: the progress line (LX_PROGRESS) and the floating title strip (LX_STICKY) hang from a zero-height bar at the top of the page */
@@ -6385,8 +6399,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }
     }
     renderMain();
+    // the writing box comes to the reader softly: a gentle scroll to it, the cursor already inside, and the "replying to" strip settling in once
     var ta = document.getElementById("reply-" + key);
-    if (ta) { ta.focus(); ta.scrollIntoView({ block: "center" }); }
+    if (ta) {
+      ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
+      var box = ta.closest(".composer"), rp = box && box.querySelector(".replying");
+      if (rp && !STILL) { rp.classList.remove("rp-in"); void rp.offsetWidth; rp.classList.add("rp-in"); }
+    }
   }
 
   function toggleReact(p, e) {
