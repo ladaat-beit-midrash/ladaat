@@ -50,13 +50,13 @@ create trigger notes_on_favorite after insert on public.posts for each row execu
 
 -- הזמנה למרחב פרטי מחבר חסום נחסמת רק ברמות "הסתרת הודעות" ו"הסתרה מלאה"; ברמת "בלי התראות" אפשר לשוחח
 create or replace function public.members_skip_blocked() returns trigger
-language plpgsql security definer set search_path = public as $
+language plpgsql security definer set search_path = public as $$
 begin
   if exists (select 1 from public.spaces s join public.member_blocks b on b.blocker_id = new.member_id and b.blocked_id = s.owner
              where s.id = new.space_id and not s.is_public and b.level <> 'quiet') then
     return null;
   end if;
   return new;
-end $;
+end $$;
 
 select 'עדכון 64 הותקן' as status;
