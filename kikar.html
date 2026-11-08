@@ -1889,7 +1889,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .net-node { cursor: pointer; outline: none; transition: opacity var(--m-base) ease; }
 .net-node .net-disc { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1;
   transition: fill var(--m-fast) ease, stroke var(--m-fast) ease; }
-.net-node .net-pres { fill: none; stroke: var(--pres-soft); stroke-width: 1; opacity: 0; }
+.net-node .net-pres { fill: var(--pres); stroke: var(--bg); stroke-width: 1.6; opacity: 0; }
 .net-node.on .net-pres { opacity: 1; }
 .net-node .net-ini { font-family: var(--f-display); font-size: 11.5px; font-weight: 700; fill: var(--accent); pointer-events: none; }
 .net-node .net-label { font-family: var(--f-body); font-size: 12px; font-weight: 600; fill: var(--ink); opacity: 0; transition: opacity var(--m-base) ease; pointer-events: none;
@@ -1905,7 +1905,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .net-dot.k-t { background: var(--pres-gold); }
 .net-dot.k-l { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
 .net-legend .net-weight { margin-inline-start: auto; }
-.net .net-ring { stroke: var(--pres-soft); opacity: 0; }
+.net .net-ring { fill: var(--pres); stroke: var(--surface); stroke-width: 1.6; opacity: 0; }
 .net .net-ring.on { opacity: 1; }
 /* MAZAL_TOV: dignified and festive; a fine gold rule and gold display type, nothing more */
 .sim-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -5272,8 +5272,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // and the gold ring of "באתר עכשיו" around it when they are on the site (data-pres: the live presence toggles it in place)
       var g = el("g", { class: "net-node" + (isHere(n.id) ? " on" : ""), "data-pres": n.id, tabindex: "0", role: "button", "aria-label": user(n.id).name });
       var t = el("title", {}); t.textContent = user(n.id).name; g.appendChild(t);
-      g.appendChild(el("circle", { class: "net-pres", r: String(n.r + 4) }));
       g.appendChild(el("circle", { class: "net-disc", r: String(n.r) }));
+      g.appendChild(el("circle", { class: "net-pres", cx: (n.r * .707).toFixed(1), cy: (-n.r * .707).toFixed(1), r: "3.4" }));
       var ini = el("text", { class: "net-ini", "text-anchor": "middle", dy: ".35em" }); ini.textContent = initials(user(n.id).name); g.appendChild(ini);
       var lab = el("text", { class: "net-label", "text-anchor": "middle", dy: String(n.r + 16) }); lab.textContent = user(n.id).name; g.appendChild(lab);
       // under the pointer: this member's own ties come forward and the rest of the map fades back
@@ -7285,8 +7285,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var g = sv("g", { tabindex: "0", role: "button", "aria-label": u.name, style: "cursor:pointer;opacity:" + (dim ? .3 : 1) });
       g.appendChild(sv("title", {}, u.name + " · " + perUser[u.id].msgs + " הודעות ב-30 יום"));
       // the presence ring (gold, thin, set apart) when the member is on the site; the chosen member a deep blue seal with a gold rim
-      g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r + 4, fill: "none", "data-pres": u.id, class: "net-ring" + (isHere(u.id) ? " on" : ""), "stroke-width": 1 }));
       g.appendChild(sv("circle", { cx: p.x, cy: p.y, r: r, style: "fill:" + (sel === u.id ? "var(--accent)" : "color-mix(in srgb, var(--accent) 10%, var(--surface))") + ";stroke:" + (sel === u.id ? "var(--pres-gold)" : "color-mix(in srgb, var(--accent) 55%, transparent)"), "stroke-width": sel === u.id ? 1.5 : 1 }));
+      g.appendChild(sv("circle", { cx: (p.x + r * .707).toFixed(1), cy: (p.y - r * .707).toFixed(1), r: 3.6, "data-pres": u.id, class: "net-ring" + (isHere(u.id) ? " on" : "") }));
       g.appendChild(sv("text", { x: p.x, y: p.y + 5, "text-anchor": "middle", style: "fill:" + (sel === u.id ? "var(--surface)" : "var(--accent)"), "font-size": 14, "font-weight": 700, "font-family": "Frank Ruhl Libre, serif", "pointer-events": "none" }, u.name.charAt(0)));
       var below = p.y > cy + 10, ly = below ? p.y + r + 16 : p.y - r - 8;
       g.appendChild(sv("text", { x: p.x, y: ly, "text-anchor": "middle", style: "fill:var(--ink)", "font-size": 13.5, "font-weight": sel === u.id ? 700 : 500, "font-family": "Frank Ruhl Libre, serif" }, first(u.id)));
