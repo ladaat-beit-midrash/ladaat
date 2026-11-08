@@ -48,7 +48,8 @@ module.exports = function (root) {
   try {
     const raw = ps(["-File", path.join(root, "site", "db", "run.ps1"), "-file", tmp]);
     if (!raw.startsWith("{") && !raw.startsWith("[")) throw new Error(raw.slice(0, 300) || "no answer");
-    const j = JSON.parse(raw);
+    // a raw control character inside a value (PowerShell passes some through) is not valid JSON; as a space it is harmless here
+    const j = JSON.parse(raw.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " "));
     d = (Array.isArray(j) ? j[0] : j).j;
   } finally { fs.rmSync(tmp, { force: true }); }
   try { cfg = JSON.parse(ps(["-File", path.join(__dirname, "live-config.ps1")])); } catch { /* reported below */ }
