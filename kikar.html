@@ -3742,7 +3742,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!s && ui.dmDraft && ui.dmDraft.members.indexOf(id) !== -1 && ui.dmDraft.members.indexOf(state.me) !== -1) s = ui.dmDraft;
     if (!s) s = ui.dmDraft = { id: uid("c"), kind: "chat", public: false, name: "", owner: state.me, members: [state.me, id], created: Date.now(), messages: [] };
     if (prefill && !ui.drafts["reply-" + s.id]) ui.drafts["reply-" + s.id] = prefill;
-    go(s.id);
+    // a private talk opens in the small panel at the side, like the beit midrash chat (a member's request); "לחלון הראשי" in its head
+    // still opens it across the whole page
+    if (FEATURES.chat) dockChat(s); else go(s.id);
   }
   function keepDm(id) {
     var d = ui.dmDraft;
@@ -4327,7 +4329,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+      return h("button", { class: "sp-tile", type: "button", onclick: function () { if (!forum && FEATURES.chat) dockChat(s); else go(s.id); } },
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : others.length === 1 && !s.name ? avatar(others[0], "sm") : h("span", { class: "bell-ic" }, icon("chat")),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
@@ -4403,7 +4405,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         myChats.length
           ? h("ul", { class: "navlist" }, myChats.map(function (s) {
               var others = s.members.filter(function (m) { return m !== state.me; });
-              return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
+              // a private talk opens in the side panel; the one already open across the page stays there
+              return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s),
+                FEATURES.chat && ui.space !== s.id ? function () { dockChat(s); } : null);
             }))
           : h("div", { class: "empty-note", text: "אין שיחות עדיין." })
       ),
