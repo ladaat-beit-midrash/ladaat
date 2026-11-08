@@ -3296,6 +3296,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function favIds() {
     var o = {};
     state.spaces.forEach(function (s) { if (s.circle && s.circle === s.id && s.owner === state.me) s.members.forEach(function (m) { if (m !== state.me) o[m] = 1; }); });
+    Object.keys(favMap()).forEach(function (k) { o[k] = 1; });   // the member's favorites (מועדפים) come first in the same way
     return o;
   }
   function favFirst(list, whoOf) {
@@ -3317,7 +3318,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function threadHidden(t) { return (t.tags || []).some(tagClosedFor); }
   function shownTags() { return state.categories.filter(function (c) { return !tagClosedFor(c); }); }
   function threadsOf(sid) {
-    return state.threads.filter(function (t) { return t.spaceId === sid && !threadHidden(t); })
+    return state.threads.filter(function (t) { return t.spaceId === sid && !threadHidden(t) && blockLevel(t.author) !== "full"; })
       // after the pinned ones, discussions opened by the members of the member's circles come first; otherwise the order is as it was
       .sort((function (f) { return function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (f[b.author] ? 1 : 0) - (f[a.author] ? 1 : 0) || lastTs(b) - lastTs(a); }; })(favIds()));
   }
@@ -4988,7 +4989,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         ["פנייה להנהלה", "msgs", "דיווח על תקלה, בקשה, הצעה או כל דבר אחר. הפנייה מגיעה רק להנהלת בית המדרש.", function () { openModal({ kind: "contact" }); }, "פנייה להנהלה"],
         LIVE ? ["דיווח על הודעה", "msgs", "הודעה של חבר אחר שלא נראית לכם מתאימה: ״דיווח להנהלה״ בכפתור ״⋯״ שעליה בפורום, או בלחיצה ימנית עליה בצ'אט. רק ההנהלה רואה את הדיווח.", null, ""] : null,
         LIVE ? ["יציאה מהחשבון", "people", "במחשב משותף כדאי לצאת מהחשבון בסוף הלימוד: ״יציאה מהחשבון״ בפרופיל שלכם או בהגדרות האישיות.", function () { go("__settings"); }, "להגדרות"] : null,
-        ["חסימת חבר", "people", "בפרופיל של חבר, ״חסימת חבר״: ההודעות שלו מתכווצות אצלכם (״הצגה״ פותחת אותן), אי אפשר לפתוח איתו שיחה פרטית, ואין ממנו עדכונים ומיילים. הוא לא יודע על כך. בהגדרות האישיות רואים את כל החסומים, ושם ״ביטול חסימה״.", function () { go("__settings"); }, "להגדרות"],
+        ["חסימת חבר", "people", "בפרופיל של חבר, ״חסימת חבר״ מציעה שלוש רמות: ״בלי התראות״, ״הסתרת הודעות״ (ההודעות מתכווצות, ״הצגה״ פותחת אותן, ואי אפשר לפתוח שיחה פרטית) ו״הסתרה מלאה״ (גם דיונים שהחבר פתח לא מופיעים ברשימות). החבר לא יודע על כך. בהגדרות האישיות רואים את כל החסומים, משנים רמה, ושם ״ביטול חסימה״.", function () { go("__settings"); }, "להגדרות"],
+        ["מועדפים", "star", "הכוכב בפרופיל של חבר מוסיף אותו למועדפים: הדיונים וההודעות שלו באים ראשונים ברשימות. בהגדרות האישיות אפשר לבקש התראה כשמועדף פותח דיון חדש או כותב, לכל אחד או לכולם.", function () { go("__settings"); }, "להגדרות"],
         ["השבה מהמייל", "bell", "חבר שההנהלה קבעה לו לקבל את ההודעות במייל מקבל את הדיונים והשיחות שלו בתיבת הדואר, ויכול להשיב להן ישירות מהמייל. התשובה נכנסת לדיון כהודעה רגילה. מי שלא נקבע לו כך ממשיך כרגיל באתר.", null, ""]
       ]],
       ["התמצאות ונוחות", [
@@ -6132,6 +6134,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       sigAllowed() ? sigPanel() : null,
       emailPrefsPanel(),
       LIVE && deskSupported() ? deskPanel() : null,
+      favoritesPanel(),
       blockedPanel(),
       LIVE ? passwordPanel() : null,
       signOutPanel());
@@ -6146,10 +6149,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     try {
       if (!LIVE || !state.me || !deskSupported()) return;
       var pool = [];
-      myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag") pool.push({ ts: n.ts, id: n.id, note: n }); });
+      myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag" || n.kind === "favorite") pool.push({ ts: n.ts, id: n.id, note: n }); });
       state.spaces.forEach(function (s) {
         if (s.kind !== "chat" || s.public || s.circle || s.married || !canSee(s)) return;
-        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !isBlocked(p.author) && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
+        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !blockLevel(p.author) && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
       });
       var newest = pool.reduce(function (m, x) { return Math.max(m, x.ts); }, 0);
       if (deskBase == null) { deskBase = newest; return; }
@@ -6188,15 +6191,45 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("small", { text: "רק כשהאתר פתוח בלשונית ברקע, ולא בשבת ובחג. בשיחה פרטית יופיע השם בלבד. ההתראות לפי הבחירות שלמעלה." }))),
       note);
   }
-  // "חברים שחסמתי" in the personal settings: the list, each with "ביטול חסימה"
+  // the choice of level, under "חסימת חבר" on a member's profile: quiet, hide or full, and taking the block off
+  function blockControls(id) {
+    var cur = blockLevel(id), open = ui.blockOpen === id;
+    if (!cur && !open) return h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.blockOpen = id; renderMain(); } }, "חסימת חבר");
+    return h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center", role: "group", "aria-label": "רמת החסימה" },
+      h("span", { class: "where", text: "חסימה:" }),
+      BLOCK_LEVELS.map(function (l) {
+        return h("button", { class: "btn quiet sm", type: "button", "aria-pressed": cur === l[0] ? "true" : "false", title: l[2] + " הוא לא יידע.", onclick: function () { ui.blockOpen = null; setBlocked(id, l[0]); } }, l[1]);
+      }),
+      cur ? h("button", { class: "act", type: "button", onclick: function () { ui.blockOpen = null; setBlocked(id, ""); } }, "ביטול חסימה") : h("button", { class: "act", type: "button", onclick: function () { ui.blockOpen = null; renderMain(); } }, "ביטול"));
+  }
+  // "חברים שחסמתי" in the personal settings: the list with its level, each with "ביטול חסימה"
   function blockedPanel() {
     var ids = blockedIds().filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
     return h("div", { class: "panel prefs-panel", id: "block-panel" }, h("h4", null, "חברים שחסמתי"),
-      h("p", { class: "sub", text: "ההודעות של חבר חסום מתכווצות אצלכם, אי אפשר לפתוח איתו שיחה פרטית, ואין ממנו עדכונים ומיילים. הוא לא יודע שחסמתם אותו. את החסימה מפעילים מהפרופיל שלו." }),
+      h("p", { class: "sub", text: "שלוש רמות: ״בלי התראות״ (אין ממנו עדכונים ומיילים, וההודעות נראות), ״הסתרת הודעות״ (ההודעות שלו מתכווצות, ואי אפשר לפתוח איתו שיחה פרטית), ״הסתרה מלאה״ (גם דיונים שפתח לא מופיעים ברשימות). הוא לא יודע שחסמתם אותו. את החסימה מפעילים מהפרופיל שלו." }),
       ids.length ? h("ul", { class: "act-list" }, ids.map(function (id) {
         return h("li", null, h("span", { class: "row", style: "gap:10px;padding:6px 16px;align-items:center" }, avatar(id), h("span", { class: "nm", text: user(id).name }), h("span", { class: "spacer" }),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setBlocked(id, false); } }, "ביטול חסימה")));
+          h("select", { "aria-label": "רמת החסימה של " + user(id).name, onchange: function (e) { setBlocked(id, e.target.value); } }, BLOCK_LEVELS.map(function (l) { return h("option", { value: l[0], selected: blockLevel(id) === l[0] }, l[1]); })),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setBlocked(id, ""); } }, "ביטול חסימה")));
       })) : h("div", { class: "where", style: "padding:0 16px 12px", text: "לא חסמתם אף חבר." }));
+  }
+  // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
+  function favoritesPanel() {
+    var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !m[u.id] && !blockLevel(u.id); });
+    var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
+    return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
+      h("p", { class: "sub", text: "חברים שסימנתם כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),
+      ids.length ? h("label", { class: "pref", for: "fav-all" },
+        h("input", { type: "checkbox", id: "fav-all", checked: !!allOn, onchange: function (e) { setFavNotifyAll(e.target.checked); } }), h("span", null, "התראה על כל המועדפים")) : null,
+      ids.length ? h("ul", { class: "act-list" }, ids.map(function (id) {
+        return h("li", null, h("span", { class: "row", style: "gap:10px;padding:6px 16px;align-items:center" }, avatar(id), h("span", { class: "nm", text: user(id).name }), h("span", { class: "spacer" }),
+          h("label", { class: "pref", style: "padding:0" }, h("input", { type: "checkbox", checked: !!m[id].notify, onchange: function (e) { setFavNotify(id, e.target.checked); } }), h("span", { text: "התראה" })),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setFav(id, false, false); } }, "הסרה")));
+      })) : h("div", { class: "where", style: "padding:0 16px 8px", text: "עוד לא סימנתם מועדפים." }),
+      addable.length ? h("label", { class: "field", style: "padding:0 16px 12px" }, "הוספת מועדף",
+        h("select", { onchange: function (e) { if (e.target.value) setFav(e.target.value, true, false); } },
+          [h("option", { value: "" }, "בחירת חבר")].concat(addable.map(function (u) { return h("option", { value: u.id }, u.name); })))) : null);
   }
   // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
   function passwordPanel() {
@@ -6242,7 +6275,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "row" },
           mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
-          !mine && !u.admin && id !== AI ? h("button", { class: "btn quiet sm", type: "button", title: isBlocked(id) ? "" : "ההודעות שלו יתכווצו אצלכם, ושיחה פרטית ועדכונים ממנו לא יגיעו. הוא לא יידע.", onclick: function () { setBlocked(id, !isBlocked(id)); } }, isBlocked(id) ? "ביטול חסימה" : "חסימת חבר") : null,
+          !mine && id !== AI ? h("button", { class: "btn quiet sm", type: "button", "aria-pressed": isFav(id) ? "true" : "false", title: "מועדפים באים ראשונים ברשימות, ואפשר לקבל התראה כשהם כותבים. ההגדרות בהגדרות האישיות.", onclick: function () { setFav(id, !isFav(id), false); toast(isFav(id) ? "נוסף למועדפים" : "הוסר מהמועדפים"); } }, icon("star"), isFav(id) ? "הסרה מהמועדפים" : "הוספה למועדפים") : null,
+          !mine && !u.admin && id !== AI ? blockControls(id) : null,
           mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null,
           mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null)) :
       h("div", { class: "profile-head panel" },
@@ -8792,7 +8826,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // ---------- topics, search and content management ----------
-  function visibleThreads() { return state.threads.filter(function (t) { var s = space(t.spaceId); return s && canSee(s) && !threadHidden(t); }); }
+  function visibleThreads() { return state.threads.filter(function (t) { var s = space(t.spaceId); return s && canSee(s) && !threadHidden(t) && blockLevel(t.author) !== "full"; }); }
   function tagChips(t, onPick) {
     return (t.tags || []).map(function (g) {
       return h("button", { class: "tag-btn", type: "button", onclick: function (e) { e.stopPropagation(); onPick ? onPick(g) : openTopic(g); } }, g);
@@ -11475,7 +11509,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!st) { window.LADAAT_DB.signOut(); toast("החשבון הזה עוד לא פעיל. פנו להנהלת בית המדרש."); return; }
       state = st; window.LADAAT_DB.remember(state); loadLocal(); enterAs(id);
       // the members this member blocked (private table, update-63.sql); the page is drawn again once they are known
-      blocksLive = {}; if (window.LADAAT_DB.loadBlocks) window.LADAAT_DB.loadBlocks().then(function (l) { if (!l || !l.length) return; l.forEach(function (b) { blocksLive[b] = true; }); render(); }, function () {});
+      blocksLive = {}; favsLive = {};
+      if (window.LADAAT_DB.loadBlocks) window.LADAAT_DB.loadBlocks().then(function (l) { if (!l || !l.length) return; l.forEach(function (b) { blocksLive[b.id] = b.level; }); render(); }, function () {});
+      if (window.LADAAT_DB.loadFavs) window.LADAAT_DB.loadFavs().then(function (l) { if (!l || !l.length) return; l.forEach(function (f) { favsLive[f.id] = { notify: f.notify }; }); render(); }, function () {});
       window.LADAAT_DB.onPresence = setPresence;
       window.LADAAT_DB.onTyping = onTyping;
       window.LADAAT_DB.live(refreshLive);
@@ -11891,35 +11927,70 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- update emails: every like, tag, reply and invitation since the last email, each a link ----------
   var FREQ = { now: "מיד, בכל עדכון", day: "סיכום יומי", week: "סיכום שבועי", fortnight: "סיכום אחת לשבועיים", month: "סיכום אחת לחודש", off: "לא לשלוח" };
   // the kinds of update a member may turn off (likes and tags only ever wait for a digest; see update-29.sql)
-  var NOTE_KINDS = [["reply", "תגובה להודעה שלי"], ["follow", "הודעה חדשה בדיון שאני עוקב אחריו"], ["like", "לייקים"], ["event", "הזמנה למפגש"]];
+  var NOTE_KINDS = [["reply", "תגובה להודעה שלי"], ["follow", "הודעה חדשה בדיון שאני עוקב אחריו"], ["like", "לייקים"], ["event", "הזמנה למפגש"], ["favorite", "מועדף פתח דיון או כתב"]];
   // a member's own choices decide what reaches the bell and the email: a kind switched off, and a thread muted with "אל תעדכנו אותי"
   // ---------- חסימת חברים: a personal setting. The blocked member's messages are folded for the blocker, no private talk can be started with them,
   // and no update or mail comes from them (the database drops those, update-63.sql). The blocked member is never told. Live: a private table; the demo keeps it in prefs.
-  var blocksLive = {};
-  function isBlocked(id) {
-    if (!id || !state || !state.me || id === state.me || id === AI) return false;
-    return LIVE ? !!blocksLive[id] : (prefsOf(state.me).blocks || []).indexOf(id) !== -1;
+  // three levels per blocked member: quiet (no updates or mail from them, everything stays visible), hide (their messages are folded; the default),
+  // full (also the discussions they opened are left out of lists and feeds). Updates from them stop at every level.
+  var BLOCK_LEVELS = [["quiet", "בלי התראות", "אין ממנו התראות ומיילים, וההודעות שלו נראות כרגיל."], ["hide", "הסתרת הודעות", "ההודעות שלו מתכווצות אצלכם, ואי אפשר לפתוח איתו שיחה פרטית."], ["full", "הסתרה מלאה", "גם דיונים שהוא פתח לא מופיעים ברשימות ובעדכונים."]];
+  var blocksLive = {}, favsLive = {};
+  function blockLevel(id) {
+    if (!id || !state || !state.me || id === state.me || id === AI) return "";
+    if (LIVE) return blocksLive[id] || "";
+    var b = prefsOf(state.me).blocks; if (!b) return "";
+    return Array.isArray(b) ? (b.indexOf(id) !== -1 ? "hide" : "") : (b[id] || "");
   }
-  function blockedIds() { return LIVE ? Object.keys(blocksLive) : (prefsOf(state.me).blocks || []).slice(); }
-  function setBlocked(id, on) {
+  // folded messages: the levels hide and full
+  function isBlocked(id) { var l = blockLevel(id); return l === "hide" || l === "full"; }
+  function blockedIds() { return LIVE ? Object.keys(blocksLive) : (function (b) { return Array.isArray(b) ? b.slice() : Object.keys(b || {}); })(prefsOf(state.me).blocks); }
+  // level "" takes the block off
+  function setBlocked(id, level) {
     if (LIVE) {
-      var was = !!blocksLive[id];
-      if (on) blocksLive[id] = true; else delete blocksLive[id];
+      var was = blocksLive[id];
+      if (level) blocksLive[id] = level; else delete blocksLive[id];
       render();
-      window.LADAAT_DB.setBlock(id, on).then(function (r) {
-        if (r && r.error) { if (was) blocksLive[id] = true; else delete blocksLive[id]; render(); toast("הפעולה לא נשמרה. אם זה חוזר, כתבו להנהלה."); }
-      }, function () { if (was) blocksLive[id] = true; else delete blocksLive[id]; render(); toast("הפעולה לא נשמרה. נסו שוב בעוד רגע."); });
+      var undo = function (msg) { if (was) blocksLive[id] = was; else delete blocksLive[id]; render(); toast(msg); };
+      window.LADAAT_DB.setBlock(id, level || null).then(function (r) { if (r && r.error) undo("הפעולה לא נשמרה. אם זה חוזר, כתבו להנהלה."); }, function () { undo("הפעולה לא נשמרה. נסו שוב בעוד רגע."); });
     } else {
-      var pf = prefsOf(state.me), l = pf.blocks = (pf.blocks || []).filter(function (x) { return x !== id; });
-      if (on) l.push(id);
+      var pf = prefsOf(state.me), b = pf.blocks;
+      if (Array.isArray(b)) { var o = {}; b.forEach(function (x) { o[x] = "hide"; }); b = o; }
+      b = pf.blocks = b || {};
+      if (level) b[id] = level; else delete b[id];
       save(); render();
     }
-    toast(on ? "החבר נחסם. הוא לא יידע על כך." : "החסימה בוטלה");
+    toast(level ? "נשמר. החבר לא יידע על כך." : "החסימה בוטלה");
+  }
+  // favorites (מועדפים): their content comes first, with the same ordering the members of "החבר'ה שלי" have (favIds); live in a private table, the demo in prefs
+  function favMap() { return LIVE ? favsLive : (function (f) { return f || {}; })(prefsOf(state.me).favs); }
+  function isFav(id) { return !!favMap()[id]; }
+  function setFav(id, on, notify) {
+    var m = favMap();
+    if (LIVE) {
+      var was = m[id];
+      if (on) m[id] = { notify: !!notify }; else delete m[id];
+      render();
+      window.LADAAT_DB.setFav(id, on, notify).then(function (r) { if (r && r.error) { if (was) m[id] = was; else delete m[id]; render(); toast("הפעולה לא נשמרה. אם זה חוזר, כתבו להנהלה."); } }, function () { if (was) m[id] = was; else delete m[id]; render(); toast("הפעולה לא נשמרה. נסו שוב בעוד רגע."); });
+    } else {
+      var pf = prefsOf(state.me); m = pf.favs = pf.favs || {};
+      if (on) m[id] = { notify: !!notify }; else delete m[id];
+      save(); render();
+    }
+  }
+  function setFavNotify(id, notify) {
+    var m = favMap(); if (!m[id]) return;
+    m[id].notify = !!notify;
+    if (LIVE) window.LADAAT_DB.setFav(id, true, !!notify).then(function () {}, function () {}); else save();
+  }
+  function setFavNotifyAll(notify) {
+    var m = favMap(); Object.keys(m).forEach(function (k) { m[k].notify = !!notify; });
+    if (LIVE) window.LADAAT_DB.setFavNotifyAll(!!notify).then(function () {}, function () {}); else save();
+    renderMain();
   }
   function myNotes(since) {
     var pref = prefsOf(state.me), kinds = pref.kinds || {}, muted = (state.unfollowed || {})[state.me] || [];
     return (state.notes || []).filter(function (n) {
-      return n.to === state.me && n.ts > (since || 0) && !isBlocked(n.from) && noteVisible(n) && kinds[n.kind] !== false && !(n.target.t && muted.indexOf(n.target.t) !== -1);
+      return n.to === state.me && n.ts > (since || 0) && !blockLevel(n.from) && noteVisible(n) && kinds[n.kind] !== false && !(n.target.t && muted.indexOf(n.target.t) !== -1);
     }).sort(function (a, b) { return b.ts - a.ts; });
   }
   function noteVisible(n) {
