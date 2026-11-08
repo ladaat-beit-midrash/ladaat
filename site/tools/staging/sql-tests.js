@@ -78,9 +78,9 @@ const T58 = {
   "הוצאת חבר ממרחב נרשמת לו בלבד, וחבר אחר לא רואה אותה": async () => {
     const r = await as(null, `insert into space_members values ('${FORUM}', '${C}'); delete from space_members where space_id = '${FORUM}' and member_id = '${C}';
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
-        create temp table seen_b on commit drop as select count(*)::int n from access_changes; reset role;
+        create temp table seen_b on commit drop as select count(*)::int n from access_changes where at = now(); reset role;
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
-        create temp table seen_c on commit drop as select count(*)::int n from access_changes`,
+        create temp table seen_c on commit drop as select count(*)::int n from access_changes where at = now()`,
       `select (select n from seen_b) b, (select n from seen_c) c`);
     return (one(r).b === 0 && one(r).c === 2) || r.error || JSON.stringify(one(r));
   },
@@ -104,8 +104,10 @@ const T58 = {
     const o = one(r); return (o.t === 1 && o.p === o.want) || r.error || JSON.stringify(o);
   },
   "threads_active_since: דיונים פעילים, חדשים ונעוצים בלבד": async () => {
-    const r = await as(A, `create temp table x on commit drop as select * from threads_active_since(now() - interval '90 days')`,
-      `select count(*)::int got, (select count(*)::int from threads t where t.created_at >= now() - interval '90 days' or t.pinned or exists (select 1 from posts p where p.thread_id = t.id and p.created_at >= now() - interval '90 days')) want from x`);
+    // both counted as the same member: beside a copy of the real site there are private places that member does not see
+    const r = await as(A, `create temp table x on commit drop as select * from threads_active_since(now() - interval '90 days');
+        create temp table y on commit drop as select count(*)::int n from threads t where t.created_at >= now() - interval '90 days' or t.pinned or exists (select 1 from posts p where p.thread_id = t.id and p.created_at >= now() - interval '90 days')`,
+      `select count(*)::int got, (select n from y) want from x`);
     const o = one(r); return (o.got === o.want && o.got > 0 && o.got < 40) || r.error || JSON.stringify(o);
   },
   "reactions_since מחזירה רק סימונים של הודעות אחרונות": async () => {
@@ -128,7 +130,47 @@ const T58 = {
     const r = await sql(STAGING, `select has_function_privilege('anon', 'public.threads_active_since(timestamptz)', 'execute') a, has_function_privilege('anon', 'public.reactions_since(timestamptz)', 'execute') b, has_function_privilege('authenticated', 'public.threads_active_since(timestamptz)', 'execute') c`);
     return (r[0].a === false && r[0].b === false && r[0].c === true) || JSON.stringify(r[0]);
   },
+  "החיבור החי לא שולח מחיקות, ורשימת המחיקות עליו": async () => {
+    const [r] = await sql(STAGING, `select p.pubdelete, p.pubinsert, exists (select 1 from pg_publication_tables t where t.pubname = p.pubname and t.tablename = 'deleted_rows') listed from pg_publication p where p.pubname = 'supabase_realtime'`);
+    return (r.pubdelete === false && r.pubinsert === true && r.listed === true) || JSON.stringify(r);
+  },
+  "הצבעה, תשובה למפגש והזמנה לתגית: רק מי שראה את השורה רואה את מחיקתה": async () => seenBy(
+    `insert into posts (id, space_id, author, text) values ('00000000-0000-4000-8000-00000000f061', '${FORUM}', '${A}', 'סקר');
+     insert into poll_votes values ('00000000-0000-4000-8000-00000000f061', '${B}', 1);
+     delete from poll_votes where post_id = '00000000-0000-4000-8000-00000000f061';
+     insert into events (id, title, starts_at, place, created_by, invited) values ('00000000-0000-4000-8000-00000000f062', 'פנימי', now(), 'x', '${A}', array['${B}'::uuid]);
+     insert into event_answers values ('00000000-0000-4000-8000-00000000f062', '${B}', 'going');
+     delete from event_answers where event_id = '00000000-0000-4000-8000-00000000f062';
+     insert into categories (name, sort, restricted) values ('סגורה-בדיקה', 97, true) on conflict (name) do update set restricted = true;
+     insert into tag_access (tag, member_id) values ('סגורה-בדיקה', '${B}');
+     delete from tag_access where tag = 'סגורה-בדיקה'`,
+    `select tbl, count(*)::int n from deleted_rows where tbl in ('poll_votes', 'event_answers', 'tag_access') group by tbl`,
+    // B voted, was invited and answered: sees all three. C saw none of them. The management sees the invitation (and the meeting it made)
+    (o) => o.B === "event_answers:1,poll_votes:1,tag_access:1" && o.C === "" && o.A === "event_answers:1,tag_access:1"),
+  "טביעת האצבע של הצבעה זהה למפתח שהדף מחשב": async () => {
+    const want = require("crypto").createHash("sha256").update("00000000-0000-4000-8000-00000000f061|" + B, "utf8").digest("hex");
+    const r = await as(null, `insert into posts (id, space_id, author, text) values ('00000000-0000-4000-8000-00000000f061', '${FORUM}', '${A}', 'סקר');
+        insert into poll_votes values ('00000000-0000-4000-8000-00000000f061', '${B}', 1);
+        delete from poll_votes where post_id = '00000000-0000-4000-8000-00000000f061'`, `select h from deleted_rows where tbl = 'poll_votes' order by id desc limit 1`);
+    return one(r).h === want || r.error || one(r).h;
+  },
+  "הבדיקה של רשימת המחיקות לא נקראת מבחוץ": async () => {
+    const [r] = await sql(STAGING, `select has_function_privilege('anon', 'delta.sees_deleted(text,uuid,text[],uuid)', 'execute') anon,
+        (select count(*) from pg_proc where proname = 'sees_deleted' and pronamespace = 'public'::regnamespace)::int in_public`);
+    return (r.anon === false && r.in_public === 0) || JSON.stringify(r);
+  },
 };
+
+// runs `setup` as the server, then `query` as the management (A), a married member (B) and a single one (C); each answer joined as "tbl:n,..."
+async function seenBy(setup, query, ok) {
+  const as3 = [["A", A], ["B", B], ["C", C]].map(([k, id]) =>
+    `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${id}","role":"authenticated"}';
+     create temp table seen_${k} on commit drop as select coalesce(string_agg(tbl || ':' || n, ',' order by tbl), '') s from (${query}) q; reset role;`).join("\n");
+  const r = await as(null, `insert into member_marital (member_id, married, set_by) values ('${B}', true, '${A}') on conflict (member_id) do update set married = true;
+      ${setup}; ${as3} select 1`, `select (select s from seen_A) "A", (select s from seen_B) "B", (select s from seen_C) "C"`);
+  if (r.error) return r.error;
+  return ok(one(r)) || JSON.stringify(one(r));
+}
 
 const T54 = {
   "תשובה: התראה לכותב, בנוסח האתר": async () => {

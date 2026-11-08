@@ -140,6 +140,32 @@ const CASES = {
     assert.strictEqual(st.categories.length, 2500);
     assert.strictEqual(new Set(st.categories).size, 2500);
   },
+  "מחיקה בזמן אמת מגיעה כרשומה ברשימת המחיקות: ההודעה יורדת והדף מצייר": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
+    let redraw = 0; DB.live(() => { redraw++; });
+    const ear = rest.client.heard.find((h) => h.filter && h.filter.table === "deleted_rows");
+    assert(ear && ear.filter.event === "INSERT", "הדף מקשיב לרשימת המחיקות");
+    const gone = w.T.posts.find((p) => p.thread_id === w.fresh.id);
+    ear.fn({ new: { id: 1, tbl: "posts", h: require("crypto").createHash("sha256").update(gone.id, "utf8").digest("hex") } });
+    await settle(); await settle();
+    assert(!threadOf(DB.build(), w.fresh).posts.some((p) => p.id === gone.id), "ההודעה ירדה");
+    assert(redraw >= 1, "הדף התבקש לצייר");
+    ear.fn({ new: { id: 2, tbl: "posts", h: "0".repeat(64) } });   // a fingerprint of nothing this page holds: no redraw
+    const before = redraw; await settle(); await settle();
+    assert.strictEqual(redraw, before);
+  },
+  "הזמנה לתגית סגורה שלי בוטלה: קריאה מלאה": async () => {
+    const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
+    let full = null; DB.live((f) => { full = f; });
+    rest.client.heard.find((h) => h.filter && h.filter.table === "deleted_rows").fn({ new: { id: 3, tbl: "tag_access", h: "a".repeat(64), to_member: ME } });
+    await new Promise((r) => setTimeout(r, 250));
+    assert.strictEqual(full, true);
+  },
+  "בלי update-58 (אין updated_at): הדף לא מקשיב לטבלה שאינה קיימת": async () => {
+    const w = world(); w.T.posts.forEach((p) => delete p.updated_at);
+    const { DB, rest } = site(w.T, 0); await DB.load(ME); DB.live(() => {});
+    assert(!rest.client.heard.some((h) => h.filter && h.filter.table === "deleted_rows"));
+  },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);
     assert(threadOf(st, w.oldQuiet)); assert.strictEqual(st.spaces.find((s) => s.kind === "chat").messages.length, 451);

@@ -18,8 +18,16 @@ drop trigger if exists note_deleted on public.posts;
 drop trigger if exists note_deleted on public.threads;
 drop trigger if exists note_deleted on public.reactions;
 drop trigger if exists note_deleted on public.notifications;
+do $$ declare t text; begin
+  foreach t in array array['poll_votes', 'events', 'event_answers', 'chavruta', 'simchas', 'simcha_wishes', 'tag_access', 'spaces'] loop
+    if to_regclass('public.' || t) is not null then execute format('drop trigger if exists note_deleted on public.%I', t); end if;
+  end loop;
+end $$;
+-- the live connection sends deletions again, as before update-58 (dropping deleted_rows below also takes it off the connection)
+alter publication supabase_realtime set (publish = 'insert, update, delete, truncate');
 drop function if exists public.note_deleted();
 drop table if exists public.deleted_rows;
+drop function if exists delta.sees_deleted(text, uuid, text[], uuid);
 drop function if exists delta.sees_deleted(uuid, text[]);
 drop schema if exists delta;
 drop trigger if exists touch_updated_at on public.posts;

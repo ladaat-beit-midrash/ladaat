@@ -231,6 +231,22 @@
     hashOf.set(key, hex);
     return hex;
   }
+  // takes away the rows whose fingerprints are listed ({table: {fingerprint: true}}); answers how many went
+  async function dropGone(byTable) {
+    var n = 0;
+    for (var t in byTable) {
+      if (!raw || !raw[t]) continue;
+      var keys = Array.from(raw[t].keys());
+      for (var i = 0; i < keys.length; i++) if (byTable[t][hashOf.get(keys[i]) || await fingerprint(keys[i])] && unpatch(t, {}, keys[i])) n++;
+    }
+    return n;
+  }
+  // the database keeps the list of deletions once update-58 ran; its rows then carry updated_at, so the page knows without asking
+  function hasDeletedList() {
+    var p = raw && raw.posts; if (!p) return false;
+    for (var row of p.values()) return "updated_at" in row;
+    return false;
+  }
   async function loadDelta() {
     var from = syncPoint, me = raw.profiles.get(String(meNow));
     // a change in what this member may see (a membership, a status, a closed or married tag, a removal) cannot be read as "what changed"
@@ -246,10 +262,7 @@
     big.forEach(function (t, i) { changed[i].forEach(function (row) { patch(t, row); }); noteSync(changed[i]); });
     var byTable = {};
     gone.forEach(function (g) { if (raw[g.tbl]) (byTable[g.tbl] = byTable[g.tbl] || {})[g.h] = true; });
-    for (var t in byTable) {
-      var keys = Array.from(raw[t].keys());
-      for (var i = 0; i < keys.length; i++) if (byTable[t][await fingerprint(keys[i])]) unpatch(t, {}, keys[i]);
-    }
+    await dropGone(byTable);
     noteSync(gone);
     var prevSig = shownSig, st = build(), sig = sigOfRaw();
     lastLoadChanged = sig !== prevSig; shownSig = sig;
@@ -921,6 +934,17 @@
         try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return fullRead(); }
         if (changed) poke(false, table === "posts" || table === "reactions");
       });
+    });
+    // A deletion arrives as a new entry in the list of deletions (update-58.sql), which passes the same reading rules as the row itself:
+    // the live connection no longer sends a deleted row's key, which went to every member past the rules. Before update-58 there is no
+    // such table, and listening to it would fail the whole connection, so the page listens only when its rows show the update is there.
+    if (hasDeletedList()) channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "deleted_rows" }, function (m) {
+      var g = (m && m.new) || {};
+      // my invitation to a closed tag was taken back: what I may see changed
+      if (g.tbl === "tag_access" && g.to_member === meNow) return fullRead();
+      if (!g.tbl || !g.h || !raw || !raw[g.tbl]) return;
+      var list = {}; list[g.tbl] = {}; list[g.tbl][g.h] = true;
+      dropGone(list).then(function (n) { if (n) poke(false, g.tbl === "posts" || g.tbl === "reactions"); }, function () {});
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
     channel.on("broadcast", { event: "hide" }, function () { fullRead(); });

@@ -47,42 +47,64 @@ create table if not exists public.deleted_rows (
   to_member uuid,
   at timestamptz not null default now()
 );
+alter table public.deleted_rows add column if not exists ref uuid;   -- the meeting an answer belonged to
 create index if not exists deleted_rows_at on public.deleted_rows (at, id);
 alter table public.deleted_rows enable row level security;
 drop policy if exists "members read what was deleted" on public.deleted_rows;
 drop policy if exists "members read what they could see" on public.deleted_rows;
--- the same check the discussions themselves answer to. It calls tags_open_to with the caller's own id, as the owner: that function
--- exists before update-57, after it and after update-59 alike, and 57 closes it to members, so a rule calling it directly would refuse
--- every member once 57 ran. The check sits in a schema of its own that the site's API does not serve (as update-59 does with "private"),
--- so a browser cannot call it to learn its own mark; and not in "private" itself, which update-59-revert drops.
+-- who may see an entry: whoever could see the row itself. A message, a discussion or a mark: the same can_see_space and tags check the
+-- discussions answer to. It calls tags_open_to with the caller's own id, as the owner: that function exists before update-57, after it and
+-- after update-59 alike, and 57 closes it to members, so a rule calling it directly would refuse every member once 57 ran.
+-- An answer to a meeting: whoever sees the meeting. A row keyed by a random id (a meeting, a simcha, a request, a place): every member,
+-- since its fingerprint means nothing to one who never held it; and a simcha's wishes are open to all members anyway.
+-- A notification, a vote and an invitation to a tag: only the member they belong to (to_member), and the management for the invitation.
+-- The check sits in a schema of its own that the site's API does not serve (as update-59 does with "private"), so a browser cannot call it
+-- to learn its own mark; and not in "private" itself, which update-59-revert drops.
 create schema if not exists delta;
 revoke all on schema delta from public;
 grant usage on schema delta to authenticated;
-create or replace function delta.sees_deleted(sp uuid, t text[]) returns boolean
+drop function if exists delta.sees_deleted(uuid, text[]);
+create or replace function delta.sees_deleted(tbl text, sp uuid, t text[], ref uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select sp is not null and public.can_see_space(sp) and public.tags_open_to(coalesce(t, '{}'), auth.uid());
+  select case
+    when tbl in ('posts', 'threads', 'reactions') then sp is not null and public.can_see_space(sp) and public.tags_open_to(coalesce(t, '{}'), auth.uid())
+    when tbl = 'event_answers' then ref is not null and public.can_see_event(ref)
+    when tbl in ('events', 'chavruta', 'simchas', 'simcha_wishes', 'spaces') then public.is_member()
+    when tbl = 'tag_access' then public.is_admin()
+    else false end;
 $$;
-revoke all on function delta.sees_deleted(uuid, text[]) from public, anon;
-grant execute on function delta.sees_deleted(uuid, text[]) to authenticated;
+revoke all on function delta.sees_deleted(text, uuid, text[], uuid) from public, anon;
+grant execute on function delta.sees_deleted(text, uuid, text[], uuid) to authenticated;
 create policy "members read what they could see" on public.deleted_rows for select to authenticated using (
-  to_member = auth.uid() or (to_member is null and delta.sees_deleted(space_id, tags)));
+  to_member = auth.uid() or delta.sees_deleted(tbl, space_id, tags, ref));
 
 create or replace function public.note_deleted() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare r jsonb := to_jsonb(old);   -- read as a document: a table without "id" (reactions) must not trip over the other branch
-  sp uuid; tg text[]; who uuid;
+  sp uuid; tg text[]; who uuid; ev uuid;
 begin
   if tg_table_name = 'notifications' then who := (r->>'to_member')::uuid;
+  elsif tg_table_name in ('poll_votes', 'tag_access') then who := (r->>'member_id')::uuid;
+  elsif tg_table_name = 'event_answers' then ev := (r->>'event_id')::uuid;
+  elsif tg_table_name in ('events', 'chavruta', 'simchas', 'simcha_wishes', 'spaces') then null;
   elsif tg_table_name = 'threads' then sp := (r->>'space_id')::uuid; tg := array(select jsonb_array_elements_text(coalesce(r->'tags', '[]'::jsonb)));
   elsif tg_table_name = 'posts' then
     sp := (r->>'space_id')::uuid;
     select t.tags into tg from threads t where t.id = (r->>'thread_id')::uuid;
-  else   -- reactions: where its message was. A message deleted together with it is already gone, and then the entry is shown to no one
+  elsif tg_table_name = 'reactions' then   -- reactions: where its message was. A message deleted together with it is already gone, and then the entry is shown to no one
     select p.space_id, t.tags into sp, tg from posts p left join threads t on t.id = p.thread_id where p.id = (r->>'post_id')::uuid;
+  else return old;   -- a table this list does not know: nothing is written
   end if;
-  insert into deleted_rows (tbl, h, space_id, tags, to_member) values (tg_table_name, encode(sha256(convert_to(
-    case tg_table_name when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji') else r->>'id' end, 'UTF8')), 'hex'),
-    sp, tg, who);
+  -- the key exactly as the page writes it (site/db.js keyOf): its key columns joined by "|"
+  insert into deleted_rows (tbl, h, space_id, tags, to_member, ref) values (tg_table_name, encode(sha256(convert_to(
+    case tg_table_name
+      when 'reactions' then (r->>'post_id') || '|' || (r->>'member_id') || '|' || (r->>'emoji')
+      when 'poll_votes' then (r->>'post_id') || '|' || (r->>'member_id')
+      when 'event_answers' then (r->>'event_id') || '|' || (r->>'member_id')
+      when 'simcha_wishes' then (r->>'simcha_id') || '|' || (r->>'member_id')
+      when 'tag_access' then (r->>'tag') || '|' || (r->>'member_id')
+      else r->>'id' end, 'UTF8')), 'hex'),
+    sp, tg, who, ev);
   -- the list stays short: a page away longer than this reads everything anyway
   delete from deleted_rows where at < now() - interval '30 days';
   return old;
@@ -96,6 +118,26 @@ drop trigger if exists note_deleted on public.reactions;
 create trigger note_deleted after delete on public.reactions for each row execute function public.note_deleted();
 drop trigger if exists note_deleted on public.notifications;
 create trigger note_deleted after delete on public.notifications for each row execute function public.note_deleted();
+-- the other tables whose deletions the page follows live (simchas and their wishes and tag invitations exist since updates 28 and 33)
+do $$ declare t text; begin
+  foreach t in array array['poll_votes', 'events', 'event_answers', 'chavruta', 'simchas', 'simcha_wishes', 'tag_access', 'spaces'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('drop trigger if exists note_deleted on public.%I', t);
+      execute format('create trigger note_deleted after delete on public.%I for each row execute function public.note_deleted()', t);
+    end if;
+  end loop;
+end $$;
+
+-- The live connection stops sending deletions. Supabase sends a deleted row's key to every subscriber, past the reading rules, so a
+-- married message's id, or who took back a mark, reached everyone. The page learns a deletion from the list above instead: its new
+-- entries pass the reading rules on the live connection, and a page coming back reads them in the delta. The setting covers the whole
+-- publication: a table the list does not follow loses its deletions live until the next read, as categories and space_members already do.
+alter publication supabase_realtime set (publish = 'insert, update');
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'deleted_rows') then
+    alter publication supabase_realtime add table public.deleted_rows;
+  end if;
+end $$;
 
 -- what a member may see changed: their next return reads everything, because "only what changed" cannot take away rows they may no longer see.
 -- member_id is the member concerned; empty means everyone (a tag or a place changed its rules, the management removed something).

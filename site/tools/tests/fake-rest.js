@@ -82,8 +82,9 @@ function fakeRest(tables, rpcs = {}) {
       return Array.isArray(out) ? query("rpc:" + name, out) : Promise.resolve(out).then((data) => { count("rpc:" + name, data); return { data, error: null, status: 200 }; });
     },
     auth: {}, storage: {}, functions: {}, removeChannel() {}, realtime: {},
-    // a live channel that connects at once and never hears anything: on-demand reads redraw through it (onLive)
-    channel: () => { const ch = { on: () => ch, subscribe: (cb) => { setTimeout(() => cb && cb("SUBSCRIBED"), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
+    // a live channel that connects at once and hears only what a test sends it (client.heard: what the page listens to)
+    heard: [],
+    channel: () => { const ch = { on: (type, filter, fn) => { client.heard.push({ type, filter, fn }); return ch; }, subscribe: (cb) => { setTimeout(() => cb && cb("SUBSCRIBED"), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
   };
   return { client, stats, calls };
 }
