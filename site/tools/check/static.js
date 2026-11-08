@@ -91,7 +91,8 @@ module.exports = function (root) {
     add("pdfjs", "גרסת `pdf.js`", "גרסאות לפני 4.2.67 מריצות קוד מתוך PDF זדוני (`CVE-2024-4367`). האתר מצייר PDF בתוך ההודעה, בלי לחיצה.", m && old && !off ? FAIL : PASS, m ? [`kikar.html:${lineAt(kikar, m.index)} גרסה ${m[1]}.${m[2]}.${m[3]}`] : []);
   }
   {
-    const csp = /Content-Security-Policy/i.test(read("site/_headers")) || /http-equiv=["']?Content-Security-Policy/i.test(kikar);
+    // only an enforced policy counts: Content-Security-Policy-Report-Only blocks nothing
+    const csp = /^\s*Content-Security-Policy\s*:/im.test(read("site/_headers")) || /http-equiv=["']?Content-Security-Policy["'\s>]/i.test(kikar);
     add("csp", "כללי `Content-Security-Policy`", "זו שכבת ההגנה שמגבילה מה קוד זר יכול לעשות, גם אחרי שחור נוצל.", csp ? PASS : FAIL, csp ? [] : ["site/_headers"]);
     const ext = [...grep(build, /<script src="https?:/g, "site/build.ps1"), ...grep(kikar, /s\.src = ("https?:|base \+)/g, "kikar.html")];
     const sri = /integrity=/.test(build);

@@ -1,8 +1,12 @@
 # every page: no framing by other sites, no MIME guessing, and links send only the site's address
+# the content policy names every place the page loads from: the database (the real project and the staging one), the two script CDNs,
+# Google Fonts, the Otzaria library files, and PayPal. Inline script stays allowed: the page is one inline script, and NetFree injects one too.
+# enforced: checked first as Report-Only on staging (8.11.2026), then enforced there; sign-in, chat, uploads, audio, PDF and the PayPal button all worked
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://www.paypal.com https://*.paypal.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://jclvtrmxlqnuxopfcwyv.supabase.co https://qhyjtqyjidvyjxcjhcnx.supabase.co https://*.paypal.com https://*.paypalobjects.com; media-src 'self' data: blob: https://jclvtrmxlqnuxopfcwyv.supabase.co https://qhyjtqyjidvyjxcjhcnx.supabase.co; connect-src 'self' data: blob: https://jclvtrmxlqnuxopfcwyv.supabase.co wss://jclvtrmxlqnuxopfcwyv.supabase.co https://qhyjtqyjidvyjxcjhcnx.supabase.co wss://qhyjtqyjidvyjxcjhcnx.supabase.co https://raw.githubusercontent.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://*.paypal.com; frame-src blob: https://jclvtrmxlqnuxopfcwyv.supabase.co https://qhyjtqyjidvyjxcjhcnx.supabase.co https://*.paypal.com; worker-src 'self' blob: https://cdnjs.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 # the site's photos: the browser keeps them for a week, so they show at once on every visit
 /media/*
