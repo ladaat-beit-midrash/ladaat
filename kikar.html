@@ -3512,8 +3512,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // who is on the site now (the live connection's presence, real site only); the dots are switched on and off in place, with no redraw
   var ONLINE = {};
   function pdot(id) {
-    if (id === AI || id === state.me) return null;
-    return h("i", { class: "pdot" + (ONLINE[id] ? " on" : ""), "data-m": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
+    if (id === AI) return null;
+    return h("i", { class: "pdot" + (ONLINE[id] || id === state.me ? " on" : ""), "data-m": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
   }
   // "מקליד…": in the open chat (the main window or the side panel), private or the beit midrash chat, from a member who may write there;
   // it goes after about 5 seconds of silence, and when their message arrives. Several people at once: "X ו-Y מקלידים…". Nothing is stored.
@@ -3552,7 +3552,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function setPresence(ids) {
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
-    Array.prototype.forEach.call(document.querySelectorAll(".pdot[data-m]"), function (el) { el.classList.toggle("on", !!ONLINE[el.getAttribute("data-m")]); });
+    Array.prototype.forEach.call(document.querySelectorAll(".pdot[data-m]"), function (el) { el.classList.toggle("on", !!ONLINE[el.getAttribute("data-m")] || el.getAttribute("data-m") === String(state.me)); });
   }
   function dmWith(id, prefill) {
     var s = state.spaces.find(function (x) { return x.kind === "chat" && !x.public && !x.name && x.members.length === 2 && x.members.indexOf(id) !== -1 && x.members.indexOf(state.me) !== -1; });
