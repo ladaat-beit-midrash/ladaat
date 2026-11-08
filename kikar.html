@@ -105,22 +105,24 @@ img.av { object-fit: cover; }
 :root { --pres-gold: #c29a52; --pres-gold-hi: #ecd8a2; }
 :root[data-theme="dark"] { --pres-gold: #d6b26e; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pres-gold: #d6b26e; } }
-/* quiet luxury (Moshe, 8.11.2026): flat matte gold, thin and partly transparent, never a bevel, a shadow or a double rim */
-:root { --pres-soft: color-mix(in srgb, var(--pres-gold) 58%, transparent); }
-.pdot { display: none; width: 6px; height: 6px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres-gold); opacity: .9; }
+/* "באתר עכשיו" (Moshe, 8.11.2026): one mark only, a status dot in the site's blue set on the top-right edge of the member's picture circle,
+   parted from it by a thin light ring. The gold halo around the circle and the gold line under the name were taken away: beside the dot
+   they added nothing and crowded it. The business card's corner point and the network maps use the same blue */
+:root { --pres: var(--accent); }
+.pdot { display: none; width: 7px; height: 7px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres); }
 .pdot.on { display: inline-block; }
-/* on a name, wherever it appears: a hairline of soft gold under it that fades at both ends; it takes no room and never moves the text */
-.name-link.on, .mention-hc.on { background-image: linear-gradient(90deg, transparent, var(--pres-soft) 18%, var(--pres-soft) 82%, transparent);
-  background-repeat: no-repeat; background-size: 100% 1px; background-position: 0 calc(100% - 1px); }
-.name-link.on:hover { text-decoration: none; }
-/* on a picture or initials circle: a thin halo of soft gold, held apart from the circle's own frame by a clear hair of space */
-.av.on[data-pres] { outline: 1px solid var(--pres-soft); outline-offset: 3px; }
-.av.sm.on[data-pres] { outline-offset: 2px; }
-.av.xl.on[data-pres] { outline-offset: 5px; }
-/* on the business card: a tiny flat gold point in its top corner, inside the gold frame, with only a faint halo that breathes slowly */
-.mcard-face > .mcard-pres { position: absolute; top: 19px; right: 19px; width: 5px; height: 5px; margin: 0; z-index: 2; opacity: 1; }
-.mcard-pres::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; pointer-events: none;
-  background: radial-gradient(circle, color-mix(in srgb, var(--pres-gold) 30%, transparent), transparent 68%); opacity: .3; }
+/* the dot on a circle: its centre on the circle's edge at the top-right (about 15% in from each side), sized to the circle */
+.av[data-pres] { position: relative; --pd: 9px; }
+.av.sm[data-pres] { --pd: 7px; }
+.av.lg[data-pres] { --pd: 12px; }
+.av.xl[data-pres] { --pd: 18px; }
+.av.on[data-pres]::after { content: ""; position: absolute; top: calc(14.6% - var(--pd) / 2); right: calc(14.6% - var(--pd) / 2); width: var(--pd); height: var(--pd);
+  box-sizing: border-box; border-radius: 50%; background: var(--pres); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
+.av.xl.on[data-pres]::after { box-shadow: 0 0 0 3px var(--surface); }
+/* on the business card: the same blue point in its top corner, inside the gold frame, with a light ring and only a faint halo that breathes slowly */
+.mcard-face > .mcard-pres { position: absolute; top: 18px; right: 18px; width: 7px; height: 7px; margin: 0; z-index: 2; box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
+.mcard-pres::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pres) 28%, transparent), transparent 68%); opacity: .3; }
 @media (prefers-reduced-motion: no-preference) { .mcard-pres.on::after { animation: pres-breathe 5s ease-in-out infinite; } }
 @keyframes pres-breathe { 0%, 100% { opacity: .18; } 50% { opacity: .45; } }
 /* voice messages: the recording bar and the player */
@@ -4386,7 +4388,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "side-cat cat-spaces" }, h("section", null, h("h3", null, "מרחבים"), mainList)),
       h("div", { class: "side-cat cat-private" },
       // "החבר'ה שלי": the member's own permanent groups, each with a forum and a chat; the count joins both
-      circlesOn() ? h("section", null,
+      circlesOn() ? h("section", { class: "side-circles" },
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלכם, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
           ? h("ul", { class: "navlist" }, myCircles().map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
@@ -4680,21 +4682,32 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { sel: null, at: "home", title: "ברוך הבא ל״לדעת״", text: function () { return T("home.about") + " נעבור יחד על האתר בכמה צעדים קצרים. בכל רגע אפשר ללחוץ ״דילוג״, ולחזור לסיור דרך ״מדריך לאתר״ בסרגל הימני."; } },
     { sel: "#topnav", title: "שלושת החלקים של האתר", text: S("״פורום״: דיונים פתוחים לכל החברים. ״מאמרים ודיונים״: מאמרים ארוכים שחברי בית המדרש דנים בהם. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה.") },
     { sel: ".brand-box", title: "חזרה לדף הבית", text: S("לחיצה על השם ״לדעת״ מחזירה תמיד לדף הבית. שם רואים מה חדש: מי תייג אותך, מי ענה לך ואילו סיומים קרובים.") },
+    { sel: ".panel.wk", at: "home", when: function () { return ui.weekShown !== false; }, title: "השבוע שלך", text: "כרטיס קטן בדף הבית: כמה כתבת בשבוע האחרון, מי השיב לך ומי תייג אותך, ואילו דיונים בפורומים הפתוחים הכי ערים." },
+    { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלכם, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
     { sel: "#bellslot", title: "התראות", text: "המספר על הפעמון מראה כמה דברים חדשים נוגעים אליך: מישהו תייג אותך, ענה לך, סימן לייק או הזמין אותך. לחיצה על התראה מובילה ישר למקום." },
     { sel: "#searchbtn", title: "חיפוש", text: "לחיצה כאן פותחת חיפוש. אפשר לחפש מילה, שם של ספר או נושא, בכל הדיונים שאתה רשאי לראות." },
     { sel: "#pub", title: "כתיבת מאמר או דיון חדש", text: "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים." },
     { sel: "#side", title: "הסרגל הימני", text: "כאן נמצאים: נושאים, הפורומים והשיחות הפרטיים שלך, חברותא, רשימת החברים, קרדיטים, מדריך לאתר ופנייה להנהלה." },
     { sel: "#main .post .acts", at: "thread", title: "תגובה להודעה", text: "מתחת לכל הודעה: ״השב״ כדי לענות לה, ״ציטוט״ כדי לצטט ממנה, ו״לייק״. עמידה עם העכבר על הלייק פותחת עוד סימונים: יישר כח, חידוש, מסכים, צריך עיון." },
-    { sel: "#main .composer .tools-row", at: "thread", title: "מקור, קובץ וסקר", text: "בתיבת הכתיבה: ״הוספת מקור״ מצרפת מקור עם קישור לפתיחתו. ״צירוף קובץ״ מוסיפה תמונה, PDF או הקלטה. ״סקר״ פותח שאלה עם כמה תשובות, והחברים בוחרים." },
+    { sel: "#main .th-more-btn", at: "thread", title: "אפשרויות הדיון", text: "הכפתור ״⋯״ בראש הדיון: סימון כלא נקרא, ייצוא ל-HTML, הדפסה או PDF, ומחיקה כשמותר. בהודעה עצמה, ״⋯״ מאפשר לערוך או למחוק את שלכם, ולסמן כלא נקרא הודעה של אחרים." },
+    { sel: "#main .composer .fmt-bar", at: "thread", when: function () { return RICH_EDITOR; }, title: "עיצוב הטקסט", text: "שורת הכלים מדגישה, מטה, מוסיפה כותרת, רשימה, ציטוט וקישור, ו״הערה על מילה״ ו״הסתרה״. הטקסט מוצג כפי שיופיע, וקיצורים כמו Ctrl+B עובדים." },
+    { sel: "#main .composer .tools-row", at: "thread", title: "מקור, קובץ, הקלטה וסקר", text: "בתיבת הכתיבה: ״הוספת מקור״ מצרפת מקור עם קישור לפתיחתו. ״צירוף קובץ״ מוסיפה תמונה או PDF. המיקרופון מקליט הודעה קולית עד חמש דקות. ״סקר״ פותח שאלה עם כמה תשובות, והחברים בוחרים." },
     { sel: "#main .ai-toggle", at: "thread", title: "עוזר ה-AI", text: "העוזר עונה על שאלות על הדיון, מסכם דיון ארוך, ויכול גם לכתוב בשרשור לבקשתך. הוא לא מתערב מעצמו, רק כשמבקשים ממנו." },
     { sel: "#side .nav-credits", title: "קרדיטים לעוזר", text: "כל שימוש בעוזר עולה כמה קרדיטים. כאן רואים כמה נשארו לך וקונים עוד. המחיר הוא מחיר העלות בלבד, בלי רווח." },
-    { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו, ולחיצה נוספת על אותו כפתור, או על ״סגירה״, סוגרת אותו." },
+    { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו, ולחיצה נוספת על אותו כפתור, או על ״סגירה״, סוגרת אותו. שיחה פרטית אפשר לפתוח באותה חלונית, ב״פתיחה בצד״, ולהמשיך לגלוש. בצ׳אט, עמידה על הודעה של חבר מציגה שורת סימונים מהירים, ובשיחה עם חבר אחד שני סימנים אומרים שההודעה נקראה." },
+    { sel: "[data-pres]", when: function () { return !!document.querySelector("[data-pres].on"); }, title: "מי באתר עכשיו", text: "נקודה ליד שם של חבר מראה שהוא באתר ברגע זה. עמידה על השם פותחת כרטיס קטן עליו, עם כפתור לשיחה פרטית." },
     { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן כותבים כמה מילים על עצמך ומה אתה לומד כעת. ב״הגדרות אישיות״ בוחרים אילו מיילים לקבל ובאיזו תדירות." },
+    { sel: "#desk-panel", at: "settings", when: function () { return LIVE && deskSupported(); }, title: "התראות בדפדפן", text: "מתג אחד כאן מאפשר התראה על המסך כשמגיבים לך, מתייגים אותך או כותבים לך בשיחה פרטית, כשהאתר פתוח בלשונית ברקע. ההרשאה נשאלת רק כאן, ואין התראות בשבת ובחג." },
+    { sel: "#pw-panel", at: "settings", when: function () { return LIVE; }, title: "סיסמה ויציאה", text: "כאן בוחרים סיסמה חדשה. מי ששכח סיסמה לוחץ ״שכחתי סיסמה״ בדף הכניסה, ומקבל מייל עם קישור. ״יציאה מהחשבון״ נמצאת בסוף ההגדרות, ורצוי להשתמש בה במחשב משותף." },
     { sel: null, at: "home", title: "זהו, אפשר להתחיל", text: "בפעם הראשונה שתיכנס לכל חלק באתר יקפוץ טיפ קצר שמסביר אותו. כל ההסברים נמצאים גם ב״מדריך לאתר״. לימוד מועיל!" }
   ];
+  // the steps that fit this member and this site now (a step with `when` shows only while it returns true)
+  // decided once, when the tour starts, so the steps do not shift under the member
+  function tourSteps() { if (!ui.tourList || ui.tour === 0) ui.tourList = TOUR.filter(function (s) { return !s.when || s.when(); }); return ui.tourList; }
   // open the page a step talks about, without adding the tour's moves to the back arrows
   function tourGo(step) {
     var moved = false;
+    if (step.at === "settings" && ui.space !== "__settings") { go("__settings", null, null, true); moved = true; }
     if (step.at === "home" && ui.space !== "__home") { go("__home", null, null, true); moved = true; }
     if (step.at === "thread") { var t = tourThread(); if (t && ui.thread !== t.id) { go(t.spaceId, t.id, null, true); moved = true; } }
     // go() scrolls after drawing, so measure again once the page has settled
@@ -4744,7 +4757,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function renderTour() {
     var layer = document.getElementById("tour");
     if (ui.tour == null || !state.me) { if (layer) dropOut(layer); return; }
-    var i = ui.tour, step = TOUR[i], seq = ++tourSeq;
+    var i = ui.tour, STEPS = tourSteps(), step = STEPS[i], seq = ++tourSeq;
     if (!layer) {
       layer = h("div", { id: "tour", class: "tour" }, h("div", { class: "tour-spot is-center" }), h("div", { class: "tour-card", role: "dialog", "aria-modal": "true" }));
       document.body.appendChild(layer);
@@ -4774,15 +4787,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // the card's words
       card.setAttribute("aria-label", step.title);
       card.replaceChildren(
-        h("span", { class: "tour-step", text: (i + 1) + " מתוך " + TOUR.length }),
+        h("span", { class: "tour-step", text: (i + 1) + " מתוך " + STEPS.length }),
         h("h3", { text: step.title }),
         h("p", { text: typeof step.text === "function" ? step.text() : step.text }),
-        h("div", { class: "tour-dots", "aria-hidden": "true" }, TOUR.map(function (_, j) { return h("span", { class: j === i ? "on" : "" }); })),
+        h("div", { class: "tour-dots", "aria-hidden": "true" }, STEPS.map(function (_, j) { return h("span", { class: j === i ? "on" : "" }); })),
         h("div", { class: "row" },
-          i < TOUR.length - 1 ? h("button", { class: "act", type: "button", onclick: endTour }, "דילוג") : null,
+          i < STEPS.length - 1 ? h("button", { class: "act", type: "button", onclick: endTour }, "דילוג") : null,
           h("span", { class: "spacer" }),
           i > 0 ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.tour = i - 1; renderTour(); } }, "הקודם") : null,
-          h("button", { class: "btn sm", type: "button", onclick: function () { if (i < TOUR.length - 1) { ui.tour = i + 1; renderTour(); } else endTour(); } }, i < TOUR.length - 1 ? "הבא" : "סיום")));
+          h("button", { class: "btn sm", type: "button", onclick: function () { if (i < STEPS.length - 1) { ui.tour = i + 1; renderTour(); } else endTour(); } }, i < STEPS.length - 1 ? "הבא" : "סיום")));
       // the card sits below the highlighted part, or above it when there is no room, and inside the window
       var cb = card.getBoundingClientRect(), cw = cb.width, ch = cb.height, top, left;
       if (r) {
@@ -4845,7 +4858,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   document.addEventListener("keydown", function (e) {
     if (ui.tour == null) return;
     if (e.key === "Escape") endTour();
-    if (e.key === "ArrowLeft" && ui.tour < TOUR.length - 1) { ui.tour++; renderTour(); }
+    if (e.key === "ArrowLeft" && ui.tour < tourSteps().length - 1) { ui.tour++; renderTour(); }
     if (e.key === "ArrowRight" && ui.tour > 0) { ui.tour--; renderTour(); }
   });
 
@@ -5550,7 +5563,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var by = {};
     publicItems().forEach(function (x) { if (x.t && x.p.ts >= since) { var k = by[x.t.id] = by[x.t.id] || { t: x.t, s: x.s, n: 0 }; k.n++; } });
     var busy = Object.keys(by).map(function (k) { return by[k]; }).filter(function (k) { return k.n >= 2; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
-    if (!wrote && !answered.length && !tagged.length && !busy.length) return null;
+    ui.weekShown = !!(wrote || answered.length || tagged.length || busy.length);   // the tour skips its step on this card when it is not drawn
+    if (!ui.weekShown) return null;
     // three quiet figures in one slim row, the people as small chips (their picture with its presence ring), and the busy discussions as a hairline list
     function stat(n, one, many) { return h("div", { class: "wk-stat" }, h("b", { text: String(n) }), h("span", { text: n === 1 ? one : many })); }
     function chips(label, ids) {
@@ -6074,7 +6088,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       note.textContent = p === "denied" ? "הדפדפן חוסם התראות לאתר הזה. אפשר לשנות זאת בסמל שליד כתובת האתר." : "";
     }
     hint();
-    return h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות בדפדפן"),
+    return h("div", { class: "panel prefs-panel", id: "desk-panel" }, h("h4", null, "התראות בדפדפן"),
       h("label", { class: "pref", for: "pref-desk" },
         h("input", { type: "checkbox", id: "pref-desk", checked: !!pref.desk && window.Notification.permission === "granted", onchange: function (e) {
           var box = e.target;
@@ -6093,7 +6107,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var p1 = h("input", { id: "cp-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
     var p2 = h("input", { id: "cp-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
     var er = h("div", { class: "err", "aria-live": "polite" });
-    return h("form", { class: "panel prefs-panel", onsubmit: function (e) {
+    return h("form", { class: "panel prefs-panel", id: "pw-panel", onsubmit: function (e) {
       e.preventDefault();
       if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
       if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
