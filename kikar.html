@@ -1934,6 +1934,17 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
   .saved-in { animation: home-card-in var(--m-panel) var(--m-out) both; }
 }
 @keyframes home-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* one's own message laid in place from the writing box: only the soft glow here (the travel itself is drawn from the script) */
+@media (prefers-reduced-motion: no-preference) {
+  .post.lx-glow, .bubble.lx-glow { animation: lx-new-glow 1.6s ease-out .12s both; }
+  /* the writing box empties softly after sending */
+  .sent-clear { animation: sent-clear var(--m-panel) var(--m-out); }
+}
+@keyframes sent-clear { from { opacity: .35; } to { opacity: 1; } }
+/* reading mode, opening and closing: a slow, even cross-fade of the page while the reading column grows or narrows into place */
+html[data-lx-nav="read"]::view-transition-old(root), html[data-lx-nav="read"]::view-transition-new(root) { animation-duration: .55s; animation-timing-function: var(--m-inout); }
+html[data-lx-nav="read"]::view-transition-group(lx-main) { animation-duration: .55s; animation-timing-function: var(--m-out); }
+html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]::view-transition-new(lx-main) { animation-duration: .55s; height: 100%; object-fit: cover; object-position: top; }
 @keyframes ribbon-in { 0% { transform: translateY(-7px); opacity: .3; } 65% { transform: translateY(1px); opacity: 1; } 100% { transform: none; } }
 .fold:not(.open) .fold-body > * { visibility: hidden; transition: visibility 0s .28s; }
 @media (prefers-reduced-motion: reduce) { .fold-body, .fold .chev { transition: none; } .fold:not(.open) .fold-body > * { transition: none; } }
@@ -4050,7 +4061,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
-    if (document.body.classList.contains("reading")) setReading(false);
+    if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = "flow";   // every thread opens in continuous reading
@@ -6822,11 +6833,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       delete ui.drafts[id]; delete ui.reply[key];
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
+      var fromBox = document.getElementById(id), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
       if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
       aiCheckPost(s, t, msg);
       var b = document.getElementById("post-" + msg.id); if (b) b.scrollIntoView({ block: "nearest" });
-      // one's own new message eases into place and glows softly for a moment, so it is clear it went out (LX_NEWPOST)
-      if (b && LX_NEWPOST && !STILL) b.classList.add("lx-new");
+      // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
+      // so it is clear it went out (LX_NEWPOST); when the box is far away it simply eases in where it is
+      if (b && LX_NEWPOST && !STILL) {
+        var dy = fromTop == null ? 0 : Math.round(fromTop - b.getBoundingClientRect().top);
+        if (dy && Math.abs(dy) < 700 && b.animate) {
+          b.animate([{ transform: "translateY(" + dy + "px) scale(.985)", opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
+          b.classList.add("lx-glow");
+        } else b.classList.add("lx-new");
+        var ta3 = document.getElementById(id); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
+      }
       var ta2 = document.getElementById(id); if (ta2) ta2.focus();
       if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + (tagged.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
     }
@@ -9726,7 +9746,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("button", { class: "act read-btn", type: "button", "aria-pressed": on ? "true" : "false", title: on ? "יציאה ממצב קריאה" : "קריאה בגופן גדול, בלי סרגלים",
       onclick: function () { setReading(!document.body.classList.contains("reading")); } }, icon("book"), h("span", { text: on ? "יציאה ממצב קריאה" : "מצב קריאה" }));
   }
+  // reading mode opens like a book: the bars fade away and the text grows into the wider page together, and closes the same way back
   function setReading(on) {
+    var root = document.documentElement;
+    if (!STILL && document.startViewTransition && document.visibilityState === "visible" && !setReading.busy) {
+      setReading.busy = true; root.setAttribute("data-lx-nav", "read");
+      var done = function () { root.removeAttribute("data-lx-nav"); setReading.busy = false; };
+      var vt = document.startViewTransition(function () { applyReading(on); });
+      vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
+      vt.finished.catch(function () {}).then(done);
+      // never stuck, even if the browser holds or drops the transition: the state is put right and the flag released
+      setTimeout(function () { if (document.body.classList.contains("reading") !== !!on) applyReading(on); done(); }, 1200);
+      return;
+    }
+    applyReading(on);
+  }
+  function applyReading(on) {
     document.body.classList.toggle("reading", !!on);
     // the same button switches reading mode on and off, so its label follows the state
     [].forEach.call(document.querySelectorAll(".read-btn"), function (b) {
