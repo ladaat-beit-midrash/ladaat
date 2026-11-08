@@ -112,13 +112,12 @@ img.av { object-fit: cover; }
 .pdot { display: none; width: 7px; height: 7px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres); }
 .pdot.on { display: inline-block; }
 /* the dot on a circle: its centre on the circle's edge at the top-right (about 15% in from each side), sized to the circle */
-.av[data-pres] { position: relative; --pd: 9px; }
-.av.sm[data-pres] { --pd: 7px; }
-.av.lg[data-pres] { --pd: 12px; }
-.av.xl[data-pres] { --pd: 18px; }
+.av[data-pres] { position: relative; --pd: 7px; --pr: 1.5px; }
+.av.sm[data-pres] { --pd: 5.5px; --pr: 1.25px; }
+.av.lg[data-pres] { --pd: 9px; --pr: 1.75px; }
+.av.xl[data-pres] { --pd: 13px; --pr: 2.5px; }
 .av.on[data-pres]::after { content: ""; position: absolute; top: calc(14.6% - var(--pd) / 2); right: calc(14.6% - var(--pd) / 2); width: var(--pd); height: var(--pd);
-  box-sizing: border-box; border-radius: 50%; background: var(--pres); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
-.av.xl.on[data-pres]::after { box-shadow: 0 0 0 3px var(--surface); }
+  box-sizing: border-box; border-radius: 50%; background: var(--pres); box-shadow: 0 0 0 var(--pr) var(--surface); pointer-events: none; }
 /* on the business card: the same blue point in its top corner, inside the gold frame, with a light ring and only a faint halo that breathes slowly */
 .mcard-face > .mcard-pres { position: absolute; top: 18px; right: 18px; width: 7px; height: 7px; margin: 0; z-index: 2; box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
 .mcard-pres::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
