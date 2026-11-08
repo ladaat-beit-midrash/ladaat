@@ -32,6 +32,14 @@ if (RECENT) {
 const rest = fakeRest(db, {
   threads_active_since: (a, d) => { const act = new Set(d.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return d.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
   reactions_since: (a, d) => { const ok = new Set(d.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return (d.reactions || []).filter((r) => ok.has(r.post_id)); },
+  // update-62.sql, in JavaScript (no reading rules: every member here sees everything)
+  search_posts: (a, d) => d.posts.filter((p) => !p.deleted && String(a.q || "").trim().length >= 2 && String(p.text).includes(String(a.q).trim()) && (!a.before || p.created_at < a.before))
+    .sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, a.lim || 50),
+  unread_counts: (a, d) => {
+    const out = {}, readAt = (k) => ((d.reads || []).find((r) => r.member_id === ME && r.key === k) || {}).read_at || "";
+    d.posts.forEach((p) => { const k = p.thread_id ? "t:" + p.thread_id : "s:" + p.space_id; if (p.author !== ME && p.created_at > readAt(k)) out[k] = (out[k] || 0) + 1; });
+    return Object.entries(out).map(([k, n]) => ({ k, n })).concat([{ k: "me", n: d.posts.filter((p) => p.author === ME).length }]);
+  },
 });
 // PostgREST's query string, read into the in-memory engine's calls
 function readQuery(q, params) {
@@ -132,7 +140,7 @@ http.createServer((req, res) => {
   }
   if (p === "/supabase.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(LIB)); }
   if (p === "/db.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(SITE, "db.js"))); }
-  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT}, directWrites: ${DIRECT}, liveInPlace: ${IN_PLACE}, partialRedraw: ${PARTIAL} };`); }
+  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT}, directWrites: ${DIRECT}, liveInPlace: ${IN_PLACE}, partialRedraw: ${PARTIAL}, serverSearch: ${process.argv.includes("--search")}, smallSignIn: ${process.argv.includes("--small") ? 3 : 0} };`); }
   if (p === "/debug") { const hb = seen.heartbeats, gaps = hb.slice(1).map((t, i) => Math.round((t - hb[i]) / 1000)); return json(res, 200, { ...seen, formats: [...seen.formats], heartbeats: hb.length, heartbeatGaps: gaps.slice(-6), open: sockets.size, posts: db.posts.length, joins: seen.joins.length, joinConfig: seen.joins.slice(-1)[0], presence: seen.presence.slice(-4).map((x) => x.what) }); }
   if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
   if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
@@ -145,7 +153,7 @@ http.createServer((req, res) => {
     let body = ""; req.on("data", (d) => (body += d));
     return req.on("end", async () => {
       const name = p.split("/").pop(), args = body ? JSON.parse(body) : Object.fromEntries(u.searchParams);
-      if (!["threads_active_since", "reactions_since"].includes(name)) return json(res, 200, null);
+      if (!["threads_active_since", "reactions_since", "search_posts", "unread_counts"].includes(name)) return json(res, 200, null);
       const r = await readQuery(rest.client.rpc(name, args), u.searchParams);
       return json(res, 200, r.data);
     });

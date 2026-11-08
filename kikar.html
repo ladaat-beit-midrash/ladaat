@@ -3167,7 +3167,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
   function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
   function isNew(p, key, ts) { return p.author !== state.me && p.ts > (ts == null ? readTs(key) : ts); }
-  function countNew(items, key) { var ts = readTs(key); return items.filter(function (p) { return isNew(p, key, ts); }).length; }
+  // With the small sign-in (config smallSignIn) the page holds only the last days, so the server counts what is unread (state.unread,
+  // update-62.sql), as it was at the sign-in; what arrived since is added here, and a read mark made since makes the page's own count the answer
+  function countNew(items, key) {
+    var ts = readTs(key), local = items.filter(function (p) { return isNew(p, key, ts); }).length, u = state.unread;
+    if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
+    return Math.max(local, u.n[key] + items.filter(function (p) { return p.ts > u.at && isNew(p, key, ts); }).length);
+  }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   function spaceNew(s) {
     if (s.kind === "chat") return countNew(s.messages, "s:" + s.id);
@@ -8361,9 +8367,28 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         : h("div", { class: "empty", text: "עוד אין שרשורים בנושא הזה." })));
   }
 
+  // Phase 2b, step 4 (config.js serverSearch): the server searches all the history, under the same reading rules, 50 at a time.
+  // Its messages join those the page found itself; one the page does not hold opens through its discussion, which is then read.
+  function serverHits(q) {
+    if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2) return null;
+    if (ui.srv && ui.srv.q === q) return ui.srv;
+    var box = ui.srv = { q: q, items: null, done: false, busy: true };
+    more(box);
+    return box;
+  }
+  function more(box) {
+    box.busy = true;
+    var lastTs = box.items && box.items.length ? box.items[box.items.length - 1].post.ts : null;
+    window.LADAAT_DB.searchPosts(box.q, lastTs).then(function (got) {
+      box.busy = false;
+      if (got == null) { box.failed = true; box.done = true; }
+      else { box.items = (box.items || []).concat(got); if (got.length < 50) box.done = true; }
+      if (ui.srv === box && ui.space === "__search") renderMain();
+    });
+  }
   function renderSearch() {
     var q = ui.q.trim(), ql = q.toLowerCase();
-    var threads = [], posts = [];
+    var threads = [], posts = [], srv = serverHits(q);
     if (q.length >= 2) {
       visibleThreads().forEach(function (t) {
         if (t.title.toLowerCase().indexOf(ql) !== -1 || (t.tags || []).some(function (g) { return g.toLowerCase().indexOf(ql) !== -1; })) threads.push(t);
@@ -8373,6 +8398,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         var hay = plain(x.p.text) + " " + (x.p.sources || []).map(function (y) { return y.ref + " " + y.text; }).join(" ");
         if (hay.toLowerCase().indexOf(ql) !== -1) posts.push(x);
       });
+      if (srv && srv.items) {
+        var have = {}; posts.forEach(function (x) { have[x.p.id] = true; });
+        srv.items.forEach(function (it) {
+          var sp = space(it.space); if (!sp || have[it.post.id]) return;
+          var t = it.thread ? thread(it.thread) || { id: it.thread, title: "דיון", posts: [] } : null;
+          posts.push({ p: it.post, s: sp, t: t, key: t ? "t:" + t.id : "s:" + sp.id, list: t ? t.posts : sp.messages || [] });
+          have[it.post.id] = true;
+        });
+      }
       posts.sort(function (a, b) { return b.p.ts - a.p.ts; });
     }
     function excerpt(x) {
@@ -8392,13 +8426,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "panel" }, h("h4", null, "שרשורים (" + threads.length + ")"),
           threads.length ? h("ul", { class: "threads" }, threads.map(function (t) { return threadRow(t, q); })) : h("div", { class: "empty", text: "לא נמצאו שרשורים." })),
         h("div", { class: "panel" }, h("h4", null, "הודעות (" + posts.length + ")"),
-          posts.length ? h("ul", { class: "feed" }, posts.slice(0, 40).map(function (x) {
+          posts.length ? h("ul", { class: "feed" }, posts.slice(0, srv ? posts.length : 40).map(function (x) {
             return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
               avatar(x.p.author),
               h("span", { class: "t" }, h("b", { text: user(x.p.author).name }),
                 h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
                 h("span", { class: "body", style: "-webkit-line-clamp:3" }, hl(excerpt(x), q)))));
-          })) : h("div", { class: "empty", text: "לא נמצאו הודעות." }))
+          })) : h("div", { class: "empty", text: srv && srv.busy ? "מחפשים בכל ההיסטוריה…" : "לא נמצאו הודעות." }),
+          srv && srv.items && posts.length ? h("div", { style: "padding:6px 16px 12px" },
+            srv.busy ? h("span", { class: "legend", text: "מחפשים עוד…" })
+              : !srv.done ? h("button", { class: "act", type: "button", onclick: function () { more(srv); renderMain(); } }, "הודעות ישנות יותר")
+              : null) : null)
       ]);
   }
 
@@ -9450,6 +9488,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- a personal signature, offered once a member has written 50 messages ----------
   var SIG_MIN = 50;
   function myPostCount() {
+    if (state.unread && state.unread.n.me != null) return state.unread.n.me;
     var n = 0, mine = function (p) { if (p.author === state.me && !p.deleted) n++; };
     state.threads.forEach(function (t) { t.posts.forEach(mine); });
     state.spaces.forEach(function (s) { (s.messages || []).forEach(mine); });
