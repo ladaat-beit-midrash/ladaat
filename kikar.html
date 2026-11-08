@@ -10230,8 +10230,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("title", val); }
         else n.className = "spoil";
         n.appendChild(document.createTextNode(p.t.data.slice(p.a, p.b)));
+        n.setAttribute("data-new", "1");
         exec("insertHTML", n.outerHTML + String.fromCharCode(0x200B));
       }
+      reselectNew();
+    }
+    // after a mark is made its words stay selected, so the button is lit and a second click takes the mark off
+    function reselectNew() {
+      var ms = el.querySelectorAll("[data-new]"); if (!ms.length) return;
+      var r = document.createRange(), last = ms[ms.length - 1];
+      r.setStart(ms[0], 0); r.setEnd(last, last.childNodes.length);
+      for (var i = 0; i < ms.length; i++) ms[i].removeAttribute("data-new");
+      var s = getSelection(); s.removeAllRanges(); s.addRange(r);
     }
     // wraps the selected words in a link, a hover note or a spoiler (over several lines: wrapLines); a collapsed caret gets a sample word to replace
     function wrapSel(kind, val, label) {
@@ -10253,7 +10263,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       else n.className = "spoil";
       if (label && !r.collapsed && kind === "link") n.appendChild(document.createTextNode(label)); else n.appendChild(frag);
       // the zero-width space after it (richSer drops it) keeps Chrome from rewriting a mark at the end of a line, and gives the caret a place outside the mark
+      n.setAttribute("data-new", "1");
       exec("insertHTML", n.outerHTML + String.fromCharCode(0x200B));
+      reselectNew();
     }
     function linkCheck(v) {
       if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:\/\//i.test(v)) { toast("הכתובת צריכה להתחיל ב-http או ב-https."); return null; }
@@ -10279,16 +10291,26 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       } else if (kind === "list") {
         if (closestIn("h1,h2,h3,h4,h5,h6,blockquote")) toast("רשימה אי אפשר לשים בתוך כותרת או ציטוט.");
         else exec("insertUnorderedList");
-      } else if (kind === "spoiler") wrapSel("spoil");
+      } else if (kind === "spoiler") { if (!unmark(".spoil")) wrapSel("spoil"); }
       else if (kind === "link") {
         var st = (getSelection().toString() || "").trim();
-        if (sel0() && URL_OK.test(st)) wrapSel("link", st, "קישור");
+        if (unmark("a")) { /* the second click takes the link off */ }
+        else if (sel0() && URL_OK.test(st)) wrapSel("link", st, "קישור");
         else ask("כתובת הקישור", "https://", true, linkCheck, function (v) { wrapSel("link", v); });
       } else if (kind === "note") {
+        if (unmark(".note-m")) { fire(); fmtSync(); return; }
         ask("ההסבר שיופיע בעמידה על המילה", "", false, function (v) { v = v.replace(/[{}\n]/g, " ").slice(0, 400); return v.trim() ? v : null; }, function (v) { wrapSel("note", v); });
       }
-      fire();
+      fire(); fmtSync();
     };
+    // the second click on a mark button takes the mark off: every mark of that kind that the selection touches (or the caret sits in) is unwrapped
+    function unmark(q) {
+      var s = sel0(); if (!s) return false;
+      var r = s.getRangeAt(0), hit = [].slice.call(el.querySelectorAll(q)).filter(function (m) { return r.intersectsNode(m) && (!r.collapsed || m.contains(r.startContainer)); });
+      if (!hit.length) return false;
+      hit.forEach(function (m) { while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); });
+      return true;
+    }
     return el;
   }
 
@@ -10338,7 +10360,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // lights the toolbar buttons whose format is under the caret, in the writing box that toolbar belongs to (one listener for the whole page)
   var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil" };
-  document.addEventListener("selectionchange", function () {
+  // also run after a format is applied, a key (Ctrl+B and the rest change the format without moving the caret) and any typing
+  function fmtSync() {
     var bars = document.querySelectorAll(".fmt-bar[data-ta]"); if (!bars.length) return;
     var sel = window.getSelection(), n = sel && sel.rangeCount ? sel.anchorNode : null, el = n && (n.nodeType === 3 ? n.parentElement : n);
     var box = el && el.closest ? el.closest(".rich-ta") : null;
@@ -10353,7 +10376,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         if ((btn.getAttribute("aria-pressed") === "true") !== on) btn.setAttribute("aria-pressed", on ? "true" : "false");
       });
     });
-  });
+  }
+  document.addEventListener("selectionchange", fmtSync);
+  ["keyup", "input", "mouseup"].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest(".rich-ta")) fmtSync(); }); });
   // a short list of members under the text box when "@" is typed (the same picker as in the reply box); for the edit form and the new-thread form
   function mentionFor(ta, s) {
     var pop = h("div", { class: "mention-pop", role: "listbox", hidden: true }), items = [], at = 0, act = 0, qLen = 0;
