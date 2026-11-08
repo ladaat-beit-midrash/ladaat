@@ -84,7 +84,7 @@ function fakeRest(tables, rpcs = {}) {
     auth: {}, storage: {}, functions: {}, removeChannel() {}, realtime: {},
     // a live channel that connects at once and hears only what a test sends it (client.heard: what the page listens to)
     heard: [],
-    channel: () => { const ch = { on: (type, filter, fn) => { client.heard.push({ type, filter, fn }); return ch; }, subscribe: (cb) => { setTimeout(() => cb && cb("SUBSCRIBED"), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
+    channel: () => { const ch = { on: (type, filter, fn) => { client.heard.push({ type, filter, fn }); return ch; }, subscribe: (cb) => { client.opened = (client.opened || 0) + 1; setTimeout(() => cb && cb(client.liveCut ? "CHANNEL_ERROR" : "SUBSCRIBED"), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
   };
   return { client, stats, calls };
 }

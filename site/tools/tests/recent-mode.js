@@ -28,10 +28,12 @@ const rpcs = {
   threads_active_since: (a, db) => { const act = new Set(db.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return db.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
   reactions_since: (a, db) => { const ok = new Set(db.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return db.reactions.filter((r) => ok.has(r.post_id)); },
 };
-function site(T, days = 90) {
+function site(T, days = 90, fast = 1, extra = {}) {
   const rest = fakeRest(T, rpcs), redraws = [];
-  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout, clearTimeout, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
-  box.window = { addEventListener() {}, LADAAT_CONFIG: { recentDays: days }, supabase: { createClient: () => rest.client } };
+  // fast > 1: the page's own waits pass that many times quicker (minutes of retries in a test that lasts a moment)
+  const wait = fast > 1 ? (fn, ms) => setTimeout(fn, (ms || 0) / fast) : setTimeout;
+  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout: wait, clearTimeout, navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", onLine: true }, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
+  box.window = { addEventListener() {}, LADAAT_CONFIG: Object.assign({ recentDays: days }, extra), supabase: { createClient: () => rest.client } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
   const DB = box.window.LADAAT_DB;
@@ -165,6 +167,31 @@ const CASES = {
     const w = world(); w.T.posts.forEach((p) => delete p.updated_at);
     const { DB, rest } = site(w.T, 0); await DB.load(ME); DB.live(() => {});
     assert(!rest.client.heard.some((h) => h.filter && h.filter.table === "deleted_rows"));
+  },
+  "רשת שחוסמת את החיבור החי: אחרי ארבעה כשלים קריאה בקצב קבוע, ניסיון חיבור רק כל כמה דקות, ושורה אחת ביומן": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000); await DB.load(ME);
+    rest.client.liveCut = true;
+    let reads = 0; DB.live((full) => { if (full) reads++; });
+    await new Promise((r) => setTimeout(r, 90));   // the first four retries: up to 65 seconds of the page's time
+    const opened = rest.client.opened, readsThen = reads;
+    await new Promise((r) => setTimeout(r, 140));  // two more minutes of the page's time
+    assert(reads - readsThen >= 3, "קורא בקצב קבוע: " + (reads - readsThen));
+    assert(rest.client.opened - opened <= 1, "לא פותח חיבור כל חצי דקה: " + (rest.client.opened - opened));
+    const note = rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    assert.strictEqual(note.length, 1, "שורה אחת ביומן");
+    assert.strictEqual(note[0].payload.place, "never live · Edge 130 / Windows");
+    rest.client.liveCut = false;   // the network lets it through again: the next try connects and the beat stops
+    await new Promise((r) => setTimeout(r, 400));
+    const after = reads; await new Promise((r) => setTimeout(r, 120));
+    assert(reads - after <= 0, "הקצב נעצר כשהחיבור חזר");
+  },
+  "livePollSeconds 0: בלי קצב קריאה, רק ניסיונות חיבור": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000, { livePollSeconds: 0 }); await DB.load(ME);
+    rest.client.liveCut = true;
+    let reads = 0; DB.live((full) => { if (full) reads++; });
+    await new Promise((r) => setTimeout(r, 90));
+    const then = reads; await new Promise((r) => setTimeout(r, 140));
+    assert(reads - then <= 1, "רק הניסיון עצמו קורא");
   },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);

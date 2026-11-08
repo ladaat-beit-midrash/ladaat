@@ -862,10 +862,44 @@
       if (!liveDown || !onLive || !meNow) return;
       if (document.hidden) return healLive();   // a page in the background waits; coming back to it heals at once
       healTries++;
+      if (++failsInRow === POLL_AFTER) startPolling();
       onLive(true);
       live(onLive);
       // spread out in time: after a server blip, a whole site must not come back in the same second
-    }, now ? Math.random() * 2000 : Math.min(30000, 5000 * Math.pow(2, healTries)) * (0.5 + Math.random() / 2));
+    }, now ? Math.random() * 2000 : polling() ? POLL_HEAL_MS * (0.5 + Math.random() / 2) : Math.min(30000, 5000 * Math.pow(2, healTries)) * (0.5 + Math.random() / 2));
+  }
+  // A connection that keeps failing (a filter on the member's network may cut WebSockets: close 1006 again and again) is not reopened
+  // every half minute for ever, each time with a whole read. After a few failures in a row the page reads what changed on a steady,
+  // light beat while it is in front (only the changes, where recentDays and update-58 allow), and tries the connection every few minutes.
+  // config.js livePollSeconds sets the beat; 0 turns the beat off and leaves only the retries.
+  var everLive = false, failsInRow = 0, pollT = null, POLL_AFTER = 4, POLL_HEAL_MS = 5 * 60 * 1000;
+  var POLL_MS = (cfg.livePollSeconds != null ? Math.max(0, +cfg.livePollSeconds) : RECENT_DAYS ? 30 : 60) * 1000;
+  function polling() { return liveDown && failsInRow >= POLL_AFTER; }
+  function pollBeat() {
+    clearTimeout(pollT);
+    if (!polling() || !POLL_MS) return;
+    pollT = setTimeout(function () {
+      if (!polling() || !onLive || !meNow) return;
+      if (!document.hidden) onLive(true);
+      pollBeat();
+    }, POLL_MS * (0.8 + Math.random() * 0.4));
+  }
+  // the browser in a few words (its name and version, and the system), so the log can tell whether one kind of setup is cut off
+  function browserBrief() {
+    // Edge and Opera also say "Chrome", and Chrome also says "Safari": the more particular names are looked for first
+    var ua = (typeof navigator !== "undefined" && navigator.userAgent) || "", name = "unknown";
+    [["Edg", "Edge"], ["OPR", "Opera"], ["Firefox", "Firefox"], ["Chrome", "Chrome"], ["Version", "Safari"]].some(function (x) {
+      var v = new RegExp(x[0] + "/(\\d+)").exec(ua); if (v) name = x[1] + " " + v[1]; return !!v;
+    });
+    return name + (/Windows/.test(ua) ? " / Windows" : /Mac OS/.test(ua) ? " / Mac" : /Android/.test(ua) ? " / Android" : /Linux/.test(ua) ? " / Linux" : "");
+  }
+  function startPolling() {
+    pollBeat();
+    if (outageLogs >= 5 || !meNow) return;
+    outageLogs++;
+    // "never live": this page never had the connection at all, as when the network blocks it; "dropped": it worked and then fell
+    sb.from("client_errors").insert({ message: "[live connection] reading every " + Math.round(POLL_MS / 1000) + "s instead",
+      place: ((everLive ? "dropped" : "never live") + " · " + browserBrief() + (outage && outage.code ? " · close " + outage.code : "")).slice(0, 200) }).then(function () {}, function () {});
   }
   // who is on the site: present while the page is in front, and until a minute after it went to the background. The server closes the whole
   // channel, with every live update on it, for more than 5 presence calls in 30 seconds, so switching windows quickly never reaches it.
@@ -885,7 +919,7 @@
     var now = Date.now(), total = now - o.from, hidden = o.hidden + (o.hiddenAt ? now - o.hiddenAt : 0), front = total - hidden;
     if ((front < OUTAGE_FRONT && o.tries < OUTAGE_TRIES) || outageLogs >= 5 || !meNow) return;
     outageLogs++;
-    var place = (ended ? "" : "still down · ") + Math.round(total / 1000) + "s, in front " + Math.round(front / 1000) + "s · tries " + o.tries + (o.code ? " · close " + o.code : "") + (o.offline ? " · browser offline" : "") + (o.why ? " · " + o.why : "");
+    var place = (ended ? "" : "still down · ") + Math.round(total / 1000) + "s, in front " + Math.round(front / 1000) + "s · tries " + o.tries + (o.code ? " · close " + o.code : "") + (o.offline ? " · browser offline" : "") + (everLive ? "" : " · never live") + (o.why ? " · " + o.why : "");
     sb.from("client_errors").insert({ message: "[live connection] " + o.status, place: place.slice(0, 200) }).then(function () {}, function () {});
   }
   function outageBegin(status, err) {
@@ -955,13 +989,14 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { clearTimeout(healT); if (liveDown) poke(true); liveDown = false; healTries = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         liveDown = true; outageBegin(status, err); healLive();
       }
     });
   }
+  // the network came back: one try at once, also while reading by the beat (a new network may let the connection through)
   window.addEventListener("online", function () { if (liveDown) { healTries = 0; healLive(true); } });
   window.addEventListener("offline", function () { if (outage) outage.offline = true; });
   document.addEventListener("visibilitychange", function () {
@@ -969,7 +1004,7 @@
     if (document.hidden) { clearTimeout(trackT); trackT = setTimeout(function () { if (document.hidden) setPresent(false); }, AWAY_AFTER); hiddenAt = Date.now(); return; }
     setPresent(true);
     if (document.hidden) { hiddenAt = Date.now(); return; }
-    if (liveDown) { healTries = 0; healLive(true); hiddenAt = 0; return; }
+    if (liveDown) { if (polling()) { if (onLive) onLive(true); } else { healTries = 0; healLive(true); } hiddenAt = 0; return; }
     if (onLive && channel && hiddenAt && Date.now() - hiddenAt > 2 * 60 * 1000) onLive(true);
     hiddenAt = 0;
   });
