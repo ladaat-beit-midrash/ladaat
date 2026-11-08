@@ -1994,18 +1994,30 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 @media print { #lx-bar { display: none !important; } }
 /* marking a message (LX_REACT) and one's own new message (LX_NEWPOST) */
 @media (prefers-reduced-motion: no-preference) {
-  /* given: the icon springs up and fills, and a soft blue halo spreads from the button and fades. Taken back: a small sink and return */
-  .lx-pop .ic { animation: lx-pop .5s var(--m-out); }
-  .lx-pop .ic path { animation: lx-fill .45s ease both; }
-  .lx-pop { position: relative; }
+  /* a mark comes alive, softly: an accent wash sweeps across the chip from where the reading starts, the icon springs up with a gentle
+     settle and fills, the count rolls up to its new number, and a faint halo breathes out. Taken back: the wash ebbs away, the icon settles
+     and the count rolls down. --pop-d carries a motion on through the redraws that follow a click on the real site (applyPops) */
+  .lx-pop, .lx-unpop { position: relative; isolation: isolate; }
+  .lx-pop .ic { animation: lx-pop .52s var(--m-spring) var(--pop-d, 0s) both; }
+  .lx-pop .ic path { animation: lx-fill .45s ease var(--pop-d, 0s) both; }
   .lx-pop::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
-    background: color-mix(in srgb, var(--accent) 11%, transparent); animation: lx-halo .6s var(--m-out) both; }
-  .lx-unpop .ic { animation: lx-unpop .32s var(--m-out); }
+    background: color-mix(in srgb, var(--accent) 11%, transparent); animation: lx-halo .62s var(--m-out) var(--pop-d, 0s) both; }
+  .lx-pop::before, .lx-unpop::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .lx-pop::before { transform-origin: right center; animation: rx-sweep .5s var(--m-out) var(--pop-d, 0s) both; }
+  .lx-unpop::before { transform-origin: left center; animation: rx-ebb .38s var(--m-in) var(--pop-d, 0s) both; }
+  .lx-pop .rx-n { display: inline-block; animation: rx-up .42s var(--m-out) var(--pop-d, 0s) both; }
+  .lx-unpop .rx-n { display: inline-block; animation: rx-down .36s var(--m-out) var(--pop-d, 0s) both; }
+  .lx-unpop .ic { animation: lx-unpop .34s var(--m-out) var(--pop-d, 0s) both; }
   .post.lx-new, .bubble.lx-new { animation: lx-new-in .38s var(--m-out) both, lx-new-glow 1.6s ease-out .1s both; }
 }
 @media (prefers-reduced-motion: reduce) { #lx-bar .lx-prog, #lx-bar .lx-ttl { transition: none; } }
 /* restrained on purpose (Moshe: "מכובד, אלגנטי ורך"): a small rise and a soft settle, no tilt; the same for every kind of mark, in forum and chat */
-@keyframes lx-pop { 0% { transform: scale(.86); } 45% { transform: scale(1.12); } 100% { transform: none; } }
+@keyframes lx-pop { 0% { transform: scale(.82); } 50% { transform: scale(1.14); } 78% { transform: scale(.97); } 100% { transform: none; } }
+@keyframes rx-sweep { 0% { opacity: 1; transform: scaleX(0); } 60% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
+@keyframes rx-ebb { 0% { opacity: .8; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(0); } }
+@keyframes rx-up { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+@keyframes rx-down { from { opacity: 0; transform: translateY(-70%); } to { opacity: 1; transform: none; } }
 @keyframes lx-fill { from { fill-opacity: 0; } to { fill-opacity: 1; } }
 @keyframes lx-halo { from { opacity: 1; transform: scale(.9); } to { opacity: 0; transform: scale(1.18, 1.32); } }
 @keyframes lx-unpop { 0% { transform: scale(.88); } 100% { transform: none; } }
@@ -2199,6 +2211,15 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
   background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(15 35 64 / .06) !important; }
 .react-pill:hover { background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
 .react { color: var(--rx-ink) !important; background: color-mix(in srgb, var(--accent) 4%, var(--surface)) !important; border-color: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+/* the chip's own proportions: icon and count balanced on one line, even padding, a hairline; the count a touch smaller than the label text */
+.post .acts .react, .article .acts .react { height: 28px; box-sizing: border-box; padding: 0 11px 0 10px !important; gap: 6px !important; align-items: center; }
+.react .ic { width: 15px !important; height: 15px !important; }
+.react .rx-n, .react-pill .rx-n { font-size: .8rem; font-weight: 600; line-height: 1; letter-spacing: .01em; }
+.react-pill { padding: 0 9px !important; gap: 4px !important; }
+.react-pill .ic { width: 14px; height: 14px; }
+/* "you marked this": the site's blue, a pale blue ground, a slightly firmer count; a gentle give under the finger for every mark */
+.react[aria-pressed="true"] .rx-n, .react-pill.mine .rx-n { font-weight: 700; }
+.react:active, .react-pill:active, .hov-reacts button:active, .chat-menu-reacts button:active { transform: scale(.93); transition-duration: var(--m-press); }
 .react:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)) !important; }
 .react-pill.mine, .react[aria-pressed="true"] { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important; }
 .react-pill.mine { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
@@ -4457,7 +4478,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // a message slides in only the first time it is shown, not again on every redraw of the page
   var shownPosts = {};
   function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return " fresh"; }
-  function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); }
+  function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); applyPops(); }
 
   // ---------- floating chat of the beit midrash ----------
   // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
@@ -4518,6 +4539,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
     // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
     if (CHAT_GENIE && !STILL) { if (panel && !was) genie(panel, fab, "in"); else if (!panel && was) { dock.insertBefore(was, fab); genie(was, fab, "out"); } }
+    applyPops();   // a mark given in the side panel keeps its motion through the panel's own redraws
   }
   // a message that arrives while the member writes in the side panel or in the main window: only the list of messages in the panel is replaced
   function softDock() {
@@ -6518,7 +6540,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var mine = r[e].indexOf(state.me) !== -1;
       return h("button", { class: "react", type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
         title: REACT[e].label + ": " + r[e].map(function (id) { return user(id).name; }).join(", "),
-        onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), String(r[e].length));
+        onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { class: "rx-n", text: String(r[e].length) }));
     });
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
@@ -6619,12 +6641,33 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var ds = ui.dockOpen && dockSpaceObj();
     var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };
     if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { saveDirect(rx); renderDock(); } else { saveDirect(rx); renderMain(); }
-    // a mark just added gives a small pop, on the redrawn button; one taken back sinks a little (LX_REACT).
-    // The class is taken off and put back, so the motion plays again even when the drawing kept the same button
-    if (LX_REACT && !STILL) document.querySelectorAll('#post-' + p.id + ' [data-rx="' + e + '"]').forEach(function (b) {
-      var cls = i === -1 ? "lx-pop" : "lx-unpop";
-      b.classList.remove("lx-pop", "lx-unpop"); void b.offsetWidth; b.classList.add(cls);
-      setTimeout(function () { b.classList.remove(cls); }, 650);
+    // a mark just added comes alive (LX_REACT); one taken back settles back
+    popMark(p.id, e, i === -1);
+  }
+  // The motion of a mark is remembered for a moment, so it survives the redraws that follow a click on the real site: the write goes out
+  // and the live channel echoes it back, which rebuilds the page and replaces the button a few hundred milliseconds into its motion.
+  // After every redraw, applyPops finds the new button and carries the motion on from the point it had reached (a negative delay),
+  // so it plays once, whole, and never restarts.
+  var POPS = {};
+  function popMark(pid, e, given) {
+    if (!LX_REACT || STILL) return;
+    POPS[pid + "|" + e] = { t: performance.now(), cls: given ? "lx-pop" : "lx-unpop" };
+    applyPops();
+  }
+  function applyPops() {
+    if (STILL) { POPS = {}; return; }
+    var now = performance.now();
+    Object.keys(POPS).forEach(function (k) {
+      var pp = POPS[k], age = now - pp.t;
+      if (age > 760) { delete POPS[k]; return; }
+      var cut = k.lastIndexOf("|"), pid = k.slice(0, cut), e = k.slice(cut + 1);
+      document.querySelectorAll('[id="post-' + pid + '"] [data-rx="' + e + '"]').forEach(function (b) {
+        if (b._popT === pp.t) return;   // already moving
+        b.classList.remove("lx-pop", "lx-unpop");
+        b.style.setProperty("--pop-d", (-age / 1000).toFixed(3) + "s");
+        void b.offsetWidth; b.classList.add(pp.cls); b._popT = pp.t;
+        setTimeout(function () { b.classList.remove(pp.cls); b.style.removeProperty("--pop-d"); b._popT = null; }, Math.max(0, 760 - age));
+      });
     });
   }
 
@@ -6640,7 +6683,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var who = info.label + ": " + r[e].map(function (id) { return first(id); }).join(", ");
       return h("button", { class: "react-pill" + (mine ? " mine" : ""), type: "button", title: who, "aria-label": who, "aria-pressed": mine ? "true" : "false", "data-rx": e,
         onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } },
-        icon(info.icon), r[e].length > 1 ? h("span", { text: String(r[e].length) }) : null);
+        icon(info.icon), r[e].length > 1 ? h("span", { class: "rx-n", text: String(r[e].length) }) : null);
     }));
   }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
@@ -11226,6 +11269,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!s || !(s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts"))) return false;
     if (!softLive()) return false;
     renderSide();
+    applyPops();   // a mark's motion carries on through this partial redraw too
     return true;
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
