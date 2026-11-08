@@ -9,14 +9,22 @@ declare
 begin
   if current_database() is null then return; end if;
   set local session_replication_role = replica;   -- the site's own triggers (mail, notifications) stay quiet while the demo is written
-  delete from public.posts; delete from public.threads; delete from public.reactions; delete from public.space_members; delete from public.spaces;
-  delete from public.profiles; delete from auth.identities; delete from auth.users where id = any(m);
+  -- only the demo's own rows: staging may also hold a copy of the members' data (restore.js --data-only), which stays as it is
+  delete from public.reactions where member_id = any(m) or post_id in (select id from public.posts where space_id in (forum, lobby));
+  delete from public.posts where space_id in (forum, lobby) or author = any(m);
+  delete from public.threads where space_id in (forum, lobby) or author = any(m);
+  delete from public.space_members where space_id in (forum, lobby) or member_id = any(m);
+  delete from public.spaces where id in (forum, lobby);
+  delete from public.profiles where id = any(m); delete from auth.identities where user_id = any(m); delete from auth.users where id = any(m);
   for i in 1..4 loop
     insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
       values (m[i], '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'demo' || i || '@ladaat.invalid', now(), now(), now(), '{}', '{}');
     insert into public.profiles (id, name, email, is_admin, joined_at, prefs) values (m[i], names[i], 'demo' || i || '@ladaat.invalid', i = 1, now() - interval '300 days', '{"ui":{"toured":true}}');
   end loop;
-  insert into public.spaces (id, slug, kind, is_public, name, created_at) values (forum, 'general', 'forum', true, '', now() - interval '300 days'), (lobby, 'lobby', 'chat', true, '', now() - interval '300 days');
+  insert into public.spaces (id, slug, kind, is_public, name, created_at) values
+    -- beside a copy of the real site, whose own forum and chat already hold these addresses, the demo's get addresses of their own
+    (forum, case when exists (select 1 from public.spaces where slug = 'general') then 'demo-general' else 'general' end, 'forum', true, '', now() - interval '300 days'),
+    (lobby, case when exists (select 1 from public.spaces where slug = 'lobby') then 'demo-lobby' else 'lobby' end, 'chat', true, '', now() - interval '300 days');
   insert into public.categories (name, sort) values ('כללי', 1) on conflict do nothing;
   for i in 0..39 loop
     at := now() - (i * 5) * interval '1 day';

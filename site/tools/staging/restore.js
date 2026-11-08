@@ -48,17 +48,32 @@ function structureSql(s) {
 }
 
 // rows go in with triggers and foreign keys held back (replica), in chunks small enough for one request
+// the management API refuses a quick run of requests (429): wait and send the same batch again
+async function patient(text) {
+  for (let wait = 5000; ; wait *= 2) {
+    try { return await sql(STAGING, text); }
+    catch (e) { if (!/^SQL 429/.test(e.message) || wait > 120000) throw e; await new Promise((r) => setTimeout(r, wait)); }
+  }
+}
 async function loadRows(folder) {
   const files = fs.readdirSync(path.join(folder, "data")).filter((f) => f.endsWith(".jsonl"));
   const order = ["auth.users.jsonl", "auth.identities.jsonl", "storage.buckets.jsonl"];
   const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public.")));
   for (const f of list) {
     const table = f.replace(/\.jsonl$/, "").split(".").map(q).join(".");
-    let batch = [], size = 0, n = 0;
+    let batch = [], size = 0, n = 0, generated = null, blank = null;
     const send = async () => {
       if (!batch.length) return;
+      // only the columns the backup holds: a column staging has and the live site does not yet keeps its own default
+      // (a generated column, such as auth.users.confirmed_at, is computed by the database and cannot be written)
+      if (!generated) generated = new Set((await patient(`select column_name c from information_schema.columns where table_schema || '.' || table_name = '${f.replace(/\.jsonl$/, "")}' and is_generated = 'ALWAYS'`)).map((x) => x.c));
+      // a required text column the backup leaves out on purpose (a token: bridge_tokens.token) gets a random stand-in that opens nothing
+      if (!blank) blank = new Set((await patient(`select column_name c from information_schema.columns where table_schema || '.' || table_name = '${f.replace(/\.jsonl$/, "")}' and is_nullable = 'NO' and column_default is null and data_type = 'text'`)).map((x) => x.c));
+      const names = Object.keys(batch[0]).filter((c) => !generated.has(c)).concat([...blank].filter((c) => !(c in batch[0])));
+      const cols = names.map(q).join(", ");
+      const vals = names.map((c) => (blank.has(c) ? `coalesce(${q(c)}, 'staging-' || md5(random()::text || clock_timestamp()::text))` : q(c))).join(", ");
       const json = JSON.stringify(batch).replace(/\$tag\$/g, "");
-      await sql(STAGING, `set session_replication_role = replica; insert into ${table} select * from jsonb_populate_recordset(null::${table}, $tag$${json}$tag$::jsonb) on conflict do nothing; set session_replication_role = origin;`);
+      await patient(`set session_replication_role = replica; insert into ${table} (${cols}) select ${vals} from jsonb_populate_recordset(null::${table}, $tag$${json}$tag$::jsonb) on conflict do nothing; set session_replication_role = origin;`);
       n += batch.length; batch = []; size = 0;
     };
     for await (const line of readline.createInterface({ input: fs.createReadStream(path.join(folder, "data", f)) })) {
@@ -69,14 +84,14 @@ async function loadRows(folder) {
     await send();
     console.log(String(n).padStart(6), table);
   }
-  for (const x of JSON.parse(fs.readFileSync(path.join(folder, "structure.json"), "utf8")).sequences) await sql(STAGING, `select setval('public.${q(x.n)}', greatest(1, coalesce((select max(id) from public.${q(x.n.replace(/_id_seq$/, ""))}), 1)));`).catch(() => {});
+  for (const x of JSON.parse(fs.readFileSync(path.join(folder, "structure.json"), "utf8")).sequences) await patient(`select setval('public.${q(x.n)}', greatest(1, coalesce((select max(id) from public.${q(x.n.replace(/_id_seq$/, ""))}), 1)));`).catch(() => {});
 }
 
 async function compare(folder) {
   const want = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json"), "utf8")).counts, bad = [];
   for (const [t, n] of Object.entries(want)) {
     if (t === "cron.job" || t === "storage.objects") continue;   // not restored, on purpose
-    const [{ c }] = await sql(STAGING, `select count(*)::int c from ${t.split(".").map(q).join(".")}`);
+    const [{ c }] = await patient(`select count(*)::int c from ${t.split(".").map(q).join(".")}`);
     if (c !== n) bad.push(`${t}: ${c} מתוך ${n}`);
   }
   console.log(bad.length ? "חסרות שורות:\n  " + bad.join("\n  ") : "כל הטבלאות זהות בספירה לגיבוי");
@@ -93,6 +108,8 @@ async function wipe() {
 (async () => {
   if (WIPE) return wipe();
   if (!dir) throw new Error("צריך לתת תיקיית גיבוי");
+  // the rows only, into the structure already there (after --wipe): for a staging that already runs updates the live site does not have yet
+  if (args.includes("--data-only")) { await loadRows(dir); if (!(await compare(dir))) process.exit(1); return; }
   const s = JSON.parse(fs.readFileSync(path.join(dir, "structure.json"), "utf8"));
   if (!s.tables || !s.constraintsFull) throw new Error("הגיבוי הזה ישן מדי: אין בו את המבנה המלא. הריצו גיבוי חדש");
   const ddl = structureSql(s);
