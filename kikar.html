@@ -5385,6 +5385,33 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     setTimeout(function () { document.querySelectorAll(".home-grid.home-in").forEach(function (g) { g.classList.remove("home-in"); }); }, 1400);
     return " home-in";
   }
+  // the member's own week, a small quiet card on the home page: what they wrote, who answered or tagged them, and the busiest open discussions.
+  // All from what the page already holds and the member may see; married-only and circle places are left out, and open discussions come through publicItems()
+  function myWeekPanel() {
+    var since = Date.now() - 7 * DAY;
+    var mine = allItems().filter(function (x) { return x.p.ts >= since && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
+    var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length;
+    function names(list) {
+      var seen = {}, out = [];
+      list.forEach(function (x) { if (!seen[x.p.author]) { seen[x.p.author] = 1; out.push(user(x.p.author).name); } });
+      return out.length > 3 ? out.slice(0, 3).join(", ") + " ועוד " + (out.length - 3) : out.join(", ");
+    }
+    var answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }), tagged = mine.filter(function (x) { return mentionsMe(x.p); });
+    var by = {};
+    publicItems().forEach(function (x) { if (x.t && x.p.ts >= since) { var k = by[x.t.id] = by[x.t.id] || { t: x.t, s: x.s, n: 0 }; k.n++; } });
+    var busy = Object.keys(by).map(function (k) { return by[k]; }).filter(function (k) { return k.n >= 2; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+    if (!wrote && !answered.length && !tagged.length && !busy.length) return null;
+    function line(text) { return h("li", { style: "padding:4px 16px" }, text); }
+    return h("div", { class: "panel" }, h("h4", null, "השבוע שלך"),
+      h("ul", { style: "list-style:none;margin:0;padding:4px 0 6px" },
+        line(wrote ? "כתבת השבוע " + (wrote === 1 ? "הודעה אחת" : wrote + " הודעות") + "." : "עוד לא כתבת השבוע."),
+        answered.length ? line("השיבו לך: " + names(answered) + ".") : null,
+        tagged.length ? line("תייגו אותך: " + names(tagged) + ".") : null),
+      busy.length ? h("div", { class: "since", style: "padding:2px 16px 0" }, "הדיונים הערים השבוע בפורומים הפתוחים") : null,
+      busy.length ? h("ul", { class: "act-list" }, busy.map(function (k) {
+        return h("li", null, h("button", { type: "button", onclick: function () { go(k.s.id, k.t.id); } }, h("span", { class: "nm", text: k.t.title }), h("span", { class: "where", text: k.n + " הודעות" })));
+      })) : null);
+  }
   function renderHome() {
     var items = allItems();
     var since = Date.now() - 30 * DAY;
@@ -5433,6 +5460,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           ),
         h("div", { class: "main" },
           learnPanel(),
+          myWeekPanel(),
           quickShare(),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
           h("div", { class: "panel" }, h("h4", null, "הרשימות שלך"),
