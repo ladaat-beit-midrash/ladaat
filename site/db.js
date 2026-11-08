@@ -232,12 +232,12 @@
     return hex;
   }
   // takes away the rows whose fingerprints are listed ({table: {fingerprint: true}}); answers how many went
-  async function dropGone(byTable) {
+  async function dropGone(byTable, onDrop) {
     var n = 0;
     for (var t in byTable) {
       if (!raw || !raw[t]) continue;
       var keys = Array.from(raw[t].keys());
-      for (var i = 0; i < keys.length; i++) if (byTable[t][hashOf.get(keys[i]) || await fingerprint(keys[i])] && unpatch(t, {}, keys[i])) n++;
+      for (var i = 0; i < keys.length; i++) if (byTable[t][hashOf.get(keys[i]) || await fingerprint(keys[i])] && unpatch(t, {}, keys[i])) { n++; if (onDrop) onDrop(t, keys[i]); }
     }
     return n;
   }
@@ -272,7 +272,7 @@
   // older history, read when it is opened; each one tells the page to redraw when it arrives (onLive(false))
   function onDemand(name, work) {
     if (pending[name]) return true;
-    pending[name] = work().then(function () { delete pending[name]; if (onLive) onLive(false); }, function (e) { delete pending[name]; logFail("load " + name.split(" ")[0], e); });
+    pending[name] = work().then(function () { delete pending[name]; wholeBuild = true; if (onLive) onLive(false); }, function (e) { delete pending[name]; logFail("load " + name.split(" ")[0], e); });
     return true;
   }
   // a whole discussion: its messages from before the recent days, or a discussion not read at all (a link, a notification, a bookmark).
@@ -329,6 +329,30 @@
   function groupBy(list, k) { var g = {}; list.forEach(function (x) { (g[x[k]] = g[x[k]] || []).push(x); }); return g; }
 
   // the site's `state`, made from `raw`
+  // a message as the page holds it, from its row and what belongs to it (marks, votes, reports); build and the in-place change both use it.
+  // What a post holds as free JSON is taken only in the shape the page draws, whatever is in the row.
+  var isObj = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
+  var objs = function (x) { return Array.isArray(x) ? x.filter(isObj) : []; };
+  function makePost(r, reactsOf, votesOf, reportsOf, meId) {
+    var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.text || "", ts: T(r.created_at), reactions: reactsOf || {} };
+    if (r.reply_to) p.replyTo = r.reply_to;
+    if (isObj(r.quote)) p.quote = r.quote;
+    if (objs(r.sources).length) p.sources = objs(r.sources);
+    if (objs(r.files).length) p.files = objs(r.files);
+    if (isObj(r.poll)) p.poll = { q: String(r.poll.q || ""), voters: pollTally ? ((pollTally[r.id] || {}).voters || 0) : undefined, opts: (Array.isArray(r.poll.opts) ? r.poll.opts : []).map(function (t, i) {
+      var tl = pollTally && pollTally[r.id] && pollTally[r.id].counts;
+      return { t: t, n: tl ? tl[i] : undefined, votes: (votesOf || []).filter(function (v) { return v.option_no === i && (!pollTally || v.member_id === meId); }).map(function (v) { return v.member_id; }) };
+    }) };
+    if (r.mentions && r.mentions.length) p.mentions = r.mentions;
+    if (isObj(r.forwarded)) p.fwd = r.forwarded;
+    if (r.edited_at) p.edited = T(r.edited_at);
+    if (r.via_mail) p.viaMail = true;   // came by the mail bridge (update-40)
+    if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
+    if (r.asked_by) p.askedBy = r.asked_by;
+    if (reportsOf) p.reports = reportsOf;
+    return p;
+  }
+
   function build() {
     if (!raw || !meNow) return null;
     overlay();   // what is still on its way to the database stays on the page
@@ -405,28 +429,7 @@
     var reported = {};
     adminRows[2].forEach(function (r) { (reported[r.post_id] = reported[r.post_id] || []).push(r.member_id); });
 
-    // what a post holds as free JSON is taken only in the shape the page draws, whatever is in the row
-    var isObj = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
-    var objs = function (x) { return Array.isArray(x) ? x.filter(isObj) : []; };
-    function post(r) {
-      var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.text || "", ts: T(r.created_at), reactions: reacts[r.id] || {} };
-      if (r.reply_to) p.replyTo = r.reply_to;
-      if (isObj(r.quote)) p.quote = r.quote;
-      if (objs(r.sources).length) p.sources = objs(r.sources);
-      if (objs(r.files).length) p.files = objs(r.files);
-      if (isObj(r.poll)) p.poll = { q: String(r.poll.q || ""), voters: pollTally ? ((pollTally[r.id] || {}).voters || 0) : undefined, opts: (Array.isArray(r.poll.opts) ? r.poll.opts : []).map(function (t, i) {
-        var tl = pollTally && pollTally[r.id] && pollTally[r.id].counts;
-        return { t: t, n: tl ? tl[i] : undefined, votes: (pollv[r.id] || []).filter(function (v) { return v.option_no === i && (!pollTally || v.member_id === meId); }).map(function (v) { return v.member_id; }) };
-      }) };
-      if (r.mentions && r.mentions.length) p.mentions = r.mentions;
-      if (isObj(r.forwarded)) p.fwd = r.forwarded;
-      if (r.edited_at) p.edited = T(r.edited_at);
-      if (r.via_mail) p.viaMail = true;   // came by the mail bridge (update-40)
-      if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
-      if (r.asked_by) p.askedBy = r.asked_by;
-      if (reported[r.id]) p.reports = reported[r.id];
-      return p;
-    }
+    function post(r) { return makePost(r, reacts[r.id], pollv[r.id], reported[r.id], meId); }
     // one unreadable post is left out and written to the bug helper; the rest of the site still opens
     function postsOf(rows) {
       var out = [];
@@ -511,6 +514,76 @@
         wishes: (wishes[x.id] || []).map(function (w) { return w.member_id; }) };
     });
 
+    return st;
+  }
+
+  // ---------- phase 2b, step 2: the state changes in place (config.js liveInPlace) ----------
+  // A live message or mark changes only its own object in the state the page holds, instead of a build of everything. The rows changed
+  // since the page last took its state are listed; anything else (another table, a full read, a message the page cannot place) makes the
+  // next state a whole build, as before. The page asks at the same moment it would build (after its own changes are saved), never
+  // when the row arrives, so a change of the member's own that is still on its way is not overwritten.
+  // tools/tests/in-place.js checks that the result equals a whole build from the same rows, over thousands of random changes.
+  var IN_PLACE = !!cfg.liveInPlace, cur = null, changedRows = [], wholeBuild = true;
+  function noteChange(table, key) {
+    if (!IN_PLACE || wholeBuild) return;
+    if ((table === "posts" || table === "reactions") && key != null) changedRows.push([table, key]); else wholeBuild = true;
+  }
+  var byTimeRow = function (a, b) { return a.ts - b.ts || (String(a.id) < String(b.id) ? -1 : 1); };
+  function postOfRow(r) {
+    var rx = null, votes = null, reps = null;
+    raw.reactions.forEach(function (x) { if (x.post_id === r.id) { rx = rx || Object.create(null); (rx[x.emoji] = rx[x.emoji] || []).push(x.member_id); } });
+    if (raw.poll_votes && r.poll) raw.poll_votes.forEach(function (v) { if (v.post_id === r.id) (votes = votes || []).push(v); });
+    if (raw.reports) raw.reports.forEach(function (x) { if (x.post_id === r.id) (reps = reps || []).push(x.member_id); });
+    return makePost(r, rx, votes, reps, meNow);
+  }
+  // the list a message belongs in, as build places it; null where build would show it nowhere
+  function listOf(st, r) {
+    var i;
+    if (r.thread_id) { for (i = 0; i < st.threads.length; i++) if (st.threads[i].id === r.thread_id) return st.threads[i].posts; return null; }
+    var k = idToSlug[r.space_id] || r.space_id;
+    for (i = 0; i < st.spaces.length; i++) if (st.spaces[i].id === k) return st.spaces[i].kind === "chat" ? st.spaces[i].messages : null;
+    return null;
+  }
+  function findPost(st, id) {
+    var lists = st.threads.map(function (t) { return t.posts; }).concat(st.spaces.map(function (x) { return x.messages || []; }));
+    for (var i = 0; i < lists.length; i++) for (var j = 0; j < lists[i].length; j++) if (lists[i][j].id === id) return { list: lists[i], at: j };
+    return null;
+  }
+  function placePost(st, id) {
+    var was = findPost(st, id), r = raw.posts.get(String(id));
+    if (was) was.list.splice(was.at, 1);
+    if (!r) return;
+    var list = listOf(st, r); if (!list) return;
+    var p = postOfRow(r), at = list.length;
+    while (at > 0 && byTimeRow(list[at - 1], p) > 0) at--;
+    list.splice(at, 0, p);
+    // my own message: remembered as the comparison would remember it, so the next save does not send it back
+    var mine = r.author === meNow;
+    if (last && mine) last["posts|" + r.id] = { row: JSON.stringify(postRow(p, idToSlug[r.space_id] || r.space_id, r.thread_id || null)), how: "upsert", table: "posts", id: r.id };
+  }
+  function current() {
+    var st = cur;
+    if (!IN_PLACE || !st || wholeBuild || !raw) { var b = build(); changedRows = []; wholeBuild = false; return b; }
+    if (!changedRows.length) return st;
+    overlay();
+    var posts = {};
+    changedRows.forEach(function (c) { posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
+    changedRows = [];
+    if (pollTally) { var b2 = build(); return b2; }   // a poll's results come from the server's tally: a whole build, as before
+    Object.keys(posts).forEach(function (id) {
+      var was = findPost(st, id);
+      if (!was && !raw.posts.get(id)) return;
+      placePost(st, id);
+    });
+    // my own marks, as the comparison would remember them: only on another member's message that the page shows (rowsOf skips the rest)
+    if (last) Object.keys(posts).forEach(function (id) {
+      var r = raw.posts.get(id), shown = r && r.author !== meNow && findPost(st, id);
+      Object.keys(last).forEach(function (k) { if (k.indexOf("reactions|" + id + "|" + meNow + "|") === 0 && (!shown || !raw.reactions.get(k.slice(10)))) delete last[k]; });
+      if (shown) raw.reactions.forEach(function (x, k) {
+        if (x.post_id === id && x.member_id === meNow) last["reactions|" + k] = { row: JSON.stringify({ post_id: x.post_id, member_id: meNow, emoji: x.emoji }), how: "insertOnly", table: "reactions", id: k };
+      });
+    });
+    shownSig = null;
     return st;
   }
 
@@ -674,6 +747,7 @@
 
   // the page calls this at the moment it takes a state. Not earlier: a full read that the page throws away must not change what later saves are compared with
   function remember(st) {
+    cur = st; changedRows = []; wholeBuild = false;
     last = {};
     rowsOf(st).forEach(function (x) { last[x[0] + "|" + x[1]] = { row: JSON.stringify(x[2]), how: x[3], table: x[0], id: x[1] }; });
   }
@@ -976,7 +1050,8 @@
     onLive = onChange;
     var t, full = false;
     // a short pause gathers a burst of rows into one redraw, but a message in a chat is shown almost at once
-    var poke = function (all, fast) { if (all) full = true; clearTimeout(t); t = setTimeout(function () { var f = full; full = false; onChange(f); }, fast ? 40 : 160); };
+    // inPlace: the change was listed for current() (phase 2b step 2); any other change makes the next state a whole build
+    var poke = function (all, fast, inPlace) { if (!all && !inPlace) wholeBuild = true; if (all) full = true; clearTimeout(t); t = setTimeout(function () { var f = full; full = false; onChange(f); }, fast ? 40 : 160); };
     // what this member may see has changed: only a full read can take away what is no longer theirs (a reconnect may read just the changes)
     var fullRead = function () { needFull = true; poke(true); };
     // who is on the site now: the same connection also carries presence, one small note per open page (nothing is stored)
@@ -1003,7 +1078,9 @@
         if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return fullRead();
         var changed;
         try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return fullRead(); }
-        if (changed) poke(false, table === "posts" || table === "reactions");
+        var hot = table === "posts" || table === "reactions";
+        if (changed && hot) noteChange(table, keyOf(table, row || old));
+        if (changed) poke(false, hot, hot);
       });
     });
     // A deletion arrives as a new entry in the list of deletions (update-58.sql), which passes the same reading rules as the row itself:
@@ -1015,7 +1092,8 @@
       if (g.tbl === "tag_access" && g.to_member === meNow) return fullRead();
       if (!g.tbl || !g.h || !raw || !raw[g.tbl]) return;
       var list = {}; list[g.tbl] = {}; list[g.tbl][g.h] = true;
-      dropGone(list).then(function (n) { if (n) poke(false, g.tbl === "posts" || g.tbl === "reactions"); }, function () {});
+      var hot = g.tbl === "posts" || g.tbl === "reactions";
+      dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, hot); }, function () {});
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
     channel.on("broadcast", { event: "hide" }, function () { fullRead(); });
@@ -1231,7 +1309,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

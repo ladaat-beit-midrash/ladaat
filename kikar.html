@@ -10696,15 +10696,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     directNet();   // what a direct write left for the comparison goes into the queue before the state is replaced
     var wantFull = refreshFull, saves = save.count;
     refreshFull = false;
-    Promise.resolve(wantFull ? window.LADAAT_DB.load(state.me) : window.LADAAT_DB.build()).then(function (st) {
+    // current(): the same state changed in place where it can be (config liveInPlace), otherwise a whole build as before
+    Promise.resolve(wantFull ? window.LADAAT_DB.load(state.me) : window.LADAAT_DB.current ? window.LADAAT_DB.current() : window.LADAAT_DB.build()).then(function (st) {
       if (!st || !state.me) return;
       // the member changed something while everything was being read: read again once it is saved
       if (save.count !== saves) { refreshLive(true); return; }
       // a full read that brought nothing new (after a reconnect, or back from another window) leaves the screen as it is
       if (wantFull && !window.LADAAT_DB.loadChanged()) return;
-      var keep = { drafts: state.drafts, aiChats: state.aiChats };
-      state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
-      window.LADAAT_DB.remember(state);
+      if (st !== state) {
+        var keep = { drafts: state.drafts, aiChats: state.aiChats };
+        state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
+        window.LADAAT_DB.remember(state);
+      }
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       else render();

@@ -174,9 +174,10 @@ const CASES = {
     let reads = 0; DB.live((full) => { if (full) reads++; });
     await new Promise((r) => setTimeout(r, 90));   // the first four retries: up to 65 seconds of the page's time
     const opened = rest.client.opened, readsThen = reads;
-    await new Promise((r) => setTimeout(r, 140));  // two more minutes of the page's time
-    assert(reads - readsThen >= 3, "קורא בקצב קבוע: " + (reads - readsThen));
-    assert(rest.client.opened - opened <= 1, "לא פותח חיבור כל חצי דקה: " + (rest.client.opened - opened));
+    await new Promise((r) => setTimeout(r, 600));  // ten more minutes of the page's time
+    assert(reads - readsThen >= 10, "קורא בקצב קבוע: " + (reads - readsThen));
+    // a try every 2.5 to 5 minutes, and the fourth retry's own try may land just after the count began; before this change: 20 or more
+    assert(rest.client.opened - opened <= 6, "לא פותח חיבור כל חצי דקה: " + (rest.client.opened - opened));
     const note = rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
     assert.strictEqual(note.length, 1, "שורה אחת ביומן");
     assert.strictEqual(note[0].payload.place, "never live · Edge 130 / Windows");

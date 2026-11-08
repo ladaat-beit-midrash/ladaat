@@ -9,6 +9,7 @@ const LIB = process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(
 const { fakeRest } = require("./fake-rest");
 const RECENT = +((process.argv.find((a) => a.startsWith("--recent=")) || "=0").split("=")[1]);
 const DIRECT = process.argv.includes("--direct");   // --direct: phase 2b step 1, the common actions write their own rows (config directWrites)
+const IN_PLACE = process.argv.includes("--inplace");   // --inplace: phase 2b step 2, a live message changes the state in place (config liveInPlace)
 const PORT = 8794, ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
 
 const db = {
@@ -130,7 +131,7 @@ http.createServer((req, res) => {
   }
   if (p === "/supabase.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(LIB)); }
   if (p === "/db.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(SITE, "db.js"))); }
-  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT}, directWrites: ${DIRECT} };`); }
+  if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT}, directWrites: ${DIRECT}, liveInPlace: ${IN_PLACE} };`); }
   if (p === "/debug") { const hb = seen.heartbeats, gaps = hb.slice(1).map((t, i) => Math.round((t - hb[i]) / 1000)); return json(res, 200, { ...seen, formats: [...seen.formats], heartbeats: hb.length, heartbeatGaps: gaps.slice(-6), open: sockets.size, posts: db.posts.length, joins: seen.joins.length, joinConfig: seen.joins.slice(-1)[0], presence: seen.presence.slice(-4).map((x) => x.what) }); }
   if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
   if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
