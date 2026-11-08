@@ -4425,6 +4425,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
     ui.dockSpace = null; renderDock(); renderSide();
   }
+  // a double click anywhere outside the open chat panel closes it (a single click still lets the member work beside it)
+  document.addEventListener("dblclick", function (e) {
+    if (!ui.dockOpen) return;
+    var dock = document.getElementById("dock");
+    if (dock && !dock.contains(e.target) && !(e.target.closest && e.target.closest(".modal, .chat-menu"))) closeDock();
+  });
   function dockChat(s) {
     ui.dockSpace = s.id === "lobby" ? null : s.id; ui.dockOpen = true;
     delete ui.seen[keyOf(s)];
