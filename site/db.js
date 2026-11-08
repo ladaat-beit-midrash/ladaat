@@ -889,7 +889,18 @@
   function saveState() {
     var list = queue(), wait = list.filter(function (x) { return x.state === "wait"; });
     return { waiting: wait.length, since: wait.length ? wait[0].since : 0,
-      refused: list.filter(function (x) { return x.state === "refused"; }).map(function (x) { return { table: x.table, why: x.why, text: x.row && x.row.text ? String(x.row.text).slice(0, 80) : "" }; }) };
+      refused: list.filter(function (x) { return x.state === "refused"; }).map(function (x) { return { table: x.table, why: x.why, text: x.row && x.row.text ? String(x.row.text).slice(0, 80) : "" }; }),
+      // stopped by the member's content filter: the whole text, and where it was going, so the page can offer to edit it
+      filtered: list.filter(function (x) { return x.state === "filtered"; }).map(function (x) {
+        var r = x.row || {};
+        return { k: x.k, table: x.table, text: r.text ? String(r.text) : "", space: r.space_id ? idToSlug[r.space_id] || r.space_id : null, thread: r.thread_id || null };
+      }) };
+  }
+  // the member gives up one change (k), or every change still on its way (k omitted): it leaves the queue, and the page reads again,
+  // so it shows what the database holds
+  function dropSave(k) {
+    queueWrite(queue().filter(function (x) { return k ? x.k !== k : x.state !== "wait"; })); announce();
+    if (onLive) onLive(true);
   }
   function announce() { try { if (window.LADAAT_DB.onSaveState) window.LADAAT_DB.onSaveState(saveState()); } catch (e) {} }
 
@@ -903,6 +914,11 @@
     var r = await (watch ? uq.select(KEYS[e.table][0]) : uq);
     if (watch && r && !r.error && (!r.data || !r.data.length)) logFail("save " + e.table + " update changed no row", { message: "refused by a rule or missing" });
     return r;
+  }
+  // a filter's own page instead of the database's answer: HTML where JSON was expected, or the filter's name in it
+  function isFiltered(r) {
+    var e = r.error || {}, text = [e.message, e.details, e.hint, e.body].filter(Boolean).join(" ");
+    return /safepage|netfree|etrog|<html|<!doctype/i.test(text);
   }
   // the database said no, and asking again would get the same answer; everything else (no connection, a server error, an expired session) may pass
   function isRefusal(r) {
@@ -920,6 +936,15 @@
       var sent = JSON.stringify(e.row), r;
       try { r = await sendRow(e); } catch (x) { r = { error: x }; }
       if (r && r.error && !/duplicate key/.test(r.error.message || "")) {
+        // the member's content filter (NetFree, Etrog…) stopped this request because of its words, and answered with its own page:
+        // sending it again would meet the same filter, so the row waits for the member (edit or discard) and the rest goes on
+        if (isFiltered(r)) {
+          var fl = queue(), fm = fl.find(function (x) { return x.k === e.k && JSON.stringify(x.row) === sent; });
+          if (fm) { fm.state = "filtered"; fm.why = "filter"; queueWrite(fl); }
+          logFail("save blocked by the member's filter " + e.table, { message: String(r.error.message || "").slice(0, 160) });
+          announce();
+          continue;
+        }
         if (!isRefusal(r)) { logFail("save waiting for connection", r.error); retryLater(); break; }
         var list = queue(), mine = list.find(function (x) { return x.k === e.k && JSON.stringify(x.row) === sent; });
         if (mine) { mine.state = "refused"; mine.why = String(r.error.message || "").slice(0, 200); queueWrite(list); }
@@ -1374,7 +1399,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

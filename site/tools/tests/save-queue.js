@@ -28,6 +28,8 @@ function tab(sv, storage) {
         if (sv.mode === "offline") return Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 }).then(ok, no);
         if (sv.mode === "throws") return Promise.reject(new Error("network")).then(ok, no);
         if (sv.mode === "error500") return Promise.resolve({ data: null, error: { message: "bad gateway", code: "" }, status: 502 }).then(ok, no);
+        // the member's content filter answers with its own page; supabase-js passes the page's text on as the error's message
+        if (sv.filter && sv.filter[table]) return Promise.resolve({ data: null, error: { message: '<html><head><title>safepage</title></head><body>https://safepage.etrog.net.il/?url=x/rest/v1/' + table + '&cause=url_dictionary_uu</body></html>', code: "" }, status: 418 }).then(ok, no);
         if (sv.refuse[table]) return Promise.resolve({ data: null, error: { message: "new row violates row-level security policy", code: "42501" }, status: 403 }).then(ok, no);
         let res = { data: [], error: null, status: 201 };
         if (how === "insert") { if (rows.some((x) => same(table, x, payload))) res = { data: null, error: { message: 'duplicate key value violates unique constraint', code: "23505" }, status: 409 }; else rows.push({ ...payload }); }
@@ -68,6 +70,33 @@ const open = async (sv, storage) => { const t = tab(sv, storage); const st = awa
 const postsOf = (sv, id = NEW) => sv.db.posts.filter((p) => p.id === id);
 
 const CASES = {
+  "המסנן של החבר חסם הודעה: מסומנת כחסומה, לא נשלחת שוב לבד, שאר השורות ממשיכות, ואפשר לבטל": async () => {
+    const sv = server(seed()); sv.filter = { posts: true };
+    const { DB, st } = await open(sv, browserStorage());
+    write(st, "מילים שהמסנן לא אוהב"); st.notes.push({ id: "00000000-0000-4000-8000-0000000000ef", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() });
+    await DB.sync(st); await pause(120);
+    const s1 = DB.saveState();
+    assert.strictEqual(s1.filtered.length, 1, "חסומה");
+    assert.strictEqual(s1.filtered[0].text, "מילים שהמסנן לא אוהב");
+    assert.strictEqual(s1.filtered[0].thread, THREAD);
+    assert.strictEqual(s1.waiting, 0, "לא ממתינה לחיבור");
+    assert.strictEqual(s1.refused.length, 0, "לא סירוב של השרת");
+    assert.strictEqual(sv.db.notifications.length, 1, "השורה הבאה נשלחה");
+    const tries = sv.calls.filter((c) => c.table === "posts").length;
+    await pause(150); await DB.sync(st); await pause(60);
+    assert.strictEqual(sv.calls.filter((c) => c.table === "posts").length, tries, "לא נשלחת שוב לבד");
+    DB.dropSave(s1.filtered[0].k);
+    assert.strictEqual(DB.saveState().filtered.length, 0, "בוטלה");
+  },
+  "ביטול שינוי שתקוע בדרך": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    sv.mode = "offline"; write(st); await DB.sync(st);
+    assert.strictEqual(DB.saveState().waiting, 1);
+    DB.dropSave();
+    assert.strictEqual(DB.saveState().waiting, 0);
+    sv.mode = "ok"; await pause(80);
+    assert.strictEqual(postsOf(sv).length, 0, "לא נשלח אחרי הביטול");
+  },
   "כתיבה ישירה (שלב 2ב): הודעה, סימון וסימון קריאה יוצאים פעם אחת, וההשוואה שאחריהם לא שולחת אותם שוב": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     write(st);

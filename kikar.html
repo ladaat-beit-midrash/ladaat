@@ -12511,11 +12511,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     function showSaveState(s) {
       var old = document.getElementById("save-state");
       clearTimeout(saveQuietT);
-      var refused = s.refused.length, slow = s.waiting && Date.now() - s.since >= SAVE_QUIET;
+      var refused = s.refused.length, filtered = (s.filtered || []).length, slow = s.waiting && Date.now() - s.since >= SAVE_QUIET;
       if (s.waiting && !slow) saveQuietT = setTimeout(function () { showSaveState(window.LADAAT_DB.saveState()); }, SAVE_QUIET - (Date.now() - s.since) + 50);
-      if (!state.me || (!refused && !slow)) { if (old) old.remove(); dropAsked = false; return; }
+      if (!state.me || (!refused && !slow && !filtered)) { if (old) old.remove(); dropAsked = false; return; }
       var box = h("div", { id: "save-state", class: "save-state", role: "status" });
-      if (refused) {
+      if (filtered) {
+        // the member's own content filter stopped it because of its words: said plainly, with the message, to edit or to give up
+        var fx = s.filtered[0];
+        add(box, [h("b", { text: "חסום על ידי המסנן" }),
+          h("span", { text: (fx.text ? "המסנן שלך חסם את התוכן של ההודעה הזו, ולכן היא לא נשלחה. אפשר לערוך אותה ולשלוח שוב, או לבטל אותה." : "המסנן שלך חסם את השינוי הזה, ולכן הוא לא נשמר. אפשר לבטל אותו.") + (filtered > 1 ? " (" + filtered + " שינויים נחסמו)" : "") }),
+          fx.text && fx.space ? h("button", { type: "button", text: "לערוך", onclick: function () { editFiltered(fx); } }) : null,
+          h("button", { type: "button", text: "לבטל", onclick: function () { window.LADAAT_DB.dropSave(fx.k); } }),
+          fx.text ? h("span", { class: "said", text: fx.text.slice(0, 80) }) : null]);
+      } else if (refused) {
         var said = s.refused.filter(function (x) { return x.text; })[0];
         add(box, [h("b", { text: "לא נשמר" }), h("span", { text: refused === 1 ? "שינוי אחד לא התקבל בשרת." : refused + " שינויים לא התקבלו בשרת." }),
           h("button", { type: "button", text: "לנסות שוב", onclick: function () { dropAsked = false; window.LADAAT_DB.retrySaves(); } }),
@@ -12525,8 +12533,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           } }),
           said ? h("span", { class: "said", text: said.text }) : null]);
       } else add(box, [h("b", { text: "לא נשמר עדיין" }), h("span", { text: (s.waiting === 1 ? "שינוי אחד" : s.waiting + " שינויים") + " בדרך. אפשר להמשיך, וזה יישלח לבד כשהחיבור יחזור." }),
-        h("button", { type: "button", text: "לנסות עכשיו", onclick: function () { window.LADAAT_DB.retrySaves(); } })]);
+        h("button", { type: "button", text: "לנסות עכשיו", onclick: function () { window.LADAAT_DB.retrySaves(); } }),
+        // a change that stays stuck can be given up, after a second click
+        h("button", { type: "button", text: dropAsked ? "לבטל את מה שבדרך?" : "לבטל", onclick: function () {
+          if (!dropAsked) { dropAsked = true; showSaveState(window.LADAAT_DB.saveState()); return; }
+          dropAsked = false; window.LADAAT_DB.dropSave();
+        } })]);
       if (old) old.replaceWith(box); else document.body.appendChild(box);
+    }
+    // a message the filter stopped goes back into the box it was written in, to be changed and sent again; the stopped copy is given up
+    function editFiltered(fx) {
+      var box = "reply-" + (fx.thread || fx.space);
+      state.drafts = state.drafts || {}; var mine = state.drafts[state.me] = state.drafts[state.me] || {};
+      mine[box] = fx.text;
+      window.LADAAT_DB.dropSave(fx.k);
+      go(fx.space, fx.thread || null);
+      toast("ההודעה חזרה לתיבת הכתיבה. שנו את מה שהמסנן חסם ושלחו שוב.");
     }
     window.LADAAT_DB.onSaveState = showSaveState;
     window.LADAAT_DB.onError = function (errs) { if (window.console) console.warn(errs); };
