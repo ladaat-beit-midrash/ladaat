@@ -2191,6 +2191,22 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .post .acts .act:not([aria-pressed="true"]):hover .ic, .article .acts .act:not([aria-pressed="true"]):hover .ic { fill: none; }
 .post .acts .act[aria-pressed="true"], .article .acts .act[aria-pressed="true"] { color: var(--accent) !important; font-weight: 600; }
 .post .acts .react, .article .acts .react { margin-inline-end: 4px; }
+/* marks, forum and chat alike (Moshe: "למה הלייק מעט כהה?"): a soft light pill, a fine stroke in a gentle tone instead of black ink,
+   the site's blue for the marks the member gave, and clear counts. The same in the hover row and the right-click menu */
+.react-pill, .react { --rx-ink: color-mix(in srgb, var(--ink) 58%, var(--surface)); font-variant-numeric: tabular-nums; }
+.react-pill { height: 24px; padding: 0 8px; gap: 3px; border: none !important; color: var(--rx-ink) !important; font-size: .74rem; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(15 35 64 / .06) !important; }
+.react-pill:hover { background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
+.react { color: var(--rx-ink) !important; background: color-mix(in srgb, var(--accent) 4%, var(--surface)) !important; border-color: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+.react:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)) !important; }
+.react-pill.mine, .react[aria-pressed="true"] { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important; }
+.react-pill.mine { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+.react[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
+.react-pill .ic, .react .ic, .hov-reacts .ic, .chat-menu-reacts .ic { stroke: currentColor !important; stroke-width: 1.4 !important; }
+.hov-reacts button, .chat-menu-reacts button { color: color-mix(in srgb, var(--ink) 58%, var(--surface)); }
+.hov-reacts button:hover, .chat-menu-reacts button:hover { color: var(--ink); }
+.hov-reacts button.on, .chat-menu-reacts button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.react-pill.mine .ic, .react[aria-pressed="true"] .ic, .hov-reacts button.on .ic, .chat-menu-reacts button.on .ic { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
 .acts-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--line); }
 /* the inline group that opens from "⋯" (and any confirm like it): a soft capsule, no frame; a round close control at its end */
 .more-menu { align-items: center; gap: 2px; padding: 3px; border: none; border-radius: 11px; background: color-mix(in srgb, var(--ink) 4%, var(--surface));
