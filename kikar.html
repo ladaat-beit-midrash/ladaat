@@ -2249,6 +2249,16 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 /* "you marked this": the site's blue, a pale blue ground, a slightly firmer count; a gentle give under the finger for every mark */
 .react[aria-pressed="true"] .rx-n, .react-pill.mine .rx-n { font-weight: 700; }
 .react:active, .react-pill:active, .hov-reacts button:active, .chat-menu-reacts button:active { transform: scale(.93); transition-duration: var(--m-press); }
+/* the premium touch: a soft light along the chip's top edge, a hairline instead of a border, and the faintest lift.
+   Given: a confident pale blue, a firmer blue hairline and a soft blue glow beneath, still light */
+.post .acts .react, .article .acts .react, .react-pill { border-color: transparent !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(15 35 64 / .06) !important; }
+.post .acts .react[aria-pressed="true"], .article .acts .react[aria-pressed="true"], .react-pill.mine { background: color-mix(in srgb, var(--accent) 14%, var(--surface)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent), 0 1px 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
+.hov-reacts button.on, .chat-menu-reacts button.on { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.like-btn[aria-pressed="true"] { color: var(--accent) !important; font-weight: 600; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .post .acts .react, :root:not([data-theme="light"]) .react-pill { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; } }
+:root[data-theme="dark"] .post .acts .react, :root[data-theme="dark"] .react-pill { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; }
 .react:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)) !important; }
 .react-pill.mine, .react[aria-pressed="true"] { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important; }
 .react-pill.mine { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
