@@ -2121,6 +2121,23 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
 .rich-ask label { color: var(--ink); font-weight: 500; }
 @media (prefers-reduced-motion: no-preference) { .rich-ask { animation: mac-sheet var(--m-base) var(--m-spring) both; } }
+/* the thread's header: a few calm actions, an envelope-only "סימון כלא נקרא", and "⋯ אפשרויות" holding the rest */
+.thread-title .row .act { color: color-mix(in srgb, var(--ink) 60%, transparent) !important; font-weight: 500; font-size: .84rem; padding: 4px 9px; border-radius: 8px; gap: 6px; }
+.thread-title .row .act:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 5.5%, transparent); }
+.thread-title .row .act[aria-pressed="true"] { color: var(--accent) !important; }
+.thread-title .row .act .ic { width: 15px; height: 15px; stroke-width: 1.6; }
+.act.ic-only, .act.th-more-btn { width: 30px; height: 30px; padding: 0 !important; justify-content: center; border-radius: 50% !important; }
+.act.ic-only .ic, .act.th-more-btn .ic { width: 17px; height: 17px; }
+.act.th-more-btn[aria-expanded="true"] { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.th-more { position: relative; display: inline-flex; }
+.th-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; min-width: 220px; display: flex; flex-direction: column; gap: 1px; padding: 5px;
+  border-radius: 12px; background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 14px 34px -14px rgb(15 35 64 / .32); }
+.thread-title .th-menu .act { width: 100%; justify-content: flex-start; border-radius: 8px !important; padding: 7px 10px; font-size: .88rem; color: var(--ink) !important; white-space: nowrap; }
+.thread-title .th-menu .act:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.thread-title .th-menu .act.danger { color: var(--danger) !important; }
+.thread-title .th-menu .act.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent) !important; }
+.th-menu-sep { height: 1px; margin: 4px 8px; background: var(--line); }
 /* the format toolbar: one segmented bar on a faint ground, three groups split by hairlines; the format under the caret stays lit like a pressed key */
 .fmt-bar { display: inline-flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 1px; padding: 3px; border-radius: 10px;
   background: color-mix(in srgb, var(--ink) 4%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -2608,6 +2625,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     download: "M12 4v11M7 11l5 5 5-5M5 20h14",
     forward: "M14.5 4.5l5 5-5 5M19.5 9.5H10a6 6 0 0 0-6 6v4",
     unread: "M4 6h16v12H4zM4 7l8 6 8-6",
+    // the same envelope with its corner left open for a small ring: "not read yet"
+    unreadDot: "M15 6H4v12h16v-7M4 7l8 6 4.2-3.1M19.5 3.2a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z",
+    pin: "M9 4h6l-1 5 3 3H7l3-3zM12 12v8",
     edit: "M15 4.5l4.5 4.5L9 19.5H4.5V15z",
     trash: "M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13",
     plus: "M12 5v14M5 12h14",
@@ -6071,17 +6091,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
           flavorsOf(t).map(function (k) { return h("span", { class: "chip flavor-chip", text: FLAVORS[k] }); }),
           h("span", { class: "spacer" }),
-          followBtn(t), saveBtn(t, null), unreadBtn(s, t),
+          // light and airy (Moshe): following, saving and search stay in view, "סימון כלא נקרא" as a small envelope;
+          // the rest wait in "אפשרויות" under ⋯, deleting last and in calm red
+          followBtn(t), saveBtn(t, null),
           h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); } }, icon("search"), "חיפוש בשרשור"),
-          readBtn(),
-          h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { printThread(); } }, icon("print"), "הדפסה / PDF"),
-          h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
-          canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
-          isAdmin() ? h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: t.id, title: t.title }); } }, icon("trash"), "מחיקת השרשור")
-            : ownThreadDeletable(t) ? h("button", { class: "act danger" + (ui.confirmDelThread === t.id ? " armed" : ""), type: "button",
-                title: "אפשר למחוק את השרשור רק כל עוד אף אחד אחר לא כתב בו",
-                onclick: function () { if (ui.confirmDelThread === t.id) deleteOwnThread(s, t); else { ui.confirmDelThread = t.id; renderMain(); } } },
-                icon("trash"), ui.confirmDelThread === t.id ? "ללחוץ שוב למחיקת השרשור" : "מחיקת השרשור") : null),
+          unreadBtn(s, t, true),
+          threadMore(s, t, canPin)),
         h("h2", { text: t.title }),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
@@ -9293,13 +9308,53 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
-  function unreadBtn(s, t) {
-    return h("button", { class: "act", type: "button", title: "השרשור יחזור ל״הודעות שלא קראת״", onclick: function () {
+  // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
+  // deleting comes last, in calm red, after a hairline
+  function threadMore(s, t, canPin) {
+    var open = ui.thMore === t.id;
+    var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
+      onclick: function (e) {
+        e.stopPropagation();
+        if (open) { closeThreadMore(); return; }
+        ui.thMore = t.id; renderMain();
+        var m = document.querySelector(".th-menu"), b = document.querySelector(".th-more-btn");
+        if (m && b) { var r = b.getBoundingClientRect(); springIn(m, r.left + r.width / 2, r.bottom); var f = m.querySelector("button"); if (f) f.focus({ preventScroll: true }); }
+      } }, icon("more"));
+    if (!open) return h("span", { class: "th-more" }, btn);
+    var del = isAdmin() ? h("button", { class: "act danger", type: "button", onclick: function () { ui.thMore = null; openModal({ kind: "hide", what: "thread", id: t.id, title: t.title }); } }, icon("trash"), "מחיקת השרשור")
+      : ownThreadDeletable(t) ? h("button", { class: "act danger" + (ui.confirmDelThread === t.id ? " armed" : ""), type: "button", title: "אפשר למחוק את השרשור רק כל עוד אף אחד אחר לא כתב בו",
+          onclick: function () { if (ui.confirmDelThread === t.id) { ui.thMore = null; deleteOwnThread(s, t); } else { ui.confirmDelThread = t.id; renderMain(); } } },
+          icon("trash"), ui.confirmDelThread === t.id ? "ללחוץ שוב למחיקת השרשור" : "מחיקת השרשור") : null;
+    return h("span", { class: "th-more" }, btn,
+      h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
+        onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        unreadBtn(s, t),
+        readBtn(),
+        h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { ui.thMore = null; renderMain(); printThread(); } }, icon("print"), "הדפסה / PDF"),
+        h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
+        canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
+        del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
+        del));
+  }
+  // refocus: closed from the keyboard, the focus goes back to the ⋯ button (drawn anew)
+  function closeThreadMore(refocus) {
+    if (!ui.thMore) return;
+    var m = document.querySelector(".th-menu"); ui.thMore = null; ui.confirmDelThread = null;
+    function done() { renderMain(); if (refocus) { var b = document.querySelector(".th-more-btn"); if (b) b.focus({ preventScroll: true }); } }
+    if (!m || STILL) { done(); return; }
+    m.classList.add("sf-out"); setTimeout(done, 150);
+  }
+  document.addEventListener("click", function () { if (ui.thMore) closeThreadMore(); });
+  // iconOnly: the small envelope with a dot in the thread's header; the full wording stays in its tooltip and in the "⋯" menu
+  function unreadBtn(s, t, iconOnly) {
+    return h("button", { class: "act" + (iconOnly ? " ic-only" : ""), type: "button", title: iconOnly ? "סימון כלא נקרא: השרשור יחזור ל״הודעות שלא קראת״" : "השרשור יחזור ל״הודעות שלא קראת״",
+      "aria-label": iconOnly ? "סימון כלא נקרא" : null, onclick: function () {
+      ui.thMore = null;
       var others = t.posts.filter(function (p) { return p.author !== state.me && !p.deleted; });
       if (!others.length) { toast("אין בשרשור הודעות של אחרים לסמן"); return; }
       (state.reads[state.me] = state.reads[state.me] || {})["t:" + t.id] = others[others.length - 1].ts - 1;
       save(); go(s.id); toast("השרשור סומן כלא נקרא");
-    } }, icon("unread"), "סימון כלא נקרא");
+    } }, icon(iconOnly ? "unreadDot" : "unread"), iconOnly ? null : "סימון כלא נקרא");
   }
 
   // search inside one thread: every message of it, whether or not it is on screen; a click goes to the message
