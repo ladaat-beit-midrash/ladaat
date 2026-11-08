@@ -8,5 +8,7 @@ window.LADAAT_CONFIG = {
   // PayPal's public "Client ID" (LIVE since 2026-10-28). It is public; the PayPal secret lives only in Supabase.
   // Empty = no PayPal button, and the credits window shows the Bit/PayBox instructions instead.
   // The sandbox ID used for testing was: AesdQBlgKr5yI613Qu_Z--UH3xD8ET0W2fA8mSnPpf99fnZpsaoGQjV-N7UKK8zzNrFuE9eEmU7wsZ_Z
-  paypalClientId: "BAAYfUwG6glov_rXK9y6yE7Um3v5RQ7pB1cwxInxnzXtxqV3bUrD63wVwOcyFA1k9Q69kgo5GANO1Zb3CI"
+  paypalClientId: "BAAYfUwG6glov_rXK9y6yE7Um3v5RQ7pB1cwxInxnzXtxqV3bUrD63wVwOcyFA1k9Q69kgo5GANO1Zb3CI",
+  // phase 2a, on since 8.11.2026 after the staging load test: read the last 90 days, older history on demand. 0 = read everything, as before
+  recentDays: 90
 };
