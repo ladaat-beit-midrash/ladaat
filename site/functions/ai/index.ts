@@ -199,8 +199,10 @@ Deno.serve(async (req) => {
     // quota like the other member actions (no credits, nothing for the management), under the same daily, per-member and per-minute limits.
     if (body.action === "transcribe") {
       if (!isId(body.post) || typeof body.file !== "string" || body.file.length > 300) return reply({ error: "בקשה לא תקינה" }, 400);
-      const { data: post } = await asMe.from("posts").select("id, files").eq("id", body.post).maybeSingle();   // the access rules decide who may ask
-      const f = (post?.files || []).find((x: any) => x?.path === body.file && /^audio\//.test(x?.type || ""));
+      const { data: post } = await asMe.from("posts").select("id, space_id, files").eq("id", body.post).maybeSingle();   // the access rules decide who may ask
+      // the file must be one of the post's own, kept under the post's own space: the server reads it with its own rights
+      const f = (post?.files || []).find((x: any) => x?.path === body.file && /^audio\//.test(x?.type || "")
+        && typeof x.path === "string" && x.path.startsWith("spaces/" + post.space_id + "/") && !x.path.includes(".."));
       if (!post || !f) return reply({ error: "ההקלטה לא נמצאה" }, 404);
       const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", body.file).maybeSingle();
       if (hit) return reply({ text: hit.text, cached: true, provider: "cache", credits: 0, usd: 0 });
@@ -213,7 +215,7 @@ Deno.serve(async (req) => {
       if (q0.total >= L0.daily - L0.reserve) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
       if (q0.mine >= L0.perMember) throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L0.perMember + " פניות). היא מתחדשת מחר בבוקר.");
       if (q0.minute >= L0.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
-      const dl = await admin.storage.from("files").download(body.file);
+      const dl = await admin.storage.from("files").download(f.path);
       if (dl.error || !dl.data) return reply({ error: "לא הצלחנו לקרוא את ההקלטה" }, 502);
       const bytes = new Uint8Array(await dl.data.arrayBuffer());
       if (bytes.length > 4 * 1024 * 1024) return reply({ error: "ההקלטה ארוכה מדי לתמלול" }, 400);
@@ -253,12 +255,6 @@ Deno.serve(async (req) => {
     if (c.enabled === false || c.features?.[kind]?.on === false)
       return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
 
-    // a task made once for everyone (the daily review questions) comes from the cache
-    const cacheKey = kind === "chazara" && typeof body.cacheKey === "string" && /^[\w:.\-]{1,80}$/.test(body.cacheKey) ? body.cacheKey : null;
-    if (cacheKey) {
-      const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
-      if (hit) return reply({ text: hit.text, provider: "cache", credits: 0, usd: 0, cached: true });
-    }
 
     // privacy: every space the prompt was taken from must be one the member sees; a private one only with their approval
     const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
@@ -280,6 +276,15 @@ Deno.serve(async (req) => {
       : Array.isArray(body.input) ? body.input.map((t: any) => ({ role: t.role === "assistant" ? "assistant" : "user", content: String(t.content || "") })) : [];
     const size = JSON.stringify(turns).length;
     if (!turns.length || size > 400000) return reply({ error: "בקשה לא תקינה" }, 400);
+
+    // a task made once for everyone (the daily review questions) comes from the cache. The key is a fingerprint of the request itself,
+    // never a name the browser sends: a member can only ever store the honest answer to that very request
+    const cacheKey = kind === "chazara" ? "chazara:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+      new TextEncoder().encode(systemFor(kind, "gemini", !!body.json, c.prompts || {}) + "\u0000" + JSON.stringify(turns))))].map((x) => x.toString(16).padStart(2, "0")).join("") : null;
+    if (cacheKey) {
+      const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
+      if (hit) return reply({ text: hit.text, provider: "cache", credits: 0, usd: 0, cached: true });
+    }
     const json = !!body.json;
 
     const routes = { ...ROUTES, ...(b.routes || {}) };
@@ -310,7 +315,8 @@ Deno.serve(async (req) => {
       const auto = AUTO_KINDS.includes(kind);
       if (q.total >= L.daily || (!auto && q.total >= L.daily - L.reserve))
         throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
-      if (!auto && q.mine >= L.perMember)
+      // the automatic tasks pass the member's own cap only for the management; a member's browser runs them too, and must not use them to pass it
+      if ((!auto || !prof.is_admin) && q.mine >= L.perMember)
         throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L.perMember + " פניות). היא מתחדשת מחר בבוקר.");
       if (q.minute >= L.perMinute) {
         await wait(6000);
@@ -335,12 +341,18 @@ Deno.serve(async (req) => {
     });
     if (error) return reply({ error: "התשובה התקבלה אבל החיוב לא נרשם: " + error.message }, 500);
 
-    const names = body.names && typeof body.names === "object" ? body.names : {};
+    // the names to put back: only "חבר N" labels, each to the name of a real member, so the browser cannot make the AI's post say anything else
+    const known: Record<string, string> = {};
+    if (kind === "post" && body.names && typeof body.names === "object") {
+      const { data: ppl } = await admin.from("profiles").select("name");
+      const real = new Set((ppl || []).map((r: any) => String(r.name)));
+      for (const [k, v] of Object.entries(body.names)) if (/^חבר \d{1,4}$/.test(k) && typeof v === "string" && real.has(v)) known[k] = v;
+    }
     const out: Record<string, unknown> = { text: a.text, data, provider: route, credits, usd, balance };
 
     // a post in the AI's name, written here with the member who asked for it
     if (kind === "post" && body.post && isId(body.post.id) && isId(body.post.space)) {
-      const p = body.post, text = unmask(a.text, names).trim();
+      const p = body.post, text = unmask(a.text, known).trim();
       // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
       if (isId(p.thread)) {
         const { data: th } = await asMe.from("threads").select("id").eq("id", p.thread).maybeSingle();
