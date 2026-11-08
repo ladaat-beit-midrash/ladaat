@@ -112,6 +112,10 @@ img.av { object-fit: cover; }
 .name-link.on, .mention-hc.on { background-image: linear-gradient(90deg, transparent, var(--pres-gold) 16%, var(--pres-gold) 84%, transparent);
   background-repeat: no-repeat; background-size: 100% 1.5px; background-position: 0 calc(100% - 1px); }
 .name-link.on:hover { text-decoration: none; }
+/* on a picture or initials circle: a fine gold ring a hair outside its own frame; an outline, so it takes no room and moves nothing */
+.av.on[data-pres] { outline: 1.5px solid var(--pres-gold); outline-offset: 2px; }
+.av.sm.on[data-pres] { outline-width: 1.25px; outline-offset: 1.5px; }
+.av.xl.on[data-pres] { outline-width: 2px; outline-offset: 4px; }
 /* on the business card: a gold dot in its top corner, inside the gold frame, with a slow, soft halo */
 .mcard-face > .mcard-pres { position: absolute; top: 18px; right: 18px; width: 9px; height: 9px; margin: 0; z-index: 2;
   box-shadow: 0 0 0 1px rgb(255 255 255 / .55), 0 1px 2px rgb(110 80 25 / .35); }
@@ -3717,8 +3721,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function avatar(id, cls) {
     if (id === AI) return h("span", { class: "av ai", "aria-hidden": "true", text: "AI" });
     var u = user(id);
-    if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : ""), alt: "" }), u.photo);
-    return h("span", { class: "av seal" + (cls ? " " + cls : ""), "aria-hidden": "true", text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });
+    // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
+    var pres = isHere(id) ? " on" : "";
+    if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
+    return h("span", { class: "av seal" + (cls ? " " + cls : "") + pres, "data-pres": id, "aria-hidden": "true", text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
