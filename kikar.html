@@ -4062,6 +4062,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
+    var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = "flow";   // every thread opens in continuous reading
@@ -4077,12 +4078,25 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (tap && (!tid || !mainEl.contains(tap))) tap = null;
       document.documentElement.setAttribute("data-lx-nav", tap ? "zoom" : dir);
       if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
-      var drawn = false;
-      var vt = document.startViewTransition(function () { drawn = true; mainEl.style.viewTransitionName = ""; render(); place(); });
+      var drawn = false, shrinkRow = null;
+      var vt = document.startViewTransition(function () {
+        drawn = true; mainEl.style.viewTransitionName = ""; render(); place();
+        // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
+        if (!tap && leftThread && !tid) {
+          var row = mainEl.querySelector('.thread-row[data-t="' + leftThread + '"]'), rr = row && row.getBoundingClientRect();
+          if (rr && rr.bottom > 0 && rr.top < window.innerHeight) {
+            shrinkRow = row; mainEl.style.viewTransitionName = "none"; row.style.viewTransitionName = "lx-main";
+            document.documentElement.setAttribute("data-lx-nav", "zoom");
+          }
+        }
+      });
       // the page always changes, even if the browser drops the animation (a hidden tab, a busy frame)
       setTimeout(function () { if (!drawn) vt.skipTransition(); }, 300);
       vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
-      vt.finished.catch(function () {}).then(function () { document.documentElement.removeAttribute("data-lx-nav"); if (tap) tap.style.viewTransitionName = ""; });
+      vt.finished.catch(function () {}).then(function () {
+        document.documentElement.removeAttribute("data-lx-nav"); if (tap) tap.style.viewTransitionName = "";
+        if (shrinkRow) { shrinkRow.style.viewTransitionName = ""; mainEl.style.viewTransitionName = ""; }
+      });
     } else {
       mainEl.classList.add("enter"); clearTimeout(go.t); go.t = setTimeout(function () { mainEl.classList.remove("enter"); }, 450);
       render(); place();
@@ -6275,7 +6289,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var canPin = isAdmin();
     var mineT = t.author === state.me;
     return h("div", { class: "main" },
-      h("button", { class: "back", type: "button", onclick: function () { ui.thread = null; render(); } }, "כל השרשורים ב" + s.name),
+      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } }, "כל השרשורים ב" + s.name),
       h("div", { class: "thread-title" },
         h("div", { class: "row" },
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
@@ -8501,7 +8515,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
     var replies = Math.max(0, t.posts.length - 1);
-    return h("li", null, h("div", { class: "thread-row" + (n ? " has-new" : ""), role: "button", tabindex: "0",
+    return h("li", null, h("div", { class: "thread-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
       onclick: function () { go(s.id, t.id); }, onkeydown: function (e) { if (e.key === "Enter") go(s.id, t.id); } },
       h("span", { class: "t" },
         h("span", { class: "row", style: "gap:8px" },
