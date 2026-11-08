@@ -6239,7 +6239,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           setMeta({ tags: [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; }) });
         } }), c);
     }));
-    var bodyTa = draftInput("textarea", bodyId, kind === "article" ? "גוף המאמר. אחרי הפרסום חברי בית המדרש יוכלו לדון בו." : W("מה תרצו להעלות לדיון?", "על איזה דף, ומה החידוש?"), { rows: kind === "article" ? 10 : 4, rich: true });
+    var bodyTa = draftInput("textarea", bodyId, kind === "article" ? "גוף המאמר. אחרי הפרסום חברי בית המדרש יוכלו לדון בו." : W("מה תרצו להעלות לדיון?", "על איזה דף, ומה החידוש?"), { rows: kind === "article" ? 10 : 4, rich: true, "data-fk": srcKey });
     bodyTa.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); var fm = bodyTa.closest("form"); if (fm) fm.requestSubmit(); } });
     var pv = bodyTa.rich ? null : previewBox(bodyTa, function () {
       var tt = (ui.drafts[titleId] || "").trim();
@@ -7111,7 +7111,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       ui.drafts[id] = ta.value; hidePop();
     }
     var ta = draftInput("textarea", id, t ? "כתבו תגובה… (@ כדי לתייג)" : "כתבו הודעה… (@ כדי לתייג)", {
-      rows: t ? 3 : 2, rich: !!t,
+      rows: t ? 3 : 2, rich: !!t, "data-fk": key,
       onkeydown: function (e) {
         if (!pop.hidden && popItems.length) {
           if (e.key === "ArrowDown") { e.preventDefault(); popActive = (popActive + 1) % popItems.length; paintPop(); return; }
@@ -10536,6 +10536,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (now) el.src = now; else window.LADAAT_DB.fileUrl(ref).then(function (u) { el.src = u; }, function () {});
     return el;
   }
+  // paste and drop of a file into a writing box (data-fk names its attachment list): the same path as the attach button, with the same type and size limits.
+  // A paste that carries words stays plain text; the box's own handlers keep that. Boxes with no attachment list (edit, quick share) are left alone
+  function dropKey(t) { var b = t && t.closest ? t.closest("[data-fk]") : null; return b ? b.getAttribute("data-fk") : null; }
+  document.addEventListener("paste", function (e) {
+    var key = dropKey(e.target), cd = e.clipboardData; if (!key || !cd || !cd.files || !cd.files.length || cd.getData("text/plain")) return;
+    e.preventDefault(); e.stopPropagation();
+    [].slice.call(cd.files).forEach(function (f) { addFile(key, f); });
+  }, true);
+  document.addEventListener("drop", function (e) {
+    var key = dropKey(e.target), dt = e.dataTransfer; if (!key || !dt || !dt.files || !dt.files.length) return;
+    e.preventDefault(); e.stopPropagation();
+    [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
+  }, true);
   function attachBtn(key) {
     var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
@@ -10544,6 +10557,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
   }
   function addFile(key, file) {
+    if (!/^(image\/|audio\/|application\/pdf$)/.test(file.type)) { toast("אפשר לצרף תמונה, PDF או הקלטה."); return; }
     if (LIVE) { uploadAtt(key, file); return; }
     var list = ui.att[key] = ui.att[key] || [];
     if (/^image\//.test(file.type)) {
