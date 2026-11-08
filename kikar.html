@@ -10710,8 +10710,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
-      else render();
+      else if (!(PARTIAL && st === state && partialLive())) render();
     }, function () { refreshFull = true; });
+  }
+  // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only
+  // what shows messages is drawn again: the open chat or discussion, the side panel's chat, and the side list with its unread counts.
+  // Any other screen (the home page, a list, a member's page) is drawn whole, as before. What sits around the open list (the head's
+  // "new messages" line) catches up on the next move.
+  var PARTIAL = LIVE && !!(window.LADAAT_CONFIG || {}).partialRedraw;
+  function partialLive() {
+    var s = space(ui.space);
+    if (!s || !(s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts"))) return false;
+    if (!softLive()) return false;
+    renderSide();
+    return true;
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
