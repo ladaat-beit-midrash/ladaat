@@ -307,6 +307,23 @@
     });
   }
   // the next two hundred older messages of a chat
+  // a chat back to a given moment (a search hit older than what the page holds): everything between it and what the page holds, in one
+  // keyset read, so the chat stays whole from there on. The promise ends once the rows are in; the page then draws (onLive)
+  function loadChatUntil(spaceKey, ms) {
+    var id = spaceDbId(spaceKey), name = "chat-until " + id + " " + ms;
+    if (!RECENT_DAYS || !raw || complete.chats[id]) return Promise.resolve();
+    onDemand(name, async function () {
+      var oldest = null;
+      raw.posts.forEach(function (p) { if (p.space_id === id && !p.thread_id && (!oldest || p.created_at < oldest)) oldest = p.created_at; });
+      var rows = await keysetAll(function () {
+        var q = sb.from("posts").select("*").eq("space_id", id).is("thread_id", null).gte("created_at", ISO(ms));
+        return oldest ? q.lt("created_at", oldest) : q;
+      }, ["created_at", "id"]);
+      rows.forEach(function (p) { patch("posts", p); });
+      await reactionsOf(rows.map(function (p) { return p.id; }));
+    });
+    return Promise.resolve(pending[name]);
+  }
   function loadOlderChat(spaceKey) {
     var id = spaceDbId(spaceKey);
     if (!RECENT_DAYS || !raw || complete.chats[id]) return false;
@@ -1353,7 +1370,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

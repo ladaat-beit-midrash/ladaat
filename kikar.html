@@ -8386,6 +8386,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (ui.srv === box && ui.space === "__search") renderMain();
     });
   }
+  // a hit in a chat, older than the messages the page holds: the chat is read back to it first, then opened on it
+  function openHit(x) {
+    var held = !x.t && (space(x.s.id).messages || []).some(function (m) { return m.id === x.p.id; });
+    if (x.t || held || !LIVE || !window.LADAAT_DB.loadChatUntil) return go(x.s.id, x.t ? x.t.id : null, x.p.id);
+    toast("קוראים את הצ'אט עד ההודעה…");
+    window.LADAAT_DB.loadChatUntil(x.s.id, x.p.ts).then(function () { setTimeout(function () { go(x.s.id, null, x.p.id); }, 120); });
+  }
   function renderSearch() {
     var q = ui.q.trim(), ql = q.toLowerCase();
     var threads = [], posts = [], srv = serverHits(q);
@@ -8427,7 +8434,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           threads.length ? h("ul", { class: "threads" }, threads.map(function (t) { return threadRow(t, q); })) : h("div", { class: "empty", text: "לא נמצאו שרשורים." })),
         h("div", { class: "panel" }, h("h4", null, "הודעות (" + posts.length + ")"),
           posts.length ? h("ul", { class: "feed" }, posts.slice(0, srv ? posts.length : 40).map(function (x) {
-            return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
+            return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { openHit(x); } },
               avatar(x.p.author),
               h("span", { class: "t" }, h("b", { text: user(x.p.author).name }),
                 h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
