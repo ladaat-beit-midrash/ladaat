@@ -911,6 +911,32 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .dock-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--head); color: var(--head-ink); }
 .dock-head .ic { stroke: var(--head-ink); fill: none; }
 .dock-head .where { font-size: .8rem; color: var(--head-muted); }
+/* the side panel's title as a quiet switch, and the small list it opens: other talks, latest first, with unread counts, and a new talk */
+.dock-head { position: relative; }
+.dock-sw-btn { display: inline-flex; align-items: center; gap: 7px; border: none; background: none; color: inherit; font: inherit; padding: 3px 7px; margin-inline-start: -4px;
+  border-radius: 7px; cursor: pointer; text-align: start; }
+.dock-sw-btn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-sw-btn:hover, .dock-sw-btn[aria-expanded="true"] { background: rgb(255 255 255 / .1); }
+.dock-sw-chev { flex: none; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; opacity: .7; transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--m-base) var(--m-out); }
+.dock-sw-btn[aria-expanded="true"] .dock-sw-chev { transform: translateY(1px) rotate(-135deg); }
+.dock-sw { position: absolute; top: calc(100% + 4px); inset-inline: 10px; z-index: 6; max-height: 330px; overflow: auto; display: flex; flex-direction: column; gap: 1px; padding: 5px;
+  border-radius: 12px; background: var(--surface); color: var(--ink); text-align: start;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 16px 36px -14px rgb(15 35 64 / .38); }
+.dock-sw-row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 6px 9px; border: none; background: none; border-radius: 8px; font: inherit; font-size: .88rem;
+  color: var(--ink); text-align: start; cursor: pointer; }
+.dock-sw-row:hover, .dock-sw-row:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.dock-sw-row.cur { color: var(--accent); font-weight: 600; }
+.dock-sw-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-sw-row .unread-b { flex: none; }
+.dock-sw-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.dock-sw-ic .ic { width: 14px; height: 14px; stroke: var(--accent); fill: none; }
+.dock-sw-new { color: var(--accent); }
+.dock-sw-sep { height: 1px; margin: 4px 8px; background: var(--line); flex: none; }
+.dock-sw-back { align-self: flex-start; border: none; background: none; padding: 3px 8px; font: inherit; font-size: .8rem; color: var(--muted); cursor: pointer; }
+.dock-sw input { box-sizing: border-box; width: 100%; margin: 2px 0 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: .88rem;
+  background: var(--surface); color: var(--ink); }
+.dock-sw-empty { padding: 8px 10px; font-size: .84rem; color: var(--muted); }
 .dock-head .act { color: var(--head-ink) !important; }
 .dock-panel > .panel { border: none; border-radius: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; box-shadow: none; }
 .dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); }
