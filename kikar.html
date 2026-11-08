@@ -2014,7 +2014,15 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
      settle and fills, the count rolls up to its new number, and a faint halo breathes out. Taken back: the wash ebbs away, the icon settles
      and the count rolls down. --pop-d carries a motion on through the redraws that follow a click on the real site (applyPops) */
   .lx-pop, .lx-unpop { position: relative; isolation: isolate; }
-  .lx-pop .ic { animation: lx-pop .52s var(--m-spring) var(--pop-d, 0s) both; }
+  .lx-pop .ic { animation: lx-pop .46s cubic-bezier(.3, .7, .4, 1) var(--pop-d, 0s) both; }
+  .lx-pop .ic, .lx-unpop .ic { transform-origin: 50% 55%; }
+  /* the bloom (burst() draws it at the icon's centre): a fine ring opening out, and five sparks drifting outward */
+  .rx-burst { position: absolute; width: 0; height: 0; z-index: 3; pointer-events: none; }
+  .rx-ring { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 65%, transparent); animation: rx-ring .55s var(--m-out) var(--pop-d, 0s) both; }
+  .rx-spark { position: absolute; left: -1.5px; top: -1.5px; width: 3px; height: 3px; border-radius: 50%; background: var(--accent);
+    animation: rx-spark .62s var(--m-out) var(--pop-d, 0s) both; }
+  .rx-spark:nth-child(odd) { background: var(--pres-gold); }
   .lx-pop .ic path { animation: lx-fill .45s ease var(--pop-d, 0s) both; }
   .lx-pop::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
     background: color-mix(in srgb, var(--accent) 11%, transparent); animation: lx-halo .62s var(--m-out) var(--pop-d, 0s) both; }
@@ -2029,14 +2037,19 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 }
 @media (prefers-reduced-motion: reduce) { #lx-bar .lx-prog, #lx-bar .lx-ttl { transition: none; } }
 /* restrained on purpose (Moshe: "מכובד, אלגנטי ורך"): a small rise and a soft settle, no tilt; the same for every kind of mark, in forum and chat */
-@keyframes lx-pop { 0% { transform: scale(.82); } 50% { transform: scale(1.14); } 78% { transform: scale(.97); } 100% { transform: none; } }
+/* a clearly felt spring that still settles with dignity (Moshe: "לא מספיק ניכרת"): 1 → 1.35 → 0.92 → 1 in about 450ms */
+@keyframes lx-pop { 0% { transform: scale(1); } 34% { transform: scale(1.35); } 66% { transform: scale(.92); } 100% { transform: none; } }
+@keyframes rx-ring { 0% { opacity: .9; transform: scale(.45); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes rx-spark { 0% { opacity: 0; transform: rotate(var(--a)) translateY(-6px) scale(.7); } 22% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-19px) scale(.35); } }
 @keyframes rx-sweep { 0% { opacity: 1; transform: scaleX(0); } 60% { opacity: 1; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(1); } }
 @keyframes rx-ebb { 0% { opacity: .8; transform: scaleX(1); } 100% { opacity: 0; transform: scaleX(0); } }
-@keyframes rx-up { from { opacity: 0; transform: translateY(70%); } to { opacity: 1; transform: none; } }
+@keyframes rx-up { 0% { opacity: 0; transform: translateY(80%); } 60% { opacity: 1; transform: translateY(-18%); } 100% { opacity: 1; transform: none; } }
 @keyframes rx-down { from { opacity: 0; transform: translateY(-70%); } to { opacity: 1; transform: none; } }
 @keyframes lx-fill { from { fill-opacity: 0; } to { fill-opacity: 1; } }
 @keyframes lx-halo { from { opacity: 1; transform: scale(.9); } to { opacity: 0; transform: scale(1.18, 1.32); } }
-@keyframes lx-unpop { 0% { transform: scale(.88); } 100% { transform: none; } }
+/* taken back: a soft shrink and fade, then back to rest */
+@keyframes lx-unpop { 0% { transform: none; opacity: 1; } 40% { transform: scale(.8); opacity: .5; } 100% { transform: none; opacity: 1; } }
 /* MOTION 2: a surface grows from what opened it (springIn sets the origin) and leaves a little faster; a count that grew swells once;
    "מקליד" dots breathe; loading shows quiet bars with a slow light. Transform and opacity only */
 @media (prefers-reduced-motion: no-preference) {
@@ -6692,6 +6705,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     POPS[pid + "|" + e] = { t: performance.now(), cls: given ? "lx-pop" : "lx-unpop" };
     applyPops();
   }
+  // the bloom of a mark just given, centred on its icon: a fine ring that opens out and fades, and five tiny sparks, blue and gold,
+  // that drift outward and vanish. Drawn on the button itself, so it follows the button through a redraw like the rest of the motion
+  function burst(b, age) {
+    var old = b.querySelector(".rx-burst"); if (old) old.remove();
+    var ic = b.querySelector(".ic"); if (!ic) return;
+    var br = b.getBoundingClientRect(), ir = ic.getBoundingClientRect();
+    var bu = h("span", { class: "rx-burst", "aria-hidden": "true", style: "left:" + Math.round(ir.left - br.left + ir.width / 2 - b.clientLeft) + "px;top:" + Math.round(ir.top - br.top + ir.height / 2 - b.clientTop) + "px" },
+      h("i", { class: "rx-ring" }));
+    [0, 72, 144, 216, 288].forEach(function (a) { bu.appendChild(h("i", { class: "rx-spark", style: "--a:" + (a + 18) + "deg" })); });
+    b.appendChild(bu);
+    setTimeout(function () { bu.remove(); }, Math.max(0, 760 - (age || 0)));
+  }
   function applyPops() {
     if (STILL) { POPS = {}; return; }
     var now = performance.now();
@@ -6704,6 +6729,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         b.classList.remove("lx-pop", "lx-unpop");
         b.style.setProperty("--pop-d", (-age / 1000).toFixed(3) + "s");
         void b.offsetWidth; b.classList.add(pp.cls); b._popT = pp.t;
+        if (pp.cls === "lx-pop") burst(b, age);
         setTimeout(function () { b.classList.remove(pp.cls); b.style.removeProperty("--pop-d"); b._popT = null; }, Math.max(0, 760 - age));
       });
     });
@@ -10156,7 +10182,31 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("button", { class: "btn sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
       el.parentNode.insertBefore(bar, el); inp.focus(); inp.select();
     }
-    // wraps the selected words (one line only) in a link, a hover note or a spoiler; a collapsed caret gets a sample word to replace
+    // a selection over several lines: the stored mark cannot cross a line, so each line's part gets its own mark with the same address or words
+    // (the lines are done from the last to the first, so the earlier positions stay true); it reads and behaves as one link, and saves exactly
+    function wrapLines(kind, val, r) {
+      var pieces = [], used = false, w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) {
+        var t = w.currentNode; if (!r.intersectsNode(t)) continue;
+        var a = t === r.startContainer ? r.startOffset : 0, b = t === r.endContainer ? r.endOffset : t.length;
+        var tx = t.data.slice(a, b); a += /^[\s​]*/.exec(tx)[0].length; b -= /[\s​]*$/.exec(tx)[0].length;
+        if (b <= a) continue;
+        if (kind !== "spoil" && t.parentNode.closest && t.parentNode.closest("a,.note-m")) used = true;
+        pieces.push({ t: t, a: a, b: b });
+      }
+      if (used) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
+      if (!pieces.length) return;
+      for (var i = pieces.length - 1; i >= 0; i--) {
+        var p = pieces[i], rg = document.createRange(), s2 = getSelection(), n = document.createElement(kind === "link" ? "a" : "span");
+        rg.setStart(p.t, p.a); rg.setEnd(p.t, p.b); s2.removeAllRanges(); s2.addRange(rg);
+        if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
+        else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("title", val); }
+        else n.className = "spoil";
+        n.appendChild(document.createTextNode(p.t.data.slice(p.a, p.b)));
+        exec("insertHTML", n.outerHTML + String.fromCharCode(0x200B));
+      }
+    }
+    // wraps the selected words in a link, a hover note or a spoiler (over several lines: wrapLines); a collapsed caret gets a sample word to replace
     function wrapSel(kind, val, label) {
       var s = sel0(); if (!s) return;
       var r = s.getRangeAt(0);
@@ -10168,7 +10218,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         r = document.createRange(); r.setStart(c, o - dflt.length); r.setEnd(c, o); s.removeAllRanges(); s.addRange(r);
       }
       var frag = r.cloneContents();
-      if (frag.querySelector("div,p,li,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,br")) { toast("את הסימון הזה אפשר לשים על מילים בשורה אחת."); return; }
+      if (frag.querySelector("div,p,li,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,br")) { wrapLines(kind, val, r); return; }
       if (kind !== "spoil" && (frag.querySelector("a,.note-m") || closestIn("a,.note-m"))) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
       var n = document.createElement(kind === "link" ? "a" : "span");
       if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
