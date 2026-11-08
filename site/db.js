@@ -11,6 +11,8 @@
   "use strict";
   var cfg = window.LADAAT_CONFIG;
   // the connection's heartbeat runs in a worker, because browsers slow down the timers of a page in the background and the server cuts a socket that is silent for a minute
+  // the link in the password-reset email lands here with type=recovery; noted before the client reads and clears the address
+  var RECOVERY = /type=recovery/.test(String(location.hash) + String(location.search));
   var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true },
     realtime: { worker: !!window.Worker, heartbeatCallback: function (status) { if (status === "disconnected") try { sb.realtime.connect(); } catch (e) {} } } });
 
@@ -1008,6 +1010,8 @@
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
   async function signOut() { raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
   async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
+  // a new password for the signed-in member (after the reset email, or from the personal settings)
+  async function changePassword(pw) { return authHe(await sb.auth.updateUser({ password: pw })); }
   async function applicationStatus(email) { var r = await sb.rpc("application_status", { applicant_email: email }); return r.data || null; }
 
   // a new application with its recommenders, in one call: either all of it is saved or none (update-15.sql).
@@ -1371,7 +1375,7 @@
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };

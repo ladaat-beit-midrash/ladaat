@@ -5793,7 +5793,28 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
       sigAllowed() ? sigPanel() : null,
       emailPrefsPanel(),
+      LIVE ? passwordPanel() : null,
       signOutPanel());
+  }
+  // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
+  function passwordPanel() {
+    var p1 = h("input", { id: "cp-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
+    var p2 = h("input", { id: "cp-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
+    var er = h("div", { class: "err", "aria-live": "polite" });
+    return h("form", { class: "panel prefs-panel", onsubmit: function (e) {
+      e.preventDefault();
+      if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
+      if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
+      window.LADAAT_DB.changePassword(p1.value).then(function (r) {
+        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא הוחלפה. אם זה חוזר, צאו וכנסו שוב, או השתמשו ב״שכחתי סיסמה״."; return; }
+        p1.value = ""; p2.value = ""; er.textContent = ""; toast("הסיסמה הוחלפה");
+      }, function () { er.textContent = "הסיסמה לא הוחלפה. נסו שוב בעוד רגע."; });
+    } },
+      h("h4", null, "שינוי סיסמה"),
+      h("label", { class: "field", for: "cp-pw1" }, "סיסמה חדשה", p1),
+      h("label", { class: "field", for: "cp-pw2" }, "הסיסמה שוב", p2),
+      er,
+      h("div", { class: "row" }, h("button", { class: "btn sm", type: "submit" }, "החלפת הסיסמה")));
   }
   function renderProfile(id) {
     var u = user(id), mine = id === state.me;
@@ -11013,6 +11034,30 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     return h("canvas", { id: "gate-bg", "aria-hidden": "true" });
   }
+  // after the link in the reset email: the member chooses a new password and goes in
+  function recoveryForm() {
+    var p1 = h("input", { id: "r-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
+    var p2 = h("input", { id: "r-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
+    var er = h("div", { class: "err", "aria-live": "polite" });
+    function done(e) {
+      e.preventDefault();
+      if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
+      if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
+      window.LADAAT_DB.changePassword(p1.value).then(function (r) {
+        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא נשמרה. ייתכן שהקישור כבר אינו תקף. בקשו קישור חדש ב״שכחתי סיסמה״."; return; }
+        ui.recovery = false; try { history.replaceState(null, "", location.pathname); } catch (x) {}
+        window.LADAAT_DB.session().then(function (s) { if (s) startSession(s.user.id).then(function () { toast("הסיסמה הוחלפה. מעכשיו נכנסים איתה."); }); else render(); });
+      }, function () { er.textContent = "הסיסמה לא נשמרה. נסו שוב בעוד רגע."; });
+    }
+    return h("form", { class: "gate-card login-card", onsubmit: done },
+      h("h2", { text: "בחירת סיסמה חדשה" }),
+      h("p", { class: "small-note", style: "text-align:center", text: "בחרו סיסמה חדשה לכניסה לבית המדרש." }),
+      h("label", { class: "field", for: "r-pw1" }, "סיסמה חדשה", p1),
+      h("label", { class: "field", for: "r-pw2" }, "הסיסמה שוב", p2),
+      er,
+      h("button", { class: "btn wide", type: "submit" }, "שמירת הסיסמה וכניסה"),
+      h("button", { class: "act", type: "button", onclick: function () { ui.recovery = false; try { history.replaceState(null, "", location.pathname); } catch (x) {} window.LADAAT_DB.signOut().then(function () { render(); }, function () { render(); }); } }, "ביטול"));
+  }
   function renderGate(gate) {
     gate.hidden = false;
     var photo = "";
@@ -11225,7 +11270,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         brand,
         phoneNotice(),
         h("div", { class: "entry-col" },
-          myApp ? appStatusCard(myApp) : setPwUser ? h("form", { class: "gate-card login-card", onsubmit: setPassword },
+          ui.recovery ? recoveryForm() : myApp ? appStatusCard(myApp) : setPwUser ? h("form", { class: "gate-card login-card", onsubmit: setPassword },
             h("h2", { text: setPwUser.id ? "ברוך הבא, " + first(setPwUser.id) : "ברוך הבא לבית המדרש" }),
             h("p", { class: "small-note", style: "text-align:center", text: "זו הכניסה הראשונה שלך. בחר סיסמה קבועה, ומעכשיו תיכנס עם המייל והסיסמה." }),
             h("label", { class: "field", for: "s-pw1" }, "סיסמה", pw1),
@@ -12045,8 +12090,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     window.LADAAT_DB.onSaveState = showSaveState;
     window.LADAAT_DB.onError = function (errs) { if (window.console) console.warn(errs); };
     // the entry page first; if this browser is already signed in, the site opens a moment later
+    if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;
     render(); openFromHash();
-    window.LADAAT_DB.session().then(function (s) { if (s && !state.me) startSession(s.user.id); }, function () {});
+    window.LADAAT_DB.session().then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
