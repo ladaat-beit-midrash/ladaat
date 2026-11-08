@@ -517,6 +517,29 @@
     return st;
   }
 
+  // ---------- phase 2b, step 4: search and unread counts by the server (config.js serverSearch; update-62.sql) ----------
+  // Both answer under the database's reading rules, so a private place or married content never shows up in a result or a count.
+  // Each answers null when the switch is off or the database does not have update-62 yet, and the page then searches and counts itself.
+  var SERVER_SEARCH = !!cfg.serverSearch;
+  // messages holding the words, newest first, 50 at a time; before: the time (ms) of the last one shown, for the next page
+  async function searchPosts(q, before) {
+    if (!SERVER_SEARCH || !meNow) return null;
+    var r = await sb.rpc("search_posts", { q: String(q || ""), before: before ? ISO(before) : null, lim: 50 });
+    if (r.error) { if (r.error.code !== "PGRST202") logFail("search", r.error); return null; }
+    return (r.data || []).map(function (row) {
+      return { post: makePost(row, null, null, null, meNow), space: idToSlug[row.space_id] || row.space_id, thread: row.thread_id || null };
+    });
+  }
+  // { "t:<thread>": n, "s:<chat>": n, me: messages I wrote }, keyed as the page keys its read marks
+  async function unreadCounts() {
+    if (!SERVER_SEARCH || !meNow) return null;
+    var r = await sb.rpc("unread_counts");
+    if (r.error) { if (r.error.code !== "PGRST202") logFail("unread counts", r.error); return null; }
+    var out = {};
+    (r.data || []).forEach(function (x) { out[String(x.k).replace(/^s:(.+)$/, function (_, id) { return "s:" + (idToSlug[id] || id); })] = x.n; });
+    return out;
+  }
+
   // ---------- phase 2b, step 2: the state changes in place (config.js liveInPlace) ----------
   // A live message or mark changes only its own object in the state the page holds, instead of a build of everything. The rows changed
   // since the page last took its state are listed; anything else (another table, a full read, a message the page cannot place) makes the
@@ -1314,7 +1337,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

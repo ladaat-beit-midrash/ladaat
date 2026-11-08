@@ -192,7 +192,8 @@ const CASES = {
     let reads = 0; DB.live((full) => { if (full) reads++; });
     await new Promise((r) => setTimeout(r, 90));
     const then = reads; await new Promise((r) => setTimeout(r, 140));
-    assert(reads - then <= 1, "רק הניסיון עצמו קורא");
+    // only the tries themselves read: the fourth retry's may land just after the count began; without the change, 5 or more
+    assert(reads - then <= 2, "רק הניסיון עצמו קורא: " + (reads - then));
   },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);

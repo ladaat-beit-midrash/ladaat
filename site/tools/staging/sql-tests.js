@@ -161,6 +161,37 @@ const T58 = {
   },
 };
 
+const T62 = {
+  "חיפוש ומונים: רווק לא מוצא ולא סופר תוכן לנשואים ופורום פרטי; נשוי חבר בפורום ומנהל כן": async () => seenBy(
+    `insert into categories (name, sort, married_only) values ('לנשואים-62', 96, true) on conflict (name) do update set married_only = true;
+     insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-00000000f070', '${FORUM}', 'thread', 'נשואים', '${A}', '{לנשואים-62}');
+     insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-00000000f071', '${FORUM}', '00000000-0000-4000-8000-00000000f070', '${A}', 'סודנשואיםשישים');
+     insert into spaces (id, kind, is_public, name, owner, created_at) values ('00000000-0000-4000-8000-00000000e062', 'forum', false, 'פרטי', '${A}', now());
+     insert into space_members values ('00000000-0000-4000-8000-00000000e062', '${A}'), ('00000000-0000-4000-8000-00000000e062', '${B}');
+     insert into threads (id, space_id, kind, title, author) values ('00000000-0000-4000-8000-00000000f072', '00000000-0000-4000-8000-00000000e062', 'thread', 'פרטי', '${A}');
+     insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-00000000f073', '00000000-0000-4000-8000-00000000e062', '00000000-0000-4000-8000-00000000f072', '${A}', 'סודפרטישישים')`,
+    `select 'm' tbl, count(*)::int n from search_posts('סודנשואיםשישים') union all select 'p', count(*)::int from search_posts('סודפרטישישים')
+     union all select 'u', coalesce(sum(n), 0)::int from unread_counts() where k in ('t:00000000-0000-4000-8000-00000000f070', 't:00000000-0000-4000-8000-00000000f072')`,
+    // A wrote both, so nothing of them is unread for A
+    (o) => o.A === "m:1,p:1,u:0" && o.B === "m:1,p:1,u:2" && o.C === "m:0,p:0,u:0"),
+  "סימון קריאה מאפס את המונה, וההודעות שלי לא נספרות": async () => {
+    const r = await as(B, `create temp table x on commit drop as select k, n from unread_counts();
+        insert into reads (member_id, key, read_at) values ('${B}', 's:${LOBBY}', now()) on conflict (member_id, key) do update set read_at = now();
+        create temp table y on commit drop as select k, n from unread_counts()`,
+      `select (select n from x where k = 's:${LOBBY}') before_read, (select n from y where k = 's:${LOBBY}') after_read,
+        (select n from y where k = 'me') mine, (select count(*)::int from posts where author = '${B}') wrote`);
+    const o = one(r); return (o.before_read > 0 && o.after_read == null && o.mine === o.wrote) || r.error || JSON.stringify(o);
+  },
+  "זר בלי חשבון לא מריץ את החיפוש ואת המונים": async () => {
+    const [r] = await sql(STAGING, `select has_function_privilege('anon', 'public.search_posts(text,timestamptz,int)', 'execute') s, has_function_privilege('anon', 'public.unread_counts()', 'execute') u`);
+    return (r.s === false && r.u === false) || JSON.stringify(r);
+  },
+  "החיפוש עובר דרך האינדקס, גם לחלק ממילה": async () => {
+    const r = await sql(STAGING, `set local enable_seqscan = off; explain select id from posts where text ilike '%הדגמ%'`);
+    return r.some((x) => /posts_text_trgm/.test(Object.values(x)[0])) || JSON.stringify(r).slice(0, 300);
+  },
+};
+
 // runs `setup` as the server, then `query` as the management (A), a married member (B) and a single one (C); each answer joined as "tbl:n,..."
 async function seenBy(setup, query, ok) {
   const as3 = [["A", A], ["B", B], ["C", C]].map(([k, id]) =>
@@ -328,6 +359,16 @@ async function runAll(tests) {
     if (!left.no_table || left.cols || left.priv) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובצי ההחזרה מחזירים למצב הקודם");
     for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
     console.log("57 ו-59 הורצו שוב, פעמיים (בטוחים להרצה חוזרת)");
+  }
+  else if (which === "62") {
+    await sql(STAGING, file("update-62.sql"));
+    console.log("update-62 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T62);
+    await sql(STAGING, file("update-62-revert.sql"));
+    const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('search_posts', 'unread_counts'))::int fn, to_regclass('public.posts_text_trgm') is null no_index`);
+    if (left.fn || !left.no_index) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
+    await sql(STAGING, file("update-62.sql")); await sql(STAGING, file("update-62.sql"));
+    console.log("update-62 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   }
   else if (which === "order") {
     // the order the live site may meet: 57, 58, 59 one after the other, and the reverts while 58 stays. Every member must still read the list
