@@ -3459,7 +3459,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // opens the member's own Otzaria program (if it is installed) on a search for the source; the search route is used because the program's book numbers
   // differ between library versions (Otzaria wiki, "User Deep Links"). A plain link: the site does not check whether the program is there.
   function otzariaLink(ref) {
-    return h("a", { class: "otz-link", href: "otzaria://open/detection?q=" + encodeURIComponent(ref), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
+    // the address comes from one setting, "otzaria.link" (its default is in the site-texts list; the management can change it in ניהול › טקסטים באתר),
+    // with {ref} standing for the source. If Otzaria adds a route that opens a book by name and place, switching is one line: change the default
+    // below, for example to otzaria://open/ref?q={ref}, or just edit the setting.
+    var otzTpl = T("otzaria.link") || "otzaria://open/detection?q={ref}";
+    return h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(ref)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
   }
   function sourcesEl(p) {
     return (p.sources || []).map(function (x) {
@@ -9070,6 +9074,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     ["gate.colophon", "דף הכניסה · שורה תחתונה", "״ותלמוד תורה כנגד כולם״"],
     ["articles.legend", "עמוד המאמרים · הסבר", "מאמרים שחברי בית המדרש פרסמו לדיון, מכל הפורומים שאתם חברים בהם."],
     ["source.link", "כתובת לפתיחת מקורות (במקום {ref} ייכנס שם המקור, למשל: רמב״ם, הלכות יסודי התורה ב, ב)", "https://www.sefaria.org.il/search?q={ref}"],
+    ["otzaria.link", "כתובת הפתיחה בתוכנת אוצריא (במקום {ref} ייכנס שם המקור). ברירת המחדל מחפשת את המקור, ואם אוצריא תוסיף כתובת שפותחת ספר לפי שם ומקום, אפשר להחליף כאן", "otzaria://open/detection?q={ref}"],
     ["gate.recommendHint", "דף הכניסה · הסבר על הממליצים", "ההצטרפות לבית המדרש היא בהמלצת חברים. כתבו את שמו המלא של חבר שמכיר אתכם. הוא יתבקש לאשר, והבקשה תעבור להנהלת בית המדרש."],
     ["app.pending", "בקשת הצטרפות · בבדיקה", "תודה על פנייתך. הבקשה נמצאת בבדיקת הנהלת בית המדרש, לאחר שהממליצים ישיבו. נעדכן אותך במייל."],
     ["app.approved", "בקשת הצטרפות · אושרה", "הנהלת בית המדרש אישרה את הצטרפותך. שמחים שבאת."],
