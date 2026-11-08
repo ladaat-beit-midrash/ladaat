@@ -1933,6 +1933,36 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
   /* on the "שמורים" page, what was just saved settles in at the top, once */
   .saved-in { animation: home-card-in var(--m-panel) var(--m-out) both; }
 }
+/* "השבוע שלך": three quiet figures divided by hairlines, people as small chips, the busy discussions as a hairline list; gold only as a fine line under the title */
+.wk h4::after { content: ""; display: block; width: 28px; height: 1px; margin-top: 7px; background: var(--pres-gold); opacity: .75; }
+.wk-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 16px 10px; border-block: 1px solid var(--line); }
+.wk-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px 10px; text-align: center; }
+.wk-stat + .wk-stat { border-inline-start: 1px solid var(--line); }
+.wk-stat b { font-family: var(--f-display); font-weight: 700; font-size: 1.85rem; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.wk-stat span { font-size: .74rem; color: var(--muted); letter-spacing: .01em; }
+.wk-people { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 16px; }
+.wk-lbl { flex: none; min-width: 66px; font-size: .78rem; color: var(--muted); }
+.wk-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; padding-inline: 3px 10px; border: none; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); font: inherit; font-size: .82rem; color: var(--ink); }
+.wk-chip:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.wk-chip .av.sm { width: 22px; height: 22px; font-size: .66rem; }
+.wk-more { font-size: .78rem; color: var(--muted); }
+.wk-busy { margin-top: 8px; padding: 0 16px 6px; }
+.wk-sub { padding-bottom: 6px; font-size: .74rem; color: var(--muted); letter-spacing: .02em; }
+.wk-busy ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.wk-busy li + li { border-top: 1px solid var(--line); }
+.wk-busy button { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border: none; background: none; font: inherit; text-align: start; color: var(--ink); cursor: pointer; }
+.wk-busy .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-display); font-size: .98rem; }
+.wk-busy .n { flex: none; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wk-busy button:hover .nm { color: var(--accent); }
+/* on the first arrival of the home page, the three figures settle in one after another (the card itself comes in with the others) */
+@media (prefers-reduced-motion: no-preference) {
+  .home-grid.home-in .wk-stat { animation: home-card-in .5s var(--m-out) both; }
+  .home-grid.home-in .wk-stat:nth-child(1) { animation-delay: .14s; }
+  .home-grid.home-in .wk-stat:nth-child(2) { animation-delay: .2s; }
+  .home-grid.home-in .wk-stat:nth-child(3) { animation-delay: .26s; }
+}
 @keyframes home-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 /* one's own message laid in place from the writing box: only the soft glow here (the travel itself is drawn from the script) */
 @media (prefers-reduced-motion: no-preference) {
@@ -5411,26 +5441,31 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var since = Date.now() - 7 * DAY;
     var mine = allItems().filter(function (x) { return x.p.ts >= since && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
     var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length;
-    function names(list) {
-      var seen = {}, out = [];
-      list.forEach(function (x) { if (!seen[x.p.author]) { seen[x.p.author] = 1; out.push(user(x.p.author).name); } });
-      return out.length > 3 ? out.slice(0, 3).join(", ") + " ועוד " + (out.length - 3) : out.join(", ");
+    function people(list) {
+      var seen = {}, ids = [];
+      list.forEach(function (x) { if (!seen[x.p.author]) { seen[x.p.author] = 1; ids.push(x.p.author); } });
+      return ids;
     }
     var answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }), tagged = mine.filter(function (x) { return mentionsMe(x.p); });
     var by = {};
     publicItems().forEach(function (x) { if (x.t && x.p.ts >= since) { var k = by[x.t.id] = by[x.t.id] || { t: x.t, s: x.s, n: 0 }; k.n++; } });
     var busy = Object.keys(by).map(function (k) { return by[k]; }).filter(function (k) { return k.n >= 2; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
     if (!wrote && !answered.length && !tagged.length && !busy.length) return null;
-    function line(text) { return h("li", { style: "padding:4px 16px" }, text); }
-    return h("div", { class: "panel" }, h("h4", null, "השבוע שלך"),
-      h("ul", { style: "list-style:none;margin:0;padding:4px 0 6px" },
-        line(wrote ? "כתבת השבוע " + (wrote === 1 ? "הודעה אחת" : wrote + " הודעות") + "." : "עוד לא כתבת השבוע."),
-        answered.length ? line("השיבו לך: " + names(answered) + ".") : null,
-        tagged.length ? line("תייגו אותך: " + names(tagged) + ".") : null),
-      busy.length ? h("div", { class: "since", style: "padding:2px 16px 0" }, "הדיונים הערים השבוע בפורומים הפתוחים") : null,
-      busy.length ? h("ul", { class: "act-list" }, busy.map(function (k) {
-        return h("li", null, h("button", { type: "button", onclick: function () { go(k.s.id, k.t.id); } }, h("span", { class: "nm", text: k.t.title }), h("span", { class: "where", text: k.n + " הודעות" })));
-      })) : null);
+    // three quiet figures in one slim row, the people as small chips (their picture with its presence ring), and the busy discussions as a hairline list
+    function stat(n, one, many) { return h("div", { class: "wk-stat" }, h("b", { text: String(n) }), h("span", { text: n === 1 ? one : many })); }
+    function chips(label, ids) {
+      if (!ids.length) return null;
+      return h("div", { class: "wk-people" }, h("span", { class: "wk-lbl", text: label }),
+        h("span", { class: "wk-chips" }, ids.slice(0, 4).map(function (id) {
+          return h("button", { class: "wk-chip", type: "button", title: user(id).name, onclick: function () { openProfile(id); } }, avatar(id, "sm"), h("span", { text: first(id) }));
+        }), ids.length > 4 ? h("span", { class: "wk-more", text: "ועוד " + (ids.length - 4) }) : null));
+    }
+    return h("div", { class: "panel wk" }, h("h4", null, "השבוע שלך"),
+      h("div", { class: "wk-stats" }, stat(wrote, "הודעה שכתבת", "הודעות שכתבת"), stat(answered.length, "תשובה אליך", "תשובות אליך"), stat(tagged.length, "תיוג", "תיוגים")),
+      chips("השיבו לך", people(answered)), chips("תייגו אותך", people(tagged)),
+      busy.length ? h("div", { class: "wk-busy" }, h("div", { class: "wk-sub", text: "הדיונים הערים השבוע" }), h("ul", null, busy.map(function (k) {
+        return h("li", null, h("button", { type: "button", onclick: function () { go(k.s.id, k.t.id); } }, h("span", { class: "nm", text: k.t.title }), h("span", { class: "n", text: k.n + " הודעות" })));
+      }))) : null);
   }
   function renderHome() {
     var items = allItems();
