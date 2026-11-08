@@ -10121,13 +10121,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function richSer(root, plain) {
     var lines = [], cur = "", open = false;
     function flush(pfx) { lines.push((plain ? "" : pfx || "") + cur); cur = ""; open = false; }
+    // two marks side by side (a closing * next to an opening *, and the like) would read as one, so an invisible space goes between them;
+    // it is dropped again when the text comes back into the box, and the renderer sees the two marks apart
+    function join(a, b) { return !plain && a && b && /[*_|]$/.test(a) && /^[*_|]/.test(b) ? a + String.fromCharCode(0x200B) + b : a + b; }
     function mk(o, c, s) { return !s || plain ? s : s.split("\n").map(function (l) { return l ? o + l + c : l; }).join("\n"); }
     function inl(n) {
       if (n.nodeType === 3) return n.nodeValue.replace(RICH_JUNK, " ").replace(RICH_NBSP, " ").replace(RICH_ZW, "");
       if (n.nodeType !== 1) return "";
       var tg = n.tagName, k = "", i;
       if (tg === "BR") return "\n";
-      for (i = 0; i < n.childNodes.length; i++) k += inl(n.childNodes[i]);
+      for (i = 0; i < n.childNodes.length; i++) k = join(k, inl(n.childNodes[i]));
       if (plain) return k;
       if (tg === "STRONG" || tg === "B") return mk("**", "**", k);
       if (tg === "EM" || tg === "I") return mk("*", "*", k);
@@ -10155,7 +10158,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           var more = false;
           for (j = i + 1; j < cn.length; j++) if (cn[j].nodeType === 1 || (cn[j].nodeType === 3 && cn[j].nodeValue)) { more = true; break; }
           if (more || (cur === "" && !open)) flush(pfx);
-        } else { cur += inl(n); open = true; }
+        } else { cur = join(cur, inl(n)); open = true; }
       }
       if (cur !== "" || open) flush(pfx);
     }
@@ -10556,7 +10559,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
-      if (m.index > last) appendText(el, text.slice(last, m.index));
+      if (m.index > last) appendText(el, noMarks(text.slice(last, m.index)));
       if (m[1] != null) el.appendChild(inner("strong", null, m[1]));
       else if (m[2] != null) el.appendChild(inner("u", null, m[2]));
       else if (m[3] != null) el.appendChild(inner("em", null, m[3]));
@@ -10587,8 +10590,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(who.id); } } }) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
       last = re.lastIndex;
     }
-    if (last < text.length) appendText(el, text.slice(last));
+    if (last < text.length) appendText(el, noMarks(text.slice(last)));
   }
+  // a marker that found no partner (a stray ** __ or ||) is left out of what is shown, never printed as it is
+  function noMarks(s) { return s.replace(/\*{2,}|_{2,}|\|\|/g, ""); }
 
   // ---------- Sefaria ----------
   // where a cited source opens; the admin sets the address in ניהול › טקסטים באתר, with {ref} standing for the source
