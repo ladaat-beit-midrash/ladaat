@@ -1918,6 +1918,23 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 /* the "replying to" strip over the writing box, when a reply or a quote has just been chosen */
 @media (prefers-reduced-motion: no-preference) { .replying.rp-in { animation: rp-in var(--m-panel) var(--m-out) both; } }
 @keyframes rp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* the home page's cards, one after another, on the first arrival only */
+  .home-grid.home-in > * > * { animation: home-card-in .55s var(--m-out) both; }
+  .home-grid.home-in > * > *:nth-child(2) { animation-delay: .06s; }
+  .home-grid.home-in > * > *:nth-child(3) { animation-delay: .12s; }
+  .home-grid.home-in > * > *:nth-child(4) { animation-delay: .18s; }
+  .home-grid.home-in > * > *:nth-child(n+5) { animation-delay: .24s; }
+  .home-grid.home-in > :nth-child(2) > * { animation-delay: .1s; }
+  /* a notice that was opened leaves the list softly */
+  .bell-list li.read-out { opacity: 0; transform: translateX(10px); transition: opacity .18s var(--m-in), transform .18s var(--m-in); }
+  /* a bookmark just given settles into place like a ribbon laid between pages */
+  .save-btn.lx-pop .ic { animation: ribbon-in .55s var(--m-spring); }
+  /* on the "שמורים" page, what was just saved settles in at the top, once */
+  .saved-in { animation: home-card-in var(--m-panel) var(--m-out) both; }
+}
+@keyframes home-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes ribbon-in { 0% { transform: translateY(-7px); opacity: .3; } 65% { transform: translateY(1px); opacity: 1; } 100% { transform: none; } }
 .fold:not(.open) .fold-body > * { visibility: hidden; transition: visibility 0s .28s; }
 @media (prefers-reduced-motion: reduce) { .fold-body, .fold .chev { transition: none; } .fold:not(.open) .fold-body > * { transition: none; } }
 /* reading a thread: the progress line (LX_PROGRESS) and the floating title strip (LX_STICKY) hang from a zero-height bar at the top of the page */
@@ -3881,7 +3898,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "bell-head" }, h("b", { text: "התראות" }),
           h("button", { class: "act", type: "button", onclick: function () { ui.bellOpen = false; renderBell(); openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים")),
         list.length ? h("ul", { class: "bell-list" }, list.map(function (x) {
-          return h("li", null, h("button", { class: "bell-item" + (x.ts > ui.bellSince ? " fresh" : ""), type: "button", onclick: function () { ui.bellOpen = false; openNote(x); } },
+          return h("li", null, h("button", { class: "bell-item" + (x.ts > ui.bellSince ? " fresh" : ""), type: "button", onclick: function (e) {
+            // the notice that was opened fades softly out of the list first, then its place opens
+            var li = e.currentTarget.closest("li");
+            function open() { ui.bellOpen = false; openNote(x); }
+            if (STILL || !li) { open(); return; }
+            e.stopPropagation(); li.classList.add("read-out"); setTimeout(open, 180);
+          } },
             h("span", { class: "bell-ic" }, icon(NOTE_ICON[x.kind] || "msgs")),
             h("span", { class: "bell-t" }, h("span", { text: x.text }), h("small", { text: ago(x.ts) }))));
         })) : h("div", { class: "bell-empty", text: "אין התראות עדיין." }));
@@ -5343,6 +5366,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { style: "padding:6px 16px 12px" },h("button", { class: "act", type: "button", onclick: function () { go("__unread"); } }, "לכל ההודעות שלא קראת (" + total + ")")));
   }
 
+  // the home page's cards come in one after another, only the first time it is reached in a visit (never on a return or a live redraw)
+  var homeEntered = false;
+  function homeIn() {
+    if (homeEntered || STILL) return "";
+    homeEntered = true;
+    setTimeout(function () { document.querySelectorAll(".home-grid.home-in").forEach(function (g) { g.classList.remove("home-in"); }); }, 1400);
+    return " home-in";
+  }
   function renderHome() {
     var items = allItems();
     var since = Date.now() - 30 * DAY;
@@ -5379,7 +5410,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("p", { text: T("home.about") })) : null,
       FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null,
       issueCard(),
-      h("div", { class: "home-grid" },
+      h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
           sinceVisitPanel(),
           h("div", { class: "panel" },
@@ -6479,8 +6510,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     document.querySelectorAll("[data-ck]").forEach(function (el) {
       var k = el.getAttribute("data-ck"), n = parseInt(el.textContent, 10), was = COUNTS[k];
       COUNTS[k] = n;
-      if (STILL || was == null || !(n > was) || el.textContent.indexOf("+") !== -1) return;
-      el.classList.remove("ck-bump"); void el.offsetWidth; el.classList.add("ck-bump");
+      if (STILL || was == null || n === was || isNaN(n) || el.textContent.indexOf("+") !== -1) return;
+      // going up it swells once; going down (after reading) it only rolls quietly to the smaller number
+      if (n > was) { el.classList.remove("ck-bump"); void el.offsetWidth; el.classList.add("ck-bump"); }
       var t0 = performance.now();
       (function step(now) {
         if (!el.isConnected) return;
@@ -9392,6 +9424,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         if (i === -1) popOn(p ? "#post-" + p.id + " .save-btn" : "#main .save-btn[aria-pressed=\"true\"]");
       } }, icon("bookmark"), on ? "שמור" : "שמירה");
   }
+  var savedShown = {};
   function renderSaved() {
     var rows = savedList().map(function (x) {
       var t = thread(x.t), s = t && space(t.spaceId);
@@ -9402,7 +9435,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }).filter(Boolean).sort(function (a, b) { return b.x.ts - a.x.ts; });
     function row(r) {
       var lead = r.p || r.t.posts.find(function (q) { return !q.deleted; });
-      return h("li", null, h("div", { class: "feed-row saved-row" },
+      // something saved in the last minute settles in at the top, once
+      var sk = r.t.id + "/" + (r.p ? r.p.id : ""), nw = !STILL && Date.now() - r.x.ts < 60000 && !savedShown[sk]; savedShown[sk] = 1;
+      return h("li", { class: nw ? "saved-in" : null }, h("div", { class: "feed-row saved-row" },
         h("button", { class: "saved-open", type: "button", onclick: function () { go(r.s.id, r.t.id, r.p ? r.p.id : null); } },
           h("span", { class: "t" },
             h("span", { class: "row", style: "gap:6px" }, h("b", { text: r.t.title }), h("span", { class: "chip", text: r.p ? "הודעה" : "שרשור" })),
