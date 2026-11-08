@@ -101,6 +101,10 @@
   // Pages are found by the last row's values (keyset) instead of by position, so a page deep in the history costs the same as the first.
   // Coming back to the page reads only what changed since (update-58.sql: updated_at and the list of deleted rows); after an hour away, everything.
   var RECENT_DAYS = Math.max(0, +(cfg.recentDays || 0));
+  // Phase 2b, step 5 (config.js smallSignIn: days; needs recentDays): the sign-in reads only those few days, and what is unread comes
+  // counted by the server (update-62.sql unread_counts) instead of from messages the page holds. Older history comes on demand, as in 2a.
+  var SMALL_DAYS = RECENT_DAYS && cfg.smallSignIn ? Math.max(1, Math.min(RECENT_DAYS, +cfg.smallSignIn || 0)) : 0;
+  var unreadNow = null;   // { at: ms, n: { key: count } } from the server at the last read; null = the page counts itself
   var recentSince = null, syncPoint = null, fullAt = 0, needFull = true;
   var complete = { threads: {}, chats: {}, lists: {}, cursor: {} }, missing = {}, pending = {};
   var DELTA_TABLES = { posts: 1, threads: 1, reactions: 1, notifications: 1 };
@@ -189,7 +193,7 @@
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
-    if (RECENT_DAYS) { recentSince = ISO(Date.now() - RECENT_DAYS * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+    if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
     needFull = false; fullAt = Date.now();
     var mine = await one(sb.from("profiles").select("*").eq("id", meId));
     if (!mine.length) return null;
@@ -201,8 +205,10 @@
         if (x.error || !x.data) return null;
         var m = {}; x.data.forEach(function (row) { m[row.post_id] = row.tally; }); return m;
       }, function () { return null; });
+      var countsP = SMALL_DAYS ? serverUnread() : null;
       var lists = await Promise.all(names.map(fetchTable));
       pollTally = await tallyP;
+      if (countsP) await countsP;
       var r = {};
       TABLES.concat(ADMIN_TABLES).forEach(function (t) { r[t] = new Map(); });
       names.forEach(function (t, i) { lists[i].forEach(function (row) { r[t].set(keyOf(t, row), row); }); });
@@ -247,7 +253,16 @@
     for (var row of p.values()) return "updated_at" in row;
     return false;
   }
+  // the counts of what is unread, from the server, as they were at this moment; a failure leaves the page counting by itself
+  async function serverUnread() {
+    var at = Date.now(), r = await sb.rpc("unread_counts").then(function (x) { return x; }, function (e) { return { error: e }; });
+    if (r.error || !r.data) { unreadNow = null; return; }
+    var n = {};
+    r.data.forEach(function (x) { n[x.k] = x.n; });   // chat keys stay by the database's id here; build turns them into the page's keys
+    unreadNow = { at: at, n: n };
+  }
   async function loadDelta() {
+    if (SMALL_DAYS) await serverUnread();
     var from = syncPoint, me = raw.profiles.get(String(meNow));
     // a change in what this member may see (a membership, a status, a closed or married tag, a removal) cannot be read as "what changed"
     if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) return MUST_READ_ALL;
@@ -379,6 +394,7 @@
     var key = function (id) { return idToSlug[id] || id; };
 
     var st = {
+      unread: unreadNow ? { at: unreadNow.at, n: Object.keys(unreadNow.n).reduce(function (o, k) { o[k.replace(/^s:(.+)$/, function (_, id) { return "s:" + (idToSlug[id] || id); })] = unreadNow.n[k]; return o; }, {}) } : undefined,
       me: meId, users: [], prefs: {}, spaces: [], threads: [], categories: cats.map(function (c) { return c.name; }),
       events: [], chavruta: [], notes: [], reads: {}, follows: {}, unfollowed: {}, credits: {}, purchases: [], aiUsage: [],
       contacts: [], applications: [], invitations: [], adminLog: [], texts: {}, guides: [], proposals: [], aiIdeas: [],

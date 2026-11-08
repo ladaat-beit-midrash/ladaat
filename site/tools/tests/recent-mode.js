@@ -195,6 +195,17 @@ const CASES = {
     // only the tries themselves read: the fourth retry's may land just after the count began; without the change, 5 or more
     assert(reads - then <= 2, "רק הניסיון עצמו קורא: " + (reads - then));
   },
+  "כניסה קטנה (smallSignIn): רק הימים האחרונים ממש, ומונה מהשרת לפי מפתחות הדף": async () => {
+    const w = world();
+    rpcs.unread_counts = () => [{ k: "t:" + w.oldActive.id, n: 3 }, { k: "s:" + CHAT, n: 2 }, { k: "me", n: 7 }];
+    const { DB } = site(w.T, 90, 1, { smallSignIn: 3 }), st = await DB.load(ME);
+    delete rpcs.unread_counts;
+    // the chat's message of yesterday comes; the discussion's message of 5 days ago does not, until it is opened
+    assert(st.spaces.find((s) => s.kind === "chat").messages.some((p) => p.ts > now - 2 * DAY), "אתמול נקרא");
+    assert.strictEqual(threadOf(st, w.oldActive), undefined, "דיון שהודעתו מלפני 5 ימים לא נקרא בכניסה");
+    assert.deepStrictEqual(Object.assign({}, st.unread.n), { ["t:" + w.oldActive.id]: 3, "s:lobby": 2, me: 7 });
+    assert(st.unread.at <= Date.now());
+  },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);
     assert(threadOf(st, w.oldQuiet)); assert.strictEqual(st.spaces.find((s) => s.kind === "chat").messages.length, 451);
