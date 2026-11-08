@@ -5204,7 +5204,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) send(e); });
     return h("form", { class: "qshare", onsubmit: send, "aria-label": "מחשבה קצרה" },
-      h("span", { class: "qs-kicker", text: "מחשבה קצרה" }), ta.rich ? fmtBar("qs-home") : null, ta,
+      h("div", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "qs-kicker", text: "מחשבה קצרה" }), h("span", { class: "spacer" }),
+        ta.rich ? h("button", { class: "act", type: "button", title: "סרגל העיצוב", "aria-label": "סרגל העיצוב", "aria-expanded": ui.qsBar ? "true" : "false", style: "padding:0 8px;font-size:1.05rem;line-height:1.3;color:var(--muted)", onclick: function (ev) {
+          ui.qsBar = !ui.qsBar; var f = ev.currentTarget.closest("form"), bar = f && f.querySelector(".fmt-bar");
+          if (bar) bar.style.display = ui.qsBar ? "" : "none"; ev.currentTarget.setAttribute("aria-expanded", ui.qsBar ? "true" : "false");
+        } }, "⋯") : null), ta.rich ? (function () { var bar = fmtBar("qs-home"); if (!ui.qsBar) bar.style.display = "none"; return bar; })() : null, ta,
       h("div", { class: "row" }, h("span", { class: "where", text: "תתפרסם בפורום כשרשור של שיח פתוח" }), h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "submit" }, "פרסום")));
   }
