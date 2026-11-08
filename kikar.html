@@ -3449,6 +3449,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   var EDIT_GRACE = 3 * 60 * 1000;
   function contentEl(s, t, p) {
     if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
+    // a message from a member the reader blocked stays folded until the reader opens it
+    if (isBlocked(p.author) && ui.editing !== p.id && !(ui.blockShow || {})[p.id])
+      return h("div", { class: "body", style: "color:var(--muted);font-size:.92em" }, "הודעה מחבר שחסמת. ",
+        h("button", { class: "act", type: "button", onclick: function () { (ui.blockShow = ui.blockShow || {})[p.id] = true; renderMain(); } }, "הצגה"));
     if (ui.editing === p.id) {
       var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 }); ta.value = p.text;
       var at0 = findPost(p.id) || {}, inForum = !!at0.t;
@@ -3735,16 +3739,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pres]"), function (el) { el.classList.toggle("on", isHere(el.getAttribute("data-pres"))); });
   }
-  function dmWith(id, prefill) {
+  function dmWith(id, prefill, toDock) {
+    if (isBlocked(id)) { toast("חסמתם את החבר הזה. אפשר לבטל את החסימה בהגדרות האישיות."); return; }
     var s = state.spaces.find(function (x) { return x.kind === "chat" && !x.public && !x.name && x.members.length === 2 && x.members.indexOf(id) !== -1 && x.members.indexOf(state.me) !== -1; });
     // a new talk is only drawn until the member writes or attaches something in it (keepDm): a click on a name alone leaves nothing behind,
     // so the other member never finds an empty talk in his list
     if (!s && ui.dmDraft && ui.dmDraft.members.indexOf(id) !== -1 && ui.dmDraft.members.indexOf(state.me) !== -1) s = ui.dmDraft;
     if (!s) s = ui.dmDraft = { id: uid("c"), kind: "chat", public: false, name: "", owner: state.me, members: [state.me, id], created: Date.now(), messages: [] };
     if (prefill && !ui.drafts["reply-" + s.id]) ui.drafts["reply-" + s.id] = prefill;
-    // a private talk opens in the small panel at the side, like the beit midrash chat (a member's request); "לחלון הראשי" in its head
-    // still opens it across the whole page
-    if (FEATURES.chat) dockChat(s); else go(s.id);
+    // a private talk opens across the page; "פתיחה בחלונית בצד" in its head (or the side panel's own list) moves it to the small panel
+    if (toDock && FEATURES.chat) dockChat(s); else go(s.id);
   }
   function keepDm(id) {
     var d = ui.dmDraft;
@@ -4326,10 +4330,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         meta = [s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
       } else {
         var m = s.messages[s.messages.length - 1];
-        snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : snippet(m.text || "", 90));
+        snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      return h("button", { class: "sp-tile", type: "button", onclick: function () { if (!forum && FEATURES.chat) dockChat(s); else go(s.id); } },
+      return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : others.length === 1 && !s.name ? avatar(others[0], "sm") : h("span", { class: "bell-ic" }, icon("chat")),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
@@ -4405,9 +4409,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         myChats.length
           ? h("ul", { class: "navlist" }, myChats.map(function (s) {
               var others = s.members.filter(function (m) { return m !== state.me; });
-              // a private talk opens in the side panel; the one already open across the page stays there
-              return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s),
-                FEATURES.chat && ui.space !== s.id ? function () { dockChat(s); } : null);
+              return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
             }))
           : h("div", { class: "empty-note", text: "אין שיחות עדיין." })
       ),
@@ -4459,7 +4461,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
         !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, s.circle ? "+ צירוף חברים" : "+ הזמנת משתתפים") : null,
         // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
-        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בצד") : null,
+        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בחלונית בצד") : null,
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
@@ -4543,6 +4545,58 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var dock = document.getElementById("dock");
     if (dock && !dock.contains(e.target) && !(e.target.closest && e.target.closest(".modal, .chat-menu"))) closeDock();
   });
+  // the side panel's title is a quiet button: it opens a small list that grows from it, to move the panel to another talk:
+  // the beit midrash chat, the member's private talks (the latest first, with what is still unread), or a new talk with a member
+  function dockSwitchBtn(title) {
+    return h("button", { class: "dock-title dock-sw-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": ui.dockSwitch ? "true" : "false", title: "מעבר לשיחה אחרת",
+      onclick: function (e) {
+        e.stopPropagation();
+        if (ui.dockSwitch) { closeDockSwitch(); return; }
+        ui.dockSwitch = "list"; ui.dockSwitchQ = ""; renderDock();
+        var m = document.querySelector(".dock-sw"), b = document.querySelector(".dock-sw-btn");
+        if (m && b) { var r = b.getBoundingClientRect(); springIn(m, r.left + r.width / 2, r.bottom); }
+      } }, h("b", { text: title }), h("span", { class: "dock-sw-chev", "aria-hidden": "true" }));
+  }
+  function closeDockSwitch() {
+    if (!ui.dockSwitch) return;
+    var m = document.querySelector(".dock-sw"); ui.dockSwitch = null;
+    if (!m || STILL) { renderDock(); return; }
+    m.classList.add("sf-out"); setTimeout(renderDock, 150);
+  }
+  document.addEventListener("click", function (e) { if (ui && ui.dockSwitch && !(e.target.closest && e.target.closest(".dock-sw, .dock-sw-btn"))) closeDockSwitch(); });
+  function dockSwitchMenu(s) {
+    if (!ui.dockSwitch) return null;
+    function stop(e) { e.stopPropagation(); }
+    function esc(e) { if (e.key === "Escape") { closeDockSwitch(); var b = document.querySelector(".dock-sw-btn"); if (b) b.focus(); } }
+    function row(lead, label, n, onpick, cur) {
+      return h("button", { type: "button", role: "menuitem", class: "dock-sw-row" + (cur ? " cur" : ""), onclick: function (e) { e.stopPropagation(); ui.dockSwitch = null; onpick(); } },
+        lead, h("span", { class: "nm", text: label }), n ? h("span", { class: "unread-b", text: String(n) }) : null);
+    }
+    if (ui.dockSwitch === "new") {
+      var q = (ui.dockSwitchQ || "").trim().toLowerCase();
+      var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).slice(0, 8);
+      return h("div", { class: "dock-sw", role: "menu", "aria-label": "שיחה פרטית חדשה", onclick: stop, onkeydown: esc },
+        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "‹ חזרה"),
+        h("input", { type: "search", id: "dock-sw-q", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: ui.dockSwitchQ || "",
+          oninput: function (e) { ui.dockSwitchQ = e.target.value; renderDock(); } }),
+        people.length ? people.map(function (u) { return row(avatar(u.id, "sm"), u.name, 0, function () { dmWith(u.id, null, true); }); })
+          : h("div", { class: "dock-sw-empty", text: "לא נמצא חבר בשם הזה." }));
+    }
+    function last(c) { return c.messages && c.messages.length ? c.messages[c.messages.length - 1].ts : c.created || 0; }
+    var lobby = space("lobby"), chats = myChatsList().slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
+    return h("div", { class: "dock-sw", role: "menu", "aria-label": "מעבר לשיחה", onclick: stop, onkeydown: esc },
+      lobby ? row(h("span", { class: "dock-sw-ic" }, icon("chat")), "צ'אט בית המדרש", spaceNew(lobby), function () { dockChat(lobby); }, s.id === "lobby") : null,
+      chats.length ? h("div", { class: "dock-sw-sep" }) : null,
+      chats.map(function (c) {
+        var others = c.members.filter(function (m) { return m !== state.me; });
+        return row(others.length === 1 && !c.name ? avatar(others[0], "sm") : h("span", { class: "dock-sw-ic" }, icon("people")), spaceTitle(c), spaceNew(c), function () { dockChat(c); }, c.id === s.id);
+      }),
+      h("div", { class: "dock-sw-sep" }),
+      h("button", { type: "button", role: "menuitem", class: "dock-sw-row dock-sw-new", onclick: function (e) {
+        e.stopPropagation(); ui.dockSwitch = "new"; ui.dockSwitchQ = ""; renderDock(); var i = document.getElementById("dock-sw-q"); if (i) i.focus();
+      } }, h("span", { class: "dock-sw-ic" }, icon("plus")), h("span", { class: "nm", text: "שיחה פרטית חדשה…" })));
+  }
   function dockChat(s) {
     ui.dockSpace = s.id === "lobby" ? null : s.id; ui.dockOpen = true;
     delete ui.seen[keyOf(s)];
@@ -4563,9 +4617,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null);
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
-      icon("chat"), h("b", { class: "dock-title", text: title }),
+      icon("chat"), dockSwitchBtn(title),
       s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
-        : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"));
+        : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
+      dockSwitchMenu(s));
     var was = dock.querySelector(".dock-panel:not(.genie-out)");
     // the same chat still open: the panel itself stays (no new pop-up, no jump), only its contents are renewed, and the scroll place and the cursor are kept
     if (ui.dockOpen && was && was.getAttribute("data-s") === s.id) {
@@ -4675,7 +4730,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : null,
           extra && awaitingMe(x) ? h("span", { class: "wait-chip", text: "ממתין לתשובה שלך" }) : null),
         h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
-        bodyEl(snippet(x.p.text, 220)))));
+        isBlocked(x.p.author) ? h("span", { class: "where", text: "הודעה מחבר שחסמת" }) : bodyEl(snippet(x.p.text, 220)))));
   }
 
   // ---------- the guided tour: a short walk over the main parts of the site, on the first visit ----------
@@ -4907,6 +4962,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         ["פנייה להנהלה", "msgs", "דיווח על תקלה, בקשה, הצעה או כל דבר אחר. הפנייה מגיעה רק להנהלת בית המדרש.", function () { openModal({ kind: "contact" }); }, "פנייה להנהלה"],
         LIVE ? ["דיווח על הודעה", "msgs", "הודעה של חבר אחר שלא נראית לכם מתאימה: ״דיווח להנהלה״ בכפתור ״⋯״ שעליה בפורום, או בלחיצה ימנית עליה בצ'אט. רק ההנהלה רואה את הדיווח.", null, ""] : null,
         LIVE ? ["יציאה מהחשבון", "people", "במחשב משותף כדאי לצאת מהחשבון בסוף הלימוד: ״יציאה מהחשבון״ בפרופיל שלכם או בהגדרות האישיות.", function () { go("__settings"); }, "להגדרות"] : null,
+        ["חסימת חבר", "people", "בפרופיל של חבר, ״חסימת חבר״: ההודעות שלו מתכווצות אצלכם (״הצגה״ פותחת אותן), אי אפשר לפתוח איתו שיחה פרטית, ואין ממנו עדכונים ומיילים. הוא לא יודע על כך. בהגדרות האישיות רואים את כל החסומים, ושם ״ביטול חסימה״.", function () { go("__settings"); }, "להגדרות"],
         ["השבה מהמייל", "bell", "חבר שההנהלה קבעה לו לקבל את ההודעות במייל מקבל את הדיונים והשיחות שלו בתיבת הדואר, ויכול להשיב להן ישירות מהמייל. התשובה נכנסת לדיון כהודעה רגילה. מי שלא נקבע לו כך ממשיך כרגיל באתר.", null, ""]
       ]],
       ["התמצאות ונוחות", [
@@ -6050,6 +6106,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       sigAllowed() ? sigPanel() : null,
       emailPrefsPanel(),
       LIVE && deskSupported() ? deskPanel() : null,
+      blockedPanel(),
       LIVE ? passwordPanel() : null,
       signOutPanel());
   }
@@ -6066,7 +6123,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag") pool.push({ ts: n.ts, id: n.id, note: n }); });
       state.spaces.forEach(function (s) {
         if (s.kind !== "chat" || s.public || s.circle || s.married || !canSee(s)) return;
-        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
+        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !isBlocked(p.author) && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
       });
       var newest = pool.reduce(function (m, x) { return Math.max(m, x.ts); }, 0);
       if (deskBase == null) { deskBase = newest; return; }
@@ -6104,6 +6161,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("span", null, "התראה על המסך כשמגיבים לי, מתייגים אותי או כותבים לי בשיחה פרטית",
           h("small", { text: "רק כשהאתר פתוח בלשונית ברקע, ולא בשבת ובחג. בשיחה פרטית יופיע השם בלבד. ההתראות לפי הבחירות שלמעלה." }))),
       note);
+  }
+  // "חברים שחסמתי" in the personal settings: the list, each with "ביטול חסימה"
+  function blockedPanel() {
+    var ids = blockedIds().filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
+    return h("div", { class: "panel prefs-panel", id: "block-panel" }, h("h4", null, "חברים שחסמתי"),
+      h("p", { class: "sub", text: "ההודעות של חבר חסום מתכווצות אצלכם, אי אפשר לפתוח איתו שיחה פרטית, ואין ממנו עדכונים ומיילים. הוא לא יודע שחסמתם אותו. את החסימה מפעילים מהפרופיל שלו." }),
+      ids.length ? h("ul", { class: "act-list" }, ids.map(function (id) {
+        return h("li", null, h("span", { class: "row", style: "gap:10px;padding:6px 16px;align-items:center" }, avatar(id), h("span", { class: "nm", text: user(id).name }), h("span", { class: "spacer" }),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setBlocked(id, false); } }, "ביטול חסימה")));
+      })) : h("div", { class: "where", style: "padding:0 16px 12px", text: "לא חסמתם אף חבר." }));
   }
   // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
   function passwordPanel() {
@@ -6149,6 +6216,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "row" },
           mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
+          !mine && !u.admin && id !== AI ? h("button", { class: "btn quiet sm", type: "button", title: isBlocked(id) ? "" : "ההודעות שלו יתכווצו אצלכם, ושיחה פרטית ועדכונים ממנו לא יגיעו. הוא לא יידע.", onclick: function () { setBlocked(id, !isBlocked(id)); } }, isBlocked(id) ? "ביטול חסימה" : "חסימת חבר") : null,
           mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null,
           mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null)) :
       h("div", { class: "profile-head panel" },
@@ -6892,6 +6960,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         item("copy", "העתקה", function () { try { navigator.clipboard.writeText(m.text).then(function () { toast("ההודעה הועתקה"); }); } catch (e) { toast("לא הצלחתי להעתיק"); } }),
         item("link", "קישור להודעה זו", function () { copyLink(m); }),
         item("totop", "לתחילת השיחה", function () { var f = s.messages[0]; if (f) flash(f.id); }),
+        // a private talk open across the page can move to the small panel at the side
+        !s.public && FEATURES.chat && ui.space === s.id ? item("chat", "פתיחה בחלונית בצד", function () { dockChat(s); }) : null,
         // the day, month and year boxes open beside the menu, only after a click here
         h("div", { class: "menu-date-row", role: "menuitem", tabindex: "0", onclick: function (e) {
           e.stopPropagation(); dateIn.classList.toggle("open"); dateIn.classList.remove("flip");
@@ -11373,6 +11443,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return loadQuiet().then(function () { return window.LADAAT_DB.load(id); }).then(function (st) {
       if (!st) { window.LADAAT_DB.signOut(); toast("החשבון הזה עוד לא פעיל. פנו להנהלת בית המדרש."); return; }
       state = st; window.LADAAT_DB.remember(state); loadLocal(); enterAs(id);
+      // the members this member blocked (private table, update-63.sql); the page is drawn again once they are known
+      blocksLive = {}; if (window.LADAAT_DB.loadBlocks) window.LADAAT_DB.loadBlocks().then(function (l) { if (!l || !l.length) return; l.forEach(function (b) { blocksLive[b] = true; }); render(); }, function () {});
       window.LADAAT_DB.onPresence = setPresence;
       window.LADAAT_DB.onTyping = onTyping;
       window.LADAAT_DB.live(refreshLive);
@@ -11790,10 +11862,33 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // the kinds of update a member may turn off (likes and tags only ever wait for a digest; see update-29.sql)
   var NOTE_KINDS = [["reply", "תגובה להודעה שלי"], ["follow", "הודעה חדשה בדיון שאני עוקב אחריו"], ["like", "לייקים"], ["event", "הזמנה למפגש"]];
   // a member's own choices decide what reaches the bell and the email: a kind switched off, and a thread muted with "אל תעדכנו אותי"
+  // ---------- חסימת חברים: a personal setting. The blocked member's messages are folded for the blocker, no private talk can be started with them,
+  // and no update or mail comes from them (the database drops those, update-63.sql). The blocked member is never told. Live: a private table; the demo keeps it in prefs.
+  var blocksLive = {};
+  function isBlocked(id) {
+    if (!id || !state || !state.me || id === state.me || id === AI) return false;
+    return LIVE ? !!blocksLive[id] : (prefsOf(state.me).blocks || []).indexOf(id) !== -1;
+  }
+  function blockedIds() { return LIVE ? Object.keys(blocksLive) : (prefsOf(state.me).blocks || []).slice(); }
+  function setBlocked(id, on) {
+    if (LIVE) {
+      var was = !!blocksLive[id];
+      if (on) blocksLive[id] = true; else delete blocksLive[id];
+      render();
+      window.LADAAT_DB.setBlock(id, on).then(function (r) {
+        if (r && r.error) { if (was) blocksLive[id] = true; else delete blocksLive[id]; render(); toast("הפעולה לא נשמרה. אם זה חוזר, כתבו להנהלה."); }
+      }, function () { if (was) blocksLive[id] = true; else delete blocksLive[id]; render(); toast("הפעולה לא נשמרה. נסו שוב בעוד רגע."); });
+    } else {
+      var pf = prefsOf(state.me), l = pf.blocks = (pf.blocks || []).filter(function (x) { return x !== id; });
+      if (on) l.push(id);
+      save(); render();
+    }
+    toast(on ? "החבר נחסם. הוא לא יידע על כך." : "החסימה בוטלה");
+  }
   function myNotes(since) {
     var pref = prefsOf(state.me), kinds = pref.kinds || {}, muted = (state.unfollowed || {})[state.me] || [];
     return (state.notes || []).filter(function (n) {
-      return n.to === state.me && n.ts > (since || 0) && noteVisible(n) && kinds[n.kind] !== false && !(n.target.t && muted.indexOf(n.target.t) !== -1);
+      return n.to === state.me && n.ts > (since || 0) && !isBlocked(n.from) && noteVisible(n) && kinds[n.kind] !== false && !(n.target.t && muted.indexOf(n.target.t) !== -1);
     }).sort(function (a, b) { return b.ts - a.ts; });
   }
   function noteVisible(n) {
@@ -12135,7 +12230,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var err = h("div", { class: "err", "aria-live": "polite" });
     var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
     var labels = {};
-    var picks = h("div", { class: "pick" }, others.map(function (u) {
+    var picks = h("div", { class: "pick" }, others.filter(function (u) { return !isBlocked(u.id); }).map(function (u) {
       var already = m.kind === "invite" && s.members.indexOf(u.id) !== -1;
       return labels[u.id] = h("label", null,
         h("input", { type: "checkbox", value: u.id, checked: already, disabled: already, id: "m-pick-" + u.id }),

@@ -504,7 +504,7 @@
     chav.forEach(function (c) { st.chavruta.push({ id: c.id, by: c.created_by, topic: c.topic, when: c.when_text, mode: c.mode, level: c.style, note: c.note || "", ts: T(c.created_at) }); });
     notes.forEach(function (n) {
       var t = n.target || {};
-      st.notes.push({ id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? key(t.s) : undefined, t: t.t, p: t.p, ev: t.ev }, ts: T(n.created_at), popped: n.popped });
+      st.notes.push({ id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? key(t.s) : undefined, t: t.t, p: t.p, ev: t.ev }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined });
     });
     reads.forEach(function (r) { (st.reads[r.member_id] = st.reads[r.member_id] || {})[r.key.replace(/^s:(.+)$/, function (_, id) { return "s:" + key(id); })] = T(r.read_at); });
     follows.forEach(function (f) { var list = f.following ? st.follows : st.unfollowed; (list[f.member_id] = list[f.member_id] || []).push(f.thread_id); });
@@ -1036,6 +1036,12 @@
   async function signOut() { raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
   async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
   // a new password for the signed-in member (after the reset email, or from the personal settings)
+  // the members this member blocked (update-63.sql, private table); null while that update is not installed
+  async function loadBlocks() { var r = await sb.from("member_blocks").select("blocked_id"); return r.error ? null : (r.data || []).map(function (x) { return x.blocked_id; }); }
+  async function setBlock(id, on) {
+    if (!meNow) return { error: { message: "not signed in" } };
+    return on ? await sb.from("member_blocks").upsert({ blocker_id: meNow, blocked_id: id }) : await sb.from("member_blocks").delete().eq("blocker_id", meNow).eq("blocked_id", id);
+  }
   async function changePassword(pw) { return authHe(await sb.auth.updateUser({ password: pw })); }
   async function applicationStatus(email) { var r = await sb.rpc("application_status", { applicant_email: email }); return r.data || null; }
 
@@ -1400,7 +1406,7 @@
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, onSaveState: null,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
