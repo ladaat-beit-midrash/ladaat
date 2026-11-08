@@ -45,8 +45,8 @@ const rpcs = {
 
 (async () => {
   const rest = fakeRest(T, rpcs);
-  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, setTimeout, clearTimeout, crypto: { randomUUID: crypto.randomUUID }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
-  box.window = { addEventListener() {}, LADAAT_CONFIG: { recentDays: RECENT }, supabase: { createClient: () => rest.client } };
+  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, setTimeout, clearTimeout, navigator: { userAgent: "sim", onLine: true }, crypto: { randomUUID: crypto.randomUUID }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
+  box.window = { addEventListener() {}, LADAAT_CONFIG: { recentDays: RECENT, liveInPlace: true }, supabase: { createClient: () => rest.client } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
   const DB = box.window.LADAAT_DB;
@@ -58,6 +58,18 @@ const rpcs = {
   const t1 = performance.now(); for (let i = 0; i < 3; i++) DB.build(); const buildMs = (performance.now() - t1) / 3;
   const t2 = performance.now(); await DB.sync(st); const syncMs = performance.now() - t2;
   const shownPosts = st.threads.reduce((n, t) => n + t.posts.length, 0) + st.spaces.reduce((n, s) => n + (s.messages || []).length, 0);
+  // phase 2b: an incoming message changed in place (liveInPlace), and a message of one's own written directly (directWrites)
+  DB.live(() => {});
+  const onPost = rest.client.heard.find((h) => h.filter && h.filter.table === "posts").fn, th = T.threads.find((t) => st.threads.some((x) => x.id === t.id));
+  let inPlaceMs = 0, writeMs = 0;
+  for (let i = 0; i < 20; i++) {
+    const r = { id: crypto.randomUUID(), space_id: th.space_id, thread_id: th.id, author: ids[1], text: "חדש", created_at: iso(now + i * 1000), updated_at: iso(now + i * 1000) };
+    onPost({ eventType: "INSERT", new: r, old: {} });
+    const a = performance.now(); DB.current(); inPlaceMs += performance.now() - a;
+    const p = { id: crypto.randomUUID(), author: me, text: "שלי", ts: now + i * 1000, reactions: {} };
+    const b = performance.now(); DB.write([DB.rows.post(p, th.space_id, th.id)]); writeMs += performance.now() - b;
+  }
   console.log(JSON.stringify({ members: M, months: MONTHS, recentDays: RECENT, postsInDb: nPosts, threadsInDb: nThreads, postsLoaded: shownPosts, threadsLoaded: st.threads.length,
-    signInMB: +(rest.stats.bytes / 1e6).toFixed(2), requests: rest.stats.requests, loadMs: Math.round(loadMs), rebuildPerMessageMs: Math.round(buildMs), saveDiffMs: Math.round(syncMs), heapMB: Math.round(heap / 1e6) }));
+    signInMB: +(rest.stats.bytes / 1e6).toFixed(2), requests: rest.stats.requests, loadMs: Math.round(loadMs), rebuildPerMessageMs: Math.round(buildMs), saveDiffMs: Math.round(syncMs), heapMB: Math.round(heap / 1e6),
+    inPlacePerMessageMs: +(inPlaceMs / 20).toFixed(1), directWriteMs: +(writeMs / 20).toFixed(1) }));
 })().catch((e) => { console.error(e); process.exit(1); });

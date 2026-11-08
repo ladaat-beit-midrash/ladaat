@@ -544,45 +544,50 @@
     for (i = 0; i < st.spaces.length; i++) if (st.spaces[i].id === k) return st.spaces[i].kind === "chat" ? st.spaces[i].messages : null;
     return null;
   }
-  function findPost(st, id) {
-    var lists = st.threads.map(function (t) { return t.posts; }).concat(st.spaces.map(function (x) { return x.messages || []; }));
-    for (var i = 0; i < lists.length; i++) for (var j = 0; j < lists[i].length; j++) if (lists[i][j].id === id) return { list: lists[i], at: j };
+  // where a message is in the state: in the list its row names (one list, not all of them); a deleted row names none, so then everywhere
+  function findPost(st, id, r) {
+    var i, j, ps;
+    if (r) { ps = listOf(st, r); if (ps) for (j = 0; j < ps.length; j++) if (ps[j].id === id) return { list: ps, at: j }; return null; }
+    for (i = 0; i < st.threads.length; i++) { ps = st.threads[i].posts; for (j = 0; j < ps.length; j++) if (ps[j].id === id) return { list: ps, at: j }; }
+    for (i = 0; i < st.spaces.length; i++) { ps = st.spaces[i].messages; if (ps) for (j = 0; j < ps.length; j++) if (ps[j].id === id) return { list: ps, at: j }; }
     return null;
   }
+  // my marks on a message, as the comparison (rowsOf) counts them: only on another member's message
+  function markKeys(p) {
+    var out = [];
+    if (p && p.author !== meNow) Object.keys(p.reactions || {}).forEach(function (e) { if ((p.reactions[e] || []).indexOf(meNow) !== -1) out.push(p.id + "|" + meNow + "|" + e); });
+    return out;
+  }
   function placePost(st, id) {
-    var was = findPost(st, id), r = raw.posts.get(String(id));
+    var r = raw.posts.get(String(id)), was = findPost(st, id, r), old = was ? was.list[was.at] : null, p = null;
+    if (!was && !r) return;
     if (was) was.list.splice(was.at, 1);
-    if (!r) return;
-    var list = listOf(st, r); if (!list) return;
-    var p = postOfRow(r), at = list.length;
-    while (at > 0 && byTimeRow(list[at - 1], p) > 0) at--;
-    list.splice(at, 0, p);
-    // my own message: remembered as the comparison would remember it, so the next save does not send it back
-    var mine = r.author === meNow;
-    if (last && mine) last["posts|" + r.id] = { row: JSON.stringify(postRow(p, idToSlug[r.space_id] || r.space_id, r.thread_id || null)), how: "upsert", table: "posts", id: r.id };
+    var list = r && listOf(st, r);
+    if (list) {
+      p = postOfRow(r);
+      var at = list.length;
+      while (at > 0 && byTimeRow(list[at - 1], p) > 0) at--;
+      list.splice(at, 0, p);
+    }
+    if (!last) return;
+    // remembered as the comparison would remember them, so the next save sends nothing back: my message, and my marks on others'
+    markKeys(old).forEach(function (k) { delete last["reactions|" + k]; });
+    markKeys(p).forEach(function (k) {
+      var x = k.split("|");
+      last["reactions|" + k] = { row: JSON.stringify({ post_id: x[0], member_id: meNow, emoji: x.slice(2).join("|") }), how: "insertOnly", table: "reactions", id: k };
+    });
+    if (p && r.author === meNow) last["posts|" + r.id] = { row: JSON.stringify(postRow(p, idToSlug[r.space_id] || r.space_id, r.thread_id || null)), how: "upsert", table: "posts", id: r.id };
   }
   function current() {
     var st = cur;
     if (!IN_PLACE || !st || wholeBuild || !raw) { var b = build(); changedRows = []; wholeBuild = false; return b; }
     if (!changedRows.length) return st;
+    if (pollTally) { changedRows = []; return build(); }   // a poll's results come from the server's tally: a whole build, as before
     overlay();
     var posts = {};
     changedRows.forEach(function (c) { posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
     changedRows = [];
-    if (pollTally) { var b2 = build(); return b2; }   // a poll's results come from the server's tally: a whole build, as before
-    Object.keys(posts).forEach(function (id) {
-      var was = findPost(st, id);
-      if (!was && !raw.posts.get(id)) return;
-      placePost(st, id);
-    });
-    // my own marks, as the comparison would remember them: only on another member's message that the page shows (rowsOf skips the rest)
-    if (last) Object.keys(posts).forEach(function (id) {
-      var r = raw.posts.get(id), shown = r && r.author !== meNow && findPost(st, id);
-      Object.keys(last).forEach(function (k) { if (k.indexOf("reactions|" + id + "|" + meNow + "|") === 0 && (!shown || !raw.reactions.get(k.slice(10)))) delete last[k]; });
-      if (shown) raw.reactions.forEach(function (x, k) {
-        if (x.post_id === id && x.member_id === meNow) last["reactions|" + k] = { row: JSON.stringify({ post_id: x.post_id, member_id: meNow, emoji: x.emoji }), how: "insertOnly", table: "reactions", id: k };
-      });
-    });
+    Object.keys(posts).forEach(function (id) { placePost(st, id); });
     shownSig = null;
     return st;
   }
