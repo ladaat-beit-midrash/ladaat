@@ -125,12 +125,20 @@ function replyAddress(token: string) {
   const [local, domain] = GMAIL_USER.split("@");
   return `${local}+${token}@${domain || "gmail.com"}`;
 }
+// <bridge-thread> one place (a discussion, or a chat) is one email conversation: the same subject every time, with no counts or dates,
+// and every email answers the same root Message-ID, so the mailbox groups them and the member's replies continue it
+function bridgeThread(r: { space_id: string; thread_id: string | null; thread_title: string | null; space_name: string; space_kind: string }) {
+  const subject = (r.thread_title || r.space_name || (r.space_kind === "chat" ? "צ׳אט פרטי" : "הודעה חדשה")) + " · לדעת";
+  const root = `<bridge.${r.space_id}.${r.thread_id || "chat"}@ladaat.bridge>`;
+  return { subject, inReplyTo: root, references: root };
+}
+// </bridge-thread>
 function bridgeLetter(r: BridgeRow) {
   const where = r.thread_id ? `בפורום ״${r.space_name || "הפורום"}״, בשרשור ״${r.thread_title || ""}״`
     : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
   const shown = r.posts.slice(-MAX_SHOWN), skipped = r.posts.length - shown.length;
   const names = [...new Set(shown.map((p) => p.by))];
-  const subject = (r.thread_title || r.space_name || "הודעה חדשה") + " · לדעת";
+  const { subject, inReplyTo, references } = bridgeThread(r);
   const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
   const rows = shown.map((p) => `<div style="margin:0 0 18px;padding:0 14px 0 0;border-right:2px solid ${C.line};">
 <p style="margin:0 0 4px;font-family:${SANS};font-size:13px;color:${C.muted};text-align:right;"><b style="color:${C.accent};">${esc(p.by)}</b> · ${esc(stamp(p.at))}</p>
@@ -141,7 +149,7 @@ function bridgeLetter(r: BridgeRow) {
     "המייל נשלח לפי הגדרת הנהלת בית המדרש. תוכן שיחות פרטיות מגיע לתיבת המייל שלך. כל מי שיש לו גישה לתיבה הזאת יכול לקרוא אותו.");
   const text = [intro, ...(skipped > 0 ? [`ועוד ${skipped} הודעות קודמות באתר.`] : []), "",
     ...shown.map((p) => `${p.by} · ${stamp(p.at)}\n${plain(p.text)}\n`), "כדי להשיב: השיבו למייל הזה, והתשובה תתפרסם באתר בשמכם.", SITE].join("\n");
-  return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token) };
+  return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references };
 }
 
 // the management's summary: the numbers of the site, in sections, as rows of label and value
@@ -218,7 +226,7 @@ Deno.serve(async (req) => {
   if (!gmail && !resendKey) return new Response("no mail account: set GMAIL_USER and GMAIL_APP_PASSWORD", { status: 500 });
 
   // sends each email; returns the indexes of the ones that were refused
-  async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string }[]) {
+  async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string; inReplyTo?: string; references?: string }[]) {
     const bad: number[] = [];
     if (gmail) {
       // one connection for the whole run, one message per address
@@ -226,7 +234,8 @@ Deno.serve(async (req) => {
         auth: { user: GMAIL_USER, pass: GMAIL_PASS } });
       for (let i = 0; i < mails.length; i++) {
         const m = mails[i];
-        try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}) }); }
+        try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+          ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: m.references || m.inReplyTo } : {}) }); }
         catch (e) { console.error("gmail", String(e)); bad.push(i); }
       }
       smtp.close();
@@ -236,7 +245,9 @@ Deno.serve(async (req) => {
         const r = await fetch("https://api.resend.com/emails/batch", {
           method: "POST",
           headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
-          body: JSON.stringify(mails.slice(i, i + 100)),
+          // Resend takes the threading as plain headers
+          body: JSON.stringify(mails.slice(i, i + 100).map(({ inReplyTo, references, ...m }) =>
+            inReplyTo ? { ...m, headers: { "In-Reply-To": inReplyTo, "References": references || inReplyTo } } : m)),
         });
         if (!r.ok) { console.error("resend", r.status, await r.text()); for (let j = i; j < Math.min(i + 100, mails.length); j++) bad.push(j); }
       }
