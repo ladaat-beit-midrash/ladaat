@@ -68,6 +68,34 @@ const open = async (sv, storage) => { const t = tab(sv, storage); const st = awa
 const postsOf = (sv, id = NEW) => sv.db.posts.filter((p) => p.id === id);
 
 const CASES = {
+  "כתיבה ישירה (שלב 2ב): הודעה, סימון וסימון קריאה יוצאים פעם אחת, וההשוואה שאחריהם לא שולחת אותם שוב": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    write(st);
+    const p = st.threads[0].posts.find((x) => x.id === NEW);
+    assert.strictEqual(DB.write([DB.rows.post(p, st.threads[0].spaceId, THREAD)]), true);
+    st.threads[0].posts[0].reactions = { ok: [ME] };
+    DB.write([DB.rows.reaction(POST, "ok", true)]);
+    const key = "s:" + st.threads[0].spaceId, at = Date.now();
+    (st.reads[ME] = st.reads[ME] || {})[key] = at;
+    DB.write([DB.rows.read(key, at)]);
+    await pause(60);
+    const sent = () => ({ posts: sv.calls.filter((c) => c.table === "posts").length, reactions: sv.calls.filter((c) => c.table === "reactions").length, reads: sv.calls.filter((c) => c.table === "reads").length });
+    assert.deepStrictEqual(sent(), { posts: 1, reactions: 1, reads: 1 });
+    const before = sv.calls.length;
+    await DB.sync(st); await pause(60);
+    assert.strictEqual(sv.calls.length, before, "ההשוואה המלאה לא מצאה מה לשלוח: " + JSON.stringify(sv.calls.slice(before).map((c) => c.table)));
+    // taking the mark back: a delete, once, and the comparison again finds nothing
+    st.threads[0].posts[0].reactions = {};
+    DB.write([DB.rows.reaction(POST, "ok", false)]); await pause(60);
+    assert.strictEqual(sv.calls.filter((c) => c.table === "reactions" && c.how === "delete").length, 1);
+    const after = sv.calls.length; await DB.sync(st); await pause(60);
+    assert.strictEqual(sv.calls.length, after);
+    assert.strictEqual(sv.db.reactions.length, 0);
+  },
+  "כתיבה ישירה לפני שהדף לקח מצב: מסרבת, והדף חוזר להשוואה המלאה": async () => {
+    const sv = server(seed()), t = tab(sv, browserStorage()); await t.DB.load(ME);
+    assert.strictEqual(t.DB.write([t.DB.rows.read("x", Date.now())]), false);
+  },
   "בלי רשת: ההודעה נשלחת לבד כשהרשת חוזרת, גם אחרי הרבה ניסיונות": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     sv.mode = "offline"; write(st);

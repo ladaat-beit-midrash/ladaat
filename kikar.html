@@ -2999,6 +2999,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     try { localStorage.setItem(KEY, JSON.stringify(state)); }
     catch (e) { if (!quotaWarned && /quota/i.test(String(e && (e.name + e.message)))) { quotaWarned = true; setTimeout(function () { toast("אין מספיק מקום לשמור הכול. כדאי לצרף קבצים קטנים יותר."); }, 0); } }
   }
+  // Phase 2b, step 1 (config.js directWrites; off unless set): a message, a mark and a read mark hand their own rows to the save queue at
+  // once, instead of waiting for a comparison of the whole state. That comparison still runs once, a little later, as a net for whatever
+  // else the action touched (a follow, a notification); and always before a live update replaces the state, or the page goes away,
+  // so nothing the action changed is lost. Without the switch, or before the page took its first state, it is save() as before.
+  var DIRECT = LIVE && !!(window.LADAAT_CONFIG || {}).directWrites;
+  function saveDirect(rows) {
+    if (!DIRECT || !window.LADAAT_DB.write || !window.LADAAT_DB.write(rows())) return save();
+    saveLocal(); save.count = (save.count || 0) + 1;
+    clearTimeout(saveDirect.t); saveDirect.t = setTimeout(directNet, 1500);
+  }
+  function directNet() {
+    if (!saveDirect.t) return;
+    clearTimeout(saveDirect.t); saveDirect.t = null;
+    if (state.me) window.LADAAT_DB.sync(state);   // the comparison queues what it finds before its first pause, so a rebuild right after sees it
+  }
+  if (DIRECT) { window.addEventListener("pagehide", directNet); document.addEventListener("visibilitychange", function () { if (document.hidden) directNet(); }); }
   var saveT;
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 600); }
   // the content scrolls inside #scroller, under the header; the entry page scrolls inside #gate
@@ -3083,7 +3099,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function keyOf(s, t) { return t ? "t:" + t.id : "s:" + s.id; }
   function readTs(key) { return (state.reads[state.me] || {})[key] || 0; }
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
-  function markRead(key) { (state.reads[state.me] = state.reads[state.me] || {})[key] = Date.now(); save(); }
+  function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
   function isNew(p, key, ts) { return p.author !== state.me && p.ts > (ts == null ? readTs(key) : ts); }
   function countNew(items, key) { var ts = readTs(key); return items.filter(function (p) { return isNew(p, key, ts); }).length; }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
@@ -6273,7 +6289,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
     var ds = ui.dockOpen && dockSpaceObj();
-    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { save(); renderDock(); } else { save(); renderMain(); }
+    var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };
+    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { saveDirect(rx); renderDock(); } else { saveDirect(rx); renderMain(); }
     // a mark just added gives a small pop, on the redrawn button; one taken back sinks a little (LX_REACT).
     // The class is taken off and put back, so the motion plays again even when the drawing kept the same button
     if (LX_REACT && !STILL) document.querySelectorAll('#post-' + p.id + ' [data-rx="' + e + '"]').forEach(function (b) {
@@ -6518,7 +6535,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (t) { followNotes(t, msg); autoFollow(t); }
       delete ui.drafts[id]; delete ui.reply[key];
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
-      if (inDock) { save(); renderDock(); renderSide(); } else { save(); render(); }
+      var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
+      if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
       aiCheckPost(s, t, msg);
       var b = document.getElementById("post-" + msg.id); if (b) b.scrollIntoView({ block: "nearest" });
       // one's own new message eases into place and glows softly for a moment, so it is clear it went out (LX_NEWPOST)
@@ -10671,6 +10689,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // and never over a change that is still on its way to the database
     if (save.waiting || window.LADAAT_DB.busy()) { clearTimeout(refreshLive.t); refreshLive.t = setTimeout(refreshLive, 150); return; }
     refreshWaiting = false;
+    directNet();   // what a direct write left for the comparison goes into the queue before the state is replaced
     var wantFull = refreshFull, saves = save.count;
     refreshFull = false;
     Promise.resolve(wantFull ? window.LADAAT_DB.load(state.me) : window.LADAAT_DB.build()).then(function (st) {

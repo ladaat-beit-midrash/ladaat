@@ -518,6 +518,13 @@
   // writing: compare with what was last read or written, and send only changes
   // ---------------------------------------------------------------------------
   var last = null;   // "table|id" → the row as JSON; null until the page takes its first state
+  // a message as the database keeps it; the comparison (rowsOf) and a direct write (write) build it the same way
+  function postRow(p, s, t) {
+    return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
+      asked_by: p.askedBy || null, text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
+      poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,
+      edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts) };
+  }
   function rowsOf(st) {
     var me = st.me, isAdmin = !!(st.users.find(function (u) { return u.id === me; }) || {}).admin;
     var out = [];   // [table, id, row, how]  how: upsert | update | insertOnly
@@ -549,12 +556,6 @@
       if (s.announce && s.owner === me) add("chat_opened", dbId, { s: dbId, n: s.members.length }, "rpc");
     });
 
-    function postRow(p, s, t) {
-      return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
-        asked_by: p.askedBy || null, text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
-        poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,
-        edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts) };
-    }
     function postSide(p, s, t) {
       if (p.pending) return;
       // a post in the AI's name is written only by the server (site/functions/ai, update-14.sql)
@@ -676,6 +677,42 @@
     last = {};
     rowsOf(st).forEach(function (x) { last[x[0] + "|" + x[1]] = { row: JSON.stringify(x[2]), how: x[3], table: x[0], id: x[1] }; });
   }
+
+  // ---------- phase 2b, step 1: an action hands over its own rows (config.js directWrites) ----------
+  // Only these rows are compared and queued, so a message, a mark or a read mark leaves at once, whatever the size of the state.
+  // Each is remembered as sent, exactly as the comparison of the whole state would remember it, so that comparison (sync), which still
+  // runs afterwards as a net for whatever else the action touched, finds them equal and sends nothing twice.
+  function write(list) {
+    if (!last) return false;   // the page has not taken a state yet: the caller falls back to the whole comparison
+    list.forEach(function (x) {
+      var k = x.table + "|" + x.id, before = last[k];
+      if (x.how === "delete") {
+        if (!before || !DELETABLE[x.table]) return;
+        delete last[k];
+        enqueue(k, x.table, x.id, JSON.parse(before.row), "delete");
+        return;
+      }
+      var json = JSON.stringify(x.row);
+      if (before && before.row === json) return;
+      last[k] = { row: json, how: x.how, table: x.table, id: x.id };
+      if (x.how === "skip" || (x.how === "insertOnly" && before)) return;
+      enqueue(k, x.table, x.id, x.row, x.how);
+    });
+    announce();
+    flushQueue();
+    return true;
+  }
+  // the rows of the common actions, in the shape rowsOf gives them (the same key, the same columns, the same order)
+  var directRows = {
+    post: function (p, spaceKey, threadId) { return { table: "posts", id: p.id, row: postRow(p, spaceKey, threadId), how: "upsert" }; },
+    reaction: function (postId, emoji, on) {
+      return { table: "reactions", id: postId + "|" + meNow + "|" + emoji, row: { post_id: postId, member_id: meNow, emoji: emoji }, how: on ? "insertOnly" : "delete" };
+    },
+    read: function (key, ms) {
+      var dbk = key.replace(/^s:(.+)$/, function (_, id) { return "s:" + spaceDbId(id); });
+      return { table: "reads", id: meNow + "|" + dbk, row: { member_id: meNow, key: dbk, read_at: ISO(ms) }, how: "upsert" };
+    },
+  };
 
   // ---------- the save queue ----------
   // A change first goes into a queue kept in this browser, and leaves it only when the database has answered. So a lost connection, a closed
@@ -1194,7 +1231,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
