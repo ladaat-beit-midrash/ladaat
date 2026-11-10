@@ -1202,6 +1202,12 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .article .body { font-family: var(--f-display); font-size: 1.16rem; line-height: 1.9; max-width: 70ch; }
 .disc-head { margin: 8px 0 0; font-family: var(--f-display); font-size: 1.2rem; display: flex; align-items: center; gap: 12px; }
 .disc-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* 11.11.2026: an article's abstract as a quiet lead, upright (Hebrew has no true italic) with a soft blue bar, the language of the
+   monthly card's quotation; and after the ❦ that ends the article, the discussion heading needs no line of its own */
+.article .abstract { font-style: normal; color: color-mix(in srgb, var(--ink) 78%, var(--surface)); line-height: 1.8; border-bottom: none; padding: 4px 16px 4px 0;
+  padding-inline: 16px 0; border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.art-end + .disc-head { color: var(--accent); }
+.art-end + .disc-head::after { content: none; }
 .aside-bal { font-size: .8rem; color: var(--muted); border: none; background: none; text-decoration: underline; text-underline-offset: 2px; }
 /* cited sources */
 .src { margin: 4px 0; padding: 8px 14px; border-inline-start: 3px solid var(--gilt); background: var(--quote); border-radius: 0 4px 4px 0; }
