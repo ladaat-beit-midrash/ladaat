@@ -11507,9 +11507,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // A paste that carries words stays plain text; the box's own handlers keep that. Boxes with no attachment list (edit, quick share) are left alone
   function dropKey(t) { var b = t && t.closest ? t.closest("[data-fk]") : null; return b ? b.getAttribute("data-fk") : null; }
   document.addEventListener("paste", function (e) {
-    var key = dropKey(e.target), cd = e.clipboardData; if (!key || !cd || !cd.files || !cd.files.length || cd.getData("text/plain")) return;
-    e.preventDefault(); e.stopPropagation();
-    [].slice.call(cd.files).forEach(function (f) { addFile(key, f); });
+    var key = dropKey(e.target), cd = e.clipboardData; if (!key || !cd) return;
+    var files = [].slice.call(cd.files || []), tx = cd.getData("text/plain");
+    if (!tx) { if (!files.length) return; e.preventDefault(); e.stopPropagation(); files.forEach(function (f) { addFile(key, f); }); return; }
+    // words with pictures (Word, a web page): the words go on into the box as usual, and the pictures become attachments.
+    // A table copied from Excel also arrives with a picture of its cells, so that one is left out.
+    var html = cd.getData("text/html") || "";
+    if (!/<img[\s>]/i.test(html) || /urn:schemas-microsoft-com:office:excel|ProgId content=Excel/i.test(html)) return;
+    var imgs = []; try { imgs = [].slice.call(new DOMParser().parseFromString(html, "text/html").images); } catch (e0) {}
+    var got = files.filter(function (f) { return /^image\//.test(f.type); }).slice(0, imgs.length || 1);
+    if (!got.length) imgs.slice(0, 10).forEach(function (im, i) {
+      var m = /^data:(image\/(png|jpeg|gif|webp));base64,([A-Za-z0-9+\/=\s]+)$/.exec(im.getAttribute("src") || ""); if (!m) return;
+      try { var bin = atob(m[3].replace(/\s/g, "")), a = new Uint8Array(bin.length); for (var j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+        got.push(new File([a], "image-" + (i + 1) + "." + (m[2] === "jpeg" ? "jpg" : m[2]), { type: m[1] })); } catch (e1) {}
+    });
+    got.forEach(function (f) { addFile(key, f); });
+    if (!got.length && imgs.length) toast("התמונות שבטקסט לא עברו בהדבקה. אפשר להעתיק ולהדביק כל תמונה בנפרד.");
   }, true);
   document.addEventListener("drop", function (e) {
     var key = dropKey(e.target), dt = e.dataTransfer; if (!key || !dt || !dt.files || !dt.files.length) return;
