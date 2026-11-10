@@ -9875,6 +9875,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     title: 40,        // the words are in the discussion's title
     phrase: 25,       // the query as written, all of it, is in the message
     word: 10,         // each query word found as a whole word, also after Hebrew prefixes (ו, ה, ב, ל, מ, ש, כ and their joins: וה, שב, מה...)
+    stem: 6,          // a query word found only without its own joining letters ("הברירה" found as "ברירה"); below word, so the word as written comes first
     part: 3,          // each query word found only inside a longer word
     fresh: 20,        // the newest message: this much now, half after freshDays
     freshDays: 30,
@@ -9893,10 +9894,21 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   var HEB_PRE = /^[והבלמשכ]{1,3}$/;
   function searchWords(q) { return q.toLowerCase().split(/\s+/).filter(function (w) { return w.length >= 2; }); }
   function wordsOf(text) { return String(text).toLowerCase().split(/[^\u05d0-\u05eaa-z0-9]+/).filter(Boolean); }
-  // whole word (or the word after Hebrew prefixes): 2; inside another word: 1; not at all: 0
+  // a query word as written, then without one, two or three joining letters at its front (ו ה ב כ ל מ ש), never shorter than three letters,
+  // so "הברירה" also finds "ברירה" and "ושבשבת" finds "שבת", but "שבת" never looks for "בת". The server searches the same forms (update-81.sql)
+  function wordForms(w) {
+    var out = [w];
+    for (var k = 1; k <= 3 && w.length - k >= 3; k++) { if (!/^[והבכלמש]+$/.test(w.slice(0, k))) break; out.push(w.slice(k)); }
+    return out;
+  }
+  function formIn(hay, w) { return wordForms(w).some(function (f) { return hay.indexOf(f) !== -1; }); }
+  // whole word, as written (or after Hebrew prefixes in the text): 3; whole word only through a shorter form of the query word: 2;
+  // inside another word: 1; not at all: 0
   function wordHit(ws, hay, w) {
-    for (var i = 0; i < ws.length; i++) { var x = ws[i]; if (x === w || (x.length > w.length && x.slice(-w.length) === w && HEB_PRE.test(x.slice(0, x.length - w.length)))) return 2; }
-    return hay.indexOf(w) !== -1 ? 1 : 0;
+    function whole(f) { for (var i = 0; i < ws.length; i++) { var x = ws[i]; if (x === f || (x.length > f.length && x.slice(-f.length) === f && HEB_PRE.test(x.slice(0, x.length - f.length)))) return true; } return false; }
+    if (whole(w)) return 3;
+    if (wordForms(w).slice(1).some(whole)) return 2;
+    return formIn(hay, w) ? 1 : 0;
   }
   function searchFilter(x) {
     var f = ui.sf || {}, now = Date.now();
@@ -9911,8 +9923,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function searchScore(x, q, ws) {
     var R = SEARCH_RANK, hay = (plain(x.p.text) + " " + (x.p.sources || []).map(function (y) { return y.ref + " " + y.text; }).join(" ")).toLowerCase(), hw = wordsOf(hay), v = 0;
     if (hay.indexOf(q.toLowerCase()) !== -1) v += R.phrase;
-    ws.forEach(function (w) { var k = wordHit(hw, hay, w); v += k === 2 ? R.word : k === 1 ? R.part : 0; });
-    if (x.t && x.t.title) { var tl = x.t.title.toLowerCase(); if (ws.every(function (w) { return tl.indexOf(w) !== -1; })) v += R.title; }
+    ws.forEach(function (w) { var k = wordHit(hw, hay, w); v += k === 3 ? R.word : k === 2 ? R.stem : k === 1 ? R.part : 0; });
+    if (x.t && x.t.title) { var tl = x.t.title.toLowerCase(); if (ws.every(function (w) { return formIn(tl, w); })) v += R.title; }
     v += R.fresh * Math.pow(0.5, Math.max(0, Date.now() - x.p.ts) / DAY / R.freshDays);
     v += R.closeness * personScore(x.p.author);
     if (x.t && x.t.posts && x.t.posts.length) v += R.place * threadScore(x.t);   // the same "for you" score as the discussion lists
@@ -9947,13 +9959,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // a discussion: its title or a tag holds every word of the query
       visibleThreads().forEach(function (t) {
         var hay = (t.title + " " + (t.tags || []).join(" ")).toLowerCase();
-        if (ws.every(function (w) { return hay.indexOf(w) !== -1; }) && searchFilter({ p: { author: t.author, ts: lastTs(t) }, t: t, s: space(t.spaceId) })) threads.push(t);
+        if (ws.every(function (w) { return formIn(hay, w); }) && searchFilter({ p: { author: t.author, ts: lastTs(t) }, t: t, s: space(t.spaceId) })) threads.push(t);
       });
       // a message: every word of the query is in it (in any order), or in its sources
       allItems().forEach(function (x) {
         if (x.p.deleted) return;
         var hay = (plain(x.p.text) + " " + (x.p.sources || []).map(function (y) { return y.ref + " " + y.text; }).join(" ")).toLowerCase();
-        if ((hay.indexOf(ql) !== -1 || ws.every(function (w) { return hay.indexOf(w) !== -1; })) && searchFilter(x)) posts.push(x);
+        if ((hay.indexOf(ql) !== -1 || ws.every(function (w) { return formIn(hay, w); })) && searchFilter(x)) posts.push(x);
       });
       if (srv && srv.items) {
         var have = {}; posts.forEach(function (x) { have[x.p.id] = true; });
@@ -9966,9 +9978,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         });
       }
       // the best first (SEARCH_RANK), then the newest
-      var sc = {}; posts.forEach(function (x) { sc[x.p.id] = searchScore(x, q, ws); });
-      posts.sort(function (a, b) { return sc[b.p.id] - sc[a.p.id] || b.p.ts - a.p.ts; });
-      threads.sort(function (a, b) { return threadScore(b) - threadScore(a); });
+      // what holds every word as written comes before what was found only through a shorter form ("בשבת" before "שבת"), and within each, by the score
+      function asWritten(hay) { return ws.every(function (w) { return hay.indexOf(w) !== -1; }) ? 1 : 0; }
+      var sc = {}, ex = {}; posts.forEach(function (x) {
+        sc[x.p.id] = searchScore(x, q, ws);
+        ex[x.p.id] = asWritten((plain(x.p.text) + " " + (x.p.sources || []).map(function (y) { return y.ref + " " + y.text; }).join(" ")).toLowerCase());
+      });
+      posts.sort(function (a, b) { return ex[b.p.id] - ex[a.p.id] || sc[b.p.id] - sc[a.p.id] || b.p.ts - a.p.ts; });
+      var tex = {}; threads.forEach(function (t) { tex[t.id] = asWritten((t.title + " " + (t.tags || []).join(" ")).toLowerCase()); });
+      threads.sort(function (a, b) { return tex[b.id] - tex[a.id] || threadScore(b) - threadScore(a); });
     }
     function excerpt(x) {
       var src = (x.p.sources || []).find(function (y) { return (y.ref + " " + y.text).toLowerCase().indexOf(ql) !== -1; });
