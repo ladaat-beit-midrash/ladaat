@@ -134,14 +134,14 @@ img.av { object-fit: cover; }
 @keyframes vrecPulse { 50% { opacity: .25; } }
 .vrec-wave { width: 200px; height: 26px; direction: ltr; }
 .vrec-time { font-variant-numeric: tabular-nums; font-size: .86rem; min-width: 2.6em; color: var(--muted); }
-.vp { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 460px; }
+.vp { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: min(460px, 100%); min-width: 0; }
 .vp-row { display: flex; align-items: center; gap: 14px; padding: 9px 16px 9px 12px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .vp-btn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, opacity .18s ease; }
 .vp-btn:hover { transform: scale(1.06); opacity: .92; }
 .vp-ic { display: block; width: 10px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); margin-left: 2px; }
 .vp-btn.on .vp-ic { width: 10px; height: 12px; clip-path: none; margin: 0; background: linear-gradient(90deg, currentColor 0 36%, transparent 36% 64%, currentColor 64% 100%); }
 .vp-wave { flex: 1; min-width: 0; height: 32px; display: flex; flex-direction: row; direction: rtl; align-items: center; justify-content: space-between; gap: 2px; cursor: pointer; }
-.vp-wave i { flex: 0 0 3px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 24%, transparent); transition: background .2s ease; }
+.vp-wave i { flex: 0 1 3px; min-width: 1px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 24%, transparent); transition: background .2s ease; }
 .vp-wave i.done { background: var(--accent); }
 .vp-time { flex: none; font-variant-numeric: tabular-nums; font-size: .8rem; color: var(--muted); min-width: 2.4em; text-align: end; }
 .vp-speed { flex: none; border: none; background: none; color: var(--muted); font: inherit; font-size: .76rem; cursor: pointer; padding: 2px 4px; transition: color .18s ease; }
@@ -593,6 +593,17 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .dock-min .ic { stroke: var(--head-ink); fill: none; width: 14px; height: 14px; }
 .dock-panel .composer { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: 6px !important; padding: 8px 10px !important; }
 .dock-panel .composer .replying { flex-basis: 100%; }
+/* the chat panel at the side is narrow: what its box holds (a reply line, files, a recording, a voice message) wraps inside it and never pushes past its edge */
+.dock-panel .composer .src-chips { flex-basis: 100%; min-width: 0; }
+.dock-panel .composer .row:has(.vrec) { flex: 1 1 100%; min-width: 0; }
+.dock-panel .vrec { flex: 1; min-width: 0; gap: 6px; padding: 3px 8px; }
+.dock-panel .vrec-wave { flex: 1; width: auto; min-width: 30px; }
+.dock-panel .vrec .act { padding-inline: 6px; white-space: nowrap; }
+.dock-panel .vp-row { gap: 8px; padding: 7px 10px; }
+.dock-panel .vp-wave { gap: 1px; }
+.dock-panel .bubble:has(.vp) { max-width: 92%; }
+/* the round chat button floats at the bottom corner: the page ends a little above it, so the forum's "שליחה" is never under it */
+#main { padding-bottom: 72px; }
 .dock-panel .composer .ta-wrap { flex: 1; min-width: 0; }
 .dock-panel .composer textarea { min-height: 38px !important; height: 38px; padding: 8px 10px; resize: none; border-radius: 19px; font-size: .92rem; }
 .dock-panel .composer .row { flex-wrap: nowrap; }
@@ -816,7 +827,8 @@ body.reading .acts { opacity: .5; }
 .atts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .att-img { flex: 1 1 100%; display: flex; justify-content: center; border: 1px solid var(--line); border-radius: 8px; padding: 0; overflow: hidden; background: var(--sunk); cursor: zoom-in; }
 .att-img img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(60vh, 520px); object-fit: contain; }
-.att-file { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--surface); font-size: .88rem; color: var(--ink); flex-wrap: wrap; }
+.att-file .ic + span { overflow-wrap: anywhere; min-width: 0; }
+.att-file { max-width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; background: var(--surface); font-size: .88rem; color: var(--ink); flex-wrap: wrap; }
 .att-file .ic { width: 16px; height: 16px; fill: none; }
 .att-file audio { height: 32px; max-width: 260px; }
 .poll { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); max-width: 520px; }
@@ -1088,7 +1100,7 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .src-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: start; padding: 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 6px; }
 .src-form input, .src-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); min-height: 0 !important; }
 .src-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.src-chip { font-size: .82rem; background: var(--lock-soft); color: var(--lock); border-radius: 999px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 4px; align-items: center; }
+.src-chip { max-width: 100%; overflow-wrap: anywhere; font-size: .82rem; background: var(--lock-soft); color: var(--lock); border-radius: 999px; padding: 2px 4px 2px 10px; display: inline-flex; gap: 4px; align-items: center; }
 .src-chip button { border: none; background: none; color: inherit; font-weight: 700; }
 /* texts from the Otzaria library: the day's dafim (Gemara beside Rashi), the source picker and the credit line */
 .lib-daf { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
@@ -1344,8 +1356,8 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .composer { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
 .composer input, .composer textarea, .field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
 .composer textarea { min-height: 80px; resize: vertical; }
-.replying { display: flex; gap: 8px; align-items: flex-start; background: var(--quote); border-radius: 8px; padding: 6px 10px; font-size: .88rem; color: var(--muted); }
-.replying span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.replying { min-width: 0; max-width: 100%; display: flex; gap: 8px; align-items: flex-start; background: var(--quote); border-radius: 8px; padding: 6px 10px; font-size: .88rem; color: var(--muted); }
+.replying span { flex: 1; min-width: 0; overflow-wrap: anywhere; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .replying button { border: none; background: none; color: var(--muted); font-weight: 700; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hint { font-size: .82rem; color: var(--muted); flex: 1; min-width: 160px; }
@@ -5061,7 +5073,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן כותבים כמה מילים על עצמך ומה אתה לומד כעת. ב״הגדרות אישיות״ בוחרים אילו מיילים לקבל ובאיזו תדירות." },
     { sel: "#desk-panel", at: "settings", when: function () { return LIVE && deskSupported(); }, title: "התראות בדפדפן", text: "מתג אחד כאן מאפשר התראה על המסך כשמגיבים לך, מתייגים אותך או כותבים לך בשיחה פרטית, כשהאתר פתוח בלשונית ברקע. ההרשאה נשאלת רק כאן, ואין התראות בשבת ובחג." },
     { sel: "#pw-panel", at: "settings", when: function () { return LIVE; }, title: "סיסמה ויציאה", text: "כאן בוחרים סיסמה חדשה. מי ששכח סיסמה לוחץ ״שכחתי סיסמה״ בדף הכניסה, ומקבל מייל עם קישור. ״יציאה מהחשבון״ נמצאת בסוף ההגדרות, ורצוי להשתמש בה במחשב משותף." },
-    { sel: null, at: "home", title: "זהו, אפשר להתחיל", text: "בפעם הראשונה שתיכנס לכל חלק באתר יקפוץ טיפ קצר שמסביר אותו. כל ההסברים נמצאים גם ב״מדריך לאתר״. לימוד מועיל!" }
+    { sel: null, at: "home", title: "זהו, אפשר להתחיל", text: "בפעם הראשונה שתיכנס לכל חלק באתר יקפוץ טיפ קצר שמסביר אותו. כל ההסברים נמצאים גם ב״מדריך לאתר״. לימוד מועיל." }
   ];
   // the steps that fit this member and this site now (a step with `when` shows only while it returns true)
   // decided once, when the tour starts, so the steps do not shift under the member
@@ -6344,7 +6356,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function sheetModal(m) {
     var topic = h("input", { id: "sh-topic", type: "text", placeholder: "לדוגמה: הלכות שבת, או: הקדמת מורה נבוכים" });
     var about = h("textarea", { id: "sh-about", rows: 2, placeholder: "על מה רוצים להתמקד, מה כבר ידוע (לא חובה)" });
-    if (!m.started) { if (m.topic) topic.value = m.topic; about.value = m.about || ""; m.started = true; }
+    // the meeting's title and description fill the fields once, and stay there when the window is drawn again
+    if (!m.started) { if (m.topic) topic.value = m.topic; about.value = m.about || ""; m.topicDraft = topic.value; m.aboutDraft = about.value; m.started = true; }
     else { topic.value = m.topicV || m.topicDraft || ""; about.value = m.aboutV || m.aboutDraft || ""; }
     topic.oninput = function () { m.topicDraft = topic.value; }; about.oninput = function () { m.aboutDraft = about.value; };
     var out = h("div", { id: "sheet-out", class: "sum-out" + (m.text ? "" : " idle"), "aria-live": "polite", text: m.text || "דף המקורות יופיע כאן: מקורות לפי הסדר (עם מראה מקום), שורה קצרה על כל מקור, ושאלות לדיון." });
@@ -7789,6 +7802,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   composer.lastTyping = {};
+  document.addEventListener("load", function (e) {
+    var t = e.target; if (!t || t.tagName !== "IMG" || !t.closest) return;
+    var b = t.closest(".bubbles"); if (!b) return;
+    if (b.scrollHeight - b.scrollTop - b.clientHeight - t.getBoundingClientRect().height < 60) b.scrollTop = b.scrollHeight;
+  }, true);
 
   function srcForm(key) {
     var ref = h("input", { id: "src-ref-" + key, type: "text", placeholder: "המקום, למשל: ברכות ב ע\"א" });
@@ -9038,7 +9056,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     state.credits[state.me] = balance() - c.credits;
     (state.aiUsage = state.aiUsage || []).push({ user: state.me, kind: kind, credits: c.credits, ils: c.ils, usd: c.usd, ts: Date.now() });
     guard();
-    save(); toast((PRICE_LABEL[kind] || "שימוש בעוזר") + ": " + c.credits + " קרדיטים");
+    save(); toast((PRICE_LABEL[kind] || "שימוש בעוזר") + ": " + (c.credits === 1 ? "קרדיט אחד" : c.credits + " קרדיטים"));
   }
   // wraps the AI call so that each successful answer is charged by its real size
   function meter(raw) {
@@ -9062,7 +9080,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       return window.LADAAT_DB.ai(body).then(function (r) {
         if (r.balance != null) state.credits[state.me] = r.balance;
         if (!r.cached) (state.aiUsage = state.aiUsage || []).push({ user: state.me, kind: kind, credits: r.credits, usd: r.usd, provider: r.provider, ts: Date.now() });
-        if (r.credits) toast((PRICE_LABEL[kind] || "שימוש בעוזר") + ": " + r.credits + " קרדיטים");
+        if (r.credits) toast((PRICE_LABEL[kind] || "שימוש בעוזר") + ": " + (r.credits === 1 ? "קרדיט אחד" : r.credits + " קרדיטים"));
         if (ctx.names && r.text) r.text = unmaskText(r.text, ctx.names);
         if (json) return r.data;
         if (opts && opts.onText) opts.onText({ text: r.text });
@@ -9118,7 +9136,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           return payServer({ action: "capture", orderID: data.orderID }).then(function (d) {
             state.credits[state.me] = d.balance;
             (state.purchases = state.purchases || []).push({ user: state.me, amount: d.credits, nis: chosen()[1], ts: Date.now() });
-            render(); toast("תודה! נוספו " + d.credits + " קרדיטים");
+            render(); toast("תודה, נוספו " + d.credits + " קרדיטים");
           });
         },
         onCancel: function () { toast("התשלום בוטל, לא חויבתם"); },
@@ -13143,7 +13161,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("button", { class: "btn ai sm", type: "button", onclick: function () {
             var text = ta.value.trim(); if (!text) return;
             var idea = null;
-            if (p.kind === "idea") { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); }
+            if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } }
             else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
             state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
             adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
