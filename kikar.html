@@ -651,6 +651,9 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 .bubble .body.folded { max-height: 16em; }
 .fold-more { display: inline-block; margin-top: 4px; color: var(--accent); }
+/* a very long forum reply: a quiet offer to make it an article */
+.art-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: .88rem; color: var(--muted); padding-top: 2px; }
+.art-hint[hidden] { display: none; }
 .dock-panel .composer .ta-wrap { flex: 1; min-width: 0; }
 .dock-panel .composer textarea { min-height: 38px !important; height: 38px; padding: 8px 10px; resize: none; border-radius: 19px; font-size: .92rem; }
 .dock-panel .composer .row { flex-wrap: nowrap; }
@@ -7977,6 +7980,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     ta.addEventListener("input", updatePop);
     // a chat box grows with what is written in it, up to about six lines, and then scrolls (a long paste is seen before it is sent)
+    // a forum reply past about 6,000 letters reads like an article: a quiet line under the box offers to carry it, with its sources, to a new article
+    var artHint = t ? h("div", { class: "art-hint", hidden: true }, h("span", { text: "זה נראה כמו מאמר. לפרסם כמאמר?" }),
+      h("button", { class: "act", type: "button", onclick: function () {
+        var bid = "nt-body-" + s.id, have = (ui.drafts[bid] || "").trim();
+        ui.drafts[bid] = (have ? have + "\n\n" : "") + ta.value;
+        if ((ui.src[key] || []).length) ui.src["new-" + s.id] = (ui.src["new-" + s.id] || []).concat(ui.src[key]);
+        delete ui.drafts[id]; delete ui.src[key]; delete ui.reply[key];
+        save(); openPublish(s.id, "article"); toast("הטקסט עבר לטיוטת מאמר. מוסיפים כותרת ומפרסמים");
+      } }, "מעבר לטיוטת מאמר")) : null;
+    if (artHint) { var artCheck = function () { artHint.hidden = String(ta.value || "").length < FOLD_FORUM; }; ta.addEventListener("input", artCheck); setTimeout(artCheck, 0); }
     if (!t && !ta.rich) { var grow = function () { ta.style.height = ""; if (ta.scrollHeight > ta.clientHeight + 2) ta.style.height = Math.min(ta.scrollHeight + 2, 168) + "px"; }; ta.addEventListener("input", grow); setTimeout(grow, 0); }
     // "מקליד…" for the other side of a chat: one small broadcast, at most once every 3 seconds (4 in the beit midrash chat, where many are listening),
     // nothing stored. A redrawn box keeps the time of the last one, so a redraw does not send a second note at once.
@@ -8018,7 +8031,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח · Shift+Enter לשורה חדשה · @ לתיוג" }),
         h("button", { class: "btn", type: "submit" }, "שליחה")
-      )
+      ),
+      artHint
     );
   }
 
