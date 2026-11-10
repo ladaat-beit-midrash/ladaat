@@ -411,6 +411,11 @@
     return p;
   }
 
+  // a notification as the page holds it; build and the in-place change both use it
+  function makeNote(n) {
+    var t = n.target || {};
+    return { id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? idToSlug[t.s] || t.s : undefined, t: t.t, p: t.p, ev: t.ev }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined };
+  }
   function build() {
     if (!raw || !meNow) return null;
     overlay();   // what is still on its way to the database stays on the page
@@ -527,10 +532,7 @@
         sheet: e.sheet || undefined });   // the meeting's source sheet (update-69.sql)
     });
     chav.forEach(function (c) { st.chavruta.push({ id: c.id, by: c.created_by, topic: c.topic, when: c.when_text, mode: c.mode, level: c.style, note: c.note || "", ts: T(c.created_at) }); });
-    notes.forEach(function (n) {
-      var t = n.target || {};
-      st.notes.push({ id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? key(t.s) : undefined, t: t.t, p: t.p, ev: t.ev }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined });
-    });
+    notes.forEach(function (n) { st.notes.push(makeNote(n)); });
     reads.forEach(function (r) { (st.reads[r.member_id] = st.reads[r.member_id] || {})[r.key.replace(/^s:(.+)$/, function (_, id) { return "s:" + key(id); })] = T(r.read_at); });
     follows.forEach(function (f) { var list = f.following ? st.follows : st.unfollowed; (list[f.member_id] = list[f.member_id] || []).push(f.thread_id); });
     bal.forEach(function (b) { st.credits[b.member_id] = b.balance; });
@@ -614,7 +616,7 @@
   var IN_PLACE = !!cfg.liveInPlace, cur = null, changedRows = [], wholeBuild = true;
   function noteChange(table, key) {
     if (!IN_PLACE || wholeBuild) return;
-    if ((table === "posts" || table === "reactions") && key != null) changedRows.push([table, key]); else wholeBuild = true;
+    if ((table === "posts" || table === "reactions" || table === "notifications") && key != null) changedRows.push([table, key]); else wholeBuild = true;
   }
   var byTimeRow = function (a, b) { return a.ts - b.ts || (String(a.id) < String(b.id) ? -1 : 1); };
   function postOfRow(r) {
@@ -651,6 +653,7 @@
     if (!was && !r) return;
     if (was) was.list.splice(was.at, 1);
     var list = r && listOf(st, r);
+    if (lastChanges) lastChanges.push({ id: String(id), was: !!old, now: !!list });
     if (list) {
       p = postOfRow(r);
       var at = list.length;
@@ -666,16 +669,38 @@
     });
     if (p && r.author === meNow) last["posts|" + r.id] = { row: JSON.stringify(postRow(p, idToSlug[r.space_id] || r.space_id, r.thread_id || null)), how: "upsert", table: "posts", id: r.id };
   }
+  // a notification in the state's list, newest first (as build sorts them: time, then id, both descending)
+  function placeNote(st, id) {
+    for (var i = 0; i < st.notes.length; i++) if (st.notes[i].id === id) { st.notes.splice(i, 1); break; }
+    var r = raw.notifications && raw.notifications.get(String(id));
+    if (lastChanges) lastChanges.push({ note: String(id) });
+    if (!r) { if (last) delete last["notifications|" + id]; return; }
+    var n = makeNote(r), at = 0;
+    while (at < st.notes.length && (st.notes[at].ts > n.ts || (st.notes[at].ts === n.ts && String(st.notes[at].id) > String(n.id)))) at++;
+    st.notes.splice(at, 0, n);
+    // remembered as the comparison (rowsOf) would remember it, so the next save sends nothing back
+    if (!last) return;
+    var tg = n.target || {}, target = { s: tg.s ? spaceDbId(tg.s) : undefined, t: tg.t || undefined, p: tg.p || undefined, ev: tg.ev || undefined };
+    last["notifications|" + n.id] = n.to === meNow ? { row: JSON.stringify({ popped: !!n.popped }), how: "update", table: "notifications", id: n.id }
+      : { row: JSON.stringify({ id: n.id, to_member: n.to, kind: n.kind, text: n.text, target: target, created_at: ISO(n.ts) }), how: "insertOnly", table: "notifications", id: n.id };
+  }
+  // what the last in-place change touched ({id, was, now} for a message, {note} for a notification), so the page draws only that;
+  // null after a whole build
+  var lastChanges = null;
   function current() {
     var st = cur;
+    lastChanges = null;
     if (!IN_PLACE || !st || wholeBuild || !raw) { var b = build(); changedRows = []; wholeBuild = false; return b; }
+    lastChanges = [];
     if (!changedRows.length) return st;
-    if (pollTally) { changedRows = []; return build(); }   // a poll's results come from the server's tally: a whole build, as before
+    // a poll's results come from the server's tally (pollTally), the same object build reads, so a message with a poll is made the same
+    // way here; a vote itself arrives through poll_votes, which makes the next state a whole build
     overlay();
-    var posts = {};
-    changedRows.forEach(function (c) { posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
+    var posts = {}, notes = {};
+    changedRows.forEach(function (c) { if (c[0] === "notifications") notes[c[1]] = true; else posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
     changedRows = [];
     Object.keys(posts).forEach(function (id) { placePost(st, id); });
+    Object.keys(notes).forEach(function (id) { placeNote(st, id); });
     shownSig = null;
     return st;
   }
@@ -1284,9 +1309,9 @@
         if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return fullRead();
         var changed;
         try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return fullRead(); }
-        var hot = table === "posts" || table === "reactions";
-        if (changed && hot) noteChange(table, keyOf(table, row || old));
-        if (changed) poke(false, hot, hot);
+        var hot = table === "posts" || table === "reactions", here = hot || table === "notifications";
+        if (changed && here) noteChange(table, keyOf(table, row || old));
+        if (changed) poke(false, hot, here);
       });
     });
     // A deletion arrives as a new entry in the list of deletions (update-58.sql), which passes the same reading rules as the row itself:
@@ -1298,8 +1323,8 @@
       if (g.tbl === "tag_access" && g.to_member === meNow) return fullRead();
       if (!g.tbl || !g.h || !raw || !raw[g.tbl]) return;
       var list = {}; list[g.tbl] = {}; list[g.tbl][g.h] = true;
-      var hot = g.tbl === "posts" || g.tbl === "reactions";
-      dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, hot); }, function () {});
+      var hot = g.tbl === "posts" || g.tbl === "reactions", here = hot || g.tbl === "notifications";
+      dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, here); }, function () {});
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
     channel.on("broadcast", { event: "hide" }, function () { fullRead(); });
@@ -1404,6 +1429,7 @@
     var r = await sb.rpc("poll_vote", { p: postId, opt: opt });
     if (r.error) throw r.error;
     if (pollTally) pollTally[postId] = r.data;
+    noteChange("posts", String(postId));   // its results changed: the next in-place change makes this message again
     return r.data;
   }
   // the source sheet kept with a meeting (update-69.sql): only its opener or the management, checked by the database; null removes it
@@ -1532,7 +1558,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

@@ -47,11 +47,28 @@ async function run(seed, steps) {
   const R = rnd(seed), T = world(R), { DB, rest } = site(T);
   const st = await DB.load(ME); DB.remember(st); DB.live(() => {});
   const ear = (table) => rest.client.heard.find((h) => h.filter && h.filter.table === table).fn;
-  const onPost = ear("posts"), onReact = ear("reactions"), onGone = ear("deleted_rows");
+  const onPost = ear("posts"), onReact = ear("reactions"), onGone = ear("deleted_rows"), onNote = ear("notifications");
   let checks = 0, inPlace = 0;
   for (let i = 0; i < steps; i++) {
     const pick = R(), posts = T.posts;
-    if (pick < 0.3) { const r = postRow(R, T); T.posts.push(r); onPost({ eventType: "INSERT", new: r, old: {} }); }
+    // notifications: a new one (the server writes one for a mark or a reply), one read (popped), one removed (a mark taken back)
+    if (R() < 0.25) {
+      const k = R();
+      if (k < 0.5 || !T.notifications.length) {
+        // times collide on purpose, so the order by id is tested too
+        const at = new Date(Date.UTC(2026, 10, 1 + Math.floor(R() * 5))).toISOString();
+        const n = { id: id(), to_member: R() < 0.8 ? ME : OTHER, from_member: R() < 0.5 ? OTHER : null, kind: R() < 0.5 ? "like" : "reply", text: "התראה " + i,
+          target: { s: R() < 0.5 ? CHAT : FORUM, t: T.threads[0].id, p: posts.length ? posts[0].id : undefined }, created_at: at, updated_at: at, popped: false };
+        T.notifications.push(n); onNote({ eventType: "INSERT", new: { ...n }, old: {} });
+      } else if (k < 0.75) {
+        const at = Math.floor(R() * T.notifications.length), n = { ...T.notifications[at], popped: true };
+        T.notifications[at] = n; onNote({ eventType: "UPDATE", new: { ...n }, old: {} });
+      } else {
+        const n = T.notifications.splice(Math.floor(R() * T.notifications.length), 1)[0];
+        onGone({ new: { id: i, tbl: "notifications", h: sha(n.id), to_member: n.to_member } }); await settle(25);
+      }
+    }
+    else if (pick < 0.3) { const r = postRow(R, T); T.posts.push(r); onPost({ eventType: "INSERT", new: r, old: {} }); }
     else if (pick < 0.45 && posts.length) {
       // a new object, as the server sends: the fake database hands the page its own row objects, which must not change under it
       const at = Math.floor(R() * posts.length), r = { ...posts[at] };
