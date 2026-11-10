@@ -10,5 +10,8 @@ window.LADAAT_CONFIG = {
   // The sandbox ID used for testing was: AesdQBlgKr5yI613Qu_Z--UH3xD8ET0W2fA8mSnPpf99fnZpsaoGQjV-N7UKK8zzNrFuE9eEmU7wsZ_Z
   paypalClientId: "BAAYfUwG6glov_rXK9y6yE7Um3v5RQ7pB1cwxInxnzXtxqV3bUrD63wVwOcyFA1k9Q69kgo5GANO1Zb3CI",
   // phase 2a, on since 8.11.2026 after the staging load test: read the last 90 days, older history on demand. 0 = read everything, as before
-  recentDays: 90
+  recentDays: 90,
+  // phase 2b, steps 1-4, on since 10.11.2026 (Moshe approved; on in staging through the tests): direct writes, the state changed in place,
+  // only the changed part redrawn, and search and unread counts by the server (update-62). Step 5 (smallSignIn) stays off for now.
+  directWrites: true, liveInPlace: true, partialRedraw: true, serverSearch: true
 };
