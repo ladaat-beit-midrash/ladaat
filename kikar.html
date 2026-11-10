@@ -2147,6 +2147,16 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .insp-card { display: flex; flex-direction: column; gap: 4px; text-align: start; background: none; border: 0; padding: 8px 0; cursor: pointer; font: inherit; color: inherit; }
 .insp-card .insp-text { font-size: 1.02rem; line-height: 1.65; }
 .insp-card:hover .insp-text { color: var(--accent); }
+.dest-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.dest-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 8px 12px; text-align: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--muted); cursor: pointer; font: inherit; transition: transform .22s cubic-bezier(.2, .7, .2, 1), border-color .2s, background-color .2s, color .2s, box-shadow .22s; }
+.dest-tile .ic { width: 24px; height: 24px; transition: transform .22s cubic-bezier(.2, .7, .2, 1); }
+.dest-tile b { font-weight: 600; font-size: .92rem; color: var(--ink); }
+.dest-tile span { font-size: .74rem; line-height: 1.3; }
+.dest-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.dest-tile[aria-checked="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 60%, transparent); }
+.dest-tile[aria-checked="true"] .ic { transform: scale(1.1); }
+.dest-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; animation: gift-in .3s cubic-bezier(.2, .7, .2, 1) both; }
+.dest-sub .lbl { font-weight: 600; font-size: .9rem; }
 .nav-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0 4px; }
 .nav-pick .lbl { font-weight: 600; font-size: .9rem; }
 /* the thank-you for a credit gift: the same quiet frame as the simcha window, a fine gold rule above and below, and the figure in gold */
@@ -3508,7 +3518,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // "בית המדרש במבט" is a draft until the management shows it to the members (state.glanceOn, ניהול); the management always sees it
   function glanceVisible() { return GLANCE && (state.glanceOn === true || isAdmin()); }
   // the navigation trial (a management switch in ניהול, on while it is being tried; off brings back exactly the earlier layout): the top bar holds the places
-  // (בית המדרש, הפורום, מפגשים), the forum holds all the writing in tabs (הכול, דיונים, מאמרים, השראות), the side bar only the personal parts, and one button, "מה עלה בלבך?", starts any writing
+  // (בית המדרש, הפורום, מפגשים), the forum holds all the writing in tabs (הכול, דיונים, מאמרים, השראות), the side bar only the personal parts, and one button, "כתיבה חדשה", starts any writing
   function navOn() { return state && state.navTrial !== false; }
   function first(id) { return user(id).name.split(" ")[0]; }
   function space(id) { return state.spaces.find(function (s) { return s.id === id; }) || (typeof ui !== "undefined" && ui && ui.dmDraft && ui.dmDraft.id === id ? ui.dmDraft : undefined); }
@@ -4338,7 +4348,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var nav = document.getElementById("topnav");
     var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
-    var pubBtn = document.getElementById("pub"); if (pubBtn) pubBtn.textContent = navOn() ? "מה עלה בלבך?" : "＋ מאמר חדש";
+    var pubBtn = document.getElementById("pub"); if (pubBtn) pubBtn.textContent = navOn() ? "כתיבה חדשה" : "＋ מאמר חדש";
     var arrows = h("span", { class: "hist-btns" },
       h("button", { class: "hist", type: "button", "aria-label": "חזרה לעמוד הקודם", title: "חזרה", disabled: !hist.back.length, onclick: goBack }, icon("next")),
       h("button", { class: "hist", type: "button", "aria-label": "קדימה", title: "קדימה", disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
@@ -5170,7 +5180,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלכם, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
     { sel: "#bellslot", title: "התראות", text: "המספר על הפעמון מראה כמה דברים חדשים נוגעים אליך: מישהו תייג אותך, ענה לך, סימן לייק או הזמין אותך. לחיצה על התראה מובילה ישר למקום." },
     { sel: "#searchbtn", title: "חיפוש", text: "לחיצה כאן פותחת חיפוש. אפשר לחפש מילה, שם של ספר או נושא, בכל הדיונים שאתה רשאי לראות." },
-    { sel: "#pub", title: "מה עלה בלבך?", text: function () { return navOn() ? "הכפתור הזה פותח כתיבה לכל דבר. קודם כותבים, ואחר כך בוחרים לאן זה הולך: דיון, מאמר, או השראה (משפט קצר שנגע בך, עם מקורו)." : "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים."; } },
+    { sel: "#pub", title: "כתיבה חדשה", text: function () { return navOn() ? "הכפתור הזה פותח כתיבה לכל דבר. קודם כותבים, ואחר כך בוחרים לאן זה הולך: דיון, מאמר, או השראה (משפט קצר שנגע בך, עם מקורו)." : "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים."; } },
     { sel: "#side", title: "הסרגל הימני", text: function () { return navOn() ? "כאן החלקים האישיים שלך: החבר׳ה שלי, שיחות ופורומים פרטיים ונושאים, ובשוליים ״בית המדרש במבט״, קרדיטים, מדריך לאתר ופנייה להנהלה." : "כאן נמצאים: נושאים, הפורומים והשיחות הפרטיים שלך, חברותא, רשימת החברים, קרדיטים, מדריך לאתר ופנייה להנהלה."; } },
     { sel: "#main .post .acts", at: "thread", title: "תגובה להודעה", text: "מתחת לכל הודעה: ״השב״ כדי לענות לה, ״ציטוט״ כדי לצטט ממנה, ו״לייק״. עמידה עם העכבר על הלייק פותחת עוד סימונים: יישר כח, חידוש, מסכים, צריך עיון." },
     { sel: "#main .th-more-btn", at: "thread", title: "אפשרויות הדיון", text: "הכפתור ״⋯״ בראש הדיון: סימון כלא נקרא, ייצוא ל-HTML, הדפסה או PDF, ומחיקה כשמותר. בהודעה עצמה, ״⋯״ מאפשר לערוך או למחוק את שלכם, ולסמן כלא נקרא הודעה של אחרים." },
@@ -5356,7 +5366,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return [
       ["לומדים וכותבים", [
         ["הדיונים", "msgs", "״" + forum + "״ פתוח לכל חברי בית המדרש. פותחים דיון, משיבים להודעה מסוימת, ומסמנים עליה ״לייק״, ״יישר כח״, ״חידוש״, ״מסכים״ או ״צריך עיון״. דיון נפתח בקריאה רציפה, ואפשר לעבור לעץ הדיון ולראות מי השיב למי.", function () { go("general"); }, "לדיונים"],
-        ["מאמרים", "book", "מאמר הוא טקסט ארוך עם תקציר, וחברי בית המדרש דנים בו מתחתיו. כותבים בכפתור ״" + (navOn() ? "מה עלה בלבך?" : "מאמר חדש") + "״ שבסרגל העליון, ושם בוחרים אם זה מאמר, דיון או השראה. המאמרים מרוכזים בלשונית ״מאמרים״ של הפורום." + (READ_TIME ? " בראש כל מאמר כתוב כמה זמן בערך תימשך הקריאה." : ""), function () { go("__articles"); }, "למאמרים"],
+        ["מאמרים", "book", "מאמר הוא טקסט ארוך עם תקציר, וחברי בית המדרש דנים בו מתחתיו. כותבים בכפתור ״" + (navOn() ? "כתיבה חדשה" : "מאמר חדש") + "״ שבסרגל העליון, ושם בוחרים אם זה מאמר, דיון או השראה. המאמרים מרוכזים בלשונית ״מאמרים״ של הפורום." + (READ_TIME ? " בראש כל מאמר כתוב כמה זמן בערך תימשך הקריאה." : ""), function () { go("__articles"); }, "למאמרים"],
         ["מקורות מספריית אוצריא", "bookmark", "בתיבת הכתיבה, ״הוספת מקור״ פותחת את ספריית אוצריא: בבלי, משנה ורמב״ם. בוחרים את המקום, והטקסט עצמו מצטרף להודעה." +
           (SRC_PEEK ? " כשהעכבר עומד על מקור, נפתחת הצצה קטנה לנוסח שלו." : "") + (AUTO_REF ? " ומראה מקום בבבלי שנכתב בהודעה, כמו ״ברכות ח ע״א״, נפתח בלחיצה." : ""), null, ""],
         FLOAT_QUOTE ? ["ציטוט", "msgs", "מסמנים בעכבר קטע מתוך הודעה, ולוחצים על ״ציטוט״ שמופיע לידו. הקטע נכנס לתגובה, וכולם רואים על מה השבתם.", null, ""] : null,
@@ -6921,7 +6931,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("button", { class: "btn", type: "submit" }, "שמירה")));
   }
 
-  function newThreadForm(s, fixedKind) {
+  function newThreadForm(s, fixedKind, opts) {
     var titleId = "nt-title-" + s.id, bodyId = "nt-body-" + s.id, absId = "nt-abs-" + s.id, srcKey = "new-" + s.id;
     var err = h("div", { class: "err", "aria-live": "polite" });
     // the draft keeps more than the words: the kind, the discussion types, the tags and the sources, one set per place (ui.drafts["nt-meta-…"])
@@ -6936,6 +6946,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var md = meta();
     if (!(ui.src[srcKey] || []).length && (md.src || []).length) ui.src[srcKey] = md.src.slice();
     var kind = fixedKind || ui.newKind || md.kind || "thread";
+    if (opts && opts.kinds && opts.kinds.indexOf(kind) === -1) kind = opts.kinds[0];
     var nav = navOn();   // the navigation trial: write first, then choose where it goes (a discussion, an article or an inspiration)
     var flavors = (md.flavors || []).filter(function (k) { return FLAVORS[k]; });
     var picks = h("div", { class: "tagbar" }, shownTags().map(function (c) {
@@ -6952,6 +6963,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     // the pieces of the form; the trial puts the words first and the choice of place right after them
     var KINDS = nav ? [["thread", "דיון"], ["article", "מאמר"], ["inspiration", "השראה"]] : [["thread", W("שרשור דיון", "חידוש")], ["article", "מאמר לדיון"]];
+    if (opts && opts.kinds) KINDS = KINDS.filter(function (x) { return opts.kinds.indexOf(x[0]) !== -1; });
     var kindSeg = fixedKind ? null : h("div", { class: "seg", role: "group", "aria-label": "סוג" }, KINDS.map(function (x) {
       return h("button", { type: "button", "aria-pressed": kind === x[0] ? "true" : "false", onclick: function () { ui.newKind = x[0]; setMeta({ kind: x[0] }); renderMain(); } }, x[1]);
     }));
@@ -6966,7 +6978,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var titleBlock = kind === "inspiration" ? null : draftInput("input", titleId, kind === "article" ? "כותרת המאמר" : "כותרת", { type: "text" });
     var absBlock = kind === "article" ? draftInput("input", absId, "תקציר בשורה או שתיים (לא חובה)", { type: "text" }) : kind === "inspiration" ? draftInput("input", absId, "מקור: ספר, מאמר או אומר (לא חובה)", { type: "text" }) : null;
     var bodyBlock = [fmtBar(bodyId), h("div", { class: "ta-wrap" }, mentionFor(bodyTa, s), bodyTa)];
-    var choose = !nav || fixedKind ? null : h("div", { class: "nav-pick" }, h("span", { class: "lbl", text: "לאן זה הולך?" }), kindSeg);
+    var choose = !nav || fixedKind || KINDS.length < 2 ? null : h("div", { class: "nav-pick" }, h("span", { class: "lbl", text: "סוג" }), kindSeg);
     setMeta({ src: (ui.src[srcKey] || []).slice() });
     return h("form", { class: "new-card composer", onsubmit: function (e) {
       e.preventDefault();
@@ -6998,8 +7010,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     } },
       h("div", { class: "row" },
         h("div", { style: "flex:1" },
-          h("span", { class: "new-kicker", text: nav || kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
-          h("h3", { class: "new-title", text: nav ? "מה עלה בלבך?" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
+          h("span", { class: "new-kicker", text: nav ? "פרסום" : kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
+          h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
         nav ? null : kindSeg),
       nav ? [bodyBlock, choose, titleBlock, absBlock, flavorBlock] : [flavorBlock, titleBlock, absBlock, bodyBlock],
       pv ? pv.box : null,
@@ -7017,8 +7029,63 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn", type: "submit" }, "פרסום")));
   }
   // publishing has its own page; buttons elsewhere just lead here
-  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; go("__publish"); }
+  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; go("__publish"); }
+  // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
+  // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
+  var PUB_DESTS = [["open", "בית המדרש", "book", "הפורום הפתוח לכולם"], ["chat", "הצ'אט", "chat", "הצ'אט הפתוח"], ["pforum", "פורום פרטי", "people", "לחבורה שלכם"],
+    ["pchat", "צ'אט פרטי", "msgs", "שיחה פרטית"], ["insp", "השראות", "bulb", "משפט שנגע בכם"], ["topic", "נושא", "bookmark", "לפי נושא"]];
+  function renderPublishNav() {
+    var general = space("general"), lobby = space("lobby");
+    var pforums = state.spaces.filter(function (x) { return x.kind === "forum" && !x.public && canSee(x); });
+    var pchats = state.spaces.filter(function (x) { return x.kind === "chat" && !x.public && canSee(x); });
+    if (!ui.pubDest) {
+      var sp0 = space(ui.pubSpace);
+      if (ui.newKind === "inspiration") ui.pubDest = "insp";
+      else if (sp0 && sp0.kind === "forum" && !sp0.public && canSee(sp0)) { ui.pubDest = "pforum"; ui.pubSub = sp0.id; }
+      else ui.pubDest = "open";
+    }
+    var dest = ui.pubDest;
+    // one private place, or one topic: chosen for the member; several: the member chooses
+    if ((dest === "pforum" || dest === "pchat") && !ui.pubSub) { var own = dest === "pforum" ? pforums : pchats; if (own.length === 1) ui.pubSub = own[0].id; }
+    var tiles = h("div", { class: "dest-tiles", role: "radiogroup", "aria-label": "לאן זה הולך" }, PUB_DESTS.map(function (d) {
+      return h("button", { type: "button", class: "dest-tile", role: "radio", "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
+        if (ui.pubDest !== d[0]) { ui.pubDest = d[0]; ui.pubSub = null; } renderMain();
+      } }, icon(d[2]), h("b", { text: d[1] }), h("span", { text: d[3] }));
+    }));
+    var sub = null, body = null;
+    function chips(label, list, key, mk) {
+      return h("div", { class: "dest-sub" }, h("span", { class: "lbl", text: label }), list.map(function (x) {
+        return h("button", { type: "button", class: "tag-btn", "aria-pressed": ui.pubSub === key(x) ? "true" : "false", onclick: function () { ui.pubSub = key(x); if (mk) mk(x); renderMain(); } }, x.name || x);
+      }));
+    }
+    if (dest === "open") body = general ? newThreadForm(general, null, { kinds: ["thread", "article"] }) : null;
+    else if (dest === "insp") body = general ? newThreadForm(general, "inspiration") : null;
+    else if (dest === "chat") body = lobby && canSee(lobby) ? h("div", { class: "panel" }, h("h4", null, "הצ'אט הפתוח"), composer(lobby, null, false)) : null;
+    else if (dest === "topic") {
+      var topics = shownTags();
+      sub = chips("נושא", topics, function (x) { return x; }, function (x) {
+        var mid = "nt-meta-general", m = {}; try { m = JSON.parse(ui.drafts[mid] || "{}") || {}; } catch (e0) { m = {}; }
+        m.tags = [x]; m.kind = "thread"; ui.drafts[mid] = JSON.stringify(m); saveSoon();
+      });
+      body = ui.pubSub && general ? newThreadForm(general, "thread") : null;
+    } else if (dest === "pforum") {
+      sub = !pforums.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לכם עדיין פורום פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "forum" }); } }, "פורום חדש"))
+        : pforums.length > 1 || !ui.pubSub ? chips("איזה פורום", pforums, function (x) { return x.id; }) : null;
+      var pf = space(ui.pubSub); body = pf && pf.kind === "forum" && !pf.public && canSee(pf) ? newThreadForm(pf, null, { kinds: ["thread", "article"] }) : null;
+    } else if (dest === "pchat") {
+      sub = !pchats.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לכם עדיין צ'אט פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "chat" }); } }, "שיחה חדשה"))
+        : pchats.length > 1 || !ui.pubSub ? chips("איזו שיחה", pchats, function (x) { return x.id; }) : null;
+      var pc = space(ui.pubSub); body = pc && pc.kind === "chat" && !pc.public && canSee(pc) ? h("div", { class: "panel" }, h("h4", null, spaceTitle(pc)), composer(pc, null, false)) : null;
+    }
+    return h("div", { class: "main publish-page" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("general"); } }, "חזרה"),
+        h("h2", { text: "כתיבה חדשה" })),
+      tiles, sub, body,
+      DRAFTS_LIST && myPref("drafts") && (dest === "open" || dest === "insp" || dest === "topic" || dest === "pforum") ? draftsPanel("general") : null);
+  }
   function renderPublish() {
+    if (navOn()) return renderPublishNav();
     var choices = state.spaces.filter(function (s) { return s.kind === "forum" && canSee(s); });
     var s = space(ui.pubSpace) && canSee(space(ui.pubSpace)) && space(ui.pubSpace).kind === "forum" ? space(ui.pubSpace) : space("general");
     var sel = h("select", { id: "pub-space", onchange: function (e) { ui.pubSpace = e.target.value; renderMain(); } },
@@ -7099,7 +7166,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // "השראות": short sentences that caught a member, each with an optional line of its source; the words come from the opening message, the source from the abstract
   function inspText(t) { var p = (t.posts || []).filter(function (q) { return !q.deleted; })[0]; return p ? String(p.text || "") : t.title; }
   function inspirationList(list) {
-    if (!list.length) return h("div", { class: "panel empty", text: "עוד אין השראות. משפט קצר שנגע בכם, עם מקורו, יכול לעלות כאן בכפתור ״מה עלה בלבך?״." });
+    if (!list.length) return h("div", { class: "panel empty", text: "עוד אין השראות. משפט קצר שנגע בכם, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״." });
     return h("ul", { class: "insp-list" }, list.map(function (t) {
       return h("li", null, h("button", { type: "button", class: "insp-item", onclick: function () { go(t.spaceId, t.id); } },
         h("span", { class: "insp-text", text: snippet(inspText(t), 420) }),
@@ -7146,7 +7213,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("div", { class: "main" },
       tabBar,
       h("div", { class: "row" }, h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "מה עלה בלבך?" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
+        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
         h("button", { class: "tag-btn", type: "button", "aria-pressed": !fl ? "true" : "false", onclick: function () { ui.flavorFilter = null; renderMain(); } }, "הכול"),
@@ -10021,7 +10088,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             if (!e.target.checked && ui.space === "general") ui.forumTab = "all";
             save(); render();
           } }),
-          h("span", null, "ניווט חדש (ניסוי): המקומות בסרגל העליון, כל הכתיבה בפורום בלשוניות, בסרגל הצד רק החלקים האישיים, וכפתור אחד ״מה עלה בלבך?״. כיבוי מחזיר את הפריסה הקודמת בדיוק")),
+          h("span", null, "ניווט חדש (ניסוי): המקומות בסרגל העליון, כל הכתיבה בפורום בלשוניות, בסרגל הצד רק החלקים האישיים, וכפתור אחד ״כתיבה חדשה״. כיבוי מחזיר את הפריסה הקודמת בדיוק")),
         GLANCE ? glanceCardsPanel() : null);
     }
     // what waits for a decision stays one click away on the top page
