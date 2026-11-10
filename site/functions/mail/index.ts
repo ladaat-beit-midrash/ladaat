@@ -394,6 +394,7 @@ Deno.serve(async (req) => {
   // sends each email; returns the indexes of the ones that were refused
   async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string; inReplyTo?: string; references?: string }[]) {
     const bad: number[] = [];
+    let why = "";
     if (gmail) {
       // one connection for the whole run, one message per address
       const smtp = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, pool: true, maxConnections: 1,
@@ -402,7 +403,7 @@ Deno.serve(async (req) => {
         const m = mails[i];
         try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}),
           ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: m.references || m.inReplyTo } : {}) }); }
-        catch (e) { console.error("gmail", String(e)); bad.push(i); }
+        catch (e) { console.error("gmail", String(e)); bad.push(i); why = String(e); }
       }
       smtp.close();
     } else {
@@ -415,8 +416,17 @@ Deno.serve(async (req) => {
           body: JSON.stringify(mails.slice(i, i + 100).map(({ inReplyTo, references, ...m }) =>
             inReplyTo ? { ...m, headers: { "In-Reply-To": inReplyTo, "References": references || inReplyTo } } : m)),
         });
-        if (!r.ok) { console.error("resend", r.status, await r.text()); for (let j = i; j < Math.min(i + 100, mails.length); j++) bad.push(j); }
+        if (!r.ok) { why = "resend " + r.status + " " + (await r.text()).slice(0, 120); console.error(why); for (let j = i; j < Math.min(i + 100, mails.length); j++) bad.push(j); }
       }
+    }
+    // a refused mail is tried again by the next run, and also written down, so the management's check (משרדמנהלבדיקה.sql) sees it.
+    // Without addresses: the error's text loses anything shaped like one
+    if (bad.length) {
+      try {
+        const { data: ad } = await sb.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
+        if (ad?.id) await sb.from("client_errors").insert({ member_id: ad.id, message: "[mail] " + mode + " failed",
+          place: (bad.length + " of " + mails.length + ": " + why.replace(/[^s<>"']+@[^s<>"']+/g, "<address>")).slice(0, 200) });
+      } catch (e) { console.error("note mail failure", String(e)); }
     }
     return bad;
   }
