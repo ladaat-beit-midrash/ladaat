@@ -9412,7 +9412,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
     aiBegin();
     var material = summaryMaterial(ctx, scope, days);
-    if (!material.trim()) { aiMask = null; sum.text = "לא היו הודעות בתקופה הזו."; renderAside(); return; }
+    if (!material.trim()) { aiMask = null; sum.ai = false; sum.text = "לא היו הודעות בתקופה הזו."; renderAside(); return; }
     if (!charge("summary")) { aiMask = null; return; }
     var ask = scope === "thread" && sum.kind === "map"
       ? "הכן ״מפת עמדות״ קצרה של הדיון העיוני הבא. מבנה:\nהשאלה שבמחלוקת (במשפט אחד)\nהעמדות: לכל עמדה שורה אחת של הטענה, מי מחזיק בה, והנימוק בקצרה\nהמקורות שהובאו: כל מקור, מי הביא אותו ולאיזו עמדה הוא משמש\nשאלות פתוחות: מה עוד לא הוכרע\nקצר ככל האפשר, בלי חזרות ובלי דעה משלך."
