@@ -1089,7 +1089,7 @@
     var id = crypto.randomUUID();
     var r = await sb.rpc("apply_to_join", {
       app: { id: id, name: app.name, email: app.email, title: app.title || "", bio: app.bio, background: app.background || "",
-        photo_url: app.photo || null, prefs: app.prefs || {}, invite_id: app.inviteId || null },
+        photo_url: app.photo || null, prefs: app.prefs || {}, marital: app.marital || null, invite_id: app.inviteId || null },
       recommenders: (app.recommenders || []).map(function (x) { return x.id; }) });
     if (r.error) return r;
     return { data: { id: id } };
@@ -1365,6 +1365,12 @@
     return (r.data || []).map(function (x) { return typeof x === "string" ? x : x.space_peers; });
   }
   // the management only: who is marked married ({ id: true | false }), and setting the mark (true, false, or null to clear it)
+  // the management only: the marital status each applicant stated, { application id: true | false } (update-71.sql)
+  async function applicationMarital() {
+    var r = await sb.rpc("application_marital_list");
+    if (r.error) throw r.error;
+    var out = {}; (r.data || []).forEach(function (x) { out[x.app_id] = !!x.married; }); return out;
+  }
   async function maritalList() {
     var r = await sb.rpc("admin_marital_list");
     if (r.error) throw r.error;
@@ -1458,5 +1464,5 @@
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
-    uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();
