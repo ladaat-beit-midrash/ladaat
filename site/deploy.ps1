@@ -50,9 +50,10 @@ if ($FromHead) {
   return
 }
 
+# build first: the checker reads site\public, which a clean copy of the last commit (-FromHead) does not have yet
+& (Join-Path $PSScriptRoot "build.ps1") | Out-Null
 & node (Join-Path $PSScriptRoot "tools\gate.js")
 if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
-& (Join-Path $PSScriptRoot "build.ps1") | Out-Null
 Push-Location $PSScriptRoot
 try { & "C:\Program Files\nodejs\npx.cmd" --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line } }
 finally { Pop-Location }
