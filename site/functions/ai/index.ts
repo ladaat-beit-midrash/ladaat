@@ -425,8 +425,16 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   const q = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
   if (q.total >= L.daily) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
   if (!prof.is_admin && q.mine >= L.perMember) throw new AIError("member_cap", "המכסה היומית הסתיימה.");
-  const a = await PROVIDERS.gemini([{ role: "user", content: "סיכום החודש " + period + ". הדיונים:\n\n" + text }],
-    systemFor("monthly", "gemini", true, c.prompts || {}), true, b);
+  // written once a month for everyone, so the stronger free model (the management may name another: settings.ai.monthlyModel), and the lighter
+  // one if it fails. A letter from another script (an Armenian or Cyrillic slip of the model inside a Hebrew word) means one more try.
+  const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום החודש " + period + ". הדיונים:\n\n" + text }],
+    systemFor("monthly", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model });
+  const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
+  let a: Answer;
+  try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
+  if (FOREIGN.test(a.text)) { try { const a2 = await ask(strong); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
+  a.text = a.text.replace(new RegExp(FOREIGN.source, "g"), "");
   await admin.rpc("ai_charge", { member: me, kind: "monthly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
   const d = parseJSON(a.text);
   if (!d || typeof d !== "object") throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
