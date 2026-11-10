@@ -5193,18 +5193,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     },
     posts: function (xs) { var c = {}; xs.forEach(function (x) { c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; },
     tagged: function (xs) { var c = {}; xs.forEach(function (x) { glTagged(x.p).forEach(function (id) { c[id] = (c[id] || 0) + 1; }); }); return c; },
-    answers: function (xs) { var c = {}; xs.forEach(function (x) { var q = glParent(x); if (q && q.author !== x.p.author) c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; },
-    // the longest run of days in a row with at least one public message
-    streak: function (xs) {
-      var days = {}, c = {};
-      xs.forEach(function (x) { (days[x.p.author] = days[x.p.author] || {})[ilDay(x.p.ts)] = true; });
-      Object.keys(days).forEach(function (id) {
-        var list = Object.keys(days[id]).sort(), best = 0, run = 0, prev = null;
-        list.forEach(function (d) { run = prev && (Date.parse(d) - Date.parse(prev)) / DAY === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; });
-        c[id] = best;
-      });
-      return c;
-    }
+    answers: function (xs) { var c = {}; xs.forEach(function (x) { var q = glParent(x); if (q && q.author !== x.p.author) c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; }
   };
   function glTop(c, n) {
     return Object.keys(c).filter(function (id) { return rankable(id) && c[id] > 0; })
@@ -5247,32 +5236,38 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     state.glanceWin[key] = Object.assign({}, state.glanceWin[key], patch);
     adminLog(what + " בעמוד ״בית המדרש במבט״"); save(); renderMain();
   }
-  function glAdmin(key, title, sub) {
-    if (!isAdmin()) return null;
-    var c = glCfg(key), t = glText(key, title, sub);
-    var bar = h("div", { class: "gl-admin" },
-      h("button", { class: "act", type: "button", onclick: function () { ui.glEdit = ui.glEdit === key ? null : key; renderMain(); } }, "עריכת הטקסט"),
-      h("button", { class: "act", type: "button", onclick: function () { glSet(key, { hidden: !c.hidden }, (c.hidden ? "הציג" : "הסתיר") + " את החלון ״" + t.title + "״"); } }, c.hidden ? "הצגה לחברים" : "הסתרה מהחברים"));
-    if (ui.glEdit !== key) return bar;
-    var ti = h("input", { type: "text", maxlength: "60", value: t.title, "aria-label": "כותרת החלון" }), su = h("input", { type: "text", maxlength: "120", value: t.sub || "", "aria-label": "תיאור החלון" });
-    return [bar, h("form", { class: "gl-edit", onsubmit: function (e) {
-      e.preventDefault(); ui.glEdit = null;
-      glSet(key, { title: ti.value.trim() === title ? "" : ti.value.trim(), sub: su.value.trim() === sub ? "" : su.value.trim() }, "שינה את הטקסט של החלון ״" + title + "״");
-    } }, ti, su,
-      h("button", { class: "btn sm", type: "submit" }, "שמירה"),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + title + "״"); ui.glEdit = null; } }, "החזרת הנוסח המקורי"),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.glEdit = null; renderMain(); } }, "ביטול"))];
+  // the windows of the page, with the wording the page falls back on (the same as in the glCard / weekCard / simchasCard calls); the management edits
+  // each one's title and description, and whether the members see it, in ניהול (glanceCardsPanel), not on the page itself
+  var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
+    ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
+    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"]];
+  function glanceCardsPanel() {
+    return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
+      h("p", { class: "sub", text: "לכל חלון כותרת ותיאור שאפשר לשנות, ומתג שמציג אותו לחברים או מסתיר אותו. העמוד עצמו נראה להנהלה כמו לכולם." }),
+      h("ul", { class: "act-list" }, GL_CARDS.map(function (g) {
+        var key = g[0], c = glCfg(key), t = glText(key, g[1], g[2]);
+        var ti = h("input", { type: "text", maxlength: "60", value: t.title, "aria-label": "כותרת החלון", style: "flex:1 1 180px;min-width:0" });
+        var su = h("input", { type: "text", maxlength: "120", value: t.sub || "", "aria-label": "תיאור החלון", style: "flex:2 1 240px;min-width:0" });
+        return h("li", null, h("form", { class: "row", style: "gap:8px;padding:8px 16px;align-items:center;flex-wrap:wrap", onsubmit: function (e) {
+          e.preventDefault();
+          glSet(key, { title: ti.value.trim() === g[1] ? "" : ti.value.trim(), sub: su.value.trim() === g[2] ? "" : su.value.trim() }, "שינה את הטקסט של החלון ״" + g[1] + "״"); toast("נשמר");
+        } }, ti, su,
+          h("button", { class: "btn sm", type: "submit" }, "שמירה"),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + g[1] + "״"); } }, "הנוסח המקורי"),
+          h("label", { class: "pref", style: "padding:0" }, h("input", { type: "checkbox", checked: !c.hidden, onchange: function (e) {
+            glSet(key, { hidden: !e.target.checked }, (e.target.checked ? "הציג" : "הסתיר") + " את החלון ״" + t.title + "״");
+          } }), h("span", { text: "מוצג לחברים" }))));
+      })));
   }
   // a status card redraws only itself when its period changes
   function glCard(key, title0, sub0, body, opts) {
     ui.glancePer = ui.glancePer || {};
-    if (glCfg(key).hidden && !isAdmin()) return null;
+    if (glCfg(key).hidden) return null;
     function build() {
       var per = ui.glancePer[key] || (opts && opts.per) || "week", tx = glText(key, title0, sub0);
-      var el = h("section", { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") + (glCfg(key).hidden ? " gl-off" : "") },
+      var el = h("section", { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") },
         h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: tx.title }), h("p", { text: tx.sub })),
           opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) { ui.glancePer[key] = v; el.replaceWith(build()); })),
-        glAdmin(key, title0, sub0),
         body(glSince(per), per));
       return el;
     }
@@ -5325,10 +5320,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var figPosts = (allWeek || xs).length, writers = Object.keys(people).length;
     if (srvWeek && srvWeek.totals) { figPosts = srvWeek.totals.posts; threadsNew = srvWeek.totals.threads; marks = srvWeek.totals.marks; writers = srvWeek.totals.writers; }
     function fig(n, label) { return h("div", { class: "wk-fig" }, h("b", { text: String(n) }), h("span", { text: label })); }
-    if (glCfg("week").hidden && !isAdmin()) return null;
+    if (glCfg("week").hidden) return null;
     var wtx = glText("week", "השבוע בבית המדרש", "");
-    return h("section", { class: "wk-card" + (glCfg("week").hidden ? " gl-off" : "") },
-      glAdmin("week", "השבוע בבית המדרש", ""),
+    return h("section", { class: "wk-card" },
       h("div", { class: "wk-head" }, h("span", { class: "wk-kicker", text: wtx.title }), wtx.sub ? h("p", { class: "wk-sub", text: wtx.sub }) : null, h("h3", { text: figPosts ? "שבוע של תורה" : "שבוע שקט" })),
       h("div", { class: "wk-figs" }, fig(figPosts, "הודעות"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
       h("div", { class: "wk-row" },
@@ -5529,12 +5523,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   function simchasCard() {
     var list = (state.simchas || []).filter(function (s) { return Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
-    if (glCfg("sim").hidden && !isAdmin()) return null;
+    if (glCfg("sim").hidden) return null;
     var stx = glText("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון");
-    return h("section", { class: "gl-card sim-card" + (glCfg("sim").hidden ? " gl-off" : "") },
+    return h("section", { class: "gl-card sim-card" },
       h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: stx.title }), h("p", { text: stx.sub })),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, icon("plus"), "בשורה טובה")),
-      glAdmin("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"),
       list.length ? h("ul", { class: "sim-list" }, list.map(function (s) {
         var mine = s.by === state.me || s.member === state.me, done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
         return h("li", null,
@@ -5566,7 +5559,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
         glCard("posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות", glRank("posts", "הודעות")),
         glCard("tagged", "המתויגים", "מי שתויג הכי הרבה פעמים", glRank("tagged", "תיוגים")),
-        glCard("streak", "המתמידים", "הכי הרבה ימים ברצף עם הודעה", glRank("streak", "ימים"), { per: "month" }),
         glCard("newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה", function () {
           var list = state.users.filter(function (u) { return rankable(u.id) && u.joined; }).sort(function (a, b) { return b.joined - a.joined; }).slice(0, 5);
           return list.length ? h("ol", { class: "gl-list" }, list.map(function (u) { return glWho(u.id, ago(u.joined)); })) : glQuiet("all");
@@ -9470,7 +9462,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             adminLog(e.target.checked ? "הציג את ״בית המדרש במבט״ לחברים" : "הסתיר את ״בית המדרש במבט״ מהחברים");
             save(); render();
           } }),
-          h("span", null, "הצגת ״בית המדרש במבט״ לחברים (כל עוד כבוי, רק ההנהלה רואה אותו)")) : null);
+          h("span", null, "הצגת ״בית המדרש במבט״ לחברים (כל עוד כבוי, רק ההנהלה רואה אותו)")) : null,
+        GLANCE ? glanceCardsPanel() : null);
     }
     // what waits for a decision stays one click away on the top page
     var waiting = [];
