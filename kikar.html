@@ -11149,10 +11149,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }
     // paste and drop: only the words, never HTML (an <img onerror>, a style, a script all arrive as harmless text)
     // a paste that has a shape (Word, a web page) keeps it through pasteMarkup's allow-list; anything else is pasted as the plain words
+    // the pasted shape goes in as nodes that richParse built from markup (text nodes and a few plain tags), never as an HTML string
     function richIn(mk) {
-      var box = document.createElement("div"); box.appendChild(richParse(mk));
-      var one = box.childNodes.length === 1 && box.firstChild.tagName === "DIV";
-      exec("insertHTML", one ? box.firstChild.innerHTML : box.innerHTML);
+      var frag = richParse(mk), first = frag.firstChild;
+      if (frag.childNodes.length === 1 && first.tagName === "DIV") { frag = document.createDocumentFragment(); while (first.firstChild) frag.appendChild(first.firstChild); }
+      var sel = getSelection();
+      if (!sel.rangeCount || !el.contains(sel.anchorNode)) { el.focus(); sel = getSelection(); }
+      if (!sel.rangeCount) return;
+      // what is typed next starts plain: after a paste of whole lines on a new empty line, after words right after them (an invisible space that richSer drops)
+      var block = frag.firstChild && frag.firstChild.nodeType === 1 && RICH_BLOCK.test(frag.firstChild.tagName), tail;
+      if (block) { tail = document.createElement("div"); tail.appendChild(document.createElement("br")); } else tail = document.createTextNode(String.fromCharCode(0x200B));
+      frag.appendChild(tail);
+      var r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(frag);
+      r = document.createRange(); if (block) r.setStart(tail, 0); else r.setStartAfter(tail); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
     }
     el.addEventListener("paste", function (e) {
       e.preventDefault();
