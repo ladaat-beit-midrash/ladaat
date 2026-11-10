@@ -8113,12 +8113,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var key = t ? t.id : s.id;
     var id = "reply-" + key;
     var rep = ui.reply[key];
+    // the same talk can have a box twice on the screen (the side panel, and the page: the talk itself, or "כתיבה חדשה" › הצ'אט), both with this id;
+    // this composer reads and refocuses only the box in its own place, never the first one the page happens to hold
+    function ownBox() {
+      var place = document.getElementById(inDock ? "dock" : "main");
+      return (place && place.querySelector('[id="' + id + '"]')) || document.getElementById(id);
+    }
     function send(e) {
       if (e) e.preventDefault();
       // a live update replaces the state but keeps this composer on screen: write into the current copy, or the message is lost
       s = space(s.id) || s; if (t) t = thread(t.id) || t;
       if (!t) keepDm(s.id);
-      var ta = document.getElementById(id), text = ta.value.trim();
+      var box0 = ownBox(), text = box0 ? box0.value.trim() : "";
       var srcs = ui.src[key] || [];
       if (!text && !srcs.length && !(ui.att[key] || []).length && !ui.poll[key]) return;
       if (attBusy(key)) return;
@@ -8139,7 +8145,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       delete ui.drafts[id]; delete ui.reply[key];
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
-      var fromBox = document.getElementById(id), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
+      var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
       if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
       aiCheckPost(s, t, msg);
       var b = document.getElementById("post-" + msg.id); if (b) b.scrollIntoView({ block: "nearest" });
@@ -8151,9 +8157,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           b.animate([{ transform: "translateY(" + dy + "px) scale(.985)", opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
           b.classList.add("lx-glow");
         } else b.classList.add("lx-new");
-        var ta3 = document.getElementById(id); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
+        var ta3 = ownBox(); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
       }
-      var ta2 = document.getElementById(id); if (ta2) ta2.focus();
+      var ta2 = ownBox(); if (ta2) ta2.focus();
       if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + (tagged.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
     }
 
