@@ -395,9 +395,36 @@ Deno.serve(async (req) => {
 
 // ---------- the monthly summary ----------
 async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any): Promise<Record<string, unknown>> {
-  const now = new Date();
-  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const period = from.toISOString().slice(0, 7);
+  // by the Hebrew month (Moshe, 10.11.2026): the month that ended before the current one began. A month begins at midnight in Israel
+  // (an hour or two of difference does not matter here); the key is the Hebrew year and month number, e.g. "5787-02", and the name is kept.
+  const heb = (t: number) => {
+    const p = new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "Asia/Jerusalem", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(t));
+    const g = (k: string) => parseInt(p.find((x) => x.type === k)?.value || "0", 10);
+    // the month comes as a name (Tishri, Heshvan... Adar I, Adar II): its place from Tishri, the two Adars as 6 and 7
+    const mn = String(p.find((x) => x.type === "month")?.value || "").toLowerCase();
+    const order: [RegExp, number][] = [[/^tis/, 1], [/^h?e?s?hv|^chesh|^marc/, 2], [/^kis/, 3], [/^tev/, 4], [/^she?v|^sh?ev/, 5], [/^adar i$|^adar 1/, 6],
+      [/^adar/, 7], [/^nis/, 8], [/^iy/, 9], [/^siv/, 10], [/^tam/, 11], [/^av/, 12], [/^elul/, 13]];
+    const m = (order.find(([r]) => r.test(mn)) || [null, g("month")])[1] as number;
+    return { y: g("year") || parseInt(p.find((x) => x.type === "relatedYear")?.value || "0", 10), m, d: g("day") };
+  };
+  // the Hebrew year in letters, e.g. 5787 → תשפ״ז
+  const heYear = (y: number) => {
+    let n = y % 1000, s = "";
+    for (const [v, ch] of [[400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"]] as [number, string][]) while (n >= v) { s += ch; n -= v; }
+    if (n === 15) s += "טו"; else if (n === 16) s += "טז";
+    else { s += ["", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ"][Math.floor(n / 10)] + ["", "א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט"][n % 10]; }
+    return s.length > 1 ? s.slice(0, -1) + "״" + s.slice(-1) : s + "׳";
+  };
+  const DAYMS = 86400000;
+  const monthStart = (t: number) => {   // noon of day 1 of the Hebrew month holding t, then back to that day's midnight in Israel
+    let x = Math.floor(t / DAYMS) * DAYMS + 12 * 3600000;
+    for (let i = 0; i < 31 && heb(x).d !== 1; i++) x -= DAYMS;
+    return x - 14 * 3600000;
+  };
+  const cur = monthStart(Date.now()), prev = monthStart(cur - DAYMS);
+  const from = new Date(prev), to = new Date(cur), hp = heb(prev + 12 * 3600000);
+  const period = hp.y + "-" + String(hp.m).padStart(2, "0");
+  const name = new Intl.DateTimeFormat("he-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long" }).format(new Date(prev + 12 * 3600000)) + " " + heYear(hp.y);
   const { data: have } = await admin.from("monthly_digests").select("period, data, hidden").eq("period", period).maybeSingle();
   if (have) return { period, data: have.hidden ? null : have.data, cached: true };
   const { data: rows, error } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
@@ -446,7 +473,7 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
     people: (Array.isArray(x?.people) ? x.people : []).map(String).filter((p: string) => real.has(p)).slice(0, 8),
     threads: (Array.isArray(x?.threads) ? x.threads : []).map((k: any) => ids[Number(String(k).replace(/[^\d]/g, "")) - 1]).filter(Boolean).slice(0, 6),
   })).filter((x: any) => x.title && x.summary);
-  const data = { intro: String(d.intro || "").slice(0, 600), topics: clean(d.topics), links: String(d.links || "").slice(0, 1500),
+  const data = { name, from: from.getTime(), to: to.getTime(), intro: String(d.intro || "").slice(0, 600), topics: clean(d.topics), links: String(d.links || "").slice(0, 1500),
     faith: clean(d.faith).slice(0, 3), threads: n, posts };
   if (!data.topics.length) throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
   // two members at once: the first one stored wins, and both get it
