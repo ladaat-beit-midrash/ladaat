@@ -528,7 +528,8 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   };
   const DAYMS = 86400000;
   const monthStart = (t: number) => {   // noon of day 1 of the Hebrew month holding t, then back to that day's midnight in Israel
-    let x = Math.floor(t / DAYMS) * DAYMS + 12 * 3600000;
+    // the day is Israel's (UTC+2), not UTC's: otherwise in the first hours after midnight in Israel the new month was still the old one (11.11.2026)
+    let x = Math.floor((t + 2 * 3600000) / DAYMS) * DAYMS + 12 * 3600000;
     for (let i = 0; i < 31 && heb(x).d !== 1; i++) x -= DAYMS;
     return x - 14 * 3600000;
   };
