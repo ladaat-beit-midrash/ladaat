@@ -100,7 +100,7 @@ const T58 = {
   },
   "מחיקת דיון ומחיקה בשרשרת: כל הודעה שנמחקה עמו נרשמת": async () => {
     const r = await as(null, `create temp table d on commit drop as select id, (select count(*) from posts p where p.thread_id = t.id)::int n from threads t order by created_at limit 1; delete from threads where id = (select id from d)`,
-      `select (select count(*)::int from deleted_rows where tbl = 'threads') t, (select count(*)::int from deleted_rows where tbl = 'posts') p, (select n from d) want`);
+      `select (select count(*)::int from deleted_rows where tbl = 'threads' and at = now()) t, (select count(*)::int from deleted_rows where tbl = 'posts' and at = now()) p, (select n from d) want`);
     const o = one(r); return (o.t === 1 && o.p === o.want) || r.error || JSON.stringify(o);
   },
   "threads_active_since: דיונים פעילים, חדשים ונעוצים בלבד": async () => {
@@ -111,8 +111,10 @@ const T58 = {
     const o = one(r); return (o.got === o.want && o.got > 0 && o.got < 40) || r.error || JSON.stringify(o);
   },
   "reactions_since מחזירה רק סימונים של הודעות אחרונות": async () => {
-    const r = await as(A, `create temp table x on commit drop as select * from reactions_since(now() - interval '90 days')`,
-      `select count(*)::int got, (select count(*)::int from reactions r join posts p on p.id = r.post_id where p.created_at >= now() - interval '90 days') want from x`);
+    // both counted as the same member: beside a copy of the real site there are private places that member does not see
+    const r = await as(A, `create temp table x on commit drop as select * from reactions_since(now() - interval '90 days');
+        create temp table y on commit drop as select count(*)::int n from reactions r join posts p on p.id = r.post_id where p.created_at >= now() - interval '90 days'`,
+      `select count(*)::int got, (select n from y) want from x`);
     const o = one(r); return (o.got === o.want) || r.error || JSON.stringify(o);
   },
   "פורום פרטי: מי שאינו חבר לא מקבל ממנו דיונים": async () => {
