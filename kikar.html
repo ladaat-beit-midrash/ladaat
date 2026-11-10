@@ -5736,7 +5736,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- mazal tov (MAZAL_TOV): a simcha announced once, a quiet popup on each member's next visit ----------
   var SIMCHA_KINDS = [
     ["son", "הולדת הבן", "birth", "להולדת הבן"], ["daughter", "הולדת הבת", "birth", "להולדת הבת"],
-    ["wedding", "נישואין", "wedding", "לנישואין"], ["engaged", "אירוסין", "wedding", "לאירוסין"],
+    ["wedding", "נישואין", "wedding", "לנישואין"], ["engaged", "אירוסין", "other", "לאירוסין"],
     ["barmitzva", "בר מצווה", "barmitzva", "לבר המצווה"], ["siyum", "סיום מסכת", "siyum", "לסיום מסכת"], ["other", "אחר", "other", ""]];
   function simchaLine(s) { return "לר׳ " + user(s.member).name + " " + (s.text || ""); }
   function nextSimcha() {
@@ -5779,8 +5779,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
   }
   function simchaModal() {
-    var admin = isAdmin();
-    var who = h("select", { id: "sim-who", disabled: !admin }, (admin ? state.users.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }) : [me()]).map(function (u) {
+    // any member may announce a simcha for any member (update 71); the member themself is chosen to begin with
+    var who = h("select", { id: "sim-who" }, state.users.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).map(function (u) {
       return h("option", { value: u.id, selected: u.id === state.me }, u.name + (u.id === state.me ? " (אני)" : ""));
     }));
     var kind = h("select", { id: "sim-kind" }, SIMCHA_KINDS.map(function (k) { return h("option", { value: k[0] }, k[1]); }));
@@ -5810,7 +5810,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       save(); ui.modal = null; renderModal(); go(glanceVisible() ? "__glance" : "__home"); toast("הבשורה פורסמה. החברים יראו אותה בכניסה הבאה");
     } },
       h("h3", { text: "בשורה טובה" }),
-      h("p", { class: "legend", text: admin ? "אפשר לבשר על שמחה של כל אחד מחברי בית המדרש." : "בשורה על שמחה שלך. החברים יראו אותה פעם אחת, בכניסה הבאה שלהם לאתר." }),
+      h("p", { class: "legend", text: "אפשר לבשר על שמחה של כל אחד מחברי בית המדרש, וגם על שמחה שלך. החברים יראו אותה פעם אחת, בכניסה הבאה שלהם לאתר." }),
       h("label", { class: "field", for: "sim-who" }, "בעל השמחה", who),
       h("label", { class: "field", for: "sim-kind" }, "השמחה", kind),
       extraBox, preview,
@@ -12026,7 +12026,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         }))) : null);
   }
 
+  // the management sees the marital status an applicant stated (live: read through a function only the management may call)
+  var appMaritalMap = null;
+  function appMaritalLine(app) {
+    var v = LIVE ? (appMaritalMap && app.id in appMaritalMap ? appMaritalMap[app.id] : undefined) : (app.marital ? app.marital === "married" : undefined);
+    return v === undefined ? null : h("p", { class: "app-bio" }, h("b", { text: "מצב משפחתי: " }), v ? "נשוי" : "רווק");
+  }
   function renderApplications() {
+    if (LIVE && !appMaritalMap && window.LADAAT_DB.applicationMarital) { appMaritalMap = {}; window.LADAAT_DB.applicationMarital().then(function (m) { appMaritalMap = m; if (ui.space === "__applications") renderMain(); }, function () { appMaritalMap = null; }); }
     var order = { pending: 0, paused: 1, declined: 2, approved: 3 };
     var list = (state.applications || []).slice().sort(function (a, b) { return order[a.status] - order[b.status] || b.ts - a.ts; });
     var label = { pending: "ממתינה להחלטה", paused: "מושהית", declined: "נדחתה", approved: "אושרה" };
@@ -12042,6 +12049,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("span", { class: "chip " + (app.status === "approved" ? "pub" : "lock"), text: label[app.status] })),
           app.bio ? h("p", { class: "app-bio", text: app.bio }) : null,
           app.background ? h("p", { class: "app-bio" }, h("b", { text: "מה עשה בחיים: " }), app.background) : null,
+          appMaritalLine(app),
           app.invitedBy ? h("div", { class: "invited-note" }, h("b", { text: "הוזמן על ידי ההנהלה" }), h("span", { text: user(app.invitedBy).name + " שלח הזמנה, ולכן אין ממליצים." })) : null,
           h("div", { class: "recs-list" }, app.recommenders.map(function (r) {
             return h("div", { class: "rec-row rec-" + r.status },
@@ -12256,6 +12264,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       readPhoto(e.target.files && e.target.files[0], function (url, preview) { photo = url; prev.replaceWith(prev = h("img", { class: "av lg", src: preview || url, alt: "" })); },
         function () { err.textContent = "לא הצלחתי לקרוא את התמונה. נסו קובץ JPG או PNG."; }, true);
     } });
+    // the marital status every applicant states (a quiet required choice); kept only for the management, written to the member on approval (update 71)
+    var marital = "";
+    var maritalPick = h("div", { class: "field", role: "radiogroup", "aria-label": "מצב משפחתי" }, h("span", null, "מצב משפחתי ", h("span", { class: "req", text: "*" })),
+      h("div", { class: "seg", style: "margin-top:6px" }, [["married", "נשוי"], ["single", "רווק"]].map(function (x) {
+        return h("button", { type: "button", role: "radio", "aria-checked": "false", "aria-pressed": "false", onclick: function (ev) {
+          marital = x[0]; [].forEach.call(ev.currentTarget.parentNode.children, function (b) { var on = b === ev.currentTarget; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-checked", on ? "true" : "false"); });
+        } }, x[1]);
+      })));
     var tagIn = h("input", { id: "j-tag", type: "checkbox", checked: true });
     var weekIn = h("input", { id: "j-week", type: "checkbox", checked: true });
     var rec1 = h("input", { id: "j-rec1", type: "text", placeholder: "שם מלא של חבר בבית המדרש" });
@@ -12275,6 +12291,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (state.users.some(function (u) { return (u.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה. אפשר להיכנס בצד ימין."; return; }
       if ((state.applications || []).some(function (a) { return a.email.toLowerCase() === em.toLowerCase(); })) { err.textContent = "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים."; return; }
       if (!bioIn.value.trim()) { err.textContent = "כתבו כמה מילים על עצמכם."; bioIn.focus(); return; }
+      if (!marital) { err.textContent = "בחרו מצב משפחתי."; return; }
       if (LIVE) {
         // the real site: the recommenders are found by name on the server, and the application is sent there
         var lnames = invite ? [] : [rec1.value, rec2.value].map(function (x) { return x.trim().replace(/\s+/g, " "); }).filter(Boolean);
@@ -12286,7 +12303,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             if (missing) { err.textContent = "לא מצאנו חבר בשם ״" + missing.n + "״. כתבו את השם המלא כפי שהוא רשום בבית המדרש."; return; }
             var ids = found.map(function (x) { return x.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
             return window.LADAAT_DB.apply({ name: name, email: em, title: titleIn.value.trim(), bio: bioIn.value.trim(), background: bgIn.value.trim(), photo: photo || null,
-              prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, inviteId: invite ? invite.id : null, recommenders: ids.map(function (id) { return { id: id }; }) })
+              prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, marital: marital, inviteId: invite ? invite.id : null, recommenders: ids.map(function (id) { return { id: id }; }) })
               .then(function (r) {
                 if (r.error) { err.textContent = /duplicate|unique/i.test(r.error.message) ? "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים." : calmErr(r.error, "join", "לא הצלחנו לשלוח את הבקשה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה."); return; }
                 var invited = !!invite; ui.inviteId = null; ui.liveInvite = null;
@@ -12310,7 +12327,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         if (!recs.some(function (r) { return r.id === m.id; })) recs.push({ id: m.id, status: "pending" });
       }
       var app = { id: uid("a"), name: name, email: em, title: titleIn.value.trim(), bio: bioIn.value.trim(), background: bgIn.value.trim(), photo: photo || undefined,
-        prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, recommenders: recs, status: "pending", ts: Date.now() };
+        prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, marital: marital, recommenders: recs, status: "pending", ts: Date.now() };
       if (invite) { app.invitedBy = invite.by; app.inviteId = invite.id; invite.status = "used"; invite.appId = app.id; ui.inviteId = null; }
       (state.applications = state.applications || []).push(app);
       if (recs.length) recMails(app);
@@ -12433,7 +12450,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("label", { class: "field", for: "j-email" }, h("span", null, "כתובת מייל ", h("span", { class: "req", text: "*" })), emailIn)),
             h("div", { class: "real-name", role: "note" }, h("b", { text: "שם אמיתי בלבד" }), h("span", { text: T("gate.realName") })),
             PROFILE_PHOTOS ? h("div", { class: "row", style: "gap:14px;align-items:center" }, prev, h("label", { class: "field", for: "j-photo", style: "flex:1" }, "תמונת פרופיל (לא חובה)", file)) : null,
-            h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn)),
+            h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn),
+            maritalPick),
           h("section", { class: "join-sec" },
             h("h3", { text: "מה עשית בחיים" }),
             h("label", { class: "field", for: "j-bg" }, h("span", { class: "recs-hint", text: "לימודים, ישיבות וכוללים, עיסוק, ספרים או מאמרים שכתבת, תחומי עיון." }), bgIn)),
