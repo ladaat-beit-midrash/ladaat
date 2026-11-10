@@ -55,4 +55,65 @@ await t("a member's reply to it (as Gmail writes one) is still matched by mailbr
     + `In-Reply-To: ${sent.get("message-id")[0]}\r\nReferences: ${x.references} ${sent.get("message-id")[0]}\r\n\r\nתודה`;
   assert.equal(findToken(parseHeaders(reply.slice(0, reply.indexOf("\r\n\r\n"))), ME).token, TOK);
 });
+// ---- long messages (Moshe, 11.2026): the whole function, loaded with stand-ins for Deno and its imports
+const whole = stripTypeScriptTypes(src.replace(/^import .*$/gm, ''), { mode: 'strip' }).replace('Deno.serve(', '(() => {})(');
+const env = { GMAIL_USER: ME };
+const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
+const bytesOf = (s) => Buffer.byteLength(s, 'utf8');
+const words = (n) => Array.from({ length: n }, (_, i) => 'מילה' + (i % 97)).join(' ');
+const brow = (posts) => ({ member_id: 'm', email: 'moshe@gmail.com', name: 'משה', prev: '2026-11-01', space_id: S, space_name: 'בית המדרש', space_kind: 'forum', thread_id: T, thread_title: 'מהו כבוד התורה', token: TOK, posts });
+const post = (n, by = 'ראובן') => ({ by, text: words(n), at: '2026-11-10T10:00:00Z' });
+
+await t('regular mail: a message over 1,500 characters is cut at a word, with להמשך באתר; a short one is whole', async () => {
+  const long = words(400), short = 'ראובן הגיב להודעה שלך';
+  const m = fx.letter({ member_id: 'm', email: 'a@b.c', name: 'משה', title: '', kind: 'updates', prev: null, notes: null, hot: null },
+    [{ member_id: 'm', email: 'a@b.c', name: 'משה', title: '', kind: 'updates', prev: null, hot: null, notes: [{ id: 'n1', text: long, kind: 'reply' }, { id: 'n2', text: short, kind: 'reply' }] }]);
+  const c = fx.clip(long);
+  assert.ok(c.cut && c.text.length <= 1501 && c.text.endsWith('…'));
+  // cut between words: what is kept is the start of the message, and ends on a whole word
+  const kept = c.text.slice(0, -1);
+  assert.ok(long.startsWith(kept) && long[kept.length] === ' ', 'cut at a word boundary');
+  assert.match(m.html, /להמשך באתר/); assert.match(m.html, /#n-n1/);
+  assert.ok(m.html.includes(short)); assert.equal((m.html.match(/להמשך באתר/g) || []).length, 1);
+  assert.match(m.text, /להמשך באתר: https:\/\/\S+#n-n1/);
+});
+await t('bridge: a few ordinary posts are one email, whole, with no part heading', async () => {
+  const ms = fx.bridgeLetters(brow([post(50), post(3000, 'שמעון')]));
+  assert.equal(ms.length, 1);
+  assert.ok(ms[0].html.includes(words(3000).slice(-40)));
+  assert.doesNotMatch(ms[0].html, /חלק 1 מתוך/);
+});
+await t('bridge: 40 posts that pass 102KB are split into parts under the limit, each post whole in one part, threading on every part', async () => {
+  const posts = Array.from({ length: 40 }, (_, i) => ({ by: 'חבר ' + i, text: 'פתיחה' + i + ' ' + words(700) + ' סוף' + i, at: '2026-11-10T10:00:00Z' }));
+  const ms = fx.bridgeLetters(brow(posts));
+  assert.ok(ms.length >= 2, 'parts: ' + ms.length);
+  for (let i = 0; i < 40; i++) {
+    const inPart = ms.filter((m) => m.html.includes('פתיחה' + i + ' ') && m.html.includes(' סוף' + i + '<'));
+    assert.equal(inPart.length, 1, 'post ' + i + ' whole in one part');
+  }
+  ms.forEach((m, i) => {
+    assert.ok(bytesOf(m.html) <= fx.PART_BYTES, 'part ' + (i + 1) + ' ' + bytesOf(m.html));
+    assert.ok(m.html.includes('חלק ' + (i + 1) + ' מתוך ' + ms.length));
+    assert.equal(m.subject, ms[0].subject); assert.equal(m.inReplyTo, ms[0].inReplyTo); assert.match(m.replyTo, new RegExp(TOK));
+  });
+  console.log('   40 posts -> ' + ms.length + ' parts, ' + ms.map((m) => Math.round(bytesOf(m.html) / 1024) + 'KB').join(' / '));
+});
+await t('bridge: one post larger than a part is cut between words across parts with המשך בחלק הבא, nothing lost', async () => {
+  const big = Array.from({ length: 30000 }, (_, i) => 'צ' + (i % 89)).join(' ');
+  const ms = fx.bridgeLetters(brow([post(20, 'לוי'), { by: 'ראובן', text: big, at: '2026-11-10T11:00:00Z' }]));
+  assert.ok(ms.length >= 3, 'parts: ' + ms.length);
+  ms.forEach((m) => assert.ok(bytesOf(m.html) <= fx.PART_BYTES));
+  // the post's pieces: each but the last says it continues, and each after the first is marked "המשך"
+  const pieces = ms.filter((m) => m.html.includes('>ראובן<')).length;
+  assert.ok(pieces >= 2);
+  assert.equal((ms.map((m) => m.html).join('').match(/ההודעה ממשיכה בחלק הבא/g) || []).length, pieces - 1);
+  // the text parts, put together, give back every word of the post in order
+  const back = ms.map((m) => m.text).join('\n').split('\n').filter((l) => /^צ\d/.test(l)).join(' ').replace(/\s+/g, ' ').trim();
+  assert.equal(back, big);
+  console.log('   ' + Math.round(bytesOf(big) / 1024) + 'KB post -> ' + ms.length + ' parts, ' + ms.map((m) => Math.round(bytesOf(m.html) / 1024) + 'KB').join(' / '));
+});
+await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To, References and the Reply-To token', async () => {
+  const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
+  for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.match(hd.get('reply-to')[0], new RegExp(TOK)); }
+});
 console.log(process.exitCode ? "some failed" : `all ${n} passed`);

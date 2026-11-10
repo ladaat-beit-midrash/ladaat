@@ -27,10 +27,23 @@ type Row = { member_id: string; email: string; name: string; title: string; kind
 const esc = (s: string) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const noteWord = (n: number) => n === 1 ? "עדכון חדש אחד" : n + " עדכונים חדשים";
 
+// <clip> a long message in a regular mail (not the bridge, which sends everything): cut at a word near CLIP characters,
+// and the row then ends with "להמשך באתר" (its link carries the member's sign-in, see personal())
+const CLIP = 1500;
+function clip(t: string) {
+  const s = String(t ?? "");
+  if (s.length <= CLIP) return { text: s, cut: false };
+  const head = s.slice(0, CLIP), at = head.search(/\s\S*$/);
+  return { text: (at > CLIP * 0.8 ? head.slice(0, at) : head).trimEnd() + "…", cut: true };
+}
+// </clip>
 // one row per update, hairlines between them, like the lists on the site
 function links(list: { text: string; href: string }[]) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-top:1px solid ${C.line};">` + list.map((x) =>
-    `<tr><td style="padding:12px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;line-height:1.6;text-align:right;"><a href="${esc(x.href)}" style="color:${C.accent};text-decoration:none;">${esc(x.text)}</a></td></tr>`).join("") + `</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-top:1px solid ${C.line};">` + list.map((x) => {
+    const c = clip(x.text);
+    return `<tr><td style="padding:12px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;line-height:1.6;text-align:right;"><a href="${esc(x.href)}" style="color:${C.accent};text-decoration:none;">${esc(c.text)}</a>`
+      + (c.cut ? ` <a href="${esc(x.href)}" style="color:${C.accent};font-weight:600;text-decoration:underline;white-space:nowrap;">להמשך באתר</a>` : "") + `</td></tr>`;
+  }).join("") + `</table>`;
 }
 const para = (html: string, color = C.ink, align = "right") => `<p style="margin:0 0 16px;font-family:${SANS};color:${color};line-height:1.75;font-size:16px;text-align:${align};">${html}</p>`;
 const MOTTO = "ולא יהיה עסק כל העולם אלא לדעת את ה׳";
@@ -74,8 +87,9 @@ function letter(m: Row, parts: Row[]) {
     : only?.kind === "weekly" ? "הסיכום השבועי מ״לדעת״"
     : "עדכונים מ״לדעת״ · " + noteWord(count);
   const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
-  const text = [hello, ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => "• " + h.title + ": " + SITE + "#t-" + h.t)
-    : (p.notes || []).map((n) => "• " + n.text + ": " + SITE + "#n-" + n.id)), "", SITE].join("\n");
+  const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
+  const text = [hello, ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
+    : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
   return { from: FROM, to: [m.email], subject, html, text };
 }
 
@@ -114,7 +128,6 @@ function invitation(inv: Invite) {
 type BridgePost = { by: string; text: string; at: string };
 type BridgeRow = { member_id: string; email: string; name: string; prev: string; space_id: string; space_name: string; space_kind: string;
   thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[] };
-const MAX_SHOWN = 15;
 // a post's writing marks (## heading, **bold**, __underline__, *italic*, ||hidden||, [word](link), {{word|note}}, "> " quotes, list dashes) are not shown raw in mail
 const plain = (t: string) => String(t ?? "")
   .replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*>[ \t]?/gm, "").replace(/^[ \t]*[•-][ \t]+/gm, "")
@@ -133,24 +146,72 @@ function bridgeThread(r: { space_id: string; thread_id: string | null; thread_ti
   return { subject, inReplyTo: root, references: root };
 }
 // </bridge-thread>
-function bridgeLetter(r: BridgeRow) {
+// <bridge-parts> a bridged member may have no other way to the site, so nothing is cut: every post, in full (Moshe, 11.2026).
+// Gmail clips a message whose HTML passes about 102KB, so the HTML is measured as sent (UTF-8 bytes, styles included) and the
+// posts are packed into parts of at most PART_BYTES: "חלק 1 מתוך 2"..., each post whole inside one part. Only a post that alone
+// does not fit is cut across parts, between words, with "המשך בחלק הבא". Every part keeps the subject, the Reply-To and the threading.
+const PART_BYTES = 90_000;   // under Gmail's ~102KB, with room for the personal links that personal() puts in later
+const bytes = (s: string) => enc.encode(s).length;
+type BridgeUnit = { by: string; at: string; text: string; cont: boolean; more: boolean };
+function bridgeLetters(r: BridgeRow) {
   const where = r.thread_id ? `בפורום ״${r.space_name || "הפורום"}״, בשרשור ״${r.thread_title || ""}״`
     : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
-  const shown = r.posts.slice(-MAX_SHOWN), skipped = r.posts.length - shown.length;
-  const names = [...new Set(shown.map((p) => p.by))];
+  const names = [...new Set(r.posts.map((p) => p.by))];
   const { subject, inReplyTo, references } = bridgeThread(r);
   const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
-  const rows = shown.map((p) => `<div style="margin:0 0 18px;padding:0 14px 0 0;border-right:2px solid ${C.line};">
-<p style="margin:0 0 4px;font-family:${SANS};font-size:13px;color:${C.muted};text-align:right;"><b style="color:${C.accent};">${esc(p.by)}</b> · ${esc(stamp(p.at))}</p>
-<p style="margin:0;font-family:${SANS};font-size:16px;line-height:1.75;color:${C.ink};text-align:right;">${esc(plain(p.text)).replace(/\r?\n/g, "<br>")}</p></div>`).join("");
-  const more = skipped > 0 ? para(`ועוד ${skipped} הודעות קודמות באתר.`, C.muted) : "";
-  const html = page(para(esc(intro)) + more + rows + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום.", C.muted)
-    + button(SITE, "לכניסה לבית המדרש"),
+  const body = (t: string) => esc(t).replace(/\r?\n/g, "<br>");
+  const row = (u: BridgeUnit) => `<div style="margin:0 0 18px;padding:0 14px 0 0;border-right:2px solid ${C.line};">
+<p style="margin:0 0 4px;font-family:${SANS};font-size:13px;color:${C.muted};text-align:right;"><b style="color:${C.accent};">${esc(u.by)}</b> · ${esc(stamp(u.at))}${u.cont ? " · המשך" : ""}</p>
+<p style="margin:0;font-family:${SANS};font-size:16px;line-height:1.75;color:${C.ink};text-align:right;">${body(u.text)}</p>`
+    + (u.more ? `<p style="margin:6px 0 0;font-family:${SANS};font-size:14px;color:${C.muted};text-align:right;">ההודעה ממשיכה בחלק הבא.</p>` : "") + `</div>`;
+  const partHead = (i: number, n: number) => n > 1 ? para(`חלק ${i} מתוך ${n}`, C.muted) : "";
+  const frame = (rows: string, head: string) => page(para(esc(intro)) + head + rows
+    + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום.", C.muted) + button(SITE, "לכניסה לבית המדרש"),
     "המייל נשלח לפי הגדרת הנהלת בית המדרש. תוכן שיחות פרטיות מגיע לתיבת המייל שלך. כל מי שיש לו גישה לתיבה הזאת יכול לקרוא אותו.");
-  const text = [intro, ...(skipped > 0 ? [`ועוד ${skipped} הודעות קודמות באתר.`] : []), "",
-    ...shown.map((p) => `${p.by} · ${stamp(p.at)}\n${plain(p.text)}\n`), "כדי להשיב: השיבו למייל הזה, והתשובה תתפרסם באתר בשמכם.", SITE].join("\n");
-  return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references };
+  // the room a part leaves for posts, measured with the longest part heading it could carry
+  const room = PART_BYTES - bytes(frame("", partHead(999, 999)));
+
+  // each post is one unit, unless it alone is larger than a part: then it is cut between words into units that fit
+  const units: BridgeUnit[] = [];
+  for (const p of r.posts) {
+    const full = plain(p.text), one = { by: p.by, at: p.at, text: full, cont: false, more: false };
+    if (bytes(row(one)) <= room) { units.push(one); continue; }
+    const words = full.split(/(?<=\s)/);
+    const chunks: string[] = [];
+    let cur = "";
+    const fits = (t: string) => bytes(row({ ...one, text: t, cont: true, more: true })) <= room;
+    for (let w of words) {
+      while (!fits(w)) {   // a "word" longer than a part (a long link, say): cut it by characters
+        let k = w.length >> 1; while (k > 1 && !fits(w.slice(0, k))) k >>= 1;
+        if (cur) { chunks.push(cur); cur = ""; }
+        chunks.push(w.slice(0, k)); w = w.slice(k);
+      }
+      if (fits(cur + w)) cur += w; else { chunks.push(cur); cur = w; }
+    }
+    if (cur) chunks.push(cur);
+    chunks.forEach((c, i) => units.push({ by: p.by, at: p.at, text: c.trimEnd(), cont: i > 0, more: i < chunks.length - 1 }));
+  }
+
+  // packing: a part takes posts while they fit; the next post opens a new part
+  const parts: BridgeUnit[][] = [];
+  let curPart: BridgeUnit[] = [], used = 0;
+  for (const u of units) {
+    const b = bytes(row(u));
+    if (curPart.length && used + b > room) { parts.push(curPart); curPart = []; used = 0; }
+    curPart.push(u); used += b;
+  }
+  if (curPart.length) parts.push(curPart);
+
+  const n = parts.length;
+  return parts.map((list, i) => {
+    const html = frame(list.map(row).join(""), partHead(i + 1, n));
+    const text = [intro, ...(n > 1 ? [`חלק ${i + 1} מתוך ${n}`] : []), "",
+      ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}`),
+      "כדי להשיב: השיבו למייל הזה, והתשובה תתפרסם באתר בשמכם.", SITE].join("\n");
+    return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references };
+  });
 }
+// </bridge-parts>
 
 // the management's summary: the numbers of the site, in sections, as rows of label and value
 function reportLetter(r: { email: string; name: string; data: Record<string, unknown> }) {
@@ -368,12 +429,18 @@ Deno.serve(async (req) => {
     const { data, error } = await sb.rpc("bridge_claim", { key: body.key || "" });
     if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
     const rows = (data || []) as BridgeRow[];
-    const bad = await deliver(await Promise.all(rows.map((r) => personal(bridgeLetter(r), r.member_id))));
-    // a member with any refused email goes back to where he was, so the next run tries again
+    // a place's posts may need several emails (parts); "of" says which row each email came from
+    const mails: ReturnType<typeof bridgeLetters> = [], of: number[] = [];
+    for (let i = 0; i < rows.length; i++) for (const m of bridgeLetters(rows[i])) { mails.push(await personal(m, rows[i].member_id)); of.push(i); }
+    // bridge_claim counted one email per place: the extra parts are added to the day's count (update-75; quietly skipped without it)
+    if (mails.length > rows.length) { const x = await sb.rpc("bridge_count_more", { key: body.key || "", n: mails.length - rows.length }); if (x.error) console.error("bridge_count_more", x.error.message); }
+    const bad = await deliver(mails);
+    // a member with any refused email goes back to where he was, so the next run tries again (each place counted once, as it was claimed)
+    const failedRows = [...new Set(bad.map((j) => of[j]))];
     const back = new Map<string, { prev: string; n: number }>();
-    for (const i of bad) { const b = back.get(rows[i].member_id); back.set(rows[i].member_id, { prev: rows[i].prev, n: (b?.n || 0) + 1 }); }
+    for (const i of failedRows) { const b = back.get(rows[i].member_id); back.set(rows[i].member_id, { prev: rows[i].prev, n: (b?.n || 0) + 1 }); }
     for (const [member, b] of back) await sb.rpc("bridge_unclaim", { key: body.key || "", member, prev: b.prev, emails: b.n });
-    return Response.json({ sent: rows.length - bad.length, failed: bad.length });
+    return Response.json({ sent: mails.length - bad.length, failed: bad.length, parts: mails.length - rows.length });
   }
 
   if (mode === "report") {
