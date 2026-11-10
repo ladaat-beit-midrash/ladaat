@@ -2005,6 +2005,13 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .mazal-line { margin: 0; font-family: var(--f-display); font-size: 1.15rem; color: var(--ink); line-height: 1.6; }
 .mazal-sub { margin: 0 0 6px; color: var(--muted); font-size: .86rem; }
 .mazal-modal .row.end { justify-content: center; width: 100%; }
+/* the thank-you for a credit gift: the same quiet frame as the simcha window, a fine gold rule above and below, and the figure in gold */
+.gift-modal { gap: 10px; max-width: 460px; padding-bottom: 24px !important; }
+.gift-modal .gift-num { font-family: var(--f-display); font-size: 3.6rem; line-height: 1; font-weight: 700; color: var(--gilt); font-variant-numeric: tabular-nums; margin: 4px 0 0; }
+.gift-modal .gift-unit { font-size: .84rem; color: var(--muted); letter-spacing: .03em; margin: 0 0 4px; }
+.gift-modal .gift-thanks { margin: 2px 0 6px; color: var(--ink); font-family: var(--f-display); font-size: 1.05rem; }
+@media (prefers-reduced-motion: no-preference) { .gift-modal .gift-num, .gift-modal .gift-unit { animation: gift-in .7s .15s cubic-bezier(.2, .7, .2, 1) both; } .gift-modal .gift-line, .gift-modal .gift-thanks { animation: gift-in .7s .35s cubic-bezier(.2, .7, .2, 1) both; } }
+@keyframes gift-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .sim-preview { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--gilt) 8%, transparent); text-align: center; }
 .fold .chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); transition: transform .2s ease; flex: none; margin-inline-end: 1px; }
 .fold.open .chev { transform: rotate(45deg); }
@@ -4090,6 +4097,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
     if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
+    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && !quietNow()) { var gf = giftQueue.shift(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
@@ -5559,6 +5568,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }) || null;
   }
   function wish(s) { if ((s.wishes = s.wishes || []).indexOf(state.me) === -1) s.wishes.push(state.me); save(); }
+  // a gift of credits from the management (update-67.sql): shown once, on the member's next visit, with thanks
+  var giftQueue = [];
+  function giftModal(m) {
+    var g = m.gift || { credits: 0 };
+    return h("div", { class: "modal mazal-modal gift-modal", role: "dialog", "aria-modal": "true", "aria-label": "מתנה מהנהלת בית המדרש" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "מהנהלת בית המדרש" }),
+      h("p", { class: "gift-num", text: String(g.credits) }),
+      h("p", { class: "gift-unit", text: "קרדיטים לעוזר ה-AI" }),
+      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש החליטה להעניק לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות, להתנסות ולראות." }),
+      h("p", { class: "gift-thanks", text: "תודה שאתה חלק מבית המדרש." }),
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: function () { closeModal(); ui.guideTab = "ai"; go("__guide"); } }, "לנסות את העוזר"),
+        h("button", { class: "btn", type: "button", onclick: closeModal }, "תודה")));
+  }
   function mazalModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; });
     if (!s) return h("div", { class: "modal" }, h("p", { text: "הבשורה כבר אינה כאן." }));
@@ -11805,6 +11830,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // the members this member blocked (private table, update-63.sql); the page is drawn again once they are known
       blocksLive = {}; favsLive = {};
       if (window.LADAAT_DB.loadBlocks) window.LADAAT_DB.loadBlocks().then(function (l) { if (!l || !l.length) return; l.forEach(function (b) { blocksLive[b.id] = b.level; }); render(); }, function () {});
+      giftQueue = []; if (window.LADAAT_DB.loadGifts) window.LADAAT_DB.loadGifts().then(function (l) { if (l && l.length) { giftQueue = l; render(); } }, function () {});
       if (window.LADAAT_DB.loadFavs) window.LADAAT_DB.loadFavs().then(function (l) { if (!l || !l.length) return; l.forEach(function (f) { favsLive[f.id] = { notify: f.notify }; }); render(); }, function () {});
       window.LADAAT_DB.onPresence = setPresence;
       window.LADAAT_DB.onTyping = onTyping;
@@ -12425,7 +12451,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
     document.body.appendChild(overlay);

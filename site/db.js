@@ -1064,6 +1064,12 @@
     if (!meNow) return { error: { message: "not signed in" } };
     return on ? await sb.from("member_favorites").upsert({ member_id: meNow, favorite_id: id, notify: !!notify }) : await sb.from("member_favorites").delete().eq("member_id", meNow).eq("favorite_id", id);
   }
+  // credit gifts from the management that this member has not seen yet (update-67.sql): [{ id, credits }]; marked seen when the thank-you window is shown
+  async function loadGifts() {
+    var r = await sb.from("credit_gifts").select("id,credits").is("seen_at", null).order("created_at");
+    return r.error ? null : (r.data || []).map(function (x) { return { id: x.id, credits: x.credits }; });
+  }
+  async function markGiftSeen(id) { return await sb.from("credit_gifts").update({ seen_at: new Date().toISOString() }).eq("id", id); }
   async function setFavNotifyAll(notify) { return await sb.from("member_favorites").update({ notify: !!notify }).eq("member_id", meNow); }
   async function changePassword(pw) { return authHe(await sb.auth.updateUser({ password: pw })); }
   async function applicationStatus(email) { var r = await sb.rpc("application_status", { applicant_email: email }); return r.data || null; }
@@ -1435,7 +1441,7 @@
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, memberDecision: memberDecision, onSaveState: null,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
