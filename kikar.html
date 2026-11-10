@@ -1084,6 +1084,8 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .home-hero p { margin: 2px 0 0; color: var(--head-muted); }
 .home-hero .btn.quiet { background: rgb(255 255 255 / .12); color: var(--head-ink); }
 .home-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) !important; }
+/* Moshe 11.11.2026: one calm step between the photo, the cards under it and the columns — the page's own 16px gap, with no extra margins of the cards on top of it */
+.main > .home-hero ~ :is(.mo-card, .issue-card, .insp-strip) { margin-block: 0; }
 @media (max-width: 1180px) { .home-grid { grid-template-columns: minmax(0, 1fr) !important; } }
 /* events */
 .events { display: flex; flex-direction: column; gap: 12px; }
