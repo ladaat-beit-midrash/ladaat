@@ -1123,10 +1123,12 @@
     var e = r && r.error; if (!e) return r;
     var m = String(e.message || "") + " " + String(e.code || "");
     e.code = /not.?confirmed/i.test(m) ? "unconfirmed" : /invalid login|invalid_credentials/i.test(m) ? "wrong"
-      : /already registered|already exists|user_already_exists/i.test(m) ? "registered" : /rate|too many|security purposes|over_email_send/i.test(m) ? "slow" : "other";
+      : /already registered|already exists|user_already_exists/i.test(m) ? "registered" : /rate|too many|security purposes|over_email_send/i.test(m) ? "slow"
+      // choosing a password for an address with no approved application: on_new_account refuses, and the sign-up service hides its words
+      : /database error saving new user|unexpected_failure/i.test(m) ? "notapproved" : "other";
     e.he = { unconfirmed: "שלחנו אליך מייל לאישור הכתובת. לחץ על הקישור שבו, ואז היכנס. לא מצאת? בדוק בקידומי מכירות או בספאם.",
       wrong: "המייל או הסיסמה אינם נכונים.", registered: "לכתובת הזו כבר יש סיסמה. נסו להיכנס, או ״שכחתי סיסמה״.",
-      slow: "נסו שוב בעוד דקה.", other: "" }[e.code];
+      slow: "נסו שוב בעוד דקה.", notapproved: "לא מצאנו בקשת הצטרפות מאושרת עם הכתובת הזו. אם הגשתם בקשה, היא עדיין ממתינה להנהלה.", other: "" }[e.code];
     return r;
   }
   // the member the mail was sent to comes in without the password. Already signed in (as anyone): nothing changes, so a forwarded mail
