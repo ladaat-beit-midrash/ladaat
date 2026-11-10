@@ -3,7 +3,9 @@
 //   node site\tools\backup\backup.js --dry    only counts rows, writes nothing
 // Reads through a read-only transaction with the key in site\secrets.txt, which is never printed. The folder is outside the project, so it never
 // reaches a version copy or the site. It holds members' data: it stays on this computer and is not sent or synced anywhere.
-// What it does NOT hold: the files in Storage (only their list; their bytes would need the service key) and the secrets in the vault and in Edge Functions.
+// What it does NOT hold: the secrets in the vault and in Edge Functions. The files in Storage (attachments, photos, recordings) are copied once
+// a month, into one mirror folder ("קבצים") next to the Drive copies (or here when Drive is missing): only new or changed files are fetched.
+//   node site	oolsackupackup.js --files    only the file copy, now
 const fs = require("fs"), path = require("path"), os = require("os");
 
 const REF = "jclvtrmxlqnuxopfcwyv", KEEP = 14, PAGE = 5000;
@@ -53,7 +55,41 @@ const STRUCTURE = {
   publication: `select tablename t from pg_publication_tables where pubname='supabase_realtime' order by 1`,
 };
 
+// ---------- the files in Storage, once a month ----------
+// The service key comes from the management API with the same access key, held only in memory. Each file is fetched by its bucket and
+// name; an index (קבצים.index.json) keeps what was fetched and when it last changed, so a month only adds what is new. Files deleted on
+// the site stay in the mirror: a deletion is not a reason to lose a copy. On C: it stops while less than 1GB would remain free.
+const FILES_EVERY = 28 * 864e5;
+async function copyFiles(base, force) {
+  const target = path.join(base, "קבצים"), indexFile = path.join(target, ".index.json");
+  let index = {};
+  try { index = JSON.parse(fs.readFileSync(indexFile, "utf8")); } catch (e) {}
+  if (!force && index.__at && Date.now() - index.__at < FILES_EVERY) return console.log("הקבצים הועתקו לפני פחות מחודש, " + new Date(index.__at).toLocaleDateString("he-IL"));
+  const keys = await fetch(`https://api.supabase.com/v1/projects/${REF}/api-keys?reveal=true`, { headers: { Authorization: "Bearer " + key } }).then((r) => r.json());
+  const service = (Array.isArray(keys) ? keys : []).find((k) => k.name === "service_role");
+  if (!service || !service.api_key) throw new Error("no service key for the files");
+  const list = await ask(`select bucket_id b, name n, coalesce((metadata->>'size')::bigint, 0) s, extract(epoch from updated_at)::bigint u from storage.objects where name not like '%/.emptyFolderPlaceholder' order by 1, 2`);
+  const todo = list.filter((o) => index[o.b + "/" + o.n] !== o.u), need = todo.reduce((a, o) => a + Number(o.s), 0);
+  if (/^c:/i.test(target) && fs.statfsSync) { const st = fs.statfsSync(path.parse(target).root); if (st.bavail * st.bsize - need < 1e9) throw new Error("not enough room on C: for " + Math.round(need / 1e6) + "MB of files"); }
+  let got = 0, bytes = 0, bad = 0;
+  for (const o of todo) {
+    const r = await fetch(`https://${REF}.supabase.co/storage/v1/object/authenticated/${encodeURIComponent(o.b)}/${o.n.split("/").map(encodeURIComponent).join("/")}`,
+      { headers: { Authorization: "Bearer " + service.api_key, apikey: service.api_key }, signal: AbortSignal.timeout(120000) }).catch(() => null);
+    if (!r || !r.ok) { bad++; continue; }
+    const buf = Buffer.from(await r.arrayBuffer()), file = path.join(target, o.b, ...o.n.split("/"));
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, buf);
+    index[o.b + "/" + o.n] = o.u; got++; bytes += buf.length;
+  }
+  if (!bad) index.__at = Date.now();   // a month with failures tries again the next night
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(indexFile, JSON.stringify(index));
+  console.log("קבצים: " + list.length + " בסך הכול, הועתקו עכשיו " + got + " (" + Math.round(bytes / 1e6) + "MB)" + (bad ? ", " + bad + " נכשלו ויעברו שוב" : "") + " · " + target);
+}
+function filesHome() { const d = process.env.LADAAT_DRIVE_DIR || ["G:\\האחסון שלי", "G:\\My Drive"].map((p) => path.join(p, "לדעת-גיבויים")).find((p) => fs.existsSync(path.dirname(p))); return d || HOME; }
+
 (async () => {
+  if (process.argv.includes("--files")) { await copyFiles(filesHome(), true); return; }
   const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).replace(" ", "_").replace(/:/g, "-");
   const tables = await DATA();
   const dir = path.join(HOME, stamp), tmp = dir + ".partial", counts = {};
@@ -105,4 +141,6 @@ const STRUCTURE = {
       console.log("ועותק ב-Google Drive:", path.join(DRIVE, stamp));
     } catch (e) { console.error("העותק ב-Google Drive נכשל, הגיבוי במחשב קיים:", e.message); }
   }
+  // once a month, the files too (a failure here never spoils the night's database copy)
+  try { await copyFiles(filesHome(), false); } catch (e) { console.error("העתקת הקבצים נכשלה, הגיבוי של מסד הנתונים קיים:", e.message); }
 })().catch((e) => { console.error("הגיבוי נכשל:", e.message); process.exit(1); });
