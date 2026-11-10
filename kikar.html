@@ -520,6 +520,44 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .mo-arch { font: inherit; font-size: .84rem; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: transparent; }
 .mo-admin { display: inline-flex; gap: 10px; }
 .mo-edit { width: 100%; font: inherit; line-height: 1.7; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+/* "מה למדנו החודש", refined (Moshe, 10.11.2026): a fine page of the month. White surface, generous padding and a thin gold edge along the top,
+   a small gold kicker with a short rule, the month as a heading with a gold underline, three topics as columns with gold numerals,
+   and a quiet footer under a hairline. No gradients, no glow */
+.mo-card { position: relative; padding: 26px 30px 20px; gap: 12px; }
+.mo-card::before { content: ""; position: absolute; top: -1px; inset-inline: 26px; height: 2px; border-radius: 0 0 2px 2px; background: var(--pres-gold); opacity: .85; }
+.mo-card .mo-head { gap: 8px; }
+.mo-card .issue-kicker, .mo-card .mo-sub { display: inline-flex; align-items: center; gap: 10px; color: color-mix(in srgb, var(--pres-gold) 82%, var(--ink)); font-size: .74rem;
+  font-weight: 600; letter-spacing: .14em; }
+.mo-card .issue-kicker::after, .mo-card .mo-sub::after { content: ""; width: 26px; height: 1px; background: var(--pres-gold); opacity: .8; }
+.mo-card .mo-x { width: 24px; height: 24px; font-size: 1.05rem; color: color-mix(in srgb, var(--muted) 75%, transparent); }
+.mo-card .mo-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.mo-card .issue-title { font-size: 1.6rem; line-height: 1.3; }
+.mo-card .issue-title::after { content: ""; display: block; width: 32px; height: 1px; margin-top: 10px; background: var(--pres-gold); opacity: .8; }
+.mo-card .issue-note { max-width: 68ch; font-size: 1.02rem; line-height: 1.8; color: color-mix(in srgb, var(--ink) 80%, var(--surface)); }
+/* closed: three columns divided by thin vertical hairlines, the numeral above the title */
+.mo-card .mo-topics:not(.mo-small) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 8px; }
+.mo-card .mo-topics li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 18px 6px; border-top: none; }
+.mo-card .mo-topics:not(.mo-small) li + li { border-inline-start: 1px solid var(--line); }
+.mo-card .mo-topics:not(.mo-small) li:first-child { padding-inline-start: 0; }
+.mo-card .mo-num { font-size: 1.5rem; font-weight: 400; line-height: 1; color: var(--pres-gold); min-width: 0; text-align: start; }
+.mo-card .mo-title { font-weight: 600; }
+/* open: a single column; the summary, the people and the discussions aligned under the numeral, a hairline between topics */
+.mo-card.open .mo-topics, .mo-card.open .mo-topics:not(.mo-small) { grid-template-columns: 1fr; gap: 0; }
+.mo-card.open .mo-topics li { padding: 14px 0 10px; border-inline-start: none !important; }
+.mo-card.open .mo-topics li + li { border-top: 1px solid var(--line); }
+/* the connecting lines and the faith section: the same kicker, a gold rule on the start side */
+.mo-card .mo-links, .mo-card .mo-faith { margin-top: 10px; padding: 4px 18px 4px 0; padding-inline: 18px 0; border: none; border-inline-start: 2px solid var(--pres-gold); }
+.mo-card .mo-faith .mo-topics { grid-template-columns: 1fr; }
+.mo-card .mo-faith .mo-topics li { padding: 8px 0; }
+/* the footer: a hairline above, a quiet outlined button with a chevron, the count beside it */
+.mo-card .mo-foot { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mo-more { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; border: none; border-radius: 999px; background: transparent; color: var(--accent);
+  font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.mo-more:hover, .mo-more:focus-visible { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.mo-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); transition: transform var(--m-base) var(--m-out); }
+.mo-more[aria-expanded="true"] .mo-chev { transform: translateY(1px) rotate(-135deg); }
+.mo-card .mo-count { font-size: .78rem; }
 .rep-fold { margin-top: 4px; }
 .rep-toggle { color: var(--muted); font-size: .84rem; }
 .rep-list { margin: 6px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
@@ -6139,8 +6177,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
         monthlyTopics(d.faith, "mo-small")) : null,
       h("div", { class: "row mo-foot" },
-        h("button", { class: "btn sm" + (MONTHLY.open ? " quiet" : ""), type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
-          onclick: function () { MONTHLY.open = !MONTHLY.open; MONTHLY.edit = false; renderMain(); } }, MONTHLY.open ? "לצמצום" : "לסיכום המלא"),
+        // a quiet outlined button with a small chevron (it turns when the summary is open), the count beside it in small muted type
+        h("button", { class: "mo-more", type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
+          onclick: function () { MONTHLY.open = !MONTHLY.open; MONTHLY.edit = false; renderMain(); } }, MONTHLY.open ? "לצמצום" : "לסיכום המלא", h("span", { class: "mo-chev", "aria-hidden": "true" })),
         h("span", { class: "mo-count", text: "מתוך " + d.threads + " דיונים ו-" + d.posts + " הודעות בפורומים הפתוחים" }),
         h("span", { class: "spacer" }),
         older.length ? h("select", { class: "mo-arch", "aria-label": "סיכומים קודמים", onchange: function (e) { MONTHLY.arch = e.target.value || null; MONTHLY.open = true; renderMain(); } },
