@@ -344,7 +344,7 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .bell-badge { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #e9d6a8; color: #1d2f43; font-size: .68rem; font-weight: 700; display: grid; place-items: center; line-height: 1; }
 .bell-panel { position: absolute; top: calc(100% + 10px); inset-inline-end: -60px; width: min(380px, 92vw); max-height: 70vh; overflow: auto; z-index: 25; text-align: start;
   background: var(--surface); color: var(--ink); border: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line)); border-radius: 18px;
-  box-shadow: 0 24px 50px rgb(15 35 64 / .22); animation: modal-in .25s var(--m-out) both; scrollbar-width: thin; }
+  box-shadow: 0 24px 50px rgb(15 35 64 / .22); scrollbar-width: thin; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
 .bell-head b { font-family: var(--f-display); color: var(--accent); font-size: 1.1rem; }
 .bell-list { list-style: none; margin: 0; padding: 6px; }
@@ -624,8 +624,8 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .top .admin-btn .badge { background: #e9d6a8; color: #1d2f43; border-radius: 999px; font-size: .72rem; font-weight: 700; padding: 0 7px; }
 /* compact chat: smaller panel, one-line composer with send on the left, pops out of the button */
 .dock-panel { width: min(360px, calc(100vw - 32px)) !important; height: min(500px, calc(100vh - 140px)) !important; font-size: .93rem; transform-origin: bottom left; }
-@media (prefers-reduced-motion: no-preference) { .dock-panel { animation: popout var(--m-panel) var(--m-spring) !important; } }
-@keyframes popout { from { opacity: 0; transform: translateY(18px) scale(.6); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .dock-panel { animation: popout var(--m-fast) var(--m-out) !important; } }
+@keyframes popout { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 .dock-head { padding: 10px 12px !important; }
 .dock-min { display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgb(255 255 255 / .22); background: rgb(255 255 255 / .06); color: var(--head-ink); border-radius: 999px; padding: 3px 10px; font-size: .8rem; font-weight: 600; }
 .dock-min .ic { stroke: var(--head-ink); fill: none; width: 14px; height: 14px; }
@@ -1357,8 +1357,8 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 /* the message a click led to (a quote, "בתגובה ל", a notice): a soft blue light that rises over it and fades away */
 .post.flash, .bubble.flash, .article.flash { position: relative; }
 .post.flash::after, .bubble.flash::after, .article.flash::after { content: ""; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; z-index: 1;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 22px -4px color-mix(in srgb, var(--accent) 35%, transparent);
-  background: color-mix(in srgb, var(--accent) 5%, transparent); opacity: 0; animation: flash-glow 1.4s var(--m-out) both; }
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent); opacity: 0; animation: flash-glow 1s var(--m-out) both; }
 @keyframes flash-glow { 0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 0; } }
 html.sw-still .post.flash::after, html.sw-still .bubble.flash::after, html.sw-still .article.flash::after { animation: none; opacity: 1; }
 .post .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2145,7 +2145,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 @keyframes rp-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
   /* the home page's cards, one after another, on the first arrival only */
-  .home-grid.home-in > * > * { animation: home-card-in .55s var(--m-out) both; }
+  .home-grid.home-in > * > * { animation: home-card-in .3s var(--m-out) both; }
   .home-grid.home-in > * > *:nth-child(2) { animation-delay: .06s; }
   .home-grid.home-in > * > *:nth-child(3) { animation-delay: .12s; }
   .home-grid.home-in > * > *:nth-child(4) { animation-delay: .18s; }
@@ -2154,7 +2154,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
   /* a notice that was opened leaves the list softly */
   .bell-list li.read-out { opacity: 0; transform: translateX(10px); transition: opacity .18s var(--m-in), transform .18s var(--m-in); }
   /* a bookmark just given settles into place like a ribbon laid between pages */
-  .save-btn.lx-pop .ic { animation: ribbon-in .55s var(--m-spring); }
+  .save-btn.lx-pop .ic { animation: ribbon-in .3s var(--m-out); }
   /* on the "שמורים" page, what was just saved settles in at the top, once */
   .saved-in { animation: home-card-in var(--m-panel) var(--m-out) both; }
 }
@@ -2184,15 +2184,15 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .wk-busy button:hover .nm { color: var(--accent); }
 /* on the first arrival of the home page, the three figures settle in one after another (the card itself comes in with the others) */
 @media (prefers-reduced-motion: no-preference) {
-  .home-grid.home-in .wk-stat { animation: home-card-in .5s var(--m-out) both; }
+  .home-grid.home-in .wk-stat { animation: home-card-in .3s var(--m-out) both; }
   .home-grid.home-in .wk-stat:nth-child(1) { animation-delay: .14s; }
   .home-grid.home-in .wk-stat:nth-child(2) { animation-delay: .2s; }
   .home-grid.home-in .wk-stat:nth-child(3) { animation-delay: .26s; }
 }
-@keyframes home-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes home-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 /* one's own message laid in place from the writing box: only the soft glow here (the travel itself is drawn from the script) */
 @media (prefers-reduced-motion: no-preference) {
-  .post.lx-glow, .bubble.lx-glow { animation: lx-new-glow 1.6s ease-out .12s both; }
+  .post.lx-glow, .bubble.lx-glow { animation: lx-new-glow .9s ease-out .12s both; }
   /* the writing box empties softly after sending */
   .sent-clear { animation: sent-clear var(--m-panel) var(--m-out); }
 }
@@ -2242,7 +2242,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   .lx-pop .rx-n { display: inline-block; animation: rx-up .42s var(--m-out) var(--pop-d, 0s) both; }
   .lx-unpop .rx-n { display: inline-block; animation: rx-down .36s var(--m-out) var(--pop-d, 0s) both; }
   .lx-unpop .ic { animation: lx-unpop .34s var(--m-out) var(--pop-d, 0s) both; }
-  .post.lx-new, .bubble.lx-new { animation: lx-new-in .38s var(--m-out) both, lx-new-glow 1.6s ease-out .1s both; }
+  .post.lx-new, .bubble.lx-new { animation: lx-new-in .3s var(--m-out) both, lx-new-glow .9s ease-out .1s both; }
 }
 @media (prefers-reduced-motion: reduce) { #lx-bar .lx-prog, #lx-bar .lx-ttl { transition: none; } }
 /* restrained on purpose (Moshe: "מכובד, אלגנטי ורך"): a small rise and a soft settle, no tilt; the same for every kind of mark, in forum and chat */
@@ -2284,7 +2284,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 75%, transparent), transparent); }
 .older-line .skel { padding: 4px 0; align-items: center; }
 .older-line .skel i { width: 40%; }
-@keyframes lx-new-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes lx-new-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes lx-new-glow { 0% { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 6px; } }
 /* the member's business card (MEMBER_CARD): ivory cotton stock with a visible laid texture, the top bar's sunrise faded into its upper edge,
    the name pressed in the site's deep blue, blue hairlines, and gold kept to a fine frame and the foil "לדעת" */
@@ -2942,7 +2942,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // luxury layer: on every page, cards rise in each time they are scrolled to, from below when scrolling down and from above when
   // scrolling up; what is already on screen is left alone, so re-renders never flicker. It is only a transform and an opacity (cheap),
   // one observer for all cards, and it stops at once when the member turned motion off or the computer asks for reduced motion.
-  if (LUXE && window.IntersectionObserver && window.MutationObserver) (function () {
+  // audit 10.11.2026: switched off, scrolling must not move anything (רוח-העיצוב)
+  var SCROLL_RISE = false;
+  if (SCROLL_RISE && LUXE && window.IntersectionObserver && window.MutationObserver) (function () {
     var scroller = document.getElementById("scroller"), mainEl = document.getElementById("main");
     if (!scroller || !mainEl) return;
     var CARDS = ".panel, .post, .article, .member-card, .mcard, .gl-card, .wk-card, .thread-row, .event, .stat";
@@ -4349,6 +4351,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear" };
   document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.bellOpen && !ui.modal) { ui.bellOpen = false; renderBell(); var b = document.querySelector(".bell-btn"); if (b) b.focus(); } });
   // ---------- full screen: the site fills the whole screen, and the same button brings it back ----------
   function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
   function paintFullBtn() {
@@ -13391,7 +13394,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // the entry page first; if this browser is already signed in, the site opens a moment later
     if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;
     render(); openFromHash();
-    window.LADAAT_DB.session().then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
+    // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
+    Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
+      .then(function () { return window.LADAAT_DB.session(); })
+      .then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {

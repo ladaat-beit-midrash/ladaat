@@ -211,6 +211,49 @@ function noticeLetter(to: string, subject: string, text: string) {
 }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+// ---------- the personal link in every mail (Moshe, 10.11.2026) ----------
+// A member who opens the site from one of our mails comes in without typing the password again. Each link to the site in a member's mail
+// carries ?li=<token>: the member's id, an expiry 30 days on and a purpose, signed (HMAC-SHA256) with LOGIN_LINK_SECRET, a secret of
+// this function that never reaches a browser. The site sends the token back ("login" below), and gets a one-time sign-in for that member
+// only if the signature, the expiry and the purpose hold and the member was not removed. A wrong or old token gets nothing, quietly.
+// The token is never written to a log. Without the secret, mails go out as before, with plain links.
+const LINK_SECRET = Deno.env.get("LOGIN_LINK_SECRET") || "", LINK_DAYS = 30;
+const enc = new TextEncoder();
+const b64u = (u8: Uint8Array) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
+let linkKey: CryptoKey | null = null;
+async function sign(data: string) {
+  linkKey = linkKey || await crypto.subtle.importKey("raw", enc.encode(LINK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", linkKey, enc.encode(data))));
+}
+async function loginToken(member: string) {
+  if (!LINK_SECRET || !/^[0-9a-f-]{36}$/i.test(member)) return "";
+  const p = b64u(enc.encode(JSON.stringify({ m: member, e: Math.floor(Date.now() / 1000) + LINK_DAYS * 86400, p: "mail" })));
+  return p + "." + await sign(p);
+}
+// the member it names, or null: a bad signature, an old token, another purpose
+async function checkToken(t: string) {
+  if (!LINK_SECRET || typeof t !== "string" || t.length > 600) return null;
+  const [p, sig] = t.split(".");
+  if (!p || !sig) return null;
+  const good = await sign(p);
+  if (good.length !== sig.length) return null;
+  let diff = 0; for (let i = 0; i < good.length; i++) diff |= good.charCodeAt(i) ^ sig.charCodeAt(i);
+  if (diff) return null;
+  try {
+    const o = JSON.parse(new TextDecoder().decode(unb64u(p)));
+    return o && o.p === "mail" && typeof o.m === "string" && +o.e > Date.now() / 1000 ? String(o.m) : null;
+  } catch { return null; }
+}
+// every link to the site's own pages in this mail becomes the member's own (the images, under media/, stay as they are)
+const SITE_LINK = new RegExp(SITE.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") + "(?=#|\"|'|<|\\s|$)", "g");
+async function personal<T extends { html: string; text: string }>(mail: T, member?: string | null): Promise<T> {
+  const t = member ? await loginToken(member) : "";
+  if (!t) return mail;
+  const to = SITE + "?li=" + t;
+  return { ...mail, html: mail.html.replace(SITE_LINK, to), text: mail.text.replace(SITE_LINK, to) };
+}
+
 const EMAIL = /^[^\s@<>"',;:()\[\]\\]{1,64}@[^\s@<>"',;:()\[\]\\]{1,190}\.[^\s@<>"',;:()\[\]\\]{2,24}$/;
 const DAILY = 95;
 
@@ -220,6 +263,16 @@ Deno.serve(async (req) => {
   let body: { mode?: string; member?: string | null; key?: string; subject?: string; text?: string; members?: unknown; extra?: unknown; send?: boolean };
   try { body = await req.json(); } catch { return new Response("bad json", { status: 400 }); }
   const mode = String(body.mode || "");
+  if (mode === "login") {
+    const sb0 = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const member = await checkToken(String((body as { t?: string }).t || ""));
+    if (!member) return reply({ ok: false });
+    const { data: prof } = await sb0.from("profiles").select("id, email, removed_at").eq("id", member).maybeSingle();
+    if (!prof || prof.removed_at || !prof.email) return reply({ ok: false });
+    const { data: link, error: le } = await sb0.auth.admin.generateLink({ type: "magiclink", email: prof.email });
+    if (le || !link?.properties?.hashed_token) { console.error("login link", le?.message || "no token"); return reply({ ok: false }); }
+    return reply({ ok: true, member, token_hash: link.properties.hashed_token });
+  }
   if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice"].includes(mode)) return new Response("bad mode", { status: 400 });
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const gmail = !!(GMAIL_USER && GMAIL_PASS);
@@ -301,7 +354,10 @@ Deno.serve(async (req) => {
         : { error: "נשארו להיום " + (r?.room ?? 0) + " מיילים בלבד, ובקשת " + list.length + ". לא נשלח כלום.", remaining: r?.room ?? 0 }, 409);
     }
     if (dry) return reply({ ok: true, recipients: list.length, remaining: r.room });
-    const mails = list.map((to) => noticeLetter(to, subject, text));
+    // a member's address gets the member's own links; an address that is no member's, plain ones
+    const idOf = new Map<string, string>();
+    if (ids.length) { const { data: ps2 } = await sb.from("profiles").select("id, email").in("id", ids); for (const p of ps2 || []) idOf.set(String(p.email || "").trim().toLowerCase(), p.id); }
+    const mails = await Promise.all(list.map((to) => personal(noticeLetter(to, subject, text), idOf.get(to))));
     const bad = await deliver(mails);
     if (bad.length) await sb.rpc("notice_refund", { cnt: bad.length });
     return reply({ ok: true, sent: mails.length - bad.length, failed: bad.length, failedTo: bad.map((i) => list[i]), remaining: r.room });
@@ -312,7 +368,7 @@ Deno.serve(async (req) => {
     const { data, error } = await sb.rpc("bridge_claim", { key: body.key || "" });
     if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
     const rows = (data || []) as BridgeRow[];
-    const bad = await deliver(rows.map(bridgeLetter));
+    const bad = await deliver(await Promise.all(rows.map((r) => personal(bridgeLetter(r), r.member_id))));
     // a member with any refused email goes back to where he was, so the next run tries again
     const back = new Map<string, { prev: string; n: number }>();
     for (const i of bad) { const b = back.get(rows[i].member_id); back.set(rows[i].member_id, { prev: rows[i].prev, n: (b?.n || 0) + 1 }); }
@@ -324,7 +380,9 @@ Deno.serve(async (req) => {
     const { data, error } = await sb.rpc("mail_admin_report", { key: body.key || "" });
     if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
     const rows = (data || []) as { email: string; name: string; data: Record<string, unknown> }[];
-    const bad = await deliver(rows.map(reportLetter));
+    const { data: ads } = await sb.from("profiles").select("id, email").in("email", rows.map((r) => r.email));
+    const adOf = new Map((ads || []).map((a) => [String(a.email), a.id as string]));
+    const bad = await deliver(await Promise.all(rows.map((r) => personal(reportLetter(r), adOf.get(r.email)))));
     return Response.json({ sent: rows.length - bad.length, failed: bad.length });
   }
 
@@ -346,7 +404,7 @@ Deno.serve(async (req) => {
   const byMember = new Map<string, Row[]>();
   for (const r of rows) byMember.set(r.member_id, [...(byMember.get(r.member_id) || []), r]);
   const groups = [...byMember.values()];
-  const mails = groups.map((g) => letter(g[0], g));
+  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g), g[0].member_id)));
 
   const failed = (await deliver(mails)).map((i) => groups[i]);
   // what was refused goes back, so the next run tries again

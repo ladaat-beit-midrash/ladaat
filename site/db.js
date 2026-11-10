@@ -13,6 +13,13 @@
   // the connection's heartbeat runs in a worker, because browsers slow down the timers of a page in the background and the server cuts a socket that is silent for a minute
   // the link in the password-reset email lands here with type=recovery; noted before the client reads and clears the address
   var RECOVERY = /type=recovery/.test(String(location.hash) + String(location.search));
+  // a personal link from one of the site's mails (?li=<token>, site/functions/mail "login"): taken, and gone from the address at once,
+  // so it is not kept in the history or shown to anyone looking over the shoulder; the target (#t-…, #n-…) stays
+  var LINK_TOKEN = (function () { var m = /[?&]li=([A-Za-z0-9_.-]{20,600})/.exec(String(location.search)); return m ? m[1] : null; })();
+  if (/[?&]li=/.test(String(location.search))) try {
+    var rest = String(location.search).replace(/([?&])li=[^&]*&?/, "$1").replace(/[?&]$/, "");
+    history.replaceState(history.state, "", location.pathname + rest + location.hash);
+  } catch (e) {}
   // Keeping the member signed in. The library renews the sign-in through /auth/v1/token; when the answer is not the server's own
   // (a content filter's page, NetFree or Etrog, HTML instead of JSON), it takes it as final and throws the stored sign-in away, so the
   // member is asked for the password again, often on the next day, from a link in a mail. Seen as a passing server error (503)
@@ -1060,6 +1067,24 @@
       slow: "נסו שוב בעוד דקה.", other: "" }[e.code];
     return r;
   }
+  // the member the mail was sent to comes in without the password. Already signed in (as anyone): nothing changes, so a forwarded mail
+  // never takes over another member's sign-in. A wrong, old or refused token: quietly nothing, and the usual sign-in page
+  async function linkSignIn() {
+    var t = LINK_TOKEN; LINK_TOKEN = null;
+    if (!t) return false;
+    try {
+      var cur = (await sb.auth.getSession()).data.session;
+      if (cur && cur.user) return false;
+      var r = await sb.functions.invoke("mail", { body: { mode: "login", t: t } });
+      var j = r && r.data;
+      if (r.error || !j || !j.ok || !j.token_hash) return false;
+      var v = await sb.auth.verifyOtp({ token_hash: j.token_hash, type: "magiclink" });
+      if (v.error) return false;
+      storeSet(SEEN, j.member);
+      sb.from("client_errors").insert({ message: "[sign-in] by a mail link", place: browserBrief() }).then(function () {}, function () {});
+      return true;
+    } catch (e) { return false; }
+  }
   async function signIn(email, password) {
     var r = authHe(await sb.auth.signInWithPassword({ email: email, password: password }));
     if (!r.error && r.data && r.data.user) sessionNote(r.data.user.id);
@@ -1498,7 +1523,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

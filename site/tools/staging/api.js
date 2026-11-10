@@ -24,7 +24,9 @@ async function api(ref, p, init = {}) {
     if (!r.ok || proj.ref !== STAGING || proj.name === "ladaat") throw new Error("סירוב: הפרויקט לא נראה כמו פרויקט הבדיקה");
     checkedName = true;
   }
-  const r = await fetch("https://api.supabase.com/v1/projects/" + ref + p, { ...init, headers: { Authorization: "Bearer " + key(), "Content-Type": "application/json", ...(init.headers || {}) }, signal: AbortSignal.timeout(180000) });
+  // a header given as undefined is left out (a file upload lets fetch write its own multipart Content-Type)
+  const headers = Object.fromEntries(Object.entries({ Authorization: "Bearer " + key(), "Content-Type": "application/json", ...(init.headers || {}) }).filter(([, v]) => v !== undefined));
+  const r = await fetch("https://api.supabase.com/v1/projects/" + ref + p, { ...init, headers, signal: AbortSignal.timeout(180000) });
   const text = await r.text();
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { ok: r.ok, status: r.status, body };
