@@ -492,7 +492,7 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 /* 11.11.2026: "הסוגיה שעל הפרק" speaks the same language as "מה למדנו החודש": the kicker in blue display type with a fine gold
    hairline under it, fuller in the centre and fading at the ends; the note in a darker, more readable ink */
 .issue-card .issue-kicker { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; letter-spacing: .02em; }
-.issue-card .issue-kicker::after { content: ""; display: block; width: 120px; height: 2px;
+.issue-card .issue-kicker::after { content: ""; display: block; width: 80%; align-self: center; height: 2px;
   background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
 .issue-card .issue-note { color: color-mix(in srgb, var(--ink) 78%, var(--surface)); }
 /* "מה למדנו החודש": a quiet card in the home page, numbered topics with a gold numeral, the connecting lines on a gold rule */
@@ -580,7 +580,7 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .mo-card .mo-head { padding-top: 6px; }
 .mo-card .issue-kicker { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; font-family: var(--f-display); font-size: 1.08rem;
   font-weight: 700; letter-spacing: .02em; color: var(--accent); }
-.mo-card .issue-kicker::after { content: ""; display: block; width: 150px; height: 2px; opacity: 1;
+.mo-card .issue-kicker::after { content: ""; display: block; width: 80%; align-self: center; height: 2px; opacity: 1;
   background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
 .mo-card .issue-title::after { content: none; display: none; }
 .mo-card .mo-num { display: inline-block; font-family: var(--f-display); font-size: 1.12rem; font-weight: 700; letter-spacing: .02em; line-height: 1; color: var(--pres-gold); min-width: 0; text-align: start; }
@@ -1521,6 +1521,9 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .private-note { font-size: .78rem; color: var(--muted); }
 .sum-out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-height: 100px; line-height: 1.7; font-size: .93rem; }
 .sum-out.idle { color: var(--muted); }
+/* Moshe 11.11.2026: whatever the AI wrote carries a small, quiet note under it (aiNote(); the boxes it fills get the same words after them) */
+.ai-note, .sum-out:not(.idle)::after { display: block; margin: 8px 0 0; font-family: var(--f-body); font-size: .74rem; font-style: normal; font-weight: 400; letter-spacing: .01em; line-height: 1.4; color: color-mix(in srgb, var(--muted) 85%, transparent); white-space: normal; }
+.sum-out:not(.idle)::after { content: "התוכן נוצר על ידי AI"; }
 .lbl { font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
 
 .overlay { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px; }
@@ -2022,7 +2025,6 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 /* one calm, even background along the whole right sidebar (Moshe, 10.11.2026): no top-to-bottom shift and no tint per category band;
    the bands keep only their quiet ornaments between them */
 #side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats { background: color-mix(in srgb, var(--accent) 3%, var(--surface)) !important; }
-#side.side-cats > .side-cat:not(.cat-top):not(:last-child)::after { content: none; display: none; }
 #side.side-cats > .cat-spaces { --a: 1%; --b: 3%; }
 #side.side-cats > .cat-private { --a: 4%; --b: 8%; }
 #side.side-cats > .cat-tools { --a: 9%; --b: 13%; }
@@ -6489,7 +6491,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           MONTHLY.open && d.topics && d.topics.length ? h("ul", { class: "mo-ftopics" }, d.topics.map(function (t) {
             return h("li", null, h("span", { class: "mo-ft", text: t.title }), " · ", t.summary);
           })) : null);
-      }));
+      }), aiNote());
   }
   // the Hebrew months a Gregorian month spans, e.g. "תשרי–חשון תשפ״ז"
   // the month's name as the server stored it with the summary (Hebrew months, update of the monthly summary); older Gregorian keys fall back to monthlyName
@@ -6587,8 +6589,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               toast("כותבים את הסיכום מחדש…"); MONTHLY.list = null; MONTHLY.asked = false; renderMain();
             });
           } }, "כתיבה מחדש")) : null),
+      aiNote(),
       ornRule("mo-end"));
   }
+  function aiNote() { return h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" }); }
   // the site's signature divider (Moshe 11.11.2026): the ornament under "לדעת" on the entry page, two fine lines that fade out
   // and a small ❦ between them, in a soft blue. Used sparingly, only where a section truly ends.
   function ornRule(cls) { return h("div", { class: "orn-rule" + (cls ? " " + cls : ""), "aria-hidden": "true" }, h("span", { text: "❦" })); }
@@ -6714,6 +6718,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("summary", { text: "דף המקורות" + (e.sheet.title ? ": " + e.sheet.title : "") }),
             h("div", { class: "event-sheet-txt", text: e.sheet.text }),
             sourcesEl({ sources: e.sheet.srcs || [] }),
+            aiNote(),
             e.by === state.me || isAdmin() ? h("div", { class: "row end" }, armBtn("evsheet-" + e.id, "הסרת הדף", "ללחוץ שוב להסרה", function () {
               eventSheet(e, null).then(function () { toast("הדף הוסר מה" + S("סיום")); });
             }, "act")) : null) : null,
@@ -7591,6 +7596,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             + (READ_TIME && isArticle && myPref("readTime") ? " · " + readTime(lead.text) : "") }))),
         t.abstract ? h("p", { class: "abstract", text: t.abstract }) : null,
         contentEl(s, t, lead),
+        lead.author === AI ? aiNote() : null,
         actions(s, t, lead)) : null,
       lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
       lead ? h("h3", { class: "disc-head", text: "הדיון במאמר · " + posts.length + " תגובות" }) : null,
@@ -7670,6 +7676,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         quote,
         !target && p.quote ? branchBack(p.quote) : null,
         contentEl(s, t, p),
+        p.author === AI ? aiNote() : null,
         sigLine(p.author),
         actions(s, t, p),
         t && opt.mode !== "tree" ? repliesFold(t, p) : null
