@@ -6504,15 +6504,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return (ids || []).map(thread).filter(function (t) { return t && canSee(space(t.spaceId)) && !threadHidden(t); });
   }
   function monthlyTopics(list, cls) {
-    return h("ol", { class: "mo-topics" + (cls ? " " + cls : "") }, list.map(function (x, i) {
+    return h("ol", { class: "mo-topics" + (cls ? " " + cls : "") }, (list || []).map(function (x, i) {
       var ts = monthlyThreads(x.threads);
       return h("li", null,
         h("span", { class: "mo-num", "aria-hidden": "true", text: hebNum(i + 1) }),   // Moshe 11.11.2026: א׳ ב׳ ג׳ as in a sefer, not 1 2 3
         h("div", { class: "mo-body" },
           h("h5", { class: "mo-title", text: x.title }),
           MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
-          MONTHLY.open && (x.people.length || ts.length) ? h("div", { class: "mo-meta" },
-            x.people.length ? h("span", { class: "mo-people", text: x.people.join(" · ") }) : null,
+          // a summary saved before "people" existed, or edited by hand, may lack it: nothing is shown rather than the card breaking
+          MONTHLY.open && ((x.people || []).length || ts.length) ? h("div", { class: "mo-meta" },
+            (x.people || []).length ? h("span", { class: "mo-people", text: x.people.join(" · ") }) : null,
             ts.map(function (t) { return h("button", { class: "mo-thread", type: "button", title: t.title, onclick: function () { go(t.spaceId, t.id); } }, ts.length > 1 ? snippet(t.title, 34) : "לדיון"); })) : null));
     }));
   }
@@ -6559,7 +6560,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         // a quiet outlined button with a small chevron (it turns when the summary is open), the count beside it in small muted type
         h("button", { class: "mo-more", type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
           onclick: function () { MONTHLY.open = !MONTHLY.open; MONTHLY.edit = false; renderMain(); } }, MONTHLY.open ? "לצמצום" : "לסיכום המלא", h("span", { class: "mo-chev", "aria-hidden": "true" })),
-        h("span", { class: "mo-count", text: "מתוך " + d.threads + " דיונים ו-" + d.posts + " הודעות בפורומים הפתוחים" }),
+        d.threads && d.posts ? h("span", { class: "mo-count", text: "מתוך " + d.threads + " דיונים ו-" + d.posts + " הודעות בפורומים הפתוחים" }) : null,
         h("span", { class: "spacer" }),
         older.length ? h("select", { class: "mo-arch", "aria-label": "סיכומים קודמים", onchange: function (e) { MONTHLY.arch = e.target.value || null; MONTHLY.open = true; renderMain(); } },
           h("option", { value: "" }, "סיכומים קודמים"),
