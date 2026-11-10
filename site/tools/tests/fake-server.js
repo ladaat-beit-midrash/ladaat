@@ -11,7 +11,8 @@ const RECENT = +((process.argv.find((a) => a.startsWith("--recent=")) || "=0").s
 const DIRECT = process.argv.includes("--direct");   // --direct: phase 2b step 1, the common actions write their own rows (config directWrites)
 const IN_PLACE = process.argv.includes("--inplace");   // --inplace: phase 2b step 2, a live message changes the state in place (config liveInPlace)
 const PARTIAL = process.argv.includes("--partial");   // --partial: phase 2b step 3, only the open list is drawn again (config partialRedraw)
-const PORT = 8794, ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
+const PORT = +process.env.PORT || 8794,   // PORT lets a second copy run beside one already up
+   ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
 
 const db = {
   profiles: [{ id: ME, name: "משה בדיקה", email: "a@example.com", is_admin: false, is_inner: false, joined_at: "2026-01-01T00:00:00Z", prefs: { ui: { toured: true, noTips: true, aboutSeen: true, aiToured: true } } }, { id: OTHER, name: "ראובן בדיקה", email: "b@example.com", is_admin: false, joined_at: "2026-01-01T00:00:00Z", prefs: {} }],
@@ -136,8 +137,12 @@ http.createServer((req, res) => {
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
   if (p === "/") {
     const page = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8").replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^"]*"[^>]*><\/script>/, SEED + '<script src="supabase.js"></script>');
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end(page);
+    // ?smoke: the page also runs the smoke run (smoke-page.js) once it has loaded
+    // (the built page has no closing body tag: the script goes at its very end)
+    const withSmoke = u.searchParams.has("smoke") ? page + '<script src="smoke.js"></script>' : page;
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end(withSmoke);
   }
+  if (p === "/smoke.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(__dirname, "smoke-page.js"))); }
   if (p === "/supabase.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(LIB)); }
   if (p === "/db.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(fs.readFileSync(path.join(SITE, "db.js"))); }
   if (p === "/config.js") { res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }); return res.end(`window.LADAAT_CONFIG = { supabaseUrl: "http://127.0.0.1:${PORT}", supabaseKey: "fake-public-key", recentDays: ${RECENT}, directWrites: ${DIRECT}, liveInPlace: ${IN_PLACE}, partialRedraw: ${PARTIAL}, serverSearch: ${process.argv.includes("--search")}, smallSignIn: ${process.argv.includes("--small") ? 3 : 0} };`); }
