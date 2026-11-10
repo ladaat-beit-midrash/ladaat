@@ -1866,13 +1866,26 @@ html.lx-genie .dock-panel { animation: none !important; }
 @media (prefers-reduced-motion: no-preference) { .dock-panel.dock-swap > :not(.dock-head) { animation: dock-swap .22s ease both; } }
 @keyframes dock-swap { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  html.lx-genie .dock-panel.genie-in { animation: genie-in .42s var(--m-spring) both !important; }
+  html.lx-genie .dock-panel.genie-in { animation: genie-in .32s var(--m-out) both !important; }
   html.lx-genie .dock-panel.genie-out { animation: genie-out .32s var(--m-in) both !important; pointer-events: none; }
   html.lx-genie .fab.gulp { animation: gulp .3s .2s ease-out; }
 }
 @keyframes genie-in { from { opacity: 0; transform: scale(var(--g-s, .15)); border-radius: 40px; } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
 @keyframes genie-out { 65% { opacity: 1; } to { opacity: 0; transform: scale(var(--g-s, .15)); border-radius: 40px; } }
-@keyframes gulp { 40% { transform: scale(1.12); } to { transform: none; } }
+/* audit 10.11.2026: a switch the member pressed (forum tabs, a choice of kind or view, a filter, the monthly summary) settles in softly.
+   It plays only in the short moment after that press (html.sw-moment), never on a live redraw. */
+@media (prefers-reduced-motion: no-preference) {
+  html.sw-moment .forum-tabs button[aria-selected="true"] { animation: sw-line var(--m-fast) var(--m-out); }
+  html.sw-moment .seg button[aria-pressed="true"], html.sw-moment .tag-btn[aria-pressed="true"] { animation: sw-fill var(--m-fast) var(--m-hover); }
+  html.sw-moment .forum-tabs ~ :not(.row), html.sw-moment .mo-card .mo-topics, html.sw-moment .mo-card .mo-links, html.sw-moment .mo-card .mo-faith, html.sw-moment .sw-fade { animation: sw-in .24s var(--m-out) both; }
+  .mention-pop:not([hidden]) { animation: sw-in .18s var(--m-out); }
+}
+.seg button { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+@keyframes sw-line { from { border-bottom-color: transparent; } }
+@keyframes sw-fill { from { background-color: transparent; } }
+@keyframes sw-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html.sw-still.sw-moment * { animation: none !important; }
+@keyframes gulp { 40% { transform: scale(1.05); } to { transform: none; } }
 /* one blue palette (BLUE_ONLY): the gold, beige and purple accents left over from older looks become tones of the site's blue,
    and the coloured stripes on top of cards are gone. Danger red and other colours that carry a meaning stay */
 :root.blue-only { --gilt: #3d6a96; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
@@ -2108,7 +2121,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .mazal-modal .row.end { justify-content: center; width: 100%; }
 /* the navigation trial: the forum's tabs, and the inspirations (a sentence in the display type, its source small beneath) */
 .forum-tabs { display: flex; gap: 2px; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
-.forum-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 9px 16px; font: inherit; color: var(--muted); cursor: pointer; transition: color .15s, border-color .15s; }
+.forum-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 9px 16px; font: inherit; color: var(--muted); cursor: pointer; transition: color var(--m-fast) var(--m-hover), border-color var(--m-fast) var(--m-hover); }
 .forum-tabs button:hover { color: var(--ink); }
 .forum-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
 .insp-list { list-style: none; margin: 0; padding: 0; }
@@ -2134,8 +2147,8 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .gift-modal .gift-num { font-family: var(--f-display); font-size: 3.6rem; line-height: 1; font-weight: 700; color: var(--gilt); font-variant-numeric: tabular-nums; margin: 4px 0 0; }
 .gift-modal .gift-unit { font-size: .84rem; color: var(--muted); letter-spacing: .03em; margin: 0 0 4px; }
 .gift-modal .gift-thanks { margin: 2px 0 6px; color: var(--ink); font-family: var(--f-display); font-size: 1.05rem; }
-@media (prefers-reduced-motion: no-preference) { .gift-modal .gift-num, .gift-modal .gift-unit { animation: gift-in .7s .15s cubic-bezier(.2, .7, .2, 1) both; } .gift-modal .gift-line, .gift-modal .gift-thanks { animation: gift-in .7s .35s cubic-bezier(.2, .7, .2, 1) both; } }
-@keyframes gift-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) { .gift-modal .gift-num, .gift-modal .gift-unit { animation: gift-in .3s .1s var(--m-out) both; } .gift-modal .gift-line, .gift-modal .gift-thanks { animation: gift-in .3s .18s var(--m-out) both; } }
+@keyframes gift-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 .sim-preview { padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--gilt) 8%, transparent); text-align: center; }
 .fold .chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); transition: transform .2s ease; flex: none; margin-inline-end: 1px; }
 .fold.open .chev { transform: rotate(45deg); }
@@ -2782,6 +2795,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   document.documentElement.classList.toggle("sw-week-card", WEEK_CARD);
   document.documentElement.classList.toggle("sw-mazal", MAZAL_TOV);
   document.documentElement.classList.toggle("sw-one-nav", ONE_NAV);
+  // audit 10.11.2026: the short moment after the member pressed a switch, so only that switch and what it changed settle in (see sw-moment in the styles)
+  (function () {
+    var t = 0, root = document.documentElement;
+    document.addEventListener("click", function (e) {
+      if (STILL || !e.target.closest || !e.target.closest(".forum-tabs button, .seg button, .tag-btn, .mo-more")) return;
+      root.classList.add("sw-moment"); clearTimeout(t); t = setTimeout(function () { root.classList.remove("sw-moment"); }, 420);
+    }, true);
+  })();
   // the chat panel scales between its full size and the round button's size, anchored on the button
   function genie(p, fab, dir) {
     // measured with no animation on it, so a window caught mid-opening still shrinks from its full size
