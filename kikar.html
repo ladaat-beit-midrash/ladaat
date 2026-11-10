@@ -642,6 +642,13 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .dock-panel .bubble:has(.vp) { max-width: 92%; }
 /* the round chat button floats at the bottom corner: the page ends a little above it, so the forum's "שליחה" is never under it */
 #main { padding-bottom: 72px; }
+/* a very long word or address (500 letters with no space) wraps inside its row and never runs under the side bar */
+#main, #side, .modal, #dock { overflow-wrap: break-word; }
+.thread-row b, .thread-row .t, .thread-row .row > *, .thread-title, #main h2, #main h3, .feed-row .nm, .feed-row .body, .last-msg, .act-list .nm { overflow-wrap: anywhere; min-width: 0; }
+/* a very long message is folded to about a screen, with a quiet way to read on */
+.body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+.bubble .body.folded { max-height: 16em; }
+.fold-more { display: inline-block; margin-top: 4px; color: var(--accent); }
 .dock-panel .composer .ta-wrap { flex: 1; min-width: 0; }
 .dock-panel .composer textarea { min-height: 38px !important; height: 38px; padding: 8px 10px; resize: none; border-radius: 19px; font-size: .92rem; }
 .dock-panel .composer .row { flex-wrap: nowrap; }
@@ -3749,6 +3756,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // an edit within the first 3 minutes after posting is a correction, not marked "נערך"
   var EDIT_GRACE = 3 * 60 * 1000;
+  // a very long message (a chat message past about 1,500 letters, a forum message past about 6,000) shows its first part, faded at the end,
+  // with "להמשך ההודעה". The opening of an article is never folded. Once opened it stays open for this visit.
+  var FOLD_CHAT = 1500, FOLD_FORUM = 6000;
+  function foldBody(p, t) {
+    var el = bodyEl(p.text), text = String(p.text || "");
+    var article = t && t.kind === "article" && t.posts && t.posts[0] && t.posts[0].id === p.id;
+    if (article || text.length < (t ? FOLD_FORUM : FOLD_CHAT) || (ui.unfold || {})[p.id]) return el;
+    el.classList.add("folded");
+    var words = text.trim().split(/\s+/).length;
+    return h("div", { class: "fold-wrap" }, el, h("button", { class: "act fold-more", type: "button", onclick: function (e) {
+      e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
+    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"));
+  }
   function contentEl(s, t, p) {
     if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
     // a message from a member the reader blocked stays folded until the reader opens it
@@ -3812,7 +3832,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         pv ? pv.btn : null, h("span", { class: "spacer" }),
         h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
     }
-    return [voiceOnly(p) ? null : bodyEl(p.text), sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
+    return [voiceOnly(p) ? null : foldBody(p, t), sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
   }
   // where a message lives: its space, its thread (null in a chat) and the list that holds it
   function findPost(id) {
@@ -7284,6 +7304,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function flash(id) {
     var el = document.getElementById("post-" + id);
     if (!el) return;
+    var fold = el.querySelector(".body.folded");
+    if (fold) { (ui.unfold = ui.unfold || {})[id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
   }
