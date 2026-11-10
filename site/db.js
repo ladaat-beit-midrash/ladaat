@@ -1217,14 +1217,50 @@
   var everLive = false, failsInRow = 0, pollT = null, POLL_AFTER = 4, POLL_HEAL_MS = 5 * 60 * 1000;
   var POLL_MS = (cfg.livePollSeconds != null ? Math.max(0, +cfg.livePollSeconds) : RECENT_DAYS ? 30 : 60) * 1000;
   function polling() { return liveDown && failsInRow >= POLL_AFTER; }
+  // While a chat or an open discussion is in front (the page answers window.LADAAT_DB.inFront), the beat is every 5 seconds and light:
+  // only the messages, marks, notifications and deletions newer than what the page holds, changed in place (no full read, no full
+  // drawing). Every sixth light beat, and on any other screen, the usual read every 30 seconds. A page in the background waits twice as
+  // long and reads nothing. The light read needs update-58 and recentDays; without them the usual read stays. config.js livePollFastSeconds.
+  // Load: a member with a blocked connection and a chat in front asks 7 small queries every 5 seconds; nobody else does more than before.
+  var POLL_FAST = (cfg.livePollFastSeconds != null ? Math.max(0, +cfg.livePollFastSeconds) : 5) * 1000, lightBeats = 0;
+  function inFront() { try { return !document.hidden && !!(window.LADAAT_DB.inFront && window.LADAAT_DB.inFront()); } catch (e) { return false; } }
   function pollBeat() {
     clearTimeout(pollT);
     if (!polling() || !POLL_MS) return;
+    var fast = POLL_FAST && RECENT_DAYS && syncPoint && inFront();
+    var gap = document.hidden ? POLL_MS * 2 : fast ? POLL_FAST : POLL_MS;
     pollT = setTimeout(function () {
       if (!polling() || !onLive || !meNow) return;
-      if (!document.hidden) onLive(true);
+      if (!document.hidden) {
+        if (fast && inFront() && ++lightBeats % 6) pollLight().catch(function () { onLive(true); });
+        else { lightBeats = 0; onLive(true); }
+      }
       pollBeat();
-    }, POLL_MS * (0.8 + Math.random() * 0.4));
+    }, gap * (0.8 + Math.random() * 0.4));
+  }
+  // the light read: what changed since the page's sync point, into raw and into the state in place (current), and drawn
+  async function pollLight() {
+    var from = syncPoint;
+    if (!from || !raw) return onLive(true);
+    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { needFull = true; return onLive(true); }
+    var big = Object.keys(DELTA_TABLES), any = false;
+    var changed = await Promise.all(big.map(function (t) {
+      return keysetAll(function () { return sb.from(t).select("*").gt("updated_at", from); }, ["updated_at"].concat(KEYS[t]));
+    }));
+    var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", from); }, ["at", "id"]);
+    big.forEach(function (t, i) {
+      changed[i].forEach(function (row) { if (patch(t, row)) { any = true; noteChange(t, keyOf(t, row)); } });
+      noteSync(changed[i]);
+    });
+    var byTable = {};
+    gone.forEach(function (g) {
+      if (g.tbl === "tag_access" && g.to_member === meNow) needFull = true;
+      if (raw[g.tbl]) (byTable[g.tbl] = byTable[g.tbl] || {})[g.h] = true;
+    });
+    if (needFull) return onLive(true);
+    if (gone.length && (await dropGone(byTable, function (t, k) { noteChange(t, k); }))) any = true;
+    noteSync(gone);
+    if (any && onLive) onLive(false);
   }
   // the browser in a few words (its name and version, and the system), so the log can tell whether one kind of setup is cut off
   function browserBrief() {

@@ -186,6 +186,21 @@ const CASES = {
     const after = reads; await new Promise((r) => setTimeout(r, 120));
     assert(reads - after <= 0, "הקצב נעצר כשהחיבור חזר");
   },
+  "צ'אט מול העיניים וחיבור חסום: קריאה קלה כל 5 שניות, הודעה חדשה מגיעה במקום, בלי קריאה מלאה": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000, { liveInPlace: true }); const st = await DB.load(ME); DB.remember(st);
+    DB.inFront = () => true;
+    rest.client.liveCut = true;
+    let full = 0, light = 0; DB.live((f) => { if (f) full++; else light++; });
+    await new Promise((r) => setTimeout(r, 90));   // into the beat
+    const fullThen = full, at = new Date(now + 5000).toISOString();
+    w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה בקריאה קלה", created_at: at, updated_at: at });
+    await new Promise((r) => setTimeout(r, 40));   // 40 seconds of the page's time: about 8 beats, one of them the usual read
+    assert(light >= 1, "נקרא בקריאה קלה");
+    assert(full - fullThen <= 2, "קריאות מלאות רק כל שישית: " + (full - fullThen));
+    const now2 = DB.current();
+    assert.strictEqual(now2, st, "השתנה במקום");
+    assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה בקריאה קלה"));
+  },
   "livePollSeconds 0: בלי קצב קריאה, רק ניסיונות חיבור": async () => {
     const w = world(), { DB, rest } = site(w.T, 90, 1000, { livePollSeconds: 0 }); await DB.load(ME);
     rest.client.liveCut = true;
