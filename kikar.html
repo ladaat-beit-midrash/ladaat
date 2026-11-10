@@ -7744,7 +7744,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           if (dateIn.classList.contains("open") && dateIn.getBoundingClientRect().left < 8) dateIn.classList.add("flip");
         } }, icon("cal"), h("span", { text: "מעבר לתאריך…" }), dateIn),
         // only words are forwarded: a recording, a file or a poll stays in its own talk (its file is open only to that talk's members), so it has no "העברה"
-        (m.files && m.files.length) || m.poll ? null : item("forward", "העברה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); }),
+        // a recording, a file or a poll goes on as a link to it: the file stays open only to this talk's members, so whoever is not in it cannot open it
+        (m.files && m.files.length) || m.poll ? item("forward", "העברת קישור להודעה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); })
+          : item("forward", "העברה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); }),
         item("unread", "סימון כלא-נקרא מכאן", function () {
           (state.reads[state.me] = state.reads[state.me] || {})["s:" + s.id] = m.ts - 1; ui.seen["s:" + s.id] = m.ts - 1; save(); render(); toast("ההודעות מכאן והלאה סומנו כלא נקראו");
         }),
@@ -7792,14 +7794,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!msg) return h("div", { class: "modal" }, h("p", { text: "ההודעה כבר אינה זמינה." }));
     // a message from a married place goes only to another married place (the database refuses the rest, update-57.sql)
     var targets = state.spaces.filter(function (s) { return s.kind === "chat" && canSee(s) && s.id !== src.id && (!src.married || s.married); });
+    var asLink = !!((msg.files && msg.files.length) || msg.poll);
+    var fl = msg.files || [], kindOf = msg.poll ? 0 : fl.some(function (f) { return f.voice; }) ? 1 : fl.length && fl.every(function (f) { return /^image\//.test(f.type || ""); }) ? 2 : 3;
+    var what = ["סקר", "הקלטה קולית", "תמונה", "קובץ"][kindOf], whatThe = ["הסקר", "ההקלטה", "התמונה", "הקובץ"][kindOf];
+    var fwdText = asLink ? what + " מאת " + user(msg.author).name + ": " + PAGE_URL + "#m-" + msg.id : msg.text;
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "העברת הודעה" },
-      h("h3", { text: "העברת הודעה" }),
-      h("blockquote", { class: "q" }, h("b", { text: user(msg.author).name + ":" }), " " + snippet(msg.text, 200)),
+      h("h3", { text: asLink ? "העברת קישור להודעה" : "העברת הודעה" }),
+      asLink ? h("p", { class: "legend", text: "נשלח קישור בלבד. רק מי שנמצא בשיחה המקורית יוכל לפתוח את " + whatThe + "." }) : null,
+      h("blockquote", { class: "q" }, h("b", { text: user(msg.author).name + ":" }), " " + (asLink ? what : snippet(msg.text, 200))),
       h("p", { text: "לאן להעביר?" }),
       targets.length ? h("ul", { class: "inv-list" }, targets.map(function (s) {
         return h("li", null, h("b", { style: "flex:1", text: s.public ? "צ'אט בית המדרש" : spaceTitle(s) }), s.public ? null : avatars(s.members),
           h("button", { class: "btn sm", type: "button", onclick: function () {
-            s.messages.push({ id: uid("p"), author: state.me, text: msg.text, ts: Date.now(), reactions: {}, fwd: { from: msg.author, space: src.id } });
+            s.messages.push({ id: uid("p"), author: state.me, text: fwdText, ts: Date.now(), reactions: {}, fwd: { from: msg.author, space: src.id } });
             save(); ui.modal = null; go(s.id); toast("ההודעה הועברה");
           } }, "העברה"));
       })) : h("div", { class: "empty", text: "אין שיחות אחרות להעביר אליהן." }),
