@@ -1958,15 +1958,13 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 /* one calm, even background along the whole right sidebar (Moshe, 10.11.2026): no top-to-bottom shift and no tint per category band;
    the bands keep only their quiet ornaments between them */
 #side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats { background: color-mix(in srgb, var(--accent) 3%, var(--surface)) !important; }
-#side.side-cats > .side-cat:not(.cat-top):not(:last-child)::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 2; line-height: 16px; text-align: center; font-size: .7rem; color: #b08d45;
-  background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
+#side.side-cats > .side-cat:not(.cat-top):not(:last-child)::after { content: none; display: none; }
 #side.side-cats > .cat-spaces { --a: 1%; --b: 3%; }
 #side.side-cats > .cat-private { --a: 4%; --b: 8%; }
 #side.side-cats > .cat-tools { --a: 9%; --b: 13%; }
 #side.side-cats > .cat-top { --tint: 0%; display: flex; justify-content: flex-start; padding: 8px 12px 10px; margin: 0; background: var(--surface); position: sticky; top: 0; z-index: 3; border-bottom: none; }
-/* the arrows stay at the top of the panel; under them the same gold line with its ornament, and the list scrolls beneath both */
-#side.side-cats > .cat-top::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 4; line-height: 16px; text-align: center; font-size: .7rem; color: #b08d45;
-  background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
+/* the arrows stay at the top of the panel and the list scrolls beneath them; no ornament between (Moshe 10.11.2026: one quiet category) */
+#side.side-cats > .cat-top::after { content: none; display: none; }
 #side.side-cats .side-cat h3 { margin: 0 0 6px; padding-inline: 4px; color: var(--muted) !important; font-size: .84rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
 #side.side-cats .side-cat h3 .side-link { color: inherit; font: inherit; }
 #side.side-cats .side-cat section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -1977,10 +1975,13 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
   color: var(--ink) !important; font-family: var(--f-display) !important; font-size: .95rem !important; font-weight: 700 !important; letter-spacing: .01em !important; }
 #side.side-cats .cat-private h3 .side-add { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border: none; border-radius: 999px;
   background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .74rem; font-weight: 600; letter-spacing: 0;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+  box-shadow: none; transition: background-color var(--m-fast) var(--m-hover); }
 #side.side-cats .cat-private h3 .side-add .ic { width: 12px; height: 12px; stroke-width: 2.2; }
 #side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+  box-shadow: none; }
+/* Moshe 10.11.2026: "+ פורום חדש" and the like are a small + with words in the accent colour; a soft ground appears only under the pointer */
+#side .side-add { border: none !important; box-shadow: none !important; background: none; padding: 0 8px; border-radius: 7px; }
+#side .side-add:hover, #side .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
   transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
@@ -1989,6 +1990,11 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 .side-empty-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
 .side-empty-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .side-empty-t b { color: var(--accent); font-size: .78rem; font-weight: 600; }
+/* Moshe 10.11.2026: a plain line with an inline link */
+.side-empty-line { margin: 2px 4px 4px; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+.side-empty-link { display: inline; padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--m-fast) var(--m-hover); }
+.side-empty-link:hover, .side-empty-link:focus-visible { text-decoration-color: currentColor; }
 /* folded private groups: the whole heading opens them, a fine chevron turns, the "+" stays at the end, and a closed group shows what is unread */
 #side.side-cats .cat-private .fold > h3 { display: flex; align-items: center; gap: 8px; }
 #side.side-cats .cat-private .fold > h3 .fold-btn { width: auto; flex: 1; min-width: 0; justify-content: flex-start; gap: 9px; padding: 4px 4px; border-radius: 7px; font: inherit; color: inherit; }
@@ -4860,11 +4866,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
       title, h("span", { class: "go", "aria-hidden": "true" }));
   }
-  // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
+  // an empty private place in the sidebar: one quiet line of text with the action as an inline link (Moshe 10.11.2026: no frame, no icon)
   function sideEmpty(ic, text, cta, onpick) {
-    return h("button", { class: "side-empty", type: "button", onclick: onpick },
-      h("span", { class: "side-empty-ic", "aria-hidden": "true" }, icon(ic)),
-      h("span", { class: "side-empty-t" }, h("span", { text: text }), h("b", { text: cta })));
+    return h("p", { class: "side-empty-line" }, text + " ", h("button", { class: "side-empty-link", type: "button", onclick: onpick }, cta));
   }
   function renderSide() {
     var side = document.getElementById("side");
