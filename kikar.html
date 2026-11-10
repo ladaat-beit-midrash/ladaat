@@ -1032,7 +1032,7 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: 12px; color: var(--head-ink);
-  min-height: 190px; aspect-ratio: 2.5 / 1; text-shadow: 0 1px 10px rgb(10 8 5 / .45);
+  min-height: 190px; aspect-ratio: 2.5 / 1; max-height: 340px; text-shadow: 0 1px 10px rgb(10 8 5 / .45);
   background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
 /* the book photos, faint behind the pages of the site */
 html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
@@ -1329,7 +1329,12 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .spacer { flex: 1; }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .back { align-self: flex-start; background: none; border: none; color: var(--accent); font-weight: 700; padding: 0; }
-.mobile-back { display: none; }
+/* a page's way back, beside its title: a quiet small pill with a chevron, set apart from the heading */
+.head > .back { order: -1; align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 8px; padding: 3px 11px 3px 9px; border-radius: 999px;
+  color: var(--muted); font-size: .8rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer;
+  transition: color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.head > .back::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.head > .back:hover, .head > .back:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.mobile-back { display: none; }
 .thread-title h2 { margin: 0; font-family: var(--f-display); font-size: 1.45rem; text-wrap: balance; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
@@ -1444,6 +1449,12 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .aud-pick { max-height: 190px; overflow: auto; margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
 .pick label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; cursor: pointer; }
 .pick label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+/* polish (10.11.2026): a checkbox keeps its own small size beside its words, inside windows too (a full-width field rule had pushed it away);
+   a member's name in the picker stays on one line */
+.modal input[type="checkbox"], .modal input[type="radio"], .pick input[type="checkbox"] { width: auto !important; flex: none; margin: 0; }
+.modal label.pref { display: flex; align-items: center; gap: 10px; justify-content: flex-start; }
+.pick label { white-space: nowrap; overflow: hidden; font-weight: 500; transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.pick label:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .modal .row.end { justify-content: flex-end; }
 .guides { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .guides li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: var(--sunk); border-radius: 8px; }
