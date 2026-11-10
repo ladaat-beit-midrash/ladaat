@@ -651,6 +651,8 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
 .bubble .body.folded { max-height: 16em; }
 .fold-more { display: inline-block; margin-top: 4px; color: var(--accent); }
+/* near a field's length limit, what is left, quietly */
+.len-left { align-self: flex-end; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 /* a very long forum reply: a quiet offer to make it an article */
 .art-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: .88rem; color: var(--muted); padding-top: 2px; }
 .art-hint[hidden] { display: none; }
@@ -11505,6 +11507,24 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // paste and drop of a file into a writing box (data-fk names its attachment list): the same path as the attach button, with the same type and size limits.
   // A paste that carries words stays plain text; the box's own handlers keep that. Boxes with no attachment list (edit, quick share) are left alone
+  // a field with a length limit (a title, a mail's subject, a signature) shows how much is left once it is near the limit,
+  // and a paste longer than the room left says that only its beginning went in (the browser cuts it quietly otherwise)
+  function limitOf(el) { return el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && el.maxLength > 0 ? el.maxLength : 0; }
+  function lenNote(el) {
+    var max = limitOf(el); if (!max) return;
+    var left = max - el.value.length, near = left <= Math.max(8, Math.round(max * 0.15));
+    var n = el.nextElementSibling && el.nextElementSibling.classList.contains("len-left") ? el.nextElementSibling : null;
+    if (!near) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement("span"); n.className = "len-left"; n.setAttribute("aria-live", "polite"); el.insertAdjacentElement("afterend", n); }
+    n.textContent = left <= 0 ? "הגעתם לאורך המרבי" : left === 1 ? "נשאר תו אחד" : "נשארו " + left + " תווים";
+  }
+  document.addEventListener("input", function (e) { lenNote(e.target); }, true);
+  document.addEventListener("paste", function (e) {
+    var el = e.target, max = limitOf(el); if (!max) return;
+    var tx = (e.clipboardData && e.clipboardData.getData("text/plain")) || "", a = el.selectionStart, b = el.selectionEnd;
+    var room = max - el.value.length + (a != null && b != null ? b - a : 0);
+    if (tx.length > room) toast("הטקסט ארוך מהמותר כאן. נכנסו רק " + Math.max(0, room) + " התווים הראשונים.");
+  }, true);
   function dropKey(t) { var b = t && t.closest ? t.closest("[data-fk]") : null; return b ? b.getAttribute("data-fk") : null; }
   document.addEventListener("paste", function (e) {
     var key = dropKey(e.target), cd = e.clipboardData; if (!key || !cd) return;
