@@ -6071,7 +6071,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("span", { class: "mazal-kicker", text: "מהנהלת בית המדרש" }),
       h("p", { class: "gift-num", text: String(g.credits) }),
       h("p", { class: "gift-unit", text: "קרדיטים לעוזר ה-AI" }),
-      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש החליטה להעניק לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות, להתנסות ולראות." }),
+      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש החליטה להעניק לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות ולראות." }),
       h("p", { class: "gift-thanks", text: "תודה שאתה חלק מבית המדרש." }),
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
       h("div", { class: "row end" },
@@ -7398,7 +7398,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // the optional kind of a discussion, chosen when it is opened (threads.flavor, update-43.sql)
-  var FLAVORS = { question: "שאלה", idea: "רעיון", article: "מאמר", open: "שיח פתוח" };
+  // "עיון" (Moshe, 11.11.2026): the discussion type was "מאמר", the same word as the kind of post beside it; the stored key stays "article"
+  var FLAVORS = { question: "שאלה", idea: "רעיון", article: "עיון", open: "שיח פתוח" };
   // a discussion may carry several types (threads.flavors, update-47.sql); before that update it has the one in threads.flavor
   function flavorsOf(t) { return (t.flavors && t.flavors.length ? t.flavors : t.flavor ? [t.flavor] : []).filter(function (k) { return FLAVORS[k]; }); }
   // "השראות": short sentences that caught a member, each with an optional line of its source; the words come from the opening message, the source from the abstract
