@@ -2428,6 +2428,16 @@ html.profile-polish .prefs-panel .row { margin: 0 20px; padding: 12px 0 10px !im
 html.profile-polish .prefs-panel .row .btn { background: none !important; color: var(--accent) !important; border: none; padding: 5px 10px; border-radius: 7px; font-weight: 600; font-size: .86rem; }
 html.profile-polish .prefs-panel .row .btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; filter: none; }
 @media (prefers-reduced-motion: reduce) { html.profile-polish .prefs-panel .pref input[type="checkbox"], html.profile-polish .prefs-panel .pref input[type="checkbox"]::before { transition: none; } }
+/* audit 10.11.2026: the management's site switches (ניהול › האתר עצמו) are the same blue switch as in the personal settings, one row each with a hairline between */
+.admin-prefs > .pref { align-items: center; justify-content: space-between; gap: 16px; margin: 0 20px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .95rem; cursor: pointer; }
+.admin-prefs > .pref:first-child { border-top: none; }
+.admin-prefs > .pref input[type="checkbox"] { order: 2; flex: none; appearance: none; -webkit-appearance: none; margin: 0; width: 36px; height: 21px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 16%, transparent); position: relative; cursor: pointer; transition: background-color .2s ease; }
+.admin-prefs > .pref input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .2s var(--m-out); }
+.admin-prefs > .pref input[type="checkbox"]:checked { background: var(--accent); }
+.admin-prefs > .pref input[type="checkbox"]:checked::before { transform: translateX(-15px); }
+@media (prefers-reduced-motion: reduce) { .admin-prefs > .pref input[type="checkbox"], .admin-prefs > .pref input[type="checkbox"]::before { transition: none; } }
 /* site-wide Mac-like motion (MAC_MOTION). The selectors sit inside :where(), so they weigh nothing and any element that already
    has its own transition or animation keeps it; everything else eases softly between its states */
 @media (prefers-reduced-motion: no-preference) {
@@ -10105,7 +10115,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("b", { text: c.title }), h("span", { text: c.desc }));
     }
     function settingsBox() {
-      return h("div", { class: "panel" },
+      return h("div", { class: "panel admin-prefs" },
         h("label", { class: "pref", for: "set-demo-link" },
           h("input", { type: "checkbox", id: "set-demo-link", checked: state.demoLink !== false, onchange: function (e) {
             state.demoLink = e.target.checked;
