@@ -1635,6 +1635,8 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
   /* a message seen for the first time settles in softly; only that one, never the ones already on the page */
   .post.fresh, .bubble.fresh { animation: in .28s var(--m-out) both; }
   .row-in { animation: sw-in .3s var(--m-out) both; }
+  .react.rx-tick, .react-pill.rx-tick { animation: rx-tint .9s var(--m-out); }
+  .rx-tick .rx-n { display: inline-block; animation: rx-down .3s var(--m-out) both; }
   @keyframes in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 /* every window inside the site: rounded, light, with a gold hairline and a soft entrance */
@@ -1884,6 +1886,7 @@ html.lx-genie .dock-panel { animation: none !important; }
 .seg button { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 @keyframes sw-line { from { border-bottom-color: transparent; } }
 @keyframes sw-fill { from { background-color: transparent; } }
+@keyframes rx-tint { from { background-color: color-mix(in srgb, var(--accent) 16%, var(--surface)); } }
 @keyframes sw-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 html.sw-still.sw-moment * { animation: none !important; }
 @keyframes gulp { 40% { transform: scale(1.05); } to { transform: none; } }
@@ -7341,15 +7344,25 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
   }
 
+  // audit 10.11.2026: a mark someone else just added (it came live) ticks once on its count; one's own marks have their own motion
+  var RX_SEEN = {};
+  function rxTick(p, e, n, mine) {
+    var k = p.id + "|" + e, was = RX_SEEN[k], known = RX_SEEN[p.id];
+    RX_SEEN[k] = n + "|" + mine;
+    if (STILL || !known) return "";
+    var w = was ? was.split("|") : ["0", String(mine)];
+    return n > +w[0] && w[1] === String(mine) ? " rx-tick" : "";
+  }
   function actions(s, t, p) {
     if (p.deleted) return null;
     var r = p.reactions || {};
     var chips = EMOJI.filter(function (e) { return r[e] && r[e].length; }).map(function (e) {
       var mine = r[e].indexOf(state.me) !== -1;
-      return h("button", { class: "react", type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
+      return h("button", { class: "react" + rxTick(p, e, r[e].length, mine), type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
         title: REACT[e].label + ": " + r[e].map(function (id) { return user(id).name; }).join(", "),
         onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { class: "rx-n", text: String(r[e].length) }));
     });
+    RX_SEEN[p.id] = 1;
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
     return h("div", { class: "acts" },
@@ -7498,11 +7511,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function chatReactions(s, m) {
     var r = m.reactions || {};
     var keys = Object.keys(r).filter(function (e) { return r[e] && r[e].length; }).sort(function (a, b) { return r[b].length - r[a].length; });
-    if (!keys.length || m.deleted) return null;
+    if (m.deleted) return null;
+    setTimeout(function () { RX_SEEN[m.id] = 1; }, 0);
+    if (!keys.length) return null;
     return h("div", { class: "react-pills" }, keys.map(function (e) {
       var info = reactInfo(e), mine = r[e].indexOf(state.me) !== -1;
       var who = info.label + ": " + r[e].map(function (id) { return first(id); }).join(", ");
-      return h("button", { class: "react-pill" + (mine ? " mine" : ""), type: "button", title: who, "aria-label": who, "aria-pressed": mine ? "true" : "false", "data-rx": e,
+      return h("button", { class: "react-pill" + (mine ? " mine" : "") + rxTick(m, e, r[e].length, mine), type: "button", title: who, "aria-label": who, "aria-pressed": mine ? "true" : "false", "data-rx": e,
         onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } },
         icon(info.icon), r[e].length > 1 ? h("span", { class: "rx-n", text: String(r[e].length) }) : null);
     }));
