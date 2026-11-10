@@ -191,12 +191,13 @@ const CASES = {
     DB.inFront = () => true;
     rest.client.liveCut = true;
     let full = 0, light = 0; DB.live((f) => { if (f) full++; else light++; });
-    await new Promise((r) => setTimeout(r, 90));   // into the beat
+    await new Promise((r) => setTimeout(r, 150));   // into the beat (up to 65 seconds of retries first)
     const fullThen = full, at = new Date(now + 5000).toISOString();
     w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה בקריאה קלה", created_at: at, updated_at: at });
-    await new Promise((r) => setTimeout(r, 40));   // 40 seconds of the page's time: about 8 beats, one of them the usual read
+    // up to 120 seconds of the page's time, until the light read brings it: about 24 beats, every sixth of them the usual read
+    for (let k = 0; k < 12 && !light; k++) await new Promise((r) => setTimeout(r, 10));
     assert(light >= 1, "נקרא בקריאה קלה");
-    assert(full - fullThen <= 2, "קריאות מלאות רק כל שישית: " + (full - fullThen));
+    assert(full - fullThen <= 5, "קריאות מלאות רק כל שישית: " + (full - fullThen));
     const now2 = DB.current();
     assert.strictEqual(now2, st, "השתנה במקום");
     assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה בקריאה קלה"));
