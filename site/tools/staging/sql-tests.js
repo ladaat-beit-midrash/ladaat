@@ -161,6 +161,44 @@ const T58 = {
   },
 };
 
+const D4 = "00000000-0000-4000-8000-00000000d004";
+// silences arranged inside the transaction: C wrote 70 days ago, D 40 days ago; the test account is silent too. Nothing stays (rollback),
+// so no mail leaves staging either: pg_net's queue is part of the same transaction
+const SILENCE = `update posts set created_at = now() - interval '70 days' where author = '${C}';
+  update posts set created_at = now() - interval '40 days' where author = '${D4}';
+  update profiles set joined_at = now() - interval '400 days' where id in ('${C}', '${D4}');
+  insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at) values ('00000000-0000-4000-8000-00000000d0aa', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test-name@ladaat.invalid', now(), now()) on conflict (id) do nothing;
+  insert into profiles (id, name, email, joined_at) values ('00000000-0000-4000-8000-00000000d0aa', 'לדעת את השם', 'test-name@ladaat.invalid', now() - interval '400 days') on conflict (id) do update set joined_at = excluded.joined_at`;
+const T66 = {
+  "40 יום: מכתב בלבד; 70 יום: מכתב והתראה להנהלה; חשבון הבדיקה לא נספר; ריצה שנייה לא חוזרת": async () => {
+    const r = await as(null, SILENCE + `; create temp table first on commit drop as select public.inactive_check() x; create temp table second on commit drop as select public.inactive_check() x`,
+      `select (select string_agg(kind, ',' order by kind) from inactive_notes where member_id = '${C}') c, (select string_agg(kind, ',') from inactive_notes where member_id = '${D4}') d,
+        (select count(*)::int from inactive_notes where member_id = '00000000-0000-4000-8000-00000000d0aa') test_account,
+        (select count(*)::int from notifications n join profiles a on a.id = n.to_member and a.is_admin where n.kind = 'admin' and n.text like '%גדליה%') admin_notes,
+        (select (x->>'mails')::int + (x->>'notices')::int from second) second_run`);
+    const o = one(r); return (o.c === "alert,warn" && o.d === "warn" && o.test_account === 0 && o.admin_notes >= 1 && o.second_run === 0) || r.error || JSON.stringify(o);
+  },
+  "הסרה בלחיצה: החבר כבר לא חבר ולא רואה הודעות; השארה מחזירה אותו; כל ההודעות שלו נשארות": async () => {
+    const r = await as(null, SILENCE + `; select public.inactive_check();
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}'; select public.member_decision('${C}', false); reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table gone on commit drop as select public.is_member() m, (select count(*)::int from posts where space_id = '${FORUM}') seen; reset role;
+        create temp table kept_posts on commit drop as select count(*)::int n from posts where author = '${C}';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}'; select public.member_decision('${C}', true); reset role;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+        create temp table back on commit drop as select public.is_member() m; reset role`,
+      `select (select m from gone) removed_member, (select seen from gone) removed_sees, (select n from kept_posts) posts_kept, (select m from back) back_member,
+        (select decided from inactive_notes where member_id = '${C}' and kind = 'alert') decided`);
+    const o = one(r); return (o.removed_member === false && o.removed_sees === 0 && o.posts_kept > 0 && o.back_member === true && o.decided === "keep") || r.error || JSON.stringify(o);
+  },
+  "רק ההנהלה מחליטה, ולא על עצמה; חבר לא קורא את רשימת השתיקות": async () => {
+    const a = await as(B, `select public.member_decision('${C}', false)`, "select 1");
+    const b = await as(A, `select public.member_decision('${A}', false)`, "select 1");
+    const c = await as(B, "create temp table x on commit drop as select count(*)::int n from inactive_notes", "select n from x");
+    return (!!a.error && !!b.error && one(c).n === 0) || JSON.stringify({ a: a.error, b: b.error, c: one(c) });
+  },
+};
+
 const T62 = {
   "חיפוש ומונים: רווק לא מוצא ולא סופר תוכן לנשואים ופורום פרטי; נשוי חבר בפורום ומנהל כן": async () => seenBy(
     `insert into categories (name, sort, married_only) values ('לנשואים-62', 96, true) on conflict (name) do update set married_only = true;
@@ -359,6 +397,16 @@ async function runAll(tests) {
     if (!left.no_table || left.cols || left.priv) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובצי ההחזרה מחזירים למצב הקודם");
     for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
     console.log("57 ו-59 הורצו שוב, פעמיים (בטוחים להרצה חוזרת)");
+  }
+  else if (which === "66") {
+    await sql(STAGING, file("update-66.sql"));
+    console.log("update-66 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T66);
+    await sql(STAGING, file("update-66-revert.sql"));
+    const [left] = await sql(STAGING, `select to_regclass('public.inactive_notes') is null no_table, (select count(*) from information_schema.columns where table_name = 'profiles' and column_name in ('removed_at', 'removed_by'))::int cols, (select count(*) from pg_proc where proname in ('inactive_check', 'member_decision'))::int fn`);
+    if (!left.no_table || left.cols || left.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
+    await sql(STAGING, file("update-66.sql")); await sql(STAGING, file("update-66.sql"));
+    console.log("update-66 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   }
   else if (which === "62") {
     await sql(STAGING, file("update-62.sql"));

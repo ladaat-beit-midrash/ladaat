@@ -87,6 +87,8 @@
     client_errors: { key: ["id"], read: "admin", newest: 500, late: true },
     // the bug helper's groups (update-30.sql)
     bug_marks: { key: ["signature"], read: "admin", optional: true },
+    // members who stopped writing, and what the management decided (update-66.sql)
+    inactive_notes: { key: ["id"], read: "admin", optional: true },
   };
   var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
   var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
@@ -198,7 +200,7 @@
     if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
     needFull = false; fullAt = Date.now();
     var mine = await one(sb.from("profiles").select("*").eq("id", meId));
-    if (!mine.length) return null;
+    if (!mine.length || mine[0].removed_at) return null;   // a member the management removed (update-66) is not let in
     var names = TABLES.concat(mine[0].is_admin ? ADMIN_TABLES : []);
     loading++; if (loading === 1) queued = [];
     try {
@@ -440,7 +442,7 @@
     profiles.forEach(function (p) {
       st.users.push({ id: p.id, name: p.name, email: p.email, title: p.title || "", bio: p.bio || "", background: p.background || "",
         photo: p.photo_url || undefined, admin: p.is_admin, inner: p.is_inner, joined: T(p.joined_at),
-        learningNow: p.learning_now || "", noRank: !!p.no_rank });
+        learningNow: p.learning_now || "", noRank: !!p.no_rank, removed: p.removed_at ? T(p.removed_at) : undefined });
       // the database already has update-28's columns: only then are they written back (see rowsOf) and listened to (see live)
       if ("learning_now" in p) st.v28 = hasV28 = true;
       var pr = p.prefs || {};
@@ -519,7 +521,8 @@
       else if (s.key === "demo_link") st.demoLink = !!(s.value && s.value.on);
       else if (s.key === "glance_members") st.glanceOn = !!(s.value && s.value.on);
       else if (s.key === "glance_windows") st.glanceWin = s.value || {};
-      else if (s.key === "issue") st.issue = s.value || null;   // "הסוגיה שעל הפרק", an option; absent = off
+      else if (s.key === "issue") st.issue = s.value || null;
+      else if (s.key === "inactive") st.inactiveCfg = s.value || {};   // the days before a warm word and before the management is asked (update-66)   // "הסוגיה שעל הפרק", an option; absent = off
     });
     contacts.forEach(function (c) { st.contacts.push({ id: c.id, by: c.created_by, type: c.type, subject: c.subject || "", text: c.text, ts: T(c.created_at), status: c.status, handledAt: T(c.handled_at), handledBy: c.handled_by }); });
     apps.forEach(function (a) {
@@ -536,6 +539,9 @@
       adminRows[4].forEach(function (p) { st.proposals.push({ id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : key(p.scope), text: p.text, reason: p.reason || "", ts: T(p.created_at) }); });
       adminRows[5].forEach(function (i) { st.aiIdeas.push({ id: i.id, text: i.text, reason: i.reason || "", sent: T(i.sent_at), ts: T(i.created_at) }); });
       st.advice = adminRows[6].map(function (a) { return { id: a.id, kind: a.kind, title: a.title, why: a.why || "", action: a.action || null, status: a.status, by: a.decided_by || null, decided: T(a.decided_at), ts: T(a.created_at) }; });
+      // the silences waiting for the management, newest first (update-66.sql)
+      st.inactive = L("inactive_notes").filter(function (n) { return n.kind === "alert"; }).sort(function (a, b) { return T(b.at) - T(a.at); })
+        .map(function (n) { return { id: n.id, member: n.member_id, days: n.days, ts: T(n.at), decided: n.decided || null }; });
       st.clientErrors = adminRows[7].map(function (e) { return { message: e.message, place: e.place || "", member: e.member_id, ts: T(e.created_at) }; });
       st.bugs = L("bug_marks").sort(function (a, b) { return T(b.last_seen) - T(a.last_seen); }).map(function (b) {
         return { sig: b.signature, source: b.source, sample: b.sample || "", place: b.place || "", n: b.n, members: b.members, first: T(b.first_seen), last: T(b.last_seen),
@@ -789,6 +795,7 @@
       if (st.glanceOn != null) add("settings", "glance_members", { key: "glance_members", value: { on: !!st.glanceOn } });
       if (st.glanceWin) add("settings", "glance_windows", { key: "glance_windows", value: st.glanceWin });
       if (st.issue) add("settings", "issue", { key: "issue", value: st.issue });
+      if (st.inactiveCfg) add("settings", "inactive", { key: "inactive", value: st.inactiveCfg });
       st.guides.forEach(function (g) { add("ai_guides", g.id, { id: g.id, scope: g.scope === "all" ? "all" : spaceDbId(g.scope), text: g.text, learned: !!g.learned, author: g.author || null, created_at: ISO(g.ts) }); });
       st.proposals.forEach(function (p) { add("ai_proposals", p.id, { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : spaceDbId(p.scope), text: p.text, reason: p.reason || "", created_at: ISO(p.ts) }); });
       st.aiIdeas.forEach(function (i) { add("ai_ideas", i.id, { id: i.id, text: i.text, reason: i.reason || "", sent_at: ISO(i.sent), created_at: ISO(i.ts) }); });
@@ -1294,6 +1301,12 @@
   // the AI assistant: the server function (site/functions/ai) holds the keys, picks the provider and charges the credits
   // ---------------------------------------------------------------------------
   // one more view of a thread, counted by the server; a lost one is not worth a retry or a word to the member. Before update-54 it just answers with an error.
+  // the management keeps a member who stopped writing, or removes them (update-66.sql); nothing is removed by itself
+  async function memberDecision(id, keep) {
+    var r = await sb.rpc("member_decision", { m: id, keep: !!keep });
+    if (r.error) throw r.error;
+    if (onLive) onLive(true);
+  }
   function threadViewed(id) {
     var row = raw && raw.threads.get(String(id));
     if (row) row.views = (row.views || 0) + 1;   // the next rebuild keeps showing it until the database's own row arrives
@@ -1421,7 +1434,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

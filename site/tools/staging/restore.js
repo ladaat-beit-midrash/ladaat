@@ -23,6 +23,8 @@ function structureSql(s) {
   for (const t of s.tables) out.push(`create table if not exists public.${q(t.t)} (${t.cols.map((c) => `${q(c.c)} ${c.type}${c.notnull ? " not null" : ""}`).join(", ")});`);
   for (const f of s.functions) out.push(f.d.trim().replace(/;?\s*$/, ";"));
   for (const t of s.tables) for (const c of t.cols) if (c.def && !c.identity && !c.generated) out.push(`alter table public.${q(t.t)} alter column ${q(c.c)} set default ${c.def};`);
+  // an identity column numbers its own rows (admin_log.id): without it, every new row would be refused for an empty id
+  for (const t of s.tables) for (const c of t.cols) if (c.identity) out.push(`alter table public.${q(t.t)} alter column ${q(c.c)} add generated ${c.identity === "a" ? "always" : "by default"} as identity;`);
   for (const c of s.constraintsFull) out.push(`alter table public.${q(c.t.replace(/^public\./, ""))} add constraint ${q(c.n)} ${c.d};`);
   const owned = new Set(s.constraintsFull.map((c) => c.n));
   for (const i of s.indexes) if (!owned.has(i.n)) out.push(i.d.replace(/^CREATE (UNIQUE )?INDEX /, (m) => m + "IF NOT EXISTS ") + ";");
