@@ -9550,7 +9550,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
         C("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", null, function () { go("__inner"); }),
         C("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד, ואף חבר לא רואה אותו", null, function () { maritalMap = null; go("__marital"); }, LIVE && !!state.v57),
-        C("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים בלי הודעה, ושאלה להנהלה אחרי " + inactiveDays().alert + ": להשאיר או להסיר", inactiveWaiting().length || null, function () { go("__inactive"); }, LIVE && !!state.inactive),
+        C("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים בלי הודעה, ושאלה להנהלה אחרי " + inactiveDays().alert + ": להשאיר או להסיר", inactiveWaiting().length || null, function () { go("__inactive"); }, LIVE && !!state.inactiveCfg),
         C("מייל לחברים", "שליחת מייל חופשי מכתובת האתר, לחברים שנבחרו ולכתובות נוספות", null, function () { ui.notice = null; go("__notice"); }),
         C("גשר מייל", "חבר שמגיע לאתר רק דרך המייל: מקבל את ההודעות החדשות במייל ומשיב להן משם", null, function () { bridgeData = null; go("__bridge"); })]),
       F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
