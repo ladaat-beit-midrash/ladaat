@@ -4690,7 +4690,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   function aiToggle() {
     return h("button", { class: "ghost ai-toggle", type: "button", "aria-pressed": ui.aiOpen ? "true" : "false",
-      onclick: function () { setAiOpen(!ui.aiOpen); } }, "✦ עוזר AI");
+      onclick: function () { setAiOpen(!ui.aiOpen); } }, "עוזר AI");
   }
   function setAiOpen(v) {
     ui.aiOpen = v;
@@ -5306,7 +5306,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "gd-start" },
         h("h3", { text: "בקצרה" }),
         h("ol", null,
-          h("li", { text: "פותחים את העוזר בכפתור ״✦ עוזר AI״ שבראש הפורום או השיחה, ובוחרים ״שאלה״ או ״סיכום״." }),
+          h("li", { text: "פותחים את העוזר בכפתור ״עוזר AI״ שבראש הפורום או השיחה, ובוחרים ״שאלה״ או ״סיכום״." }),
           free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + c.limits.perMember + " פניות ביום לכל חבר." }) : null,
           h("li", { text: "המשימות המעמיקות משולמות בקרדיטים, במחיר עלות. קונים אותם ב״קרדיטים ל-AI״ שבסרגל הצד." }),
           h("li", { text: "תוכן פרטי לא יוצא בלי אישור שלכם, ושמות החברים מוחלפים בכינויים." })),
@@ -5318,7 +5318,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("ul", null,
           aiFeat("ask") ? h("li", { text: "עונה על שאלה בדיון, לפי מה שנכתב בו." }) : null,
           aiFeat("summary") ? h("li", { text: "מסכם דיון ארוך, או מכין ״מפת העמדות״: מה העמדות, אילו מקורות הובאו לכל אחת, ומה נשאר פתוח." }) : null,
-          aiFeat("post") && c.allowPublic ? h("li", { text: "כותב בדיון עצמו, כשמבקשים ממנו, בכפתור ״✦ בקשה מ" + c.name + "״ שליד ההודעה." }) : null,
+          aiFeat("post") && c.allowPublic ? h("li", { text: "כותב בדיון עצמו, כשמבקשים ממנו, בכפתור ״בקשה מ" + c.name + "״ שליד ההודעה." }) : null,
           aiFeat("sheet") ? h("li", { text: "מכין דף מקורות לשיעור או לערב עיון, עם שאלות לדיון." }) : null,
           aiFeat("title") ? h("li", { text: "מציע כותרת לדיון חדש." }) : null)
       ]),
@@ -6254,7 +6254,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("button", { class: "rsvp-btn" + (mine ? " on yes" : ""), type: "button", "aria-pressed": mine ? "true" : "false", onclick: function () { answer("going"); } }, mine ? "✓ מגיע" : "מגיע"),
               h("button", { class: "rsvp-btn" + (unsure ? " on maybe" : ""), type: "button", "aria-pressed": unsure ? "true" : "false", title: S("נזכיר לך לענות כשהסיום יתקרב"), onclick: function () { answer("maybe"); } }, "עוד לא יודע"),
               h("button", { class: "rsvp-btn" + (cant ? " on no" : ""), type: "button", "aria-pressed": cant ? "true" : "false", onclick: function () { answer("notGoing"); } }, "לצערי לא אוכל")) : null),
-          !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited }); } }, S("✦ הכנת דף מקורות לסיום"))) : null,
+          !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited }); } }, S("הכנת דף מקורות לסיום"))) : null,
           isAdmin() || e.by === state.me ? h("div", { class: "row end" }, armBtn("event-" + e.id, S("מחיקת הסיום"), "ללחוץ שוב למחיקה", function () {
               state.events = state.events.filter(function (x) { return x.id !== e.id; }); save(); render(); toast(S("הסיום נמחק"));
             }, "act event-del")) : null));
@@ -6264,7 +6264,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: S("סיומים") }),
         h("span", { class: "spacer" }),
-        aiUse("sheet", null) ? h("button", { class: "btn ai sm", type: "button", title: "העוזר מאתר מקורות ומנסח שאלות לדיון, לפי בקשתך", onclick: function () { openModal({ kind: "sheet" }); } }, "✦ הכנת דף מקורות") : null,
+        aiUse("sheet", null) ? h("button", { class: "btn ai sm", type: "button", title: "העוזר מאתר מקורות ומנסח שאלות לדיון, לפי בקשתך", onclick: function () { openModal({ kind: "sheet" }); } }, "הכנת דף מקורות") : null,
         h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "event" }); } }, S("＋ סיום חדש"))),
       up.length ? h("div", { class: "events" }, up.map(card)) : h("div", { class: "panel empty", text: S("אין סיומים קרובים. אפשר לפתוח אחד.") }),
       past.length ? h("h3", { class: "disc-head", text: S("סיומים שעברו") }) : null,
@@ -6348,7 +6348,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       save(); ui.modal = null; go(ns.id); toast("הדף נשלח ל-" + m.picked.length + " חברים. רק הם רואים אותו");
     }
     return h("form", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "הכנת דף מקורות", onsubmit: make },
-      h("h3", { text: "✦ הכנת דף מקורות" }),
+      h("h3", { text: "הכנת דף מקורות" }),
       h("p", { text: "העוזר מאתר מקורות לפי סדר לימוד ומנסח שאלות לדיון. כדאי לבדוק כל מראה מקום לפני השיעור. עולה כ-" + price("sheet") + " קרדיטים." }),
       h("label", { class: "field", for: "sh-topic" }, "נושא השיעור", topic),
       audienceField(m, "sh-p-"),
@@ -6828,7 +6828,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
       // the title is suggested from what was written, so the button sits under the body and fills the title field above
       aiUse("title", s) && kind !== "inspiration" ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", disabled: !!ui.aiTitle,
-        onclick: function () { suggestTitle(s, titleId, bodyId, err); } }, ui.aiTitle ? "מנסח כותרת…" : "✦ הצעת כותרת לפי מה שכתבת")) : null,
+        onclick: function () { suggestTitle(s, titleId, bodyId, err); } }, ui.aiTitle ? "מנסח כותרת…" : "הצעת כותרת לפי מה שכתבת")) : null,
       (ui.src[srcKey] || []).length ? h("div", { class: "src-chips" }, ui.src[srcKey].map(function (x) { return h("span", { class: "src-chip", text: "מקור: " + x.ref }); })) : null,
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
@@ -8492,7 +8492,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "יועץ ה-AI" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }), h("span", { class: "spacer" }),
-        aiUse("advise", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "✦ סקירה עכשיו") : null),
+        aiUse("advise", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "סקירה עכשיו") : null),
       h("h3", { class: "disc-head", text: "היועץ החכם · הצעות לשיפור בית המדרש" }),
       h("p", { class: "legend", text: "פעם בשבוע (לא בשבת ובחג) היועץ סוקר את הפורומים הפתוחים: פעילות, שרשורים שלא נענו, חברים שלא השתתפו לאחרונה, נושאים חמים ושגיאות באתר. השמות נשלחים בכינויים. הצעה פשוטה מתבצעת בלחיצה אחת; הצעה לעיצוב או לקוד נרשמת ומועברת למנהל. היועץ לא משנה דבר באתר בעצמו." }),
       h("div", { class: "panel" }, h("h4", null, "ממתינות להחלטה (" + waiting.length + ")"),
@@ -8525,8 +8525,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
           h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "dafim", learn: learn }); } }, "פתיחת הדפים"),
           ai && aiFeat("chazara") && !(ch && ch.text && !ch.failed) ? h("button", { class: "btn ai sm", type: "button", disabled: !!(ch && ch.busy), onclick: function () { ui.chazara = null; loadChazara(learn, false); } },
-            ch && ch.busy ? "מכין שאלות…" : "✦ שאלות חזרה") : null,
-          ai && (aiFeat("daf") || aiFeat("dafdeep")) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "daf", learn: learn }); } }, "✦ ביאור קטע מהדף") : null)));
+            ch && ch.busy ? "מכין שאלות…" : "שאלות חזרה") : null,
+          ai && (aiFeat("daf") || aiFeat("dafdeep")) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "daf", learn: learn }); } }, "ביאור קטע מהדף") : null)));
   }
   function dafModal(m) {
     var learn = m.learn || todayDafim();
@@ -8640,7 +8640,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     aside.replaceChildren(
       h("div", { class: "aside-head" },
         h("button", { type: "button", "aria-label": "סגירת העוזר", title: "סגירה", onclick: function () { setAiOpen(false); } }, "✕"),
-        h("b", { text: "✦ " + aiCfg().name }),
+        h("b", { text: aiCfg().name }),
         h("button", { class: "aside-bal", type: "button", onclick: function () { openModal({ kind: "credits" }); } }, balance() + " קרדיטים")),
       h("div", { class: "aside-ctx", text: "מתייחס ל: " + ctx.label }),
       tabs,
@@ -9433,7 +9433,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "panel" }, h("h4", null, "תוויות נושא שממתינות לאישור (" + pending.length + ")"),
         h("p", { class: "sub", text: "תוויות שהציעו הכותבים או נציג ה-AI. הן מופיעות לציבור רק אחרי אישור." }),
         h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
-          ui.tagging ? "מסווג…" : "✦ הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
+          ui.tagging ? "מסווג…" : "הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
         pending.length ? h("ul", { class: "guides props", style: "padding:0 16px 16px" }, pending.map(function (t) {
           var opts = state.categories.concat(t.tagSuggest.tags.filter(function (g) { return state.categories.indexOf(g) === -1; }));
           var picks = h("div", { class: "tagbar" }, opts.map(function (c) {
@@ -11407,7 +11407,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
     ui.aiReq = ui.aiReq || {};
-    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; renderMain(); } }, "בקשה מ" + aiCfg().name);
   }
   function aiReqForm(s, t, key) {
     var rep = ui.reply[key];
@@ -11901,7 +11901,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("button", { class: "act", type: "button", title: changed ? "מבטל את השינויים בנושא ובנוסח" : "זה הנוסח הקבוע", onclick: function () { ui.invSubj = null; ui.invBody = null; ui.invUndo = null; renderMain(); } }, "חזרה לנוסח הקבוע")),
         aiUse("invite", null) ? h("div", { class: "row", style: "gap:10px;flex-wrap:wrap;align-items:center" },
           h("label", { class: "where", for: "inv-ask" }, "מה לשנות?"), ask,
-          h("button", { class: "act ai-ask", type: "button", disabled: !!ui.invBusy, onclick: wordInvite }, ui.invBusy ? "מנסח…" : "✦ ניסוח ההזמנה בעזרת העוזר"),
+          h("button", { class: "act ai-ask", type: "button", disabled: !!ui.invBusy, onclick: wordInvite }, ui.invBusy ? "מנסח…" : "ניסוח ההזמנה בעזרת העוזר"),
           ui.invUndo && !ui.invBusy ? h("button", { class: "act", type: "button", onclick: function () { ui.invBody = ui.invUndo; ui.invUndo = null; renderMain(); } }, "ביטול הניסוח") : null) : null,
         aiUse("invite", null) ? h("span", { class: "where", text: ui.invUndo ? "אפשר לערוך את הנוסח לפני השליחה." : "כתובות המייל לא נשלחות לעוזר: רק הנוסח ומה שביקשתם לשנות." }) : null,
         err,
@@ -12585,7 +12585,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "mail-body" },
           h("h5", { text: "שבוע טוב, " + first(state.me) }),
           out,
-          aiUse("digest", null) ? h("div", null, h("button", { class: "btn ai sm", type: "button", disabled: !!m.busy, onclick: function () { writeAI(); } }, m.busy ? "כותב…" : m.aiText ? "ניסוח מחדש" : "✦ ניסוח פסקה אישית")) : null,
+          aiUse("digest", null) ? h("div", null, h("button", { class: "btn ai sm", type: "button", disabled: !!m.busy, onclick: function () { writeAI(); } }, m.busy ? "כותב…" : m.aiText ? "ניסוח מחדש" : "ניסוח פסקה אישית")) : null,
           h("div", { class: "mail-stats" },
             h("div", null, h("b", { text: String(d.likes) }), h("span", { text: "לייקים" })),
             h("div", null, h("b", { text: String(d.thanks) }), h("span", { text: "תודות" })),
@@ -13151,7 +13151,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         }))) : null,
       h("div", { class: "row" },
         h("h4", { style: "flex:1", text: "הצעות שממתינות לאישור" }),
-        h("button", { class: "btn ai sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "✦ ללמוד מהפורומים ולהציע הנחיות")),
+        h("button", { class: "btn ai sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "ללמוד מהפורומים ולהציע הנחיות")),
       propList,
       h("h4", { text: "הנחיות פעילות" }),
       guideList,
