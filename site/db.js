@@ -172,7 +172,20 @@
       if (!r.data || r.data.length < PAGE) return out;
     }
   }
+  // a member's email is no longer a column every member reads (update-85): the profiles come without it, and member_emails() (update-84)
+  // gives the addresses this reader may see: their own, all of them for the management, and those of members who did not choose to hide it.
+  // A new column of profiles must be added here too. Before update-84 the function is missing, and the whole row is read as before.
+  var PROFILE_COLS = "id,name,title,bio,background,photo_url,is_admin,is_inner,prefs,joined_at,learning_now,no_rank,removed_at,removed_by";
+  async function readProfiles() {
+    var em = await sb.rpc("member_emails");
+    if (em.error) return all(function () { return sb.from("profiles").select("*").order("id"); });
+    var rows = await all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
+    var by = {}; (em.data || []).forEach(function (x) { by[x.id] = x.email; });
+    rows.forEach(function (r) { if (by[r.id]) r.email = by[r.id]; });
+    return rows;
+  }
   function fetchTable(t) {
+    if (t === "profiles") return readProfiles();
     // the bookmarks table exists only after update-44: until then it reads as empty and the bookmarks stay in prefs
     if (t === "saved_items") return all(function () { return sb.from(t).select("*").order("thread_id").order("post_id"); })
       .then(function (rows) { hasV44 = true; return rows; }, function () { hasV44 = false; return []; });
@@ -221,7 +234,7 @@
     }
     if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
     needFull = false; fullAt = Date.now();
-    var mine = await one(sb.from("profiles").select("*").eq("id", meId));
+    var mine = await one(sb.from("profiles").select(PROFILE_COLS).eq("id", meId));
     if (!mine.length || mine[0].removed_at) return null;   // a member the management removed (update-66) is not let in
     var names = TABLES.concat(mine[0].is_admin ? ADMIN_TABLES : []);
     loading++; if (loading === 1) queued = [];
@@ -1193,7 +1206,8 @@
   async function markGiftSeen(id) { return await sb.from("credit_gifts").update({ seen_at: new Date().toISOString() }).eq("id", id); }
   async function setFavNotifyAll(notify) { return await sb.from("member_favorites").update({ notify: !!notify }).eq("member_id", meNow); }
   async function changePassword(pw) { return authHe(await sb.auth.updateUser({ password: pw })); }
-  async function applicationStatus(email) { var r = await sb.rpc("application_status", { applicant_email: email }); return r.data || null; }
+  // the status of one application, by its own id (update-84): an address alone no longer tells anyone whether it applied
+  async function applicationStatus(appId) { if (!appId) return null; var r = await sb.rpc("application_status_by_id", { app: appId }); return r.data || null; }
 
   // a new application with its recommenders, in one call: either all of it is saved or none (update-15.sql).
   // The id is made here, because a visitor cannot read the application back.

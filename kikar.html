@@ -12768,6 +12768,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
   }
   function validEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s); }
+  // the applications sent from this browser, by address: the id is what the status is asked by (update-84); storage may be off, and then nothing is kept
+  function rememberApp(id, email) {
+    if (!id || !email) return;
+    try { var m = JSON.parse(localStorage.getItem("ladaat-apps") || "{}"); m[String(email).toLowerCase()] = id; localStorage.setItem("ladaat-apps", JSON.stringify(m)); } catch (e) {}
+  }
+  function rememberedApp(email) {
+    try { return JSON.parse(localStorage.getItem("ladaat-apps") || "{}")[String(email).toLowerCase()] || null; } catch (e) { return null; }
+  }
   // a square profile photo; in the real site it is uploaded to Storage and done() gets its path, with a preview
   function readPhoto(f, done, fail, forJoin) {
     if (!f) return;
@@ -13071,8 +13079,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               .then(function (r) {
                 if (r.error) { err.textContent = /duplicate|unique/i.test(r.error.message) ? "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים." : calmErr(r.error, "join", "לא הצלחנו לשלוח את הבקשה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה."); return; }
                 var invited = !!invite; ui.inviteId = null; ui.liveInvite = null;
+                // the application's own id is the key to its status (update-84): kept in this browser, never asked for by the address
+                var appId = r.data && r.data.id;
+                rememberApp(appId, em);
                 // an invited applicant is approved at once (update-30): straight on to choosing a password
-                if (invited) return window.LADAAT_DB.applicationStatus(em).then(function (st) {
+                if (invited) return window.LADAAT_DB.applicationStatus(appId).then(function (st) {
                   if (st === "approved") { ui.setPw = em; render(); toTop(); toast("ההזמנה אושרה. בחרו סיסמה, ואתם בפנים."); return; }
                   state.pendingApp = { email: em, name: name, status: st || "pending", recommenders: [] }; render(); toTop();
                 });
@@ -13121,12 +13132,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           // the address was never confirmed: say so in Hebrew and offer the email again (not the password screen)
           if (r.error.code === "unconfirmed") { confirmNote(lerr, em, r.error.he); return; }
           if (r.error.code === "slow") { lerr.textContent = r.error.he; return; }
-          return window.LADAAT_DB.applicationStatus(em).then(function (st) {
+          // an application sent from this browser: its status, by its own id (update-84)
+          var saved = rememberedApp(em);
+          if (saved) return window.LADAAT_DB.applicationStatus(saved).then(function (st) {
             if (!st) { lerr.textContent = "לא מצאנו חבר או בקשה עם הכתובת הזו. אפשר להגיש בקשת הצטרפות."; return; }
             if (st !== "approved") { state.pendingApp = { email: em, name: "", status: st, recommenders: [] }; render(); return; }
             // approved: the first visit (to choose a password), or a wrong password
             ui.setPw = em; render();
           });
+          // otherwise the site does not say whether an address applied or was approved: a wrong password, or the first sign-in
+          // after approval. Choosing a password is refused by the database unless the address was approved (on_new_account).
+          lerr.replaceChildren("הסיסמה אינה נכונה. ", h("button", { class: "act", type: "button", onclick: function () { ui.setPw = em; render(); } },
+            "זו הכניסה הראשונה שלי אחרי שהבקשה אושרה: בחירת סיסמה"));
+          return;
         }).catch(function () { lerr.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
         return;
       }
