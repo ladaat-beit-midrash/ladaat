@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(jwt);
     const me = u?.user?.id;
     if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
-    const { data: prof } = await admin.from("profiles").select("id").eq("id", me).maybeSingle();
+    const { data: prof } = await admin.from("profiles").select("id").eq("id", me).is("removed_at", null).maybeSingle();   // not for a removed member
     if (!prof) return reply({ error: "רק חברי בית המדרש יכולים לקנות קרדיטים" }, 403);
 
     const body = await req.json();

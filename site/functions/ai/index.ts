@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(auth.replace(/^Bearer /, ""));
     const me = u?.user?.id;
     if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
-    const { data: prof } = await admin.from("profiles").select("id, is_admin").eq("id", me).maybeSingle();
+    const { data: prof } = await admin.from("profiles").select("id, is_admin").eq("id", me).is("removed_at", null).maybeSingle();   // a member the management removed is not served
     if (!prof) return reply({ error: "רק חברי בית המדרש יכולים להשתמש בעוזר" }, 403);
     // the member's own view of the database, so the access rules decide what they may send
     const asMe = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });

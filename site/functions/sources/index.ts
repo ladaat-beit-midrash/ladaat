@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: u } = await admin.auth.getUser((req.headers.get("Authorization") || "").replace(/^Bearer /, ""));
     if (!u?.user?.id) return reply({ error: "צריך להיות מחובר" }, 401);
-    const { data: prof } = await admin.from("profiles").select("id").eq("id", u.user.id).maybeSingle();
+    const { data: prof } = await admin.from("profiles").select("id").eq("id", u.user.id).is("removed_at", null).maybeSingle();   // not for a removed member
     if (!prof) return reply({ error: "רק חברי בית המדרש" }, 403);
 
     const body = await req.json();

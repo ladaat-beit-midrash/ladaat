@@ -277,11 +277,11 @@ const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 // ---------- the personal link in every mail (Moshe, 10.11.2026) ----------
 // A member who opens the site from one of our mails comes in without typing the password again. Each link to the site in a member's mail
-// carries ?li=<token>: the member's id, an expiry 30 days on and a purpose, signed (HMAC-SHA256) with LOGIN_LINK_SECRET, a secret of
+// carries ?li=<token>: the member's id, an expiry 7 days on (LINK_DAYS) and a purpose, signed (HMAC-SHA256) with LOGIN_LINK_SECRET, a secret of
 // this function that never reaches a browser. The site sends the token back ("login" below), and gets a one-time sign-in for that member
 // only if the signature, the expiry and the purpose hold and the member was not removed. A wrong or old token gets nothing, quietly.
 // The token is never written to a log. Without the secret, mails go out as before, with plain links.
-const LINK_SECRET = Deno.env.get("LOGIN_LINK_SECRET") || "", LINK_DAYS = 30;
+const LINK_SECRET = Deno.env.get("LOGIN_LINK_SECRET") || "", LINK_DAYS = 7;   // a week (was 30): a mail that reaches other hands opens the account for less time
 const enc = new TextEncoder();
 const b64u = (u8: Uint8Array) => btoa(String.fromCharCode(...u8)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), (c) => c.charCodeAt(0));
@@ -366,8 +366,9 @@ Deno.serve(async (req) => {
     const sb0 = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const member = await checkToken(String((body as { t?: string }).t || ""));
     if (!member) return reply({ ok: false });
-    const { data: prof } = await sb0.from("profiles").select("id, email, removed_at").eq("id", member).maybeSingle();
-    if (!prof || prof.removed_at || !prof.email) return reply({ ok: false });
+    const { data: prof } = await sb0.from("profiles").select("id, email, removed_at, is_admin").eq("id", member).maybeSingle();
+    // the management signs in with its password only: a link in a mail never opens an admin account
+    if (!prof || prof.removed_at || prof.is_admin || !prof.email) return reply({ ok: false });
     const { data: link, error: le } = await sb0.auth.admin.generateLink({ type: "magiclink", email: prof.email });
     if (le || !link?.properties?.hashed_token) { console.error("login link", le?.message || "no token"); return reply({ ok: false }); }
     return reply({ ok: true, member, token_hash: link.properties.hashed_token });
