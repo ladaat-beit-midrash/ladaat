@@ -651,7 +651,6 @@
     if (!was && !r) return;
     if (was) was.list.splice(was.at, 1);
     var list = r && listOf(st, r);
-    if (lastChanges) lastChanges.push({ id: String(id), was: !!old, now: !!list });
     if (list) {
       p = postOfRow(r);
       var at = list.length;
@@ -667,15 +666,11 @@
     });
     if (p && r.author === meNow) last["posts|" + r.id] = { row: JSON.stringify(postRow(p, idToSlug[r.space_id] || r.space_id, r.thread_id || null)), how: "upsert", table: "posts", id: r.id };
   }
-  // which messages the last in-place change touched ({id, was, now}), so the page can draw only them; null after a whole build
-  var lastChanges = null;
   function current() {
     var st = cur;
-    lastChanges = null;
     if (!IN_PLACE || !st || wholeBuild || !raw) { var b = build(); changedRows = []; wholeBuild = false; return b; }
-    lastChanges = [];
     if (!changedRows.length) return st;
-    if (pollTally) { changedRows = []; lastChanges = null; return build(); }   // a poll's results come from the server's tally: a whole build, as before
+    if (pollTally) { changedRows = []; return build(); }   // a poll's results come from the server's tally: a whole build, as before
     overlay();
     var posts = {};
     changedRows.forEach(function (c) { posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
@@ -1537,7 +1532,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

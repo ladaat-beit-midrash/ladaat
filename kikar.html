@@ -12463,48 +12463,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // whole page for a comparison; each live drawing's time is kept in window.LADAAT_DRAW (the last 50) to measure it.
   var PARTIAL = LIVE && !!(window.LADAAT_CONFIG || {}).partialRedraw;
   try { if (localStorage.getItem("ladaat-draw") === "full") PARTIAL = false; } catch (e) {}
-  // Inside an open discussion or chat, only the messages that changed (site/db.js lastChanges): a mark or an edit replaces that one
-  // message, and a new one at the end is added after the last; anything else (a reply inside the tree, a removal, the opening article)
-  // draws the list as before. The side list follows in every case.
-  function drawOnly() {
-    var ch = window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
-    if (!ch || !ch.length) return false;
-    var s = space(ui.space); if (!s) return false;
-    if (s.kind === "chat") {
-      var box = document.getElementById("bubbles");
-      if (!box || ch.some(function (c) { return !c.was || !c.now; })) return false;   // only marks and edits: an arrival changes its neighbours' look
-      var fresh = null;
-      for (var i = 0; i < ch.length; i++) {
-        var old = box.querySelector("#post-" + CSS.escape(ch[i].id));
-        if (!old) continue;
-        fresh = fresh || renderChat(s).querySelector("#bubbles");
-        var nb = fresh.querySelector("#post-" + CSS.escape(ch[i].id));
-        if (!nb) return false;
-        old.replaceWith(nb);
-      }
-      return true;
-    }
-    var t = ui.thread && thread(ui.thread), list = document.querySelector(".main .posts");
-    if (!t || !list) return false;
-    var article = t.kind === "article", posts = article ? t.posts.slice(1) : t.posts, byId = {};
-    posts.forEach(function (p) { byId[p.id] = p; });
-    var flow = ui.threadMode === "flow", seen = seenTs(keyOf(s, t)), lastP = posts[posts.length - 1];
-    for (var j = 0; j < ch.length; j++) {
-      var p = byId[ch[j].id], el = document.getElementById("post-" + ch[j].id);
-      if (!p) { if (el) return false; continue; }   // gone from this discussion, or a message elsewhere
-      if (article && t.posts[0].id === p.id) return false;
-      var depth = 0, q = p;
-      while (q.replyTo && byId[q.replyTo] && depth < 9) { depth++; q = byId[q.replyTo]; }
-      var opt = flow ? { flat: true, seen: seen, mode: "flow" } : { flat: depth > 3, seen: seen, mode: "tree" };
-      if (el) el.replaceWith(postEl(s, t, p, byId, opt));
-      else if (p === lastP && (flow || depth === 0)) list.appendChild(postEl(s, t, p, byId, opt));
-      else return false;
-    }
-    return true;
-  }
   function partialLive() {
     var s = space(ui.space);
-    if (s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
+    if (s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && softLive()) { renderSide(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
     renderMain(); renderSide(); softDock(); applyPops();
     return true;
