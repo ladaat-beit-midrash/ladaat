@@ -501,7 +501,8 @@
       var pick = function (k) { return a.filter(function (x) { return x.answer === k; }).map(function (x) { return x.member_id; }); };
       var asked = {}; a.forEach(function (x) { if (x.asked_again) asked[x.member_id] = true; });
       st.events.push({ id: e.id, title: e.title, ts: T(e.starts_at), place: e.place, desc: e.description || "", by: e.created_by,
-        going: pick("going"), maybe: pick("maybe"), notGoing: pick("not"), asked: asked, invited: e.invited && e.invited.length ? e.invited : undefined });
+        going: pick("going"), maybe: pick("maybe"), notGoing: pick("not"), asked: asked, invited: e.invited && e.invited.length ? e.invited : undefined,
+        sheet: e.sheet || undefined });   // the meeting's source sheet (update-69.sql)
     });
     chav.forEach(function (c) { st.chavruta.push({ id: c.id, by: c.created_by, topic: c.topic, when: c.when_text, mode: c.mode, level: c.style, note: c.note || "", ts: T(c.created_at) }); });
     notes.forEach(function (n) {
@@ -693,6 +694,12 @@
       var srow = { id: dbId, kind: s.kind, is_public: false, name: s.name || "", owner: s.owner || me, created_at: ISO(s.created) };
       if (st.v57) { srow.married_only = !!s.married; srow.circle = s.circle ? spaceDbId(s.circle) : null; }
       if (!s.fixed) add("spaces", dbId, srow, s.owner === me ? "upsert" : "skip");
+    });
+    // the members in a second pass, once every space row is queued: a circle's forum members are copied to its chat
+    // by the database only when the chat row already exists (update-57.sql), and the chat may come after the forum
+    st.spaces.forEach(function (s) {
+      if (s.public) return;
+      var dbId = spaceDbId(s.id);
       // a circle's chat takes its members from the circle's forum, in the database (update-57.sql); writing them twice would be refused
       if (!s.fixed && s.owner === me && !(s.circle && s.circle !== s.id)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
       // after the rows it needs, in the same queue; the count makes inviting someone more a new request
@@ -1327,6 +1334,11 @@
     if (pollTally) pollTally[postId] = r.data;
     return r.data;
   }
+  // the source sheet kept with a meeting (update-69.sql): only its opener or the management, checked by the database; null removes it
+  async function setEventSheet(eventId, sheet) {
+    var r = await sb.rpc("set_event_sheet", { e: eventId, s: sheet || null });
+    if (r.error) throw r.error;
+  }
   // a member deletes a discussion they opened, while nobody else has written in it (update-47.sql decides)
   // 'removed' (the row is gone) or 'marked' (it stays as "ההודעה נמחקה" because someone else answered it)
   async function deleteOwnPost(id) {
@@ -1446,5 +1458,5 @@
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
-    uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();

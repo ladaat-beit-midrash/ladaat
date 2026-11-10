@@ -1004,7 +1004,15 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .event-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .event-title { font-family: var(--f-display); font-size: 1.2rem; }
 .event-body .where { font-size: .86rem; color: var(--muted); }
-.event-body p { margin: 2px 0; }/* discussion rows, like an academic index */
+.event-body p { margin: 2px 0; }
+.bubble .bub-more { border: 0; background: none; color: inherit; opacity: 0; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; margin-inline-start: 4px; border-radius: 4px; transition: opacity .15s; }
+.bubble:hover .bub-more, .bubble .bub-more:focus-visible, .bubble.menu-on .bub-more { opacity: .7; }
+.bubble .bub-more:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.pick-find { width: 100%; margin: 6px 0; }
+.event-sheet { margin: 6px 0 2px; border-top: 1px solid var(--line); padding-top: 6px; }
+.event-sheet > summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
+.event-sheet[open] > summary { color: var(--ink); margin-bottom: 6px; }
+.event-sheet-txt { white-space: pre-wrap; font-size: .95rem; line-height: 1.7; margin-bottom: 6px; }/* discussion rows, like an academic index */
 .thread-row { align-items: flex-start !important; padding: 16px 18px !important; }
 .thread-row .t { display: flex; flex-direction: column; gap: 3px; }
 .thread-row .t b { font-family: var(--f-display); font-size: 1.18rem !important; display: inline !important; }
@@ -3804,7 +3812,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
         h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
     }
-    if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"));
+    if (ui.more !== p.id) return [
+      // the member's own message: "מחיקה" in plain sight, which opens the menu with the delete ready for its second press
+      mine && !p.pending && !p.deleted ? h("button", { class: "act danger", type: "button", onclick: function () { ui.more = p.id; ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה") : null,
+      h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"))];
     var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
     return h("span", { class: "more-menu" },
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
@@ -6254,7 +6265,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("button", { class: "rsvp-btn" + (mine ? " on yes" : ""), type: "button", "aria-pressed": mine ? "true" : "false", onclick: function () { answer("going"); } }, mine ? "✓ מגיע" : "מגיע"),
               h("button", { class: "rsvp-btn" + (unsure ? " on maybe" : ""), type: "button", "aria-pressed": unsure ? "true" : "false", title: S("נזכיר לך לענות כשהסיום יתקרב"), onclick: function () { answer("maybe"); } }, "עוד לא יודע"),
               h("button", { class: "rsvp-btn" + (cant ? " on no" : ""), type: "button", "aria-pressed": cant ? "true" : "false", onclick: function () { answer("notGoing"); } }, "לצערי לא אוכל")) : null),
-          !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited }); } }, S("הכנת דף מקורות לסיום"))) : null,
+          // the source sheet kept with the meeting (update-69): quiet and folded, for whoever sees the meeting
+          e.sheet && e.sheet.text ? h("details", { class: "event-sheet" },
+            h("summary", { text: "דף המקורות" + (e.sheet.title ? ": " + e.sheet.title : "") }),
+            h("div", { class: "event-sheet-txt", text: e.sheet.text }),
+            sourcesEl({ sources: e.sheet.srcs || [] }),
+            e.by === state.me || isAdmin() ? h("div", { class: "row end" }, armBtn("evsheet-" + e.id, "הסרת הדף", "ללחוץ שוב להסרה", function () {
+              eventSheet(e, null).then(function () { toast("הדף הוסר מה" + S("סיום")); });
+            }, "act")) : null) : null,
+          !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited, eventId: e.id }); } }, e.sheet ? "הכנת דף מקורות חדש" : S("הכנת דף מקורות לסיום"))) : null,
           isAdmin() || e.by === state.me ? h("div", { class: "row end" }, armBtn("event-" + e.id, S("מחיקת הסיום"), "ללחוץ שוב למחיקה", function () {
               state.events = state.events.filter(function (x) { return x.id !== e.id; }); save(); render(); toast(S("הסיום נמחק"));
             }, "act event-del")) : null));
@@ -6269,6 +6288,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       up.length ? h("div", { class: "events" }, up.map(card)) : h("div", { class: "panel empty", text: S("אין סיומים קרובים. אפשר לפתוח אחד.") }),
       past.length ? h("h3", { class: "disc-head", text: S("סיומים שעברו") }) : null,
       past.length ? h("div", { class: "events past" }, past.slice(0, 6).map(card)) : null);
+  }
+  // sets or removes a meeting's source sheet: in the database when there is one (only the opener or the management may), then here
+  function eventSheet(ev, sheet) {
+    var DB = window.LADAAT_DB;
+    var p = LIVE && DB && DB.setEventSheet ?DB.setEventSheet(ev.id, sheet) : Promise.resolve();
+    return p.then(function () { if (sheet) ev.sheet = sheet; else delete ev.sheet; save(); render(); });
   }
   function gemDay(ts) {
     try {
@@ -6339,6 +6364,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if ((m.srcs || []).length) ui.src["new-general"] = (ui.src["new-general"] || []).concat(m.srcs);
       save(); ui.modal = null; openPublish("general", "article"); toast("הדף הועבר לטיוטת מאמר. אפשר לערוך ולפרסם");
     }
+    // opened from a meeting: the sheet stays with that meeting, and its audience is the meeting's
+    function toEvent() {
+      var ev = (state.events || []).find(function (x) { return x.id === m.eventId; });
+      if (!ev) { err.textContent = "ה" + S("סיום") + " כבר לא קיים."; return; }
+      var sheet = { title: m.topicV || topic.value.trim(), text: m.text, srcs: (m.srcs || []).slice(), by: state.me, ts: Date.now() };
+      m.busy = true; renderModal();
+      eventSheet(ev, sheet).then(function () { ui.modal = null; render(); toast("הדף צורף ל" + S("סיום")); },
+        function () { m.busy = false; if (ui.modal === m) { renderModal(); var el = document.querySelector(".modal .err"); if (el) el.textContent = "הצירוף לא נשמר. אפשר לנסות שוב."; } });
+    }
     // for chosen members: a private chat with them, the sheet as its first message
     function toChosen() {
       if (!m.picked.length) { err.textContent = "בחר לפחות חבר אחד."; return; }
@@ -6351,7 +6385,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("h3", { text: "הכנת דף מקורות" }),
       h("p", { text: "העוזר מאתר מקורות לפי סדר לימוד ומנסח שאלות לדיון. כדאי לבדוק כל מראה מקום לפני השיעור. עולה כ-" + price("sheet") + " קרדיטים." }),
       h("label", { class: "field", for: "sh-topic" }, "נושא השיעור", topic),
-      audienceField(m, "sh-p-"),
+      m.eventId ? null : audienceField(m, "sh-p-"),
       h("label", { class: "field", for: "sh-about" }, "דגשים", about),
       err, out,
       // the exact text of a source, from the library, added at the end of the sheet
@@ -6365,7 +6399,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         m.text && !m.busy ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           try { navigator.clipboard.writeText(m.text).then(function () { toast("הדף הועתק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
         } }, "העתקה") : null,
-        m.text && !m.busy ? (m.aud === "some"
+        m.text && !m.busy ? (m.eventId
+          ? h("button", { class: "btn sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
+          : m.aud === "some"
           ? h("button", { class: "btn quiet sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
           : h("button", { class: "btn quiet sm", type: "button", onclick: toDraft }, "העברה לטיוטת מאמר")) : null,
         h("button", { class: "btn ai", type: "submit", disabled: !!m.busy }, m.busy ? "מכין…" : m.text ? "הכנה מחדש" : "הכנת הדף")));
@@ -7582,7 +7618,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one check when sent, two when the other member has read it
                 mine && !m.deleted && !m.pending ? (partner && m.ts <= partnerRead ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
-                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null)
+                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
+                m.deleted || ui.editing === m.id ? null : h("button", { class: "bub-more", type: "button", "aria-label": "אפשרויות להודעה", title: "אפשרויות: תגובה, העברה, עריכה, מחיקה", onclick: function (e) {
+                  e.stopPropagation(); var r = e.currentTarget.getBoundingClientRect(); openChatMenu(s, m, r.left, r.bottom + 4);
+                } }, "⋯"))
             ),
             chatReactions(s, m),
             hoverReacts(m)
@@ -12848,6 +12888,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       });
     }
     if (m.kind === "invite" && s.married) onlyMarried(true);
+    // finding a member by name in a long list: it only narrows what is shown, so a member already ticked stays chosen
+    var findIn = h("input", { type: "search", class: "pick-find", placeholder: "חיפוש חבר לפי שם", "aria-label": "חיפוש חבר לפי שם", oninput: function () {
+      var q = findIn.value.trim().toLowerCase();
+      Object.keys(labels).forEach(function (id) { labels[id].style.display = !q || user(id).name.toLowerCase().indexOf(q) !== -1 ? "" : "none"; });
+    }, onkeydown: function (e) { if (e.key === "Enter") e.preventDefault(); } });
     function submit(e) {
       e.preventDefault();
       var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).filter(function (i) { return !i.parentNode.hidden; }).map(function (i) { return i.value; });
@@ -12889,7 +12934,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
-        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה")), picks),
+        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה")), Object.keys(labels).length > 8 ? findIn : null, picks),
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
