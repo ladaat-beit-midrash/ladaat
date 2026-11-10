@@ -451,6 +451,23 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "86") {
+    // update-86: a summary written in the admin's name ("monthly") stays in the site's total but not in the admin's own share
+    const count = `insert into ai_usage (member_id, kind, credits, cost_usd, input_tokens, output_tokens, provider) select '${A}', k, 0, 0, 0, 0, 'gemini' from unnest(array['monthly','monthly','monthly','ask']) k;
+      create temp table q on commit drop as select public.ai_gemini_today('${A}') v`;
+    const before = await as(null, count, "select (v->>'mine')::int mine, (v->>'total')::int total from q");
+    await sql(STAGING, file("update-86.sql"));
+    console.log("update-86 הורץ על פרויקט הבדיקה");
+    const after = await as(null, count, "select (v->>'mine')::int mine, (v->>'total')::int total from q");
+    const b = one(before), a = one(after);
+    // three "monthly" and one "ask" were added: before 86 all four count as mine, after only the "ask"; the total takes all four both times
+    if (a.mine === b.mine - 3 && a.total === b.total) console.log("עובר  סיכום חודשי לא נספר במכסה האישית של המנהל, ונספר בסך הכולל");
+    else { bad++; console.log("נכשל  " + JSON.stringify({ before: b, after: a, err: before.error || after.error })); }
+    await sql(STAGING, file("update-86-revert.sql"));
+    const back = one(await as(null, count, "select (v->>'mine')::int mine from q"));
+    if (back.mine === b.mine) console.log("עובר  קובץ ההחזרה מחזיר את הספירה של עדכון 60"); else { bad++; console.log("נכשל  קובץ ההחזרה " + JSON.stringify(back)); }
+    await sql(STAGING, file("update-86.sql")); await sql(STAGING, file("update-86.sql"));
+    console.log("update-86 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "81") {
     await sql(STAGING, file("update-81.sql"));
     console.log("update-81 הורץ על פרויקט הבדיקה");
