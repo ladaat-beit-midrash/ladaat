@@ -351,6 +351,34 @@ const T55 = {
   },
 };
 
+// update-81: a word is found also without the Hebrew letters joined to its front (ו ה ב כ ל מ ש), never down to fewer than three letters
+const POST81 = (id, text) => `insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-0000000081${id}', '${LOBBY}', null, '${A}', '${text}')`;
+const T81 = {
+  "מילה עם אותיות שימוש מוצאת את המילה בלעדיהן (הברירה, ושבשבת, ומהמקור)": async () => seenBy(
+    `${POST81("01", "ברירתקפא סוגיה")}; ${POST81("02", "שבתקפא קודש")}; ${POST81("03", "מקורתקפא נאמן")}`,
+    `select 'a' tbl, count(*)::int n from search_posts('הברירתקפא') union all select 'b', count(*)::int from search_posts('ושבשבתקפא')
+     union all select 'c', count(*)::int from search_posts('ומהמקורתקפא')`,
+    (o) => o.B === "a:1,b:1,c:1"),
+  "המילה כמו שנכתבה נמצאת כמו קודם, וכל המילים נדרשות": async () => seenBy(
+    `${POST81("04", "תיבהתקפא אחת ושניהתקפא")}; ${POST81("05", "תיבהתקפא לבד")}`,
+    `select 'a' tbl, count(*)::int n from search_posts('תיבהתקפא') union all select 'b', count(*)::int from search_posts('ושניהתקפא התיבהתקפא')`,
+    (o) => o.B === "a:2,b:1"),
+  "צורה קצרה משתי אותיות לא נבדקת (שבת לא מוצא הודעה שיש בה רק בת)": async () => {
+    const r = await as(B, `create temp table x on commit drop as select count(*)::int n from search_posts('שבת') where text not ilike '%שבת%'`, "select n from x");
+    return one(r).n === 0 || r.error || JSON.stringify(one(r));
+  },
+  "רווק לא מוצא תוכן לנשואים גם דרך צורה קצרה": async () => seenBy(
+    `insert into categories (name, sort, married_only) values ('לנשואים-81', 95, true) on conflict (name) do update set married_only = true;
+     insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-00000000f081', '${FORUM}', 'thread', 'נשואים', '${A}', '{לנשואים-81}');
+     insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-00000000f082', '${FORUM}', '00000000-0000-4000-8000-00000000f081', '${A}', 'סודתקפאנשואים')`,
+    `select 'm' tbl, count(*)::int n from search_posts('והסודתקפאנשואים')`,
+    (o) => o.A === "m:1" && o.B === "m:1" && o.C === "m:0"),
+  "זר בלי חשבון לא מריץ את החיפוש": async () => {
+    const [r] = await sql(STAGING, `select has_function_privilege('anon', 'public.search_posts(text,timestamptz,int)', 'execute') s`);
+    return r.s === false || JSON.stringify(r);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -372,6 +400,16 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "81") {
+    await sql(STAGING, file("update-81.sql"));
+    console.log("update-81 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T81);
+    await sql(STAGING, file("update-81-revert.sql"));
+    const back = await as(B, `create temp table x on commit drop as select count(*)::int n from search_posts('הברירתקפאאין')`, "select n from x");
+    const [def] = await sql(STAGING, `select position('והבכלמש' in pg_get_functiondef('public.search_posts(text,timestamptz,int)'::regprocedure)) > 0 has81`);
+    if (back.error || def.has81) { bad++; console.log("נכשל  קובץ ההחזרה " + (back.error || "השאיר את הצורות הקצרות")); } else console.log("עובר  קובץ ההחזרה מחזיר את החיפוש של עדכון 78");
+    await sql(STAGING, file("update-81.sql")); await sql(STAGING, file("update-81.sql"));
+    console.log("update-81 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "54") bad += await runAll(T54);
   else if (which === "55") {
     await sql(STAGING, file("update-55.sql"));
