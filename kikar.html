@@ -2415,8 +2415,8 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 /* the favourite button: released is a plain quiet button with an outlined star; pressed sits in, tinted, with a filled gold star */
 .fav-btn { transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 .fav-btn .ic { fill: none; transition: fill var(--m-fast) var(--m-hover), stroke var(--m-fast) var(--m-hover); }
-.fav-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important; color: var(--accent) !important;
-  box-shadow: inset 0 1px 2px rgb(15 35 64 / .16), inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.fav-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)) !important; color: var(--accent) !important;
+  box-shadow: inset 0 1px 3px rgb(15 35 64 / .22), inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent); }
 .fav-btn[aria-pressed="true"] .ic { fill: var(--pres-gold, #c9a14e); stroke: var(--pres-gold, #c9a14e); }
 @media (prefers-reduced-motion: reduce) { .mcard-face { transform: none; transition: none; } }
 .profile-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
