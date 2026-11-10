@@ -577,6 +577,24 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .mo-card .mo-more:hover, .mo-card .mo-more:focus-visible { box-shadow: none; }
 .mo-card .mo-x { display: grid; place-items: center; color: color-mix(in srgb, var(--muted) 70%, transparent); }
 .mo-card .mo-x .ic { width: 13px; height: 13px; stroke-width: 1.3; }
+/* Moshe 11.11.2026: the numerals as Hebrew letters in the display font, gold kept as the one spice, with a short hairline after them;
+   the topic titles in the display font. Five topics wrap to a second row that starts clean, with no divider at its start */
+.mo-card .mo-num { display: inline-flex; align-items: center; gap: 9px; font-family: var(--f-display); font-size: 1.08rem; font-weight: 700; letter-spacing: .02em; color: var(--pres-gold); }
+.mo-card .mo-num::after { content: ""; width: 18px; height: 1px; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mo-card .mo-title { font-family: var(--f-display); font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.mo-card.open .mo-topics:not(.mo-small) .mo-title { font-size: 1.2rem; }
+.mo-card .mo-topics:not(.mo-small) { row-gap: 16px; }
+.mo-card .mo-topics:not(.mo-small) li:nth-child(3n+1) { border-inline-start: none; padding-inline-start: 0; }
+/* the kicker in the site's blue, with presence */
+.mo-card .issue-kicker { font-family: var(--f-display); font-size: 1.06rem; font-weight: 700; letter-spacing: .02em; color: var(--accent); }
+/* the card ends in the signature divider instead of a plain bottom border */
+.mo-card { border-bottom-color: transparent; padding-bottom: 6px; }
+.mo-card .mo-end { margin: 2px auto 0; }
+/* the signature divider: two fine lines fading out, a small ❦ between them, in a soft blue (ornRule) */
+.orn-rule { display: flex; align-items: center; gap: 12px; width: min(360px, 70%); margin: 18px auto; color: color-mix(in srgb, var(--accent) 55%, var(--surface)); font-size: .85rem; line-height: 1; }
+.orn-rule::before, .orn-rule::after { content: ""; flex: 1; height: 1px; }
+.orn-rule::before { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 35%, transparent)); }
+.orn-rule::after { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 35%, transparent), transparent); }
 /* a shorter screen: the monthly card a little tighter, so it fits under the photo without scrolling */
 @media (max-height: 800px) { .mo-card { padding: 18px 26px 14px; gap: 8px; } .mo-card .issue-title { font-size: 1.35rem; } .mo-card .issue-title::after { margin-top: 6px; } .mo-card .mo-foot { margin-top: 2px; padding-top: 10px; } .mo-card .issue-note { line-height: 1.65; } }
 .rep-fold { margin-top: 4px; }
@@ -6436,7 +6454,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("ol", { class: "mo-topics" + (cls ? " " + cls : "") }, list.map(function (x, i) {
       var ts = monthlyThreads(x.threads);
       return h("li", null,
-        h("span", { class: "mo-num", "aria-hidden": "true", text: String(i + 1) }),
+        h("span", { class: "mo-num", "aria-hidden": "true", text: hebNum(i + 1) }),   // Moshe 11.11.2026: א׳ ב׳ ג׳ as in a sefer, not 1 2 3
         h("div", { class: "mo-body" },
           h("h5", { class: "mo-title", text: x.title }),
           MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
@@ -6513,8 +6531,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               if (r.error) { toast("לא בוצע: " + r.error.message); return; }
               toast("כותבים את הסיכום מחדש…"); MONTHLY.list = null; MONTHLY.asked = false; renderMain();
             });
-          } }, "כתיבה מחדש")) : null));
+          } }, "כתיבה מחדש")) : null),
+      ornRule("mo-end"));
   }
+  // the site's signature divider (Moshe 11.11.2026): the ornament under "לדעת" on the entry page, two fine lines that fade out
+  // and a small ❦ between them, in a soft blue. Used sparingly, only where a section truly ends.
+  function ornRule(cls) { return h("div", { class: "orn-rule" + (cls ? " " + cls : ""), "aria-hidden": "true" }, h("span", { text: "❦" })); }
 
   // ---------- "הסוגיה שעל הפרק": an option the management turns on (off unless switched on; while it is off nothing of it shows) ----------
   // state.issue = { on, cur: { t (thread id, optional), title, note, since }, past: [ the earlier ones, with until ] }, kept in the settings table ("issue")
@@ -7514,6 +7536,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         t.abstract ? h("p", { class: "abstract", text: t.abstract }) : null,
         contentEl(s, t, lead),
         actions(s, t, lead)) : null,
+      lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
       lead ? h("h3", { class: "disc-head", text: "הדיון במאמר · " + posts.length + " תגובות" }) : null,
       h("div", { class: "thread-bar" },
         h("div", { class: "seg", role: "group", "aria-label": "אופן התצוגה" },
