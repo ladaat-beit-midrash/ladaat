@@ -41,8 +41,10 @@
   --m-spring: cubic-bezier(.25, 1.15, .45, 1);
   --m-in: cubic-bezier(.4, 0, 1, 1);
   --m-inout: cubic-bezier(.65, 0, .35, 1);
-  /* --m-fast is the hover tone's time, in and out alike (Moshe asked for about 0.2-0.25s everywhere) */
-  --m-press: .08s; --m-fast: .22s; --m-base: .24s; --m-panel: .34s; --m-page: .42s;
+  /* --m-fast is the hover tone's time, in and out alike (Moshe asked for about 0.2-0.25s everywhere); --m-hover its curve: an even,
+     visible fade (plain "ease" did most of the change in the first 60ms, which read as instant) */
+  --m-press: .08s; --m-fast: .25s; --m-base: .24s; --m-panel: .34s; --m-page: .42s;
+  --m-hover: cubic-bezier(.4, 0, .4, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -392,7 +394,7 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .chat-menu { position: fixed; z-index: 30; width: 240px; background: var(--surface); color: var(--ink); border-radius: 16px; padding: 8px; border: 1px solid var(--line);
   box-shadow: 0 18px 44px rgb(15 35 64 / .22), 0 2px 6px rgb(15 35 64 / .08); animation: tour-in .15s ease both; text-align: start; }
 .chat-menu-reacts { display: flex; justify-content: space-between; padding: 4px 6px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.chat-menu-reacts button { width: 36px; height: 36px; border-radius: 50%; border: none; background: none; display: grid; place-items: center; transition: background var(--m-fast) ease, transform .15s ease; }
+.chat-menu-reacts button { width: 36px; height: 36px; border-radius: 50%; border: none; background: none; display: grid; place-items: center; transition: background var(--m-fast) var(--m-hover), transform .15s ease; }
 .chat-menu-reacts button:hover { background: var(--sunk); transform: scale(1.12); }
 .chat-menu-reacts button.on { background: var(--accent-soft); }
 .chat-menu-reacts .ic { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
@@ -761,7 +763,7 @@ body.reading .acts { opacity: .5; }
 .spoil-btn { display: inline-flex; align-items: center; gap: 5px; vertical-align: 1px; height: 1.55em; padding: 0 10px 0 9px; box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: 999px; background: color-mix(in srgb, var(--accent) 6%, var(--surface));
   color: var(--accent); font-family: var(--f-body); font-size: .78em; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; cursor: pointer; user-select: none;
-  transition: background-color var(--m-fast) ease, border-color var(--m-fast) ease, color var(--m-fast) ease, transform var(--m-base) var(--m-spring); }
+  transition: background-color var(--m-fast) var(--m-hover), border-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
 .spoil-btn:hover { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
 .spoil-btn:active { transform: scale(.95); transition-duration: var(--m-press); }
 .spoil-btn .ic { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -978,8 +980,10 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .dock-panel .composer textarea { min-height: 44px; }
 .dock-panel .composer .hint { display: none; }
 /* home */
+/* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: 12px; color: var(--head-ink);
-  min-height: 190px; background: linear-gradient(0deg, rgb(20 18 14 / .82), rgb(20 18 14 / .25) 80%), var(--hero-img, url("media/gevilim.jpg")) center 40% / cover, #2a2620; }
+  min-height: 190px; aspect-ratio: 2.5 / 1; text-shadow: 0 1px 10px rgb(10 8 5 / .45);
+  background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
 /* the book photos, faint behind the pages of the site */
 html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
 .halacha { margin: 26px auto 4px; max-width: 60ch; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.9; text-align: center; color: var(--p-ink, var(--ink)); }
@@ -1043,7 +1047,7 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .react-pop button:hover .ic, .react-pop button:focus-visible .ic { transform: translateY(-2px) scale(1.12); }
 .react-pop button:hover, .react-pop button.on { color: var(--accent); background: var(--accent-soft); }
 /* the reactions bar opens and closes smoothly: it stays laid out while hidden, only invisible, so leaving can fade too */
-.react-pop { transform-origin: right bottom; transition: opacity var(--m-fast) ease, transform var(--m-base) var(--m-spring), visibility 0s; }
+.react-pop { transform-origin: right bottom; transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), visibility 0s; }
 .react-pop[hidden] { display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px) scale(.94);
   transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
 .react { border-radius: 999px !important; padding: 2px 10px 2px 8px !important; font-size: .82rem !important; font-weight: 600; }
@@ -1675,7 +1679,7 @@ html.luxe .top .brand-box::after { content: "❦"; position: absolute; top: calc
 }
 @keyframes lx-ol { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 /* gold hover, inside the page and its windows only (not the top bar) */
-html.luxe #scroller .btn, html.luxe .overlay .btn { transition: transform var(--m-base) var(--m-spring), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) ease; }
+html.luxe #scroller .btn, html.luxe .overlay .btn { transition: transform var(--m-base) var(--m-spring), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
 html.luxe #scroller .btn:not(:disabled):hover, html.luxe .overlay .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px -3px rgb(30 25 15 / .25), 0 0 0 1px color-mix(in srgb, var(--gilt) 55%, transparent); }
 html.luxe #scroller .btn:not(:disabled):active, html.luxe .overlay .btn:not(:disabled):active { transform: scale(.96); box-shadow: none; transition-duration: var(--m-press); }
 /* the right sidebar: no bullets, and a quiet grey highlight like a Mac sidebar */
@@ -1735,14 +1739,14 @@ html.macos .dock-panel { border-radius: 12px; }
 html.macos .overlay { background: rgb(15 30 50 / .28); }
 /* sidebar: crisp small labels and Finder-like rounded pills */
 html.macos .side h3 { font-family: var(--f-body) !important; font-size: .72rem !important; font-weight: 600; letter-spacing: .03em !important; padding-inline: 10px; }
-html.macos #scroller .navitem { border-radius: 7px; padding-block: 6px; transition: background-color var(--m-fast) ease, color var(--m-fast) ease; }
+html.macos #scroller .navitem { border-radius: 7px; padding-block: 6px; transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 html.macos #scroller .navitem:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 html.macos #scroller .navitem[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
 /* every button answers the mouse, Mac-style: a light tint on hover and a small press */
-html.macos #scroller .btn, html.macos .overlay .btn { transition: filter var(--m-fast) ease, transform var(--m-base) var(--m-spring), background-color var(--m-fast) ease; }
+html.macos #scroller .btn, html.macos .overlay .btn { transition: filter var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), background-color var(--m-fast) var(--m-hover); }
 html.macos #scroller .btn:not(:disabled):hover, html.macos .overlay .btn:not(:disabled):hover { transform: none; box-shadow: none; filter: brightness(1.1); }
 html.macos .btn:not(:disabled):active, html.macos .icon-btn:active, html.macos .act:active { transform: scale(.96); transition-duration: var(--m-press); }
-html.macos .act, html.macos .chip, html.macos .icon-btn, html.macos .modal-x, html.macos .thread-row { transition: background-color var(--m-fast) ease, color var(--m-fast) ease, transform var(--m-base) var(--m-spring); }
+html.macos .act, html.macos .chip, html.macos .icon-btn, html.macos .modal-x, html.macos .thread-row { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
 html.macos .act:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 html.macos button.chip:hover, html.macos .chip button:hover { filter: brightness(.96); }
 /* focus rings: a soft blue glow, for the keyboard only */
@@ -1847,6 +1851,9 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 #side.side-cats > .side-cat:last-child { border-bottom: none; }
 /* every field darkens gently from top to bottom, and the next one starts a small step darker; between them, the site's thin gold line with its ornament */
 #side.side-cats > .side-cat:not(.cat-top) { position: relative; border-bottom: none; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) var(--a), var(--surface)), color-mix(in srgb, var(--accent) var(--b), var(--surface))); }
+/* one calm, even background along the whole right sidebar (Moshe, 10.11.2026): no top-to-bottom shift and no tint per category band;
+   the bands keep only their quiet ornaments between them */
+#side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats { background: color-mix(in srgb, var(--accent) 3%, var(--surface)) !important; }
 #side.side-cats > .side-cat:not(.cat-top):not(:last-child)::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 2; line-height: 16px; text-align: center; font-size: .7rem; color: #b08d45;
   background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
 #side.side-cats > .cat-spaces { --a: 1%; --b: 3%; }
@@ -1866,13 +1873,13 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
   color: var(--ink) !important; font-family: var(--f-display) !important; font-size: .95rem !important; font-weight: 700 !important; letter-spacing: .01em !important; }
 #side.side-cats .cat-private h3 .side-add { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border: none; border-radius: 999px;
   background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .74rem; font-weight: 600; letter-spacing: 0;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); transition: background-color var(--m-fast) ease, box-shadow var(--m-fast) ease; }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
 #side.side-cats .cat-private h3 .side-add .ic { width: 12px; height: 12px; stroke-width: 2.2; }
 #side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
-  transition: border-color var(--m-fast) ease, background-color var(--m-fast) ease, color var(--m-fast) ease; }
+  transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 .side-empty:hover, .side-empty:focus-visible { border-style: solid; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--surface); color: var(--ink); }
 .side-empty-ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
 .side-empty-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
@@ -1889,7 +1896,7 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 .fold-all:hover, .fold-all:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 /* the home page's side lists: a quiet "עוד" under a short list */
 .home-more { display: inline-flex; align-items: center; gap: 6px; margin: 2px 12px 10px; padding: 3px 10px; border: none; border-radius: 999px; background: none;
-  color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background-color var(--m-fast) ease; }
+  color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background-color var(--m-fast) var(--m-hover); }
 .home-more:hover, .home-more:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .home-more-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); }
 #side.side-cats .cat-private .fold.open h3 { margin-bottom: 6px; }
@@ -1900,7 +1907,7 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 html.sw-side-links .side h3 { font-family: var(--f-body) !important; font-size: .9rem !important; font-weight: 600 !important; letter-spacing: 0 !important;
   color: var(--ink) !important; opacity: 1; padding-inline: 4px; margin-bottom: 6px; }
 html.sw-side-links .side h3 .fold-btn, html.sw-side-links .side h3 .side-link { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 0; border: none; border-radius: 8px;
-  background: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; transition: background-color var(--m-fast) ease, color var(--m-fast) ease; }
+  background: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 html.sw-side-links .side h3 .fold-btn:hover, html.sw-side-links .side h3 .side-link:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
 html.sw-side-links .side h3 .side-link[aria-current="true"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
 html.sw-side-links .side h3 .side-link .go { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); opacity: .5; flex: none; }
@@ -1997,7 +2004,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .net-map.focus .net-tie.hl { opacity: 1; }
 .net-node { cursor: pointer; outline: none; transition: opacity var(--m-base) ease; }
 .net-node .net-disc { fill: color-mix(in srgb, var(--accent) 10%, var(--surface)); stroke: color-mix(in srgb, var(--accent) 55%, transparent); stroke-width: 1;
-  transition: fill var(--m-fast) ease, stroke var(--m-fast) ease; }
+  transition: fill var(--m-fast) var(--m-hover), stroke var(--m-fast) var(--m-hover); }
 .net-node .net-pres { fill: var(--pres); stroke: var(--bg); stroke-width: 1.6; opacity: 0; }
 .net-node.on .net-pres { opacity: 1; }
 .net-node .net-ini { font-family: var(--f-display); font-size: 11.5px; font-weight: 700; fill: var(--accent); pointer-events: none; }
@@ -2311,9 +2318,9 @@ html.profile-polish .prefs-panel .row .btn:hover { background: color-mix(in srgb
    has its own transition or animation keeps it; everything else eases softly between its states */
 @media (prefers-reduced-motion: no-preference) {
   :where(html.sw-mac-motion) :where(button, a, .chip, .tag, .navitem, .thread-row, .feed-row, .act-list button, .seg button, .side-add, .icon-btn, label.pref) {
-    transition: color var(--m-fast) ease, background-color var(--m-fast) ease, border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-out),
-      opacity var(--m-fast) ease, filter var(--m-fast) ease, transform var(--m-base) var(--m-spring); }
-  :where(html.sw-mac-motion) :where(input, textarea, select) { transition: border-color var(--m-fast) ease, box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) ease; }
+    transition: color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), border-color var(--m-fast) var(--m-hover), box-shadow var(--m-base) var(--m-out),
+      opacity var(--m-fast) var(--m-hover), filter var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
+  :where(html.sw-mac-motion) :where(input, textarea, select) { transition: border-color var(--m-fast) var(--m-hover), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
   /* a press gives a little, like a Mac button: it sinks at once (a very short press time) and springs back on release.
      Wide rows give less than small buttons; a plain link dims for a moment. Inside :where(), so nothing with its own transform is touched */
   :where(html.sw-mac-motion) :where(button:not(:disabled):not(.thread-row):not(.feed-row):active, .chip:active, .tag:active) { transform: scale(.96); transition-duration: var(--m-press); }
@@ -2324,7 +2331,7 @@ html.profile-polish .prefs-panel .row .btn:hover { background: color-mix(in srgb
   /* the history arrows and small round buttons answer the mouse */
   :where(html.sw-mac-motion) :where(.hist-row button:hover, .icon-btn:hover) { transform: scale(1.06); }
   /* cards that lead somewhere float up a little under the mouse (never a message being read) */
-  :where(html.sw-mac-motion) :where(.sp-tile, .member-card, .gl-card.click) { transition: transform var(--m-base) var(--m-out), box-shadow var(--m-base) var(--m-out), border-color var(--m-fast) ease; }
+  :where(html.sw-mac-motion) :where(.sp-tile, .member-card, .gl-card.click) { transition: transform var(--m-base) var(--m-out), box-shadow var(--m-base) var(--m-out), border-color var(--m-fast) var(--m-hover); }
   :where(html.sw-mac-motion) :where(.sp-tile:hover, .member-card:hover, .gl-card.click:hover) { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgb(15 35 64 / .28); }
 }
 /* fields: a soft blue glow while typing */
@@ -2355,7 +2362,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
    Colour is not motion: the soft hover tone of tiles, rows and buttons stays, 0.22s in and out (Moshe, 10.11.2026), and nothing else moves */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
-    transition-property: color, background-color, border-color, box-shadow, fill, stroke !important; transition-duration: .22s !important; transition-timing-function: ease !important; transition-delay: 0s !important; }
+    transition-property: color, background-color, border-color, box-shadow, fill, stroke !important; transition-duration: .25s !important; transition-timing-function: cubic-bezier(.4, 0, .4, 1) !important; transition-delay: 0s !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 /* a liked message: the thumb fills in the site's blue, so the change reads at a glance */
@@ -2364,7 +2371,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .chat-panel .bubble .hov-reacts { display: flex; opacity: 0; visibility: hidden; transform: translateY(3px) scale(.96); transform-origin: left bottom;
   transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
 .chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { opacity: 1; visibility: visible; transform: none;
-  transition: opacity var(--m-fast) ease, transform var(--m-base) var(--m-spring), visibility 0s; }
+  transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), visibility 0s; }
 .chat-panel .bubble.menu-on .hov-reacts { display: none; }
 /* QUIET CONTROLS (8.11.2026): one calm look for the action row under a message, the inline choice and confirm groups, and the format toolbar.
    No hard frames: a faint tinted ground with a hairline, quiet ink at rest, the site's blue only for what is on, danger red only for deleting */
