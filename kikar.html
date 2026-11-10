@@ -1988,13 +1988,10 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
   color: var(--ink) !important; font-family: var(--f-display) !important; font-size: .95rem !important; font-weight: 700 !important; letter-spacing: .01em !important; }
 #side.side-cats .cat-private h3 .side-add { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border: none; border-radius: 999px;
   background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .74rem; font-weight: 600; letter-spacing: 0;
-  box-shadow: none; transition: background-color var(--m-fast) var(--m-hover); }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
 #side.side-cats .cat-private h3 .side-add .ic { width: 12px; height: 12px; stroke-width: 2.2; }
 #side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  box-shadow: none; }
-/* Moshe 10.11.2026: "+ פורום חדש" and the like are a small + with words in the accent colour; a soft ground appears only under the pointer */
-#side .side-add { border: none !important; box-shadow: none !important; background: none; padding: 0 8px; border-radius: 7px; }
-#side .side-add:hover, #side .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
 .side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
   transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
@@ -2003,11 +2000,6 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 .side-empty-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
 .side-empty-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .side-empty-t b { color: var(--accent); font-size: .78rem; font-weight: 600; }
-/* Moshe 10.11.2026: a plain line with an inline link */
-.side-empty-line { margin: 2px 4px 4px; color: var(--muted); font-size: .8rem; line-height: 1.55; }
-.side-empty-link { display: inline; padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
-  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--m-fast) var(--m-hover); }
-.side-empty-link:hover, .side-empty-link:focus-visible { text-decoration-color: currentColor; }
 /* folded private groups: the whole heading opens them, a fine chevron turns, the "+" stays at the end, and a closed group shows what is unread */
 #side.side-cats .cat-private .fold > h3 { display: flex; align-items: center; gap: 8px; }
 #side.side-cats .cat-private .fold > h3 .fold-btn { width: auto; flex: 1; min-width: 0; justify-content: flex-start; gap: 9px; padding: 4px 4px; border-radius: 7px; font: inherit; color: inherit; }
@@ -4463,7 +4455,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var nav = document.getElementById("topnav");
     var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
-    var pubBtn = document.getElementById("pub"); if (pubBtn) pubBtn.textContent = navOn() ? "כתיבה חדשה" : "＋ מאמר חדש";
+    var pubBtn = document.getElementById("pub"); if (pubBtn) pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש";
     var arrows = h("span", { class: "hist-btns" },
       h("button", { class: "hist", type: "button", "aria-label": "חזרה לעמוד הקודם", title: "חזרה", disabled: !hist.back.length, onclick: goBack }, icon("next")),
       h("button", { class: "hist", type: "button", "aria-label": "קדימה", title: "קדימה", disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
@@ -4879,9 +4871,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
       title, h("span", { class: "go", "aria-hidden": "true" }));
   }
-  // an empty private place in the sidebar: one quiet line of text with the action as an inline link (Moshe 10.11.2026: no frame, no icon)
+  // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
   function sideEmpty(ic, text, cta, onpick) {
-    return h("p", { class: "side-empty-line" }, text + " ", h("button", { class: "side-empty-link", type: "button", onclick: onpick }, cta));
+    return h("button", { class: "side-empty", type: "button", onclick: onpick },
+      h("span", { class: "side-empty-ic", "aria-hidden": "true" }, icon(ic)),
+      h("span", { class: "side-empty-t" }, h("span", { text: text }), h("b", { text: cta })));
   }
   function renderSide() {
     var side = document.getElementById("side");
