@@ -4548,7 +4548,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var tx = allItems().find(function (y) { return y.t && y.t.id === tt[1]; });
       // recent mode: an older discussion is read first, then the link is tried once more
       if (!tx && LIVE && !openFromHash.retry && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(tt[1])) {
-        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { openFromHash.retry = true; openFromHash(); openFromHash.retry = false; });
+        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { retryHash(function () { return allItems().some(function (y) { return y.t && y.t.id === tt[1]; }); }); });
         return;
       }
       if (!tx) { toast("הדיון בקישור לא זמין לך"); return; }
@@ -4558,10 +4558,26 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var m = /^#m-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
     if (!m || !state.me) return;
     var x = allItems().find(function (y) { return y.p.id === m[1]; });
+    if (!x && LIVE && !openFromHash.retry && window.LADAAT_DB.loadPost) {
+      window.LADAAT_DB.loadPost(m[1]).then(function (ok) {
+        if (ok) retryHash(function () { return allItems().some(function (y) { return y.p.id === m[1]; }); });
+        else toast("ההודעה בקישור לא זמינה לך");
+      }, function () { toast("ההודעה בקישור לא זמינה לך"); });
+      return;
+    }
     if (!x) { toast("ההודעה בקישור לא זמינה לך"); return; }
     go(x.s.id, x.t ? x.t.id : null, x.p.id);
   }
 
+  // what was read on demand reaches the state on the next drawing; the link is tried again once it is there (or after three seconds)
+  function retryHash(ready) {
+    var n = 0;
+    (function again() {
+      if (!ready() && n++ < 15) { setTimeout(again, 200); return; }
+      openFromHash.retry = true;
+      try { openFromHash(); } finally { openFromHash.retry = false; }
+    })();
+  }
   function linkModal(m) {
     var inp = h("input", { id: "link-url", type: "text", dir: "ltr", readonly: true, style: "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" });
     inp.value = m.url;
@@ -4967,9 +4983,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (c[1] === "end") main.appendChild(box); else main.insertBefore(box, main.firstChild);
   }
   // recent mode (site/db.js, config recentDays): older history is read only when it is asked for, and the page redraws when it arrives
+  // all the history stays within reach (Moshe): the older part is read when the member scrolls to its line, or presses it
+  var olderSeen = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { olderSeen.unobserve(e.target); var b = e.target.querySelector("button"); if (b && !b.disabled) b.click(); } });
+  }, { rootMargin: "200px 0px" }) : null;
   function olderLine(label, load) {
     var b = h("button", { class: "btn quiet sm", type: "button", onclick: function () { b.disabled = true; b.replaceWith(skel(2)); load(); } }, label);
-    return h("div", { class: "older-line" }, b);
+    var line = h("div", { class: "older-line" }, b);
+    if (olderSeen) setTimeout(function () { if (line.isConnected) olderSeen.observe(line); }, 400);   // after the page settled on its place
+    return line;
   }
   function olderChatLine(s) { return LIVE && s.older ? olderLine("הודעות קודמות", function () { window.LADAAT_DB.loadOlderChat(s.id); }) : null; }
   function olderThreadsLine(s) { return olderLine("דיונים ישנים יותר", function () { window.LADAAT_DB.loadOlderThreads(s.id); }); }
