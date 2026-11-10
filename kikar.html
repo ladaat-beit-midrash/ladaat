@@ -6076,6 +6076,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
   }
   // the Hebrew months a Gregorian month spans, e.g. "תשרי–חשון תשפ״ז"
+  // the month's name as the server stored it with the summary (Hebrew months, update of the monthly summary); older Gregorian keys fall back to monthlyName
+  function monthlyLabel(x) { return (x.data && x.data.name) || monthlyName(x.period); }
   function monthlyName(period) {
     var a = new Date(period + "-01T12:00:00Z").getTime(), b = new Date(new Date(a).setUTCMonth(new Date(a).getUTCMonth() + 1)).getTime() - DAY;
     var m = hebFmt({ month: "long" }), y = hebFmt({ year: "numeric" });
@@ -6127,7 +6129,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("button", { class: "mo-x", type: "button", title: "סגירה עד הסיכום הבא", "aria-label": "סגירה עד הסיכום הבא", onclick: close }, "×"),
         h("span", { class: "issue-kicker", text: "מה למדנו החודש" }),
         row.hidden ? h("span", { class: "chip", text: "מוסתר מהחברים" }) : null),
-      h("h3", { class: "issue-title", text: monthlyName(row.period) }),
+      h("h3", { class: "issue-title", text: monthlyLabel(row) }),
       edit ? field("intro", d.intro, 2) : d.intro ? h("p", { class: "issue-note", text: d.intro }) : null,
       monthlyTopics(d.topics),
       MONTHLY.open && (d.links || edit) ? h("div", { class: "mo-links" },
@@ -6143,7 +6145,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("span", { class: "spacer" }),
         older.length ? h("select", { class: "mo-arch", "aria-label": "סיכומים קודמים", onchange: function (e) { MONTHLY.arch = e.target.value || null; MONTHLY.open = true; renderMain(); } },
           h("option", { value: "" }, "סיכומים קודמים"),
-          list.map(function (x) { var o = h("option", { value: x.period }, monthlyName(x.period)); if (MONTHLY.arch === x.period) o.selected = true; return o; })) : null,
+          list.map(function (x) { var o = h("option", { value: x.period }, monthlyLabel(x)); if (MONTHLY.arch === x.period) o.selected = true; return o; })) : null,
         isAdmin() && MONTHLY.open ? h("span", { class: "mo-admin" },
           edit ? h("button", { class: "act", type: "button", onclick: function () {
             var nd = Object.assign({}, d, { intro: fields.intro.value.trim(), links: fields.links ? fields.links.value.trim() : d.links });
@@ -6159,7 +6161,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             });
           } }, row.hidden ? "הצגה לחברים" : "הסתרה"),
           h("button", { class: "act", type: "button", onclick: function () {
-            if (!confirm("לכתוב את סיכום " + monthlyName(row.period) + " מחדש? הנוסח הנוכחי יימחק.")) return;
+            if (!confirm("לכתוב את סיכום " + monthlyLabel(row) + " מחדש? הנוסח הנוכחי יימחק.")) return;
             var db = window.LADAAT_DB.client;
             db.rpc("digest_admin_redo", { p_period: row.period }).then(function (r) {
               if (r.error) { toast("לא בוצע: " + r.error.message); return; }
