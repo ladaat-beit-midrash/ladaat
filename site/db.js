@@ -491,7 +491,7 @@
       if ("flavor" in t) st.v43 = true;   // thread kinds (update-43.sql): written back only once the column exists
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
-      st.threads.push({ tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" ? "article" : undefined, title: t.title,
+      st.threads.push({ tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
         posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });
@@ -520,6 +520,7 @@
       else if (s.key === "inner_name") st.innerName = s.value && s.value.name;
       else if (s.key === "demo_link") st.demoLink = !!(s.value && s.value.on);
       else if (s.key === "glance_members") st.glanceOn = !!(s.value && s.value.on);
+      else if (s.key === "nav_trial") st.navTrial = !!(s.value && s.value.on);   // the navigation trial switch (ניהול); not set means on
       else if (s.key === "glance_windows") st.glanceWin = s.value || {};
       else if (s.key === "issue") st.issue = s.value || null;
       else if (s.key === "inactive") st.inactiveCfg = s.value || {};   // the days before a warm word and before the management is asked (update-66)   // "הסוגיה שעל הפרק", an option; absent = off
@@ -712,7 +713,7 @@
       });
     }
     st.threads.forEach(function (t) {
-      var row = { id: t.id, space_id: spaceDbId(t.spaceId), kind: t.kind === "article" ? "article" : "thread", title: t.title, abstract: t.abstract || null,
+      var row = { id: t.id, space_id: spaceDbId(t.spaceId), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : "thread", title: t.title, abstract: t.abstract || null,
         author: t.author, pinned: !!t.pinned, tags: t.tags || [], created_at: ISO(t.ts) };   // the view count is the server's (threadViewed)
       if (st.v43) row.flavor = t.flavor || null;
       if (st.v47) row.flavors = t.flavors && t.flavors.length ? t.flavors : (t.flavor ? [t.flavor] : []);
@@ -793,6 +794,7 @@
       add("settings", "inner_name", { key: "inner_name", value: { name: st.innerName || null } });
       if (st.demoLink != null) add("settings", "demo_link", { key: "demo_link", value: { on: !!st.demoLink } });
       if (st.glanceOn != null) add("settings", "glance_members", { key: "glance_members", value: { on: !!st.glanceOn } });
+      if (st.navTrial != null) add("settings", "nav_trial", { key: "nav_trial", value: { on: !!st.navTrial } });
       if (st.glanceWin) add("settings", "glance_windows", { key: "glance_windows", value: st.glanceWin });
       if (st.issue) add("settings", "issue", { key: "issue", value: st.issue });
       if (st.inactiveCfg) add("settings", "inactive", { key: "inactive", value: st.inactiveCfg });
