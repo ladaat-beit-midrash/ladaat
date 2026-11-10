@@ -47,6 +47,8 @@ function links(list: { text: string; href: string }[]) {
 }
 const para = (html: string, color = C.ink, align = "right") => `<p style="margin:0 0 16px;font-family:${SANS};color:${color};line-height:1.75;font-size:16px;text-align:${align};">${html}</p>`;
 const MOTTO = "ולא יהיה עסק כל העולם אלא לדעת את ה׳";
+// the quiet note under anything the AI wrote (the same words as the site's .ai-note)
+const AI_NOTE = `<p style="margin:0 0 20px;font-family:${SANS};color:${C.muted};font-size:12px;line-height:1.5;text-align:right;">התוכן נוצר על ידי AI</p>`;
 // a section head, set like the gate card's heading
 const label = (t: string) => `<p style="margin:4px 0 10px;font-family:${SERIF};font-weight:700;font-size:19px;color:${C.accent};">${esc(t)}</p>`;
 
@@ -71,7 +73,8 @@ function letter(m: Row, parts: Row[], week = "") {
   let body = "", count = 0;
   // "השבוע בבית המדרש" (update-76): the week's paragraph, written once for everyone, at the top of the weekly summary
   const weekly = week && parts.some((p) => p.kind === "weekly") ? week : "";
-  if (weekly) body += label("השבוע בבית המדרש") + para(esc(weekly), C.ink, "justify");
+  // Moshe 11.11.2026: whatever the AI wrote carries a small quiet note under it, as on the site
+  if (weekly) body += label("השבוע בבית המדרש") + para(esc(weekly), C.ink, "justify").replace("margin:0 0 16px", "margin:0 0 4px") + AI_NOTE;
   for (const p of parts) {
     if (p.kind === "weekly") {
       body += label("הדיונים שהיו פעילים השבוע");
@@ -91,7 +94,7 @@ function letter(m: Row, parts: Row[], week = "") {
     : "עדכונים מ״לדעת״ · " + noteWord(count);
   const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
   const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
-  const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, ""] : []), ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
+  const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, "(התוכן נוצר על ידי AI)", ""] : []), ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
     : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
   return { from: FROM, to: [m.email], subject, html, text };
 }
