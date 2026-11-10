@@ -49,7 +49,8 @@ begin
   for m in
     select p.id, p.name, coalesce((select max(x.created_at) from posts x where x.author = p.id), p.joined_at, now()) as last_at
     from profiles p
-    where p.removed_at is null and p.name is distinct from 'לדעת את השם'
+    -- the system's test account (l364412435@gmail.com, shown as לדעת את הוי"ה) by its id, and by the name it had
+    where p.removed_at is null and p.id <> '50d832e4-4cbe-47dd-9482-544e40d8c7e4' and p.name is distinct from 'לדעת את השם'
   loop
     -- 1. the warm word, once per silence
     if m.last_at < now() - make_interval(days => warn)
@@ -59,7 +60,7 @@ begin
         'text', 'שלום ' || split_part(coalesce(m.name, ''), ' ', 1) || ',' || E'\n\n' ||
           'מה שלומך? מתגעגעים אליך בבית המדרש. כבר זמן מה לא שמענו ממך, ודבריך חסרים לנו.' || E'\n\n' ||
           'נשמח לראותך שוב: ' || link || E'\n\n' || 'בברכה,' || E'\n' || 'בית המדרש לדעת',
-        'members', jsonb_build_array(m.id)));
+        'members', jsonb_build_array(m.id), 'send', true));   -- without send:true the mail function only rehearses
       insert into inactive_notes (member_id, kind, days) values (m.id, 'warn', extract(day from now() - m.last_at)::int);
       mails := mails + 1;
     end if;
