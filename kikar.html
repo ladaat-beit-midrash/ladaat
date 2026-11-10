@@ -3388,25 +3388,75 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     Object.keys(favMap()).forEach(function (k) { o[k] = 1; });   // the member's favorites (מועדפים) come first in the same way
     return o;
   }
-  // One order for people and what they wrote, everywhere a list of them is shown (Moshe, 10.11.2026). Nothing is hidden, only reordered:
-  //   0 the member's favorites (the star), 1 the members of the circles and groups the member belongs to, 2 those who wrote in the last
-  //   30 days, 3 those who barely write. Within a tier, the order the list already had. Counted from what the page holds, once a minute.
-  var rankMemo = null;
-  function rankTiers() {
-    if (rankMemo && rankMemo.state === state && Date.now() - rankMemo.at < 60000) return rankMemo.t;
-    var t = {}, fav = favMap(), near = favIds(), since = Date.now() - 30 * DAY, wrote = {};
+  // ---------- "for you": each member sees first what fits them (Moshe, 10.11.2026) ----------
+  // With many members, not everyone interests everyone. So the home page, the default order of discussion lists and the list of members
+  // put first what is closest to this member, then everything else. Nothing is hidden: it is only the order.
+  // A score, from what the page already holds; the weights are here, in one place, to be tuned:
+  var FOR_YOU = {
+    favorite: 100,  // a member the person starred (מועדפים)
+    group: 40,      // shares a circle, a private forum or a private chat with the person; or a discussion inside one of their groups
+    talk: 6,        // each time the person answered them (a reply or a quote) or marked a message of theirs, in the last 90 days
+    talkMax: 36,    //   up to this much
+    active: 1,      // each message they wrote in the last 30 days: who writes rises, who barely writes sinks
+    activeMax: 15,  //   up to this much
+    author: 0.5,    // a discussion takes this share of its opener's score
+    tag: 4,         // for each of a discussion's tags: each discussion with that tag the person wrote in counts twice, each they opened once
+    tagMax: 30,     //   up to this much for one discussion
+    joined: 25,     // a discussion the person wrote in
+    fresh: 40,      // the newest activity: this much now, half a week later, a quarter after two weeks
+    freshDays: 7
+  };
+  var TEST_ACCOUNT = "50d832e4-4cbe-47dd-9482-544e40d8c7e4";
+  var forYouMemo = null;
+  function forYou() {
+    if (forYouMemo && forYouMemo.state === state && Date.now() - forYouMemo.at < 60000) return forYouMemo;
+    var me = state.me, now = Date.now(), fav = favMap(), near = favIds(), people = {}, talk = {}, wrote = {}, tagW = {}, mineIn = {}, authorOf = {};
     state.spaces.forEach(function (sp) { if (!sp.public && canSee(sp)) sp.members.forEach(function (m) { near[m] = 1; }); });
-    function count(p) { if (p.ts >= since && !p.deleted) wrote[p.author] = (wrote[p.author] || 0) + 1; }
-    state.threads.forEach(function (th) { th.posts.forEach(count); });
-    state.spaces.forEach(function (sp) { (sp.messages || []).forEach(count); });
-    state.users.forEach(function (u) { t[u.id] = fav[u.id] ? 0 : near[u.id] ? 1 : (wrote[u.id] || 0) >= 2 ? 2 : 3; });
-    rankMemo = { state: state, at: Date.now(), t: t };
-    return t;
+    var lists = state.threads.map(function (th) { return { t: th, posts: th.posts }; }).concat(state.spaces.map(function (sp) { return { t: null, posts: sp.messages || [] }; }));
+    lists.forEach(function (l) { l.posts.forEach(function (p) { authorOf[p.id] = p.author; }); });
+    lists.forEach(function (l) {
+      l.posts.forEach(function (p) {
+        if (p.deleted) return;
+        if (p.ts >= now - 30 * DAY) wrote[p.author] = (wrote[p.author] || 0) + 1;
+        if (p.ts >= now - 90 * DAY) {
+          // whom the person answers, and whose messages the person marks
+          if (p.author === me) [p.replyTo && authorOf[p.replyTo], p.quote && p.quote.author].forEach(function (a) { if (a && a !== me) talk[a] = (talk[a] || 0) + 1; });
+          else Object.keys(p.reactions || {}).forEach(function (e) { if ((p.reactions[e] || []).indexOf(me) !== -1) talk[p.author] = (talk[p.author] || 0) + 1; });
+        }
+        if (l.t && p.author === me) mineIn[l.t.id] = 1;
+      });
+    });
+    // the topics the person writes in and reads
+    var read = state.reads[me] || {};
+    state.threads.forEach(function (th) {
+      var w = (mineIn[th.id] ? 2 : 0) + (read["t:" + th.id] ? 1 : 0);
+      if (w) (th.tags || []).forEach(function (g) { tagW[g] = (tagW[g] || 0) + w; });
+    });
+    state.users.forEach(function (u) {
+      if (u.id === me) return;
+      // the system's test account (l364412435@gmail.com) is no member to rank: always last
+      if (u.id === TEST_ACCOUNT) { people[u.id] = -1; return; }
+      people[u.id] = (fav[u.id] ? FOR_YOU.favorite : 0) + (near[u.id] ? FOR_YOU.group : 0) +
+        Math.min(FOR_YOU.talkMax, (talk[u.id] || 0) * FOR_YOU.talk) + Math.min(FOR_YOU.activeMax, (wrote[u.id] || 0) * FOR_YOU.active);
+    });
+    forYouMemo = { state: state, at: now, people: people, tagW: tagW, mineIn: mineIn, threads: {} };
+    return forYouMemo;
   }
-  function rankOf(id) { var t = rankTiers(); return Object.prototype.hasOwnProperty.call(t, id) ? t[id] : 3; }
+  function personScore(id) { return forYou().people[id] || 0; }
+  function threadScore(th) {
+    var m = forYou();
+    if (Object.prototype.hasOwnProperty.call(m.threads, th.id)) return m.threads[th.id];
+    var sp = space(th.spaceId), tags = 0;
+    (th.tags || []).forEach(function (g) { tags += (m.tagW[g] || 0) * FOR_YOU.tag; });
+    var age = (Date.now() - lastTs(th)) / DAY;
+    var v = personScore(th.author) * FOR_YOU.author + (sp && !sp.public ? FOR_YOU.group : 0) + Math.min(FOR_YOU.tagMax, tags) +
+      (m.mineIn[th.id] ? FOR_YOU.joined : 0) + FOR_YOU.fresh * Math.pow(0.5, Math.max(0, age) / FOR_YOU.freshDays);
+    return (m.threads[th.id] = v);
+  }
+  // people (or what they wrote) by "for you": the closest first; equal scores keep the order the list had
   function favFirst(list, whoOf) {
-    return list.map(function (x, i) { return [x, i, rankOf(whoOf(x))]; })
-      .sort(function (a, b) { return a[2] - b[2] || a[1] - b[1]; })
+    return list.map(function (x, i) { return [x, i, personScore(whoOf(x))]; })
+      .sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; })
       .map(function (x) { return x[0]; });
   }
   // content for married members only: the database gives the married tag and married places only to those who may see them,
@@ -3423,8 +3473,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function shownTags() { return state.categories.filter(function (c) { return !tagClosedFor(c); }); }
   function threadsOf(sid) {
     return state.threads.filter(function (t) { return t.spaceId === sid && !threadHidden(t) && blockLevel(t.author) !== "full"; })
-      // after the pinned ones, by the ranking of who opened them (favorites, the member's groups, the active, the rest); then the newest activity
-      .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || rankOf(a.author) - rankOf(b.author) || lastTs(b) - lastTs(a); });
+      // after the pinned ones, "for you" (who opened it, the member's groups and topics, whether they wrote in it, how fresh it is)
+      .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || threadScore(b) - threadScore(a) || lastTs(b) - lastTs(a); });
   }
   function lastTs(t) { return t.posts.length ? t.posts[t.posts.length - 1].ts : t.ts; }
   function itemsOfSpace(s) {
@@ -5858,7 +5908,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
       .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
     // the member's circles first; up to 16, and balanceHome then keeps as many as end level with the other column (never fewer than 6)
-    recent = favFirst(recent.slice(0, 30), function (x) { return favIds()[x.t.author] ? x.t.author : x.p.author; }).slice(0, 16);
+    // of the 30 freshest, what fits this member first ("for you")
+    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).slice(0, 16);
     // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
     function capped(key, items, n) {
       if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };
