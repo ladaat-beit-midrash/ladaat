@@ -116,4 +116,16 @@ await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To, Ref
   const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
   for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.match(hd.get('reply-to')[0], new RegExp(TOK)); }
 });
+await t('weekly mail: "השבוע בבית המדרש" stands first, above the week\'s discussions; an updates mail never shows it', async () => {
+  const who = { member_id: 'm', email: 'a@b.c', name: 'משה', title: '', prev: null };
+  const wk = fx.letter(who, [{ ...who, kind: 'weekly', notes: null, hot: [{ t: 't1', title: 'הלכות שבת', n: 4 }] }], 'השבוע עסקו הלומדים בהלכות שבת & ב"כבוד התורה".');
+  const i = wk.html.indexOf('השבוע בבית המדרש'), j = wk.html.indexOf('הדיונים שהיו פעילים השבוע');
+  assert.ok(i > 0 && j > i, 'the paragraph comes before the list');
+  assert.ok(wk.html.includes('&amp;') && wk.html.includes('&quot;כבוד התורה&quot;'), 'escaped');
+  assert.match(wk.text, /השבוע בבית המדרש\nהשבוע עסקו/);
+  const up = fx.letter(who, [{ ...who, kind: 'updates', hot: null, notes: [{ id: 'n1', text: 'ראובן הגיב', kind: 'reply' }] }], 'פסקה');
+  assert.doesNotMatch(up.html, /השבוע בבית המדרש/);
+  const none = fx.letter(who, [{ ...who, kind: 'weekly', notes: null, hot: [] }], '');
+  assert.doesNotMatch(none.html, /השבוע בבית המדרש/);
+});
 console.log(process.exitCode ? "some failed" : `all ${n} passed`);

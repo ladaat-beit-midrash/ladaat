@@ -66,9 +66,12 @@ function grouped(notes: Note[]) {
 }
 
 // the same content as updatesMail() on the site, on the entry page's landscape: wordmark, greeting, the rows, a button
-function letter(m: Row, parts: Row[]) {
+function letter(m: Row, parts: Row[], week = "") {
   const hello = "שלום " + (/^הרב/.test(m.title || "") ? "הרב " : "") + m.name + ",";
   let body = "", count = 0;
+  // "השבוע בבית המדרש" (update-76): the week's paragraph, written once for everyone, at the top of the weekly summary
+  const weekly = week && parts.some((p) => p.kind === "weekly") ? week : "";
+  if (weekly) body += label("השבוע בבית המדרש") + para(esc(weekly), C.ink, "justify");
   for (const p of parts) {
     if (p.kind === "weekly") {
       body += label("הדיונים שהיו פעילים השבוע");
@@ -88,7 +91,7 @@ function letter(m: Row, parts: Row[]) {
     : "עדכונים מ״לדעת״ · " + noteWord(count);
   const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
   const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
-  const text = [hello, ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
+  const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, ""] : []), ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
     : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
   return { from: FROM, to: [m.email], subject, html, text };
 }
@@ -315,6 +318,25 @@ async function personal<T extends { html: string; text: string }>(mail: T, membe
   return { ...mail, html: mail.html.replace(SITE_LINK, to), text: mail.text.replace(SITE_LINK, to) };
 }
 
+// the week's paragraph: the one already written today, or the AI function writes it now (server to server, with the service key).
+// Anything that goes wrong only leaves it out: the weekly mail goes as before.
+// deno-lint-ignore no-explicit-any
+async function weekParagraph(sb: any): Promise<string> {
+  try {
+    const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const { data: have, error } = await sb.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
+    if (error) return "";   // no table yet (update-76 not run)
+    if (have) return have.hidden ? "" : String(have.data?.text || "");
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 90_000);
+    const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/ai", { method: "POST", signal: ctl.signal,
+      headers: { Authorization: "Bearer " + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "weekly" }) }).finally(() => clearTimeout(timer));
+    const j = await r.json().catch(() => null);
+    if (!r.ok) { console.error("weekly paragraph", r.status, j?.error || ""); return ""; }
+    return String(j?.data?.text || "");
+  } catch (e) { console.error("weekly paragraph", String(e)); return ""; }
+}
+
 const EMAIL = /^[^\s@<>"',;:()\[\]\\]{1,64}@[^\s@<>"',;:()\[\]\\]{1,190}\.[^\s@<>"',;:()\[\]\\]{2,24}$/;
 const DAILY = 95;
 
@@ -471,7 +493,8 @@ Deno.serve(async (req) => {
   const byMember = new Map<string, Row[]>();
   for (const r of rows) byMember.set(r.member_id, [...(byMember.get(r.member_id) || []), r]);
   const groups = [...byMember.values()];
-  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g), g[0].member_id)));
+  const week = rows.some((r) => r.kind === "weekly") ? await weekParagraph(sb) : "";
+  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, week), g[0].member_id)));
 
   const failed = (await deliver(mails)).map((i) => groups[i]);
   // what was refused goes back, so the next run tries again

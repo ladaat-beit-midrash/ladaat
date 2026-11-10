@@ -110,6 +110,10 @@ const PROMPTS: Record<string, string> = {
     "\"links\": פסקה של 2 עד 4 משפטים על הקווים המחברים: היכן דבריו של לומד אחד בדיון אחד נוגעים בדבריו של לומד אחר בדיון אחר, בשמותיהם, " +
     "\"faith\": [0 עד 3 סוגיות באמונה ובמחשבה שעלו בפורום הכללי (המסומן ״כללי״), באותו מבנה של topics; רשימה ריקה אם לא עלו]}.\n" +
     "שמות: רק שמות שמופיעים בחומר, כפי שהם. אם אין קו מחבר אמיתי, כתוב זאת בפשטות ואל תמציא.",
+  weekly: "תפקידך: כותב את ״השבוע בבית המדרש״, פסקה קצרה בראש המייל השבועי שכל החברים מקבלים.\n" +
+    "קיבלת את הדיונים הציבוריים של השבוע, עם שמות הכותבים ודבריהם. כתוב פסקה אחת של 3 עד 5 משפטים על מה שעלה בהם: הסוגיות העיקריות, ובמה עסקו הלומדים.\n" +
+    "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
+    "החזר את הפסקה בלבד: בלי כותרת, בלי ברכה, בלי רשימות ובלי Markdown.",
   chazara: "תפקידך: מכין שאלות חזרה על דפי היום.\n" +
     "חמש שאלות קצרות לפי סדר הסוגיות, שבודקות הבנה של הגמרא ושל רש״י, בלי התשובות. כל שאלה בשורה נפרדת שמתחילה ב-•.",
 };
@@ -189,6 +193,14 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const auth = req.headers.get("Authorization") || "";
+    // the weekly paragraph (update-76): asked by the mail function only, server to server, with the service key both functions hold.
+    // No member and no browser can reach this path: the key never leaves the server.
+    const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (svc && auth.length === svc.length + 7 && sameText(auth, "Bearer " + svc)) {
+      const sbody = await req.json().catch(() => ({}));
+      if (sbody?.kind !== "weekly") return reply({ error: "בקשה לא תקינה" }, 400);
+      return reply(await weeklyDigest(admin));
+    }
     const { data: u } = await admin.auth.getUser(auth.replace(/^Bearer /, ""));
     const me = u?.user?.id;
     if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
@@ -392,6 +404,64 @@ Deno.serve(async (req) => {
     return reply({ error: String((e as Error).message || e) }, 500);
   }
 });
+
+// a comparison that takes the same time wherever the texts differ
+function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+// ---------- "השבוע בבית המדרש" (update-76): one short paragraph a week, for the top of the weekly mail ----------
+// The same way as the monthly summary: the public forums only, through digest_source, over the last 7 days; written once
+// with the free model, kept in weekly_digests by the date in Israel, and the same guard against letters of another script.
+// Too little that week (under 2 discussions or 5 messages) means no paragraph, and nothing is stored.
+async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
+  const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const { data: have } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
+  if (have) return { period, data: have.hidden ? null : have.data, cached: true };
+  const [{ data: sb }, { data: sa }] = await Promise.all([
+    admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+  const b = sb?.value || {}, c = sa?.value || {};
+  if (c.enabled === false || c.features?.weekly?.on === false) return { period, data: null, off: true };
+  const to = new Date(), from = new Date(to.getTime() - 7 * 86400000);
+  const { data: rows, error } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
+  if (error) throw new AIError("source", "לא ניתן לקרוא את דיוני השבוע: " + error.message);
+  const by: Record<string, any> = {};
+  for (const r of rows || []) {
+    const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, forum: r.forum, general: r.general, posts: [] };
+    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+  }
+  const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+  const posts = list.reduce((n: number, t: any) => n + t.posts.length, 0);
+  if (list.length < 2 || posts < 5) return { period, data: null, few: true };
+  let text = "";
+  for (const t of list) {
+    const block = t.title + " · " + (t.general ? "כללי" : t.forum) + "\n" + t.posts.join("\n") + "\n\n";
+    if (text.length + block.length > 80000) continue;
+    text += block;
+  }
+  // the free quota of the day, counted on the first of the management (no member asked for it)
+  const { data: ad } = await admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
+  const L = { ...LIMITS, ...(c.limits || {}) };
+  const q = (await admin.rpc("ai_gemini_today", { member: ad?.id || null })).data || { total: 0 };
+  if (q.total >= L.daily) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה.");
+  const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "הדיונים הציבוריים של השבוע:\n\n" + text }],
+    systemFor("weekly", "gemini", false, c.prompts || {}), false, { ...b, geminiModel: model });
+  const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
+  let a: Answer;
+  try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
+  if (FOREIGN.test(a.text)) { try { const a2 = await ask(strong); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
+  if (ad?.id) await admin.rpc("ai_charge", { member: ad.id, kind: "weekly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
+  const para = a.text.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 1200);
+  if (para.length < 40) throw new AIError("bad_answer", "הפסקה השבועית לא נכתבה כראוי.");
+  const data = { text: para, from: from.getTime(), to: to.getTime(), threads: list.length, posts };
+  // two runs at once: the first one stored wins
+  await admin.from("weekly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });
+  const { data: row } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
+  return { period, data: row && !row.hidden ? row.data : null };
+}
 
 // ---------- the monthly summary ----------
 async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any): Promise<Record<string, unknown>> {
