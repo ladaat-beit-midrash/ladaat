@@ -14,6 +14,8 @@ const recent = run(process.execPath, [path.join(here, "tests", "recent-mode.js")
 if (recent.status !== 0) problems.push("בדיקות הקריאה החלקית נכשלו:\n" + recent.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 const inPlace = run(process.execPath, [path.join(here, "tests", "in-place.js")]);
 if (inPlace.status !== 0) problems.push("השינוי במקום (שלב 2ב) לא זהה לבנייה מלאה:\n" + inPlace.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
+const mailLink = run(process.execPath, [path.join(here, "tests", "mail-link.js")]);
+if (mailLink.status !== 0) problems.push("הקישור האישי במיילים לא בטוח:\n" + (mailLink.stdout || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 const rules = run(process.execPath, [path.join(here, "tests", "save-rules.js")]);
 if (rules.status !== 0) problems.push("בדיקות כללי השמירה נכשלו:\n" + rules.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 const registry = run(process.execPath, [path.join(here, "tests", "table-registry.js")]);
