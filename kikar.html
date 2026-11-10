@@ -4530,11 +4530,21 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go(v.space, v.thread, null, true); if (v.space === "__topics") { ui.tag = v.tag; render(); } }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
+  // a discussion or chat is marked read when it opens; what arrived while it stayed open on the screen was seen too, so leaving it
+  // moves the read mark forward, and those messages do not come back as "חדשה" in the lists
+  function leaveRead() {
+    var os = space(ui.space), ot = os && os.kind === "forum" && ui.thread ? thread(ui.thread) : null;
+    if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
+    var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft) return;
+    var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+    if (last > readTs(k)) markRead(k);
+  }
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
+    leaveRead();
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = "flow";   // every thread opens in continuous reading
@@ -7890,6 +7900,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }
     });
     ta.addEventListener("input", updatePop);
+    // a chat box grows with what is written in it, up to about six lines, and then scrolls (a long paste is seen before it is sent)
+    if (!t && !ta.rich) { var grow = function () { ta.style.height = ""; if (ta.scrollHeight > ta.clientHeight + 2) ta.style.height = Math.min(ta.scrollHeight + 2, 168) + "px"; }; ta.addEventListener("input", grow); setTimeout(grow, 0); }
     // "מקליד…" for the other side of a chat: one small broadcast, at most once every 3 seconds (4 in the beit midrash chat, where many are listening),
     // nothing stored. A redrawn box keeps the time of the last one, so a redraw does not send a second note at once.
     if (!t && LIVE && s.kind === "chat") {
