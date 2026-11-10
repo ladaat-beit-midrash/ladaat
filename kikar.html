@@ -561,8 +561,10 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 /* Moshe 10.11.2026: much less gold. No bar on the top edge, no rules beside the kicker or under the title, the kicker in muted ink;
    the gold numerals are the one accent left. A lighter frame, a quiet "לסיכום המלא" and a fine close mark */
 .mo-card { border-color: color-mix(in srgb, var(--line) 75%, transparent); box-shadow: none; }
-.mo-card::before, .mo-card .issue-kicker::after, .mo-card .mo-sub::after, .mo-card .issue-title::after { content: none; display: none; }
+.mo-card .issue-kicker::after, .mo-card .mo-sub::after, .mo-card .issue-title::after { content: none; display: none; }
 .mo-card .issue-kicker, .mo-card .mo-sub { color: var(--muted); letter-spacing: .08em; }
+/* the top edge: a thin line in the site's soft blue that fades out toward both ends (Moshe 10.11.2026) */
+.mo-card::before { inset-inline: 12%; height: 1px; border-radius: 0; opacity: 1; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent); }
 .mo-card .mo-links, .mo-card .mo-faith { border-inline-start-width: 1px; border-inline-start-color: var(--line); }
 .mo-card .mo-more { box-shadow: none; padding-inline: 8px; }
 .mo-card .mo-more:hover, .mo-card .mo-more:focus-visible { box-shadow: none; }
@@ -1973,8 +1975,9 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 #side.side-cats > .cat-private { --a: 4%; --b: 8%; }
 #side.side-cats > .cat-tools { --a: 9%; --b: 13%; }
 #side.side-cats > .cat-top { --tint: 0%; display: flex; justify-content: flex-start; padding: 8px 12px 10px; margin: 0; background: var(--surface); position: sticky; top: 0; z-index: 3; border-bottom: none; }
-/* the arrows stay at the top of the panel and the list scrolls beneath them; no ornament between (Moshe 10.11.2026: one quiet category) */
-#side.side-cats > .cat-top::after { content: none; display: none; }
+/* the arrows stay at the top of the panel; under them the thin gold line with its ornament (Moshe kept it), and the list scrolls beneath both */
+#side.side-cats > .cat-top::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 4; line-height: 16px; text-align: center; font-size: .7rem; color: #b08d45;
+  background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
 #side.side-cats .side-cat h3 { margin: 0 0 6px; padding-inline: 4px; color: var(--muted) !important; font-size: .84rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
 #side.side-cats .side-cat h3 .side-link { color: inherit; font: inherit; }
 #side.side-cats .side-cat section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
