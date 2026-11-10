@@ -25,16 +25,16 @@ type Answer = { text: string; tin: number; tout: number };
 
 // the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
 const ROUTES: Record<string, string> = {
-  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini",
+  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini",
   ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
 };
 const KINDS = Object.keys(ROUTES);
 const ADMIN_KINDS = ["learn", "tags", "advise"];
 // tasks that run by themselves: they never get private content, and they use the part of the quota kept for them
-const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise"];
+const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
 // the longest prompt each free task may send, so the free key cannot become anyone's general chatbot
 // daf and chazara carry the real text of the dafim from the Otzaria library (site/functions/sources)
-const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000 };
+const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000 };
 // the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
 const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
 const LIMITS = { daily: 450, perMember: 15, reserve: 80, perMinute: 8 };
@@ -104,6 +104,12 @@ const PROMPTS: Record<string, string> = {
   transcribe: "אתה מתמלל הקלטה קולית של חבר בית המדרש, בעברית (לעיתים עם מילים בארמית או בלשון הקודש ומראי מקומות).\n" +
     "כתוב את מה שנאמר, ונקה אותו בעדינות: השמט גמגומים, חזרות ומילות מילוי (״אה״, ״אמממ״), הוסף פיסוק וחלק לפסקאות קצרות. אל תוסיף תוכן, אל תפרש ואל תשנה את המשמעות או את הסגנון. מילות תורה ומראי מקומות כתוב כפי שנאמרו.\n" +
     "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור, החזר שורה ריקה.",
+  monthly: "תפקידך: כותב את ״מה למדנו החודש״, סיכום חודשי של הדיונים הציבוריים בבית המדרש, שכל החברים קוראים.\n" +
+    "קיבלת את הדיונים, כל אחד עם מספר (ד1, ד2...), שמות הכותבים ודבריהם. סכם רק את מה שנכתב בהם, בנאמנות, בלי להוסיף דעה משלך ובלי להכריע במחלוקת.\n" +
+    "החזר JSON בלבד במבנה: {\"intro\": משפט או שניים על החודש, \"topics\": [3 עד 5 סוגיות מרכזיות: {\"title\": עד 8 מילים, \"summary\": 2 עד 3 משפטים, \"people\": שמות הכותבים שהשתתפו, \"threads\": מספרי הדיונים כמו \"ד3\"}], " +
+    "\"links\": פסקה של 2 עד 4 משפטים על הקווים המחברים: היכן דבריו של לומד אחד בדיון אחד נוגעים בדבריו של לומד אחר בדיון אחר, בשמותיהם, " +
+    "\"faith\": [0 עד 3 סוגיות באמונה ובמחשבה שעלו בפורום הכללי (המסומן ״כללי״), באותו מבנה של topics; רשימה ריקה אם לא עלו]}.\n" +
+    "שמות: רק שמות שמופיעים בחומר, כפי שהם. אם אין קו מחבר אמיתי, כתוב זאת בפשטות ואל תמציא.",
   chazara: "תפקידך: מכין שאלות חזרה על דפי היום.\n" +
     "חמש שאלות קצרות לפי סדר הסוגיות, שבודקות הבנה של הגמרא ושל רש״י, בלי התשובות. כל שאלה בשורה נפרדת שמתחילה ב-•.",
 };
@@ -256,6 +262,10 @@ Deno.serve(async (req) => {
       return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
 
 
+    // the monthly summary: made once for everyone from the public forums only, by the database's own filter (digest_source,
+    // site/db/update-65.sql), never from anything the browser sends. The month before the current one; stored, then read by all.
+    if (kind === "monthly") return reply(await monthlyDigest(admin, me, prof, b, c));
+
     // privacy: every space the prompt was taken from must be one the member sees; a private one only with their approval
     const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
@@ -382,3 +392,57 @@ Deno.serve(async (req) => {
     return reply({ error: String((e as Error).message || e) }, 500);
   }
 });
+
+// ---------- the monthly summary ----------
+async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any): Promise<Record<string, unknown>> {
+  const now = new Date();
+  const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)), to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const period = from.toISOString().slice(0, 7);
+  const { data: have } = await admin.from("monthly_digests").select("period, data, hidden").eq("period", period).maybeSingle();
+  if (have) return { period, data: have.hidden ? null : have.data, cached: true };
+  const { data: rows, error } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
+  if (error) throw new AIError("source", "לא ניתן לקרוא את דיוני החודש: " + error.message);
+  // the discussions, numbered; the busiest first, and the whole within the free size
+  const by: Record<string, any> = {};
+  for (const r of rows || []) {
+    const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, forum: r.forum, general: r.general, posts: [], people: new Set() };
+    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+    if (!r.by_ai && r.author) t.people.add(r.author);
+  }
+  const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+  const posts = list.reduce((n: number, t: any) => n + t.posts.length, 0);
+  if (list.length < 2 || posts < 6) return { period, data: null, few: true };   // too little for a summary; tried again on a later visit
+  let text = "", n = 0;
+  const ids: string[] = [];
+  for (const t of list) {
+    const block = "ד" + (n + 1) + " · " + t.title + " · " + (t.general ? "כללי" : t.forum) + "\n" + t.posts.join("\n") + "\n\n";
+    if (text.length + block.length > MAX_FREE.monthly) continue;
+    text += block; ids.push(t.id); n++;
+  }
+  if (!n) return { period, data: null, few: true };
+  // the free quota, like the other automatic tasks
+  const L = { ...LIMITS, ...(c.limits || {}) };
+  const q = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
+  if (q.total >= L.daily) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
+  if (!prof.is_admin && q.mine >= L.perMember) throw new AIError("member_cap", "המכסה היומית הסתיימה.");
+  const a = await PROVIDERS.gemini([{ role: "user", content: "סיכום החודש " + period + ". הדיונים:\n\n" + text }],
+    systemFor("monthly", "gemini", true, c.prompts || {}), true, b);
+  await admin.rpc("ai_charge", { member: me, kind: "monthly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
+  const d = parseJSON(a.text);
+  if (!d || typeof d !== "object") throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
+  // discussion numbers back to real discussions; names only of people who wrote in them
+  const real = new Set(list.flatMap((t: any) => [...t.people]));
+  const clean = (arr: any) => (Array.isArray(arr) ? arr : []).slice(0, 5).map((x: any) => ({
+    title: String(x?.title || "").slice(0, 120),
+    summary: String(x?.summary || "").slice(0, 900),
+    people: (Array.isArray(x?.people) ? x.people : []).map(String).filter((p: string) => real.has(p)).slice(0, 8),
+    threads: (Array.isArray(x?.threads) ? x.threads : []).map((k: any) => ids[Number(String(k).replace(/[^\d]/g, "")) - 1]).filter(Boolean).slice(0, 6),
+  })).filter((x: any) => x.title && x.summary);
+  const data = { intro: String(d.intro || "").slice(0, 600), topics: clean(d.topics), links: String(d.links || "").slice(0, 1500),
+    faith: clean(d.faith).slice(0, 3), threads: n, posts };
+  if (!data.topics.length) throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
+  // two members at once: the first one stored wins, and both get it
+  await admin.from("monthly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });
+  const { data: row } = await admin.from("monthly_digests").select("data, hidden").eq("period", period).maybeSingle();
+  return { period, data: row && !row.hidden ? row.data : null };
+}

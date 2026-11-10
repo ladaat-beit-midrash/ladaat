@@ -485,6 +485,33 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .issue-note { margin: 0; color: var(--muted); line-height: 1.75; max-width: 70ch; }
 .issue-past { list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .issue-past li { display: flex; gap: 12px; align-items: baseline; }
+/* "מה למדנו החודש": a quiet card in the home page, numbered topics with a gold numeral, the connecting lines on a gold rule */
+.mo-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 24px 16px; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgb(20 30 60 / .04); }
+.mo-head { align-items: center; gap: 10px; }
+.mo-x { border: 0; background: none; color: var(--muted); font-size: 1.25rem; line-height: 1; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; transition: background .2s, color .2s; }
+.mo-x:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink); }
+.mo-topics { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 28px; }
+.mo-card.open .mo-topics { grid-template-columns: 1fr; gap: 14px; }
+.mo-topics li { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.mo-card.open .mo-topics li { padding: 12px 0 2px; }
+.mo-num { flex: none; font-family: var(--f-display); color: #b08a3e; font-size: 1.05rem; min-width: 1.1em; text-align: center; }
+.mo-body { flex: 1; min-width: 0; }
+.mo-title { margin: 0; font-family: var(--f-display); font-size: 1.06rem; font-weight: 600; color: var(--ink); line-height: 1.45; }
+.mo-sum { margin: 4px 0 0; color: var(--ink); opacity: .86; line-height: 1.8; max-width: 72ch; }
+.mo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: .84rem; }
+.mo-people { color: var(--muted); }
+.mo-thread { border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: none; color: var(--accent); border-radius: 999px; padding: 2px 10px; font: inherit; cursor: pointer; transition: background .2s; }
+.mo-thread:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.mo-sub { display: block; font-size: .8rem; letter-spacing: .06em; color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+.mo-links { margin-top: 6px; padding: 4px 16px 4px 0; border-inline-start: 2px solid #c9a65a; }
+.mo-links p { margin: 0; line-height: 1.85; max-width: 72ch; color: var(--ink); }
+.mo-faith { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mo-small .mo-title { font-size: .98rem; }
+.mo-foot { align-items: center; gap: 12px; margin-top: 4px; flex-wrap: wrap; }
+.mo-count { font-size: .8rem; color: var(--muted); }
+.mo-arch { font: inherit; font-size: .84rem; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; background: transparent; }
+.mo-admin { display: inline-flex; gap: 10px; }
+.mo-edit { width: 100%; font: inherit; line-height: 1.7; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
 .rep-fold { margin-top: 4px; }
 .rep-toggle { color: var(--muted); font-size: .84rem; }
 .rep-list { margin: 6px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
@@ -5725,6 +5752,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("p", { text: T("home.about") })) : null,
       FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null,
       issueCard(),
+      monthlyCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
           sinceVisitPanel(),
@@ -5763,6 +5791,107 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         )
       )
     );
+  }
+
+  // ---------- "מה למדנו החודש": the monthly summary of the public forums (site/db/update-65.sql, the AI function's "monthly" task) ----------
+  // The server writes it once a month for everyone, from the public forums only; the first visit of the month asks for it, quietly.
+  // MONTHLY = { list: [{ period, data, hidden }], open, arch, edit } ; members get only rows that are not hidden, the management all.
+  var MONTHLY = { list: null, asked: false, open: false, arch: null, edit: false };
+  function monthlyLoad() {
+    if (!LIVE) { MONTHLY.list = window.LADAAT_MONTHLY_DEMO || null; return; }   // the demo site shows a sample when one is given
+    if (MONTHLY.list) return;
+    MONTHLY.list = [];
+    var db = window.LADAAT_DB.client;
+    var read = function () {
+      return db.from("monthly_digests").select("period, data, hidden").order("period", { ascending: false }).limit(24).then(function (r) {
+        MONTHLY.list = (r && r.data) || []; renderMain();
+      }, function () {});
+    };
+    read().then(function () {
+      var d = new Date(), prev = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+      if (MONTHLY.asked || MONTHLY.list.some(function (x) { return x.period === prev; })) return;
+      MONTHLY.asked = true;
+      window.LADAAT_DB.ai({ kind: "monthly" }).then(function (r) { if (r && r.data) read(); }, function () {});
+    });
+  }
+  // the Hebrew months a Gregorian month spans, e.g. "תשרי–חשון תשפ״ז"
+  function monthlyName(period) {
+    var a = new Date(period + "-01T12:00:00Z").getTime(), b = new Date(new Date(a).setUTCMonth(new Date(a).getUTCMonth() + 1)).getTime() - DAY;
+    var m = hebFmt({ month: "long" }), y = hebFmt({ year: "numeric" });
+    var ma = m.format(a), mb = m.format(b);
+    return (ma === mb ? ma : ma + "–" + mb) + " " + y.format(b);
+  }
+  function monthlyThreads(ids) {
+    return (ids || []).map(thread).filter(function (t) { return t && canSee(space(t.spaceId)) && !threadHidden(t); });
+  }
+  function monthlyTopics(list, cls) {
+    return h("ol", { class: "mo-topics" + (cls ? " " + cls : "") }, list.map(function (x, i) {
+      var ts = monthlyThreads(x.threads);
+      return h("li", null,
+        h("span", { class: "mo-num", "aria-hidden": "true", text: String(i + 1) }),
+        h("div", { class: "mo-body" },
+          h("h5", { class: "mo-title", text: x.title }),
+          MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
+          MONTHLY.open && (x.people.length || ts.length) ? h("div", { class: "mo-meta" },
+            x.people.length ? h("span", { class: "mo-people", text: x.people.join(" · ") }) : null,
+            ts.map(function (t) { return h("button", { class: "mo-thread", type: "button", title: t.title, onclick: function () { go(t.spaceId, t.id); } }, ts.length > 1 ? snippet(t.title, 34) : "לדיון"); })) : null));
+    }));
+  }
+  function monthlyCard() {
+    monthlyLoad();
+    var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
+    if (!list.length) return null;
+    var row = MONTHLY.arch ? list.find(function (x) { return x.period === MONTHLY.arch; }) || list[0] : list[0], d = row.data;
+    if (!MONTHLY.arch && ((state.monthSeen || {})[state.me] === row.period)) return null;
+    var older = list.filter(function (x) { return x.period !== row.period; });
+    var close = function () { (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period; MONTHLY.arch = null; save(); renderMain(); };
+    var edit = MONTHLY.edit && isAdmin(), fields = {};
+    var field = function (key, val, rows) { var t = h("textarea", { class: "mo-edit", rows: rows || 3, "aria-label": "עריכת הסיכום" }); t.value = val || ""; fields[key] = t; return t; };
+    return h("section", { class: "mo-card" + (MONTHLY.open ? " open" : ""), "aria-label": "מה למדנו החודש" },
+      h("div", { class: "row mo-head" },
+        h("span", { class: "issue-kicker", text: "מה למדנו החודש" }),
+        row.hidden ? h("span", { class: "chip", text: "מוסתר מהחברים" }) : null,
+        h("span", { class: "spacer" }),
+        h("button", { class: "mo-x", type: "button", title: "סגירה עד הסיכום הבא", "aria-label": "סגירה עד הסיכום הבא", onclick: close }, "×")),
+      h("h3", { class: "issue-title", text: monthlyName(row.period) }),
+      edit ? field("intro", d.intro, 2) : d.intro ? h("p", { class: "issue-note", text: d.intro }) : null,
+      monthlyTopics(d.topics),
+      MONTHLY.open && (d.links || edit) ? h("div", { class: "mo-links" },
+        h("span", { class: "mo-sub", text: "הקווים המחברים" }),
+        edit ? field("links", d.links, 4) : h("p", { text: d.links })) : null,
+      MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
+        h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
+        monthlyTopics(d.faith, "mo-small")) : null,
+      h("div", { class: "row mo-foot" },
+        h("button", { class: "btn sm" + (MONTHLY.open ? " quiet" : ""), type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
+          onclick: function () { MONTHLY.open = !MONTHLY.open; MONTHLY.edit = false; renderMain(); } }, MONTHLY.open ? "לצמצום" : "לסיכום המלא"),
+        h("span", { class: "mo-count", text: "מתוך " + d.threads + " דיונים ו-" + d.posts + " הודעות בפורומים הפתוחים" }),
+        h("span", { class: "spacer" }),
+        older.length ? h("select", { class: "mo-arch", "aria-label": "סיכומים קודמים", onchange: function (e) { MONTHLY.arch = e.target.value || null; MONTHLY.open = true; renderMain(); } },
+          h("option", { value: "" }, "סיכומים קודמים"),
+          list.map(function (x) { var o = h("option", { value: x.period }, monthlyName(x.period)); if (MONTHLY.arch === x.period) o.selected = true; return o; })) : null,
+        isAdmin() && MONTHLY.open ? h("span", { class: "mo-admin" },
+          edit ? h("button", { class: "act", type: "button", onclick: function () {
+            var nd = Object.assign({}, d, { intro: fields.intro.value.trim(), links: fields.links ? fields.links.value.trim() : d.links });
+            window.LADAAT_DB.client.rpc("digest_admin_set", { p_period: row.period, p_data: nd, p_hidden: null }).then(function (r) {
+              if (r.error) { toast("לא נשמר: " + r.error.message); return; }
+              row.data = nd; MONTHLY.edit = false; renderMain(); toast("הסיכום עודכן");
+            });
+          } }, "שמירה") : h("button", { class: "act", type: "button", onclick: function () { MONTHLY.edit = true; renderMain(); } }, "עריכה"),
+          h("button", { class: "act", type: "button", onclick: function () {
+            window.LADAAT_DB.client.rpc("digest_admin_set", { p_period: row.period, p_data: null, p_hidden: !row.hidden }).then(function (r) {
+              if (r.error) { toast("לא נשמר: " + r.error.message); return; }
+              row.hidden = !row.hidden; renderMain(); toast(row.hidden ? "הסיכום מוסתר מהחברים" : "הסיכום גלוי לכולם");
+            });
+          } }, row.hidden ? "הצגה לחברים" : "הסתרה"),
+          h("button", { class: "act", type: "button", onclick: function () {
+            if (!confirm("לכתוב את סיכום " + monthlyName(row.period) + " מחדש? הנוסח הנוכחי יימחק.")) return;
+            var db = window.LADAAT_DB.client;
+            db.rpc("digest_admin_redo", { p_period: row.period }).then(function (r) {
+              if (r.error) { toast("לא בוצע: " + r.error.message); return; }
+              toast("כותבים את הסיכום מחדש…"); MONTHLY.list = null; MONTHLY.asked = false; renderMain();
+            });
+          } }, "כתיבה מחדש")) : null));
   }
 
   // ---------- "הסוגיה שעל הפרק": an option the management turns on (off unless switched on; while it is off nothing of it shows) ----------
@@ -8463,12 +8592,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   // ---------- credits: each person pays for their own AI use ----------
   var PRICE_LABEL = { ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
-    daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות" };
+    daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
-  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini",
+  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini",
     ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude" };
   // the tasks that can also run by themselves; they never take private content
-  var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise"];
+  var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
   var GEMINI_DEFAULT = "gemini-3.5-flash-lite";
   function balance(id) { return (state.credits || {})[id || state.me] || 0; }
   // ---- credits at cost: every AI call is charged by what it actually costs, rounded up, plus a small margin ----
