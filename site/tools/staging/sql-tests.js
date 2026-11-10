@@ -381,6 +381,55 @@ const T81 = {
   },
 };
 
+// update-82: the monthly summary of each closed forum, read only by those who may see that forum
+const MF = "00000000-0000-4000-8000-0000000082f1", PF = "00000000-0000-4000-8000-0000000082f2";
+const F82 = `insert into member_marital (member_id, married) values ('${C}', false) on conflict (member_id) do update set married = false;
+  insert into spaces (id, kind, is_public, name, owner, married_only) values ('${MF}', 'forum', false, 'כיסוי ראש', '${B}', true), ('${PF}', 'forum', false, 'חבורה', '${C}', false);
+  insert into space_members (space_id, member_id) values ('${MF}', '${B}'), ('${PF}', '${C}'), ('${PF}', '${B}')`;
+// a discussion with n messages, alternating between two writers
+const TH82 = (sp, id, tags, n, w1, w2) => `insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-0000000082${id}', '${sp}', 'thread', 'דיון ${id}', '${w1}', '${tags}');
+  insert into posts (space_id, thread_id, author, text) select '${sp}', '00000000-0000-4000-8000-0000000082${id}', case when i % 2 = 0 then '${w1}'::uuid else '${w2}'::uuid end, 'דברי תורה ' || i from generate_series(1, ${n}) i`;
+const W82 = `now() - interval '1 day', now() + interval '1 day'`;
+const T82 = {
+  "רווק לא מקבל את הסיכום של פורום לנשואים; הנשוי שחבר בו מקבל": async () => seenBy(
+    `${F82}; insert into forum_digests (space_id, period, data) values ('${MF}', '5787-02', '{"text":"x"}')`,
+    `select 'f' tbl, count(*)::int n from forum_digests where space_id = '${MF}'`,
+    (o) => o.B === "f:1" && o.C === "f:0"),
+  "סיכום של פורום סגור רגיל: רק חבריו קוראים (מנהל שאינו חבר לא)": async () => seenBy(
+    `${F82}; delete from space_members where space_id = '${PF}' and member_id = '${B}'; insert into forum_digests (space_id, period, data) values ('${PF}', '5787-02', '{"text":"x"}')`,
+    `select 'f' tbl, count(*)::int n from forum_digests where space_id = '${PF}'`,
+    (o) => o.C === "f:1" && o.B === "f:0" && o.A === "f:0"),
+  "הפורום לנשואים מוצע לסיכום רק לנשוי ולהרצה הכללית, לעולם לא לרווק": async () => {
+    const r = await as(null, `insert into member_marital (member_id, married, set_by) values ('${B}', true, '${A}') on conflict (member_id) do update set married = true;
+      ${F82}; ${TH82(MF, "a1", "{}", 6, B, A)}`,
+      `select (select count(*) from forum_digest_due('${C}', ${W82}, '5787-02') where space_id = '${MF}')::int c,
+              (select count(*) from forum_digest_due('${B}', ${W82}, '5787-02') where space_id = '${MF}')::int b,
+              (select count(*) from forum_digest_due(null, ${W82}, '5787-02') where space_id = '${MF}')::int al`);
+    const o = one(r);
+    return (o.c === 0 && o.b === 1 && o.al === 1) || r.error || JSON.stringify(o);
+  },
+  "פורום עם מעט פעילות (כותב אחד) לא מוצע, ופורום שכבר סוכם לא מוצע שוב": async () => {
+    const r = await as(null, `insert into member_marital (member_id, married, set_by) values ('${B}', true, '${A}') on conflict (member_id) do update set married = true;
+      ${F82}; ${TH82(PF, "b1", "{}", 8, C, C)}; ${TH82(MF, "b2", "{}", 6, B, A)};
+      insert into forum_digests (space_id, period, data) values ('${MF}', '5787-02', '{"text":"x"}')`,
+      `select (select count(*) from forum_digest_due(null, ${W82}, '5787-02') where space_id in ('${PF}', '${MF}'))::int n`);
+    return one(r).n === 0 || r.error || JSON.stringify(one(r));
+  },
+  "דיון עם תגית לנשואים בפורום סגור רגיל לא נכנס לסיכום שלו": async () => {
+    const r = await as(null, `insert into categories (name, sort, married_only) values ('לנשואים-82', 94, true) on conflict (name) do update set married_only = true;
+      ${F82}; ${TH82(PF, "c1", "{לנשואים-82}", 6, C, B)}; ${TH82(PF, "c2", "{}", 3, C, B)}`,
+      `select count(*)::int n, count(*) filter (where thread_id = '00000000-0000-4000-8000-0000000082c1')::int m from forum_digest_source('${PF}', ${W82})`);
+    return (one(r).n === 3 && one(r).m === 0) || r.error || JSON.stringify(one(r));
+  },
+  "חבר לא כותב סיכום ולא מריץ את פונקציות השרת": async () => {
+    const w = await as(B, `insert into forum_digests (space_id, period, data) values ('${FORUM}', '5787-02', '{}')`, "select 1");
+    const [g] = await sql(STAGING, `select has_function_privilege('authenticated', 'public.forum_digest_due(uuid,timestamptz,timestamptz,text,int,int)', 'execute') d,
+      has_function_privilege('authenticated', 'public.forum_digest_source(uuid,timestamptz,timestamptz)', 'execute') s,
+      has_table_privilege('anon', 'public.forum_digests', 'select') a`);
+    return (!!w.error && !g.d && !g.s && !g.a) || JSON.stringify({ w, g });
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -412,6 +461,15 @@ async function runAll(tests) {
     if (back.error || def.has81) { bad++; console.log("נכשל  קובץ ההחזרה " + (back.error || "השאיר את הצורות הקצרות")); } else console.log("עובר  קובץ ההחזרה מחזיר את החיפוש של עדכון 78");
     await sql(STAGING, file("update-81.sql")); await sql(STAGING, file("update-81.sql"));
     console.log("update-81 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+  } else if (which === "82") {
+    await sql(STAGING, file("update-82.sql"));
+    console.log("update-82 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T82);
+    await sql(STAGING, file("update-82-revert.sql"));
+    const [left] = await sql(STAGING, `select to_regclass('public.forum_digests') is null no_table, (select count(*) from pg_proc where proname in ('forum_digest_due', 'forum_digest_source'))::int fn`);
+    if (!left.no_table || left.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
+    await sql(STAGING, file("update-82.sql")); await sql(STAGING, file("update-82.sql"));
+    console.log("update-82 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "54") bad += await runAll(T54);
   else if (which === "55") {
     await sql(STAGING, file("update-55.sql"));

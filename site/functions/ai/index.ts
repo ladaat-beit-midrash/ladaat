@@ -110,6 +110,10 @@ const PROMPTS: Record<string, string> = {
     "\"links\": פסקה של 2 עד 4 משפטים על הקווים המחברים: היכן דבריו של לומד אחד בדיון אחד נוגעים בדבריו של לומד אחר בדיון אחר, בשמותיהם, " +
     "\"faith\": [0 עד 3 סוגיות באמונה ובמחשבה שעלו בפורום הכללי (המסומן ״כללי״), באותו מבנה של topics; רשימה ריקה אם לא עלו]}.\n" +
     "שמות: רק שמות שמופיעים בחומר, כפי שהם. אם אין קו מחבר אמיתי, כתוב זאת בפשטות ואל תמציא.",
+  forum: "תפקידך: כותב סיכום חודשי קצר של פורום סגור אחד בבית המדרש, שרק חברי הפורום קוראים, בתוך ״מה למדנו החודש״.\n" +
+    "קיבלת את הדיונים של הפורום בחודש הזה, עם שמות הכותבים ודבריהם. סכם רק את מה שנכתב בהם, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת.\n" +
+    "החזר JSON בלבד במבנה: {\"summary\": 2 עד 3 משפטים על מה שלמדו ודנו בפורום בחודש הזה, \"topics\": [1 עד 3 סוגיות: {\"title\": עד 8 מילים, \"summary\": משפט או שניים, \"people\": שמות הכותבים שהשתתפו}]}.\n" +
+    "קצר ומדויק. שמות רק כפי שהם מופיעים בחומר. בלי סופרלטיבים ובלי סימני קריאה.",
   weekly: "תפקידך: כותב את ״השבוע בבית המדרש״, פסקה קצרה בראש המייל השבועי שכל החברים מקבלים.\n" +
     "קיבלת את הדיונים הציבוריים של השבוע, עם שמות הכותבים ודבריהם. כתוב פסקה אחת של 3 עד 5 משפטים על מה שעלה בהם: הסוגיות העיקריות, ובמה עסקו הלומדים.\n" +
     "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
@@ -212,6 +216,12 @@ Deno.serve(async (req) => {
           admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
         return reply(await monthlyDigest(admin, ad.id, ad, sb1?.value || {}, sa1?.value || {}));
       }
+      // the summaries of the closed forums (update-82), for every forum that is due: run by the management from the server side
+      if (sbody?.kind === "forums") {
+        const [{ data: sb2 }, { data: sa2 }] = await Promise.all([
+          admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+        return reply(await forumDigests(admin, null, sb2?.value || {}, sa2?.value || {}, Math.min(40, Math.max(1, Number(sbody.max) || 20))));
+      }
       if (sbody?.kind !== "weekly") return reply({ error: "בקשה לא תקינה" }, 400);
       return reply(await weeklyDigest(admin));
     }
@@ -276,6 +286,13 @@ Deno.serve(async (req) => {
       return reply({ text: tx, provider: "gemini", credits: 0, usd: 0 });
     }
     const kind = String(body.kind || "ask");
+    // the member's own closed forums for the monthly summary (update-82): asked quietly on a visit, two forums at most each time.
+    // Nothing is taken from the browser but the request itself; which forums is decided by the database (forum_digest_due)
+    if (kind === "forums") {
+      const [{ data: sb3 }, { data: sa3 }] = await Promise.all([
+        admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      return reply(await forumDigests(admin, me, sb3?.value || {}, sa3?.value || {}, 2));
+    }
     if (!KINDS.includes(kind)) return reply({ error: "פעולה לא מוכרת" }, 400);
     if (ADMIN_KINDS.includes(kind) && !prof.is_admin) return reply({ error: "הנהלת בית המדרש בלבד" }, 403);
 
@@ -512,8 +529,8 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
   return { member: row.member_id, made: true, model };
 }
 
-// ---------- the monthly summary ----------
-async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any): Promise<Record<string, unknown>> {
+// ---------- the month a summary is written for (the general one and each closed forum's) ----------
+function hebMonthWindow() {
   // by the Hebrew month (Moshe, 10.11.2026): the month that ended before the current one began. A month begins at midnight in Israel
   // (an hour or two of difference does not matter here); the key is the Hebrew year and month number, e.g. "5787-02", and the name is kept.
   const heb = (t: number) => {
@@ -545,6 +562,12 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   const from = new Date(prev), to = new Date(cur), hp = heb(prev + 12 * 3600000);
   const period = hp.y + "-" + String(hp.m).padStart(2, "0");
   const name = new Intl.DateTimeFormat("he-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long" }).format(new Date(prev + 12 * 3600000)) + " " + heYear(hp.y);
+  return { from, to, period, name };
+}
+
+// ---------- the monthly summary ----------
+async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any): Promise<Record<string, unknown>> {
+  const { from, to, period, name } = hebMonthWindow();
   const { data: have } = await admin.from("monthly_digests").select("period, data, hidden").eq("period", period).maybeSingle();
   if (have) return { period, data: have.hidden ? null : have.data, cached: true };
   const { data: rows, error } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
@@ -600,4 +623,66 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   await admin.from("monthly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });
   const { data: row } = await admin.from("monthly_digests").select("data, hidden").eq("period", period).maybeSingle();
   return { period, data: row && !row.hidden ? row.data : null };
+}
+
+// ---------- the personal part of the monthly summary (update-82): one short summary per closed forum ----------
+// For a closed forum (never a chat) in which a few members wrote that month, written once on the free model and kept in forum_digests,
+// where only those who may see that forum read it (the married-only rule included). The content comes only from forum_digest_source,
+// never from the browser. member: that member's own forums, a few per visit; null: every forum that is due (the server-side run).
+async function forumDigests(admin: any, member: string | null, b: any, c: any, max: number): Promise<Record<string, unknown>> {
+  const { from, to, period, name } = hebMonthWindow();
+  if (c.enabled === false || c.features?.monthly?.on === false) return { period, off: true };
+  const { data: due, error } = await admin.rpc("forum_digest_due", { p_member: member, p_from: from.toISOString(), p_to: to.toISOString(), p_period: period });
+  if (error) throw new AIError("source", "לא ניתן לקרוא את הפורומים: " + error.message);
+  const { data: ad } = await admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
+  const L = { ...LIMITS, ...(c.limits || {}) };
+  const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+  const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
+  const made: string[] = [], failed: string[] = [];
+  let stop = "";
+  for (const f of (due || []).slice(0, max)) {
+    // the free quota of the day, counted on the first of the management (no member asked for it); a visit leaves the reserve to the other tasks
+    const q = (await admin.rpc("ai_gemini_today", { member: ad?.id || null })).data || { total: 0, minute: 0 };
+    if (q.total >= L.daily - (member ? L.reserve : 0)) { stop = "quota"; break; }
+    const { data: rows, error: e2 } = await admin.rpc("forum_digest_source", { p_space: f.space_id, p_from: from.toISOString(), p_to: to.toISOString() });
+    if (e2) { failed.push(f.space_id); continue; }
+    const by: Record<string, any> = {};
+    for (const r of rows || []) {
+      const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, posts: [], people: new Set() };
+      t.posts.push((r.by_ai ? "נציג ה-AI" : r.name || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+      if (!r.by_ai && r.name) t.people.add(r.name);
+    }
+    const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+    let text = "";
+    for (const t of list) {
+      const block = t.title + "\n" + t.posts.join("\n") + "\n\n";
+      if (text.length + block.length > 60000) continue;
+      text += block;
+    }
+    if (!text) continue;
+    const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "הפורום ״" + f.name + "״, חודש " + name + ". הדיונים:\n\n" + text }],
+      systemFor("forum", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model });
+    try {
+      let a: Answer;
+      try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
+      if (FOREIGN.test(a.text)) { try { const a2 = await ask(strong); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
+      if (ad?.id) await admin.rpc("ai_charge", { member: ad.id, kind: "monthly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
+      const d = parseJSON(a.text.replace(new RegExp(FOREIGN.source, "g"), ""));
+      const tidy = (s: unknown, n: number) => String(s || "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+      const real = new Set(list.flatMap((t: any) => [...t.people]));
+      const topics = (Array.isArray(d?.topics) ? d.topics : []).slice(0, 3).map((x: any) => ({
+        title: tidy(x?.title, 120), summary: tidy(x?.summary, 600),
+        people: (Array.isArray(x?.people) ? x.people : []).map(String).filter((p: string) => real.has(p)).slice(0, 6),
+      })).filter((x: any) => x.title && x.summary);
+      const summary = tidy(d?.summary, 700);
+      if (!summary && !topics.length) { failed.push(f.space_id); continue; }
+      const data = { forum: f.name, name, from: from.getTime(), to: to.getTime(), summary, topics, threads: list.length, posts: f.posts, people: f.people };
+      await admin.from("forum_digests").upsert({ space_id: f.space_id, period, data }, { onConflict: "space_id,period", ignoreDuplicates: true });
+      made.push(f.space_id);
+    } catch (e) {
+      if (e instanceof AIError && (e.code === "rate_limited" || e.code === "free_quota")) { stop = e.code; break; }
+      failed.push(f.space_id);
+    }
+  }
+  return { period, made: made.length, failed: failed.length, left: Math.max(0, (due || []).length - made.length - failed.length), stop: stop || undefined };
 }

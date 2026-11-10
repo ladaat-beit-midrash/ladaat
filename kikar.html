@@ -590,6 +590,14 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 /* the card ends in the signature divider instead of a plain bottom border */
 .mo-card { border-bottom-color: transparent; padding-bottom: 6px; }
 .mo-card .mo-end { margin: 2px auto 0; }
+/* "הפורומים שלך" (update-82): under the general part, each closed forum of the member in a quiet block of its own */
+.mo-card .mo-forums { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.mo-forum { display: flex; flex-direction: column; gap: 2px; }
+.mo-fname { align-self: flex-start; border: 0; background: none; padding: 0; font-family: var(--f-display); font-size: 1.04rem; font-weight: 600; color: var(--ink); cursor: pointer; transition: color .2s; }
+.mo-fname:hover, .mo-fname:focus-visible { color: var(--accent); }
+.mo-forum .mo-sum { margin-top: 2px; }
+.mo-ftopics { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 72ch; font-size: .94rem; line-height: 1.75; color: color-mix(in srgb, var(--ink) 80%, var(--surface)); }
+.mo-ft { font-weight: 600; color: var(--ink); }
 /* the signature divider: two fine lines fading out, a small ❦ between them, in a soft blue (ornRule) */
 .orn-rule { display: flex; align-items: center; gap: 12px; width: min(360px, 70%); margin: 18px auto; color: color-mix(in srgb, var(--accent) 55%, var(--surface)); font-size: .85rem; line-height: 1; }
 .orn-rule::before, .orn-rule::after { content: ""; flex: 1; height: 1px; }
@@ -6420,7 +6428,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- "מה למדנו החודש": the monthly summary of the public forums (site/db/update-65.sql, the AI function's "monthly" task) ----------
   // The server writes it once a month for everyone, from the public forums only; the first visit of the month asks for it, quietly.
   // MONTHLY = { list: [{ period, data, hidden }], open, arch, edit } ; members get only rows that are not hidden, the management all.
-  var MONTHLY = { list: null, asked: false, open: false, arch: null, edit: false };
+  var MONTHLY = { list: null, asked: false, open: false, arch: null, edit: false, forums: null, fasked: false };
   function monthlyLoad() {
     if (!LIVE) { MONTHLY.list = window.LADAAT_MONTHLY_DEMO || null; return; }   // the demo site shows a sample when one is given
     if (MONTHLY.list) return;
@@ -6437,6 +6445,33 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       MONTHLY.asked = true;
       window.LADAAT_DB.ai({ kind: "monthly" }).then(function (r) { if (r && r.data) read(); }, function () {});
     });
+    // the member's closed forums (update-82): the database gives only the forums this member may see; the server writes what is due, two at a visit
+    var readForums = function () {
+      return db.from("forum_digests").select("space_id, period, data").order("period", { ascending: false }).limit(60).then(function (r) {
+        MONTHLY.forums = (r && r.data) || []; renderMain();
+      }, function () {});
+    };
+    readForums().then(function () {
+      if (MONTHLY.fasked) return;
+      MONTHLY.fasked = true;
+      window.LADAAT_DB.ai({ kind: "forums" }).then(function (r) { if (r && r.made) readForums(); }, function () {});
+    });
+  }
+  // "הפורומים שלך": a short summary of each closed forum of the member for the month shown, under the general part
+  function monthlyForums(period) {
+    var rows = (MONTHLY.forums || []).filter(function (x) { var sp = space(x.space_id); return x.period === period && x.data && sp && canSee(sp); });
+    if (!rows.length) return null;
+    return h("div", { class: "mo-forums" },
+      h("span", { class: "mo-sub", text: "הפורומים שלך" }),
+      rows.map(function (x) {
+        var sp = space(x.space_id), d = x.data;
+        return h("div", { class: "mo-forum" },
+          h("button", { class: "mo-fname", type: "button", title: "לפורום", onclick: function () { go(sp.id); } }, spaceTitleNeutral(sp) || d.forum),
+          d.summary ? h("p", { class: "mo-sum", text: MONTHLY.open ? d.summary : snippet(d.summary, 170) }) : null,
+          MONTHLY.open && d.topics && d.topics.length ? h("ul", { class: "mo-ftopics" }, d.topics.map(function (t) {
+            return h("li", null, h("span", { class: "mo-ft", text: t.title }), " · ", t.summary);
+          })) : null);
+      }));
   }
   // the Hebrew months a Gregorian month spans, e.g. "תשרי–חשון תשפ״ז"
   // the month's name as the server stored it with the summary (Hebrew months, update of the monthly summary); older Gregorian keys fall back to monthlyName
@@ -6501,6 +6536,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
         monthlyTopics(d.faith, "mo-small")) : null,
+      monthlyForums(row.period),
       h("div", { class: "row mo-foot" },
         // a quiet outlined button with a small chevron (it turns when the summary is open), the count beside it in small muted type
         h("button", { class: "mo-more", type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
