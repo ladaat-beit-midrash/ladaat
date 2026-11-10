@@ -1349,7 +1349,8 @@
     // what this member may see has changed: only a full read can take away what is no longer theirs (a reconnect may read just the changes)
     var fullRead = function () { needFull = true; poke(true); };
     // who is on the site now: the same connection also carries presence, one small note per open page (nothing is stored)
-    var mine = channel = sb.channel("ladaat", { config: { presence: { key: String(meNow) } } });
+    // a private channel: only signed-in members may listen or send on it (update-80, rules on realtime.messages)
+    var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } });
     channel.on("presence", { event: "sync" }, function () {
       try { if (window.LADAAT_DB.onPresence) window.LADAAT_DB.onPresence(Object.keys(channel.presenceState())); } catch (e) {}
     });
@@ -1390,7 +1391,13 @@
       dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, here); }, function () {});
     });
     // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
-    channel.on("broadcast", { event: "hide" }, function () { fullRead(); });
+    // "hide" (the management hid something) reads everything again, but at most once in 15 seconds: a burst of signals is one read
+    var hideAt = 0, hideLater = null;
+    channel.on("broadcast", { event: "hide" }, function () {
+      var wait = hideAt + 15000 - Date.now();
+      if (wait <= 0) { hideAt = Date.now(); fullRead(); return; }
+      if (!hideLater) hideLater = setTimeout(function () { hideLater = null; hideAt = Date.now(); fullRead(); }, wait);
+    });
     // "מקליד…" in a private chat: a small note on the same connection (nothing is stored); the page checks that the sender belongs to that chat
     channel.on("broadcast", { event: "typing" }, function (m) {
       var p = m && m.payload;
