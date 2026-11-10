@@ -3372,10 +3372,25 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     Object.keys(favMap()).forEach(function (k) { o[k] = 1; });   // the member's favorites (מועדפים) come first in the same way
     return o;
   }
+  // One order for people and what they wrote, everywhere a list of them is shown (Moshe, 10.11.2026). Nothing is hidden, only reordered:
+  //   0 the member's favorites (the star), 1 the members of the circles and groups the member belongs to, 2 those who wrote in the last
+  //   30 days, 3 those who barely write. Within a tier, the order the list already had. Counted from what the page holds, once a minute.
+  var rankMemo = null;
+  function rankTiers() {
+    if (rankMemo && rankMemo.state === state && Date.now() - rankMemo.at < 60000) return rankMemo.t;
+    var t = {}, fav = favMap(), near = favIds(), since = Date.now() - 30 * DAY, wrote = {};
+    state.spaces.forEach(function (sp) { if (!sp.public && canSee(sp)) sp.members.forEach(function (m) { near[m] = 1; }); });
+    function count(p) { if (p.ts >= since && !p.deleted) wrote[p.author] = (wrote[p.author] || 0) + 1; }
+    state.threads.forEach(function (th) { th.posts.forEach(count); });
+    state.spaces.forEach(function (sp) { (sp.messages || []).forEach(count); });
+    state.users.forEach(function (u) { t[u.id] = fav[u.id] ? 0 : near[u.id] ? 1 : (wrote[u.id] || 0) >= 2 ? 2 : 3; });
+    rankMemo = { state: state, at: Date.now(), t: t };
+    return t;
+  }
+  function rankOf(id) { var t = rankTiers(); return Object.prototype.hasOwnProperty.call(t, id) ? t[id] : 3; }
   function favFirst(list, whoOf) {
-    var f = favIds();
-    return list.map(function (x, i) { return [x, i]; })
-      .sort(function (a, b) { return (f[whoOf(b[0])] ? 1 : 0) - (f[whoOf(a[0])] ? 1 : 0) || a[1] - b[1]; })
+    return list.map(function (x, i) { return [x, i, rankOf(whoOf(x))]; })
+      .sort(function (a, b) { return a[2] - b[2] || a[1] - b[1]; })
       .map(function (x) { return x[0]; });
   }
   // content for married members only: the database gives the married tag and married places only to those who may see them,
@@ -3392,8 +3407,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function shownTags() { return state.categories.filter(function (c) { return !tagClosedFor(c); }); }
   function threadsOf(sid) {
     return state.threads.filter(function (t) { return t.spaceId === sid && !threadHidden(t) && blockLevel(t.author) !== "full"; })
-      // after the pinned ones, discussions opened by the members of the member's circles come first; otherwise the order is as it was
-      .sort((function (f) { return function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (f[b.author] ? 1 : 0) - (f[a.author] ? 1 : 0) || lastTs(b) - lastTs(a); }; })(favIds()));
+      // after the pinned ones, by the ranking of who opened them (favorites, the member's groups, the active, the rest); then the newest activity
+      .sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || rankOf(a.author) - rankOf(b.author) || lastTs(b) - lastTs(a); });
   }
   function lastTs(t) { return t.posts.length ? t.posts[t.posts.length - 1].ts : t.ts; }
   function itemsOfSpace(s) {
@@ -4412,6 +4427,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "fold-body", id: id }, body));
     return sec;
   }
+  // the member's groups, the one with the newest message first (in a circle, its forum and its chat together)
+  function spaceLastTs(sp) {
+    var m = sp.created || 0, c = sp.circle ? circlePartner(sp) : null;
+    [sp, c].forEach(function (x) {
+      if (!x) return;
+      if (x.kind === "chat") (x.messages || []).forEach(function (p) { if (p.ts > m) m = p.ts; });
+      else threadsOf(x.id).forEach(function (th) { m = Math.max(m, lastTs(th)); });
+    });
+    return m;
+  }
+  function byActivity(list) { return list.map(function (sp) { return [sp, spaceLastTs(sp)]; }).sort(function (a, b) { return b[1] - a[1]; }).map(function (x) { return x[0]; }); }
   function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && !s.circle && canSee(s); }); }
   // the inner circle's chat sits first among the chats, looking like any other (a circle's chat lives under "החבר'ה שלי")
   function myChatsList() {
@@ -4507,18 +4533,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       circlesOn() ? h("section", { class: "side-circles" },
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלכם, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
-          ? h("ul", { class: "navlist" }, myCircles().map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
           : sideEmpty("people", "בחרו חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
       h("section", null,
         h("h3", null, sideHead("פורומים פרטיים", "__forums"), h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
         myForums.length
-          ? h("ul", { class: "navlist" }, myForums.map(function (s) { return item(s.id, mark("◇"), s.name, spaceNew(s)); }))
+          ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, mark("◇"), s.name, spaceNew(s)); }))
           : sideEmpty("book", "פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); })
       ),
       h("section", null,
         h("h3", null, sideHead("שיחות פרטיות", "__chats"), h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")),
         myChats.length
-          ? h("ul", { class: "navlist" }, myChats.map(function (s) {
+          ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
               var others = s.members.filter(function (m) { return m !== state.me; });
               return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
             }))
@@ -4827,6 +4853,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if ((ui.space === "__forums" || ui.space === "__chats") && SIDE_LINKS) { main.replaceChildren(renderSpaceTiles(ui.space === "__forums" ? "forum" : "chat")); return; }
     if (ui.space === "__profile") { main.replaceChildren(renderProfile(ui.profile || state.me)); return; }
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
+    if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
     if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs") {
@@ -5719,7 +5746,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
     if (!total) return null;
     order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
-    order = favFirst(order, function (k) { return groups[k].last.author; });   // the member's circles first, nothing left out
+    order = favFirst(order, function (k) { return groups[k].last.author; });   // by the ranking of who wrote last, nothing left out
+    // and what is new in the member's own groups comes first of all
+    order = order.filter(function (k) { return !groups[k].s.public; }).concat(order.filter(function (k) { return groups[k].s.public; }));
     return h("div", { class: "panel since-panel" }, h("h4", null, "מה חדש מאז ביקורך"),
       h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
         var g = groups[k];
@@ -9338,7 +9367,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   // ---------- admin hub: everything waiting for the admin, in one place ----------
   function adminPending() {
-    return (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew();
+    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew();
   }
 
   // ---------- "עוזר באגים": the errors members met, grouped (update-30.sql: bug_marks, scanned every night) ----------
@@ -9466,6 +9495,49 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // the management area: folders and sub-folders. The path of the open folder is kept in ui.adminPath (a list of folder ids), so going back
   // from a page opened inside a folder returns to that folder
+  // ---------- members who stopped writing (update-66.sql) ----------
+  // The server writes once to a member silent for "warn" days, and asks the management after "alert" days. Nobody leaves by themselves:
+  // here the management keeps them, or removes them (their messages stay; they can no longer come in), and can bring them back
+  function inactiveDays() { var c = state.inactiveCfg || {}; return { warn: +c.warn || 30, alert: +c.alert || 60 }; }
+  function inactiveWaiting() { return (state.inactive || []).filter(function (n) { return !n.decided && !(user(n.member) || {}).removed; }); }
+  var inactiveAsk = null;
+  function renderInactive() {
+    var d = inactiveDays(), waiting = inactiveWaiting(), removed = state.users.filter(function (u) { return u.removed; });
+    function decide(id, keep) {
+      if (!keep && inactiveAsk !== id) { inactiveAsk = id; renderMain(); return; }
+      inactiveAsk = null;
+      window.LADAAT_DB.memberDecision(id, keep).then(function () { toast(keep ? "החבר נשאר" : "החבר הוסר. ההודעות שלו נשארות"); }, function (e) { toast(calmErr(e, "save", "לא הצלחנו לשמור את ההחלטה. נסו שוב.")); });
+    }
+    function dayBox(key, label, min) {
+      var i = h("input", { type: "number", min: String(min), max: "365", value: String(d[key]), style: "width:5em", "aria-label": label, onchange: function (e) {
+        var v = Math.max(min, Math.min(365, Math.round(+e.target.value) || d[key]));
+        state.inactiveCfg = Object.assign({}, state.inactiveCfg || {}, { [key]: v });
+        if (state.inactiveCfg.alert <= (state.inactiveCfg.warn || 30)) state.inactiveCfg.alert = (state.inactiveCfg.warn || 30) + 1;
+        adminLog("שינה את " + label + " ל-" + v + " ימים"); save(); renderMain();
+      } });
+      return h("label", { class: "pref" }, h("span", { text: label }), i, h("span", { text: "ימים" }));
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("h2", { text: "חברים שהפסיקו לכתוב" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      h("p", { class: "legend", text: "חבר שלא כתב " + d.warn + " ימים מקבל מכתב אישי וחם, פעם אחת. אחרי " + d.alert + " ימים ההנהלה נשאלת כאן. אף אחד לא מוסר מעצמו. חבר שהוסר לא יכול להיכנס, וההודעות שלו נשארות. חשבון הבדיקה ״לדעת את השם״ לא נספר." }),
+      h("div", { class: "panel" }, h("h4", null, "מתי"), h("div", { style: "padding:4px 16px 12px;display:flex;gap:18px;flex-wrap:wrap" },
+        dayBox("warn", "מכתב אחרי", 7), dayBox("alert", "שאלה להנהלה אחרי", 8))),
+      h("div", { class: "panel" }, h("h4", null, "ממתינים להחלטה (" + waiting.length + ")"),
+        waiting.length ? h("ul", { class: "inv-list" }, waiting.map(function (n) {
+          var u = user(n.member);
+          return h("li", null, avatar(n.member, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "לא כתב " + n.days + " ימים · " + ago(n.ts) }),
+            h("span", { class: "spacer" }),
+            h("button", { class: "btn sm", type: "button", onclick: function () { decide(n.member, true); } }, "להשאיר"),
+            h("button", { class: "btn sm ghost", type: "button", onclick: function () { decide(n.member, false); } }, inactiveAsk === n.member ? "להסיר באמת?" : "להסיר"));
+        })) : h("div", { class: "empty", text: "אין חברים שממתינים להחלטה." })),
+      removed.length ? h("div", { class: "panel" }, h("h4", null, "הוסרו (" + removed.length + ")"),
+        h("ul", { class: "inv-list" }, removed.map(function (u) {
+          return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "הוסר " + ago(u.removed) }), h("span", { class: "spacer" }),
+            h("button", { class: "btn sm", type: "button", onclick: function () { decide(u.id, true); } }, "להחזיר"));
+        }))) : null);
+  }
   function renderAdmin() {
     var tagsWaiting = state.threads.filter(function (t) { return t.tagSuggest; }).length;
     function C(title, desc, count, onclick, show) { return { title: title, desc: desc, count: count, onclick: onclick, show: show !== false }; }
@@ -9478,6 +9550,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
         C("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", null, function () { go("__inner"); }),
         C("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד, ואף חבר לא רואה אותו", null, function () { maritalMap = null; go("__marital"); }, LIVE && !!state.v57),
+        C("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים בלי הודעה, ושאלה להנהלה אחרי " + inactiveDays().alert + ": להשאיר או להסיר", inactiveWaiting().length || null, function () { go("__inactive"); }, LIVE && !!state.inactive),
         C("מייל לחברים", "שליחת מייל חופשי מכתובת האתר, לחברים שנבחרו ולכתובות נוספות", null, function () { ui.notice = null; go("__notice"); }),
         C("גשר מייל", "חבר שמגיע לאתר רק דרך המייל: מקבל את ההודעות החדשות במייל ומשיב להן משם", null, function () { bridgeData = null; go("__bridge"); })]),
       F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
