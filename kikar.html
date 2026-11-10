@@ -1115,7 +1115,7 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .react-pop button:hover .ic, .react-pop button:focus-visible .ic { transform: translateY(-2px) scale(1.12); }
 .react-pop button:hover, .react-pop button.on { color: var(--accent); background: var(--accent-soft); }
 /* the reactions bar opens and closes smoothly: it stays laid out while hidden, only invisible, so leaving can fade too */
-.react-pop { transform-origin: right bottom; transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), visibility 0s; }
+.react-pop { transform-origin: right bottom; transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-out), visibility 0s; }
 .react-pop[hidden] { display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px) scale(.94);
   transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
 .react { border-radius: 999px !important; padding: 2px 10px 2px 8px !important; font-size: .82rem !important; font-weight: 600; }
@@ -1851,7 +1851,7 @@ html.macos #scroller:hover, html.macos .side:hover, html.macos .modal:hover, htm
   /* windows open with a quick spring from 0.96 and close the same way back; menus and reactions drop down like sheets */
   html.macos .overlay { animation: lx-fade .2s ease reverse both; }
   html.macos .overlay.lx-out { animation: lx-fade .2s ease both; }
-  html.macos .chat-menu-list { animation: mac-sheet var(--m-base) var(--m-spring) both; }
+  html.macos .chat-menu-list { animation: mac-sheet var(--m-base) var(--m-out) both; }
 }
 @keyframes mac-sheet { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 /* moving between pages: a calmer cross-fade with a short slide */
@@ -1877,10 +1877,10 @@ html[data-side="a"] .side .navitem .ct { color: var(--sd-muted); }
 /* windows rise gently from below and slide back down when closed (MODAL_RISE) */
 @media (prefers-reduced-motion: no-preference) {
   /* the one opening and closing for every window (the luxury and macOS layers' own window motions were folded into this one) */
-  html.lx-rise .modal { animation: rise-in var(--m-panel) var(--m-spring) both; transform-origin: 50% 40%; }
+  html.lx-rise .modal { animation: rise-in .28s var(--m-out) both; transform-origin: 50% 40%; }
   html.lx-rise .overlay.lx-out .modal { animation: rise-out .2s var(--m-in) both; }
 }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px) scale(.955); } to { opacity: 1; transform: none; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes rise-out { to { opacity: 0; transform: translateY(8px) scale(.985); } }
 /* the general chat grows out of its round button and is swallowed back into it (CHAT_GENIE) */
 html.lx-genie .dock-panel { animation: none !important; }
@@ -2315,7 +2315,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 /* MOTION 2: a surface grows from what opened it (springIn sets the origin) and leaves a little faster; a count that grew swells once;
    "מקליד" dots breathe; loading shows quiet bars with a slow light. Transform and opacity only */
 @media (prefers-reduced-motion: no-preference) {
-  .sf-in { animation: sf-in var(--m-panel) var(--m-spring) both; }
+  .sf-in { animation: sf-in var(--m-base) var(--m-out) both; }
   .sf-out { animation: sf-out .15s var(--m-in) both !important; pointer-events: none; }
   .ck-bump { animation: ck-bump .42s var(--m-out); }
   .tdots i { animation: tdot 1.4s ease-in-out infinite; }
@@ -2323,7 +2323,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   .tdots i:nth-child(3) { animation-delay: .36s; }
   .skel i::after { animation: skel 1.6s ease-in-out infinite; }
 }
-@keyframes sf-in { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes sf-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes sf-out { to { opacity: 0; transform: scale(.97); } }
 @keyframes ck-bump { 0% { transform: scale(1); } 35% { transform: scale(1.16); } 100% { transform: none; } }
 @keyframes tdot { 0%, 70%, 100% { opacity: .3; transform: none; } 35% { opacity: 1; transform: translateY(-2px); } }
@@ -2451,7 +2451,7 @@ html.profile-polish .prefs-panel .row .btn:hover { background: color-mix(in srgb
   :where(html.sw-mac-motion) :where(.thread-row:active, .feed-row:active, .navitem:active, .sp-tile:active, .gl-card:active) { transform: scale(.99); transition-duration: var(--m-press); }
   :where(html.sw-mac-motion) :where(a:not(.btn):active, .name-link:active, .auto-ref:active) { opacity: .6; transition-duration: var(--m-press); }
   /* menus that open inside a message drop in like a sheet */
-  html.sw-mac-motion .more-menu { animation: mac-sheet var(--m-base) var(--m-spring) both; }
+  html.sw-mac-motion .more-menu { animation: mac-sheet var(--m-base) var(--m-out) both; }
   /* the history arrows and small round buttons answer the mouse */
   :where(html.sw-mac-motion) :where(.hist-row button:hover, .icon-btn:hover) { transform: scale(1.06); }
   /* cards that lead somewhere float up a little under the mouse (never a message being read) */
@@ -2566,7 +2566,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .rich-ask { border: none; border-radius: 11px; padding: 5px 6px 5px 12px; background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
 .rich-ask label { color: var(--ink); font-weight: 500; }
-@media (prefers-reduced-motion: no-preference) { .rich-ask { animation: mac-sheet var(--m-base) var(--m-spring) both; } }
+@media (prefers-reduced-motion: no-preference) { .rich-ask { animation: mac-sheet var(--m-base) var(--m-out) both; } }
 /* the thread's header: a few calm actions, an envelope-only "סימון כלא נקרא", and "⋯ אפשרויות" holding the rest */
 .thread-title .row .act { color: color-mix(in srgb, var(--ink) 60%, transparent) !important; font-weight: 500; font-size: .84rem; padding: 4px 9px; border-radius: 8px; gap: 6px; }
 .thread-title .row .act:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 5.5%, transparent); }
@@ -2613,7 +2613,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .lx-quote { position: fixed; z-index: 40; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
   background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .84rem; font-weight: 600; box-shadow: 0 6px 18px -6px rgb(15 35 64 / .45); cursor: pointer; }
 /* both pills are centred with translateX(-50%), so their entrance keeps that shift instead of jumping sideways */
-@media (prefers-reduced-motion: no-preference) { .lx-quote:not([hidden]), .lx-top-pill:not([hidden]) { animation: pill-in var(--m-base) var(--m-spring) both; } }
+@media (prefers-reduced-motion: no-preference) { .lx-quote:not([hidden]), .lx-top-pill:not([hidden]) { animation: pill-in var(--m-base) var(--m-out) both; } }
 @keyframes pill-in { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
 /* JUMP_UNREAD: the quiet pill back to the top of the thread */
 .lx-top-pill { position: fixed; z-index: 30; bottom: 28px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); font: inherit; font-size: .86rem;
