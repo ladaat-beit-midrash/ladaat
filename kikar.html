@@ -10952,6 +10952,42 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   var RICH_JUNK = new RegExp("[\\r\\n" + String.fromCharCode(0x2028, 0xE000) + "]", "g"), RICH_NBSP = new RegExp(String.fromCharCode(0xA0), "g"), RICH_ZW = new RegExp("[" + String.fromCharCode(0x200B, 0xFEFF) + "]", "g");
   var RICH_BAD = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f" + String.fromCharCode(0x2028, 0x2029, 0xE000) + "]", "g");
   var RICH_RE = /\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])/g;
+  // a paste from Word or a web page keeps its basic shape: bold, italic, underline, headings, lists and paragraphs (Moshe, 10.11.2026).
+  // The HTML is read in an inert document (nothing in it runs or loads), and only an allow-list is copied out of it into new elements:
+  // b, i, u, a heading, a list item, a paragraph and a line break, plus an http(s) link. Colours, fonts, sizes, tables, pictures, scripts,
+  // styles and every attribute are left behind. richSer turns that into the site's own markup, and richParse draws it in the box.
+  // null when the paste has no shape to keep, and the plain words are pasted as before.
+  function pasteMarkup(html) {
+    var doc; try { doc = new DOMParser().parseFromString(html, "text/html"); } catch (e) { return null; }
+    if (!doc || !doc.body) return null;
+    var SKIP = /^(SCRIPT|STYLE|HEAD|TITLE|META|LINK|NOSCRIPT|TEMPLATE|IFRAME|FRAME|OBJECT|EMBED|SVG|MATH|CANVAS|IMG|PICTURE|VIDEO|AUDIO|SOURCE|BUTTON|INPUT|SELECT|TEXTAREA|FORM|LABEL)$/;
+    var PARA = /^(P|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN|ASIDE|BLOCKQUOTE|PRE|FIGURE|FIGCAPTION|DT|DD|TR|CAPTION|ADDRESS|CENTER|TABLE)$/;
+    var shape = 0, out = document.createElement("div");
+    function css(n) { return String((n.getAttribute && n.getAttribute("style")) || "").toLowerCase().replace(/\s+/g, ""); }
+    function el(tag, into) { var x = document.createElement(tag); into.appendChild(x); return x; }
+    function copy(n, into, head) {
+      for (var c = n.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { var v = c.nodeValue.replace(/[\s\u00a0]+/g, " "); if (v) into.appendChild(document.createTextNode(v)); continue; }
+        if (c.nodeType !== 1) continue;
+        var tg = c.tagName.toUpperCase(), st = css(c), at = into;
+        if (SKIP.test(tg) || tg.indexOf(":") !== -1 || st.indexOf("mso-list:ignore") !== -1 || st.indexOf("display:none") !== -1) continue;
+        if (tg === "BR") { el("br", into); continue; }
+        if (tg === "TD" || tg === "TH") { copy(c, into, head); into.appendChild(document.createTextNode(" ")); continue; }
+        if (/^H[1-6]$/.test(tg)) { at = el("h3", into); shape++; copy(c, at, true); continue; }
+        if (tg === "LI" || (tg === "P" && /MsoListParagraph/i.test(c.className || ""))) { at = el("li", into); shape++; copy(c, at, head); continue; }
+        if (PARA.test(tg)) { at = el("div", into); copy(c, at, head); if (tg === "P") el("br", el("div", into)); continue; }
+        if (tg === "A") { var hr = (c.getAttribute("href") || "").trim(); if (/^https?:\/\/[^\s<>"']+$/i.test(hr)) { at = el("a", into); at.setAttribute("data-href", hr); shape++; } copy(c, at, head); continue; }
+        var bold = !head && (((tg === "B" || tg === "STRONG") && !/font-weight:(normal|[1-4]00)/.test(st)) || /font-weight:(bold|[6-9]00)/.test(st));
+        var ital = tg === "I" || tg === "EM" || st.indexOf("font-style:italic") !== -1;
+        var und = tg === "U" || /text-decoration[^;]*underline/.test(st);
+        if (bold) { at = el("b", at); shape++; } if (ital) { at = el("i", at); shape++; } if (und) { at = el("u", at); shape++; }
+        copy(c, at, head);
+      }
+    }
+    copy(doc.body, out, false);
+    if (!shape) return null;
+    return richSer(out).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").replace(/^\n+|\n+$/g, "");
+  }
   function richPrefix(n, kind, dflt) { var p = n.getAttribute("data-p"); return p != null && RICH_PFX[kind].test(p) ? p : dflt; }
   // DOM -> markup. plain: only the words (used to read the text before the caret for the @ picker)
   function richSer(root, plain) {
@@ -11112,7 +11148,18 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       exec("insertHTML", parts.map(function (l) { return "<div>" + (l ? esc(l) : "<br>") + "</div>"; }).join(""));
     }
     // paste and drop: only the words, never HTML (an <img onerror>, a style, a script all arrive as harmless text)
-    el.addEventListener("paste", function (e) { e.preventDefault(); plainIn((e.clipboardData && e.clipboardData.getData("text/plain")) || ""); });
+    // a paste that has a shape (Word, a web page) keeps it through pasteMarkup's allow-list; anything else is pasted as the plain words
+    function richIn(mk) {
+      var box = document.createElement("div"); box.appendChild(richParse(mk));
+      var one = box.childNodes.length === 1 && box.firstChild.tagName === "DIV";
+      exec("insertHTML", one ? box.firstChild.innerHTML : box.innerHTML);
+    }
+    el.addEventListener("paste", function (e) {
+      e.preventDefault();
+      var cd = e.clipboardData, tx = (cd && cd.getData("text/plain")) || "", html = (cd && cd.getData("text/html")) || "";
+      var mk = html && html.length < 2000000 ? pasteMarkup(html) : null;
+      if (mk) richIn(mk.replace(RICH_BAD, "")); else plainIn(tx);
+    });
     el.addEventListener("dragstart", function (e) { e.preventDefault(); });
     el.addEventListener("dragover", function (e) { e.preventDefault(); });
     el.addEventListener("drop", function (e) {
