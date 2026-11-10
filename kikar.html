@@ -558,6 +558,8 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .mo-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); transition: transform var(--m-base) var(--m-out); }
 .mo-more[aria-expanded="true"] .mo-chev { transform: translateY(1px) rotate(-135deg); }
 .mo-card .mo-count { font-size: .78rem; }
+/* a shorter screen: the monthly card a little tighter, so it fits under the photo without scrolling */
+@media (max-height: 800px) { .mo-card { padding: 18px 26px 14px; gap: 8px; } .mo-card .issue-title { font-size: 1.35rem; } .mo-card .issue-title::after { margin-top: 6px; } .mo-card .mo-foot { margin-top: 2px; padding-top: 10px; } .mo-card .issue-note { line-height: 1.65; } }
 .rep-fold { margin-top: 4px; }
 .rep-toggle { color: var(--muted); font-size: .84rem; }
 .rep-list { margin: 6px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
@@ -1039,7 +1041,8 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: 12px; color: var(--head-ink);
-  min-height: 190px; aspect-ratio: 2.5 / 1; max-height: 340px; text-shadow: 0 1px 10px rgb(10 8 5 / .45);
+  /* Moshe 10.11.2026: on an ordinary desktop screen (1366x768, 1920x1080) the photo and the whole closed monthly card fit in the first screen */
+  height: clamp(130px, calc(100vh - 500px), 330px); text-shadow: 0 1px 10px rgb(10 8 5 / .45);
   background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
 /* the book photos, faint behind the pages of the site */
 html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
