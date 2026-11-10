@@ -4984,9 +4984,32 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // recent mode (site/db.js, config recentDays): older history is read only when it is asked for, and the page redraws when it arrives
   // all the history stays within reach (Moshe): the older part is read when the member scrolls to its line, or presses it
+  // The message just under the line keeps its place on the screen while the older ones arrive above it, so the line moves out of view
+  // and does not ask again by itself (and a link that opened an old message stays on it).
   var olderSeen = window.IntersectionObserver ? new IntersectionObserver(function (es) {
-    es.forEach(function (e) { if (e.isIntersecting) { olderSeen.unobserve(e.target); var b = e.target.querySelector("button"); if (b && !b.disabled) b.click(); } });
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      olderSeen.unobserve(e.target);
+      var b = e.target.querySelector("button"); if (!b || b.disabled) return;
+      var below = e.target.parentNode && e.target.parentNode.querySelector("[data-post]");
+      var anchor = below ? { id: below.id, top: below.getBoundingClientRect().top } : null;
+      b.click();
+      if (anchor) keepPlace(anchor);
+    });
   }, { rootMargin: "200px 0px" }) : null;
+  function scrollerOf(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) { var o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p; }
+    return document.scrollingElement;
+  }
+  // for three seconds, the anchor message is put back where it was each time the list is drawn again above it
+  function keepPlace(anchor) {
+    var until = Date.now() + 3000;
+    (function frame() {
+      var el = document.getElementById(anchor.id);
+      if (el) { var d = el.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) scrollerOf(el).scrollTop += d; }
+      if (Date.now() < until) requestAnimationFrame(frame);
+    })();
+  }
   function olderLine(label, load) {
     var b = h("button", { class: "btn quiet sm", type: "button", onclick: function () { b.disabled = true; b.replaceWith(skel(2)); load(); } }, label);
     var line = h("div", { class: "older-line" }, b);
