@@ -2002,6 +2002,11 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 /* Moshe 10.11.2026: "+ פורום חדש" and the like are a small + with words in the accent colour; a soft ground appears only under the pointer */
 #side .side-add { border: none !important; box-shadow: none !important; background: none; padding: 0 8px; border-radius: 7px; }
 #side .side-add:hover, #side .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* Moshe 11.11.2026: a hairline gold frame, very thin and quiet; it warms a little under the pointer */
+#side .side-add { box-shadow: inset 0 0 0 .75px color-mix(in srgb, var(--pres-gold) 55%, transparent) !important; padding: 0 10px 0 9px; border-radius: 6px;
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+#side .side-add:hover, #side .side-add:focus-visible { box-shadow: inset 0 0 0 .75px color-mix(in srgb, var(--pres-gold) 85%, transparent) !important;
+  background: color-mix(in srgb, var(--pres-gold) 6%, transparent); }
 .side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px;
   background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
   transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
