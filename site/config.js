@@ -12,6 +12,10 @@ window.LADAAT_CONFIG = {
   // phase 2a, on since 8.11.2026 after the staging load test: read the last 90 days, older history on demand. 0 = read everything, as before
   recentDays: 90,
   // phase 2b, steps 1-4, on since 10.11.2026 (Moshe approved; on in staging through the tests): direct writes, the state changed in place,
-  // only the changed part redrawn, and search and unread counts by the server (update-62). Step 5 (smallSignIn) stays off for now.
-  directWrites: true, liveInPlace: true, partialRedraw: true, serverSearch: true
+  // only the changed part redrawn, and search and unread counts by the server (update-62).
+  directWrites: true, liveInPlace: true, partialRedraw: true, serverSearch: true,
+  // step 5, on since 10.11.2026 (Moshe: only the first read is small, all the history stays within reach): the sign-in reads 3 days, the
+  // unread counts come from the server, and the rest comes on demand: older messages on scroll, an old discussion or message from a link,
+  // and search over everything. Checked on staging. 0 brings back the 90 days of recentDays at sign-in
+  smallSignIn: 3
 };
