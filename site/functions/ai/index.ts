@@ -204,6 +204,14 @@ Deno.serve(async (req) => {
     if (svc && auth.length === svc.length + 7 && sameText(auth, "Bearer " + svc)) {
       const sbody = await req.json().catch(() => ({}));
       if (sbody?.kind === "weekly_personal") return reply(await weeklyPersonal(admin, sbody.row));
+      // the monthly summary, written from the server side too (a check or a scheduled run), in the name of the first admin
+      if (sbody?.kind === "monthly") {
+        const { data: ad } = await admin.from("profiles").select("id, is_admin").eq("is_admin", true).limit(1).maybeSingle();
+        if (!ad) return reply({ error: "אין מנהל" }, 500);
+        const [{ data: sb1 }, { data: sa1 }] = await Promise.all([
+          admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+        return reply(await monthlyDigest(admin, ad.id, ad, sb1?.value || {}, sa1?.value || {}));
+      }
       if (sbody?.kind !== "weekly") return reply({ error: "בקשה לא תקינה" }, 400);
       return reply(await weeklyDigest(admin));
     }
@@ -567,7 +575,7 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   // written once a month for everyone, so the stronger free model (the management may name another: settings.ai.monthlyModel), and the lighter
   // one if it fails. A letter from another script (an Armenian or Cyrillic slip of the model inside a Hebrew word) means one more try.
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
-  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום החודש " + period + ". הדיונים:\n\n" + text }],
+  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום חודש " + name + ". הדיונים:\n\n" + text }],
     systemFor("monthly", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model });
   const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
   let a: Answer;
