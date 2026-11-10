@@ -9810,7 +9810,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
-          n ? h("span", { class: "new-pill", text: n + " הודעות חדשות" }) : null,
+          n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           h("span", { class: "spacer" }),
           h("span", { class: "counts" },
             h("span", { title: "צפיות" }, icon("eye"), String(t.views || 0)),
@@ -13392,7 +13392,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           d.active.length ? h("div", null, h("b", null, "הפורומים והשיחות הפעילים השבוע"),
             h("ul", { class: "mail-list" }, d.active.slice(0, 6).map(function (x) { return h("li", null, mailA(spaceTitle(x.s) + " · " + x.n + " הודעות", function () { go(x.s.id); })); }))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
-            h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + x.n + " הודעות חדשות", function () { go(x.t.spaceId, x.t.id); })); }))) : null,
+            h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + (x.n === 1 ? "הודעה חדשה" : x.n + " הודעות חדשות"), function () { go(x.t.spaceId, x.t.id); })); }))) : null,
           h("p", { class: "legend", text: "הלייקים והתודות נספרים על ההודעות שכתבת בחודש האחרון. המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));
     }
     return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "מיילים" },
