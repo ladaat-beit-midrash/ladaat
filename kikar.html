@@ -489,6 +489,10 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 /* "מה למדנו החודש": a quiet card in the home page, numbered topics with a gold numeral, the connecting lines on a gold rule */
 .mo-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 24px 16px; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgb(20 30 60 / .04); }
 .mo-head { align-items: center; gap: 10px; }
+.mo-head .mo-x { margin-inline: -6px 0; }
+/* a dismissed card (dismissCard): it fades and rises a little while its height, padding and margin ease away */
+.card-out { opacity: 0; transform: translateY(-6px); height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important;
+  border-width: 0 !important; transition: opacity .22s ease, transform .28s var(--m-out), height .28s var(--m-out), padding .28s var(--m-out), margin .28s var(--m-out), border-width .28s var(--m-out); }
 .mo-x { border: 0; background: none; color: var(--muted); font-size: 1.25rem; line-height: 1; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; transition: background .2s, color .2s; }
 .mo-x:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink); }
 .mo-topics { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 28px; }
@@ -1019,6 +1023,10 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 /* outline icons: blue line, white fill */
 .ic { width: 17px; height: 17px; flex: none; fill: var(--surface); stroke: var(--accent); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
+/* the few hidden things that fade out instead of vanishing keep their box while hidden (they are invisible and unclickable then);
+   this rule is more specific than the general one above, which stays for everything else */
+.react-pop[hidden] { display: flex !important; }
+.lx-quote[hidden], .lx-top-pill[hidden], .lx-peek[hidden] { display: block !important; }
 .like-wrap { position: relative; display: inline-flex; }
 .react-pop { position: absolute; bottom: calc(100% + 6px); inset-inline-start: 0; z-index: 8; display: flex; gap: 2px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 10px 28px rgb(15 35 64 / .16); white-space: nowrap; }
 .react-pop button { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; border: none; background: none; border-radius: 999px; padding: 6px 10px; font-size: .72rem; color: var(--muted); font-weight: 600; }
@@ -5937,7 +5945,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       // a few words on what this place is, until the member closes them
       !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
         h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
-          h("button", { class: "act", type: "button", onclick: function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
+          h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
         h("p", { text: T("home.about") })) : null,
       FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null,
       issueCard(),
@@ -6026,6 +6034,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             ts.map(function (t) { return h("button", { class: "mo-thread", type: "button", title: t.title, onclick: function () { go(t.spaceId, t.id); } }, ts.length > 1 ? snippet(t.title, 34) : "לדיון"); })) : null));
     }));
   }
+  // a card the member closes leaves gently: it fades and rises a little while its height eases to nothing (about 0.28s),
+  // and only then is it really removed (done: save the choice and redraw). No motion: at once
+  function dismissCard(card, done) {
+    if (!card || STILL) { done(); return; }
+    card.style.height = card.offsetHeight + "px"; card.style.overflow = "hidden";
+    void card.offsetHeight;
+    card.classList.add("card-out");
+    var fin = false, end = function () { if (fin) return; fin = true; done(); };
+    card.addEventListener("transitionend", function (ev) { if (ev.target === card && ev.propertyName === "height") end(); });
+    setTimeout(end, 380);
+  }
   function monthlyCard() {
     monthlyLoad();
     var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
@@ -6033,15 +6052,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var row = MONTHLY.arch ? list.find(function (x) { return x.period === MONTHLY.arch; }) || list[0] : list[0], d = row.data;
     if (!MONTHLY.arch && ((state.monthSeen || {})[state.me] === row.period)) return null;
     var older = list.filter(function (x) { return x.period !== row.period; });
-    var close = function () { (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period; MONTHLY.arch = null; save(); renderMain(); };
+    var close = function (e) {
+      dismissCard(e && e.currentTarget && e.currentTarget.closest(".mo-card"), function () { (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period; MONTHLY.arch = null; save(); renderMain(); });
+    };
     var edit = MONTHLY.edit && isAdmin(), fields = {};
     var field = function (key, val, rows) { var t = h("textarea", { class: "mo-edit", rows: rows || 3, "aria-label": "עריכת הסיכום" }); t.value = val || ""; fields[key] = t; return t; };
     return h("section", { class: "mo-card" + (MONTHLY.open ? " open" : ""), "aria-label": "מה למדנו החודש" },
+      // in Hebrew the close mark belongs at the top right: the start of the row, before the kicker
       h("div", { class: "row mo-head" },
+        h("button", { class: "mo-x", type: "button", title: "סגירה עד הסיכום הבא", "aria-label": "סגירה עד הסיכום הבא", onclick: close }, "×"),
         h("span", { class: "issue-kicker", text: "מה למדנו החודש" }),
-        row.hidden ? h("span", { class: "chip", text: "מוסתר מהחברים" }) : null,
-        h("span", { class: "spacer" }),
-        h("button", { class: "mo-x", type: "button", title: "סגירה עד הסיכום הבא", "aria-label": "סגירה עד הסיכום הבא", onclick: close }, "×")),
+        row.hidden ? h("span", { class: "chip", text: "מוסתר מהחברים" }) : null),
       h("h3", { class: "issue-title", text: monthlyName(row.period) }),
       edit ? field("intro", d.intro, 2) : d.intro ? h("p", { class: "issue-note", text: d.intro }) : null,
       monthlyTopics(d.topics),
