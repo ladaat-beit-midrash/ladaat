@@ -1492,9 +1492,9 @@ td.num { font-variant-numeric: tabular-nums; }
   background: #1d2f43; color: #f3ead6; border: 1px solid rgb(234 217 176 / .32);
   box-shadow: 0 14px 34px rgb(15 35 64 / .28), 0 2px 6px rgb(15 35 64 / .12);
   font-family: var(--f-display); font-size: 1.05rem; font-weight: 400; line-height: 1.45; letter-spacing: .01em;
-  animation: toast-in var(--m-panel) var(--m-spring) both; }
+  animation: toast-in var(--m-fast) var(--m-out) both; }
 .toast.out { animation: toast-out .2s var(--m-in) forwards; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .toast, .toast.out { animation: none; } }
 /* what has not reached the database: a quiet, constant line until it has */
@@ -1633,7 +1633,8 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 }
 @media (prefers-reduced-motion: no-preference) {
   /* a message seen for the first time settles in softly; only that one, never the ones already on the page */
-  .post.fresh, .bubble.fresh { animation: in var(--m-panel) var(--m-out) both; }
+  .post.fresh, .bubble.fresh { animation: in .28s var(--m-out) both; }
+  .row-in { animation: sw-in .3s var(--m-out) both; }
   @keyframes in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
 }
 /* every window inside the site: rounded, light, with a gold hairline and a soft entrance */
@@ -5996,22 +5997,31 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // "מה חדש מאז ביקורך": what is unread (the same read marks as everywhere else), by place, newest first; nothing at all when nothing is new
+  // audit 10.11.2026: a row that joins a home list while the page is open (a live message from someone else) eases in once;
+  // the first drawing of each list, a redraw, and a row that only moved up stay still
+  var ROWS = {};
+  function rowMarker(group) {
+    var first = !ROWS[group], known = ROWS[group] || (ROWS[group] = {});
+    return function (k) { var isNew = !first && !known[k] && !STILL; known[k] = 1; return isNew ? "row-in" : ""; };
+  }
+  var sinceWasEmpty = null;
   function sinceVisitPanel() {
-    var groups = {}, order = [], total = 0;
+    var mark = rowMarker("since"), groups = {}, order = [], total = 0;
     allItems().forEach(function (x) {
       if (!isNew(x.p, x.key) || x.p.deleted || x.p.pending) return;
       var g = groups[x.key]; if (!g) { g = groups[x.key] = { s: x.s, t: x.t, n: 0, last: x.p }; order.push(x.key); }
       g.n++; total++; if (x.p.ts > g.last.ts) g.last = x.p;
     });
+    var appears = sinceWasEmpty === true && !!total && !STILL; sinceWasEmpty = !total;
     if (!total) return null;
     order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
     order = favFirst(order, function (k) { return groups[k].last.author; });   // by the ranking of who wrote last, nothing left out
     // and what is new in the member's own groups comes first of all
     order = order.filter(function (k) { return !groups[k].s.public; }).concat(order.filter(function (k) { return groups[k].s.public; }));
-    return h("div", { class: "panel since-panel" }, h("h4", null, "מה חדש מאז ביקורך"),
+    return h("div", { class: "panel since-panel" + (appears ? " row-in" : "") }, h("h4", null, "מה חדש מאז ביקורך"),
       h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
         var g = groups[k];
-        return h("li", null, h("button", { type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
+        return h("li", { class: mark(k) }, h("button", { type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
           h("span", { class: "nm" }, h("b", { text: g.t ? g.t.title : spaceTitle(g.s) }), h("br"),
             h("span", { class: "where", style: "font-size:.82rem;color:var(--muted)", text: (g.t ? spaceTitle(g.s) + " · " : "") + user(g.last.author).name + " · " + ago(g.last.ts) })),
           h("span", { class: "new-pill", text: g.n + (g.n === 1 ? " חדשה" : " חדשות") })));
@@ -6112,9 +6122,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           sinceVisitPanel(),
           h("div", { class: "panel" },
             h("h4", null, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים")),
-            recent.length ? h("ul", { class: "feed home-excerpts" }, recent.map(function (x) {
-              return feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id });
-            })) : h("div", { class: "empty", text: W("עוד אין דיונים.", "עוד אין חידושים.") }),
+            recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
+              var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
+            }); })()) : h("div", { class: "empty", text: W("עוד אין דיונים.", "עוד אין חידושים.") }),
             h("div", { style: "padding:10px 16px" }, h("button", { class: "act", type: "button", onclick: function () { go("general"); } }, W(H("לכל הדיונים בפורום", "לכל הדיונים בבית המדרש"), "לכל החידושים בבית המדרש")))),
           ),
         h("div", { class: "main" },
