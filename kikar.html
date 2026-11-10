@@ -1522,8 +1522,8 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .sum-out { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-height: 100px; line-height: 1.7; font-size: .93rem; }
 .sum-out.idle { color: var(--muted); }
 /* Moshe 11.11.2026: whatever the AI wrote carries a small, quiet note under it (aiNote(); the boxes it fills get the same words after them) */
-.ai-note, .sum-out:not(.idle)::after { display: block; margin: 8px 0 0; font-family: var(--f-body); font-size: .74rem; font-style: normal; font-weight: 400; letter-spacing: .01em; line-height: 1.4; color: color-mix(in srgb, var(--muted) 85%, transparent); white-space: normal; }
-.sum-out:not(.idle)::after { content: "התוכן נוצר על ידי AI"; }
+.ai-note, .sum-out.ai-made::after { display: block; margin: 8px 0 0; font-family: var(--f-body); font-size: .74rem; font-style: normal; font-weight: 400; letter-spacing: .01em; line-height: 1.4; color: color-mix(in srgb, var(--muted) 85%, transparent); white-space: normal; }
+.sum-out.ai-made::after { content: "התוכן נוצר על ידי AI"; }
 .lbl { font-size: .78rem; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
 
 .overlay { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / .45); display: grid; place-items: center; padding: 16px; }
@@ -2467,7 +2467,8 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 @media (prefers-reduced-motion: no-preference) { .mcard:hover .mcard-sheen { opacity: 1; } }
 /* Moshe 10.11.2026: the card sharper and clearer: plain paper with no photo wash, grain or hover haze, one crisp edge instead of the inner gold frame,
    darker text without the embossed shadow, and the avatar without its glow. The soft corners stay */
-.mcard-face { background: #fcfaf6 !important; border: 1px solid rgb(29 47 67 / .2);
+/* only the paper's colour: the shorthand "background" also took away the sunrise picture of the card (Moshe 11.11.2026: the picture stays) */
+.mcard-face { background-color: #fcfaf6 !important; border: 1px solid rgb(29 47 67 / .2);
   box-shadow: 0 1px 2px rgb(29 47 67 / .1), 0 14px 30px -18px rgb(29 47 67 / .38) !important; }
 .mcard-face::before, .mcard-face::after, .mcard-sheen, .mcard-orn { display: none !important; }
 .mcard-mark { filter: none; }
@@ -6790,7 +6791,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!m.started) { if (m.topic) topic.value = m.topic; about.value = m.about || ""; m.topicDraft = topic.value; m.aboutDraft = about.value; m.started = true; }
     else { topic.value = m.topicV || m.topicDraft || ""; about.value = m.aboutV || m.aboutDraft || ""; }
     topic.oninput = function () { m.topicDraft = topic.value; }; about.oninput = function () { m.aboutDraft = about.value; };
-    var out = h("div", { id: "sheet-out", class: "sum-out" + (m.text ? "" : " idle"), "aria-live": "polite", text: m.text || "דף המקורות יופיע כאן: מקורות לפי הסדר (עם מראה מקום), שורה קצרה על כל מקור, ושאלות לדיון." });
+    var out = h("div", { id: "sheet-out", class: "sum-out" + (m.text ? (m.ai ? " ai-made" : "") : " idle"), "aria-live": "polite", text: m.text || "דף המקורות יופיע כאן: מקורות לפי הסדר (עם מראה מקום), שורה קצרה על כל מקור, ושאלות לדיון." });
     var err = h("div", { class: "err", "aria-live": "polite" });
     function make(e) {
       e.preventDefault();
@@ -6802,10 +6803,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         "הנושא: " + m.topicV + "\n" + (m.aboutV ? "דגשים: " + m.aboutV + "\n" : "") + "\n" +
         "מבנה הדף:\nכותרת\nמקורות: 6 עד 10 מקורות לפי סדר הלימוד. לכל מקור: מראה מקום מדויק בשורה נפרדת, ומתחתיה שורה אחת על מה ללמוד ממנו. אל תצטט את לשון המקור ואל תמציא מקורות; אם אינך בטוח במראה מקום, כתוב ״לבדוק:״ לפניו.\nשאלות לדיון: 4 עד 6 שאלות פתוחות.\n" +
         "כתוב בעברית, כל כותרת בשורה נפרדת ותבליטים שמתחילים ב-•. בלי Markdown.";
-      m.busy = true; m.text = "מכין את הדף…"; renderModal();
-      sample(prompt, { cache: false, onText: function (u) { m.text = u.text; var el = document.getElementById("sheet-out"); if (el) { el.textContent = u.text; el.className = "sum-out"; } } })
-        .then(function (r) { m.text = r.text; })
-        .catch(function (e2) { refund("sheet"); m.text = aiError(e2); })
+      m.busy = true; m.ai = false; m.text = "מכין את הדף…"; renderModal();
+      sample(prompt, { cache: false, onText: function (u) { m.text = u.text; m.ai = true; var el = document.getElementById("sheet-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; } } })
+        .then(function (r) { m.text = r.text; m.ai = true; })
+        .catch(function (e2) { refund("sheet"); m.ai = false; m.text = aiError(e2); })
         .then(function () { m.busy = false; if (ui.modal === m) renderModal(); });
     }
     function toDraft() {
@@ -9134,7 +9135,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("div", { class: "panel" }, h("h4", null, "הלימוד היום"),
       h("div", { class: "main", style: "gap:10px;padding:0 16px 16px" },
         h("b", { text: learn.label }),
-        ch && ch.text ? h("div", { class: "sum-out", text: ch.text }) : null,
+        ch && ch.text ? h("div", { class: "sum-out ai-made", text: ch.text }) : null,
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
           h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "dafim", learn: learn }); } }, "פתיחת הדפים"),
           ai && aiFeat("chazara") && !(ch && ch.text && !ch.failed) ? h("button", { class: "btn ai sm", type: "button", disabled: !!(ch && ch.busy), onclick: function () { ui.chazara = null; loadChazara(learn, false); } },
@@ -9145,12 +9146,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var learn = m.learn || todayDafim();
     var ta = h("textarea", { id: "daf-text", rows: 5, placeholder: "הדביקו כאן את הקטע מהגמרא, או את המילים שקשה להבין" }); ta.value = m.text || "";
     var q = h("input", { id: "daf-q", type: "text", placeholder: "מה לא ברור? (לא חובה)" }); q.value = m.q || "";
-    var out = h("div", { class: "sum-out" + (m.out ? "" : " idle"), id: "daf-out", "aria-live": "polite", text: m.out || "הביאור יופיע כאן." });
+    var out = h("div", { class: "sum-out" + (m.out ? (m.outAi ? " ai-made" : "") : " idle"), id: "daf-out", "aria-live": "polite", text: m.out || "הביאור יופיע כאן." });
     function run(kind) {
       m.text = ta.value.trim(); m.q = q.value.trim();
       if (!m.text) { ta.focus(); return; }
       if (m.busy || !needSample() || !charge(kind)) return;
-      m.busy = kind; m.out = kind === "dafdeep" ? "מעיין…" : "מבאר…"; renderModal();
+      m.busy = kind; m.outAi = false; m.out = kind === "dafdeep" ? "מעיין…" : "מבאר…"; renderModal();
       var ask = kind === "dafdeep"
         ? "עיין בקטע הבא מהגמרא: הסבר את פשט הסוגיא שלב אחר שלב, את שיטת רש״י, ואת עיקר דברי התוספות והראשונים כשהם ידועים לך בוודאות. עד 400 מילים."
         : "באר בקצרה ובפשטות את הקטע הבא מהגמרא: תרגום המילים הארמיות הקשות, ופשט הדברים בשניים או שלושה משפטים. עד 120 מילים.";
@@ -9168,7 +9169,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           (hit ? "\n\nהעמוד שבו נמצא הקטע, דף " + hebNum(hit.n) + (hit.s === "a" ? " ע״א" : " ע״ב") + " (" + LIB_CREDIT + "). השתמש בו כדי להבין את ההקשר:\nגמרא:\n" +
             hit.page.gemara.slice(0, 9000) + (hit.page.rashi ? "\n\nרש״י:\n" + hit.page.rashi.slice(0, 9000) : "") : ""), { cache: false });
       })
-        .then(function (r) { m.out = r.text; })
+        .then(function (r) { m.out = r.text; m.outAi = true; })
         .catch(function (e) { refund(kind); m.out = aiError(e); })
         .then(function () { m.busy = false; if (ui.modal === m) renderModal(); });
     }
@@ -9343,8 +9344,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (sum.scope === "auto" || !scopes.some(function (x) { return x[0] === sum.scope; })) sum.scope = scopes[0][0];
     if (!sum.kind) sum.kind = "full";
     var key = sum.scope + "|" + ctx.key + "|" + sum.days + "|" + (sum.scope === "thread" ? sum.kind : "");
-    if (sum.key !== key && !sum.busy) { sum.text = ""; sum.key = key; }
-    var out = h("div", { class: "sum-out" + (sum.text ? "" : " idle"), id: "sum-out", "aria-live": "polite",
+    if (sum.key !== key && !sum.busy) { sum.text = ""; sum.ai = false; sum.key = key; }
+    var out = h("div", { class: "sum-out" + (sum.text ? (sum.ai ? " ai-made" : "") : " idle"), id: "sum-out", "aria-live": "polite",
       text: sum.text || (sum.scope !== "thread" ? "הסיכום יפרט את הנושאים, ההחלטות, המחשבות והכיוונים בתקופה שבחרתם."
         : sum.kind === "map" ? "מפת העמדות: סיכום קצר של הדיון לפי העמדות, המקורות שהובאו לכל עמדה, והשאלות שנשארו פתוחות."
         : "הסיכום יפרט מי טען מה, איפה המחלוקת, מה הוסכם ומה נשאר פתוח.") });
@@ -9424,14 +9425,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       (aiCfg().summaryRules ? "הוראות לסיכום מאת הנהלת בית המדרש: " + aiCfg().summaryRules + "\n\n" : "") +
       ask + "\n\nכתוב כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•. ציין שמות של משתתפים כשזה עוזר להבין מי אמר מה. היה נאמן למה שנכתב ואל תוסיף דברים שלא נאמרו. בלי Markdown.\n\n" +
       "החומר:\n" + material;
-    sum.busy = true; sum.text = "מסכם…"; renderAside();
+    sum.busy = true; sum.ai = false; sum.text = "מסכם…"; renderAside();
     aiSend(from, ok.consent);
     sample(prompt, { cache: false, onText: function (u) {
       if (sum.key !== key) return;
-      sum.text = u.text; var el = document.getElementById("sum-out"); if (el) { el.textContent = u.text; el.className = "sum-out"; }
+      sum.text = u.text; sum.ai = true; var el = document.getElementById("sum-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; }
     } })
-      .then(function (res) { if (sum.key === key) sum.text = res.text; })
-      .catch(function (e) { refund("summary"); if (sum.key === key) sum.text = aiError(e); })
+      .then(function (res) { if (sum.key === key) { sum.text = res.text; sum.ai = true; } })
+      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } })
       .then(function () { sum.busy = false; renderAside(); });
   }
 
