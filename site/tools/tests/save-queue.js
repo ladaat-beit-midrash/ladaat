@@ -70,6 +70,20 @@ const open = async (sv, storage) => { const t = tab(sv, storage); const st = awa
 const postsOf = (sv, id = NEW) => sv.db.posts.filter((p) => p.id === id);
 
 const CASES = {
+  "שתי לשוניות של אותו חבר חולקות תור אחד: כל הודעה מגיעה פעם אחת, ושני התורים מתרוקנים": async () => {
+    const sv = server(seed()), storage = browserStorage();
+    const one = await open(sv, storage), two = await open(sv, storage);
+    sv.mode = "offline";
+    write(one.st, "מהלשונית הראשונה", NEW);
+    write(two.st, "מהלשונית השנייה", "00000000-0000-4000-8000-0000000000de");
+    await one.DB.sync(one.st); await two.DB.sync(two.st);
+    sv.mode = "ok"; await pause(150);
+    await one.DB.retrySaves(); await two.DB.retrySaves(); await pause(60);
+    assert.strictEqual(postsOf(sv, NEW).length, 1, "הראשונה פעם אחת");
+    assert.strictEqual(postsOf(sv, "00000000-0000-4000-8000-0000000000de").length, 1, "השנייה פעם אחת");
+    assert.strictEqual(one.DB.saveState().waiting + two.DB.saveState().waiting, 0, "שני התורים ריקים");
+    assert.strictEqual(one.DB.saveState().refused.length + two.DB.saveState().refused.length, 0, "בלי סירובים");
+  },
   "המסנן של החבר חסם הודעה: מסומנת כחסומה, לא נשלחת שוב לבד, שאר השורות ממשיכות, ואפשר לבטל": async () => {
     const sv = server(seed()); sv.filter = { posts: true };
     const { DB, st } = await open(sv, browserStorage());
