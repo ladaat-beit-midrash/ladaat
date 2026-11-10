@@ -489,6 +489,12 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .issue-note { margin: 0; color: var(--muted); line-height: 1.75; max-width: 70ch; }
 .issue-past { list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
 .issue-past li { display: flex; gap: 12px; align-items: baseline; }
+/* 11.11.2026: "הסוגיה שעל הפרק" speaks the same language as "מה למדנו החודש": the kicker in blue display type with a fine gold
+   hairline under it, fuller in the centre and fading at the ends; the note in a darker, more readable ink */
+.issue-card .issue-kicker { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; letter-spacing: .02em; }
+.issue-card .issue-kicker::after { content: ""; display: block; width: 120px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
+.issue-card .issue-note { color: color-mix(in srgb, var(--ink) 78%, var(--surface)); }
 /* "מה למדנו החודש": a quiet card in the home page, numbered topics with a gold numeral, the connecting lines on a gold rule */
 .mo-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 24px 16px; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgb(20 30 60 / .04); }
 .mo-head { align-items: center; gap: 10px; }
