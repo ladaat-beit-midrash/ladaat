@@ -5090,6 +5090,49 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     __unread:    ["nat-flowers", "end", "50% 70%"],
     __glance:    ["paint-lake", "end", "50% 55%"]
   };
+  // MONTHLY_IMAGES (Moshe, 11.11.2026): the same pictures all Hebrew month, a new set the next, so a member remembers a month by its pictures.
+  // SCENES above says where each picture sits; each month only changes WHICH picture sits in a slot. Slots not in SCENES (entry pages, home hero, mail, sidebar, beit-midrash entry) are fixed and never change.
+  // Two themes: libraries / the Torah (pages of reading) and nature (the quiet pages); every month leans on one mood that fits its season and days.
+  var MONTHLY_IMAGES = true;
+  var SCENE_MONTH_FORCE = 0;   // 1-13 (Tishri .. Elul; 6 and 7 are the two Adars) to look at another month; 0 = this month
+  var LIB_POOL = ["torah", "lib-grand", "lib-spiral", "lib-hall", "lib-old", "lib-large", "lib-shelves"];
+  var LIB_OFFSET = { general: 0, thread: 3, __articles: 5 };
+  var NAT_SLOTS = ["proposals", "chat", "__events", "__home", "__guide", "__saved", "__unread", "__glance", "__chavruta", "forum"];
+  var NAT_MOODS = {
+    sky:      ["cont-birds-sun", "cont-birds-sea", "cont-birds-mtn", "paint-sunset", "nat-sea"],
+    water:    ["nat-waterfall", "nat-stream", "nat-cascade", "nat-brook", "nat-rocks", "nat-waterfall2", "paint-stream", "paint-river"],
+    mountain: ["nat-peaks", "paint-lake", "nat-lake-pink", "nat-lake-calm", "nat-hills", "paint-lake2"],
+    spring:   ["nat-blossom", "nat-flowers", "nat-hills", "nat-brook", "paint-stream"],
+    stone:    ["city-wall", "paint-sunset", "cont-birds-mtn", "nat-peaks", "paint-lake2"]
+  };
+  //                 Tishri  Heshvan Kislev Tevet   Shevat  Adar I  Adar II Nisan   Iyar    Sivan   Tamuz   Av      Elul
+  var MONTH_MOOD = [null, "sky", "water", "sky", "mountain", "spring", "spring", "spring", "water", "spring", "mountain", "sky", "stone", "sky"];
+  function hebMonthNo() {
+    if (SCENE_MONTH_FORCE) return SCENE_MONTH_FORCE;
+    try {
+      var p = new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long" }).formatToParts(new Date());
+      var mn = String((p.filter(function (x) { return x.type === "month"; })[0] || {}).value || "").toLowerCase();
+      var order = [[/^tis/, 1], [/^h?e?s?hv|^chesh|^marc/, 2], [/^kis/, 3], [/^tev/, 4], [/^she?v/, 5], [/^adar i$|^adar 1/, 6], [/^adar/, 7], [/^nis/, 8], [/^iy/, 9], [/^siv/, 10], [/^tam/, 11], [/^av/, 12], [/^elul/, 13]];
+      for (var i = 0; i < order.length; i++) if (order[i][0].test(mn)) return order[i][1];
+    } catch (e) { }
+    return 0;
+  }
+  var natOrderCache = null;
+  function natOrder(m) {
+    if (natOrderCache) return natOrderCache;
+    var lead = (NAT_MOODS[MONTH_MOOD[m]] || []).slice(), r = m % (lead.length || 1);
+    lead = lead.slice(r).concat(lead.slice(0, r));   // months of the same mood (the three of spring) still open differently
+    var all = [];
+    Object.keys(NAT_MOODS).forEach(function (k) { NAT_MOODS[k].forEach(function (f) { if (all.indexOf(f) < 0) all.push(f); }); });
+    return natOrderCache = lead.concat(all.filter(function (f) { return lead.indexOf(f) < 0; }));
+  }
+  function pickScene(key, base) {
+    var m = MONTHLY_IMAGES ? hebMonthNo() : 0;
+    if (!m) return base;
+    if (LIB_OFFSET.hasOwnProperty(key)) return LIB_POOL[(m + LIB_OFFSET[key]) % LIB_POOL.length];
+    var i = NAT_SLOTS.indexOf(key);
+    return i < 0 ? base : natOrder(m)[i] || base;
+  }
   function sceneKey() {
     if (ui.space.indexOf("__") === 0) return ui.space;
     var s = space(ui.space);
@@ -5108,7 +5151,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!c) return;
     var box = sceneBoxes[key];
     if (!box) {
-      var img = h("img", { src: "media/" + c[0] + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + c[2] });
+      var img = h("img", { src: "media/" + pickScene(key, c[0]) + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + c[2] });
       img.onload = function () { img.classList.add("on"); };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true" }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
