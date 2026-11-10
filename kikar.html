@@ -112,12 +112,13 @@ img.av { object-fit: cover; }
 .pdot { display: none; width: 7px; height: 7px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres); }
 .pdot.on { display: inline-block; }
 /* the dot on a circle: its centre on the circle's edge at the top-right (about 15% in from each side), sized to the circle */
-.av[data-pres] { position: relative; --pd: 7px; --pr: 1.5px; }
-.av.sm[data-pres] { --pd: 5.5px; --pr: 1.25px; }
-.av.lg[data-pres] { --pd: 9px; --pr: 1.75px; }
-.av.xl[data-pres] { --pd: 13px; --pr: 2.5px; }
+/* small and soft at every size (Moshe, 10.11.2026): 7-8px even on the large profile circle, a thin white ring, a touch of transparency */
+.av[data-pres] { position: relative; --pd: 6.5px; --pr: 1.25px; }
+.av.sm[data-pres] { --pd: 5px; --pr: 1px; }
+.av.lg[data-pres] { --pd: 7.5px; --pr: 1.5px; }
+.av.xl[data-pres] { --pd: 8px; --pr: 1.5px; }
 .av.on[data-pres]::after { content: ""; position: absolute; top: calc(14.6% - var(--pd) / 2); right: calc(14.6% - var(--pd) / 2); width: var(--pd); height: var(--pd);
-  box-sizing: border-box; border-radius: 50%; background: var(--pres); box-shadow: 0 0 0 var(--pr) var(--surface); pointer-events: none; }
+  box-sizing: border-box; border-radius: 50%; background: color-mix(in srgb, var(--pres) 88%, var(--surface)); box-shadow: 0 0 0 var(--pr) var(--surface); pointer-events: none; }
 /* on the business card: the same blue point in its top corner, inside the gold frame, with a light ring and only a faint halo that breathes slowly */
 .mcard-face > .mcard-pres { position: absolute; top: 18px; right: 18px; width: 7px; height: 7px; margin: 0; z-index: 2; box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
 .mcard-pres::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
@@ -1270,6 +1271,10 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .thread-row .t span { font-size: .85rem; color: var(--muted); }
 .thread-row .n { font-size: .85rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .empty { padding: 28px 16px; text-align: center; color: var(--muted); }
+/* "nothing here yet" inside a panel (Moshe, 10.11.2026): a quiet line in the display type between two short hairlines, not a bare grey sentence */
+.panel > .empty { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 18px 20px 20px; font-family: var(--f-display); font-size: .94rem;
+  color: color-mix(in srgb, var(--ink) 52%, var(--surface)); line-height: 1.5; }
+.panel > .empty::before, .panel > .empty::after { content: ""; flex: 0 1 28px; height: 1px; background: color-mix(in srgb, var(--accent) 22%, var(--line)); }
 
 .posts { display: flex; flex-direction: column; gap: 10px; }
 .post { display: flex; gap: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
@@ -1730,7 +1735,8 @@ html.macos :focus:not(:focus-visible) { outline: none; }
 html.macos #scroller, html.macos .side, html.macos .modal, html.macos .bubbles { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s ease; }
 html.macos #scroller:hover, html.macos .side:hover, html.macos .modal:hover, html.macos .bubbles:hover { scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; }
 @media (prefers-reduced-motion: no-preference) {
-  html.macos #scroller, html.macos .side, html.macos .bubbles { scroll-behavior: smooth; }
+  /* not the chat lists: their scroll is put back by the script after each redraw, and a smooth glide there read as the list jumping */
+  html.macos #scroller, html.macos .side { scroll-behavior: smooth; }
   /* windows open with a quick spring from 0.96 and close the same way back; menus and reactions drop down like sheets */
   html.macos .overlay { animation: lx-fade .2s ease reverse both; }
   html.macos .overlay.lx-out { animation: lx-fade .2s ease both; }
@@ -1767,6 +1773,9 @@ html[data-side="a"] .side .navitem .ct { color: var(--sd-muted); }
 @keyframes rise-out { to { opacity: 0; transform: translateY(8px) scale(.985); } }
 /* the general chat grows out of its round button and is swallowed back into it (CHAT_GENIE) */
 html.lx-genie .dock-panel { animation: none !important; }
+/* the side panel switched to another talk: only its contents cross-fade, quietly */
+@media (prefers-reduced-motion: no-preference) { .dock-panel.dock-swap > :not(.dock-head) { animation: dock-swap .22s ease both; } }
+@keyframes dock-swap { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   html.lx-genie .dock-panel.genie-in { animation: genie-in .42s var(--m-spring) both !important; }
   html.lx-genie .dock-panel.genie-out { animation: genie-out .32s var(--m-in) both !important; pointer-events: none; }
@@ -1835,6 +1844,28 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 #side.side-cats .side-cat section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 #side.side-cats .side-cat .side-foot { margin: 0; padding: 0; border: none; }
 #side.side-cats .cat-private .fold h3 { margin: 0; padding: 0; }
+/* the private places (Moshe, 10.11.2026): clear headings in the display type, refined "+" keys, and a graceful empty state */
+#side.side-cats .cat-private section > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding-inline: 4px 0;
+  color: var(--ink) !important; font-family: var(--f-display) !important; font-size: .95rem !important; font-weight: 700 !important; letter-spacing: .01em !important; }
+#side.side-cats .cat-private h3 .side-add { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border: none; border-radius: 999px;
+  background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .74rem; font-weight: 600; letter-spacing: 0;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent); transition: background-color var(--m-fast) ease, box-shadow var(--m-fast) ease; }
+#side.side-cats .cat-private h3 .side-add .ic { width: 12px; height: 12px; stroke-width: 2.2; }
+#side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
+  transition: border-color var(--m-fast) ease, background-color var(--m-fast) ease, color var(--m-fast) ease; }
+.side-empty:hover, .side-empty:focus-visible { border-style: solid; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--surface); color: var(--ink); }
+.side-empty-ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.side-empty-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.side-empty-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side-empty-t b { color: var(--accent); font-size: .78rem; font-weight: 600; }
+/* the home page's side lists: a quiet "עוד" under a short list */
+.home-more { display: inline-flex; align-items: center; gap: 6px; margin: 2px 12px 10px; padding: 3px 10px; border: none; border-radius: 999px; background: none;
+  color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background-color var(--m-fast) ease; }
+.home-more:hover, .home-more:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.home-more-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); }
 #side.side-cats .cat-private .fold.open h3 { margin-bottom: 6px; }
 #side.side-cats .cat-private .fold-btn { width: 100%; padding: 4px; color: inherit; background: none; }
 #side.side-cats .cat-private .fold-btn:hover { color: var(--ink); }
@@ -3705,7 +3736,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var face = h("div", { class: "mcard-face" },
       // the site's emblem: "לדעת" in gold foil with its ornament (two fine lines and a ❦) under it
       h("div", { class: "mcard-emblem", "aria-hidden": "true" }, h("span", { class: "mcard-mark", text: "לדעת" }), h("span", { class: "mcard-orn", text: "❦" })),
-      pdot(id, "mcard-pres"),
       h("div", { class: "mcard-main" },
         avatar(id, "lg"),
         h("div", { class: "mcard-id" },
@@ -4430,6 +4460,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
       title, h("span", { class: "go", "aria-hidden": "true" }));
   }
+  // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
+  function sideEmpty(ic, text, cta, onpick) {
+    return h("button", { class: "side-empty", type: "button", onclick: onpick },
+      h("span", { class: "side-empty-ic", "aria-hidden": "true" }, icon(ic)),
+      h("span", { class: "side-empty-t" }, h("span", { text: text }), h("b", { text: cta })));
+  }
   function renderSide() {
     var side = document.getElementById("side");
     var myForums = myForumsList(), myChats = myChatsList();
@@ -4472,12 +4508,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלכם, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
           ? h("ul", { class: "navlist" }, myCircles().map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
-          : h("div", { class: "empty-note", text: "בחרו חברים לקבוצה קבועה, עם פורום וצ'אט משלה." })) : null,
+          : sideEmpty("people", "בחרו חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
       h("section", null,
         h("h3", null, sideHead("פורומים פרטיים", "__forums"), h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
         myForums.length
           ? h("ul", { class: "navlist" }, myForums.map(function (s) { return item(s.id, mark("◇"), s.name, spaceNew(s)); }))
-          : h("div", { class: "empty-note", text: "פתחו פורום והזמינו אליו את מי שתרצו." })
+          : sideEmpty("book", "פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); })
       ),
       h("section", null,
         h("h3", null, sideHead("שיחות פרטיות", "__chats"), h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")),
@@ -4486,7 +4522,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               var others = s.members.filter(function (m) { return m !== state.me; });
               return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
             }))
-          : h("div", { class: "empty-note", text: "אין שיחות עדיין." })
+          : sideEmpty("chat", "עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); })
       ),
       // the topics are the last section of the same category as the private places: only the plain hairline between sections
       !FEATURES.tags ? null : SIDE_COLLAPSE ? foldSection("tags", "נושאים", tagList, ui.space === "__topics") : h("section", null, h("h3", null, "נושאים"), tagList)),
@@ -4598,8 +4634,34 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function olderThreadsLine(s) { return olderLine("דיונים ישנים יותר", function () { window.LADAAT_DB.loadOlderThreads(s.id); }); }
   // a message slides in only the first time it is shown, not again on every redraw of the page
   var shownPosts = {};
-  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return " fresh"; }
-  function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); applyPops(); }
+  // a message eases in only when it arrives while its list is already on the screen. The first drawing of a chat or a discussion (opening it,
+  // switching the side panel to it) shows its messages still: otherwise every one of them would rise at once and the whole list would jump
+  var listDrawn = {}, freshQuiet = false;
+  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return freshQuiet ? "" : " fresh"; }
+  function quietFirst(key, draw) {
+    var was = freshQuiet; freshQuiet = !listDrawn[key]; listDrawn[key] = 1;
+    try { return draw(); } finally { freshQuiet = was; }
+  }
+  function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); }
+  // the home page's two columns end together: the recent discussions (drawn up to 16) keep only as many rows as reach the other column's end,
+  // never fewer than 6. Measured after drawing, rows only shown or hidden, nothing moves by itself
+  function balanceHome() {
+    if (ui.space !== "__home") return;
+    var g = document.querySelector("#main .home-grid"), cols = g ? g.querySelectorAll(":scope > .main") : [];
+    if (cols.length < 2) return;
+    var a = cols[0], b = cols[1], rows = a.querySelectorAll(".home-excerpts > li");
+    if (!rows.length || getComputedStyle(g).display !== "grid" && getComputedStyle(g).display !== "flex") return;
+    rows.forEach(function (r) { r.hidden = false; });
+    var end = b.getBoundingClientRect().bottom;
+    // a row goes only when more than half of it would hang below the other column, so neither side ends far short
+    for (var i = rows.length - 1; i >= 6; i--) {
+      var over = a.getBoundingClientRect().bottom - end, hgt = rows[i].getBoundingClientRect().height;
+      if (over <= hgt / 2) break;
+      rows[i].hidden = true;
+    }
+    // measured once more when the page has settled (fonts, the first arrival's motion)
+    clearTimeout(balanceHome.t); if (!balanceHome.again) balanceHome.t = setTimeout(function () { balanceHome.again = true; balanceHome(); balanceHome.again = false; }, 700);
+  }
 
   // ---------- floating chat of the beit midrash ----------
   // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
@@ -4711,6 +4773,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var panel = ui.dockOpen ? h("section", { class: "dock-panel", "data-s": s.id, "aria-label": title }, head, renderChat(s, true)) : null;
     dock.replaceChildren(panel || document.createTextNode(""), fab);
     if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
+    // the panel moved to another talk: its contents cross-fade quietly, the panel itself stays still
+    if (panel && was && !STILL) panel.classList.add("dock-swap");
     // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
     if (CHAT_GENIE && !STILL) { if (panel && !was) genie(panel, fab, "in"); else if (!panel && was) { dock.insertBefore(was, fab); genie(was, fab, "out"); } }
     applyPops();   // a mark given in the side panel keeps its motion through the panel's own redraws
@@ -5719,7 +5783,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
       .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
-    recent = favFirst(recent.slice(0, 30), function (x) { return favIds()[x.t.author] ? x.t.author : x.p.author; }).slice(0, 8);   // the member's circles first
+    // the member's circles first; up to 16, and balanceHome then keeps as many as end level with the other column (never fewer than 6)
+    recent = favFirst(recent.slice(0, 30), function (x) { return favIds()[x.t.author] ? x.t.author : x.p.author; }).slice(0, 16);
+    // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
+    function capped(key, items, n) {
+      if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };
+      return { shown: items.slice(0, n), more: h("button", { class: "home-more", type: "button", onclick: function () { (ui.homeMore = ui.homeMore || {})[key] = true; renderMain(); } },
+        "עוד " + (items.length - n), h("span", { class: "home-more-chev", "aria-hidden": "true" })) };
+    }
+    var fl = capped("follows", follows().map(thread).filter(function (t) { return t && canSee(space(t.spaceId)); }), 4), tg = capped("tagged", tagged, 3), rp = capped("replies", replies, 3);
     var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
@@ -5765,16 +5837,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("li", null, h("button", { type: "button", onclick: function () { go("__saved"); } }, icon("bookmark"), h("span", { class: "nm", text: "שמורים" }))),
               h("li", null, h("button", { type: "button", onclick: function () { go("__drafts"); } }, icon("msgs"), h("span", { class: "nm", text: "טיוטות" }),
                 draftEntries().n ? h("span", { class: "new-pill", text: String(draftEntries().n) }) : null)))),
-          follows().length ? h("div", { class: "panel" }, h("h4", null, "במעקב שלך"),
-            h("ul", { class: "act-list" }, follows().map(thread).filter(function (t) { return t && canSee(space(t.spaceId)); }).map(function (t) {
+          fl.shown.length ? h("div", { class: "panel" }, h("h4", null, "במעקב שלך"),
+            h("ul", { class: "act-list" }, fl.shown.map(function (t) {
               var n = threadNew(t);
               return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
                 icon("bookmark"), h("span", { class: "nm", text: t.title }), n ? h("span", { class: "new-pill", text: n + " חדשות" }) : h("span", { class: "where", style: "font-size:.8rem;color:var(--muted)", text: "אין חדש" })));
-            }))) : null,
+            })), fl.more) : null,
           h("div", { class: "panel" }, h("h4", null, "תייגו אותך"),
-            tagged.length ? h("ul", { class: "feed" }, tagged.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אף אחד לא תייג אותך לאחרונה." })),
+            tg.shown.length ? h("ul", { class: "feed" }, tg.shown.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אף אחד לא תייג אותך לאחרונה." }), tg.more),
           h("div", { class: "panel" }, h("h4", null, "הגיבו לך"),
-            replies.length ? h("ul", { class: "feed" }, replies.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אין תגובות חדשות להודעות שלך." })),
+            rp.shown.length ? h("ul", { class: "feed" }, rp.shown.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אין תגובות חדשות להודעות שלך." }), rp.more),
           h("div", { class: "panel" }, h("h4", null, S("סיומים קרובים")),
             events.length ? h("ul", { class: "act-list" }, events.map(function (e) {
               return h("li", null, h("button", { type: "button", onclick: function () { go("__events"); } },
@@ -6686,7 +6758,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // ----- thread as a reply tree -----
-  function renderThread(s, t) {
+  function renderThread(s, t) { return quietFirst("t:" + t.id, function () { return renderThreadBody(s, t); }); }
+  function renderThreadBody(s, t) {
     var byId = {}, kids = {}, roots = [];
     var isArticle = t.kind === "article", lead = isArticle ? t.posts[0] : null;
     var posts = isArticle ? t.posts.slice(1) : t.posts;
@@ -7244,7 +7317,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } }, icon(info.icon));
     }));
   }
-  function renderChat(s, inDock) {
+  function renderChat(s, inDock) { return quietFirst((inDock ? "d:" : "m:") + s.id, function () { return renderChatList(s, inDock); }); }
+  function renderChatList(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     var key = keyOf(s, null), seen = seenTs(key), divided = false;
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
@@ -11723,11 +11797,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         var near = sc ? sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140 : false, own = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
         var fresh = renderChat(s).querySelector("#bubbles"); list.replaceWith(fresh);
         if (own) fresh.scrollTop = fresh.scrollHeight;
-        if (sc) { if (near) sc.scrollTop = sc.scrollHeight; else sc.scrollTop = y; }
+        // the page keeps its place at once (no smooth glide), so a live redraw never shows as a movement
+        if (sc) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
         return true;
       }
       var posts = document.querySelector(".main .posts");
-      if (posts && t) { posts.replaceWith(renderThread(s, t).querySelector(".posts")); if (sc) sc.scrollTop = y; return true; }
+      if (posts && t) { posts.replaceWith(renderThread(s, t).querySelector(".posts")); if (sc) sc.scrollTo({ top: y, behavior: "instant" }); return true; }
     } catch (e) {}
     return false;
   }
