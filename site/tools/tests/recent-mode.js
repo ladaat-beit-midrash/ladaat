@@ -202,6 +202,18 @@ const CASES = {
     assert.strictEqual(now2, st, "השתנה במקום");
     assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה בקריאה קלה"));
   },
+  "חיבור חי פועל אבל הודעה נשמטה בדרך: קריאת הביטחון של כל דקה מביאה אותה, במקום": async () => {
+    const w = world(), { DB } = site(w.T, 90, 1000, { liveInPlace: true }); const st = await DB.load(ME); DB.remember(st);
+    let light = 0; DB.live((f) => { if (!f) light++; });
+    const at = new Date(now + 5000).toISOString();
+    // a message the live connection never delivered
+    w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "נשמטה בחיבור החי", created_at: at, updated_at: at });
+    for (let k = 0; k < 20 && !light; k++) await new Promise((r) => setTimeout(r, 10));   // up to 200 seconds of the page's time
+    assert(light >= 1, "קריאת הביטחון רצה");
+    const now2 = DB.current();
+    assert.strictEqual(now2, st, "השתנה במקום");
+    assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "נשמטה בחיבור החי"));
+  },
   "livePollSeconds 0: בלי קצב קריאה, רק ניסיונות חיבור": async () => {
     const w = world(), { DB, rest } = site(w.T, 90, 1000, { livePollSeconds: 0 }); await DB.load(ME);
     rest.client.liveCut = true;

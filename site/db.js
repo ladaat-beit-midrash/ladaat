@@ -603,7 +603,11 @@
   async function searchPosts(q, before) {
     if (!SERVER_SEARCH || !meNow) return null;
     var r = await sb.rpc("search_posts", { q: String(q || ""), before: before ? ISO(before) : null, lim: 50 });
-    if (r.error) { if (r.error.code !== "PGRST202") logFail("search", r.error); return null; }
+    if (r.error) {
+      if (/safepage|netfree|etrog|<html|<!doctype/i.test(String(r.error.message || ""))) { logFail("search blocked by the member's filter", { message: "filter page" }); return { blocked: true }; }
+      if (r.error.code !== "PGRST202") logFail("search", r.error);
+      return null;
+    }
     return (r.data || []).map(function (row) {
       return { post: makePost(row, null, null, null, meNow), space: idToSlug[row.space_id] || row.space_id, thread: row.thread_id || null };
     });
@@ -1249,6 +1253,18 @@
       pollBeat();
     }, gap * (0.8 + Math.random() * 0.4));
   }
+  // The live connection can drop messages without saying so: the free plan sends at most 100 a second, and at 200 members writing once a
+  // second a quarter were lost on staging. So, with the connection up, a page in front also reads what changed once a minute (light,
+  // in place), and anything the connection dropped arrives within that minute. config.js liveNetSeconds; 0 turns it off.
+  var NET_MS = (cfg.liveNetSeconds != null ? Math.max(0, +cfg.liveNetSeconds) : 60) * 1000, netT = null;
+  function netBeat() {
+    clearTimeout(netT);
+    if (!NET_MS || !RECENT_DAYS) return;
+    netT = setTimeout(function () {
+      if (meNow && raw && syncPoint && !liveDown && !document.hidden && !loading) pollLight().catch(function () {});
+      netBeat();
+    }, NET_MS * (0.8 + Math.random() * 0.4));
+  }
   // the light read: what changed since the page's sync point, into raw and into the state in place (current), and drawn
   async function pollLight() {
     var from = syncPoint;
@@ -1382,7 +1398,7 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         liveDown = true; outageBegin(status, err); healLive();

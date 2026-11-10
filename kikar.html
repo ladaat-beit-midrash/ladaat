@@ -9849,6 +9849,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     window.LADAAT_DB.searchPosts(box.q, lastTs).then(function (got) {
       box.busy = false;
       if (got == null) { box.failed = true; box.done = true; }
+      else if (got.blocked) { box.blocked = true; box.done = true; box.items = box.items || []; }
       else { box.items = (box.items || []).concat(got); if (got.length < 50) box.done = true; }
       if (ui.srv === box && ui.space === "__search") renderMain();
     });
@@ -9975,6 +9976,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("form", { class: "search-modal", style: "max-width:520px", onsubmit: function (e) { e.preventDefault(); var v = document.getElementById("search-again").value.trim(); ui.q = v; renderMain(); } },
         (function () { var i = h("input", { id: "search-again", type: "search", placeholder: "חיפוש נוסף", "aria-label": "חיפוש" }); i.value = q; return i; })()),
       q.length >= 2 ? searchFilters() : null,
+      // the member's filter stopped the search through all the history: said plainly, with what the page found by itself
+      srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
       q.length < 2 ? h("p", { class: "legend", text: "כתבו לפחות שתי אותיות. החיפוש עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתם חברים בהם." }) : [
         h("div", { class: "panel" }, h("h4", null, "שרשורים (" + threads.length + ")"),
           threads.length ? h("ul", { class: "threads" }, threads.map(function (t) { return threadRow(t, q); })) : h("div", { class: "empty", text: "לא נמצאו שרשורים." })),
