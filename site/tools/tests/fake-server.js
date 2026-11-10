@@ -34,8 +34,13 @@ const rest = fakeRest(db, {
   threads_active_since: (a, d) => { const act = new Set(d.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return d.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
   reactions_since: (a, d) => { const ok = new Set(d.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return (d.reactions || []).filter((r) => ok.has(r.post_id)); },
   // update-62.sql, in JavaScript (no reading rules: every member here sees everything)
-  search_posts: (a, d) => d.posts.filter((p) => !p.deleted && String(a.q || "").trim().length >= 2 && String(p.text).includes(String(a.q).trim()) && (!a.before || p.created_at < a.before))
-    .sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, a.lim || 50),
+  // as update-81.sql: every word of the query (two letters or more), each as written or without up to three joining letters (ו ה ב כ ל מ ש) while three letters remain
+  search_posts: (a, d) => {
+    const forms = (w) => { const out = [w]; for (let k = 1; k <= 3 && w.length - k >= 3 && /^[והבכלמש]+$/.test(w.slice(0, k)); k++) out.push(w.slice(k)); return out; };
+    const ws = String(a.q || "").trim().split(/\s+/).filter((w) => w.length >= 2);
+    return d.posts.filter((p) => !p.deleted && ws.length && ws.every((w) => forms(w).some((f) => String(p.text).toLowerCase().includes(f.toLowerCase()))) && (!a.before || p.created_at < a.before))
+      .sort((x, y) => (x.created_at < y.created_at ? 1 : -1)).slice(0, a.lim || 50);
+  },
   unread_counts: (a, d) => {
     const out = {}, readAt = (k) => ((d.reads || []).find((r) => r.member_id === ME && r.key === k) || {}).read_at || "";
     d.posts.forEach((p) => { const k = p.thread_id ? "t:" + p.thread_id : "s:" + p.space_id; if (p.author !== ME && p.created_at > readAt(k)) out[k] = (out[k] || 0) + 1; });
