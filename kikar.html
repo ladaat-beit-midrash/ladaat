@@ -3555,6 +3555,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // the navigation trial (a management switch in ניהול, on while it is being tried; off brings back exactly the earlier layout): the top bar holds the places
   // (בית המדרש, הפורום, מפגשים), the forum holds all the writing in tabs (הכול, דיונים, מאמרים, השראות), the side bar only the personal parts, and one button, "כתיבה חדשה", starts any writing
   function navOn() { return state && state.navTrial !== false; }
+  // the welcome for a NEW member (their first entry after approval): only members who joined after this moment ever see it, and once (prefs.welcomed);
+  // a week or so later a gentle card on the home page suggests marking favorites, also once (prefs.favNudge)
+  var WELCOME_FROM = 1794344000000;
+  function newMember() { var u = state && state.me ? me() : null; return !!(u && u.joined && u.joined >= WELCOME_FROM); }
+  function welcomeDue() { return !DEMO_SITE && newMember() && !prefsOf(state.me).welcomed; }
+  function favNudgeDue() {
+    if (DEMO_SITE || !newMember() || prefsOf(state.me).favNudge || Object.keys(favMap()).length) return false;
+    var reads = Object.keys((state.reads || {})[state.me] || {}).length;
+    return Date.now() - me().joined >= 7 * DAY || reads >= 25;
+  }
   function first(id) { return user(id).name.split(" ")[0]; }
   function space(id) { return state.spaces.find(function (s) { return s.id === id; }) || (typeof ui !== "undefined" && ui && ui.dmDraft && ui.dmDraft.id === id ? ui.dmDraft : undefined); }
   function thread(id) { return state.threads.find(function (t) { return t.id === id; }); }
@@ -4342,6 +4352,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }
     });
     // a member's first visit opens the guided tour, before anything else pops up;
+    // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
+    if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }
     // on the demo site a small window asks first, once per load, whether the visitor would like the tour
     if (DEMO_SITE) { if (FEATURES.tour && !tourAsked && ui.tour == null && !ui.modal) { tourAsked = true; ui.modal = { kind: "tourAsk" }; } }
     else if (FEATURES.tour && !(state.toured || {})[state.me] && ui.tour == null && !ui.modal) ui.tour = 0;
@@ -5870,6 +5882,36 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     }) || null;
   }
   function wish(s) { if ((s.wishes = s.wishes || []).indexOf(state.me) === -1) s.wishes.push(state.me); save(); }
+  // the welcome: three short steps, each skippable; closing the window at any point ends it
+  function welcomeModal(m) {
+    var steps = 3, dots = h("div", { class: "tour-dots", "aria-hidden": "true", style: "justify-content:center" }, [0, 1, 2].map(function (j) { return h("span", { class: j === m.step ? "on" : "" }); }));
+    function next() { m.step++; renderModal(); }
+    function end() { closeModal(); render(); }   // the tour, offered to a new member, follows
+    var box = h("div", { class: "modal mazal-modal welcome-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא לבית המדרש" }, h("span", { class: "mazal-rule", "aria-hidden": "true" }));
+    if (m.step === 0) {
+      box.append(h("span", { class: "mazal-kicker", text: "בית המדרש" }), h("h3", { class: "mazal-title", text: "ברוך הבא" }),
+        h("p", { class: "mazal-line", text: "שמחים שהצטרפת לבית המדרש. כמה צעדים קצרים, ואפשר להתחיל. כל אחד מהם אפשר לדלג." }), dots,
+        h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: end }, "דילוג"), h("button", { class: "btn", type: "button", onclick: next }, "המשך")));
+    } else if (m.step === 1) {
+      var inp = h("input", { id: "wl-bio", type: "text", maxlength: "140", value: m.bio || me().title || "", placeholder: "למשל: לומד בכולל, אוהב סוגיות בנזיקין", "aria-label": "משפט על עצמך" });
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go2(); } });
+      var go2 = function () { var v = inp.value.trim(); m.bio = v; if (v) { me().title = v; save(); } next(); };
+      box.append(h("h3", { class: "mazal-title", style: "font-size:1.5rem", text: "משפט על עצמך" }),
+        h("p", { class: "mazal-sub", text: "מה אתה לומד, או מה מעניין אותך. החברים יראו אותו מתחת לשמך. לא חובה." }), inp, dots,
+        h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: next }, "דילוג"), h("button", { class: "btn", type: "button", onclick: go2 }, "המשך")));
+      setTimeout(function () { if (inp.isConnected) inp.focus(); }, 60);
+    } else {
+      var own = state.spaces.filter(function (x) { return !x.public && !x.fixed && (x.kind === "forum" || x.kind === "chat") && canSee(x) && members(x).indexOf(state.me) !== -1; }).slice(0, 4);
+      var places = own.map(function (x) { return [x.id, spaceTitle(x), x.kind === "chat" ? "שיחה פרטית" : "פורום פרטי"]; });
+      var open = [["general", "בית המדרש", "הפורום הפתוח לכולם"]]; if (space("lobby") && canSee(space("lobby"))) open.push(["lobby", "הצ'אט הפתוח", "שיחה פתוחה לכולם"]); open.push(["__chavruta", "חברותא", "מחפשים עם מי ללמוד"]);
+      function row(p) { return h("button", { type: "button", class: "btn quiet", style: "display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start", onclick: function () { closeModal(); go(p[0]); } }, h("b", { text: p[1] }), h("span", { class: "where", text: p[2] })); }
+      box.append(h("h3", { class: "mazal-title", style: "font-size:1.5rem", text: places.length ? "הצטרפו אליכם" : "איפה מתחילים" }),
+        h("p", { class: "mazal-sub", text: places.length ? "צירפו אותך למקומות האלה. אפשר להיכנס, או להתחיל מהמקומות הפתוחים." : "המקומות הפתוחים לכולם. אפשר להיכנס לאחד, או לדלג." }),
+        h("div", { style: "display:flex;flex-direction:column;gap:8px;width:100%;margin:6px 0" }, places.concat(places.length ? [] : open).map(row)), dots,
+        h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: end }, "דילוג, אסתכל בעצמי")));
+    }
+    return box;
+  }
   // a gift of credits from the management (update-67.sql): shown once, on the member's next visit, with thanks
   var giftQueue = [];
   function giftModal(m) {
@@ -6181,6 +6223,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
         h("p", { text: T("home.about") })) : null,
       FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null,
+      favNudgeCard(),
       issueCard(),
       inspirationStrip(),
       monthlyCard(),
@@ -7205,6 +7248,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // a discussion may carry several types (threads.flavors, update-47.sql); before that update it has the one in threads.flavor
   function flavorsOf(t) { return (t.flavors && t.flavors.length ? t.flavors : t.flavor ? [t.flavor] : []).filter(function (k) { return FLAVORS[k]; }); }
   // "השראות": short sentences that caught a member, each with an optional line of its source; the words come from the opening message, the source from the abstract
+  // a gentle card, once, a week or so after joining: marking favorites; closed for good with either button
+  function favNudgeCard() {
+    if (!favNudgeDue()) return null;
+    function done() { prefsOf(state.me).favNudge = true; save(); }
+    return h("div", { class: "about-card fav-nudge" },
+      h("div", { class: "row" }, h("b", { text: "מועדפים" }), h("span", { class: "spacer" }), h("button", { class: "act", type: "button", onclick: function () { done(); renderMain(); } }, "לא עכשיו")),
+      h("p", { text: "סמנו כמה חברים כמועדפים, כדי שתראו קודם את מה שהם כותבים. הכוכב נמצא בפרופיל של כל חבר, ואפשר גם לבקש התראה כשהם כותבים, בהגדרות האישיות." }),
+      h("div", { class: "row" }, h("button", { class: "btn sm", type: "button", onclick: function () { done(); go("__members"); } }, "לחברי בית המדרש"), h("button", { class: "btn quiet sm", type: "button", onclick: function () { done(); renderMain(); } }, "הבנתי")));
+  }
   function inspText(t) { var p = (t.posts || []).filter(function (q) { return !q.deleted; })[0]; return p ? String(p.text || "") : t.title; }
   function inspirationList(list) {
     if (!list.length) return h("div", { class: "panel empty", text: "עוד אין השראות. משפט קצר שנגע בכם, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״." });
@@ -13149,7 +13201,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
     document.body.appendChild(overlay);
