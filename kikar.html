@@ -665,7 +665,10 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 /* admin hub and site texts */
 .admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
 .admin-card { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
-.admin-card:hover { border-color: var(--accent); }
+.admin-card { transition: border-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.admin-card:hover, .admin-card:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 6px 18px -10px rgb(15 35 64 / .28); }
+.admin-card.folder b::after { display: inline-block; transition: transform var(--m-fast) var(--m-out); }
+.admin-card.folder:hover b::after { transform: translateX(-3px); }
 .admin-card.folder { background: none; border-style: dashed; }
 .admin-card.folder b::after { content: " ›"; color: var(--accent); }
 .admin-crumbs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
@@ -2530,6 +2533,9 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .hov-reacts button.on, .chat-menu-reacts button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
 .react-pill.mine .ic, .react[aria-pressed="true"] .ic, .hov-reacts button.on .ic, .chat-menu-reacts button.on .ic { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
 .acts-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--line); }
+/* audit 10.11.2026: after the thin line, the keeping actions rest at half voice and come up with the message under the pointer or in focus */
+.post .acts-sep ~ .act, .article .acts-sep ~ .act { transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.post:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]), .article:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]) { opacity: .5; }
 /* the inline group that opens from "⋯" (and any confirm like it): a soft capsule, no frame; a round close control at its end */
 .more-menu { align-items: center; gap: 2px; padding: 3px; border: none; border-radius: 11px; background: color-mix(in srgb, var(--ink) 4%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
