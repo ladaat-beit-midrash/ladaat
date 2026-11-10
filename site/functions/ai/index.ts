@@ -114,6 +114,11 @@ const PROMPTS: Record<string, string> = {
     "קיבלת את הדיונים הציבוריים של השבוע, עם שמות הכותבים ודבריהם. כתוב פסקה אחת של 3 עד 5 משפטים על מה שעלה בהם: הסוגיות העיקריות, ובמה עסקו הלומדים.\n" +
     "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
     "החזר את הפסקה בלבד: בלי כותרת, בלי ברכה, בלי רשימות ובלי Markdown.",
+  weekly_personal: "תפקידך: כותב פסקה אישית קצרה בראש המייל השבועי של חבר בבית המדרש ״לדעת״.\n" +
+    "אורך: 3 עד 4 משפטים, פסקה אחת.\n" +
+    "קיבלת רק מספרים על השבוע שלו (כמה הגיבו לו, תייגו אותו, סימנו את דבריו, כמה כתב), את כותרות הדיונים הציבוריים שבהם כתב, ואת הדיונים הציבוריים הפעילים של השבוע.\n" +
+    "כתוב בחום ובכבוד, בלשון בית מדרשית פשוטה, רק על פי הנתונים: בלי להמציא תוכן של דיון, בלי מחמאות מוגזמות, בלי סופרלטיבים ובלי סימני קריאה. אם כמעט לא היה לו שבוע פעיל, הזמן אותו בעדינות לאחד הדיונים הפעילים, בלי נזיפה.\n" +
+    "פנה אליו בגוף שני. החזר את הפסקה בלבד: בלי ברכה בפתיחה (היא כבר כתובה במייל), בלי כותרת ובלי Markdown.",
   chazara: "תפקידך: מכין שאלות חזרה על דפי היום.\n" +
     "חמש שאלות קצרות לפי סדר הסוגיות, שבודקות הבנה של הגמרא ושל רש״י, בלי התשובות. כל שאלה בשורה נפרדת שמתחילה ב-•.",
 };
@@ -198,6 +203,7 @@ Deno.serve(async (req) => {
     const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
     if (svc && auth.length === svc.length + 7 && sameText(auth, "Bearer " + svc)) {
       const sbody = await req.json().catch(() => ({}));
+      if (sbody?.kind === "weekly_personal") return reply(await weeklyPersonal(admin, sbody.row));
       if (sbody?.kind !== "weekly") return reply({ error: "בקשה לא תקינה" }, 400);
       return reply(await weeklyDigest(admin));
     }
@@ -461,6 +467,41 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   await admin.from("weekly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });
   const { data: row } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
   return { period, data: row && !row.hidden ? row.data : null };
+}
+
+// ---------- the personal paragraph of the weekly mail (update-77) ----------
+// One member at a time, on Gemini's free tier, from the row weekly_personal_due() made in the database: numbers only, and titles of
+// public discussions (the same rules as digest_source). Nothing from a private place, which may not reach the AI without the member's consent.
+// It never takes the free quota past the reserve kept for the other automatic tasks; then it says so, and the mail goes without it.
+async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unknown>> {
+  if (!row || !isId(row.member_id) || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.period || ""))) return { error: "bad_row" };
+  const { data: have } = await admin.from("weekly_personal").select("text").eq("member_id", row.member_id).eq("period", row.period).maybeSingle();
+  if (have) return { member: row.member_id, text: have.text, cached: true };
+  const [{ data: sb }, { data: sa }] = await Promise.all([
+    admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+  const b = sb?.value || {}, c = sa?.value || {};
+  if (c.enabled === false || c.features?.weekly?.on === false) return { member: row.member_id, off: true };
+  const L = { ...LIMITS, ...(c.limits || {}) };
+  const q = (await admin.rpc("ai_gemini_today", { member: row.member_id })).data || { total: 0, minute: 0 };
+  if (q.total >= L.daily - L.reserve) return { member: row.member_id, quota: true };   // the reserve stays for the other automatic tasks
+  if (q.minute >= L.perMinute) return { member: row.member_id, busy: true };
+  const n = (k: string) => Number(row.counts?.[k] || 0);
+  const list = (a: any) => (Array.isArray(a) ? a : []).map((x: any) => String(typeof x === "string" ? x : x?.title || "").slice(0, 120)).filter(Boolean).slice(0, 6);
+  const facts = "שם: " + (/^הרב/.test(row.title || "") ? "הרב " : "") + String(row.name || "").slice(0, 60) + "\n" +
+    "השבוע: הודעות שכתב " + Number(row.wrote || 0) + ", תגובות להודעות שלו " + n("reply") + ", תיוגים " + n("tag") + ", סימונים על דבריו " + n("like") +
+    ", כתיבה בדיונים שהוא עוקב אחריהם " + n("follow") + "\n" +
+    "דיונים ציבוריים שכתב בהם השבוע: " + (list(row.mine).join(" | ") || "אין") + "\n" +
+    "הדיונים הציבוריים הפעילים של השבוע: " + (list(row.hot).join(" | ") || "אין");
+  const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+  const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
+  const ask = () => PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("weekly_personal", "gemini", false, c.prompts || {}), false, b);
+  let a = await ask();
+  if (FOREIGN.test(a.text)) { try { const a2 = await ask(); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
+  await admin.rpc("ai_charge", { member: row.member_id, kind: "weekly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
+  const text = a.text.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 900);
+  if (text.length < 30) return { member: row.member_id, bad: true };
+  await admin.from("weekly_personal").upsert({ member_id: row.member_id, period: row.period, text }, { onConflict: "member_id,period", ignoreDuplicates: true });
+  return { member: row.member_id, made: true, model };
 }
 
 // ---------- the monthly summary ----------

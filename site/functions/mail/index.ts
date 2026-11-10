@@ -318,23 +318,39 @@ async function personal<T extends { html: string; text: string }>(mail: T, membe
   return { ...mail, html: mail.html.replace(SITE_LINK, to), text: mail.text.replace(SITE_LINK, to) };
 }
 
-// the week's paragraph: the one already written today, or the AI function writes it now (server to server, with the service key).
-// Anything that goes wrong only leaves it out: the weekly mail goes as before.
-// deno-lint-ignore no-explicit-any
-async function weekParagraph(sb: any): Promise<string> {
+// a call to the AI function, server to server, with the service key (only the functions hold it); null when it fails
+async function askAI(payload: unknown): Promise<Record<string, unknown> | null> {
   try {
-    const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const { data: have, error } = await sb.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
-    if (error) return "";   // no table yet (update-76 not run)
-    if (have) return have.hidden ? "" : String(have.data?.text || "");
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 90_000);
     const r = await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/ai", { method: "POST", signal: ctl.signal,
       headers: { Authorization: "Bearer " + Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "weekly" }) }).finally(() => clearTimeout(timer));
+      body: JSON.stringify(payload) }).finally(() => clearTimeout(timer));
     const j = await r.json().catch(() => null);
-    if (!r.ok) { console.error("weekly paragraph", r.status, j?.error || ""); return ""; }
-    return String(j?.data?.text || "");
-  } catch (e) { console.error("weekly paragraph", String(e)); return ""; }
+    if (!r.ok) { console.error("ai", r.status, j?.error || ""); return null; }
+    return j;
+  } catch (e) { console.error("ai", String(e)); return null; }
+}
+// the shared week's paragraph (update-76), the fallback for a member whose own was not made in time: the one already written today,
+// or the AI function writes it now. Anything that goes wrong only leaves it out: the weekly mail goes as before.
+// deno-lint-ignore no-explicit-any
+async function weekParagraph(sb: any): Promise<string> {
+  const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const { data: have, error } = await sb.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
+  if (error) return "";   // no table yet (update-76 not run)
+  if (have) return have.hidden ? "" : String(have.data?.text || "");
+  const j = await askAI({ kind: "weekly" });
+  return String((j?.data as { text?: string } | undefined)?.text || "");
+}
+// each member's own paragraph for this week (update-77), written ahead in their time slot; a missing table or row only means none
+// deno-lint-ignore no-explicit-any
+async function personalParagraphs(sb: any, ids: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!ids.length) return out;
+  const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const { data, error } = await sb.from("weekly_personal").select("member_id, text").eq("period", period).in("member_id", ids);
+  if (error) return out;
+  for (const r of data || []) if (r.text) out.set(String(r.member_id), String(r.text));
+  return out;
 }
 
 const EMAIL = /^[^\s@<>"',;:()\[\]\\]{1,64}@[^\s@<>"',;:()\[\]\\]{1,190}\.[^\s@<>"',;:()\[\]\\]{2,24}$/;
@@ -355,6 +371,20 @@ Deno.serve(async (req) => {
     const { data: link, error: le } = await sb0.auth.admin.generateLink({ type: "magiclink", email: prof.email });
     if (le || !link?.properties?.hashed_token) { console.error("login link", le?.message || "no token"); return reply({ ok: false }); }
     return reply({ ok: true, member, token_hash: link.properties.hashed_token });
+  }
+  // the personal paragraphs of the weekly mail (update-77), a few each run: the database names the members whose time slot came,
+  // and the AI function writes them one by one on the free model. It sends no mail.
+  if (mode === "weekprep") {
+    const sb1 = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const { data, error } = await sb1.rpc("weekly_personal_due", { key: body.key || "", n: 3 });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const out: unknown[] = [];
+    for (const row of (data || []) as Record<string, unknown>[]) {
+      const r = await askAI({ kind: "weekly_personal", row });
+      out.push(r);
+      if (!r || (r as { quota?: boolean; busy?: boolean; error?: unknown }).quota || (r as { busy?: boolean }).busy) break;   // the next run goes on
+    }
+    return Response.json({ asked: out.length, results: out });
   }
   if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice"].includes(mode)) return new Response("bad mode", { status: 400 });
   const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -493,8 +523,11 @@ Deno.serve(async (req) => {
   const byMember = new Map<string, Row[]>();
   for (const r of rows) byMember.set(r.member_id, [...(byMember.get(r.member_id) || []), r]);
   const groups = [...byMember.values()];
-  const week = rows.some((r) => r.kind === "weekly") ? await weekParagraph(sb) : "";
-  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, week), g[0].member_id)));
+  // the top of the weekly summary: the member's own paragraph, else the shared one of the week (asked for only when someone needs it)
+  const weeklyIds = groups.filter((g) => g.some((r) => r.kind === "weekly")).map((g) => g[0].member_id);
+  const own = await personalParagraphs(sb, weeklyIds);
+  const shared = weeklyIds.some((id) => !own.has(id)) ? await weekParagraph(sb) : "";
+  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, own.get(g[0].member_id) || shared), g[0].member_id)));
 
   const failed = (await deliver(mails)).map((i) => groups[i]);
   // what was refused goes back, so the next run tries again
