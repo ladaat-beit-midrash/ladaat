@@ -563,8 +563,15 @@ body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-
 .mo-card { border-color: color-mix(in srgb, var(--line) 75%, transparent); box-shadow: none; }
 .mo-card .issue-kicker::after, .mo-card .mo-sub::after, .mo-card .issue-title::after { content: none; display: none; }
 .mo-card .issue-kicker, .mo-card .mo-sub { color: var(--muted); letter-spacing: .08em; }
-/* the top edge: a thin line in the site's soft blue that fades out toward both ends (Moshe 10.11.2026) */
-.mo-card::before { inset-inline: 12%; height: 1px; border-radius: 0; opacity: 1; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent) 50%, transparent); }
+/* Moshe 11.11.2026, a balanced frame: a very thin gold line on the top edge that fades a little toward the corners, soft blue sides that fade out
+   toward the bottom, a very light bluish ground, and the kicker in ink at about 70% */
+.mo-card { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3.5%, var(--surface)), var(--surface) 70%); }
+.mo-card::before { top: -1px; inset-inline: 10px; height: 1.5px; border-radius: 0; opacity: 1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pres-gold) 15%, transparent), var(--pres-gold) 18%, var(--pres-gold) 82%, color-mix(in srgb, var(--pres-gold) 15%, transparent)); }
+.mo-card::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  border-inline: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  -webkit-mask: linear-gradient(180deg, #000, transparent 80%); mask: linear-gradient(180deg, #000, transparent 80%); }
+.mo-card .issue-kicker, .mo-card .mo-sub { color: color-mix(in srgb, var(--ink) 70%, var(--surface)); }
 .mo-card .mo-links, .mo-card .mo-faith { border-inline-start-width: 1px; border-inline-start-color: var(--line); }
 .mo-card .mo-more { box-shadow: none; padding-inline: 8px; }
 .mo-card .mo-more:hover, .mo-card .mo-more:focus-visible { box-shadow: none; }
@@ -6399,9 +6406,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         MONTHLY.list = (r && r.data) || []; renderMain();
       }, function () {});
     };
+    // after the first read, the server is asked once per visit: it keeps Hebrew months ("5787-02") and returns the stored summary cheaply when it exists
     read().then(function () {
-      var d = new Date(), prev = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-      if (MONTHLY.asked || MONTHLY.list.some(function (x) { return x.period === prev; })) return;
+      if (MONTHLY.asked) return;
       MONTHLY.asked = true;
       window.LADAAT_DB.ai({ kind: "monthly" }).then(function (r) { if (r && r.data) read(); }, function () {});
     });
