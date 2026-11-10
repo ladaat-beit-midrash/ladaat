@@ -5094,6 +5094,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); }
   // the home page's two columns end together: the recent discussions (drawn up to 16) keep only as many rows as reach the other column's end,
   // never fewer than 6. Measured after drawing, rows only shown or hidden, nothing moves by itself
+  window.addEventListener("resize", function () { clearTimeout(balanceHome.rt); balanceHome.rt = setTimeout(balanceHome, 150); });
   function balanceHome() {
     if (ui.space !== "__home") return;
     var g = document.querySelector("#main .home-grid"), cols = g ? g.querySelectorAll(":scope > .main") : [];
@@ -6298,9 +6299,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
       .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
-    // the member's circles first; up to 16, and balanceHome then keeps as many as end level with the other column (never fewer than 6)
-    // of the 30 freshest, what fits this member first ("for you")
-    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).slice(0, 16);
+    // of the 30 freshest, what fits this member first ("for you"), then older ones by time; up to 48 are drawn, and balanceHome keeps
+    // as many as end level with the other column, measured after drawing and again on resize (never fewer than 6; Moshe 10.11.2026)
+    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).concat(recent.slice(30, 48));
     // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
     function capped(key, items, n) {
       if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };
