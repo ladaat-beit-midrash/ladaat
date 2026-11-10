@@ -13,7 +13,22 @@
   // the connection's heartbeat runs in a worker, because browsers slow down the timers of a page in the background and the server cuts a socket that is silent for a minute
   // the link in the password-reset email lands here with type=recovery; noted before the client reads and clears the address
   var RECOVERY = /type=recovery/.test(String(location.hash) + String(location.search));
-  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true },
+  // Keeping the member signed in. The library renews the sign-in through /auth/v1/token; when the answer is not the server's own
+  // (a content filter's page, NetFree or Etrog, HTML instead of JSON), it takes it as final and throws the stored sign-in away, so the
+  // member is asked for the password again, often on the next day, from a link in a mail. Seen as a passing server error (503)
+  // instead, the sign-in is kept and renewed on the next try. What happened is noted, and told after the next sign-in (sessionNote).
+  var authOddity = null;
+  function guardedFetch(url, init) {
+    return fetch(url, init).then(function (r) {
+      var u = String(url);
+      if (u.indexOf("/auth/v1/") === -1 || r.status === 204) return r;
+      var ct = (r.headers && r.headers.get("content-type")) || "";
+      if (ct.indexOf("json") !== -1) return r;
+      authOddity = { status: r.status, path: u.split("/auth/v1/")[1].replace(/[?#].*$/, "") + (/grant_type=refresh/.test(u) ? " (renewal)" : "") };
+      return new Response(JSON.stringify({ error: "not_the_server", error_description: "the answer came from something on the way" }), { status: 503, headers: { "Content-Type": "application/json" } });
+    });
+  }
+  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: guardedFetch },
     realtime: { worker: !!window.Worker, heartbeatCallback: function (status) { if (status === "disconnected") try { sb.realtime.connect(); } catch (e) {} } } });
 
   // the two open spaces and the inner circle keep the short names the site uses
@@ -1045,11 +1060,34 @@
       slow: "נסו שוב בעוד דקה.", other: "" }[e.code];
     return r;
   }
-  async function signIn(email, password) { return authHe(await sb.auth.signInWithPassword({ email: email, password: password })); }
+  async function signIn(email, password) {
+    var r = authHe(await sb.auth.signInWithPassword({ email: email, password: password }));
+    if (!r.error && r.data && r.data.user) sessionNote(r.data.user.id);
+    return r;
+  }
+  // Why was the password asked for? Written once to the bug helper after a sign-in by password: whether this browser ever held this
+  // member's sign-in (if not: another browser, such as a mail app's own), and if it did, what took it away
+  var SEEN = "ladaat-seen", LOST = "ladaat-session-lost", byHand = false;
+  function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function storeSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  if (sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(function (ev, session) {
+    if (session && session.user) storeSet(SEEN, session.user.id);
+    if (ev === "SIGNED_OUT" && !byHand) storeSet(LOST, JSON.stringify({ at: Date.now(), why: authOddity ? "renewal answered by something else: " + authOddity.status + " " + authOddity.path : "the library let the sign-in go" }));
+  });
+  function sessionNote(id) {
+    var seen = storeGet(SEEN), lost = null;
+    try { lost = JSON.parse(storeGet(LOST) || "null"); } catch (e) {}
+    var why = !seen ? "this browser never held a sign-in here (another browser, or its data was cleared)"
+      : seen !== id ? "another member was signed in here"
+      : lost ? "lost " + Math.round((Date.now() - lost.at) / 3600000) + "h ago: " + lost.why
+      : "signed out by hand before";
+    storeSet(LOST, null);
+    sb.from("client_errors").insert({ message: "[sign-in] by password", place: (why + " · " + browserBrief()).slice(0, 200) }).then(function () {}, function () {});
+  }
   async function signUp(email, password) { return authHe(await sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: location.origin + location.pathname } })); }
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
-  async function signOut() { raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
+  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
   async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
   // a new password for the signed-in member (after the reset email, or from the personal settings)
   // the members this member blocked (update-63.sql, private table); null while that update is not installed
