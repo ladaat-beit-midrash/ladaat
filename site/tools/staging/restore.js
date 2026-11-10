@@ -63,11 +63,13 @@ async function loadRows(folder) {
   const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public.")));
   for (const f of list) {
     const table = f.replace(/\.jsonl$/, "").split(".").map(q).join(".");
-    let batch = [], size = 0, n = 0, generated = null, blank = null;
+    let batch = [], size = 0, n = 0, generated = null, blank = null, always = null;
     const send = async () => {
       if (!batch.length) return;
       // only the columns the backup holds: a column staging has and the live site does not yet keeps its own default
       // (a generated column, such as auth.users.confirmed_at, is computed by the database and cannot be written)
+      // an id the database numbers by itself (generated always) takes the backup's own number only when told to (overriding system value)
+      if (always === null) always = (await patient(`select count(*)::int n from information_schema.columns where table_schema || '.' || table_name = '${f.replace(/.jsonl$/, "")}' and identity_generation = 'ALWAYS'`))[0].n > 0;
       if (!generated) generated = new Set((await patient(`select column_name c from information_schema.columns where table_schema || '.' || table_name = '${f.replace(/\.jsonl$/, "")}' and is_generated = 'ALWAYS'`)).map((x) => x.c));
       // a required text column the backup leaves out on purpose (a token: bridge_tokens.token) gets a random stand-in that opens nothing
       if (!blank) blank = new Set((await patient(`select column_name c from information_schema.columns where table_schema || '.' || table_name = '${f.replace(/\.jsonl$/, "")}' and is_nullable = 'NO' and column_default is null and data_type = 'text'`)).map((x) => x.c));
@@ -75,7 +77,7 @@ async function loadRows(folder) {
       const cols = names.map(q).join(", ");
       const vals = names.map((c) => (blank.has(c) ? `coalesce(${q(c)}, 'staging-' || md5(random()::text || clock_timestamp()::text))` : q(c))).join(", ");
       const json = JSON.stringify(batch).replace(/\$tag\$/g, "");
-      await patient(`set session_replication_role = replica; insert into ${table} (${cols}) select ${vals} from jsonb_populate_recordset(null::${table}, $tag$${json}$tag$::jsonb) on conflict do nothing; set session_replication_role = origin;`);
+      await patient(`set session_replication_role = replica; insert into ${table} (${cols}) ${always ? "overriding system value " : ""}select ${vals} from jsonb_populate_recordset(null::${table}, $tag$${json}$tag$::jsonb) on conflict do nothing; set session_replication_role = origin;`);
       n += batch.length; batch = []; size = 0;
     };
     for await (const line of readline.createInterface({ input: fs.createReadStream(path.join(folder, "data", f)) })) {
@@ -86,6 +88,8 @@ async function loadRows(folder) {
     await send();
     console.log(String(n).padStart(6), table);
   }
+  // an identity column's own counter goes past the highest number restored, so the next new row does not collide
+  await patient(`do $$ declare r record; begin for r in select table_name t, column_name c from information_schema.columns where table_schema = 'public' and is_identity = 'YES' loop execute format('select setval(pg_get_serial_sequence(%L, %L), greatest(1, coalesce((select max(%I) from public.%I), 1)))', 'public.' || r.t, r.c, r.c, r.t); end loop; end $$;`).catch(() => {});
   for (const x of JSON.parse(fs.readFileSync(path.join(folder, "structure.json"), "utf8")).sequences) await patient(`select setval('public.${q(x.n)}', greatest(1, coalesce((select max(id) from public.${q(x.n.replace(/_id_seq$/, ""))}), 1)));`).catch(() => {});
 }
 

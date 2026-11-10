@@ -1,0 +1,56 @@
+// The monthly proof that a backup really comes back (Moshe, 10.11.2026). On the STAGING project only (api.js refuses the live site):
+//   1. the newest backup in C:\Users\שמח\לדעת-גיבויים is loaded into staging (restore.js --wipe, then --data-only)
+//   2. every table is counted against the backup's manifest, which holds the live site's counts at the moment of the backup
+//   3. a few integrity checks: no message without its discussion or place, no mark without its message, no member without an account
+//   4. staging gets its demo members and test accounts back, so the tests that use them keep working
+//   5. one line goes to משרד\סיכומים\בדיקות-שחזור.md, which the daily review reads
+// Run: node site\tools\staging\restore-test.js      (a scheduled task runs it on the 1st of every month)
+const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
+const { STAGING, sql, ROOT } = require("./api");
+const BACKUPS = path.join(process.env.USERPROFILE || "C:\\Users\\שמח", "לדעת-גיבויים");
+const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-שחזור.md");
+const run = (args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
+
+function note(line, ok) {
+  if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, "# בדיקות שחזור מגיבוי\n\nבכל חודש הגיבוי האחרון נטען לסביבת הניסיון ונבדק. שורה לכל בדיקה, החדשה למטה.\n\n");
+  fs.appendFileSync(LOG, "- " + stamp + " · " + (ok ? "עבר" : "**נכשל**") + " · " + line + "\n");
+  console.log((ok ? "עבר: " : "נכשל: ") + line);
+}
+
+(async () => {
+  const dirs = fs.readdirSync(BACKUPS).filter((d) => fs.existsSync(path.join(BACKUPS, d, "manifest.json"))).sort();
+  if (!dirs.length) return note("לא נמצא גיבוי בתיקייה " + BACKUPS, false), process.exit(1);
+  const name = dirs[dirs.length - 1], dir = path.join(BACKUPS, name);
+  const age = (Date.now() - fs.statSync(path.join(dir, "manifest.json")).mtimeMs) / 864e5;
+  // 1-2. load and count (restore.js compares every table with the manifest and says which differ)
+  const wipe = run([path.join(__dirname, "restore.js"), "--wipe"]);
+  if (wipe.status) return note("ריקון סביבת הניסיון נכשל: " + (wipe.stderr || wipe.stdout).trim().slice(-160), false), process.exit(1);
+  const load = run([path.join(__dirname, "restore.js"), dir, "--data-only"]);
+  const out = (load.stdout || "") + (load.stderr || "");
+  const counted = /כל הטבלאות זהות בספירה לגיבוי/.test(out);
+  const missing = (out.split("חסרות שורות:")[1] || "").trim().split(/\r?\n/).filter(Boolean).slice(0, 4).map((x) => x.trim()).join("; ");
+  // 3. integrity, on what was just restored
+  let checks = {};
+  try {
+    [checks] = await sql(STAGING, `select
+      (select count(*) from posts p where p.thread_id is not null and not exists (select 1 from threads t where t.id = p.thread_id))::int post_no_thread,
+      (select count(*) from posts p where not exists (select 1 from spaces s where s.id = p.space_id))::int post_no_place,
+      (select count(*) from threads t where not exists (select 1 from spaces s where s.id = t.space_id))::int thread_no_place,
+      (select count(*) from reactions r where not exists (select 1 from posts p where p.id = r.post_id))::int mark_no_post,
+      (select count(*) from profiles p where not exists (select 1 from auth.users u where u.id = p.id))::int member_no_account,
+      (select count(*) from space_members m where not exists (select 1 from spaces s where s.id = m.space_id))::int member_no_place`);
+  } catch (e) { checks = { error: e.message.slice(0, 120) }; }
+  const broken = Object.entries(checks).filter(([, v]) => v !== 0).map(([k, v]) => k + "=" + v);
+  // 4. staging's own test people come back (the demo writes only its own rows)
+  const demo = await sql(STAGING, fs.readFileSync(path.join(__dirname, "demo.sql"), "utf8")).then(() => "", (e) => " · ההדגמה לא נטענה: " + e.message.slice(0, 80));
+  const acc = path.join(ROOT, "site", "secrets-staging-accounts.json");
+  if (fs.existsSync(acc)) fs.unlinkSync(acc);
+  const people = run([path.join(__dirname, "accounts.js"), "people"]);
+  // 5. the line
+  const ok = counted && !broken.length && load.status === 0;
+  note("גיבוי " + name + (age > 2 ? " (בן " + Math.round(age) + " ימים!)" : "") + " · " +
+    (counted ? "כל הטבלאות זהות בספירה לאתר החי בזמן הגיבוי" : "חסרות שורות: " + (missing || out.trim().slice(-120))) + " · " +
+    (broken.length ? "שלמות: " + broken.join(", ") : "שלמות תקינה (6 בדיקות)") + demo + (people.status ? " · חשבונות הבדיקה לא נוצרו" : ""), ok);
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { note("הבדיקה עצמה נכשלה: " + e.message.slice(0, 160), false); process.exit(1); });
