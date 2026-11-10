@@ -1167,6 +1167,9 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 /* tags, search, moderation */
 .tag-btn { font-size: .8rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 1px 10px; }
 .tag-btn:hover, .tag-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* audit 10.11.2026: filter pills and segment buttons answer the pointer softly, both ways */
+.tag-btn { transition: border-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .tag-btn[aria-pressed="true"] { background: var(--accent-soft); }
 .tagbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 /* the "+ תגית" chips: a thin solid hairline in the site blue (Moshe: no dashes; he chose blue over gold) */
@@ -7119,7 +7122,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (fl) list = list.filter(function (t) { return flavorsOf(t).indexOf(fl) !== -1; });
     var kindsUsed = Object.keys(FLAVORS).filter(function (k) { return all.some(function (t) { return flavorsOf(t).indexOf(k) !== -1; }); });
     var used = shownTags().filter(function (c) { return all.some(function (t) { return (t.tags || []).indexOf(c) !== -1; }); });
-    var tabBar = !tab ? null : h("div", { class: "forum-tabs", role: "tablist", "aria-label": "חלקי הפורום" },
+    var tabBar = !tab ? null : h("div", { class: "forum-tabs", role: "tablist", "aria-label": "חלקי הפורום", onkeydown: function (e) {
+        // arrow keys move along the tabs (right to left, as the page reads)
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        var bs = [].slice.call(e.currentTarget.querySelectorAll("button")), i = bs.indexOf(document.activeElement);
+        if (i < 0) return; e.preventDefault();
+        var nx = bs[(i + (e.key === "ArrowLeft" ? 1 : -1) + bs.length) % bs.length]; nx.click();
+        var lab = nx.textContent; setTimeout(function () { var b = [].slice.call(document.querySelectorAll(".forum-tabs button")).find(function (x) { return x.textContent === lab; }); if (b) b.focus(); }, 0);
+      } },
       [["all", "הכול"], ["disc", "דיונים"], ["articles", "מאמרים"], ["insp", "השראות"]].map(function (x) {
         return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { ui.forumTab = x[0]; ui.tag = null; ui.flavorFilter = null; renderMain(); } }, x[1]);
       }));
