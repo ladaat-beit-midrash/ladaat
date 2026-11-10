@@ -901,6 +901,7 @@
     try { return JSON.parse(localStorage.getItem(queueName()) || "[]"); } catch (e) { return []; }
   }
   function queueWrite(list) {
+    sendMap = null;
     if (memQueue) { memQueue = list; return; }
     try { if (list.length) localStorage.setItem(queueName(), JSON.stringify(list)); else localStorage.removeItem(queueName()); }
     catch (e) { memQueue = list; }   // the browser's storage is full or closed: the queue goes on in memory, and only a reload can lose it
@@ -933,6 +934,14 @@
         var r = x.row || {};
         return { k: x.k, table: x.table, text: r.text ? String(r.text) : "", space: r.space_id ? idToSlug[r.space_id] || r.space_id : null, thread: r.thread_id || null };
       }) };
+  }
+  // where one message of the member's stands, by the save queue's own record: "sending" until the database answered, "failed" when it
+  // refused, "blocked" when the member's filter stopped it, "sent" once nothing of it waits (the database confirmed it)
+  var sendMap = null;   // the queue's messages by id, read once until the queue changes (a chat asks for each of its messages)
+  function sendState(postId) {
+    if (!sendMap) { sendMap = {}; queue().forEach(function (x) { if (x.table === "posts") sendMap[x.k] = x; }); }
+    var e = sendMap["posts|" + postId];
+    return !e ? "sent" : e.state === "refused" ? "failed" : e.state === "filtered" ? "blocked" : "sending";
   }
   // the member gives up one change (k), or every change still on its way (k omitted): it leaves the queue, and the page reads again,
   // so it shows what the database holds
@@ -1523,7 +1532,7 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

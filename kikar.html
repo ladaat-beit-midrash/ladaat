@@ -1549,6 +1549,11 @@ td.num { font-variant-numeric: tabular-nums; }
 .chat-panel .bubble .tm { display: flex; justify-content: flex-end; align-items: center; gap: 4px; }
 .chat-panel .bubble .tm time { display: inline; }
 .chat-panel .bubble .seen-mark { display: inline-flex; color: var(--muted); }
+/* where the member's own message stands (sendMark): quiet while it goes, a small check once the database has it */
+.send-mark { display: inline-flex; align-items: center; margin-inline-start: 6px; font-size: .76rem; color: var(--muted); }
+.send-mark .ic { width: 13px; height: 13px; stroke-width: 2.4; }
+.send-mark .unsent { border: 0; background: none; padding: 0; font: inherit; color: var(--danger, #9b2c2c); text-decoration: underline; cursor: pointer; }
+.send-mark .blocked { color: var(--danger, #9b2c2c); }
 .chat-panel .bubble .seen-mark.read { color: var(--accent); }
 .chat-panel .typing-note { min-height: 1.4em; padding: 2px 18px 6px; font-size: .8rem; color: var(--muted); max-width: 820px; margin-inline: auto; }
 .chat-panel .bubble .seen-mark .ic { width: 13px; height: 13px; stroke-width: 2.4; }
@@ -7358,6 +7363,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           nameBtn(p.author),
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : h("span", { class: "re-root", text: target ? "" : "בשרשור הראשי" }),
           h("time", { text: ago(p.ts) }),
+          sendMark(p),
           unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
         ),
@@ -7848,7 +7854,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one check when sent, two when the other member has read it
                 mine && !m.deleted && !m.pending ? (partner && m.ts <= partnerRead ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
-                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                  : LIVE ? sendMark(m, true) : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
                 m.deleted || ui.editing === m.id ? null : h("button", { class: "bub-more", type: "button", "aria-label": "אפשרויות להודעה", title: "אפשרויות: תגובה, העברה, עריכה, מחיקה", onclick: function (e) {
                   e.stopPropagation(); var r = e.currentTarget.getBoundingClientRect(); openChatMenu(s, m, r.left, r.bottom + 4);
@@ -12331,21 +12337,55 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       deskNotify();
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
-      else if (!(PARTIAL && st === state && partialLive())) render();
+      else drawTimed(PARTIAL && st === state ? "partial" : "full", function () { if (!(PARTIAL && st === state && partialLive())) render(); });
     }, function () { refreshFull = true; });
   }
   // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only
   // what shows messages is drawn again: the open chat or discussion, the side panel's chat, and the side list with its unread counts.
   // Any other screen (the home page, a list, a member's page) is drawn whole, as before. What sits around the open list (the head's
   // "new messages" line) catches up on the next move.
+  // Every other screen (the home page, a list of discussions, a member's page) draws its main column and the side list again, and
+  // nothing else: not the top bar, not the persona, not the assistant's panel. localStorage "ladaat-draw" = "full" brings back the
+  // whole page for a comparison; each live drawing's time is kept in window.LADAAT_DRAW (the last 50) to measure it.
   var PARTIAL = LIVE && !!(window.LADAAT_CONFIG || {}).partialRedraw;
+  try { if (localStorage.getItem("ladaat-draw") === "full") PARTIAL = false; } catch (e) {}
   function partialLive() {
     var s = space(ui.space);
-    if (!s || !(s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts"))) return false;
-    if (!softLive()) return false;
-    renderSide();
-    applyPops();   // a mark's motion carries on through this partial redraw too
+    if (s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && softLive()) { renderSide(); applyPops(); return true; }
+    if (!state.me || ui.modal || !document.getElementById("main")) return false;
+    renderMain(); renderSide(); softDock(); applyPops();
     return true;
+  }
+  function drawTimed(kind, fn) {
+    var t0 = performance.now(); fn();
+    var list = window.LADAAT_DRAW = window.LADAAT_DRAW || [];
+    list.push({ kind: kind, ms: Math.round((performance.now() - t0) * 10) / 10, screen: ui.space || "" }); if (list.length > 50) list.shift();
+  }
+  // ---------- where the member's own message stands (Moshe, 10.11.2026) ----------
+  // From the save queue's own record (site/db.js sendState): "שולח…" until the database answered, then a small check. Refused: a quiet
+  // retry on the message itself; stopped by the member's filter: said so (the save strip offers to edit it). With the live connection
+  // blocked and the page reading every 30 seconds, this is how the member knows the message went, without sending it again.
+  // In a discussion the check stays a few minutes and then goes; in a chat it stays, as the chat's own "sent" mark.
+  var SENT_SHOWN = 10 * 60 * 1000;
+  function sendMark(p, keep) {
+    if (!LIVE || p.author !== state.me || p.deleted || p.pending || !window.LADAAT_DB.sendState) return null;
+    var st = window.LADAAT_DB.sendState(p.id);
+    if (st === "sent" && !keep && Date.now() - p.ts > SENT_SHOWN) return null;
+    var el = h("span", { class: "send-mark", "data-pid": p.id });
+    paintMark(el, st);
+    return el;
+  }
+  function paintMark(el, st) {
+    if (el.dataset.st === st) return;
+    el.dataset.st = st;
+    el.replaceChildren(st === "sending" ? h("span", { text: "שולח…" })
+      : st === "sent" ? h("span", { class: "sent", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))
+      : st === "blocked" ? h("span", { class: "blocked", text: "נחסמה במסנן" })
+      : h("button", { class: "unsent", type: "button", onclick: function () { window.LADAAT_DB.retrySaves(); } }, "לא נשלחה · לנסות שוב"));
+  }
+  function paintSendMarks() {
+    if (!window.LADAAT_DB || !window.LADAAT_DB.sendState) return;
+    document.querySelectorAll(".send-mark").forEach(function (el) { paintMark(el, window.LADAAT_DB.sendState(el.dataset.pid)); });
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
@@ -13505,6 +13545,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
     var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
     function showSaveState(s) {
+      paintSendMarks();
       var old = document.getElementById("save-state");
       clearTimeout(saveQuietT);
       var refused = s.refused.length, filtered = (s.filtered || []).length, slow = s.waiting && Date.now() - s.since >= SAVE_QUIET;
