@@ -3947,6 +3947,65 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       });
     }).catch(function () { return null; }));
   }
+  // ===== exact links into the member's Otzaria: the book number and the line come from the catalog site/pwa/otzaria-catalog.json =====
+  // (made from the program's own library by site/tools/otzaria/build-catalog.mjs; book numbers differ between library versions, so it is rebuilt
+  // when the library changes, and a place the catalog cannot resolve falls back to the search link). The address: otzaria://open/book/<id>?index=<line>&mark
+  var otzCat = null, otzCatLoading = null;
+  function otzNorm(s) { return String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`]/g, "").replace(/[־\-–,.:;()]/g, " ").replace(/\s+/g, " ").trim(); }
+  function otzCatalog() {
+    if (otzCat) return Promise.resolve(otzCat);
+    if (!otzCatLoading) otzCatLoading = fetch("otzaria-catalog.json").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) { otzCat = c && c.k ? c : null; return otzCat; }).catch(function () { return null; });
+    return otzCatLoading;
+  }
+  // { id, index, mark } for a written place, or null when the catalog does not have it
+  function otzResolve(cat, ref) {
+    var k = cat.k, al = cat.a || {}, NUM = "([א-ת]{1,3}|\d{1,3})", m;
+    var s1 = String(ref || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”]/g, "").replace(/,/g, " ").replace(/ע ?([אב])(?![א-ת])/g, " ע$1").replace(/\s+/g, " ").trim();
+    var s2 = otzNorm(s1);
+    function ent(name) { var e = k[name] || (al[name] && k[al[name]]); return e || null; }
+    function chapter(e, ch, item) {
+      var arr = e[2], v = arr[ch - 1];
+      if (!ch || v == null) return null;
+      if (v < 0) return { id: e[1], index: -v, mark: false };
+      var next = arr[ch], count = (next == null ? e[3] : next > 0 ? next - 1 : -next) - v;
+      if (item && item <= count) return { id: e[1], index: v + item - 1, mark: true };
+      return { id: e[1], index: v - 1, mark: false };
+    }
+    function daf(e, n, amud) {
+      var i = n * 2 + (amud ? 1 : 0) - e[2], line = e[3][i];
+      return line == null || i < 0 ? null : { id: e[1], index: line, mark: false };
+    }
+    if ((m = s2.match(new RegExp("^(?:רמבם|משנה תורה) (?:הלכות )?(.+?) (?:פרק )?" + NUM + "(?: (?:הלכה )?" + NUM + ")?$")))) {
+      var e1 = ent("הלכות " + m[1]); if (e1 && e1[0] === "c") return chapter(e1, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+    }
+    if ((m = s2.match(new RegExp("^משנה (?:מסכת )?(.+?) (?:פרק )?" + NUM + "(?: (?:משנה )?" + NUM + ")?$")))) {
+      var e2 = ent("משנה " + m[1]); if (e2 && e2[0] === "c") return chapter(e2, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+    }
+    if ((m = s1.match(new RegExp("^(?:גמרא |בבלי |מסכת )?(.+?) (?:דף )?" + NUM + "(?: ?(עא|עב|\.|:))?$")))) {
+      var e3 = ent(otzNorm(m[1])); if (e3 && e3[0] === "g") return daf(e3, libNum(m[2]), m[3] === "עב" || m[3] === ":");
+    }
+    // any other work: the longest name at the start, then the place
+    var t = s2.split(" ");
+    for (var i = t.length; i >= 1; i--) {
+      var e = ent(t.slice(0, i).join(" ")); if (!e) continue;
+      var rest = t.slice(i).filter(function (w) { return !/^(פרק|פסוק|הלכה|משנה|סימן|דף)$/.test(w); });
+      if (e[0] === "c") {
+        var ch = rest.length ? libNum(rest[0]) : 0, r = ch && !/^(\d+|[א-ת]{1,3})$/.test(rest[0]) ? null : chapter(e, ch, rest[1] ? libNum(rest[1]) : 0);
+        return r || (rest.length ? null : { id: e[1], index: 0, mark: false });
+      }
+      if (e[0] === "t" && rest.length) {
+        var label = rest.join(" "), hit = null;
+        [label, rest[0]].forEach(function (l) { ["", "סימן ", "פרק ", "תורה ", "פרשה ", "שער ", "מאמר "].forEach(function (p) {
+          if (!hit) hit = e[2].find(function (x) { return x[0] === p + l; }); }); });
+        if (hit) return { id: e[1], index: hit[1], mark: false };
+      }
+      return { id: e[1], index: 0, mark: false };
+    }
+    return null;
+  }
+  function otzUrl(cat, ref) { var r = otzResolve(cat, ref); return r ? "otzaria://open/book/" + r.id + "?index=" + r.index + (r.mark ? "&mark" : "") : null; }
+  // ===== end of exact links =====
   // opens the member's own Otzaria program (if it is installed) on a search for the source; the search route is used because the program's book numbers
   // differ between library versions (Otzaria wiki, "User Deep Links"). A plain link: the site does not check whether the program is there.
   function otzariaLink(ref) {
@@ -3956,7 +4015,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var otzTpl = T("otzaria.link") || "otzaria://open/detection?q={ref}";
     // Otzaria's books are files, and a file name cannot hold the quote mark, so its titles drop it (ליקוטי מוהרן, not ליקוטי מוהר"ן): drop it here too
     var q = String(ref || "").replace(/["״“”]/g, "").replace(/\s+/g, " ").trim();
-    return h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(q)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
+    var a = h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(q)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
+    // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays
+    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (c) { var u = c && otzUrl(c, ref); if (u) a.setAttribute("href", u); });
+    return a;
   }
   function sourcesEl(p) {
     return (p.sources || []).map(function (x) {
