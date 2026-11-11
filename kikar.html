@@ -12952,10 +12952,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!all.length) { err.textContent = "כתבו לפחות כתובת מייל אחת."; return; }
       if (bad.length) { err.textContent = "כתובות לא תקינות: " + bad.join(", "); return; }
       var taken = all.filter(function (x) { return state.users.some(function (u) { return (u.email || "").toLowerCase() === x.toLowerCase(); }); });
-      // an address that already has an invitation waiting for an answer is not invited again
+      // an address that already has an invitation waiting for an answer gets it again, with a new link: the old invitations are merged
+      // into the new one (merged_into, as in update-27), so every link this person ever got opens the same form
       var waiting = all.filter(function (x) { return taken.indexOf(x) === -1 && (state.invitations || []).some(function (i) {
         return i.status === "sent" && (i.email || "").toLowerCase() === x.toLowerCase(); }); });
-      var fresh = all.filter(function (x) { return taken.indexOf(x) === -1 && waiting.indexOf(x) === -1; });
+      var fresh = all.filter(function (x) { return taken.indexOf(x) === -1; });
       var subject = subj.value.trim() || T("invite.subject"), body = note.value.trim() || T("invite.body");
       fresh.forEach(function (em) {
         var id = uid("i"), link = PAGE_URL + "#inv-" + id;
@@ -12964,12 +12965,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         text = text.indexOf(INVITE_LINK) !== -1 ? text.split(INVITE_LINK).join(link) : text + "\n\n" + link;
         // on the real site the server emails it from the site's Gmail as soon as it is saved (update-12.sql)
         var inv = { id: id, email: em, ts: Date.now(), by: state.me, status: "sent", subject: subject, note: text };
-        (state.invitations = state.invitations || []).push(inv);
+        // the earlier invitations of this address, open or already merged, now all point straight at the new one (one step, as invitation_target reads)
+        var olds = (state.invitations || []).filter(function (i) { return (i.email || "").toLowerCase() === em.toLowerCase() && (i.status === "sent" || i.mergedInto); });
+        olds.forEach(function (i) { i.status = "cancelled"; i.mergedInto = id; });
+        // first in the list, so the new row is saved before the old ones point at it
+        (state.invitations = state.invitations || []).unshift(inv);
         state.outbox.push({ id: "m-" + inv.id, toEmail: em, ts: Date.now(), kind: "invitation", link: link, subject: subject, body: text });
       });
       if (fresh.length) { adminLog("שלח הזמנות להצטרפות אל " + fresh.join(", ")); ui.invMails = ""; ui.invSubj = null; ui.invBody = null; ui.invAsk = ""; ui.invUndo = null; }
       save(); render();
-      var skipped = (taken.length ? ". " + taken.length + " כבר חברים" : "") + (waiting.length ? ". " + waiting.length + " כבר הוזמנו וטרם נענו" : "");
+      var skipped = (taken.length ? ". " + taken.length + " כבר חברים" : "") + (waiting.length ? ". " + waiting.length + " מהן שליחה חוזרת: גם הקישורים הקודמים ממשיכים לעבוד" : "");
       toast(fresh.length ? "נשלחו " + fresh.length + " הזמנות" + skipped : "לא נשלחו הזמנות" + skipped);
     }
     var st = { sent: "נשלחה, טרם נענתה", used: "מילא את הטופס", cancelled: "בוטלה" };
@@ -12998,7 +13003,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           var app = inv.appId && (state.applications || []).find(function (a) { return a.id === inv.appId; });
           return h("li", null,
             h("div", { style: "flex:1;min-width:0" }, h("b", { dir: "ltr", text: inv.email }),
-              h("div", { class: "where", text: "נשלחה " + ago(inv.ts) + " · " + st[inv.status] + (app ? " · " + app.name : "") })),
+              h("div", { class: "where", text: "נשלחה " + ago(inv.ts) + " · " + (inv.mergedInto ? "נשלחה שוב; הקישור הזה מוביל להזמנה החדשה" : st[inv.status]) + (app ? " · " + app.name : "") })),
             inv.status === "sent" ? h("button", { class: "act", type: "button", title: "פותח את הטופס כפי שהמוזמן יראה אותו (יציאה מהחשבון)", onclick: function () {
               state.me = null; save(); location.hash = "inv-" + inv.id; ui = freshUI(); ui.inviteId = inv.id; ui.gateView = "join"; render();
             } }, "הצגת הטופס כמוזמן") : null,
@@ -13345,7 +13350,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var bgIn = h("textarea", { id: "j-bg", rows: 3, placeholder: "לדוגמה: למדתי בישיבה ובכולל, כיום מלמד ועוסק בעריכת ספרים" });
     var myApp = LIVE ? state.pendingApp || null : state.pendingApp ? (state.applications || []).find(function (a) { return a.id === state.pendingApp; }) : null;
     // someone the management invited joins without recommenders
-    var invite = LIVE ? ui.liveInvite || null : ui.inviteId ? (state.invitations || []).find(function (x) { return x.id === ui.inviteId && x.status === "sent"; }) : null;
+    var invite = LIVE ? ui.liveInvite || null : ui.inviteId ? (function () {
+      // as on the server (invitation_target): a merged link stands for the invitation it was merged into
+      var all = state.invitations || [], x = all.find(function (i) { return i.id === ui.inviteId; });
+      if (x && x.mergedInto) x = all.find(function (i) { return i.id === x.mergedInto; });
+      return x && x.status === "sent" ? x : null;
+    })() : null;
     // the invited address is filled in and fixed; when the check of the link failed, the invitee writes it
     if (invite && !emailIn.value) { emailIn.value = invite.email || ""; emailIn.readOnly = !!invite.email; if (invite.name) nameIn.value = invite.name; }
     function join(e) {

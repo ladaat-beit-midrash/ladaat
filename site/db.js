@@ -583,7 +583,7 @@
         }) });
     });
     if (isAdmin) {
-      adminRows[0].forEach(function (i) { st.invitations.push({ id: i.id, email: i.email, subject: i.subject || undefined, note: i.note || "", by: i.invited_by, status: i.status, appId: i.app_id || undefined, ts: T(i.created_at) }); });
+      adminRows[0].forEach(function (i) { st.invitations.push({ id: i.id, email: i.email, subject: i.subject || undefined, note: i.note || "", by: i.invited_by, status: i.status, appId: i.app_id || undefined, mergedInto: i.merged_into || undefined, ts: T(i.created_at) }); });
       adminRows[1].forEach(function (l) { st.adminLog.push({ id: l.id, ts: T(l.created_at), by: l.by_member, text: l.text }); });
       adminRows[3].forEach(function (g) { st.guides.push({ id: g.id, scope: g.scope === "all" ? "all" : key(g.scope), text: g.text, learned: g.learned, author: g.author, ts: T(g.created_at) }); });
       adminRows[4].forEach(function (p) { st.proposals.push({ id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : key(p.scope), text: p.text, reason: p.reason || "", ts: T(p.created_at) }); });
@@ -868,7 +868,7 @@
     });
 
     if (isAdmin) {
-      st.invitations.forEach(function (i) { add("invitations", i.id, { id: i.id, email: i.email, subject: i.subject || null, note: i.note || "", invited_by: i.by, status: i.status, app_id: i.appId || null, created_at: ISO(i.ts) }); });
+      st.invitations.forEach(function (i) { add("invitations", i.id, { id: i.id, email: i.email, subject: i.subject || null, note: i.note || "", invited_by: i.by, status: i.status, app_id: i.appId || null, merged_into: i.mergedInto || null, created_at: ISO(i.ts) }); });
       st.adminLog.forEach(function (l) { if (!l.id) add("admin_log", "new|" + l.ts + "|" + l.text, { by_member: me, text: l.text, created_at: ISO(l.ts) }, "insertOnly"); });
       Object.keys(st.texts || {}).forEach(function (k) { add("site_texts", k, { key: k, value: st.texts[k] }); });
       if (st.billing) add("settings", "billing", { key: "billing", value: st.billing });
