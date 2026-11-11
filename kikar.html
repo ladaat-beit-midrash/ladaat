@@ -1116,6 +1116,19 @@ html.sw-glass .dock-panel .composer { background: color-mix(in srgb, var(--surfa
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .55); border-top: none !important; }
 html.sw-glass .dock-panel .composer textarea { background: rgb(255 255 255 / .86) !important; border-color: rgb(255 255 255 / .7) !important; }
 @media (prefers-reduced-transparency: reduce) { html.sw-glass .dock-panel > .panel { background: var(--bg) !important; } html.sw-glass .dock-head { background: var(--head); } html.sw-glass .dock-panel .composer { background: var(--surface) !important; } }
+/* Moshe 11.11.2026, glass where it is at home, over a real picture (switches GLASS_GATE, GLASS_MEMBERS):
+   the entry page's sheet as frosted glass over the landscape, the sign-in card kept white and clear */
+html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .58); -webkit-backdrop-filter: blur(22px) saturate(1.45); backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 30px 80px rgb(0 10 20 / .45); }
+html.sw-glass-gate .gate-page::before { border-color: rgb(255 255 255 / .55); }
+html.sw-glass-gate .gate-card.login-card { background: rgb(255 255 255 / .9); border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 30px -16px rgb(15 35 64 / .5); }
+/* the members of the beit midrash: their cards as frosted glass over an old library, the gold "לדעת" kept */
+html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.jpg?v=2") center / cover fixed; border-radius: 16px; padding: 20px; }
+html.sw-glass-members #main:has(.members-cards) .head { border-radius: 12px; padding: 10px 16px; background: rgb(255 255 255 / .74); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 14px 34px -20px rgb(15 35 64 / .55); }
+html.sw-glass-members .members-cards .mcard-face { background-color: rgb(252 250 246 / .62) !important; background-image: none !important; -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  backdrop-filter: blur(18px) saturate(1.35); border-color: rgb(255 255 255 / .6) !important; }
+@media (prefers-reduced-transparency: reduce) { html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .97); } html.sw-glass-members .members-cards .mcard-face { background-color: #fcfaf6 !important; } }
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: 12px; color: var(--head-ink);
@@ -2885,6 +2898,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   var MAC_MOTION = true;
   // Moshe 11.11.2026, a proposal waiting for his approval: the floating chat as frosted glass over the month's picture (--theme-img). false = as before
   var GLASS = false;
+  // Moshe 11.11.2026 chose two places for glass: the entry page as frosted glass over the landscape, and the members' cards over a library
+  var GLASS_GATE = true, GLASS_MEMBERS = true;
   // the back and forward buttons as a small glass capsule that stays at the top while scrolling
   var HIST_FLOAT = true;
   // easier use, the Mac way: back returns to the same place on the page; the browser tab names the page; keyboard shortcuts
@@ -2955,6 +2970,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   document.documentElement.classList.toggle("profile-polish", PROFILE_POLISH);
   document.documentElement.classList.toggle("sw-mac-motion", MAC_MOTION);
   document.documentElement.classList.toggle("sw-glass", GLASS || /[?&]glass=1(&|$)/.test(location.search));
+  document.documentElement.classList.toggle("sw-glass-gate", GLASS_GATE);
+  document.documentElement.classList.toggle("sw-glass-members", GLASS_MEMBERS);
   document.documentElement.classList.toggle("sw-hist-float", HIST_FLOAT);
   document.documentElement.classList.toggle("sw-side-links", SIDE_LINKS);
   document.documentElement.classList.toggle("sw-demo-pill", DEMO_PILL);
