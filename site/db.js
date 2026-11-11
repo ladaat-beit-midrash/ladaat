@@ -1145,7 +1145,7 @@
   // never takes over another member's sign-in. A wrong, old or refused token: quietly nothing, and the usual sign-in page
   async function linkSignIn() {
     if (FIRST && FIRST.hash) {
-      var f = FIRST; FIRST.hash = null;
+      var f = { hash: FIRST.hash, type: FIRST.type }; FIRST.hash = null;
       try {
         var cv = await sb.auth.verifyOtp({ token_hash: f.hash, type: f.type });
         if (cv.error) { RECOVERY = false; return false; }
