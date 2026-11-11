@@ -13348,7 +13348,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; emailIn.focus(); return; }
       if (state.users.some(function (u) { return (u.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה. אפשר להיכנס בצד ימין."; return; }
       if ((state.applications || []).some(function (a) { return a.email.toLowerCase() === em.toLowerCase(); })) { err.textContent = "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים."; return; }
-      if (!bioIn.value.trim()) { err.textContent = "כתבו כמה מילים על עצמכם."; bioIn.focus(); return; }
+      if (!invite && !bioIn.value.trim()) { err.textContent = "כתבו כמה מילים על עצמכם."; bioIn.focus(); return; }
       if (!marital) { err.textContent = "בחרו מצב משפחתי."; return; }
       if (LIVE) {
         // the real site: the recommenders are found by name on the server, and the application is sent there
@@ -13518,12 +13518,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("label", { class: "field", for: "j-email" }, h("span", null, "כתובת מייל ", h("span", { class: "req", text: "*" })), emailIn)),
             h("div", { class: "real-name", role: "note" }, h("b", { text: "שם אמיתי בלבד" }), h("span", { text: T("gate.realName") })),
             PROFILE_PHOTOS ? h("div", { class: "row", style: "gap:14px;align-items:center" }, prev, h("label", { class: "field", for: "j-photo", style: "flex:1" }, "תמונת פרופיל (לא חובה)", file)) : null,
-            h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn),
+            invite ? null : h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn),
             maritalPick),
-          h("section", { class: "join-sec" },
+          invite ? null : h("section", { class: "join-sec" },
             h("h3", { text: "מה עשית בחיים" }),
             h("label", { class: "field", for: "j-bg" }, h("span", { class: "recs-hint", text: "לימודים, ישיבות וכוללים, עיסוק, ספרים או מאמרים שכתבת, תחומי עיון." }), bgIn)),
-          h("section", { class: "join-sec" },
+          invite ? null : h("section", { class: "join-sec" },
             h("h3", null, "כמה מילים על עצמך ", h("span", { class: "req", text: "*" })),
             h("label", { class: "field", for: "j-bio" }, h("span", { class: "recs-hint", text: "מי אתה, מה מעניין אותך, ומה הביא אותך לבית המדרש." }), bioIn)),
           invite ? null : h("section", { class: "join-sec recs" },
