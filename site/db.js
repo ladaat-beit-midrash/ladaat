@@ -1628,8 +1628,10 @@
   var errSeen = {};
   function logError(message, place) {
     var m = String(message || "").slice(0, 500), p = String(place || "").slice(0, 200);
-    if (!meNow || !m || errSeen[m] || Object.keys(errSeen).length >= 10) return;
+    if (!m || errSeen[m] || Object.keys(errSeen).length >= 10) return;
     errSeen[m] = 1;
+    // a visitor who is not a member yet (the join form, the first password) is written without a member (update-90)
+    if (!meNow) { sb.rpc("log_visitor_error", { message: m, place: p }).then(function () {}, function () {}); return; }
     sb.from("client_errors").insert({ message: m, place: p }).then(function () {}, function () {});
   }
 

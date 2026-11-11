@@ -4590,6 +4590,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     try { if (LIVE && window.LADAAT_DB.logError) window.LADAAT_DB.logError(raw, where + " · " + ui.space); } catch (x) {}
     return calm || "משהו לא הצליח. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה.";
   }
+  // every step of joining that fails is written to the error log, also for a visitor who is not a member yet (update-90)
+  function joinLog(msg) {
+    try { if (LIVE && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[join] " + String(msg || "").slice(0, 400), "join · " + String(location.hash || "").slice(0, 60) + " · " + (navigator.userAgent || "").slice(0, 90)); } catch (x) {}
+  }
   function toast(msg) {
     var old = document.querySelector(".toast"); if (old) old.remove();
     var t = h("div", { class: "toast", role: "status", text: msg });
@@ -4796,10 +4800,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (state.me) { toast("קישור ההזמנה מיועד למי שעוד אינו חבר בבית המדרש."); return; }
       if (LIVE) {
         // the server says whether the invitation is still open, and for which address
+        // a failed check (a filter on the way, no connection) still opens the short form, with the address left for the invitee to write:
+        // the server matches the invitation by that address when the form is sent (on_application)
+        var openInvite = function (email) { ui.liveInvite = { id: iv[1], email: email || "" }; ui.gateView = "join"; render(); };
         window.LADAAT_DB.client.rpc("invitation_email", { invitation: iv[1] }).then(function (r) {
-          if (!r.data) { toast("ההזמנה הזו כבר שומשה או בוטלה."); return; }
-          ui.liveInvite = { id: iv[1], email: r.data }; ui.gateView = "join"; render();
-        });
+          if (r.error) { joinLog("invitation_email · " + (r.error.code || "") + " " + r.error.message); openInvite(""); return; }
+          if (!r.data) { joinLog("invitation link not open"); toast("ההזמנה הזו כבר שומשה או בוטלה. אפשר להיכנס עם המייל והסיסמה, או לכתוב להנהלה."); return; }
+          openInvite(r.data);
+        }, function (e) { joinLog("invitation_email · " + (e && e.message || e)); openInvite(""); });
         return;
       }
       ui.inviteId = iv[1]; ui.gateView = "join"; render(); return;
@@ -13338,10 +13346,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var myApp = LIVE ? state.pendingApp || null : state.pendingApp ? (state.applications || []).find(function (a) { return a.id === state.pendingApp; }) : null;
     // someone the management invited joins without recommenders
     var invite = LIVE ? ui.liveInvite || null : ui.inviteId ? (state.invitations || []).find(function (x) { return x.id === ui.inviteId && x.status === "sent"; }) : null;
-    if (invite && !emailIn.value) { emailIn.value = invite.email; emailIn.readOnly = true; if (invite.name) nameIn.value = invite.name; }
+    // the invited address is filled in and fixed; when the check of the link failed, the invitee writes it
+    if (invite && !emailIn.value) { emailIn.value = invite.email || ""; emailIn.readOnly = !!invite.email; if (invite.name) nameIn.value = invite.name; }
     function join(e) {
       e.preventDefault();
-      ui.gateView = null;
+      // the form stays on screen (and through any redraw) until the application is saved
       var name = nameIn.value.trim().replace(/\s+/g, " "), em = emailIn.value.trim();
       if (name.split(" ").length < 2) { err.textContent = "כתבו שם פרטי ושם משפחה."; nameIn.focus(); return; }
       if (state.users.some(function (u) { return u.name === name; })) { err.textContent = "השם הזה כבר קיים בבית המדרש. הוסיפו שם אמצעי."; nameIn.focus(); return; }
@@ -13366,19 +13375,27 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             return window.LADAAT_DB.apply({ name: name, email: em, title: titleIn.value.trim(), bio: bioIn.value.trim(), background: bgIn.value.trim(), photo: photo || null,
               prefs: { tagMail: tagIn.checked, weekly: weekIn.checked }, marital: marital, inviteId: invite ? invite.id : null, recommenders: ids.map(function (id) { return { id: id }; }) })
               .then(function (r) {
-                if (r.error) { err.textContent = /duplicate|unique/i.test(r.error.message) ? "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים." : calmErr(r.error, "join", "לא הצלחנו לשלוח את הבקשה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה."); return; }
-                var invited = !!invite; ui.inviteId = null; ui.liveInvite = null;
+                if (r.error) {
+                  var raw = String(r.error.message || "");
+                  joinLog("apply" + (invite ? " (invited)" : "") + " · " + (r.error.code || "") + " " + raw);
+                  err.textContent = /duplicate|unique/i.test(raw) ? "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים."
+                    : /[א-ת]/.test(raw) && !/[A-Za-z]/.test(raw) ? raw : "לא הצלחנו לשלוח את הבקשה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה.";
+                  return;
+                }
+                var invited = !!invite; ui.inviteId = null; ui.liveInvite = null; ui.gateView = null;
                 // the application's own id is the key to its status (update-84): kept in this browser, never asked for by the address
                 var appId = r.data && r.data.id;
                 rememberApp(appId, em);
                 // an invited applicant is approved at once (update-30): straight on to choosing a password
+                // (an unanswered status check goes on to the password too: choosing it is refused anyway unless the application was approved)
                 if (invited) return window.LADAAT_DB.applicationStatus(appId).then(function (st) {
-                  if (st === "approved") { ui.setPw = em; render(); toTop(); toast("ההזמנה אושרה. בחרו סיסמה, ואתם בפנים."); return; }
+                  if (st !== "approved") joinLog("invited application status: " + (st || "no answer"));
+                  if (st === "approved" || !st) { ui.setPw = em; render(); toTop(); toast("ההזמנה אושרה. בחרו סיסמה, ואתם בפנים."); return; }
                   state.pendingApp = { email: em, name: name, status: st || "pending", recommenders: [] }; render(); toTop();
                 });
                 state.pendingApp = { email: em, name: name, status: "pending", recommenders: [] }; render(); toTop();
               });
-          }).catch(function () { err.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
+          }).catch(function (x) { joinLog("send · " + (x && x.message || x)); err.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
         return;
       }
       // recommenders: at least one existing member, named exactly as registered
@@ -13397,7 +13414,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (recs.length) recMails(app);
       // as on the real site: an invited applicant is approved at once, in the name of the one who invited
       if (invite) { approveApp(app); app.decidedBy = invite.by; (state.adminLog = state.adminLog || []).push({ ts: Date.now(), by: invite.by, text: "אושר אוטומטית (הזמנה): " + app.name }); }
-      state.pendingApp = app.id; save(); render();
+      ui.gateView = null; state.pendingApp = app.id; save(); render();
     }
     // email and a fixed password; an approved member chooses the password on the first visit
     var loginIn = h("input", { id: "l-email", name: "username", type: "email", dir: "ltr", autocomplete: "username", placeholder: "הכתובת שנרשמת איתה", enterkeyhint: "next" });
@@ -13421,6 +13438,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           // the address was never confirmed: say so in Hebrew and offer the email again (not the password screen)
           if (r.error.code === "unconfirmed") { confirmNote(lerr, em, r.error.he); return; }
           if (r.error.code === "slow") { lerr.textContent = r.error.he; return; }
+          if (r.error.code !== "wrong") joinLog("sign-in · " + (r.error.code || "") + " " + r.error.message);
+          // came through an invitation link and went to "כניסה" first: the short form comes before any password
+          var inv = ui.liveInvite;
+          if (inv && !rememberedApp(em) && (!inv.email || inv.email.toLowerCase() === em)) {
+            ui.gateView = "join"; render(); toTop(); toast("קודם ממלאים את הטופס הקצר של ההזמנה, ומיד אחריו בוחרים סיסמה.");
+            return;
+          }
           // an application sent from this browser: its status, by its own id (update-84)
           var saved = rememberedApp(em);
           if (saved) return window.LADAAT_DB.applicationStatus(saved).then(function (st) {
@@ -13473,8 +13497,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         serr.textContent = "שומר…";
         window.LADAAT_DB.signUp(setPwUser.email, pw1.value).then(function (r) {
           if (r.error) {
-            if (/registered|exists/i.test(r.error.message)) { ui.setPw = null; render(); toast("לכתובת הזו כבר יש סיסמה. נסו שוב להיכנס, או ״שכחתי סיסמה״."); }
-            else serr.textContent = /אושרה/.test(r.error.message) ? "הכתובת הזו עדיין לא אושרה על ידי הנהלת בית המדרש." : r.error.he || calmErr(r.error, "set password", "לא הצלחנו לשמור את הסיסמה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה.");
+            if (/registered|exists/i.test(r.error.message)) { ui.setPw = null; render(); toast("לכתובת הזו כבר יש סיסמה. נסו שוב להיכנס, או ״שכחתי סיסמה״."); return; }
+            joinLog("set password · " + (r.error.code || "") + " " + r.error.message);
+            // no approved application for the address: someone who was invited by mail fills the short form first
+            if (/אושרה/.test(r.error.message) || r.error.code === "notapproved") {
+              if (ui.liveInvite) { ui.setPw = null; ui.gateView = "join"; render(); toTop(); toast("קודם ממלאים את הטופס הקצר של ההזמנה, ומיד אחריו בוחרים סיסמה."); return; }
+              serr.textContent = "לא מצאנו בקשת הצטרפות מאושרת עם הכתובת הזו. מי שקיבל הזמנה במייל פותח את הקישור שבה וממלא את הטופס הקצר; בקשה רגילה ממתינה לאישור ההנהלה.";
+              return;
+            }
+            serr.textContent = r.error.he || calmErr(r.error, "set password", "לא הצלחנו לשמור את הסיסמה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה.");
             return;
           }
           // the password is saved, and the address waits for its confirmation email
@@ -13488,7 +13519,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             return;
           }
           ui.setPw = null; startSession(r.data.user.id).then(function () { toast("הסיסמה נשמרה. מעכשיו נכנסים איתה."); });
-        });
+        }).catch(function (x) { joinLog("set password · " + (x && x.message || x)); serr.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
         return;
       }
       hashPw(setPwUser.email.toLowerCase(), pw1.value).then(function (hx) {
@@ -13512,7 +13543,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("form", { class: "gate-card join-form", onsubmit: join, novalidate: true },
           h("h2", { text: T("gate.joinTitle") }),
           invite ? h("div", { class: "invited-note", role: "note" }, h("b", { text: "הוזמנת על ידי הנהלת בית המדרש" }),
-            h("span", { text: "אין צורך בממליצים. מלאו את הפרטים, והבקשה תעבור ישר לאישור ההנהלה." }))
+            h("span", { text: "אין צורך בממליצים. מלאו את הפרטים, ומיד אחר כך תבחרו סיסמה ותיכנסו." }))
             : h("p", { style: "text-align:center", text: T("gate.joinHint") }),
           h("section", { class: "join-sec" },
             h("h3", { text: "פרטים אישיים" }),
