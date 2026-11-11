@@ -8052,8 +8052,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var all = [old.quote].concat(old.more || []);
       if (!all.some(function (x) { return x.author === q.author && x.text === q.text; }) && all.length < 6) old.more = (old.more || []).concat([q]);
     } else ui.reply[key] = { to: p.id, author: p.author, quote: q, preview: snippet(p.text, 120) };
-    // quoting a member tags them, unless it is a private talk between two (where they are the only other reader anyway)
-    if (q && p.author !== state.me && p.author !== AI) {
+    // replying to a member tags them, with or without a quote (a member's report, 11.11.2026), unless it is a private talk between two (where they are the only other reader anyway)
+    if (p.author !== state.me && p.author !== AI) {
       var at = findPost(p.id), sp = at && at.s;
       if (!(sp && sp.kind === "chat" && !sp.public && sp.members.length <= 2)) {
         var dk = "reply-" + key, nm = "@" + user(p.author).name, cur = ui.drafts[dk] || "";
@@ -11637,7 +11637,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (tg === "EM" || tg === "I") return mk("*", "*", k);
       if (tg === "U") return mk("__", "__", k);
       if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^https?:\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }
-      if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" ? k : "||" + k.replace(/\|\|/g, "| |") + "||";
+      if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" ? k : "||" + k.replace(/\|\|/g, "| |").replace(/\n+$/, "") + "||";
       if (tg === "SPAN" && n.classList.contains("note-m")) {
         var ex = (n.getAttribute("data-note") || "").replace(/[{}\n]/g, " ").slice(0, 400), w = k.replace(/[|{}\n]/g, " ");
         return ex.trim() && w.trim() ? "{{" + w + "|" + ex + "}}" : k;
@@ -11664,7 +11664,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (cur !== "" || open) flush(pfx);
     }
     walk(root, "");
-    return lines.join("\n");
+    // a spoiler that ends a line and one that opens the next are one hidden passage (several lines marked together), so they are saved as one
+    return plain ? lines.join("\n") : lines.join("\n").replace(/\|\|\n\|\|/g, "\n");
   }
   // markup -> DOM, with the same patterns and the same nesting depth as inlineInto (text is only ever set with createTextNode)
   function richInline(el, text, depth) {
@@ -11808,11 +11809,24 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (document.caretRangeFromPoint) { var cr = document.caretRangeFromPoint(e.clientX, e.clientY); if (cr && el.contains(cr.startContainer)) { var s = getSelection(); s.removeAllRanges(); s.addRange(cr); } }
       el.focus(); plainIn(tx);
     });
-    el.addEventListener("beforeinput", function (e) { if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || "")) e.preventDefault(); });
+    // a new line inside a spoiler stays inside it (a member's report, 11.11.2026): the browser would split the hidden passage into a second spoiler,
+    // so the line break goes into the same mark, with an invisible space after it (richSer drops it) to hold the caret on the new line
+    function spoilBreak() {
+      var sp = closestIn(".spoil"), s = sel0(); if (!sp || !s) return false;
+      var r = s.getRangeAt(0); r.deleteContents();
+      var br = document.createElement("br"), z = document.createTextNode(String.fromCharCode(0x200B));
+      r.insertNode(br); br.parentNode.insertBefore(z, br.nextSibling);
+      r = document.createRange(); r.setStart(z, 1); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+      fire(); return true;
+    }
+    el.addEventListener("beforeinput", function (e) {
+      if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || "")) e.preventDefault();
+      else if (e.inputType === "insertParagraph" && closestIn(".spoil")) { e.preventDefault(); spoilBreak(); }
+    });
     el.addEventListener("input", empty);
     el.addEventListener("keydown", function (e) {
       if (e.defaultPrevented) return;
-      if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); exec("insertParagraph"); }
+      if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); if (!spoilBreak()) exec("insertParagraph"); }
     });
     // a small line under the toolbar for the address of a link or the words of a hover note
     function ask(label, init, ltr, check, apply) {
