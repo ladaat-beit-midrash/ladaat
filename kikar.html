@@ -2795,7 +2795,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 .sw-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
 .sw-scene img.on { opacity: .92; }
 @media (prefers-reduced-motion: no-preference) { html:not(.sw-still) .sw-scene img { transition: opacity .7s ease; } }
-.sw-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(18 31 46 / .06), rgb(18 31 46 / .34)); }
+.sw-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(234 217 176 / var(--sw-gold, 0)) 0 1px, transparent 1px), linear-gradient(180deg, rgb(var(--sw-veil, 18 31 46) / .06), rgb(var(--sw-veil, 18 31 46) / .34)); }
 .sw-scene .sw-glass { display: none; }
 .sw-scene.sw-end { height: 150px; margin: 34px 0 6px; -webkit-mask-image: linear-gradient(180deg, transparent, #000 55%); mask-image: linear-gradient(180deg, transparent, #000 55%); }
 .sw-scene.sw-end img.on { opacity: .7; }
@@ -5206,18 +5206,64 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // Two themes: libraries / the Torah (pages of reading) and nature (the quiet pages); every month leans on one mood that fits its season and days.
   var MONTHLY_IMAGES = true;
   var SCENE_MONTH_FORCE = 0;   // 1-13 (Tishri .. Elul; 6 and 7 are the two Adars) to look at another month; 0 = this month
-  var LIB_POOL = ["torah", "lib-grand", "lib-spiral", "lib-hall", "lib-old", "lib-large", "lib-shelves"];
-  var LIB_OFFSET = { general: 0, thread: 3, __articles: 5 };
-  var NAT_SLOTS = ["proposals", "chat", "__events", "__home", "__guide", "__saved", "__unread", "__glance", "__chavruta", "forum"];
-  var NAT_MOODS = {
-    sky:      ["cont-birds-sun", "cont-birds-sea", "cont-birds-mtn", "paint-sunset", "nat-sea"],
-    water:    ["nat-waterfall", "nat-stream", "nat-cascade", "nat-brook", "nat-rocks", "nat-waterfall2", "paint-stream", "paint-river"],
-    mountain: ["nat-peaks", "paint-lake", "nat-lake-pink", "nat-lake-calm", "nat-hills", "paint-lake2"],
-    spring:   ["nat-blossom", "nat-flowers", "nat-hills", "nat-brook", "paint-stream"],
-    stone:    ["city-wall", "paint-sunset", "cont-birds-mtn", "nat-peaks", "paint-lake2"]
+  // THEMES OF THE MONTH (Moshe 11.11.2026): a theme is a taste, not a style. Each theme mixes both worlds (libraries and nature) under one spirit,
+  // names which picture sits in which slot, and carries two design lines that belong together: "lib" for the reading pages (general forum, discussions, articles)
+  // and "nat" for the quiet pages. A line is only a very small shift of the picture's blue veil (rgb) and the strength of a thin gold hairline under it.
+  // The general forum keeps the Torah picture in every theme. Which theme the month gets: see themeNow().
+  var LIB_SLOTS = { general: 1, thread: 1, __articles: 1 };
+  var THEMES = {
+    light: { name: "אור", months: [1, 3], re: /אור|נר|חנוכה|הארה|זריח|בוקר|גילוי|מאיר|זוהר/g, hero: "light-mist", veil: ["28 44 70", "30 52 74"], gold: [.3, .16],
+      slots: { thread: "lib-spiral", __articles: "lib-arch", proposals: "sky-sunrise", chat: "light-mist", __events: "olive-sun", __home: "nat-hills", __guide: "light-forest", __saved: "lake-mist", __unread: "nat-blossom", __glance: "nat-peaks", __chavruta: "light-forest2", forum: "nat-lake-pink" } },
+    water: { name: "מים חיים", months: [2, 8, 5], re: /מים|נחל|מעיין|גשם|טבילה|שפע|זרם|תהום|ריבוי|פנים|מקווה|מקוה/g, hero: "nat-lake-calm", veil: ["16 36 56", "14 44 64"], gold: [.26, .12],
+      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "cont-birds-sea", chat: "nat-brook", __events: "nat-waterfall", __home: "paint-stream", __guide: "nat-stream", __saved: "nat-lake-calm", __unread: "nat-cascade", __glance: "nat-rocks", __chavruta: "paint-lake2", forum: "paint-river" } },
+    height: { name: "גבהים", months: [10, 4], re: /הר|סיני|עלי|התעל|מעל|גבוה|גובה|מתן תורה|שבועות|קדוש/g, hero: "paint-lake", veil: ["20 32 58", "26 38 66"], gold: [.28, .14],
+      slots: { thread: "lib-grand", __articles: "lib-vault", proposals: "sky-pink", chat: "lake-dusk", __events: "nat-peaks", __home: "paint-lake", __guide: "nat-lake-pink", __saved: "nat-lake-calm", __unread: "nat-hills", __glance: "paint-sunset", __chavruta: "lake-mist", forum: "paint-river" } },
+    growth: { name: "צמיחה", months: [6, 7, 9], re: /אביב|פריח|צמיח|התחדש|גאולה|שורש|פרי|עץ|זית|תשובה|קמ[יח]/g, hero: "meadow-tree", veil: ["22 38 54", "20 44 56"], gold: [.26, .14],
+      slots: { thread: "lib-shelves", __articles: "lib-old", proposals: "nat-flowers", chat: "nat-brook", __events: "olive-grove", __home: "nat-hills", __guide: "meadow-tree", __saved: "olive-tree", __unread: "nat-blossom", __glance: "light-forest2", __chavruta: "paint-stream", forum: "nat-lake-calm" } },
+    dusk: { name: "דמדומים", months: [11, 12, 13], re: /תהילים|תפילה|געגוע|ציפור|שקיעה|צדיק ורע|ייסורים|ניסיון|דמעה|צער|אבל|כאב|נחמה|שקט|התבודדות|בכי/g, hero: "sky-sun", veil: ["24 30 54", "28 32 58"], gold: [.3, .18],
+      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "cont-birds-sea", chat: "lake-mist", __events: "desert-dusk", __home: "paint-sunset", __guide: "cont-birds-sun", __saved: "sky-sun", __unread: "cont-birds-mtn", __glance: "nat-sea", __chavruta: "sky-pink", forum: "lake-dusk" } },
+    stone: { name: "אבן וירושלים", months: [12, 1], re: /ארץ ישראל|הארץ|ירושלים|כותל|אבני|מקדש|חומה|עיר|אורות הארץ/g, hero: "olive-grove", veil: ["30 36 52", "34 40 56"], gold: [.32, .2],
+      slots: { thread: "lib-vault", __articles: "book-old", proposals: "desert-dusk", chat: "nat-stream", __events: "city-wall", __home: "paint-sunset", __guide: "olive-tree", __saved: "olive-grove", __unread: "cont-birds-sun", __glance: "paint-lake", __chavruta: "paint-lake2", forum: "nat-peaks" } }
   };
-  //                 Tishri  Heshvan Kislev Tevet   Shevat  Adar I  Adar II Nisan   Iyar    Sivan   Tamuz   Av      Elul
-  var MONTH_MOOD = [null, "sky", "water", "sky", "mountain", "spring", "spring", "spring", "water", "spring", "mountain", "sky", "stone", "sky"];
+  // where the best part of each picture is (object-position): found by script (the busiest band of the picture), then corrected by eye
+  var FOCAL = { "torah": "50% 55%", "lib-old": "38% 65%", "lib-large": "52% 23%", "lib-grand": "46% 45%", "lib-hall": "50% 27%", "lib-spiral": "44% 62%", "lib-shelves": "50% 62%",
+    "paint-river": "51% 31%", "paint-sunset": "43% 54%", "paint-lake": "57% 58%", "paint-lake2": "70% 80%", "paint-stream": "43% 46%", "cont-birds-sun": "49% 54%", "cont-birds-sea": "54% 54%", "cont-birds-mtn": "50% 35%",
+    "nat-waterfall": "51% 45%", "nat-waterfall2": "48% 62%", "nat-cascade": "47% 31%", "nat-stream": "44% 45%", "nat-brook": "47% 40%", "nat-rocks": "47% 73%", "nat-lake-pink": "35% 46%", "nat-lake-calm": "53% 54%",
+    "nat-peaks": "48% 38%", "nat-hills": "54% 46%", "nat-sea": "48% 50%", "nat-blossom": "45% 40%", "nat-flowers": "52% 70%", "city-wall": "49% 69%", "sky-pink": "49% 40%", "sky-sunrise": "44% 50%", "sky-sun": "53% 50%",
+    "light-forest": "50% 35%", "light-forest2": "51% 20%", "light-mist": "43% 65%", "lake-mist": "40% 50%", "lake-dusk": "49% 54%", "meadow-tree": "52% 35%", "olive-sun": "41% 20%", "olive-tree": "55% 62%",
+    "olive-grove": "47% 70%", "desert-dusk": "50% 80%", "lib-reading": "47% 58%", "lib-dark": "61% 55%", "lib-arch": "47% 55%", "lib-vault": "48% 55%", "book-old": "48% 58%" };
+  var THEME_FORCE = "";   // a theme's key to look at it, or to hold the management's choice; "" = chosen by the month (themeNow)
+  // the month's text: the latest monthly summary (titles count double) and the names of the open forums; empty until the summary has loaded
+  function monthText() {
+    var t = "", b = "";
+    try {
+      var row = (MONTHLY.list || []).filter(function (x) { return x && !x.hidden && x.data; })[0];
+      if (row) {
+        var d = row.data;
+        (d.topics || []).concat(d.faith || []).forEach(function (x) { t += " " + (x.title || ""); b += " " + (x.summary || ""); });
+        b += " " + (d.intro || "");
+      }
+      state.spaces.forEach(function (s) { if (s.public && s.name) t += " " + s.name; });
+    } catch (e) { }
+    return { title: t, body: b, sig: String(t.length) + ":" + String(b.length) };
+  }
+  var themeCache = null;
+  function themeNow() {
+    var m = hebMonthNo(), tx = monthText(), sig = THEME_FORCE + "|" + m + "|" + tx.sig;
+    if (themeCache && themeCache.sig === sig) return themeCache.key;
+    var best = null, bs = -1;
+    Object.keys(THEMES).forEach(function (k) {
+      var t = THEMES[k], n = t.months.indexOf(m) >= 0 ? 2.5 : 0;
+      n += 1.6 * Math.sqrt(2 * (tx.title.match(t.re) || []).length + (tx.body.match(t.re) || []).length);   // the root, so one loud subject does not drown the season
+      if (n > bs) { bs = n; best = k; }
+    });
+    var key = THEME_FORCE && THEMES[THEME_FORCE] ? THEME_FORCE : best || "water";
+    if (themeCache && themeCache.key !== key) sceneBoxes = {};   // the month's theme changed (the summary arrived): the pictures are made again
+    themeCache = { sig: sig, key: key };
+    // the floating chat's glass (GLASS) reads the month's picture from here
+    document.documentElement.style.setProperty("--theme-img", 'url("media/' + THEMES[key].hero + '.jpg?v=1")');
+    return key;
+  }
   function hebMonthNo() {
     if (SCENE_MONTH_FORCE) return SCENE_MONTH_FORCE;
     try {
@@ -5228,21 +5274,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     } catch (e) { }
     return 0;
   }
-  var natOrderCache = null;
-  function natOrder(m) {
-    if (natOrderCache) return natOrderCache;
-    var lead = (NAT_MOODS[MONTH_MOOD[m]] || []).slice(), r = m % (lead.length || 1);
-    lead = lead.slice(r).concat(lead.slice(0, r));   // months of the same mood (the three of spring) still open differently
-    var all = [];
-    Object.keys(NAT_MOODS).forEach(function (k) { NAT_MOODS[k].forEach(function (f) { if (all.indexOf(f) < 0) all.push(f); }); });
-    return natOrderCache = lead.concat(all.filter(function (f) { return lead.indexOf(f) < 0; }));
-  }
   function pickScene(key, base) {
-    var m = MONTHLY_IMAGES ? hebMonthNo() : 0;
-    if (!m) return base;
-    if (LIB_OFFSET.hasOwnProperty(key)) return LIB_POOL[(m + LIB_OFFSET[key]) % LIB_POOL.length];
-    var i = NAT_SLOTS.indexOf(key);
-    return i < 0 ? base : natOrder(m)[i] || base;
+    if (!MONTHLY_IMAGES) return base;
+    return THEMES[themeNow()].slots[key] || base;
+  }
+  // the design line of the month for one slot: a veil of the theme's blue and a thin gold hairline, in the reading style or the quiet one
+  function sceneLine(key) {
+    var t = THEMES[themeNow()], i = LIB_SLOTS[key] ? 0 : 1;
+    return "--sw-veil:" + t.veil[i] + ";--sw-gold:" + t.gold[i];
   }
   function sceneKey() {
     if (ui.space.indexOf("__") === 0) return ui.space;
@@ -5260,11 +5299,13 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (!NATURE_IMAGES || !main.firstChild) return;
     var key = sceneKey(), c = SCENES[key];
     if (!c) return;
+    if (MONTHLY_IMAGES) themeNow();   // first, so a theme that changed (the summary arrived) clears the old pictures before they are reused
     var box = sceneBoxes[key];
     if (!box) {
-      var img = h("img", { src: "media/" + pickScene(key, c[0]) + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + c[2] });
+      var file = pickScene(key, c[0]);
+      var img = h("img", { src: "media/" + file + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
       img.onload = function () { img.classList.add("on"); };
-      box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true" }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
+      box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
     }
     if (c[1] === "end") main.appendChild(box); else main.insertBefore(box, main.firstChild);
