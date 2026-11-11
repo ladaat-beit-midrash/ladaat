@@ -13,6 +13,16 @@
   // the connection's heartbeat runs in a worker, because browsers slow down the timers of a page in the background and the server cuts a socket that is silent for a minute
   // the link in the password-reset email lands here with type=recovery; noted before the client reads and clears the address
   var RECOVERY = /type=recovery/.test(String(location.hash) + String(location.search));
+  // the link in the mail that proves a new member's address (security item 4, update-87): ?th=<token>&tt=s (a first sign-up) or m (a member
+  // who already had an account). The link opens the site itself, so a mail scanner that opens links does not use it up, and NetFree sees
+  // only the site's address. The page signs in with it (linkSignIn) and asks for the password then: until that moment none counts.
+  // A link of the sign-up service's own form (type=signup in the address) is taken the same way.
+  var FIRST = (function () {
+    var m = /[?&]th=([A-Za-z0-9_-]{20,200})(?:&tt=([sm]))?/.exec(String(location.search));
+    if (m) try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
+    return m ? { hash: m[1], type: m[2] === "m" ? "magiclink" : "signup" } : /type=(signup|invite)/.test(String(location.hash)) ? {} : null;
+  })();
+  if (FIRST) RECOVERY = true;
   // a personal link from one of the site's mails (?li=<token>, site/functions/mail "login"): taken, and gone from the address at once,
   // so it is not kept in the history or shown to anyone looking over the shoulder; the target (#t-…, #n-…) stays
   var LINK_TOKEN = (function () { var m = /[?&]li=([A-Za-z0-9_.-]{20,600})/.exec(String(location.search)); return m ? m[1] : null; })();
@@ -1134,6 +1144,15 @@
   // the member the mail was sent to comes in without the password. Already signed in (as anyone): nothing changes, so a forwarded mail
   // never takes over another member's sign-in. A wrong, old or refused token: quietly nothing, and the usual sign-in page
   async function linkSignIn() {
+    if (FIRST && FIRST.hash) {
+      var f = FIRST; FIRST.hash = null;
+      try {
+        var cv = await sb.auth.verifyOtp({ token_hash: f.hash, type: f.type });
+        if (cv.error) { RECOVERY = false; return false; }
+        sb.from("client_errors").insert({ message: "[sign-in] address proven by the mail link", place: browserBrief() }).then(function () {}, function () {});
+        return true;
+      } catch (e) { RECOVERY = false; return false; }
+    }
     var t = LINK_TOKEN; LINK_TOKEN = null;
     if (!t) return false;
     try {
@@ -1174,6 +1193,9 @@
     sb.from("client_errors").insert({ message: "[sign-in] by password", place: (why + " · " + browserBrief()).slice(0, 200) }).then(function () {}, function () {});
   }
   async function signUp(email, password) { return authHe(await sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: location.origin + location.pathname } })); }
+  // the first sign-in after approval: a link to the address, and the password is chosen after it (FIRST). No password goes in before the
+  // address is proven. Refused by the database (on_new_account, "notapproved") for an address with no approved application
+  async function firstLink(email) { return authHe(await sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: true, emailRedirectTo: location.origin + location.pathname } })); }
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
   async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
@@ -1645,7 +1667,7 @@
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
   window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, isFirst: function () { return !!FIRST; }, firstLink: firstLink, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
     applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };

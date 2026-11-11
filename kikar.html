@@ -13250,6 +13250,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
   // after the link in the reset email: the member chooses a new password and goes in
   function recoveryForm() {
+    var firstPw = !!(window.LADAAT_DB && window.LADAAT_DB.isFirst && window.LADAAT_DB.isFirst());
     var p1 = h("input", { id: "r-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
     var p2 = h("input", { id: "r-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
     var er = h("div", { class: "err", "aria-live": "polite" });
@@ -13264,8 +13265,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       }, function () { er.textContent = "הסיסמה לא נשמרה. נסו שוב בעוד רגע."; });
     }
     return h("form", { class: "gate-card login-card", onsubmit: done },
-      h("h2", { text: "בחירת סיסמה חדשה" }),
-      h("p", { class: "small-note", style: "text-align:center", text: "בחרו סיסמה חדשה לכניסה לבית המדרש." }),
+      h("h2", { text: firstPw ? "בחירת סיסמה" : "בחירת סיסמה חדשה" }),
+      h("p", { class: "small-note", style: "text-align:center", text: firstPw ? "הכתובת אומתה. בחרו סיסמה קבועה, ומעכשיו תיכנסו עם המייל והסיסמה." : "בחרו סיסמה חדשה לכניסה לבית המדרש." }),
       h("label", { class: "field", for: "r-pw1" }, "סיסמה חדשה", p1),
       h("label", { class: "field", for: "r-pw2" }, "הסיסמה שוב", p2),
       er,
@@ -13425,32 +13426,29 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var pw1 = h("input", { id: "s-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
     var pw2 = h("input", { id: "s-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
     var serr = h("div", { class: "err", "aria-live": "polite" });
+    // the first sign-in after approval (security item 4): a link to the address first, and the password after it (site/db.js FIRST), so
+    // knowing an approved applicant's address is not enough to take the seat (update-87)
+    function sendFirstLink() {
+      serr.textContent = "שולח…";
+      window.LADAAT_DB.firstLink(setPwUser.email).then(function (r) {
+        if (r.error) { serr.textContent = r.error.code === "notapproved" ? r.error.he : r.error.he || calmErr(r.error, "first link", "לא הצלחנו לשלוח את הקישור. נסו שוב בעוד דקה, ואם זה חוזר, כתבו להנהלה."); return; }
+        var card = serr.closest("form") || serr.parentNode, note = h("div", { class: "err", "aria-live": "polite" });
+        card.replaceChildren(h("h3", { text: "כמעט סיימנו" }),
+          h("p", { text: "שלחנו קישור אל " + setPwUser.email + ". לחצו עליו, ושם תבחרו סיסמה. לא מצאתם? בדקו בקידומי מכירות או בספאם." }),
+          note, h("div", { class: "row" },
+            h("button", { class: "btn quiet", type: "button", onclick: function () {
+              note.textContent = "שולח…";
+              window.LADAAT_DB.firstLink(setPwUser.email).then(function (x) { note.textContent = x.error ? x.error.he || "לא הצלחנו לשלוח שוב. נסו בעוד דקה." : "שלחנו שוב. בדקו את תיבת המייל, גם בקידומי מכירות ובספאם."; },
+                function () { note.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
+            } }, "שליחה חוזרת של הקישור"),
+            h("button", { class: "btn", type: "button", onclick: function () { ui.setPw = null; render(); } }, "לכניסה")));
+      }, function () { serr.textContent = "אין חיבור. בדקו את האינטרנט ונסו שוב."; });
+    }
     function setPassword(e) {
       e.preventDefault();
+      if (LIVE) return sendFirstLink();
       if (pw1.value.length < 8) { serr.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; pw1.focus(); return; }
       if (pw1.value !== pw2.value) { serr.textContent = "שתי הסיסמאות אינן זהות."; pw2.focus(); return; }
-      if (LIVE) {
-        serr.textContent = "שומר…";
-        window.LADAAT_DB.signUp(setPwUser.email, pw1.value).then(function (r) {
-          if (r.error) {
-            if (/registered|exists/i.test(r.error.message)) { ui.setPw = null; render(); toast("לכתובת הזו כבר יש סיסמה. נסו שוב להיכנס, או ״שכחתי סיסמה״."); }
-            else serr.textContent = /אושרה/.test(r.error.message) ? "הכתובת הזו עדיין לא אושרה על ידי הנהלת בית המדרש." : r.error.he || calmErr(r.error, "set password", "לא הצלחנו לשמור את הסיסמה. נסו שוב בעוד רגע, ואם זה חוזר, כתבו להנהלה.");
-            return;
-          }
-          // the password is saved, and the address waits for its confirmation email
-          if (!r.data.session) {
-            var card = serr.closest("form") || serr.parentNode, note = h("div", { class: "err", "aria-live": "polite" });
-            card.replaceChildren(h("h3", { text: "כמעט סיימנו" }),
-              h("p", { text: "שלחנו מייל לאישור הכתובת אל " + setPwUser.email + ". לחצו על הקישור שבו, ואז היכנסו עם הסיסמה שבחרתם. לא מצאתם? בדקו בקידומי מכירות או בספאם." }),
-              note, h("div", { class: "row" },
-                h("button", { class: "btn quiet", type: "button", onclick: function () { resendConfirm(note, setPwUser.email); } }, "שליחה חוזרת של מייל האישור"),
-                h("button", { class: "btn", type: "button", onclick: function () { ui.setPw = null; render(); } }, "לכניסה")));
-            return;
-          }
-          ui.setPw = null; startSession(r.data.user.id).then(function () { toast("הסיסמה נשמרה. מעכשיו נכנסים איתה."); });
-        });
-        return;
-      }
       hashPw(setPwUser.email.toLowerCase(), pw1.value).then(function (hx) {
         setPwUser.pw = hx; var id = setPwUser.id; ui.setPw = null; save(); enterAs(id); toast("הסיסמה נשמרה. מעכשיו נכנסים איתה.");
       });
@@ -13506,11 +13504,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "entry-col" },
           ui.recovery ? recoveryForm() : myApp ? appStatusCard(myApp) : setPwUser ? h("form", { class: "gate-card login-card", onsubmit: setPassword },
             h("h2", { text: setPwUser.id ? "ברוך הבא, " + first(setPwUser.id) : "ברוך הבא לבית המדרש" }),
-            h("p", { class: "small-note", style: "text-align:center", text: "זו הכניסה הראשונה שלך. בחר סיסמה קבועה, ומעכשיו תיכנס עם המייל והסיסמה." }),
-            h("label", { class: "field", for: "s-pw1" }, "סיסמה", pw1),
-            h("label", { class: "field", for: "s-pw2" }, "הסיסמה שוב", pw2),
+            LIVE ? h("p", { class: "small-note", style: "text-align:center", text: "זו הכניסה הראשונה שלך. נשלח קישור אל " + setPwUser.email + " כדי לוודא שהכתובת שלך, ובו תבחר סיסמה קבועה." }) : null,
+            LIVE ? null : h("p", { class: "small-note", style: "text-align:center", text: "זו הכניסה הראשונה שלך. בחר סיסמה קבועה, ומעכשיו תיכנס עם המייל והסיסמה." }),
+            LIVE ? null : h("label", { class: "field", for: "s-pw1" }, "סיסמה", pw1),
+            LIVE ? null : h("label", { class: "field", for: "s-pw2" }, "הסיסמה שוב", pw2),
             serr,
-            h("button", { class: "btn wide", type: "submit" }, "שמירת הסיסמה וכניסה"),
+            h("button", { class: "btn wide", type: "submit" }, LIVE ? "שליחת הקישור" : "שמירת הסיסמה וכניסה"),
             h("button", { class: "act", type: "button", onclick: function () { ui.setPw = null; render(); } }, "חזרה"))
           : h("form", { class: "gate-card login-card", method: "post", action: "#", autocomplete: "on", onsubmit: login },
             h("h2", { text: "כניסה לחברים" }),
@@ -14417,7 +14416,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
     Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
       .then(function () { return window.LADAAT_DB.session(); })
-      .then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
+      .then(function (s) {
+        if (ui.recovery && !s && window.LADAAT_DB.isFirst && window.LADAAT_DB.isFirst()) { ui.recovery = false; render(); toast("הקישור כבר אינו תקף. היכנסו עם המייל, ובקשו קישור חדש."); return; }
+        if (s && !state.me && !ui.recovery) startSession(s.user.id);
+      }, function () {});
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
