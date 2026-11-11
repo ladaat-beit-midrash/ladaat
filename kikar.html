@@ -1106,16 +1106,16 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
    until then) lies under the whole window; the title bar and the writing bar are frosted over it, the messages sit on a soft milky veil that keeps
    them easy to read, the other side's bubbles are near-white glass and one's own stay solid blue. A computer that asks for less transparency gets it solid */
 html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.jpg?v=2")) center / cover no-repeat, var(--surface) !important; }
-html.sw-glass .dock-panel > .panel { background: transparent !important; }
+html.sw-glass .dock-panel > .panel { background: color-mix(in srgb, var(--bg) 58%, transparent) !important; -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
 html.sw-glass .dock-head { position: relative; z-index: 2; background: color-mix(in srgb, var(--head) 58%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / .16); }
-html.sw-glass .dock-panel .bubbles { background: color-mix(in srgb, var(--bg) 58%, transparent) !important; -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
+html.sw-glass .dock-panel .bubbles { background: transparent !important; }
 html.sw-glass .dock-panel .bubble:not(.mine) .bx { background: rgb(255 255 255 / .82); box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 1px 2px rgb(15 35 64 / .08); }
 html.sw-glass .dock-panel .bubble.mine .bx { box-shadow: 0 1px 3px rgb(15 35 64 / .18); }
 html.sw-glass .dock-panel .composer { background: color-mix(in srgb, var(--surface) 66%, transparent) !important; -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .55); border-top: none !important; }
 html.sw-glass .dock-panel .composer textarea { background: rgb(255 255 255 / .86) !important; border-color: rgb(255 255 255 / .7) !important; }
-@media (prefers-reduced-transparency: reduce) { html.sw-glass .dock-panel .bubbles { background: var(--bg) !important; } html.sw-glass .dock-head { background: var(--head); } html.sw-glass .dock-panel .composer { background: var(--surface) !important; } }
+@media (prefers-reduced-transparency: reduce) { html.sw-glass .dock-panel > .panel { background: var(--bg) !important; } html.sw-glass .dock-head { background: var(--head); } html.sw-glass .dock-panel .composer { background: var(--surface) !important; } }
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: 12px; color: var(--head-ink);
@@ -2951,7 +2951,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   document.documentElement.classList.toggle("sw-member-card", MEMBER_CARD);
   document.documentElement.classList.toggle("profile-polish", PROFILE_POLISH);
   document.documentElement.classList.toggle("sw-mac-motion", MAC_MOTION);
-  document.documentElement.classList.toggle("sw-glass", GLASS || /[?&]glass=1/.test(location.search));
+  document.documentElement.classList.toggle("sw-glass", GLASS || /[?&]glass=1(&|$)/.test(location.search));
   document.documentElement.classList.toggle("sw-hist-float", HIST_FLOAT);
   document.documentElement.classList.toggle("sw-side-links", SIDE_LINKS);
   document.documentElement.classList.toggle("sw-demo-pill", DEMO_PILL);
