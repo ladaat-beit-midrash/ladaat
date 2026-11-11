@@ -3930,6 +3930,38 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // a member's name as it is matched after "@": spaces of any kind count as one, so a tag still works when the stored name or the text has a double or non-breaking space
   function nameNorm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
   function nameRe(n) { return escRe(n).replace(/ /g, "\\s+"); }
+  // text that came from Word (or a web page) as plain words, made clean: line ends, non-breaking and odd spaces, soft hyphens, zero-width and direction marks,
+  // smart quotes and Word's private-use bullets. Hebrew letters, points and line breaks stay as they are.
+  // character ranges are written as hex codes (BS = a backslash and u), so the file holds no invisible characters
+  // text from Word or a web page as plain words, made clean: line ends, odd spaces, soft hyphens, zero-width and direction marks, smart quotes and Word's
+  // private-use bullets. Hebrew letters and points and line breaks stay. Ranges are hex codes built at run time, so the file holds no invisible characters
+  var CLEAN_RX = null;
+  function cleanPaste(s) {
+    if (!CLEAN_RX) {
+      var BS = String.fromCharCode(92) + "u";
+      var cls = function (list) { return new RegExp("[" + list.map(function (x) { return x.split("-").map(function (hx) { return BS + hx; }).join("-"); }).join("") + "]", "g"); };
+      CLEAN_RX = { bullets: cls(["F0B7", "F0A7", "F0D8", "F0FC", "F0A8", "F076"]), junk: cls(["E000-F8FF", "FFFC", "FEFF", "00AD", "061C", "180E", "200B-200F", "202A-202E", "2060-2064", "2066-2069"]),
+        spaces: cls(["00A0", "1680", "2000-200A", "202F", "205F", "3000", "0009", "000B", "000C"]), ctrl: cls(["0000-0008", "000E-001F", "007F"]),
+        dq: cls(["201C", "201D", "201E", "201F", "2033"]), sq: cls(["2018", "2019", "201A", "201B", "2032"]), dash: cls(["2013", "2014", "2212"]), eol: cls(["2028", "2029", "0085"]),
+        cr: new RegExp(String.fromCharCode(13) + String.fromCharCode(10) + "?", "g"), tail: new RegExp(" +" + String.fromCharCode(10), "g"), blank: new RegExp(String.fromCharCode(10) + "{3,}", "g") };
+    }
+    var R = CLEAN_RX, NL = String.fromCharCode(10);
+    return String(s == null ? "" : s).replace(R.cr, NL).replace(R.eol, NL).replace(R.bullets, String.fromCharCode(0x2022)).replace(R.junk, "").replace(R.spaces, " ").replace(R.ctrl, "")
+      .replace(R.dq, '"').replace(R.sq, "'").replace(R.dash, "-").replace(R.tail, NL).replace(R.blank, NL + NL);
+  }
+  // one paste rule for every plain box on the site (a textarea or a text line): the pasted words go in cleaned; a paste that is already clean is left to the browser
+  document.addEventListener("paste", function (e) {
+    var el = e.target;
+    if (!el || !el.tagName || !(el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|)$/i.test(el.getAttribute("type") || "")))) return;
+    var tx = (e.clipboardData && e.clipboardData.getData("text/plain")) || "";
+    if (!tx) return;
+    var c = cleanPaste(tx);
+    if (el.tagName === "INPUT") c = c.replace(/\n+/g, " ");
+    if (c === tx) return;
+    e.preventDefault();
+    var ok = false; try { ok = document.execCommand("insertText", false, c); } catch (x) { }
+    if (!ok && el.setRangeText) { el.setRangeText(c, el.selectionStart, el.selectionEnd, "end"); el.dispatchEvent(new Event("input", { bubbles: true })); }
+  }, true);
   function bodyEl(text, cls) {
     // light formatting: "## " heading, "• "/"- " list items, "> " quote, **bold**, @mentions
     var el = h("div", { class: cls || "body" });
@@ -5396,7 +5428,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var g = document.querySelector("#main .home-grid"), cols = g ? g.querySelectorAll(":scope > .main") : [];
     if (cols.length < 2) return;
     var a = cols[0], b = cols[1], rows = a.querySelectorAll(".home-excerpts > li");
-    if (!rows.length || getComputedStyle(g).display !== "grid" && getComputedStyle(g).display !== "flex") return;
+    if (getComputedStyle(g).display !== "grid" && getComputedStyle(g).display !== "flex") return;
+    // the last card of each column is first set free of any earlier stretch
+    [a, b].forEach(function (c) { var l = c.lastElementChild; if (l) l.style.minHeight = ""; });
     rows.forEach(function (r) { r.hidden = false; });
     var end = b.getBoundingClientRect().bottom;
     // a row goes only when more than half of it would hang below the other column, so neither side ends far short
@@ -5405,6 +5439,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (over <= hgt / 2) break;
       rows[i].hidden = true;
     }
+    // whatever is still short: the shorter column's last card grows to the same line (nothing is cut, the card only gets longer)
+    var ra = a.getBoundingClientRect().bottom, rb = b.getBoundingClientRect().bottom, sh = ra < rb ? a : b, diff = Math.abs(ra - rb), last = sh.lastElementChild;
+    if (last && diff > 2 && diff < 600) last.style.minHeight = Math.ceil(last.getBoundingClientRect().height + diff) + "px";
     // measured once more when the page has settled (fonts, the first arrival's motion)
     clearTimeout(balanceHome.t); if (!balanceHome.again) balanceHome.t = setTimeout(function () { balanceHome.again = true; balanceHome(); balanceHome.again = false; }, 700);
   }
@@ -10581,7 +10618,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     function submit(e) {
       e.preventDefault();
       if (!body.value.trim()) { err.textContent = "כתבו את הפנייה."; body.focus(); return; }
-      (state.contacts = state.contacts || []).push({ id: uid("ct"), by: state.me, type: m.type, subject: subj.value.trim(), text: body.value.trim(), ts: Date.now(), status: "new" });
+      (state.contacts = state.contacts || []).push({ id: uid("ct"), by: state.me, type: m.type, subject: cleanPaste(subj.value).trim(), text: cleanPaste(body.value).trim(), ts: Date.now(), status: "new" });
       save(); ui.modal = null; render(); toast("הפנייה נשלחה להנהלת בית המדרש. תודה");
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "פנייה להנהלה", onsubmit: submit },
@@ -10612,8 +10649,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("div", { class: "row", style: "gap:8px" }, nameBtn(c.by), h("span", { class: "ct-badge ct-" + c.type, text: contactLabel(c.type) }),
                 c.status === "new" ? h("span", { class: "new-chip", text: "חדשה" }) : h("span", { class: "where", text: "טופלה " + ago(c.handledAt) })),
               h("div", { class: "where", text: dfmt.format(c.ts) + " · " + ago(c.ts) }))),
-          c.subject ? h("b", { class: "inbox-subj", text: c.subject }) : null,
-          bodyEl(c.text),
+          c.subject ? h("b", { class: "inbox-subj", text: cleanPaste(c.subject) }) : null,
+          bodyEl(cleanPaste(c.text)),
           h("div", { class: "row end" },
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, "תשובה בשיחה פרטית"),
             c.status === "new"
