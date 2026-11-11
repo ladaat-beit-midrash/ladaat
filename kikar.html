@@ -6570,7 +6570,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return h("ol", { class: "mo-topics" + (cls ? " " + cls : "") }, (list || []).map(function (x, i) {
       var ts = monthlyThreads(x.threads);
       return h("li", null,
-        h("span", { class: "mo-num", "aria-hidden": "true", text: hebNum(i + 1) }),   // Moshe 11.11.2026: א׳ ב׳ ג׳ as in a sefer, not 1 2 3
+        h("span", { class: "mo-num", "aria-hidden": "true", text: String(i + 1) }),   // Moshe 11.11.2026 (later the same day): back to digits 1 2 3, in the gold display numerals
         h("div", { class: "mo-body" },
           h("h5", { class: "mo-title", text: x.title }),
           MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
