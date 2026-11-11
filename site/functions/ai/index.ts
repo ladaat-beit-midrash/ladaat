@@ -37,8 +37,74 @@ const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
 const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000 };
 // the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
 const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
-const LIMITS = { daily: 450, perMember: 15, reserve: 80, perMinute: 8 };
+// autoDaily (update-89): the most the tasks that run by themselves (flag, tags, the weekly and monthly texts...) may take in a day,
+// so they never starve the members: the members always keep at least daily - autoDaily of the site's free calls
+const LIMITS = { daily: 450, perMember: 15, reserve: 80, perMinute: 8, autoDaily: 250 };
 const GEMINI_DEFAULT = "gemini-3.5-flash-lite";
+// Gemini's free tier for each model (requests a minute, a day, input tokens a minute). Google publishes these only in AI Studio › Rate limit;
+// the numbers here are from third-party tables (11.2026) and are used with a 10% margin. The management may correct any of them:
+// settings.ai.modelLimits = { "<model>": { rpm, rpd, tpm } }. A model not listed gets the strictest numbers.
+const MODEL_LIMITS: Record<string, { rpm: number; rpd: number; tpm: number }> = {
+  "gemini-3.5-flash-lite": { rpm: 10, rpd: 500, tpm: 250000 },
+  "gemini-3.6-flash": { rpm: 5, rpd: 20, tpm: 250000 },
+};
+const MODEL_UNKNOWN = { rpm: 5, rpd: 20, tpm: 125000 };
+
+// ---------- the one gate before every call to Gemini (update-89) ----------
+// Every request that leaves for Google, a second try and a fallback model included, first takes a place in ai_gemini_calls, under one lock
+// in the database: the model's own limits, the site's day, the reserve, the member's cap and the cap of the automatic tasks are all checked
+// there, so calls that run at the same moment can never pass the free quota together.
+// auto: a task that runs by itself; bg: a server-side job (no member waiting), which also leaves two calls a minute to the members.
+type Gate = { admin: any; member: string | null; kind: string; auto: boolean; bg: boolean; cap: number; c: any };
+function gateOf(admin: any, member: string | null, kind: string, c: any, o: { auto?: boolean; bg?: boolean; cap?: number } = {}): Gate {
+  return { admin, member, kind, auto: !!(o.auto || o.bg), bg: !!o.bg, cap: o.cap || 0, c };
+}
+function modelLimits(model: string, c: any) {
+  const own = c?.modelLimits?.[model];
+  const m = { ...(MODEL_LIMITS[model] || MODEL_UNKNOWN), ...(own && typeof own === "object" ? own : {}) };
+  return { rpm: Math.max(1, Math.floor(Number(m.rpm) * 0.9)), rpd: Math.max(1, Math.floor(Number(m.rpd) * 0.9)), tpm: Math.max(1000, Math.floor(Number(m.tpm) * 0.9)) };
+}
+async function takeGemini(g: Gate, model: string, tokens: number, again = true): Promise<void> {
+  const L = { ...LIMITS, ...(g.c?.limits || {}) };
+  const { data, error } = await g.admin.rpc("ai_gemini_take", { p_member: g.member, p_kind: g.kind, p_model: model, p_auto: g.auto, p_bg: g.bg,
+    p_tokens: Math.ceil(tokens), p_member_cap: g.cap, p_lim: { ...modelLimits(model, g.c), daily: L.daily, reserve: L.reserve, perMinute: L.perMinute, autoDaily: L.autoDaily } });
+  if (error) {
+    // before update-89 runs: the old count (ai_gemini_today), checked once, as before
+    if (error.code === "PGRST202" || /ai_gemini_take/.test(error.message || "")) {
+      const q = (await g.admin.rpc("ai_gemini_today", { member: g.member })).data || { total: 0, mine: 0, minute: 0 };
+      if (q.total >= L.daily || (!g.auto && q.total >= L.daily - L.reserve)) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
+      if (g.cap && q.mine >= g.cap) throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + g.cap + " פניות). היא מתחדשת מחר בבוקר.");
+      if (q.minute >= L.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+      return;
+    }
+    throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");   // never call Google without a place
+  }
+  if (data?.ok) return;
+  const why = data?.why;
+  // a member waiting gets one calm second try after a short pause; a job in the background just stops and goes on in its next run
+  if (why === "busy" && again && !g.bg) { await wait(6000); return takeGemini(g, model, tokens, false); }
+  if (why === "member") throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + g.cap + " פניות). היא מתחדשת מחר בבוקר.");
+  if (why === "busy") throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+  if (why === "too_big") throw new AIError("too_big", "הטקסט ארוך מדי לבקשה הזו.");
+  if (why === "model_day") throw new AIError("model_day", "המכסה החינמית של הדגם הזה הסתיימה להיום.");
+  throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
+}
+// one request to Gemini, through the gate; one more try after a short pause when Google says it is busy (that try takes its own place)
+async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number): Promise<{ r: Response; j: any }> {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
+  const call = async () => {
+    await takeGemini(g, model, tokens);
+    return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
+  };
+  let r = await call();
+  if (r.status === 429 || r.status === 503) { await wait(5000); r = await call(); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+  if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
+  return { r, j };
+}
 
 // How the assistant answers: a voice shared by every task, then each task's own role, length and structure, and a
 // short note per provider. These are the defaults; the management may rewrite any of them in the AI settings
@@ -161,24 +227,17 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
   },
 
   // the free tier: no payment, a small quota, and Google may use what is sent to improve its products
+  // b.gate: who asks and for what (gateOf); every call passes the gate of update-89 first
   async gemini(turns, system, json, b) {
-    const key = Deno.env.get("GEMINI_API_KEY");
-    if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
+    if (!b.gate) throw new AIError("provider", "Gemini: no gate");
     const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
-    const call = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
-        generationConfig: { maxOutputTokens: 4000, ...(json ? { responseMimeType: "application/json" } : {}) },
-      }),
-    });
-    let r = await call();
-    if (r.status === 429 || r.status === 503) { await wait(5000); r = await call(); }   // one more try after a short pause
-    const j = await r.json();
-    if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
-    if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
+    const payload = {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
+      generationConfig: { maxOutputTokens: 4000, ...(json ? { responseMimeType: "application/json" } : {}) },
+    };
+    // input tokens, counted high: about one token for every three characters of Hebrew
+    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(payload.contents).length) / 3);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
     return { text, tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
   },
@@ -214,7 +273,7 @@ Deno.serve(async (req) => {
         if (!ad) return reply({ error: "אין מנהל" }, 500);
         const [{ data: sb1 }, { data: sa1 }] = await Promise.all([
           admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
-        return reply(await monthlyDigest(admin, ad.id, ad, sb1?.value || {}, sa1?.value || {}));
+        return reply(await monthlyDigest(admin, ad.id, { ...ad, server: true }, sb1?.value || {}, sa1?.value || {}));
       }
       // the summaries of the closed forums (update-82), for every forum that is due: run by the management from the server side
       if (sbody?.kind === "forums") {
@@ -253,32 +312,19 @@ Deno.serve(async (req) => {
       const b0 = sb0?.value || {}, c0 = sa0?.value || {};
       if (c0.enabled === false || c0.features?.voice?.on === false) return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
       const L0 = { ...LIMITS, ...(c0.limits || {}) };
-      let q0 = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
-      if (q0.total >= L0.daily - L0.reserve) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
-      if (q0.mine >= L0.perMember) throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L0.perMember + " פניות). היא מתחדשת מחר בבוקר.");
-      if (q0.minute >= L0.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
       const dl = await admin.storage.from("files").download(f.path);
       if (dl.error || !dl.data) return reply({ error: "לא הצלחנו לקרוא את ההקלטה" }, 502);
       const bytes = new Uint8Array(await dl.data.arrayBuffer());
       if (bytes.length > 4 * 1024 * 1024) return reply({ error: "ההקלטה ארוכה מדי לתמלול" }, 400);
       let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      const key = Deno.env.get("GEMINI_API_KEY");
-      if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
       const model = /^[a-z0-9.\-]+$/.test(b0.geminiModel || "") ? b0.geminiModel : GEMINI_DEFAULT;
       const mime = String(f.type).split(";")[0];
-      const callG = () => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-        method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
-          contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
-          generationConfig: { maxOutputTokens: 4000 },
-        }),
-      });
-      let rg = await callG();
-      if (rg.status === 429 || rg.status === 503) { await wait(5000); rg = await callG(); }
-      const jg = await rg.json();
-      if (rg.status === 429 || rg.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
-      if (!rg.ok) throw new AIError("provider", "Gemini: " + (jg?.error?.message || rg.status));
+      // audio is about 32 tokens a second; at 24 kbit/s that is one token for every ~90 bytes (counted high)
+      const { j: jg } = await geminiFetch(gateOf(admin, me, "voice", c0, { cap: L0.perMember }), model, {
+        systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+        contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+        generationConfig: { maxOutputTokens: 4000 },
+      }, bytes.length / 90 + 1000);
       const tx = (jg.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim().slice(0, 12000);
       if (!tx) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לתמלל" }, 422);
       await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jg.usageMetadata?.promptTokenCount || 0, tout: jg.usageMetadata?.candidatesTokenCount || 0, provider: "gemini" });
@@ -362,23 +408,14 @@ Deno.serve(async (req) => {
     } else {
       const cap = chosenGemini ? MAX_CHOSEN[kind] : MAX_FREE[kind];
       if (cap && size > cap * 1.2) return reply({ error: "הטקסט ארוך מדי לבקשה הזו. " + (chosenGemini ? "אפשר לבחור ב-Claude, או לקצר." : "") }, 400);
-      // the free quota: a cap for the whole site, a share kept for the automatic tasks, and a cap for each member
-      const L = { ...LIMITS, ...(c.limits || {}) };
-      let q = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
-      const auto = AUTO_KINDS.includes(kind);
-      if (q.total >= L.daily || (!auto && q.total >= L.daily - L.reserve))
-        throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
-      // the automatic tasks pass the member's own cap only for the management; a member's browser runs them too, and must not use them to pass it
-      if ((!auto || !prof.is_admin) && q.mine >= L.perMember)
-        throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + L.perMember + " פניות). היא מתחדשת מחר בבוקר.");
-      if (q.minute >= L.perMinute) {
-        await wait(6000);
-        q = (await admin.rpc("ai_gemini_today", { member: me })).data || q;
-        if (q.minute >= L.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
-      }
     }
+    // the free quota is checked by the gate (update-89) right before the call itself: a cap for the whole site, a share kept for the automatic
+    // tasks and a cap on them, the model's own limits, and a cap for each member. The automatic tasks pass the member's own cap only for the
+    // management; a member's browser runs them too, and must not use them to pass it
+    const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
+    const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? L.perMember : 0 });
 
-    const a = await PROVIDERS[route](turns, systemFor(kind, route, json, c.prompts || {}), json, b);
+    const a = await PROVIDERS[route](turns, systemFor(kind, route, json, c.prompts || {}), json, { ...b, gate });
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
@@ -431,7 +468,7 @@ Deno.serve(async (req) => {
     return reply(out);
   } catch (e) {
     if (e instanceof AIError) return reply({ error: e.message, code: e.code },
-      ["rate_limited", "free_quota", "member_cap", "month_cap"].includes(e.code) ? 429 : e.code === "not_configured" ? 503 : 502);
+      ["rate_limited", "free_quota", "member_cap", "month_cap", "model_day"].includes(e.code) ? 429 : e.code === "too_big" ? 400 : e.code === "not_configured" ? 503 : 502);
     return reply({ error: String((e as Error).message || e) }, 500);
   }
 });
@@ -474,12 +511,10 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   }
   // the free quota of the day, counted on the first of the management (no member asked for it)
   const { data: ad } = await admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
-  const L = { ...LIMITS, ...(c.limits || {}) };
-  const q = (await admin.rpc("ai_gemini_today", { member: ad?.id || null })).data || { total: 0 };
-  if (q.total >= L.daily) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה.");
+  const gate = gateOf(admin, ad?.id || null, "weekly", c, { bg: true });
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
   const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "הדיונים הציבוריים של השבוע:\n\n" + text }],
-    systemFor("weekly", "gemini", false, c.prompts || {}), false, { ...b, geminiModel: model });
+    systemFor("weekly", "gemini", false, c.prompts || {}), false, { ...b, geminiModel: model, gate });
   const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
   let a: Answer;
   try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
@@ -506,10 +541,8 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
     admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
   const b = sb?.value || {}, c = sa?.value || {};
   if (c.enabled === false || c.features?.weekly?.on === false) return { member: row.member_id, off: true };
-  const L = { ...LIMITS, ...(c.limits || {}) };
-  const q = (await admin.rpc("ai_gemini_today", { member: row.member_id })).data || { total: 0, minute: 0 };
-  if (q.total >= L.daily - L.reserve) return { member: row.member_id, quota: true };   // the reserve stays for the other automatic tasks
-  if (q.minute >= L.perMinute) return { member: row.member_id, busy: true };
+  // a job in the background: within the cap of the automatic tasks (never the members' share), and two calls a minute left to the members
+  const gate = gateOf(admin, row.member_id, "weekly", c, { bg: true });
   const n = (k: string) => Number(row.counts?.[k] || 0);
   const list = (a: any) => (Array.isArray(a) ? a : []).map((x: any) => String(typeof x === "string" ? x : x?.title || "").slice(0, 120)).filter(Boolean).slice(0, 6);
   const facts = "שם: " + (/^הרב/.test(row.title || "") ? "הרב " : "") + String(row.name || "").slice(0, 60) + "\n" +
@@ -519,8 +552,13 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
     "הדיונים הציבוריים הפעילים של השבוע: " + (list(row.hot).join(" | ") || "אין");
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
   const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
-  const ask = () => PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("weekly_personal", "gemini", false, c.prompts || {}), false, b);
-  let a = await ask();
+  const ask = () => PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("weekly_personal", "gemini", false, c.prompts || {}), false, { ...b, gate });
+  let a: Answer;
+  try { a = await ask(); } catch (e) {
+    if (e instanceof AIError && e.code === "rate_limited") return { member: row.member_id, busy: true };
+    if (e instanceof AIError && ["free_quota", "model_day"].includes(e.code)) return { member: row.member_id, quota: true };
+    throw e;
+  }
   if (FOREIGN.test(a.text)) { try { const a2 = await ask(); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
   await admin.rpc("ai_charge", { member: row.member_id, kind: "weekly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
   const text = a.text.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 900);
@@ -592,14 +630,13 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   if (!n) return { period, data: null, few: true };
   // the free quota, like the other automatic tasks
   const L = { ...LIMITS, ...(c.limits || {}) };
-  const q = (await admin.rpc("ai_gemini_today", { member: me })).data || { total: 0, mine: 0, minute: 0 };
-  if (q.total >= L.daily) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
-  if (!prof.is_admin && q.mine >= L.perMember) throw new AIError("member_cap", "המכסה היומית הסתיימה.");
+  // an automatic task; asked from the server side (prof.server) it is a job in the background
+  const gate = gateOf(admin, me, "monthly", c, { auto: true, bg: !!prof.server, cap: prof.is_admin ? 0 : L.perMember });
   // written once a month for everyone, so the stronger free model (the management may name another: settings.ai.monthlyModel), and the lighter
   // one if it fails. A letter from another script (an Armenian or Cyrillic slip of the model inside a Hebrew word) means one more try.
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
   const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום חודש " + name + ". הדיונים:\n\n" + text }],
-    systemFor("monthly", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model });
+    systemFor("monthly", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model, gate });
   const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
   let a: Answer;
   try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
@@ -635,15 +672,14 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
   const { data: due, error } = await admin.rpc("forum_digest_due", { p_member: member, p_from: from.toISOString(), p_to: to.toISOString(), p_period: period });
   if (error) throw new AIError("source", "לא ניתן לקרוא את הפורומים: " + error.message);
   const { data: ad } = await admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
-  const L = { ...LIMITS, ...(c.limits || {}) };
+  // a visit is an automatic task; the server-side run (member null) is a job in the background
+  const gate = gateOf(admin, ad?.id || null, "monthly", c, member ? { auto: true } : { bg: true });
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
   const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
   const made: string[] = [], failed: string[] = [];
   let stop = "";
   for (const f of (due || []).slice(0, max)) {
     // the free quota of the day, counted on the first of the management (no member asked for it); a visit leaves the reserve to the other tasks
-    const q = (await admin.rpc("ai_gemini_today", { member: ad?.id || null })).data || { total: 0, minute: 0 };
-    if (q.total >= L.daily - (member ? L.reserve : 0)) { stop = "quota"; break; }
     const { data: rows, error: e2 } = await admin.rpc("forum_digest_source", { p_space: f.space_id, p_from: from.toISOString(), p_to: to.toISOString() });
     if (e2) { failed.push(f.space_id); continue; }
     const by: Record<string, any> = {};
@@ -661,7 +697,7 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     }
     if (!text) continue;
     const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "הפורום ״" + f.name + "״, חודש " + name + ". הדיונים:\n\n" + text }],
-      systemFor("forum", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model });
+      systemFor("forum", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model, gate });
     try {
       let a: Answer;
       try { a = await ask(strong); } catch { a = await ask(b.geminiModel || GEMINI_DEFAULT); }
@@ -680,7 +716,7 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
       await admin.from("forum_digests").upsert({ space_id: f.space_id, period, data }, { onConflict: "space_id,period", ignoreDuplicates: true });
       made.push(f.space_id);
     } catch (e) {
-      if (e instanceof AIError && (e.code === "rate_limited" || e.code === "free_quota")) { stop = e.code; break; }
+      if (e instanceof AIError && ["rate_limited", "free_quota", "model_day", "member_cap"].includes(e.code)) { stop = e.code; break; }
       failed.push(f.space_id);
     }
   }

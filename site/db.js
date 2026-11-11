@@ -1259,7 +1259,9 @@
     clearTimeout(pollT);
     if (!polling() || !POLL_MS) return;
     var fast = POLL_FAST && RECENT_DAYS && syncPoint && inFront();
-    var gap = document.hidden ? POLL_MS * 2 : fast ? POLL_FAST : POLL_MS;
+    // when the live connection was refused because the plan's places are full (rtFull), the light beat is every 10 seconds, not 5:
+    // then it is the many, not one member behind a filter, who read by the beat
+    var gap = document.hidden ? POLL_MS * 2 : fast ? POLL_FAST * (rtFull ? 2 : 1) : POLL_MS;
     pollT = setTimeout(function () {
       if (!polling() || !onLive || !meNow) return;
       if (!document.hidden) {
@@ -1272,15 +1274,36 @@
   // The live connection can drop messages without saying so: the free plan sends at most 100 a second, and at 200 members writing once a
   // second a quarter were lost on staging. So, with the connection up, a page in front also reads what changed once a minute (light,
   // in place), and anything the connection dropped arrives within that minute. config.js liveNetSeconds; 0 turns it off.
-  var NET_MS = (cfg.liveNetSeconds != null ? Math.max(0, +cfg.liveNetSeconds) : 60) * 1000, netT = null;
+  // With many online the minute grows (one more minute for every 50 present, up to 4), so the site's reads and its traffic (5GB a month on
+  // the free plan) do not grow with every member who joins; a dropped message still arrives within those minutes.
+  var NET_MS = (cfg.liveNetSeconds != null ? Math.max(0, +cfg.liveNetSeconds) : 60) * 1000, netT = null, onlineNow = 0;
   function netBeat() {
     clearTimeout(netT);
     if (!NET_MS || !RECENT_DAYS) return;
     netT = setTimeout(function () {
       if (meNow && raw && syncPoint && !liveDown && !document.hidden && !loading) pollLight().catch(function () {});
       netBeat();
-    }, NET_MS * (0.8 + Math.random() * 0.4));
+    }, NET_MS * Math.min(4, Math.max(1, onlineNow / 50)) * (0.8 + Math.random() * 0.4));
   }
+  // The free plan holds 200 live connections at once. A page left in the background gives its place back: after 3 minutes hidden the channel
+  // is closed, and coming back to the page opens it again and reads what changed meanwhile (as any return after 2 minutes already did).
+  // Nothing is lost: the page draws nothing while hidden. config.js liveParkMinutes; 0 = never.
+  var PARK_MS = (cfg.liveParkMinutes != null ? Math.max(0, +cfg.liveParkMinutes) : 3) * 60000, parkT = null, parked = false;
+  function park() {
+    if (!document.hidden || !channel || liveDown || !meNow) return;
+    var c = channel; channel = null; parked = true; tracked = false;   // the old channel's closing is ignored (mine !== channel)
+    clearTimeout(netT); clearTimeout(trackT);
+    try { sb.removeChannel(c); } catch (e) {}
+  }
+  function unpark() {
+    if (!parked) return false;
+    parked = false;
+    if (onLive && meNow) { live(onLive); onLive(true); }
+    return true;
+  }
+  // a refusal because the project's live places (or its message rate) are full: no point retrying soon, so the page reads by the beat at
+  // once and tries the connection again every few minutes
+  var rtFull = false, FULL_RE = /too.?many|limit.?reached|rate.?limit|max.?concurrent|capacity/i;
   // the light read: what changed since the page's sync point, into raw and into the state in place (current), and drawn
   async function pollLight() {
     var from = syncPoint;
@@ -1357,7 +1380,7 @@
   if (socketHooks && socketHooks.onClose) socketHooks.onClose(function (e) { if (outage) { outage.tries++; if (e && e.code) outage.code = e.code; } });
   function live(onChange) {
     if (channel) sb.removeChannel(channel);
-    onLive = onChange;
+    onLive = onChange; parked = false;
     var t, full = false;
     // a short pause gathers a burst of rows into one redraw, but a message in a chat is shown almost at once
     // inPlace: the change was listed for current() (phase 2b step 2); any other change makes the next state a whole build
@@ -1368,7 +1391,8 @@
     // a private channel: only signed-in members may listen or send on it (update-80, rules on realtime.messages)
     var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } });
     channel.on("presence", { event: "sync" }, function () {
-      try { if (window.LADAAT_DB.onPresence) window.LADAAT_DB.onPresence(Object.keys(channel.presenceState())); } catch (e) {}
+      try { onlineNow = Object.keys(mine.presenceState()).length; } catch (e) {}
+      try { if (window.LADAAT_DB.onPresence) window.LADAAT_DB.onPresence(Object.keys(mine.presenceState())); } catch (e) {}
     });
     LIVE_TABLES.filter(function (table) { return !OPTIONAL_TABLES[table] || hasV28; }).forEach(function (table) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: table }, function (m) {
@@ -1421,10 +1445,15 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
-        liveDown = true; outageBegin(status, err); healLive();
+        liveDown = true; outageBegin(status, err);
+        if (err && FULL_RE.test(String(err.message || err))) {
+          rtFull = true; if (outage) outage.why = ("full · " + String(err.message || err)).slice(0, 80);
+          if (failsInRow < POLL_AFTER) { failsInRow = POLL_AFTER; startPolling(); }
+        }
+        healLive();
       }
     });
   }
@@ -1433,7 +1462,13 @@
   window.addEventListener("offline", function () { if (outage) outage.offline = true; });
   document.addEventListener("visibilitychange", function () {
     if (outage) { if (document.hidden) outage.hiddenAt = Date.now(); else if (outage.hiddenAt) { outage.hidden += Date.now() - outage.hiddenAt; outage.hiddenAt = 0; } }
-    if (document.hidden) { clearTimeout(trackT); trackT = setTimeout(function () { if (document.hidden) setPresent(false); }, AWAY_AFTER); hiddenAt = Date.now(); return; }
+    if (document.hidden) {
+      clearTimeout(trackT); trackT = setTimeout(function () { if (document.hidden) setPresent(false); }, AWAY_AFTER); hiddenAt = Date.now();
+      clearTimeout(parkT); if (PARK_MS) parkT = setTimeout(park, PARK_MS);
+      return;
+    }
+    clearTimeout(parkT);
+    if (unpark()) { hiddenAt = 0; return; }
     setPresent(true);
     if (document.hidden) { hiddenAt = Date.now(); return; }
     if (liveDown) { if (polling()) { if (onLive) onLive(true); } else { healTries = 0; healLive(true); } hiddenAt = 0; return; }

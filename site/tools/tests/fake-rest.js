@@ -81,10 +81,10 @@ function fakeRest(tables, rpcs = {}) {
       const out = rpcs[name](args || {}, db);
       return Array.isArray(out) ? query("rpc:" + name, out) : Promise.resolve(out).then((data) => { count("rpc:" + name, data); return { data, error: null, status: 200 }; });
     },
-    auth: {}, storage: {}, functions: {}, removeChannel() {}, realtime: {},
+    auth: {}, storage: {}, functions: {}, removeChannel() { client.removed = (client.removed || 0) + 1; }, realtime: {},
     // a live channel that connects at once and hears only what a test sends it (client.heard: what the page listens to)
     heard: [],
-    channel: () => { const ch = { on: (type, filter, fn) => { client.heard.push({ type, filter, fn }); return ch; }, subscribe: (cb) => { client.opened = (client.opened || 0) + 1; setTimeout(() => cb && cb(client.liveCut ? "CHANNEL_ERROR" : "SUBSCRIBED"), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
+    channel: () => { const ch = { on: (type, filter, fn) => { client.heard.push({ type, filter, fn }); return ch; }, subscribe: (cb) => { client.opened = (client.opened || 0) + 1; setTimeout(() => cb && cb(client.liveCut ? "CHANNEL_ERROR" : "SUBSCRIBED", client.liveCut ? client.liveErr : undefined), 0); return ch; }, presenceState: () => ({}), track() {}, untrack() {}, send() {} }; return ch; },
   };
   return { client, stats, calls };
 }

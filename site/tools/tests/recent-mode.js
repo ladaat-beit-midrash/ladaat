@@ -32,12 +32,12 @@ function site(T, days = 90, fast = 1, extra = {}) {
   const rest = fakeRest(T, rpcs), redraws = [];
   // fast > 1: the page's own waits pass that many times quicker (minutes of retries in a test that lasts a moment)
   const wait = fast > 1 ? (fn, ms) => setTimeout(fn, (ms || 0) / fast) : setTimeout;
-  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout: wait, clearTimeout, navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", onLine: true }, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener() {}, hidden: false } };
+  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout: wait, clearTimeout, navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", onLine: true }, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener(t, fn) { (docOn[t] = docOn[t] || []).push(fn); }, hidden: false } }, docOn = {};
   box.window = { addEventListener() {}, LADAAT_CONFIG: Object.assign({ recentDays: days }, extra), supabase: { createClient: () => rest.client } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
   const DB = box.window.LADAAT_DB;
-  return { DB, rest, redraws };
+  return { DB, rest, redraws, box, docOn };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const threadOf = (st, t) => st.threads.find((x) => x.id === t.id);
@@ -213,6 +213,33 @@ const CASES = {
     const now2 = DB.current();
     assert.strictEqual(now2, st, "השתנה במקום");
     assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "נשמטה בחיבור החי"));
+  },
+  "החיבור החי מלא (מכסת 200 של התוכנית): קריאה בקצב מיד, בלי ארבעה ניסיונות, וניסיון חיבור רק כל כמה דקות": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000); await DB.load(ME);
+    rest.client.liveCut = true; rest.client.liveErr = { message: "Too many connected users" };
+    let reads = 0; DB.live((full) => { if (full) reads++; });
+    await new Promise((r) => setTimeout(r, 20));   // 20 seconds of the page's time: no four retries first
+    const note = rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    assert.strictEqual(note.length, 1, "עבר לקריאה בקצב מיד");
+    await new Promise((r) => setTimeout(r, 200));
+    assert(rest.client.opened <= 2, "לא מנסה שוב ושוב: " + rest.client.opened);
+    assert(reads >= 3, "קורא בקצב: " + reads);
+  },
+  "דף ברקע 3 דקות מחזיר את מקומו בחיבור החי, וחזרה אליו פותחת אותו שוב וקוראת מה שהשתנה": async () => {
+    const w = world(), { DB, rest, box, docOn } = site(w.T, 90, 1000); await DB.load(ME);
+    let full = 0; DB.live((f) => { if (f) full++; });
+    await new Promise((r) => setTimeout(r, 5));
+    const opened = rest.client.opened, removed = rest.client.removed || 0;
+    box.document.hidden = true; docOn.visibilitychange.forEach((fn) => fn());
+    await new Promise((r) => setTimeout(r, 100));   // 100 seconds: still connected
+    assert.strictEqual(rest.client.removed || 0, removed, "לא נסגר לפני 3 דקות");
+    await new Promise((r) => setTimeout(r, 120));   // past 3 minutes
+    assert.strictEqual(rest.client.removed, removed + 1, "נסגר");
+    const fullThen = full;
+    box.document.hidden = false; docOn.visibilitychange.forEach((fn) => fn());
+    await new Promise((r) => setTimeout(r, 5));
+    assert.strictEqual(rest.client.opened, opened + 1, "נפתח שוב");
+    assert(full > fullThen, "קרא מה שהשתנה");
   },
   "livePollSeconds 0: בלי קצב קריאה, רק ניסיונות חיבור": async () => {
     const w = world(), { DB, rest } = site(w.T, 90, 1000, { livePollSeconds: 0 }); await DB.load(ME);

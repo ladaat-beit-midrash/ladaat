@@ -8,7 +8,7 @@ const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-שבוע
 // 57 first (it takes 57 and 59 off and on again, and 58's married trigger with them); "order" then rebuilds 57, 58, 59 in their order;
 // 62 puts back update-62's search, so the updates after it are applied again at the end
 const SUITES = ["54", "55", "57", "58", "order", "61", "62", "66", "81"];
-const AFTER = ["update-58.sql", "update-66.sql", "update-78.sql", "update-79.sql", "update-81.sql"];
+const AFTER = ["update-58.sql", "update-66.sql", "update-78.sql", "update-79.sql", "update-81.sql", "update-89.sql"];   // 89: unread_counts by 90 days, after 62 put back its own
 const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
 
 (async () => {
