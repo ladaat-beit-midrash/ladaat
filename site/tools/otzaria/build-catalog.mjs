@@ -69,7 +69,7 @@ const a = {};
 // no short names for daf, mishna or halacha works: a few letters there could swallow the start of a reference
 for (const r of q("select bookId,term from book_acronym")) { const kk = keyOf.get(r.bookId); const t = norm(r.term); if (kk && (k[kk][0] === "g" || /^(משנה|הלכות)/.test(kk))) continue; if (kk && t && !k[t] && !a[t]) a[t] = kk; }
 // natural short names: "רמבם הלכות X" is handled by the site; "X" alone for a Rambam halacha book and for a Mishna tractate
-const cat = { v: { library: "seforim.db db_version " + meta.db_version + ", schema " + meta.db_schema_version, books: books.length, made: new Date().toISOString().slice(0, 10) }, k, a };
+const cat = { v: { library: "seforim.db db_version " + meta.db_version + ", schema " + meta.db_schema_version, dbVersion: meta.db_version, dbMtime: Math.round(fs.statSync(DB).mtimeMs), dbSize: fs.statSync(DB).size, books: books.length, made: new Date().toISOString().slice(0, 10) }, k, a };
 fs.writeFileSync(OUT, JSON.stringify(cat));
 console.log("written", OUT, (fs.statSync(OUT).size / 1024).toFixed(0) + "KB", Object.keys(k).length + " works", Object.keys(a).length + " aliases", JSON.stringify(stat));
 for (const w of warn.slice(0, 20)) console.log("warn:", w);

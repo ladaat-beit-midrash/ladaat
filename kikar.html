@@ -1229,6 +1229,9 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .src .txt { font-family: var(--f-display); font-size: 1.02rem; line-height: 1.75; white-space: pre-wrap; }
 .otz-link { display: inline-block; font-size: .78rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; margin-top: 2px; }
 .otz-link:hover { color: var(--accent); }
+.otz-report { margin-inline-start: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: .78rem; color: var(--muted); opacity: .75; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.otz-report:hover { color: var(--accent); opacity: 1; }
+.otz-report:disabled { cursor: default; text-decoration: none; }
 .lib-modal .src-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
 .src .src-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
 .src-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: start; padding: 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: 6px; }
@@ -4017,8 +4020,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var q = String(ref || "").replace(/["״“”]/g, "").replace(/\s+/g, " ").trim();
     var a = h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(q)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
     // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays
-    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (c) { var u = c && otzUrl(c, ref); if (u) a.setAttribute("href", u); });
-    return a;
+    var wrap = h("span", { class: "otz-wrap" }, a);
+    // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays.
+    // Next to an exact link, a quiet report for a link that opened in the wrong place: it goes to client_errors ("[otzaria] mismatch <ref>"), and the management's check rebuilds the catalog
+    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (c) {
+      var u = c && otzUrl(c, ref); if (!u) return;
+      a.setAttribute("href", u);
+      if (!LIVE) return;
+      var rb = h("button", { class: "otz-report", type: "button", text: "הקישור לא פתח במקום הנכון?", onclick: function () {
+        try { window.LADAAT_DB.logError("[otzaria] mismatch " + q, "catalog: " + ((c.v && c.v.library) || "?") + " · " + u); } catch (x) {}
+        rb.textContent = "תודה, נבדוק"; rb.disabled = true;
+      } });
+      wrap.appendChild(rb);
+    });
+    return wrap;
   }
   function sourcesEl(p) {
     return (p.sources || []).map(function (x) {
