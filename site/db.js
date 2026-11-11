@@ -16,11 +16,12 @@
   // the link in the mail that proves a new member's address (security item 4, update-87): ?th=<token>&tt=s (a first sign-up) or m (a member
   // who already had an account). The link opens the site itself, so a mail scanner that opens links does not use it up, and NetFree sees
   // only the site's address. The page signs in with it (linkSignIn) and asks for the password then: until that moment none counts.
-  // A link of the sign-up service's own form (type=signup in the address) is taken the same way.
+  // A link of the sign-up service's own form (type=signup or magiclink in the address: its default mails, before the settings of item 4)
+  // is taken the same way.
   var FIRST = (function () {
     var m = /[?&]th=([A-Za-z0-9_-]{20,200})(?:&tt=([sm]))?/.exec(String(location.search));
     if (m) try { history.replaceState(history.state, "", location.pathname + location.hash); } catch (e) {}
-    return m ? { hash: m[1], type: m[2] === "m" ? "magiclink" : "signup" } : /type=(signup|invite)/.test(String(location.hash)) ? {} : null;
+    return m ? { hash: m[1], type: m[2] === "m" ? "magiclink" : "signup" } : /type=(signup|invite|magiclink)/.test(String(location.hash)) ? {} : null;
   })();
   if (FIRST) RECOVERY = true;
   // a personal link from one of the site's mails (?li=<token>, site/functions/mail "login"): taken, and gone from the address at once,
