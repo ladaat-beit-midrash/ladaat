@@ -31,7 +31,11 @@ $page = $head + $src.Substring(0, $at) + $scripts + $src.Substring($at)
 $demo = $head + '<meta name="robots" content="noindex">' + "`n" + $src.Substring(0, $at) + "<script>window.LADAAT_DEMO = true;</script>`n" + $src.Substring($at)
 [IO.File]::WriteAllText((Join-Path $out "demo.html"), $demo, (New-Object Text.UTF8Encoding $false))
 Copy-Item (Join-Path $PSScriptRoot "config.js"), (Join-Path $PSScriptRoot "db.js") $out -Force
-Copy-Item (Join-Path $root "media") $out -Recurse -Force
+# the photos go into public\media itself: copying the folder onto an existing public\media nested a second copy inside it (media\media)
+$mediaOut = Join-Path $out "media"
+New-Item -ItemType Directory -Force $mediaOut | Out-Null
+if (Test-Path (Join-Path $mediaOut "media")) { Remove-Item (Join-Path $mediaOut "media") -Recurse -Force }
+Copy-Item (Join-Path $root "media\*") $mediaOut -Recurse -Force
 # the app files: the icon, the manifest that lets the browser install the site as an app, and its minimal service worker (it stores nothing)
 if (Test-Path (Join-Path $PSScriptRoot "pwa")) { Copy-Item (Join-Path $PSScriptRoot "pwa\*") $out -Force }
 # how long browsers keep the photos (Cloudflare reads this file from the assets folder)
