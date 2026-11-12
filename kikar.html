@@ -792,6 +792,10 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .me-l { flex: 1; }
 .me-ct { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: .74rem; text-align: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .me-sep { height: 1px; margin: 4px 10px; background: var(--line); }
+/* a PDF in a message takes the whole width of the discussion column, while the words of the message keep their reading width (Moshe 12.11.2026) */
+#main .posts .post:has(.att-pdf) { max-width: none !important; }
+#main .posts .post:has(.att-pdf) .b > :not(.atts) { max-width: 640px; }
+.att-pdf-pages canvas { box-shadow: none !important; border-bottom: 1px solid var(--line); }
 /* small items (12.11.2026): the chat button's soft dot, counts of what is new, an empty place with its action, the keyboard hints */
 .fab-dot { position: absolute; top: 9px; inset-inline-start: 9px; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 55%, #fff); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
 .ct.ct-new { color: var(--accent); }
@@ -14669,7 +14673,7 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
     if (old) { old.back = true; requestAnimationFrame(function () { old.scrollTop = old.lastTop || 0; old.back = false; }); return old; }
     // the pages are drawn left to right, as the PDF was made; drawn right to left (as the site is), the letters scatter
     var box = pdfFrames[key] = h("div", { class: "att-pdf-pages", dir: "ltr", tabindex: "0", "aria-label": a.name,
-      style: "height:min(60vh,520px);overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:8px;background:var(--sunk);padding:8px;display:flex;flex-direction:column;gap:8px" },
+      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0;display:flex;flex-direction:column;gap:6px" },
       h("span", { class: "where", text: "טוען את הקובץ…" }));
     box.addEventListener("scroll", function () { if (box.isConnected && !box.back) box.lastTop = box.scrollTop; });
     var url = a.data && !LIVE ? Promise.resolve(dataToBlobUrl(a.data)) : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path) : Promise.reject();
