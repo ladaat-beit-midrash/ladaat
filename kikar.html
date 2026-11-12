@@ -9742,6 +9742,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     "ממש פשוט נכון בעצם בדיוק הרבה קצת טוב שאלה תשובה דיון שני שתי שנים אינה אינו אינם כמה כלל במה מהו להיות רוצה רוצים עולם בעולם " +
     "כוח פעם פעמים יום ימים אדם אנשים חושב חושבים יודע לדעת הכל כולם עכשיו תמיד באמת דווקא ממנו ממנה אותי אותך אליו אליה עליו עליה " +
     "כאילו כלומר אולי ודאי מצד יכול יכולים צריכים אפילו בלי רבה רבים מעט גדול קטן קטנה חדש ראשון שני שלישי עצמי בשביל מאד הייתי " +
+    "מביא מביאים הביא שהביא מובא בראש בסוף נאמר רואים רואה מקום ענין עניין אחרת שונה וכו כגון למשל היינו דהיינו כיון משום לפי ולכן לכן " +
+    "אולם אמנם כמובן בכלל ממילא הרי שהרי שכן ואילו ואף אף נוסף נוספת אחרים אחרות מאוחר מוקדם כעת היום אתמול מחר שבוע חודש שנה " +
     "חבר חברים כתבת שאלת כתוב תודה שלום נא לכם לנו אצלנו אצלי לגבי בנוגע שאני שאתה שאנחנו שיש שאין שהם וזה וגם ואני").split(" ");
   var REL_STOPSET = {}; REL_STOP.forEach(function (w) { REL_STOPSET[w] = 1; });
   function relStem(w) {
@@ -9754,7 +9756,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     String(text || "").replace(/[\u0591-\u05C7"'״׳]/g, "").split(/[^\u05D0-\u05EAa-z0-9]+/i).forEach(function (raw) {
       if (raw.length < 3 || REL_STOPSET[raw]) return;
       var w = relStem(raw.toLowerCase());
-      if (w.length < 3 || REL_STOPSET[w]) return;
+      if (w.length < 3 || REL_STOPSET[w] || (w.length === 3 && raw.length > 4)) return;   // a short stem cut from a long word is too loose to join two discussions
       out[w] = (out[w] || 0) + 1; if (!shown[w] || raw.length < shown[w].length) shown[w] = raw;
     });
     return { tf: out, shown: shown };
@@ -9816,8 +9818,6 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       words.sort(function (a, b) { return b[1] - a[1]; });
       var why = dafs.length ? me.refs.label[dafs[0]] : books.length ? books[0] : null;
       var bits = [why, tags[0] || null];
-      // without a shared source, the two words that join them most (only words of weight, of four letters or more)
-      if (!why) bits = [words.filter(function (x) { return x[0].length >= 4 || (me.shown[x[0]] || "").length >= 4; }).slice(0, 2).map(function (x) { return me.shown[x[0]] || o.shown[x[0]] || x[0]; }).join(", ") || null, tags[0] || null];
       out.push({ c: o.c, score: score, cos: cos, daf: dafs.length > 0, near: books.length > 0 || tags.length > 0, why: bits.filter(Boolean).join(" · ") });
     });
     // a real connection stands out from what this discussion shares with all the others: the same daf, or words well above the usual
@@ -9835,7 +9835,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     function paint(items) {
       if (!items.length) { box.hidden = true; return; }
       box.hidden = false;
-      box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "מה זה מזכיר" }),
+      box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "דיונים קרובים" }),
         h("div", { class: "remind-g" }, items.map(function (r) {
           return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
             h("div", { class: "remind-t", text: r.c.title }),
