@@ -792,8 +792,22 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .me-l { flex: 1; }
 .me-ct { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: .74rem; text-align: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .me-sep { height: 1px; margin: 4px 10px; background: var(--line); }
+/* a Word file read inside the message: the card above, then a frame like the PDF's, its words in the site's reading type */
+.att-docx { flex-basis: 100%; width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.att-docx-pages { max-height: min(82vh, 960px); overflow-y: auto; overflow-x: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 28px 40px; box-sizing: border-box; }
+.att-docx-pages.att-docx-off { padding: 14px 18px; }
+.docx-body { font-size: 1rem; line-height: 1.85; color: var(--ink); overflow-wrap: anywhere; }
+.docx-body h1, .docx-body h2, .docx-body h3, .docx-body h4 { font-family: var(--f-display); font-weight: 600; line-height: 1.4; margin: 1.1em 0 .4em; color: var(--accent); }
+.docx-body h1 { font-size: 1.45rem; } .docx-body h2 { font-size: 1.25rem; } .docx-body h3, .docx-body h4 { font-size: 1.08rem; }
+.docx-body p { margin: 0 0 .8em; }
+.docx-body ul, .docx-body ol { margin: 0 0 .8em; padding-inline-start: 1.6em; }
+.docx-body table { border-collapse: collapse; margin: .6em 0 1em; max-width: 100%; }
+.docx-body td, .docx-body th { border: 1px solid var(--line); padding: 6px 10px; vertical-align: top; }
+.docx-body img { max-width: 100%; height: auto; }
+.docx-body a { color: var(--accent); }
+.docx-body > :first-child { margin-top: 0; }
 /* a Word file in a message: a card as wide as a PDF, a small blue "W", the name and size, and "הורדה" */
-.att-doc { flex-basis: 100%; width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-sizing: border-box; }
+.att-doc { flex-basis: 100%; width: 100%; flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-sizing: border-box; }
 .att-doc-ic { flex: none; width: 36px; height: 44px; border-radius: 6px; display: grid; place-items: center; font: 700 1.05rem/1 Georgia, serif; color: #fff; background: color-mix(in srgb, var(--accent) 88%, #000); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .12); }
 .att-doc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .att-doc-t b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -14808,7 +14822,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       if (/^image\//.test(a.type)) return h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: "lazy" }), a));
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
-      if (a.type === DOCX) return docxCard(a);
+      if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
       // a PDF is shown inside the post, in a frame of its own that scrolls
       if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
         h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name })), pdfView(a, p.id));
@@ -14830,6 +14844,62 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       h("span", { class: "att-doc-ic", "aria-hidden": "true" }, "W"),
       h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: ["מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
       btn);
+  }
+  // A Word file is read inside the message as well: mammoth.js (kept on this site, mammoth.browser.min.js, loaded only when a Word file is
+  // on the page; no outside viewer, which would send the file away and which the members' filters block) turns it into plain HTML, which
+  // is then cleaned to a short list of tags: no scripts, no styles, no frames, links only to http(s) and never opening by themselves,
+  // pictures only as data URIs. The frame is kept between redraws, like the PDF's.
+  var mammothLib = null, docxFrames = {};
+  function loadMammoth() {
+    if (!mammothLib) mammothLib = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "mammoth.browser.min.js?v=1.8.0";
+      s.onload = function () { if (window.mammoth) ok(window.mammoth); else { mammothLib = null; no(); } };
+      s.onerror = function () { mammothLib = null; no(); };
+      document.head.appendChild(s);
+    });
+    return mammothLib;
+  }
+  var DOCX_TAGS = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, STRONG: 1, B: 1, EM: 1, I: 1, U: 1, S: 1, SUP: 1, SUB: 1, BR: 1, UL: 1, OL: 1, LI: 1,
+    TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, BLOCKQUOTE: 1, IMG: 1, A: 1, SPAN: 1 };
+  var DOCX_DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, BUTTON: 1, TEXTAREA: 1, SELECT: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1, VIDEO: 1, AUDIO: 1, SOURCE: 1 };
+  function docxClean(html) {
+    var doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html"), root = doc.body.firstChild, out = document.createElement("div");
+    (function copy(from, to) {
+      [].slice.call(from.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue)); return; }
+        if (n.nodeType !== 1 || DOCX_DROP[n.tagName]) return;
+        if (!DOCX_TAGS[n.tagName]) { copy(n, to); return; }   // an unknown tag gives way to its words
+        var el = document.createElement(n.tagName.toLowerCase());
+        if (n.tagName === "IMG") {
+          var src = n.getAttribute("src") || "";
+          if (!/^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+\/=\s]+$/i.test(src)) return;
+          el.src = src; el.alt = (n.getAttribute("alt") || "").slice(0, 200); el.loading = "lazy";
+        } else if (n.tagName === "A") {
+          var href = n.getAttribute("href") || "";
+          if (/^https?:\/\//i.test(href)) { el.href = href; el.target = "_blank"; el.rel = "noopener noreferrer nofollow"; }
+          else { copy(n, to); return; }
+        } else if (n.tagName === "TD" || n.tagName === "TH") {
+          ["colspan", "rowspan"].forEach(function (k) { var v = parseInt(n.getAttribute(k), 10); if (v > 1 && v < 50) el.setAttribute(k, String(v)); });
+        }
+        to.appendChild(el); copy(n, el);
+      });
+    })(root, out);
+    return out;
+  }
+  function docxView(a, postId) {
+    var key = a.path || postId + "|" + a.name, old = docxFrames[key];
+    if (old) return old;
+    var box = docxFrames[key] = h("div", { class: "att-docx-pages", tabindex: "0", "aria-label": a.name }, h("span", { class: "where", text: "טוען את המסמך…" }));
+    var bytes = a.data && !LIVE ? fetch(a.data).then(function (r) { return r.arrayBuffer(); })
+      : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path).then(function (u) { return fetch(u); }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })
+      : Promise.reject();
+    Promise.all([loadMammoth(), bytes]).then(function (r) { return r[0].convertToHtml({ arrayBuffer: r[1] }); }).then(function (res) {
+      var body = docxClean(res.value || "");
+      body.className = "docx-body"; body.setAttribute("dir", "auto");
+      if (!body.textContent.trim() && !body.querySelector("img")) { box.replaceChildren(h("span", { class: "where", text: "המסמך ריק, או שאי אפשר להציג אותו כאן. אפשר להוריד אותו." })); return; }
+      box.replaceChildren(body);
+    }, function () { box.classList.add("att-docx-off"); box.replaceChildren(h("span", { class: "where", text: "לא הצלחנו להציג את המסמך כאן. אפשר להוריד אותו." })); delete docxFrames[key]; });
+    return box;
   }
   // PDF pages are drawn by PDF.js (loaded on first use), so they show the same way on a computer and a phone.
   // The frame is kept between redraws, so it does not reload or jump back to the first page.
