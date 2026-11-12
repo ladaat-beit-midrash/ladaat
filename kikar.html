@@ -4704,7 +4704,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var nav = document.getElementById("topnav");
     var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
-    var pubBtn = document.getElementById("pub"); if (pubBtn) pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש";
+    var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש"; var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
       h("button", { class: "hist", type: "button", "aria-label": "חזרה לעמוד הקודם", title: "חזרה", disabled: !hist.back.length, onclick: goBack }, icon("next")),
       h("button", { class: "hist", type: "button", "aria-label": "קדימה", title: "קדימה", disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
@@ -4797,7 +4797,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   paintFullBtn();
   document.getElementById("mebtn").addEventListener("click", function () { goProfile(state.me); });
   document.querySelector(".brand-box").addEventListener("click", function () { go("__home"); });
-  document.getElementById("pub").addEventListener("click", function () { openPublish("general", navOn() ? "thread" : "article"); });
+  // a member inside a forum they see (a private forum, a group) writes there, never by mistake in the open forum; anywhere else, the open forum
+  function pubHere() { var sp = space(ui.space); return sp && sp.kind === "forum" && canSee(sp) ? sp : space("general"); }
+  document.getElementById("pub").addEventListener("click", function () { var sp = pubHere(); openPublish(sp ? sp.id : "general", navOn() ? "thread" : "article"); });
 
   function renderArticles() {
     var list = visibleThreads().filter(function (t) { return t.kind === "article"; }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
