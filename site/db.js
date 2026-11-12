@@ -547,9 +547,11 @@
       if ("flavor" in t) st.v43 = true;   // thread kinds (update-43.sql): written back only once the column exists
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
+      if ("behind" in t) st.v97 = true;   // "מאחורי החידוש", "שאלת השבוע" and "ספר בהמשכים" (update-97.sql), the same way
       if ("teiku" in t) st.v98 = true;   // "שבעים פנים" and "תיקו" (update-98.sql), the same way
       st.threads.push({ faces: t.faces || undefined, teiku: t.teiku && typeof t.teiku === "object" ? Object.assign({}, t.teiku, { at: T(t.teiku.at) }) : undefined, tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
+        behind: t.behind || undefined, weekq: T(t.weekq_at) || undefined, serial: t.serial || undefined,
         posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });
 
@@ -575,6 +577,8 @@
       else if (s.key === "inner_name") st.innerName = s.value && s.value.name;
       else if (s.key === "demo_link") st.demoLink = !!(s.value && s.value.on);
       else if (s.key === "glance_members") st.glanceOn = !!(s.value && s.value.on);
+      else if (s.key === "serial_book") st.serialOn = !!(s.value && s.value.on);   // "ספר בהמשכים", the switch in ניהול; not set means off
+      else if (s.key === "slow_reading") st.slowRead = s.value || null;   // the month's "קריאה איטית": { t: the thread }
       else if (s.key === "daf_close") st.dafCloseOn = !!(s.value && s.value.on);   // "סגירת דף" on the learning card, the switch in ניהול; not set means off
       else if (s.key === "study_tracks") st.tracksOn = !!(s.value && s.value.on);   // group study tracks (update-91), the switch in ניהול; not set means off
       else if (s.key === "nav_trial") st.navTrial = !!(s.value && s.value.on);   // the navigation trial switch (ניהול); not set means on
@@ -812,6 +816,7 @@
       if (st.v43) row.flavor = t.flavor || null;
       if (st.v47) row.flavors = t.flavors && t.flavors.length ? t.flavors : (t.flavor ? [t.flavor] : []);
       if (st.v61 && isAdmin) row.tag_suggest = t.tagSuggest || null;   // only the management keeps or clears a suggestion
+      if (st.v97) { row.behind = t.behind || null; row.weekq_at = ISO(t.weekq); row.serial = t.serial || null; }
       if (st.v98) { row.faces = !!t.faces; row.teiku = t.teiku ? { q: String(t.teiku.q || "").slice(0, 400), by: t.teiku.by || null, at: ISO(t.teiku.at) } : null; }
       add("threads", t.id, row, t.author === me ? "upsert" : "update");
       t.posts.forEach(function (p) { postSide(p, t.spaceId, t.id); });
@@ -896,6 +901,8 @@
       if (st.glanceOn != null) add("settings", "glance_members", { key: "glance_members", value: { on: !!st.glanceOn } });
       if (st.tracksOn != null) add("settings", "study_tracks", { key: "study_tracks", value: { on: !!st.tracksOn } });
       if (st.dafCloseOn != null) add("settings", "daf_close", { key: "daf_close", value: { on: !!st.dafCloseOn } });
+      if (st.serialOn != null) add("settings", "serial_book", { key: "serial_book", value: { on: !!st.serialOn } });
+      if (st.slowRead) add("settings", "slow_reading", { key: "slow_reading", value: { t: st.slowRead.t || null, at: st.slowRead.at || null } });
       if (st.navTrial != null) add("settings", "nav_trial", { key: "nav_trial", value: { on: !!st.navTrial } });
       if (st.glanceWin) add("settings", "glance_windows", { key: "glance_windows", value: st.glanceWin });
       if (st.issue) add("settings", "issue", { key: "issue", value: st.issue });
