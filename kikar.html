@@ -3212,13 +3212,20 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // the last thing clicked, so a page opened from a message can grow out of that message (see go)
   var lxTap = null;
   if (LUXE) document.addEventListener("click", function (e) { lxTap = { el: e.target, t: Date.now() }; }, true);
-  // the browser tab carries the page's name, like a Mac window title (TAB_TITLE)
+  // the browser tab carries the page's name, like a Mac window title (TAB_TITLE), and before it what waits for the member alone (Moshe 12.11.2026):
+  // the bell's new notices and the mentions and replies to them, "(3) לדעת"; the installed app shows the same number on its icon
+  function tabTitle() {
+    var n = 0; try { n = state && state.me ? bellCount() + homeBadge() : 0; } catch (e) {}
+    var t = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + (tabTitle.base || document.title.replace(/^\(\d+\+?\) /, ""));
+    if (document.title !== t) document.title = t;
+    if (n !== tabTitle.n) { tabTitle.n = n; try { if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(function () {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }
+  }
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
     new MutationObserver(function () {
       var hd = null; [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"].some(function (s) { return (hd = mainEl.querySelector(s)); });
       var name = hd ? hd.textContent.trim() : "";
-      document.title = name && name !== "לדעת" ? name + " · לדעת" : "לדעת";
+      tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
     }).observe(mainEl, { childList: true });
   })();
   // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left
@@ -5031,7 +5038,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     slot.replaceChildren(btn, panel || "");
     if (panel && !was) { var br = btn.getBoundingClientRect(); springIn(panel, br.left + br.width / 2, br.bottom); }
     if (!panel && was && !STILL) { slot.appendChild(was); springOut(was); }
-    rollCounts();
+    rollCounts(); tabTitle();
   }
   var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear" };
   document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
