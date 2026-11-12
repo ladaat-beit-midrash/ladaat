@@ -35,6 +35,9 @@
         notify(state, state.me, "event", S("הסיום ״") + e.title + "״ מתקרב. האם תגיע?", { ev: e.id }); save();
       }
     });
+    // "ספר לנו מעט על עצמך" (update-105): asked of the server once a visit; when needed, the window comes before anything else and stays
+    profileNeedCheck();
+    if (PROFILE_NEED.need && (!ui.modal || ui.modal.kind !== "profileNeeded")) { ui.tour = null; ui.modal = { kind: "profileNeeded" }; }
     // a member's first visit opens the guided tour, before anything else pops up;
     // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
     if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }

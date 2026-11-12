@@ -144,7 +144,9 @@
       if (!validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; emailIn.focus(); return; }
       if (state.users.some(function (u) { return (u.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה. אפשר להיכנס בצד ימין."; return; }
       if ((state.applications || []).some(function (a) { return a.email.toLowerCase() === em.toLowerCase(); })) { err.textContent = "כבר הוגשה בקשה עם הכתובת הזו. אפשר לבדוק את מצבה דרך הכניסה לחברים."; return; }
-      if (!invite && !bioIn.value.trim()) { err.textContent = "כתוב כמה מילים על עצמך."; bioIn.focus(); return; }
+      // Moshe 12.11.2026 (update-105): every member, invited or not, writes what he did and a few words about himself
+      if (!bgIn.value.trim()) { err.textContent = "כתוב בקצרה מה עשית בחיים."; bgIn.focus(); return; }
+      if (!bioIn.value.trim()) { err.textContent = "כתוב כמה מילים על עצמך."; bioIn.focus(); return; }
       if (!marital) { err.textContent = "בחר מצב משפחתי."; return; }
       if (LIVE) {
         // the real site: the recommenders are found by name on the server, and the application is sent there
@@ -339,12 +341,12 @@
               h("label", { class: "field", for: "j-email" }, h("span", null, "כתובת מייל ", h("span", { class: "req", text: "*" })), emailIn)),
             h("div", { class: "real-name", role: "note" }, h("b", { text: "שם אמיתי בלבד" }), h("span", { text: T("gate.realName") })),
             PROFILE_PHOTOS ? h("div", { class: "row", style: "gap:14px;align-items:center" }, prev, h("label", { class: "field", for: "j-photo", style: "flex:1" }, "תמונת פרופיל (לא חובה)", file)) : null,
-            invite ? null : h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn),
+            h("label", { class: "field", for: "j-title" }, "תפקיד או תיאור קצר", titleIn),
             maritalPick),
-          invite ? null : h("section", { class: "join-sec" },
-            h("h3", { text: "מה עשית בחיים" }),
+          h("section", { class: "join-sec" },
+            h("h3", null, "מה עשית בחיים ", h("span", { class: "req", text: "*" })),
             h("label", { class: "field", for: "j-bg" }, h("span", { class: "recs-hint", text: "לימודים, ישיבות וכוללים, עיסוק, ספרים או מאמרים שכתבת, תחומי עיון." }), bgIn)),
-          invite ? null : h("section", { class: "join-sec" },
+          h("section", { class: "join-sec" },
             h("h3", null, "כמה מילים על עצמך ", h("span", { class: "req", text: "*" })),
             h("label", { class: "field", for: "j-bio" }, h("span", { class: "recs-hint", text: "מי אתה, מה מעניין אותך, ומה הביא אותך לבית המדרש." }), bioIn)),
           invite ? null : h("section", { class: "join-sec recs" },

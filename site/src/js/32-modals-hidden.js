@@ -7,19 +7,61 @@
   }
   function openAiTour() { openModal({ kind: "aitour" }); }
   function closeModal() {
+    if (ui.modal && ui.modal.kind === "profileNeeded") return;   // it closes only by saving (profileNeededModal)
     // luxury layer: the window fades away instead of vanishing
     var ov = document.getElementById("overlay");
     if (FEATURES.luxe && !STILL && ov) { ov.removeAttribute("id"); ov.classList.add("lx-out"); setTimeout(function () { ov.remove(); }, 300); }
     ui.modal = null; renderModal();
   }
 
+  // ---------- "ספר לנו מעט על עצמך" (Moshe 12.11.2026, update-105): a member who came in without "מה עשית בחיים" or "כמה מילים על עצמך"
+  // is asked once, in a window that closes only when he saves. The server decides who is asked (my_profile_needed: never the management
+  // or Moshe's test account), and a member who has not filled them in cannot write either (a rule in the database), so the console does not skip it
+  var PROFILE_NEED = { asked: false, need: false };
+  function profileNeedCheck() {
+    if (!LIVE || PROFILE_NEED.asked || !state.me) return;
+    PROFILE_NEED.asked = true;
+    window.LADAAT_DB.client.rpc("my_profile_needed").then(function (r) {
+      if (r && !r.error && r.data === true) { PROFILE_NEED.need = true; ui.tour = null; render(); }
+    }, function () {});
+  }
+  function profileNeededModal(m) {
+    var u = me(), err = h("div", { class: "err", "aria-live": "polite" });
+    var bg = h("textarea", { id: "pn-bg", rows: 3, maxlength: "1500", placeholder: "לדוגמה: למדתי בישיבה ובכולל, כיום מלמד ועוסק בעריכת ספרים" }); bg.value = m.bg != null ? m.bg : u.background || "";
+    var bio = h("textarea", { id: "pn-bio", rows: 3, maxlength: "1500", placeholder: "מה אתה לומד, מה מעניין אותך, מה הביא אותך לבית המדרש" }); bio.value = m.bio != null ? m.bio : u.bio || "";
+    bg.oninput = function () { m.bg = bg.value; }; bio.oninput = function () { m.bio = bio.value; };
+    function submit(e) {
+      e.preventDefault();
+      var b = bg.value.trim(), a = bio.value.trim();
+      if (!b) { err.textContent = "כתוב בקצרה מה עשית בחיים."; bg.focus(); return; }
+      if (!a) { err.textContent = "כתוב כמה מילים על עצמך."; bio.focus(); return; }
+      err.textContent = "שומר…";
+      window.LADAAT_DB.client.from("profiles").update({ background: b.slice(0, 1500), bio: a.slice(0, 1500) }).eq("id", state.me).select("id").then(function (r) {
+        if (r.error || !r.data || !r.data.length) throw r.error || new Error("not saved");
+        u.background = b.slice(0, 1500); u.bio = a.slice(0, 1500); save();
+        return window.LADAAT_DB.client.rpc("my_profile_needed");
+      }).then(function (r) {
+        if (r && r.data === true) { err.textContent = "משהו לא נשמר. נסה שוב."; return; }
+        PROFILE_NEED.need = false; ui.modal = null; renderModal(); render(); toast("תודה! נעים להכיר");
+      }).catch(function () { err.textContent = "השמירה לא הצליחה. נסה שוב בעוד רגע."; });
+    }
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "ספר לנו מעט על עצמך", onsubmit: submit, onkeydown: function (e) { if (e.key === "Escape") e.stopPropagation(); } },
+      h("h3", { text: "כדי להמשיך, ספר לנו מעט על עצמך" }),
+      h("p", { class: "legend", text: "שלום " + first(state.me) + ". בבית המדרש כל חבר כותב כמה מילים על עצמו, כדי שהחברים יכירו את מי שהם לומדים איתו. זה לוקח דקה, ואפשר לשנות את זה בכל עת בפרופיל." }),
+      h("label", { class: "field", for: "pn-bg" }, h("span", null, "מה עשית בחיים ", h("span", { class: "req", text: "*" })),
+        h("span", { class: "recs-hint", text: "לימודים, ישיבות וכוללים, עיסוק, ספרים או מאמרים שכתבת, תחומי עיון." }), bg),
+      h("label", { class: "field", for: "pn-bio" }, h("span", null, "כמה מילים על עצמך ", h("span", { class: "req", text: "*" })),
+        h("span", { class: "recs-hint", text: "מי אתה, מה מעניין אותך, ומה הביא אותך לבית המדרש." }), bio),
+      err,
+      h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "שמירה והמשך")));
+  }
   function renderModal() {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
-    box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
-    var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
+    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    if (m.kind !== "profileNeeded") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
+    var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded") closeModal(); } }, box);
     document.body.appendChild(overlay);
     // the window grows from the button that opened it (its spring stays the shared MODAL_RISE one)
     if (!STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
