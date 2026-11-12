@@ -326,7 +326,7 @@
       if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
       var told = (p.reports || []).indexOf(state.me) !== -1;
       if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
-      // a member of ועדת הפיקוח may pass the message to the committee by himself, with a word on why (update-99)
+      // a member of ועדת רוח האתר may pass the message to the committee by himself, with a word on why (update-99)
       if (GUARD && GUARD.me === true && GUARD.flag === p.id) return h("span", { class: "more-menu g-flag" },
         h("input", { type: "text", class: "g-flag-in", maxlength: 300, placeholder: "במילה או שתיים: למה", "aria-label": "למה להעביר לוועדה", value: GUARD.flagText,
           oninput: function (e) { GUARD.flagText = e.target.value; }, onkeydown: function (e) { if (e.key === "Enter") guardReport(p); } }),
@@ -335,7 +335,7 @@
       return h("span", { class: "more-menu" },
         told ? h("span", { class: "act", text: "דווח להנהלה" })
           : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
-        GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, "לוועדת הפיקוח") : null,
+        GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, gName("toCommittee")) : null,
         h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
     }
     if (ui.more !== p.id) return [

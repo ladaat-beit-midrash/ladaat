@@ -727,6 +727,8 @@
           ),
         h("div", { class: "main" },
           learnPanel(),
+          // ״ציטוט נבחר״: one a day, chosen by ועדת רוח האתר (33-guard.js; Moshe 12.11.2026)
+          homeQuote(),
           quickShare(),
           openQuestionsPanel(capped),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)

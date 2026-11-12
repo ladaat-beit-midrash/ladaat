@@ -6,6 +6,7 @@ do $$ begin
 end $$;
 drop function if exists public.guard_call(text);
 drop function if exists public.week_quote();
+drop function if exists public.home_quote();
 drop function if exists public.guard_put(text, text, jsonb);
 drop function if exists public.guard_threads(text, int);
 drop function if exists public.guard_examples(text, int);

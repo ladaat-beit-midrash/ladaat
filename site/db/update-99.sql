@@ -430,10 +430,31 @@ language sql stable security definer set search_path = public as $$
   where q.kind = 'gem' and q.status = 'approved' and q.decided_at > now() - interval '8 days'
     and s.is_public and s.deleted_at is null and not coalesce(s.married_only, false)
     and p.hidden_at is null and not coalesce(p.deleted, false) and (t.id is null or t.deleted_at is null)
+    and (t.id is null or not exists (select 1 from categories c where c.married_only and c.name = any(coalesce(t.tags, '{}'))))
   order by q.decided_at desc limit 1;
 $$;
 revoke all on function public.week_quote() from public, anon, authenticated;
 grant execute on function public.week_quote() to service_role;
+
+-- ״ציטוט נבחר״ on the home page: one a day, for every member, out of those the committee approved in the last 60 days; the same rules as
+-- the mail (open spaces only, never married-only content, never a message that was removed). It changes at midnight (Israel time).
+create or replace function public.home_quote() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with ok as (
+    select p.id, p.thread_id, p.space_id, s.name as space_name, coalesce(t.title, '') as title, coalesce(pr.name, '') as author, left(p.text, 900) as text,
+      row_number() over (order by q.decided_at) - 1 as k, count(*) over () as n
+    from moderation_queue q join posts p on p.id = q.post_id join spaces s on s.id = p.space_id
+    left join threads t on t.id = p.thread_id left join profiles pr on pr.id = p.author
+    where q.kind = 'gem' and q.status = 'approved' and q.decided_at > now() - interval '60 days'
+      and s.is_public and s.deleted_at is null and not coalesce(s.married_only, false)
+      and p.hidden_at is null and not coalesce(p.deleted, false) and (t.id is null or t.deleted_at is null)
+      and (t.id is null or not exists (select 1 from categories c where c.married_only and c.name = any(coalesce(t.tags, '{}'))))
+  )
+  select jsonb_build_object('p', id, 't', thread_id, 's', space_id, 'space_name', space_name, 'title', title, 'author', author, 'text', text)
+  from ok where public.is_member() and k = ((now() at time zone 'Asia/Jerusalem')::date - date '2026-01-01') % n limit 1;
+$$;
+revoke all on function public.home_quote() from public, anon;
+grant execute on function public.home_quote() to authenticated;
 
 -- 7 ----------------------------------------------------------------------------------------------------------------
 create or replace function public.guard_call(p_mode text) returns void

@@ -515,7 +515,7 @@
   }
   function openNote(n) {
     ui.modal = null;
-    if (/^ועדת הפיקוח:/.test(n.text || "") && isGuard()) { GUARD.list = null; GUARD.tab = "open"; go("__guard"); return; }
+    if (/^(בדיקה דחופה|ועדת הפיקוח):/.test(n.text || "") && isGuard()) { guardOpen("open"); return; }
     if (n.target.ev) { go("__events"); return; }
     if (n.target.sd) { ui.sdOpen = n.target.sd; SD.list = LIVE ? null : SD.list; SD.notes = {}; go("__sdrafts"); return; }
     go(n.target.s, n.target.t || null, n.target.p || null);

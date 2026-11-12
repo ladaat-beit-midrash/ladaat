@@ -190,8 +190,8 @@
       space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
-      // ועדת הפיקוח (update-99): its members, who are not the management, reach the queue from here
-      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), "ועדת הפיקוח", GUARD.count || null, function () { GUARD.list = null; go("__guard"); }) : null,
+      // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here
+      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {

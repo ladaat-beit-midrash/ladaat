@@ -265,6 +265,10 @@
     var ai = FEATURES.ai;
     var aiWaiting = ai ? (aiFeat("advise") ? adviceNew().length : 0) + (state.proposals || []).length : 0;
     var tree = [
+      // ועדת רוח האתר and עוזר AI: קוד אתי (update-99; 33-guard.js): first on the page, with its members a click away (Moshe 12.11.2026)
+      LIVE ? F("spirit", gName("committee"), "מה ש" + gName("tool") + " מציע לבדוק, הצעות ל״" + gName("quote") + "״, ובחירת חברי הוועדה", [
+        C("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", (GUARD && GUARD.count) || null, function () { guardOpen("open"); }),
+        C("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", null, function () { guardOpen("committee"); })]) : null,
       F("members", "חברים וקבלה", "בקשות הצטרפות, הזמנות, החבורה הפנימית והחברים שמגיעים במייל", [
         C("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", appsWaiting(), function () { go("__applications"); }),
         C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
@@ -276,7 +280,6 @@
       F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
         F("moderation", "ניהול תוכן", "הודעות שדווחו, שרשורים שנמחקו ותגיות", [
           C("תוכן ודיווחים", "הודעות שדווחו ותגיות שהציע הנציג", null, function () { go("__mod"); }),
-          C("ועדת הפיקוח", "מה שהמשגיח מציע לבדוק, ה״פנינים״, וחברי הוועדה", (GUARD && GUARD.count) || null, function () { GUARD.list = null; GUARD.tab = "open"; go("__guard"); }, LIVE),
           C("שרשורים שנמחקו", "מה שנמחק בשקט מהאתר, עם אפשרות לשחזר", null, function () { hiddenList = null; go("__hidden"); }),
           C("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", null, function () { go("__tags"); }, !!FEATURES.tags)]),
         F("today", "על הפרק", "הסוגיה שעל הפרק והלימוד היומי של דף הבית", [

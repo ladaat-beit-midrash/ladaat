@@ -1101,7 +1101,7 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .join-sec.ruach-sec .ruach h4 { color: var(--p-accent); }
 .join-sec.ruach-sec .ruach .ru-parts { border-top-color: var(--p-line); }
 .ruach-agree { margin: 0; text-align: center; font-size: .95rem; color: var(--muted); }
-/* ועדת הפיקוח (update-99): one item per proposal, quiet, with the message set off like a quotation */
+/* ועדת רוח האתר (update-99): one item per proposal, quiet, with the message set off like a quotation */
 .guard-page .seg { margin: 4px 0 14px; }
 .g-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .g-item { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
@@ -1117,6 +1117,16 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .g-watch { margin-top: 18px; }
 .g-watch summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
 .g-flag-in { font: inherit; font-size: .9rem; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); min-width: 180px; }
+
+/* ״ציטוט נבחר״ on the home page, as in the design Moshe approved (משרד/תמונות/פנינים-הצעה-1.png): no frame of its own beyond the panel,
+   one thin gold line at the top corner, the words in the display face, a poem in its own lines, and the writer's name */
+.panel.pearl { position: relative; padding: 24px 26px 18px; }
+.panel.pearl::before { content: ""; position: absolute; inset-inline-start: 26px; top: -1px; width: 34px; height: 2px; background: var(--gilt); }
+.pearl-k { margin: 0 0 12px; font-family: var(--f-display); font-size: .9rem; color: color-mix(in srgb, var(--gilt) 85%, var(--ink)); letter-spacing: .02em; }
+.pearl-q { margin: 0; font-family: var(--f-display); font-size: 1.22rem; line-height: 1.7; color: var(--ink); }
+.pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
+.pearl-who b { color: var(--accent); font-weight: 600; }
+.pearl-who .act { margin-inline-start: auto; }
 .pbg { margin: 0; font-size: .95rem; color: var(--muted); }/* joining by recommendation */
 .recs { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--r-s); background: #f7f9fb; }
 .recs b { color: var(--p-accent); }
@@ -5043,7 +5053,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
       var told = (p.reports || []).indexOf(state.me) !== -1;
       if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
-      // a member of ועדת הפיקוח may pass the message to the committee by himself, with a word on why (update-99)
+      // a member of ועדת רוח האתר may pass the message to the committee by himself, with a word on why (update-99)
       if (GUARD && GUARD.me === true && GUARD.flag === p.id) return h("span", { class: "more-menu g-flag" },
         h("input", { type: "text", class: "g-flag-in", maxlength: 300, placeholder: "במילה או שתיים: למה", "aria-label": "למה להעביר לוועדה", value: GUARD.flagText,
           oninput: function (e) { GUARD.flagText = e.target.value; }, onkeydown: function (e) { if (e.key === "Enter") guardReport(p); } }),
@@ -5052,7 +5062,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       return h("span", { class: "more-menu" },
         told ? h("span", { class: "act", text: "דווח להנהלה" })
           : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
-        GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, "לוועדת הפיקוח") : null,
+        GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, gName("toCommittee")) : null,
         h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
     }
     if (ui.more !== p.id) return [
@@ -6113,8 +6123,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
-      // ועדת הפיקוח (update-99): its members, who are not the management, reach the queue from here
-      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), "ועדת הפיקוח", GUARD.count || null, function () { GUARD.list = null; go("__guard"); }) : null,
+      // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here
+      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
@@ -7457,12 +7467,12 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   }
   // the spirit of the beit midrash, as Moshe approved it (12.11.2026; משרד/רוח/רוח-האתר.md): shown in the guide and when joining
   var RUACH = {
-    open: ["״לדעת״ הוא בית מדרש של תורה ושל לב.", "עוסקים בו בגמרא ובהלכה, במחשבה ובהשקפה, ומביאים אליו גם את מה שעובר עלינו: את השאלות, את הקשיים ואת השמחות. כאן התורה והלב הולכים יחד, וכל אחד מהם מאיר את חברו."],
+    open: ["״לדעת״ הוא בית מדרש של תורה ושל לב.", "עוסקים בו בגמרא ובהלכה, במחשבה ובהשקפה, ומביאים אליו גם את מה שעובר עלינו: את השאלות, את הקשיים ואת השמחות. כאן התורה והלב הולכים יחד."],
     parts: [
       ["כך אנחנו נוהגים", ["דנים על סברות, ושומרים על כבודו של כל חבר.", "מקשיבים עד הסוף, ועונים למה שנאמר באמת.", "מפרגנים, מחבקים מרחוק, ונותנים מקום לאהבה שבין החברים.", "כותבים בגובה העיניים: הדדית, חברית, מאדם לאדם.", "שואלים יותר משמסכמים. ״איני יודע״ הוא ערך, וסיפור אישי שווה כאן כמו מאמר."]],
       ["מה מצוין אצלנו", "שאלות אמונה קשות, נושאים רגישים, וביקורת על דרכים מקובלות. כל אלה מצוינים כאן, בתנאי אחד: שהדיבור יהיה גבוה, טוב ואיכותי. כלומר, שיבוא מאמת ולא מטינה, ייאמר באהבה ויראה ובכבוד, ויבקש להאיר ולא לנגח. הספק כאן חי בתוך הקשר עם ה׳, ולא במקומו."],
       ["מה לא בבית המדרש שלנו", ["פגיעה בחבר: לעג, זלזול או השפלה.", "דיבורים רעים על אנשים, על רבנים ועל מוסדות, ופוליטיקה.", "חתירה במקום לימוד, או ניסיון להזיז את ההלכה ממקומה. אותה מבררים כאן בדרכה של תורה.", "נאומים ומליצות במקום דיבור של אמת."]],
-      ["שמירה", "לבית המדרש יש ועדת פיקוח, בליווי סיוע AI. הערה שמגיעה לחבר, מגיעה אליו בפרטיות ובכבוד."]
+      ["שמירה", "לבית המדרש יש ועדת רוח האתר, בליווי סיוע AI. הערה שמגיעה לחבר, מגיעה אליו בפרטיות ובכבוד."]
     ],
     close: "והאמת והשלום אהבו."
   };
@@ -8323,6 +8333,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
           ),
         h("div", { class: "main" },
           learnPanel(),
+          // ״ציטוט נבחר״: one a day, chosen by ועדת רוח האתר (33-guard.js; Moshe 12.11.2026)
+          homeQuote(),
           quickShare(),
           openQuestionsPanel(capped),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
@@ -13193,6 +13205,10 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     var ai = FEATURES.ai;
     var aiWaiting = ai ? (aiFeat("advise") ? adviceNew().length : 0) + (state.proposals || []).length : 0;
     var tree = [
+      // ועדת רוח האתר and עוזר AI: קוד אתי (update-99; 33-guard.js): first on the page, with its members a click away (Moshe 12.11.2026)
+      LIVE ? F("spirit", gName("committee"), "מה ש" + gName("tool") + " מציע לבדוק, הצעות ל״" + gName("quote") + "״, ובחירת חברי הוועדה", [
+        C("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", (GUARD && GUARD.count) || null, function () { guardOpen("open"); }),
+        C("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", null, function () { guardOpen("committee"); })]) : null,
       F("members", "חברים וקבלה", "בקשות הצטרפות, הזמנות, החבורה הפנימית והחברים שמגיעים במייל", [
         C("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", appsWaiting(), function () { go("__applications"); }),
         C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
@@ -13204,7 +13220,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
         F("moderation", "ניהול תוכן", "הודעות שדווחו, שרשורים שנמחקו ותגיות", [
           C("תוכן ודיווחים", "הודעות שדווחו ותגיות שהציע הנציג", null, function () { go("__mod"); }),
-          C("ועדת הפיקוח", "מה שהמשגיח מציע לבדוק, ה״פנינים״, וחברי הוועדה", (GUARD && GUARD.count) || null, function () { GUARD.list = null; GUARD.tab = "open"; go("__guard"); }, LIVE),
           C("שרשורים שנמחקו", "מה שנמחק בשקט מהאתר, עם אפשרות לשחזר", null, function () { hiddenList = null; go("__hidden"); }),
           C("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", null, function () { go("__tags"); }, !!FEATURES.tags)]),
         F("today", "על הפרק", "הסוגיה שעל הפרק והלימוד היומי של דף הבית", [
@@ -16385,7 +16400,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   }
   function openNote(n) {
     ui.modal = null;
-    if (/^ועדת הפיקוח:/.test(n.text || "") && isGuard()) { GUARD.list = null; GUARD.tab = "open"; go("__guard"); return; }
+    if (/^(בדיקה דחופה|ועדת הפיקוח):/.test(n.text || "") && isGuard()) { guardOpen("open"); return; }
     if (n.target.ev) { go("__events"); return; }
     if (n.target.sd) { ui.sdOpen = n.target.sd; SD.list = LIVE ? null : SD.list; SD.notes = {}; go("__sdrafts"); return; }
     go(n.target.s, n.target.t || null, n.target.p || null);
@@ -16625,9 +16640,13 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       }))) : h("div", { class: "panel empty", text: "לא נמחק דבר." }));
   }
 
-  // ---------- ועדת הפיקוח (update-99; משרד/רוח): the watcher's queue, for the management and the committee ----------
-  // The watcher only proposes; a person decides: a quiet removal, a private note to the writer in the AI's name or the management's, or nothing.
-  // Every decision is kept, and the watcher learns from it. The queue is read through guard_queue, which the database opens to guards only.
+  // ---------- ועדת רוח האתר and עוזר AI: קוד אתי (update-99; משרד/רוח): the tool's queue, for the management and the committee ----------
+  // The tool only proposes; a person decides: a quiet removal, a private note to the writer in the AI's name or the management's, or nothing.
+  // Every decision is kept, and the tool learns from it. The queue is read through guard_queue, which the database opens to guards only.
+  // Every name members or the management see comes from gName (Moshe chose them 12.11.2026); a new name is one line here.
+  function gName(k) {
+    return { tool: "עוזר AI: קוד אתי", committee: "ועדת רוח האתר", toCommittee: "לוועדת רוח האתר", quote: "ציטוט נבחר", quoteBtn: "לציטוט נבחר" }[k] || "";
+  }
   var GUARD = { me: undefined, list: null, tab: "open", count: 0, committee: null, notes: {}, confirm: null, flag: null, flagText: "" };
   var GUARD_CAT = { A: "פגיעה בחבר", B: "דיבור רע", C: "חתירה", D: "ריכוז", E: "מליצה", F: "לא שייך", G: "מצוקה" };
   function guardRpc(fn, args) { return window.LADAAT_DB.client.rpc(fn, args || {}).then(function (r) { if (r.error) throw r.error; return r.data; }); }
@@ -16643,31 +16662,34 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     GUARD.list = null;
     guardRpc("guard_queue", { p_status: GUARD.tab === "done" ? "done" : "open", p_lim: 150 })
       .then(function (rows) { GUARD.list = rows || []; if (ui.space === "__guard") renderMain(); },
-        function (e) { GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסו שוב בעוד רגע.")); });
+        function (e) { GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסה שוב בעוד רגע.")); });
     if (isAdmin()) guardRpc("guard_committee_list").then(function (rows) { GUARD.committee = rows || []; if (ui.space === "__guard") renderMain(); }, function () { GUARD.committee = []; });
   }
+  // open the committee's screen, on a tab ("open" or "committee"), from the admin page, the side bar or a notice
+  function guardOpen(tab) { GUARD.list = null; GUARD.tab = tab || "open"; go("__guard"); }
   function guardGo(x) {
     var s = space(x.space_id) || state.spaces.find(function (sp) { return sp.name === x.space_name; });
     if (s) go(s.id, x.thread_id || null, x.post_id || null);
   }
   function guardDecide(x, action) {
     var note = (GUARD.notes[x.id] != null ? GUARD.notes[x.id] : x.note || "").trim();
-    if ((action === "note_ai" || action === "note_admin") && note.length < 4) { toast("כתבו קודם את ההערה לכותב."); return; }
+    if ((action === "note_ai" || action === "note_admin") && note.length < 4) { toast("כתוב קודם את ההערה לכותב."); return; }
     guardRpc("guard_decide", { p_id: x.id, p_action: action, p_note: note || null }).then(function () {
-      var said = { delete: "ההודעה הוסתרה", note_ai: "ההערה נשלחה לכותב בשם נציג ה-AI", note_admin: "ההערה נשלחה לכותב בשם ההנהלה", ignore: "הסימון נדחה", seen: "סומן כנקרא", approve: "הפנינה אושרה", reject: "לא פנינה" }[action];
-      adminLog("ועדת הפיקוח · " + said + (x.author_name ? " · " + x.author_name : "") + (x.quote ? ": ״" + snippet(x.quote, 60) + "״" : ""));
+      var said = { delete: "ההודעה הוסתרה", note_ai: "ההערה נשלחה לכותב בשם " + gName("tool"), note_admin: "ההערה נשלחה לכותב בשם ההנהלה", ignore: "הסימון נדחה", seen: "סומן כנקרא",
+        approve: "נבחר כ״" + gName("quote") + "״", reject: "לא נבחר" }[action];
+      adminLog(gName("committee") + " · " + said + (x.author_name ? " · " + x.author_name : "") + (x.quote ? ": ״" + snippet(x.quote, 60) + "״" : ""));
       toast(said); GUARD.confirm = null; delete GUARD.notes[x.id]; guardCount(); guardLoad();
-    }, function (e) { toast(calmErr(e, "guard decide", "הפעולה לא נשמרה. נסו שוב בעוד רגע.")); });
+    }, function (e) { toast(calmErr(e, "guard decide", "הפעולה לא נשמרה. נסה שוב בעוד רגע.")); });
   }
   // a committee member marks a message in the forum by himself (moreMenu)
   function guardReport(p) {
     var note = (GUARD.flagText || "").trim();
-    guardRpc("guard_report", { p_post: p.id, p_note: note }).then(function () { GUARD.flag = null; GUARD.flagText = ""; ui.more = null; renderMain(); guardCount(); toast("ההודעה עברה לוועדת הפיקוח."); },
-      function (e) { toast(calmErr(e, "guard report", "לא הצלחנו להעביר לוועדה. נסו שוב בעוד רגע.")); });
+    guardRpc("guard_report", { p_post: p.id, p_note: note }).then(function () { GUARD.flag = null; GUARD.flagText = ""; ui.more = null; renderMain(); guardCount(); toast("ההודעה עברה " + gName("toCommittee") + "."); },
+      function (e) { toast(calmErr(e, "guard report", "לא הצלחנו להעביר לוועדה. נסה שוב בעוד רגע.")); });
   }
   function guardItem(x) {
     var open = x.status === "open";
-    var tag = x.kind === "gem" ? "פנינה" : x.kind === "self" ? "סומן בידי " + (x.reported_name || "חבר ועדה") : x.kind === "thread" ? "מבט על השרשור כולו"
+    var tag = x.kind === "gem" ? "הצעה ל" + gName("quote") : x.kind === "self" ? "סומן בידי " + (x.reported_name || "חבר ועדה") : x.kind === "thread" ? "מבט על השרשור כולו"
       : "רמה " + x.level + (x.category ? " · " + (GUARD_CAT[x.category] || x.category) : "");
     var head = h("div", { class: "g-head" },
       h("span", { class: "g-tag" + (x.kind === "gem" ? " gem" : x.level >= 3 ? " urgent" : ""), text: tag }),
@@ -16684,7 +16706,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       ta.value = GUARD.notes[x.id] != null ? GUARD.notes[x.id] : x.note || "";
       acts = [ta, h("div", { class: "row g-acts" },
         h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "note_admin"); } }, "הערה בשם ההנהלה"),
-        h("button", { class: "btn quiet sm ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם נציג ה-AI"),
+        h("button", { class: "btn quiet sm ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם " + gName("tool")),
         x.hidden ? null : GUARD.confirm === x.id
           ? h("button", { class: "btn quiet sm danger", type: "button", onclick: function () { guardDecide(x, "delete"); } }, "ללחוץ שוב להסתרה")
           : h("button", { class: "btn quiet sm", type: "button", onclick: function () { GUARD.confirm = x.id; renderMain(); } }, "מחיקה"),
@@ -16692,14 +16714,14 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "ignore"); } }, "התעלמות"))];
     } else if (open && x.kind === "gem") {
       acts = h("div", { class: "row g-acts" },
-        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "approve"); } }, "אישור הפנינה"),
-        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "reject"); } }, "לא פנינה"));
+        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "approve"); } }, gName("quoteBtn")),
+        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "reject"); } }, "לא הפעם"));
     } else if (open) {
       acts = h("div", { class: "row g-acts" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { guardDecide(x, "seen"); } }, "ראיתי"),
         x.kind === "flag" ? h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "ignore"); } }, "סימון שגוי") : null);
     } else {
-      var done = { deleted: "הוסתרה", noted_ai: "נשלחה הערה בשם נציג ה-AI", noted_admin: "נשלחה הערה בשם ההנהלה", ignored: "נדחה", approved: "פנינה מאושרת", rejected: "לא פנינה", seen: "נקרא" }[x.status] || x.status;
+      var done = { deleted: "הוסתרה", noted_ai: "נשלחה הערה בשם " + gName("tool"), noted_admin: "נשלחה הערה בשם ההנהלה", ignored: "נדחה", approved: gName("quote"), rejected: "לא נבחר", seen: "נקרא" }[x.status] || x.status;
       acts = h("p", { class: "where", text: done + (x.decided_name ? " · " + x.decided_name : "") + (x.decided_at ? " · " + ago(new Date(x.decided_at).getTime()) : "") + (x.sent_note ? " · ״" + x.sent_note + "״" : "") });
     }
     return h("li", { class: "g-item" }, head, body, acts,
@@ -16711,11 +16733,11 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       state.users.filter(function (u) { return u.id !== AI && !(list || []).some(function (c) { return c.member_id === u.id; }) && rankable(u.id); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).map(function (u) { return h("option", { value: u.id, text: u.name }); }));
     function set(id, on, name) {
-      guardRpc("guard_committee_set", { m: id, on_: on }).then(function () { adminLog((on ? "צירף לוועדת הפיקוח את " : "הוציא מוועדת הפיקוח את ") + name); guardLoad(); },
-        function (e) { toast(calmErr(e, "guard committee", "השינוי לא נשמר. נסו שוב בעוד רגע.")); });
+      guardRpc("guard_committee_set", { m: id, on_: on }).then(function () { adminLog((on ? "צירף ל" + gName("committee") + " את " : "הוציא מ" + gName("committee") + " את ") + name); guardLoad(); },
+        function (e) { toast(calmErr(e, "guard committee", "השינוי לא נשמר. נסה שוב בעוד רגע.")); });
     }
     return h("div", { class: "panel" },
-      h("p", { class: "legend", text: "חברי הוועדה רואים את התור הזה, מחליטים בו כמו ההנהלה, ויכולים לסמן הודעה בעצמם מתפריט ״⋯״ שלה בפורום. המינוי אינו גלוי לחברים." }),
+      h("p", { class: "legend", text: "חברי הוועדה רואים את התור הזה, מחליטים בו כמו ההנהלה, ויכולים להעביר הודעה לוועדה בעצמם מתפריט ״⋯״ שלה בפורום. תוכן ״לנשואים בלבד״ רואה רק חבר ועדה נשוי. המינוי אינו גלוי לחברים." }),
       list === null ? skel(2) : h("ul", { class: "inv-list" }, list.length ? list.map(function (c) {
         return h("li", null, h("b", { style: "flex:1", text: c.name }), h("button", { class: "act", type: "button", onclick: function () { set(c.member_id, false, c.name); } }, "הסרה מהוועדה"));
       }) : h("li", { class: "where", text: "עוד אין חברים בוועדה." })),
@@ -16723,8 +16745,9 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("button", { class: "btn sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
-    if (!LIVE) return h("div", { class: "main" }, h("div", { class: "panel empty", text: "ועדת הפיקוח פועלת באתר האמיתי." }));
-    if (GUARD.list === null && GUARD.tab !== "committee") guardLoad();
+    if (!LIVE) return h("div", { class: "main" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
+    if (GUARD.tab === "committee" && !isAdmin()) GUARD.tab = "open";
+    if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null) guardLoad();
     var list = GUARD.list || [];
     var main = list.filter(function (x) { return x.status !== "open" || x.level >= 2 || x.kind !== "flag"; });
     var watch = list.filter(function (x) { return x.status === "open" && x.kind === "flag" && x.level < 2; });
@@ -16732,10 +16755,10 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     return h("div", { class: "main guard-page" },
       h("div", { class: "head" },
         isAdmin() ? h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול") : null,
-        h("h2", { text: "ועדת הפיקוח" }), h("span", { class: "chip lock", text: "גלוי רק להנהלה ולוועדה" })),
-      h("p", { class: "legend", text: "המשגיח קורא בכל לילה את מה שנכתב בפורומים, ומציע כאן רק את המעט שאולי אינו ברוח בית המדרש. הוא אינו מחליט דבר: אתם מחליטים. כל החלטה נשמרת, והמשגיח לומד ממנה." }),
-      h("div", { class: "seg", role: "group", "aria-label": "חלקי ועדת הפיקוח" }, tabs.map(function (t) {
-        return h("button", { type: "button", "aria-pressed": GUARD.tab === t[0] ? "true" : "false", onclick: function () { GUARD.tab = t[0]; if (t[0] !== "committee") guardLoad(); else if (GUARD.committee === null) guardLoad(); renderMain(); } }, t[1]);
+        h("h2", { text: gName("committee") }), h("span", { class: "chip lock", text: "גלוי רק להנהלה ולוועדה" })),
+      h("p", { class: "legend", text: gName("tool") + " קורא בכל יום את מה שנכתב בפורומים, ומציע כאן רק את המעט שאולי אינו ברוח בית המדרש, וגם הודעות שראויות להיות ״" + gName("quote") + "״. הוא מצביע, ואינו מחליט דבר: ההחלטה שלך. כל החלטה נשמרת, והעוזר לומד ממנה." }),
+      h("div", { class: "seg", role: "group", "aria-label": "חלקי " + gName("committee") }, tabs.map(function (t) {
+        return h("button", { type: "button", "aria-pressed": GUARD.tab === t[0] ? "true" : "false", onclick: function () { GUARD.tab = t[0]; guardLoad(); renderMain(); } }, t[1]);
       })),
       GUARD.tab === "committee" ? guardCommittee()
         : GUARD.list === null ? h("div", { class: "panel" }, skel(3))
@@ -16744,6 +16767,27 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
           watch.length ? h("details", { class: "g-watch" }, h("summary", { text: "לעיון בלבד (" + watch.length + "): גבולי, בלי צורך בפעולה" }), h("ul", { class: "g-list" }, watch.map(guardItem))) : null));
   }
 
+  // ---------- ״ציטוט נבחר״ on the home page (update-99, home_quote; the design Moshe approved 12.11.2026) ----------
+  // One a day for everyone, out of those the committee approved: open forums only, never married-only content. Read once a session.
+  var HOME_QUOTE = { got: false, q: null };
+  function homeQuote() {
+    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.client) return null;
+    if (!HOME_QUOTE.got) {
+      HOME_QUOTE.got = true;
+      guardRpc("home_quote").then(function (q) { HOME_QUOTE.q = q && q.p ? q : null; if (HOME_QUOTE.q && ui.space === "__home") renderMain(); }, function () {});
+      return null;
+    }
+    var q = HOME_QUOTE.q;
+    if (!q) return null;
+    var lines = String(q.text || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
+    var shown = [], n = 0;
+    for (var i = 0; i < lines.length; i++) { if (n + lines[i].length > 360) { shown.push((n ? "" : lines[i].slice(0, 360).replace(/\s\S*$/, "")) + "…"); break; } shown.push(lines[i]); n += lines[i].length; }
+    return h("div", { class: "panel pearl" },
+      h("p", { class: "pearl-k", text: gName("quote") }),
+      h("blockquote", { class: "pearl-q" }, shown.filter(Boolean).map(function (l, k) { return k ? [h("br"), l] : l; })),
+      h("p", { class: "pearl-who" }, h("b", { text: q.author }), q.title ? h("span", { text: q.title }) : null,
+        h("button", { class: "act", type: "button", onclick: function () { guardGo({ space_id: q.s, space_name: q.space_name, thread_id: q.t, post_id: q.p }); } }, "לדיון")));
+  }
   // ---------- the mail bridge (update-40.sql): the management picks the members whose forums and chats reach their own mailbox ----------
   var bridgeData = null;
   function loadBridge() {

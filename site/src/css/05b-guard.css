@@ -1,4 +1,4 @@
-/* ועדת הפיקוח (update-99): one item per proposal, quiet, with the message set off like a quotation */
+/* ועדת רוח האתר (update-99): one item per proposal, quiet, with the message set off like a quotation */
 .guard-page .seg { margin: 4px 0 14px; }
 .g-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .g-item { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
@@ -14,3 +14,13 @@
 .g-watch { margin-top: 18px; }
 .g-watch summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
 .g-flag-in { font: inherit; font-size: .9rem; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); min-width: 180px; }
+
+/* ״ציטוט נבחר״ on the home page, as in the design Moshe approved (משרד/תמונות/פנינים-הצעה-1.png): no frame of its own beyond the panel,
+   one thin gold line at the top corner, the words in the display face, a poem in its own lines, and the writer's name */
+.panel.pearl { position: relative; padding: 24px 26px 18px; }
+.panel.pearl::before { content: ""; position: absolute; inset-inline-start: 26px; top: -1px; width: 34px; height: 2px; background: var(--gilt); }
+.pearl-k { margin: 0 0 12px; font-family: var(--f-display); font-size: .9rem; color: color-mix(in srgb, var(--gilt) 85%, var(--ink)); letter-spacing: .02em; }
+.pearl-q { margin: 0; font-family: var(--f-display); font-size: 1.22rem; line-height: 1.7; color: var(--ink); }
+.pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
+.pearl-who b { color: var(--accent); font-weight: 600; }
+.pearl-who .act { margin-inline-start: auto; }
