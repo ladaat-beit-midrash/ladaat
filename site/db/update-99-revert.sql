@@ -1,7 +1,7 @@
 -- לדעת · ביטול update 99 (המשגיח וועדת הפיקוח)
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.unschedule(j.jobname) from cron.job j where j.jobname in ('ladaat-guard-sweep', 'ladaat-guard-night', 'ladaat-guard-week');
+    perform cron.unschedule(j.jobname) from cron.job j where j.jobname in ('ladaat-guard-sweep', 'ladaat-guard-night', 'ladaat-guard-week', 'ladaat-guard-voice');
   end if;
 end $$;
 drop function if exists public.guard_call(text);
@@ -10,6 +10,8 @@ drop function if exists public.guard_put(text, text, jsonb);
 drop function if exists public.guard_threads(text, int);
 drop function if exists public.guard_examples(text, int);
 drop function if exists public.guard_model_used(text, text);
+drop function if exists public.guard_voice_refresh();
+drop table if exists public.guard_voice;
 drop function if exists public.guard_history(text, uuid[]);
 drop function if exists public.guard_pending(text, text, int);
 drop function if exists public.guard_key_ok(text);
