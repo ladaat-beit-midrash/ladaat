@@ -42,7 +42,7 @@
 .star-btn { border: none; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); padding: 2px 4px; }
 .star-btn.on { color: var(--gilt); }
 /* update email, in the site's own style, on the entry page's landscape */
-.mail-scene { padding: 34px 26px; border-radius: var(--r-l); background: linear-gradient(180deg, rgb(20 32 48 / .12), rgb(20 32 48 / .28)), url("media/landscape-1.jpg?v=2") center 40% / cover; }
+.mail-scene { padding: 34px 26px; border-radius: var(--r-l); background: linear-gradient(180deg, rgb(20 32 48 / .12), rgb(20 32 48 / .28)), url("media/landscape-1.webp?v=2") center 40% / cover; }
 .mail-scene .site-mail { max-width: 560px; margin: 0 auto; box-shadow: var(--sh-2); background: color-mix(in srgb, var(--surface) 96%, transparent); }
 .site-mail { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--r-m); padding: 22px 26px; display: flex; flex-direction: column; gap: 10px; }
 .site-mail .dm-seal { display: flex; flex-direction: column; align-items: center; gap: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
@@ -113,7 +113,7 @@
 /* the floating chat as frosted glass (switch GLASS, a proposal for Moshe): the month's picture (--theme-img, set by the pictures of the month; a site photo
    until then) lies under the whole window; the title bar and the writing bar are frosted over it, the messages sit on a soft milky veil that keeps
    them easy to read, the other side's bubbles are near-white glass and one's own stay solid blue. A computer that asks for less transparency gets it solid */
-html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.jpg?v=2")) center / cover no-repeat, var(--surface) !important; }
+html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.webp?v=2")) center / cover no-repeat, var(--surface) !important; }
 html.sw-glass .dock-panel > .panel { background: color-mix(in srgb, var(--bg) 58%, transparent) !important; -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
 html.sw-glass .dock-head { position: relative; z-index: 2; background: color-mix(in srgb, var(--head) 58%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / .16); }
@@ -131,7 +131,7 @@ html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .58); -webkit-back
 html.sw-glass-gate .gate-page::before { border-color: rgb(255 255 255 / .55); }
 html.sw-glass-gate .gate-card.login-card { background: rgb(255 255 255 / .9); border-radius: var(--r-m); padding: 18px 20px; box-shadow: var(--sh-2); }
 /* the members of the beit midrash: their cards as frosted glass over an old library, the gold "לדעת" kept */
-html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.jpg?v=2") center / cover fixed; border-radius: var(--r-l); padding: 20px; }
+html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.webp?v=2") center / cover fixed; border-radius: var(--r-l); padding: 20px; }
 html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m); padding: 10px 16px; background: rgb(255 255 255 / .74); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 14px 34px -20px rgb(15 35 64 / .55); }
 /* Moshe 12.11.2026: each member as their full business card (the paper, the sunrise and the name, as on the profile), not glass;

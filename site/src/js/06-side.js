@@ -409,6 +409,6 @@
     if (themeCache && themeCache.key !== key) sceneBoxes = {};   // the month's theme changed (the summary arrived): the pictures are made again
     themeCache = { sig: sig, key: key };
     // the floating chat's glass (GLASS) reads the month's picture from here
-    document.documentElement.style.setProperty("--theme-img", 'url("media/' + THEMES[key].hero + '.jpg?v=1")');
+    document.documentElement.style.setProperty("--theme-img", 'url("' + mediaUrl(THEMES[key].hero, 1) + '")');
     return key;
   }

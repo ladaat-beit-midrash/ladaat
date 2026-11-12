@@ -228,7 +228,7 @@
     var box = sceneBoxes[key];
     if (!box) {
       var file = pickScene(key, c[0]);
-      var img = h("img", { src: "media/" + file + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
+      var img = h("img", { src: mediaUrl(file, 1), alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
       img.onload = function () { img.classList.add("on"); };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };

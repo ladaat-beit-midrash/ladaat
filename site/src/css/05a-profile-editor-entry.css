@@ -1,6 +1,6 @@
 /* profile: a quiet cover band, the portrait overlapping it, serif name */
 .profile-head { position: relative; padding: 120px 28px 24px !important; border-top: none !important; overflow: hidden; align-items: flex-end !important; }
-.profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.jpg?v=2") center 55% / cover, var(--head); }
+.profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.webp?v=2") center 55% / cover, var(--head); }
 .profile-head > .av, .profile-head > img.av { position: relative; margin-top: -70px; border: 4px solid var(--surface) !important; box-shadow: var(--sh-2); }
 .pinfo h2 { font-size: 2.1rem !important; }
 .pinfo .title { color: var(--muted) !important; font-weight: 600 !important; font-style: italic; font-family: var(--f-display); }

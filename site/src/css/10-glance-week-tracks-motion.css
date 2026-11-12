@@ -443,7 +443,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 .mcard { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 30%; width: min(460px, 100%); margin: 0 auto; perspective: 900px; }
 .mcard-face { position: relative; aspect-ratio: 1.75 / 1; box-sizing: border-box; padding: 20px 26px 18px; border-radius: var(--r-m); overflow: hidden;
   display: flex; flex-direction: column; gap: 8px; direction: rtl; text-align: start; color: #1d2f43; background-color: #faf7ef;
-  background-image: linear-gradient(180deg, rgb(250 247 239 / .74) 0%, rgb(250 247 239 / .9) 26%, #faf7ef 48%), url("media/header-sunrise.jpg?v=2");
+  background-image: linear-gradient(180deg, rgb(250 247 239 / .74) 0%, rgb(250 247 239 / .9) 26%, #faf7ef 48%), url("media/header-sunrise.webp?v=2");
   background-size: 100% 100%, cover; background-position: 0 0, center 62%; background-repeat: no-repeat;
   --gold-foil: linear-gradient(180deg, #e6cf94 0%, #b88d43 48%, #8d6729 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 0 0 1px rgb(35 64 94 / .14), 0 2px 6px rgb(29 47 67 / .14), 0 22px 44px -20px rgb(29 47 67 / .4);

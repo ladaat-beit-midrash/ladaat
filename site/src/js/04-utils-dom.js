@@ -23,6 +23,10 @@
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
   var PROFILE_PHOTOS = false;
+  // the site's photos: a WebP stands beside each JPG that passed the quality check (SSIM >= 0.98, at least 10% lighter);
+  // the rest stay JPG. mediaUrl("name", 1) gives the right file (12.11.2026)
+  var MEDIA_WEBP = { "beit-midrash-1": 1, "bl-almond": 1, "bl-pink": 1, "bl-white": 1, "book-old": 1, "city-wall": 1, "cliffs-white": 1, "cont-birds-mtn": 1, "cont-birds-sun": 1, "desert-dune": 1, "desert-dusk": 1, "desert-soft": 1, "garden-tree": 1, "header-sunrise": 1, "lake-dusk": 1, "lake-mist": 1, "landscape-1": 1, "landscape-2": 1, "landscape-3": 1, "landscape-5": 1, "lib-grand": 1, "lib-old": 1, "library-1": 1, "library-2": 1, "manuscript-1": 1, "nat-blossom": 1, "nat-cascade": 1, "nat-peaks": 1, "nat-sea": 1, "olive-tree": 1, "shore-pink": 1, "sky-pink": 1, "sky-sunrise": 1, "torah-shelf-1": 1, "torah-shelf-2": 1, "vine-mist": 1, "wheat-sunset": 1 };
+  function mediaUrl(name, v) { return "media/" + name + (MEDIA_WEBP[name] ? ".webp" : ".jpg") + (v ? "?v=" + v : ""); }
   function avatar(id, cls) {
     if (id === AI) return h("span", { class: "av ai", "aria-hidden": "true", text: "AI" });
     var u = user(id);

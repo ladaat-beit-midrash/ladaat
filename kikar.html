@@ -69,7 +69,7 @@
   --head: #0a1626; --head-ink: #e8eef3; --head-muted: #93a3b6;
 }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16.5px; line-height: 1.65; }
-.top { background: linear-gradient(180deg, rgb(18 31 46 / .55), rgb(18 31 46 / .78)), url("media/header-sunrise.jpg?v=2") center 62% / cover, var(--head) !important; border-bottom: none !important; box-shadow: inset 0 -2px 0 rgb(234 217 176 / .55); color: var(--head-ink); }
+.top { background: linear-gradient(180deg, rgb(18 31 46 / .55), rgb(18 31 46 / .78)), url("media/header-sunrise.webp?v=2") center 62% / cover, var(--head) !important; border-bottom: none !important; box-shadow: inset 0 -2px 0 rgb(234 217 176 / .55); color: var(--head-ink); }
 body::before { background: var(--head) !important; }
 .top .ghost { background: transparent; color: var(--head-muted); border-color: rgb(255 255 255 / .18); }
 .top .ghost:hover { background: rgb(255 255 255 / .08); color: var(--head-ink); border-color: var(--head-ink); }
@@ -946,7 +946,7 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .top .me-btn .av { background: rgb(255 255 255 / .14) !important; color: var(--head-ink) !important; border-color: rgb(255 255 255 / .25); }
 /* profile: a quiet cover band, the portrait overlapping it, serif name */
 .profile-head { position: relative; padding: 120px 28px 24px !important; border-top: none !important; overflow: hidden; align-items: flex-end !important; }
-.profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.jpg?v=2") center 55% / cover, var(--head); }
+.profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.webp?v=2") center 55% / cover, var(--head); }
 .profile-head > .av, .profile-head > img.av { position: relative; margin-top: -70px; border: 4px solid var(--surface) !important; box-shadow: var(--sh-2); }
 .pinfo h2 { font-size: 2.1rem !important; }
 .pinfo .title { color: var(--muted) !important; font-weight: 600 !important; font-style: italic; font-family: var(--f-display); }
@@ -1172,7 +1172,7 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .star-btn { border: none; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); padding: 2px 4px; }
 .star-btn.on { color: var(--gilt); }
 /* update email, in the site's own style, on the entry page's landscape */
-.mail-scene { padding: 34px 26px; border-radius: var(--r-l); background: linear-gradient(180deg, rgb(20 32 48 / .12), rgb(20 32 48 / .28)), url("media/landscape-1.jpg?v=2") center 40% / cover; }
+.mail-scene { padding: 34px 26px; border-radius: var(--r-l); background: linear-gradient(180deg, rgb(20 32 48 / .12), rgb(20 32 48 / .28)), url("media/landscape-1.webp?v=2") center 40% / cover; }
 .mail-scene .site-mail { max-width: 560px; margin: 0 auto; box-shadow: var(--sh-2); background: color-mix(in srgb, var(--surface) 96%, transparent); }
 .site-mail { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--r-m); padding: 22px 26px; display: flex; flex-direction: column; gap: 10px; }
 .site-mail .dm-seal { display: flex; flex-direction: column; align-items: center; gap: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
@@ -1243,7 +1243,7 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 /* the floating chat as frosted glass (switch GLASS, a proposal for Moshe): the month's picture (--theme-img, set by the pictures of the month; a site photo
    until then) lies under the whole window; the title bar and the writing bar are frosted over it, the messages sit on a soft milky veil that keeps
    them easy to read, the other side's bubbles are near-white glass and one's own stay solid blue. A computer that asks for less transparency gets it solid */
-html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.jpg?v=2")) center / cover no-repeat, var(--surface) !important; }
+html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.webp?v=2")) center / cover no-repeat, var(--surface) !important; }
 html.sw-glass .dock-panel > .panel { background: color-mix(in srgb, var(--bg) 58%, transparent) !important; -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
 html.sw-glass .dock-head { position: relative; z-index: 2; background: color-mix(in srgb, var(--head) 58%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / .16); }
@@ -1261,7 +1261,7 @@ html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .58); -webkit-back
 html.sw-glass-gate .gate-page::before { border-color: rgb(255 255 255 / .55); }
 html.sw-glass-gate .gate-card.login-card { background: rgb(255 255 255 / .9); border-radius: var(--r-m); padding: 18px 20px; box-shadow: var(--sh-2); }
 /* the members of the beit midrash: their cards as frosted glass over an old library, the gold "לדעת" kept */
-html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.jpg?v=2") center / cover fixed; border-radius: var(--r-l); padding: 20px; }
+html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.webp?v=2") center / cover fixed; border-radius: var(--r-l); padding: 20px; }
 html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m); padding: 10px 16px; background: rgb(255 255 255 / .74); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 14px 34px -20px rgb(15 35 64 / .55); }
 /* Moshe 12.11.2026: each member as their full business card (the paper, the sunrise and the name, as on the profile), not glass;
@@ -1281,7 +1281,7 @@ html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m
   height: clamp(130px, calc(100vh - 500px), 330px); text-shadow: 0 1px 10px rgb(10 8 5 / .45);
   background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
 /* the book photos, faint behind the pages of the site */
-html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
+html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.webp?v=2") center / cover fixed; }
 .halacha { margin: 26px auto 4px; max-width: 60ch; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.9; text-align: center; color: var(--p-ink, var(--ink)); }
 .halacha .orn { margin: 0 auto 12px; }
 .dedication { margin: 26px auto 4px; max-width: 60ch; text-align: center; }
@@ -2005,7 +2005,7 @@ html.classic {
   --head: #15120e; --head-ink: #f4ecd9; --head-muted: #c9bc9f;
   --f-display: "Frank Ruhl Libre", serif;
 }
-html.classic .top { background: linear-gradient(180deg, rgb(14 11 8 / .82), rgb(14 11 8 / .93)), url("media/header-sunrise.jpg?v=2") center 62% / cover, var(--head) !important; box-shadow: inset 0 -2px 0 rgb(176 140 76 / .7); }
+html.classic .top { background: linear-gradient(180deg, rgb(14 11 8 / .82), rgb(14 11 8 / .93)), url("media/header-sunrise.webp?v=2") center 62% / cover, var(--head) !important; box-shadow: inset 0 -2px 0 rgb(176 140 76 / .7); }
 html.classic .home-hero { background: linear-gradient(0deg, rgb(16 13 9 / .86), rgb(16 13 9 / .35) 80%), var(--hero-img, url("media/gevilim.jpg")) center 40% / cover, #1c1814 !important; }
 html.classic .btn:not(.quiet):not(.ai) { background: #1f1b16; color: #fbf6ea; border-color: #1f1b16; }
 html.classic .btn:not(.quiet):not(.ai):hover { background: #34302a; }
@@ -2768,7 +2768,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 .mcard { --rx: 0deg; --ry: 0deg; --mx: 50%; --my: 30%; width: min(460px, 100%); margin: 0 auto; perspective: 900px; }
 .mcard-face { position: relative; aspect-ratio: 1.75 / 1; box-sizing: border-box; padding: 20px 26px 18px; border-radius: var(--r-m); overflow: hidden;
   display: flex; flex-direction: column; gap: 8px; direction: rtl; text-align: start; color: #1d2f43; background-color: #faf7ef;
-  background-image: linear-gradient(180deg, rgb(250 247 239 / .74) 0%, rgb(250 247 239 / .9) 26%, #faf7ef 48%), url("media/header-sunrise.jpg?v=2");
+  background-image: linear-gradient(180deg, rgb(250 247 239 / .74) 0%, rgb(250 247 239 / .9) 26%, #faf7ef 48%), url("media/header-sunrise.webp?v=2");
   background-size: 100% 100%, cover; background-position: 0 0, center 62%; background-repeat: no-repeat;
   --gold-foil: linear-gradient(180deg, #e6cf94 0%, #b88d43 48%, #8d6729 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 0 0 1px rgb(35 64 94 / .14), 0 2px 6px rgb(29 47 67 / .14), 0 22px 44px -20px rgb(29 47 67 / .4);
@@ -3415,7 +3415,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 :root[data-theme="dark"] .mcard .mcard-face { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(0 0 0 / .5), 0 18px 30px -14px rgb(0 0 0 / .7) !important; }
 /* Moshe 12.11.2026, the card's picture printed on the chromo paper: the photo clear, in its own colours, with only a thin veil where the name sits;
    the paper's grain felt (still fine), the sheen and the crisp edge over it */
-.mcard .mcard-face { background-image: linear-gradient(180deg, rgb(250 248 243 / .06) 0%, rgb(250 248 243 / .16) 22%, rgb(252 250 246 / .72) 44%, #fcfaf6 64%), url("media/lake-mist.jpg?v=1");
+.mcard .mcard-face { background-image: linear-gradient(180deg, rgb(250 248 243 / .06) 0%, rgb(250 248 243 / .16) 22%, rgb(252 250 246 / .72) 44%, #fcfaf6 64%), url("media/lake-mist.webp?v=1");
   background-size: 100% 100%, cover; background-position: 0 0, center 55%; background-repeat: no-repeat; }
 .mcard .mcard-face::before { opacity: .95; background-size: 140px 140px; }
 /* Moshe 12.11.2026, one ❦ divider for the whole site: the leaf and its thin line both in gold, the line full beside the leaf and fading out to its ends.
@@ -5386,6 +5386,10 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
   var PROFILE_PHOTOS = false;
+  // the site's photos: a WebP stands beside each JPG that passed the quality check (SSIM >= 0.98, at least 10% lighter);
+  // the rest stay JPG. mediaUrl("name", 1) gives the right file (12.11.2026)
+  var MEDIA_WEBP = { "beit-midrash-1": 1, "bl-almond": 1, "bl-pink": 1, "bl-white": 1, "book-old": 1, "city-wall": 1, "cliffs-white": 1, "cont-birds-mtn": 1, "cont-birds-sun": 1, "desert-dune": 1, "desert-dusk": 1, "desert-soft": 1, "garden-tree": 1, "header-sunrise": 1, "lake-dusk": 1, "lake-mist": 1, "landscape-1": 1, "landscape-2": 1, "landscape-3": 1, "landscape-5": 1, "lib-grand": 1, "lib-old": 1, "library-1": 1, "library-2": 1, "manuscript-1": 1, "nat-blossom": 1, "nat-cascade": 1, "nat-peaks": 1, "nat-sea": 1, "olive-tree": 1, "shore-pink": 1, "sky-pink": 1, "sky-sunrise": 1, "torah-shelf-1": 1, "torah-shelf-2": 1, "vine-mist": 1, "wheat-sunset": 1 };
+  function mediaUrl(name, v) { return "media/" + name + (MEDIA_WEBP[name] ? ".webp" : ".jpg") + (v ? "?v=" + v : ""); }
   function avatar(id, cls) {
     if (id === AI) return h("span", { class: "av ai", "aria-hidden": "true", text: "AI" });
     var u = user(id);
@@ -6348,7 +6352,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     if (themeCache && themeCache.key !== key) sceneBoxes = {};   // the month's theme changed (the summary arrived): the pictures are made again
     themeCache = { sig: sig, key: key };
     // the floating chat's glass (GLASS) reads the month's picture from here
-    document.documentElement.style.setProperty("--theme-img", 'url("media/' + THEMES[key].hero + '.jpg?v=1")');
+    document.documentElement.style.setProperty("--theme-img", 'url("' + mediaUrl(THEMES[key].hero, 1) + '")');
     return key;
   }
   // ---------- MONTH_LINE (Moshe 12.11.2026): a line at the head of the home page, under the title, in the Rashi letters with a touch of gold.
@@ -6575,7 +6579,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var l = monthLine();
     if (!l) return null;
     var img = MONTHLY_IMAGES ? THEMES[themeNow()].hero : "lib-reading";
-    return h("section", { class: "insp-hero", style: "--insp-img:url('media/" + img + ".jpg?v=1')" }, l);
+    return h("section", { class: "insp-hero", style: "--insp-img:url('" + mediaUrl(img, 1) + "')" }, l);
   }
   function renderInspPage() {
     var general = space("general");
@@ -6901,7 +6905,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var box = sceneBoxes[key];
     if (!box) {
       var file = pickScene(key, c[0]);
-      var img = h("img", { src: "media/" + file + ".jpg?v=1", alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
+      var img = h("img", { src: mediaUrl(file, 1), alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
       img.onload = function () { img.classList.add("on"); };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
@@ -16114,7 +16118,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   document.addEventListener("focusout", function () { if (refreshWaiting) setTimeout(refreshLive, 200); });
 
   // real landscape photos or a video for the entry page
-  var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.jpg?v=2", "media/landscape-2.jpg?v=2", "media/landscape-3.jpg?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.jpg?v=2"] : ["media/landscape-1.jpg?v=2"];
+  var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.webp?v=2", "media/landscape-2.webp?v=2", "media/landscape-3.webp?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.webp?v=2"] : ["media/landscape-1.webp?v=2"];
   // inside the site: the home banner takes one of the book photos, a different one on each visit
   // one fixed photo, no rotation (Moshe, 10.11.2026): the manuscript with the names removed
   var BOOK_PHOTOS = ["media/gevilim.jpg"];

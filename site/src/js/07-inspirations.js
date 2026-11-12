@@ -222,7 +222,7 @@
     var l = monthLine();
     if (!l) return null;
     var img = MONTHLY_IMAGES ? THEMES[themeNow()].hero : "lib-reading";
-    return h("section", { class: "insp-hero", style: "--insp-img:url('media/" + img + ".jpg?v=1')" }, l);
+    return h("section", { class: "insp-hero", style: "--insp-img:url('" + mediaUrl(img, 1) + "')" }, l);
   }
   function renderInspPage() {
     var general = space("general");

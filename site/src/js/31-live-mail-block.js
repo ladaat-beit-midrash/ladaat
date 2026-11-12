@@ -47,7 +47,7 @@
   document.addEventListener("focusout", function () { if (refreshWaiting) setTimeout(refreshLive, 200); });
 
   // real landscape photos or a video for the entry page
-  var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.jpg?v=2", "media/landscape-2.jpg?v=2", "media/landscape-3.jpg?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.jpg?v=2"] : ["media/landscape-1.jpg?v=2"];
+  var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.webp?v=2", "media/landscape-2.webp?v=2", "media/landscape-3.webp?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.webp?v=2"] : ["media/landscape-1.webp?v=2"];
   // inside the site: the home banner takes one of the book photos, a different one on each visit
   // one fixed photo, no rotation (Moshe, 10.11.2026): the manuscript with the names removed
   var BOOK_PHOTOS = ["media/gevilim.jpg"];

@@ -5,7 +5,7 @@
   height: clamp(130px, calc(100vh - 500px), 330px); text-shadow: 0 1px 10px rgb(10 8 5 / .45);
   background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
 /* the book photos, faint behind the pages of the site */
-html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
+html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.webp?v=2") center / cover fixed; }
 .halacha { margin: 26px auto 4px; max-width: 60ch; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.9; text-align: center; color: var(--p-ink, var(--ink)); }
 .halacha .orn { margin: 0 auto 12px; }
 .dedication { margin: 26px auto 4px; max-width: 60ch; text-align: center; }

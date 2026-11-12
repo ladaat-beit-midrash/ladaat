@@ -58,7 +58,7 @@
   --head: #0a1626; --head-ink: #e8eef3; --head-muted: #93a3b6;
 }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16.5px; line-height: 1.65; }
-.top { background: linear-gradient(180deg, rgb(18 31 46 / .55), rgb(18 31 46 / .78)), url("media/header-sunrise.jpg?v=2") center 62% / cover, var(--head) !important; border-bottom: none !important; box-shadow: inset 0 -2px 0 rgb(234 217 176 / .55); color: var(--head-ink); }
+.top { background: linear-gradient(180deg, rgb(18 31 46 / .55), rgb(18 31 46 / .78)), url("media/header-sunrise.webp?v=2") center 62% / cover, var(--head) !important; border-bottom: none !important; box-shadow: inset 0 -2px 0 rgb(234 217 176 / .55); color: var(--head-ink); }
 body::before { background: var(--head) !important; }
 .top .ghost { background: transparent; color: var(--head-muted); border-color: rgb(255 255 255 / .18); }
 .top .ghost:hover { background: rgb(255 255 255 / .08); color: var(--head-ink); border-color: var(--head-ink); }
