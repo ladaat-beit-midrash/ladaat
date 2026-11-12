@@ -13,6 +13,7 @@ css/09-luxe-macos.css
 css/10-glance-week-tracks-motion.css
 css/11-paper-card-controls-thread.css
 css/12-postmodern-calm.css
+css/13-chat-bubbles.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js

@@ -266,6 +266,8 @@
     // whatsapp-like: consecutive messages from the same person within a few minutes are grouped,
     // with the name and picture shown once, and a day line between days
     var dayFmt = hebFmt({ weekday: "long", day: "numeric", month: "long" });
+    // the day line as in a messaging app (Moshe 12.11.2026): "היום", "אתמול", or the day and date
+    function dayName(ts) { var d = new Date(ts).toDateString(), now = new Date(); if (d === now.toDateString()) return "היום"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "אתמול" : dayFmt.format(ts); }
     return h("div", { class: "panel chat-panel" },
       h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, olderChatLine(s), s.messages.length ? s.messages.map(function (m, i) {
         var mine = m.author === state.me;
@@ -276,7 +278,7 @@
         var q = m.quote || (target ? { author: target.author, text: snippet(target.text, 120) } : null);
         var divider = null;
         if (!divided && isNew(m, key, seen)) { divided = true; divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
-        return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayFmt.format(m.ts) })) : null,
+        return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
           divider, h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
@@ -471,7 +473,8 @@
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
-        h("button", { class: "btn", type: "submit" }, "שליחה")
+        // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
+        t ? h("button", { class: "btn", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),
       artHint
     );

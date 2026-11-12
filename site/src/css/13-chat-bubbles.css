@@ -1,0 +1,55 @@
+/* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
+   a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
+   with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
+   as a chip on the bubble's edge; a reply as a quotation inside the bubble with a blue line at its side; and the writing bar rounded,
+   with a round send key */
+.chat-panel .bubbles, #main .chat-panel .bubbles {
+  background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px);
+  background-size: 18px 18px; }
+#main .chat-panel { background: color-mix(in srgb, var(--accent) 4%, var(--bg)); border-radius: var(--r-l); overflow: hidden; }
+.chat-panel .bubble { margin-top: 10px; }
+.chat-panel .bubble.cont { margin-top: 2px; }
+.chat-panel .bubble .bx { position: relative; padding: 6px 10px 4px; border: 0 !important; border-radius: 12px; background: var(--surface);
+  box-shadow: 0 1px .5px rgb(15 35 64 / .13) !important; }
+.chat-panel .bubble.mine .bx { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+/* the tail, on the first bubble of a series: on the side of the speaker */
+.chat-panel .bubble:not(.cont) .bx::before { content: ""; position: absolute; top: 0; width: 9px; height: 12px; background: inherit; }
+.chat-panel .bubble.theirs { gap: 12px; }
+.chat-panel .bubble.theirs:not(.cont) .bx { border-start-start-radius: 0; }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { inset-inline-start: -8px; }
+.chat-panel .bubble.mine:not(.cont) .bx { border-start-end-radius: 0; }
+.chat-panel .bubble.mine:not(.cont) .bx::before { inset-inline-end: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { clip-path: polygon(100% 0, 0 0, 0 100%); }
+/* the time and the checks, small in the lower corner */
+.chat-panel .bubble .tm { margin-top: 1px; gap: 3px; }
+.chat-panel .bubble .tm time { font-size: .64rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.chat-panel .bubble .who { font-weight: 600; font-size: .76rem; }
+/* a reply: the quotation inside the bubble, with the site's blue line at its side */
+.chat-panel .bubble .bx blockquote.q { margin: 2px 0 5px; padding: 4px 9px; border-inline-start: 3px solid var(--accent) !important; border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important; font-size: .82rem; }
+.chat-panel .bubble.mine .bx blockquote.q { background: rgb(255 255 255 / .55) !important; }
+.chat-panel .bubble .bx blockquote.q b { color: var(--accent); font-size: .76rem; }
+/* reactions: a small chip resting on the bubble's lower edge */
+.chat-panel .bubble .react-pills { position: relative; z-index: 1; margin-top: -7px; padding-inline: 8px; }
+.chat-panel .bubble.mine .react-pills { justify-content: flex-end; }
+.chat-panel .bubble .react-pill { background: var(--surface) !important; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)) !important;
+  border-radius: 999px !important; box-shadow: 0 1px 2px rgb(15 35 64 / .12); padding: 0 6px !important; font-size: .78rem; line-height: 1.5; }
+/* the day line: a small label in the middle */
+.chat-panel .day-line { margin: 14px 0 6px; }
+.chat-panel .day-line span { border: 0; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, var(--accent)); color: color-mix(in srgb, var(--accent) 70%, var(--muted));
+  box-shadow: 0 1px .5px rgb(15 35 64 / .1); font-size: .72rem; padding: 3px 10px; }
+/* the writing bar: rounded, on the same calm ground, with a round send key */
+.chat-panel > div:has(> .composer) { border-top: 0 !important; background: color-mix(in srgb, var(--accent) 4%, var(--bg)); }
+.chat-panel .composer { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: 8px !important; padding: 8px 10px 10px !important; background: transparent; border: 0; box-shadow: none; }
+.chat-panel .composer .replying, .chat-panel .composer .src-chips, .chat-panel .composer .att-chips { flex-basis: 100%; }
+.chat-panel .composer .ta-wrap { flex: 1; min-width: 0; }
+.chat-panel .composer :is(textarea, .rich-ta) { min-height: 40px !important; border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)) !important; border-radius: 22px !important;
+  background: var(--surface) !important; padding: 9px 16px !important; box-shadow: 0 1px .5px rgb(15 35 64 / .08) !important; resize: none; }
+.chat-panel .composer :is(textarea, .rich-ta):focus { outline: none; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; }
+.chat-panel .composer .row { flex-wrap: nowrap; align-items: center; gap: 6px; }
+.chat-panel .composer .hint { display: none; }
+.chat-panel .composer .send-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0 !important; border-radius: 50% !important; flex: none;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 2px rgb(15 35 64 / .2); }
+.chat-panel .composer .send-round .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; transform: scaleX(-1); }
+.chat-panel .composer .send-round:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
