@@ -6126,7 +6126,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
   // "הוספת משפט": a quiet line at the top of the forum's "השראות" tab
   function lineAddLine() {
     if (!MONTH_LINE) return null;
-    return h("p", { class: "ml-add-line" }, "משפט שמרומם את הלב, עם מקורו, יכול להופיע גם בראש דף הבית.",
+    return h("p", { class: "ml-add-line" }, "משפט שדיבר אליך, עם המקור שלו, יכול להופיע גם בראש דף הבית.",
       h("button", { class: "side-empty-link", type: "button", onclick: function () { openModal({ kind: "lineAdd" }); } }, "הוספת משפט לסבב"));
   }
   function lineAddModal(m) {
@@ -6139,17 +6139,17 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       if (m.text.length < 4) { err.textContent = "חסר המשפט."; text.focus(); return; }
       if (m.src.length < 2) { err.textContent = "חסר המקור. משפט נכנס לסבב רק עם מקור מדויק."; src.focus(); return; }
       var row = { text: m.text, source: m.src };
-      function done() { closeModal(); toast("תודה! המשפט נכנס לסבב בראש דף הבית"); }
+      function done() { closeModal(); toast("תודה. המשפט נכנס לסבב בראש דף הבית"); }
       if (!LIVE) { row.id = "ln" + Date.now(); row.status = "approved"; row.created_by = state.me; row.created_at = new Date().toISOString(); linesAll().unshift(row); save(); done(); return; }
       err.textContent = "שולח…";
       window.LADAAT_DB.client.from("inspire_lines").insert(row).select().single().then(function (r) {
         if (r.error || !r.data) throw r.error || new Error("no row");
         (LINES.list = LINES.list || []).unshift(r.data); done();
-      }).catch(function (x) { err.textContent = /too many/.test(String(x && x.message)) ? "אפשר להוסיף עד עשרה משפטים ביום. נשמח לעוד מחר." : "המשפט לא נשלח. נסה שוב."; });
+      }).catch(function (x) { err.textContent = /too many/.test(String(x && x.message)) ? "אפשר להוסיף עד עשרה משפטים ביום. מחר אפשר להוסיף עוד." : "המשפט לא נשלח. נסה שוב."; });
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "הוספת משפט", onsubmit: submit },
       h("h3", { text: "הוספת משפט לראש הדף" }),
-      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שמרומם את הלב. הוא נכנס מיד לסבב בראש דף הבית, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
+      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שאמר לך משהו. הוא נכנס מיד לסבב בראש דף הבית, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
       h("label", { class: "field", for: "line-text" }, "המשפט", text),
       h("label", { class: "field", for: "line-src" }, "המקור", src),
       err,
@@ -7236,7 +7236,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
     var box = h("div", { class: "modal mazal-modal welcome-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא לבית המדרש" }, h("span", { class: "mazal-rule", "aria-hidden": "true" }));
     if (m.step === 0) {
       box.append(h("span", { class: "mazal-kicker", text: "בית המדרש" }), h("h3", { class: "mazal-title", text: "ברוך הבא" }),
-        h("p", { class: "mazal-line", text: "שמחים שהצטרפת לבית המדרש. כמה צעדים קצרים, ואפשר להתחיל. כל אחד מהם אפשר לדלג." }), dots,
+        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }), dots,
         h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: end }, "דילוג"), h("button", { class: "btn", type: "button", onclick: next }, "המשך")));
     } else if (m.step === 1) {
       var inp = h("input", { id: "wl-bio", type: "text", maxlength: "140", value: m.bio || me().title || "", placeholder: "למשל: לומד בכולל, אוהב סוגיות בנזיקין", "aria-label": "משפט על עצמך" });
@@ -7267,8 +7267,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       h("span", { class: "mazal-kicker", text: "מהנהלת בית המדרש" }),
       h("p", { class: "gift-num", text: String(g.credits) }),
       h("p", { class: "gift-unit", text: "קרדיטים לעוזר ה-AI" }),
-      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש החליטה להעניק לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות ולראות." }),
-      h("p", { class: "gift-thanks", text: "תודה שאתה חלק מבית המדרש." }),
+      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש נתנה לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות אותו." }),
+      h("p", { class: "gift-thanks", text: "תודה שאתה איתנו." }),
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: function () { closeModal(); ui.guideTab = "ai"; go("__guide"); } }, "לנסות את העוזר"),
@@ -7916,7 +7916,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
         Object.keys(lists).forEach(function (k) { e[k] = lists[k].filter(function (x) { return x !== state.me; }); });
         if (!already) e[kind].push(state.me);
         save(); render();
-        toast(already ? "התשובה בוטלה" : kind === "going" ? "אישרת הגעה. נתראה!" : kind === "maybe" ? S("נשאל אותך שוב כשהסיום יתקרב") : "עדכנת שלא תוכל להגיע. תודה שהודעת");
+        toast(already ? "התשובה בוטלה" : kind === "going" ? "אישרת הגעה. נתראה שם." : kind === "maybe" ? S("נשאל אותך שוב כשהסיום יתקרב") : "עדכנת שלא תוכל להגיע. תודה שהודעת");
       }
       return h("div", { class: "event" },
         h("div", { class: "event-date" }, h("b", { text: gemDay(e.ts) }), h("span", { text: heMonth(e.ts) })),
@@ -10398,7 +10398,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
         oninput: function () { st.sub = sub.value; } });
     function fetchIt() {
       var b = list && list.items.find(function (x) { return x.path === book.value; }), n = libNum(place.value);
-      if (!b || !n) { st.err = "בחר ספר וכתבו " + (st.cat === "bavli" ? "דף" : "פרק") + "."; rerender(); return; }
+      if (!b || !n) { st.err = "בחר ספר וכתוב " + (st.cat === "bavli" ? "דף" : "פרק") + "."; rerender(); return; }
       var side = st.cat === "bavli" ? (sub.value || "a") : "", k = st.cat === "bavli" ? "" : libNum(sub.value);
       st.busy = true; st.err = ""; rerender();
       lib({ action: "piece", path: b.path, ref: st.cat === "bavli" ? n + side : "p" + n }).then(function (r) {
@@ -12031,30 +12031,30 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
     ["gate.aboutTitle", "דף הכניסה · כותרת הטור הצדדי", "על בית המדרש"],
     ["gate.about", "דף הכניסה · טקסט הטור הצדדי", "הלומדים שלושה דפים בכל יום, מעלים חידושים ונושאים ונותנים בדברי תורה. הכניסה ללומדי הכולל בלבד."],
     ["gate.colophon", "דף הכניסה · שורה תחתונה", "״ותלמוד תורה כנגד כולם״"],
-    ["articles.legend", "עמוד המאמרים · הסבר", "מאמרים שחברי בית המדרש פרסם לדיון, מכל הפורומים שאתה חבר בהם."],
+    ["articles.legend", "עמוד המאמרים · הסבר", "מאמרים שחברי בית המדרש פרסמו לדיון, מכל הפורומים שאתה חבר בהם."],
     ["source.link", "כתובת לפתיחת מקורות (במקום {ref} ייכנס שם המקור, למשל: רמב״ם, הלכות יסודי התורה ב, ב)", "https://www.sefaria.org.il/search?q={ref}"],
     ["otzaria.link", "כתובת הפתיחה בתוכנת אוצריא (במקום {ref} ייכנס שם המקור). ברירת המחדל מחפשת את המקור, ואם אוצריא תוסיף כתובת שפותחת ספר לפי שם ומקום, אפשר להחליף כאן", "otzaria://open/detection?q={ref}"],
     ["gate.recommendHint", "דף הכניסה · הסבר על הממליצים", "ההצטרפות לבית המדרש היא בהמלצת חברים. כתוב את שמו המלא של חבר שמכיר אותך. הוא יתבקש לאשר, והבקשה תעבור להנהלת בית המדרש."],
-    ["app.pending", "בקשת הצטרפות · בבדיקה", "תודה על פנייתך. הבקשה נמצאת בבדיקת הנהלת בית המדרש, לאחר שהממליצים ישיבו. נעדכן אותך במייל."],
+    ["app.pending", "בקשת הצטרפות · בבדיקה", "תודה שפנית. הנהלת בית המדרש תבדוק את הבקשה אחרי שהממליצים יענו, ונעדכן אותך במייל."],
     ["app.approved", "בקשת הצטרפות · אושרה", "הנהלת בית המדרש אישרה את הצטרפותך. שמחים שבאת."],
     ["app.paused", "בקשת הצטרפות · מושהית", "הבקשה שלך מושהית כעת. הנהלת בית המדרש תחזור אליך בהמשך."],
-    ["app.declined", "בקשת הצטרפות · לא אושרה", "תודה על פנייתך. בשלב זה הכניסה לבית המדרש אינה פתוחה עבורך. ייתכן שבעתיד יתאפשר לשוב ולפנות."],
+    ["app.declined", "בקשת הצטרפות · לא אושרה", "תודה שפנית. כרגע לא נוכל לצרף אותך לבית המדרש. אפשר לפנות שוב בעתיד."],
     ["publish.legend", "עמוד פרסום תוכן · הסבר", "כתוב מאמר לדיון או פתח שרשור. אחרי הפרסום חברי המרחב יוכלו להגיב, לצטט ולסמן."],
     // the invitation Moshe approved word for word on 28.10.2026 (משרד\הזמנה-מאושרת.md); [קישור ההצטרפות] becomes each invitee's own link
     ["invite.subject", "הזמנה להצטרפות · נושא המייל", "הזמנה אישית לבית המדרש ״לדעת״"],
     ["invite.body", "הזמנה להצטרפות · גוף המייל ([קישור ההצטרפות] מוחלף בקישור האישי של כל מוזמן, [אתר ההדגמה] במילים ״אתר ההדגמה״ עם קישור לאתר ההדגמה)",
-      "שלום וברכה,\n\nבית המדרש ״לדעת״ שמח לפנות אליך ולהזמינך להיות מראשוני חבריו.\n\n" +
+      "שלום וברכה,\n\nאנחנו מזמינים אותך להיות מהחברים הראשונים בבית המדרש ״לדעת״.\n\n" +
       "״לדעת״ הוא בית מדרש משותף ברשת. לומדים בו יחד, כותבים בו חידושים, ונושאים ונותנים בדברי תורה ובעניינים שבלב. כל חבר יכול:\n" +
       "- לפתוח דיון בסוגיה ולהביא בו מקורות. כל מראה מקום נפתח במקום, מתוך ספריית אוצריא.\n" +
       "- לכתוב חידוש או מאמר ולשמוע עליו את דעת החברים.\n" +
       "- להקים חבורת לימוד פרטית ולשוחח ביחידות עם חבר.\n" +
-      "- לפתוח שיחות לב אל לב בעולמו של הבורא.\n" +
+      "- לדבר בפתיחות על מה שעובר עליו בעבודת ה׳.\n" +
       "- להיעזר בעוזר חכם, שמבאר קטע, מסכם דיון ומציע מקורות.\n\n" +
-      "אתה מקבוצת הגרעין הראשונה של בית המדרש. כרגע בית המדרש פתוח רק לחוג קטן ומצומצם, ובהמשך יצטרפו אליו חברים נוספים. ההזמנה נשלחת אליך לאור דרכך בלימוד ובמחשבה, מתוך אמון שתוסיף לבית המדרש עומק ונחת. אתם תניחו את היסודות, ותקבעו את רוחו של בית המדרש לשנים הבאות.\n\n" +
-      "לפני שנכנסים: אפשר להציץ ב[אתר ההדגמה] ולראות איך נראה בית מדרש פעיל ומלא: דיונים, חידושים, חבורות ומפגשים.\n\n" +
+      "אתה בין הראשונים שמוזמנים. כרגע בית המדרש פתוח רק לחוג קטן, ובהמשך יצטרפו עוד חברים. פנינו אליך כי אנחנו מכירים את הלימוד ואת הדרך שלך, וחושבים שתוסיף כאן הרבה. החברים הראשונים הם שיקבעו איך בית המדרש ייראה ואיך ינהג.\n\n" +
+      "לפני שנכנסים: אפשר להציץ ב[אתר ההדגמה] ולראות איך זה נראה: דיונים, חידושים, חבורות ומפגשים.\n\n" +
       "כדי להצטרף: לוחצים על הקישור שלמטה וממלאים את הפרטים. ההרשמה לוקחת שתי דקות.\n\n" +
       "[קישור ההצטרפות]\n\n" +
-      "נשמח מאוד לראותך בין הלומדים.\n\n" +
+      "נשמח אם תצטרף.\n\n" +
       "בברכת התורה\nבית המדרש ״לדעת״\n\n" +
       "ולא יהיה עסק כל העולם אלא לדעת את ה׳"]
   ];
@@ -16133,7 +16133,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       mine[box] = fx.text;
       window.LADAAT_DB.dropSave(fx.k);
       go(fx.space, fx.thread || null);
-      toast("ההודעה חזרה לתיבת הכתיבה. שנה את מה שהמסנן חסם ושלחו שוב.");
+      toast("ההודעה חזרה לתיבת הכתיבה. שנה את מה שהמסנן חסם ושלח שוב.");
     }
     // a chat or an open discussion is on the screen: when the live connection is blocked, the page reads every 5 seconds (site/db.js pollBeat)
     window.LADAAT_DB.inFront = function () { var sp = space(ui.space); return !!(state.me && (ui.dockOpen || (sp && sp.kind === "chat") || ui.thread)); };

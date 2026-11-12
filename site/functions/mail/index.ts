@@ -241,7 +241,7 @@ function bridgeLetters(r: BridgeRow) {
     const html = frame(list.map(row).join(""), partHead(i + 1, n));
     const text = [intro, ...(n > 1 ? [`חלק ${i + 1} מתוך ${n}`] : []), "",
       ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}`),
-      "כדי להשיב: השיבו למייל הזה, והתשובה תתפרסם באתר בשמכם.", SITE].join("\n");
+      "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", SITE].join("\n");
     return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references };
   });
 }
