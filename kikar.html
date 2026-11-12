@@ -1256,6 +1256,14 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .halacha cite { display: block; margin-top: 6px; font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .85rem; color: var(--p-muted, var(--muted)); }
 .home-hero h2 { margin: 0; font-family: var(--f-display); font-size: 2rem; }
 /* MONTH_LINE: the line of the visit under the title, in the Rashi letters, cream on the photo; its source in gold after a fine gold hairline */
+/* Moshe 12.11.2026: the line lives at the head of "השראות", on the month's picture; only a soft shade at the foot, so the picture keeps its colours */
+.insp-hero { display: flex; align-items: flex-end; min-height: 200px; padding: 22px 28px; border-radius: var(--r-m); overflow: hidden; text-shadow: 0 1px 10px rgb(10 8 5 / .5);
+  background: linear-gradient(0deg, rgb(14 16 20 / .58) 0%, rgb(14 16 20 / .2) 45%, transparent 75%), var(--insp-img) center 50% / cover, #2a2620; }
+.insp-hero .month-line { margin: 0 !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; max-width: 64ch; color: rgb(244 236 218 / .96); }
+.insp-hero .month-line.ml-in { animation: ml-in .9s ease both; }
+.insp-hero .ml-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1.3rem; line-height: 1.6; }
+.insp-hero .ml-src { font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .8rem; color: rgb(244 236 218); white-space: nowrap; text-decoration: none; }
+.insp-hero a.ml-src:hover, .insp-hero a.ml-src:focus-visible { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .home-hero .month-line { margin: 6px 0 8px !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; max-width: 64ch; color: rgb(244 236 218 / .94) !important; }
 .home-hero .month-line.ml-in { animation: ml-in .9s ease both; }
 @keyframes ml-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
@@ -2414,7 +2422,8 @@ html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both
 .serial-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .serial-list button { width: 100%; display: flex; gap: 10px; align-items: baseline; padding: 8px 4px; border: none; border-bottom: 1px solid var(--line); background: none; cursor: pointer; font: inherit; color: var(--ink); text-align: start; }
 .serial-list .n { font-family: var(--f-display); color: var(--accent); min-width: 2.2em; }
-/* "קולות החודש": several voices of the month side by side, each a short quote, a name and a way to the message */
+/* "מה נאמר החודש" (was "קולות החודש"): several voices of the month side by side, each a short quote, a name and a way to the message */
+.mo-voices-note { margin: -4px 0 2px; font-size: .84rem; color: var(--muted); }
 .mo-voices { display: flex; flex-direction: column; gap: 8px; }
 .mo-voice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .mo-voice { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border: none; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
@@ -6362,12 +6371,20 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         }) : h("p", { class: "where", text: "עוד לא פורסם פרק." }),
         isAdmin() ? h("button", { class: "btn quiet sm", type: "button", style: "align-self:flex-start", onclick: function () { openModal({ kind: "serialAdd" }); } }, "＋ פרק חדש") : null));
   }
+  // the changing line (MONTH_LINE: the pool, the month's own line and the members' lines) at the head of "השראות", on the month's picture (THEMES) in its own colours
+  function inspHero() {
+    var l = monthLine();
+    if (!l) return null;
+    var img = MONTHLY_IMAGES ? THEMES[themeNow()].hero : "lib-reading";
+    return h("section", { class: "insp-hero", style: "--insp-img:url('media/" + img + ".jpg?v=1')" }, l);
+  }
   function renderInspPage() {
     var general = space("general");
     var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public && !t.serial && !(state.slowRead && state.slowRead.t === t.id); }).sort(function (a, b) { return b.ts - a.ts; });
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("h2", { text: "השראות" }), h("span", { class: "spacer" }),
         general ? h("button", { class: "btn sm", type: "button", onclick: function () { openPublish("general", "inspiration"); } }, "כתיבת השראה") : null),
+      inspHero(),
       h("p", { class: "insp-page-intro", text: "מקום לקריאות קצרות ולמשפטים שנגעו בלב: משפט ומקורו, קטע ללמוד לאט, ודברים שמרוממים." }),
       slowReading(),
       lineAddLine(),
@@ -6448,7 +6465,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     if (!v.list || !v.list.length) return null;
     var show = MONTHLY.open ? v.list : v.list.slice(0, 3);
     return h("div", { class: "mo-voices" },
-      h("span", { class: "mo-sub", text: "קולות החודש" }),
+      h("span", { class: "mo-sub", text: "מה נאמר החודש" }),
+      h("p", { class: "mo-voices-note", text: "כמה דברים שחברים כתבו החודש, כל אחד בדרכו." }),
       h("div", { class: "mo-voice-row" }, show.map(function (x) {
         return h("button", { class: "mo-voice", type: "button", title: "למעבר להודעה", onclick: function () { var th = thread(x.thread_id); go(th ? th.spaceId : (x.s || "general"), x.thread_id, x.post_id); } },
           h("q", { text: snippet(x.text || "", 170) }),
@@ -8062,7 +8080,6 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
-          monthLine(),
           h("p", null, "שלום " + first(state.me) + ". ",
             total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, "יש " + total + " הודעות שלא קראת") : "קראת הכול.")),
         h("span", { class: "spacer" }),
@@ -8198,6 +8215,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     card.addEventListener("transitionend", function (ev) { if (ev.target === card && ev.propertyName === "height") end(); });
     setTimeout(end, 380);
   }
+  // "הפורומים שלך" in the monthly card: hidden at Moshe's word (12.11.2026). The summaries are still written and kept (forum_digests); true shows them again
+  var MONTH_FORUMS = false;
   function monthlyCard() {
     monthlyLoad();
     var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
@@ -8226,7 +8245,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
         monthlyTopics(d.faith, "mo-small")) : null,
-      monthlyForums(row.period),
+      MONTH_FORUMS ? monthlyForums(row.period) : null,
       h("div", { class: "row mo-foot" },
         // a quiet outlined button with a small chevron (it turns when the summary is open), the count beside it in small muted type
         h("button", { class: "mo-more", type: "button", "aria-expanded": MONTHLY.open ? "true" : "false",
