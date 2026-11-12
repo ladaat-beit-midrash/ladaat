@@ -569,6 +569,7 @@
       else if (s.key === "inner_name") st.innerName = s.value && s.value.name;
       else if (s.key === "demo_link") st.demoLink = !!(s.value && s.value.on);
       else if (s.key === "glance_members") st.glanceOn = !!(s.value && s.value.on);
+      else if (s.key === "study_tracks") st.tracksOn = !!(s.value && s.value.on);   // group study tracks (update-91), the switch in ניהול; not set means off
       else if (s.key === "nav_trial") st.navTrial = !!(s.value && s.value.on);   // the navigation trial switch (ניהול); not set means on
       else if (s.key === "glance_windows") st.glanceWin = s.value || {};
       else if (s.key === "issue") st.issue = s.value || null;
@@ -876,6 +877,7 @@
       add("settings", "inner_name", { key: "inner_name", value: { name: st.innerName || null } });
       if (st.demoLink != null) add("settings", "demo_link", { key: "demo_link", value: { on: !!st.demoLink } });
       if (st.glanceOn != null) add("settings", "glance_members", { key: "glance_members", value: { on: !!st.glanceOn } });
+      if (st.tracksOn != null) add("settings", "study_tracks", { key: "study_tracks", value: { on: !!st.tracksOn } });
       if (st.navTrial != null) add("settings", "nav_trial", { key: "nav_trial", value: { on: !!st.navTrial } });
       if (st.glanceWin) add("settings", "glance_windows", { key: "glance_windows", value: st.glanceWin });
       if (st.issue) add("settings", "issue", { key: "issue", value: st.issue });
