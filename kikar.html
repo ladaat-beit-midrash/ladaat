@@ -1234,12 +1234,11 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .home-hero .month-line.ml-in { animation: ml-in .9s ease both; }
 @keyframes ml-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .home-hero .ml-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1.16rem; line-height: 1.6; }
-.home-hero .ml-src { display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-family: var(--f-display); font-size: .86rem; color: #e2c88f; letter-spacing: .02em; white-space: nowrap; }
-.home-hero .ml-src::before { content: ""; width: 22px; height: 1px; background: linear-gradient(90deg, transparent, #d9b46a); }
-.home-hero .ml-add { border: none; background: none; padding: 0 2px; cursor: pointer; font: inherit; font-size: .74rem; color: rgb(244 236 218 / .55); text-shadow: none;
-  text-decoration: underline; text-decoration-color: rgb(226 200 143 / .35); text-underline-offset: 3px; opacity: 0; transition: opacity .25s ease, color .2s ease; }
-.home-hero:hover .ml-add, .home-hero .ml-add:focus-visible { opacity: 1; }
-.home-hero .ml-add:hover { color: #e2c88f; }
+/* Moshe 12.11.2026: the source small and quiet, in white and in the Rashi letters; a link to Otzaria only shows itself on hover */
+.home-hero .ml-src { font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .78rem; color: rgb(244 236 218 / .72); white-space: nowrap; text-decoration: none; }
+.home-hero a.ml-src:hover, .home-hero a.ml-src:focus-visible { color: rgb(255 255 255 / .95); text-decoration: underline; text-decoration-color: rgb(255 255 255 / .35); text-underline-offset: 3px; }
+/* "הוספת משפט" lives in the forum's "השראות" tab */
+.ml-add-line { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: .86rem; color: var(--muted); }
 .ml-admin-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-weight: 400; font-size: 1.02rem; }
 .home-hero p { margin: 2px 0 0; color: var(--head-muted); }
 .home-hero .btn.quiet { background: rgb(255 255 255 / .12); color: var(--head-ink); }
@@ -6041,8 +6040,22 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     if (!MONTH_LINE) return null;
     var l = pickLine(), fresh = !lineShown; lineShown = true;
     return h("p", { class: "month-line" + (fresh && !STILL ? " ml-in" : "") },
-      h("span", { class: "ml-text", text: l[0] }), h("cite", { class: "ml-src", text: l[1] }),
-      h("button", { class: "ml-add", type: "button", title: "הוספת משפט לסבב שבראש דף הבית", onclick: function () { openModal({ kind: "lineAdd" }); } }, "הוספת משפט"));
+      h("span", { class: "ml-text", text: l[0] }), lineSource(l[1]));
+  }
+  // the source as quiet text; when the Otzaria catalog has the exact place (and the address setting is the default), it opens there
+  function lineSource(ref) {
+    var c = h("cite", { class: "ml-src", text: ref });
+    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (cat) {
+      var u = cat && otzUrl(cat, ref); if (!u || !c.parentNode) return;
+      c.replaceWith(h("a", { class: "ml-src", href: u, title: "פתיחה באוצריא שבמחשב (רק אם התוכנה מותקנת)", text: ref }));
+    });
+    return c;
+  }
+  // "הוספת משפט": a quiet line at the top of the forum's "השראות" tab
+  function lineAddLine() {
+    if (!MONTH_LINE) return null;
+    return h("p", { class: "ml-add-line" }, "משפט שמרומם את הלב, עם מקורו, יכול להופיע גם בראש דף הבית.",
+      h("button", { class: "side-empty-link", type: "button", onclick: function () { openModal({ kind: "lineAdd" }); } }, "הוספת משפט לסבב"));
   }
   function lineAddModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
@@ -8691,6 +8704,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
         used.map(function (c) {
           return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
         })) : null,
+      tab === "insp" ? lineAddLine() : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads" }, list.map(function (t) {
           return threadRow(t);
