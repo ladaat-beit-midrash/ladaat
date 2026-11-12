@@ -230,7 +230,7 @@
     function show() { clearTimeout(hideT); pop.hidden = false; }
     function hide() { clearTimeout(showT); hideT = setTimeout(function () { pop.hidden = true; }, 220); }
     var btn = h("button", { class: "act like-btn", type: "button", "aria-pressed": likedMe ? "true" : "false", "aria-haspopup": "menu", "data-rx": "👍",
-      title: "לייק. השהו את העכבר לסימונים נוספים",
+      title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () { if (longPressed) { longPressed = false; return; } toggleReact(p, "👍"); },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
       onpointerdown: function (e) { if (e.pointerType === "touch") pressT = setTimeout(function () { longPressed = true; show(); }, 450); },

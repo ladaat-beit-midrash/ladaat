@@ -69,7 +69,7 @@
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "טקסטים באתר" })),
-      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר, במקום אחד. שנה מה שתרצו ולחצו שמירה. השאר ריק כדי לחזור לנוסח המקורי." }),
+      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר, במקום אחד. שנה מה שתרצה ולחץ שמירה. השאר ריק כדי לחזור לנוסח המקורי." }),
       h("div", { class: "texts-list" }, TEXTS.map(function (row) {
         var ta = h("textarea", { id: "txt-" + row[0].replace(".", "-"), rows: defText(row).indexOf("\n") !== -1 ? 14 : defText(row).length > 80 ? 3 : 1, "aria-label": row[1] });
         ta.value = (state.texts || {})[row[0]] || defText(row);

@@ -44,7 +44,7 @@
         if (r.error || !r.data) throw r.error || new Error("no row");
         if (cur) Object.assign(cur, r.data); else (SD.list = SD.list || []).unshift(r.data);
         done(r.data.id);
-      }).catch(function () { err.textContent = "לא נשמר. נסו שוב."; });
+      }).catch(function () { err.textContent = "לא נשמר. נסה שוב."; });
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה", onsubmit: submit },
       h("h3", { text: cur ? "עדכון הטיוטה המשותפת" : "שיתוף הטיוטה" }),
@@ -85,7 +85,7 @@
       window.LADAAT_DB.client.from("shared_draft_notes").insert({ draft_id: open.id, text: text }).select().single().then(function (r) {
         if (r.error || !r.data) throw r.error || new Error("no row");
         notes.push(r.data); renderMain();
-      }).catch(function () { toast("ההערה לא נשמרה. נסו שוב."); });
+      }).catch(function () { toast("ההערה לא נשמרה. נסה שוב."); });
     }
     function edit() {
       var key = "general", m = {}; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }

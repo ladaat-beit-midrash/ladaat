@@ -220,7 +220,7 @@
         h("div", null,
           myForums.length
             ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
-            : sideLine("פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
+            : sideLine("פורום ללימוד משותף, רק עם מי שתזמין.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
         ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
         h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),

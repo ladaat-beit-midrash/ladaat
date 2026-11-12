@@ -3474,7 +3474,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   </header>
   <div id="scroller">
   <div class="demo-note"><div class="wrap demo-bar">
-    <span style="flex:1;min-width:240px">מצב הדגמה: כל האנשים והתוכן הם דוגמה. החליפו משתמש כדי לראות מה כל אחד רואה. שלמה אדלר הוא מהנהלת בית המדרש.</span>
+    <span style="flex:1;min-width:240px">מצב הדגמה: האנשים והתוכן לדוגמה. החלף משתמש כדי לראות מה כל אחד רואה.</span>
     <label class="persona" for="persona">צופים כ:
       <select id="persona"></select>
     </label>
@@ -6165,7 +6165,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("div", null,
           myForums.length
             ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
-            : sideLine("פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
+            : sideLine("פורום ללימוד משותף, רק עם מי שתזמין.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
         ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
         h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
@@ -6709,7 +6709,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         if (r.error || !r.data) throw r.error || new Error("no row");
         if (cur) Object.assign(cur, r.data); else (SD.list = SD.list || []).unshift(r.data);
         done(r.data.id);
-      }).catch(function () { err.textContent = "לא נשמר. נסו שוב."; });
+      }).catch(function () { err.textContent = "לא נשמר. נסה שוב."; });
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה", onsubmit: submit },
       h("h3", { text: cur ? "עדכון הטיוטה המשותפת" : "שיתוף הטיוטה" }),
@@ -6750,7 +6750,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       window.LADAAT_DB.client.from("shared_draft_notes").insert({ draft_id: open.id, text: text }).select().single().then(function (r) {
         if (r.error || !r.data) throw r.error || new Error("no row");
         notes.push(r.data); renderMain();
-      }).catch(function () { toast("ההערה לא נשמרה. נסו שוב."); });
+      }).catch(function () { toast("ההערה לא נשמרה. נסה שוב."); });
     }
     function edit() {
       var key = "general", m = {}; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }
@@ -10323,7 +10323,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     function show() { clearTimeout(hideT); pop.hidden = false; }
     function hide() { clearTimeout(showT); hideT = setTimeout(function () { pop.hidden = true; }, 220); }
     var btn = h("button", { class: "act like-btn", type: "button", "aria-pressed": likedMe ? "true" : "false", "aria-haspopup": "menu", "data-rx": "👍",
-      title: "לייק. השהו את העכבר לסימונים נוספים",
+      title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () { if (longPressed) { longPressed = false; return; } toggleReact(p, "👍"); },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
       onpointerdown: function (e) { if (e.pointerType === "touch") pressT = setTimeout(function () { longPressed = true; show(); }, 450); },
@@ -13042,7 +13042,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "טקסטים באתר" })),
-      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר, במקום אחד. שנה מה שתרצו ולחצו שמירה. השאר ריק כדי לחזור לנוסח המקורי." }),
+      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר, במקום אחד. שנה מה שתרצה ולחץ שמירה. השאר ריק כדי לחזור לנוסח המקורי." }),
       h("div", { class: "texts-list" }, TEXTS.map(function (row) {
         var ta = h("textarea", { id: "txt-" + row[0].replace(".", "-"), rows: defText(row).indexOf("\n") !== -1 ? 14 : defText(row).length > 80 ? 3 : 1, "aria-label": row[1] });
         ta.value = (state.texts || {})[row[0]] || defText(row);
