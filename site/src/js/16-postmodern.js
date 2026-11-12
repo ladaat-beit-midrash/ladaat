@@ -399,7 +399,7 @@
       if (!dafs.length && cos < 0.12) return;
       words.sort(function (a, b) { return b[1] - a[1]; });
       var why = dafs.length ? me.refs.label[dafs[0]] : books.length ? books[0] : null;
-      var bits = [why, tags[0] || null];
+      var bits = [why];   // only a source the two share; a tag shared by chance says nothing (Moshe)
       out.push({ c: o.c, score: score, cos: cos, daf: dafs.length > 0, near: books.length > 0 || tags.length > 0, why: bits.filter(Boolean).join(" · ") });
     });
     // a real connection stands out from what this discussion shares with all the others: the same daf, or words well above the usual
@@ -410,6 +410,20 @@
     out.sort(function (a, b) { return b.score - a.score; });
     return out.slice(0, 3);
   }
+  // On the real site the pairs are the server's (update-101, site/functions/related): close in idea by the AI's reading of the content,
+  // each with one short line on what they share, written by the AI and marked so. A tag shared by chance shows nothing.
+  // The sample site has no server: it keeps the reckoning above, and names only a source the two share.
+  function relatedLive(t) {
+    var db = window.LADAAT_DB;
+    if (!db || !db.client) return Promise.resolve([]);
+    return db.client.rpc("related_threads", { t: t.id }).then(function (r) {
+      if (r.error) return [];
+      return (r.data || []).filter(function (x) { return x && x.id && x.note; }).map(function (x) {
+        var tt = Date.parse(x.created_at) || 0, last = Date.parse(x.last_at) || tt;
+        return { c: { id: x.id, spaceId: x.space_id, title: x.title || "", ts: tt, last: last, n: x.n || 0 }, why: x.note, ai: true };
+      });
+    }, function () { return []; });
+  }
   function relatedEl(s, t) {
     if (t.kind === "inspiration") return null;
     ui.relCache = ui.relCache || {};
@@ -417,16 +431,25 @@
     function paint(items) {
       if (!items.length) { box.hidden = true; return; }
       box.hidden = false;
+      var anyAi = items.some(function (r) { return r.ai; });
       box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "דיונים קרובים" }),
         h("div", { class: "remind-g" }, items.map(function (r) {
           return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
             h("div", { class: "remind-t", text: r.c.title }),
-            r.why ? h("div", { class: "remind-why", text: "גם כאן: " + r.why }) : null,
+            r.why ? h("div", { class: "remind-why", title: r.ai ? "התוכן נוצר על ידי AI" : null, text: r.ai ? r.why : "גם כאן: " + r.why }) : null,
             h("div", { class: "remind-d", text: hebFmt({ month: "long", year: "numeric" }).format(r.c.last || r.c.ts) + " · " + (r.c.n === 1 ? "הודעה אחת" : r.c.n + " הודעות") }));
-        })));
+        })),
+        anyAi ? aiNote() : null);
     }
     var hit = ui.relCache[t.id];
     if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
+    if (LIVE) {
+      relatedLive(t).then(function (items) {
+        ui.relCache[t.id] = { at: Date.now(), items: items };
+        if (document.body.contains(box)) paint(items);
+      });
+      return box;
+    }
     corpusNow().then(function (all) {
       var items = relFor(t.id, all);
       ui.relCache[t.id] = { at: Date.now(), items: items };
