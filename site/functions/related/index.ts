@@ -1,0 +1,196 @@
+// לדעת · "דיונים קרובים" by content (Moshe 12.11.2026; update-101.sql). A Supabase Edge Function that runs by itself, never for a browser.
+// 1. Each discussion in the places open to all members gets one vector (Gemini embedding, the free tier): its title, its summary line,
+//    the opening and the start of a few answers. A vector is made once, and again only when the discussion has grown by half (and 3 posts).
+//    Private forums, "לנשואים בלבד" and closed tags are never read here, so nothing private goes to Google and nothing private is ever paired.
+// 2. Pairs: cosine similarity, at most 3 neighbours for each discussion, and only above a high threshold (settings.ai.relatedMin).
+// 3. For a new pair, the light model writes once a short line on the idea they share (4 to 8 words), shown as AI content on the page.
+// Every request to Google takes its place first in the one gate of update-89 (ai_gemini_take), as an automatic background task,
+// so it never eats the members' share or the reserve. Called by related_call() (pg_cron, every three hours) with the key in the vault.
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+const EMBED_DEFAULT = "gemini-embedding-001";
+const NOTE_DEFAULT = "gemini-3.5-flash-lite";
+// the free tier of each model (the same numbers as site/functions/ai, with a 10% margin); settings.ai.modelLimits may correct them
+const MODEL_LIMITS: Record<string, { rpm: number; rpd: number; tpm: number }> = {
+  "gemini-embedding-001": { rpm: 100, rpd: 1000, tpm: 30000 },
+  "gemini-3.5-flash-lite": { rpm: 10, rpd: 500, tpm: 250000 },
+};
+const LIMITS = { daily: 450, reserve: 80, perMinute: 8, autoDaily: 250 };
+const DIM = 768;
+
+class Stop extends Error {}
+
+// deno-lint-ignore no-explicit-any
+async function take(admin: any, c: any, model: string, tokens: number) {
+  const own = c?.modelLimits?.[model];
+  const m = { ...(MODEL_LIMITS[model] || { rpm: 5, rpd: 20, tpm: 125000 }), ...(own && typeof own === "object" ? own : {}) };
+  const L = { ...LIMITS, ...(c?.limits || {}) };
+  const { data, error } = await admin.rpc("ai_gemini_take", { p_member: null, p_kind: "related", p_model: model, p_auto: true, p_bg: true,
+    p_tokens: Math.ceil(tokens), p_member_cap: 0,
+    p_lim: { rpm: Math.max(1, Math.floor(m.rpm * 0.9)), rpd: Math.max(1, Math.floor(m.rpd * 0.9)), tpm: Math.max(1000, Math.floor(m.tpm * 0.9)),
+      daily: L.daily, reserve: L.reserve, perMinute: L.perMinute, autoDaily: L.autoDaily } });
+  if (error || !data?.ok) throw new Stop("gate: " + (error?.message || data?.why || "closed"));   // no place: stop now, go on in the next run
+}
+async function google(path: string, body: unknown) {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) throw new Stop("no GEMINI_API_KEY");
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + path, {
+    method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Stop("google " + r.status + ": " + (j?.error?.message || ""));
+  return j;
+}
+// names and @mentions stay out of what is sent
+const clean = (s: string) => String(s || "").replace(/@[^\s@]{1,30}(\s[^\s@]{1,30})?/g, "").replace(/\s+/g, " ").trim();
+
+// deno-lint-ignore no-explicit-any
+async function run(admin: any) {
+  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const c = sa?.value || {};
+  const embedModel = /^[a-z0-9.\-]+$/.test(c.relatedEmbed || "") ? c.relatedEmbed : EMBED_DEFAULT;
+  const noteModel = /^[a-z0-9.\-]+$/.test(c.relatedModel || "") ? c.relatedModel : NOTE_DEFAULT;
+  const minScore = Number(c.relatedMin) > 0 ? Number(c.relatedMin) : 0.78;
+  const out: Record<string, unknown> = { embedModel, minScore };
+
+  // the discussions of the places open to all, without closed tags
+  const [{ data: sps }, { data: cats }] = await Promise.all([
+    admin.from("spaces").select("id").eq("is_public", true).eq("kind", "forum").is("deleted_at", null).or("married_only.is.null,married_only.eq.false"),
+    admin.from("categories").select("name, restricted, married_only")]);
+  const closed = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
+  const spaceIds = (sps || []).map((s: any) => s.id);
+  if (!spaceIds.length) return { ...out, threads: 0 };
+  const { data: ths } = await admin.from("threads").select("id, title, abstract, tags, kind").in("space_id", spaceIds).is("deleted_at", null).neq("kind", "inspiration").limit(5000);
+  const threads = (ths || []).filter((t: any) => !(t.tags || []).some((g: string) => closed.has(g)));
+  const ids = threads.map((t: any) => t.id);
+  out.threads = ids.length;
+
+  const posts: Record<string, any[]> = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: ps } = await admin.from("posts").select("thread_id, text, created_at").in("thread_id", ids.slice(i, i + 200))
+      .eq("deleted", false).is("hidden_at", null).eq("by_ai", false).order("created_at").limit(20000);
+    (ps || []).forEach((p: any) => { (posts[p.thread_id] = posts[p.thread_id] || []).push(p); });
+  }
+  const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, n_posts, model").in("thread_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  const vec: Record<string, number[]> = {}, old: Record<string, any> = {};
+  (vs || []).forEach((v: any) => { old[v.thread_id] = v; if (v.model === embedModel) vec[v.thread_id] = v.vec; });
+
+  // 1. vectors: new discussions, and ones that grew by half
+  const due = threads.filter((t: any) => {
+    const n = (posts[t.id] || []).length, o = old[t.id];
+    if (!n) return false;
+    return !o || o.model !== embedModel || (n >= o.n_posts * 1.5 && n - o.n_posts >= 3);
+  });
+  let embedded = 0;
+  const text = (t: any) => {
+    const ps = posts[t.id] || [];
+    return clean([t.title, t.abstract || "", (ps[0]?.text || "").slice(0, 1200), ...ps.slice(1, 5).map((p: any) => String(p.text || "").slice(0, 200))].join("\n")).slice(0, 2000);
+  };
+  try {
+    for (let i = 0; i < due.length; ) {
+      // a batch within the model's tokens a minute (about one token for three letters of Hebrew, counted high)
+      const batch: any[] = []; let tok = 0;
+      while (i < due.length && batch.length < 50) { const t = due[i], k = text(t).length / 3 + 20; if (batch.length && tok + k > 24000) break; batch.push(t); tok += k; i++; }
+      await take(admin, c, embedModel, tok);
+      const j = await google(embedModel + ":batchEmbedContents", { requests: batch.map((t) => ({ model: "models/" + embedModel,
+        content: { parts: [{ text: text(t) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM })) });
+      const es = j.embeddings || [];
+      const rows = batch.map((t, k) => {
+        const v: number[] = es[k]?.values || [];
+        const norm = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1;
+        const u = v.map((x) => Math.round((x / norm) * 1e6) / 1e6);
+        vec[t.id] = u;
+        return { thread_id: t.id, vec: u, n_posts: (posts[t.id] || []).length, model: embedModel, at: new Date().toISOString() };
+      }).filter((r) => r.vec.length);
+      if (rows.length) { const { error } = await admin.from("thread_vectors").upsert(rows); if (error) throw new Stop("save vectors: " + error.message); }
+      embedded += rows.length;
+    }
+  } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = e.message; }
+  out.embedded = embedded;
+
+  // 2. pairs: the nearest three of each discussion, above the threshold
+  const have = ids.filter((id: string) => vec[id]);
+  const best: Record<string, [string, number][]> = {};
+  const all: number[] = [], sims: [number, number, number][] = [];
+  for (let x = 0; x < have.length; x++) for (let y = x + 1; y < have.length; y++) {
+    const a = vec[have[x]], b = vec[have[y]];
+    let s = 0; for (let k = 0; k < a.length && k < b.length; k++) s += a[k] * b[k];
+    all.push(s); sims.push([x, y, s]);
+  }
+  // embeddings of one site sit close together: a real pair stands well above what any two of its discussions share
+  const mean = all.reduce((p, q) => p + q, 0) / (all.length || 1);
+  const sd = Math.sqrt(all.reduce((p, q) => p + (q - mean) * (q - mean), 0) / (all.length || 1));
+  const bar = Math.max(minScore, mean + (Number(c.relatedSd) > 0 ? Number(c.relatedSd) : 2.2) * sd);
+  out.bar = Math.round(bar * 1000) / 1000;
+  sims.forEach(([x, y, s]) => {
+    if (s < bar) return;
+    (best[have[x]] = best[have[x]] || []).push([have[y], s]); (best[have[y]] = best[have[y]] || []).push([have[x], s]);
+  });
+  const keep: Record<string, number> = {};
+  Object.keys(best).forEach((id) => best[id].sort((p, q) => q[1] - p[1]).slice(0, 3).forEach(([o, s]) => { keep[id < o ? id + "|" + o : o + "|" + id] = s; }));
+  all.sort((p, q) => q - p);
+  out.pairsSeen = all.length;
+  out.scoreTop = all.slice(0, 5).map((s) => Math.round(s * 1000) / 1000);
+  out.scoreMedian = all.length ? Math.round(all[Math.floor(all.length / 2)] * 1000) / 1000 : null;
+  const { data: cur } = await admin.from("thread_links").select("a, b, note").limit(20000);
+  const curSet: Record<string, any> = {}; (cur || []).forEach((l: any) => { curSet[l.a + "|" + l.b] = l; });
+  const gone = Object.keys(curSet).filter((k) => !(k in keep));
+  for (const k of gone) { const [a, b] = k.split("|"); await admin.from("thread_links").delete().eq("a", a).eq("b", b); }
+  const ups = Object.keys(keep).map((k) => { const [a, b] = k.split("|"); return { a, b, score: keep[k], at: new Date().toISOString() }; });
+  if (ups.length) { const { error } = await admin.from("thread_links").upsert(ups, { onConflict: "a,b" }); if (error) throw new Error("save links: " + error.message); }
+  out.links = ups.length; out.removed = gone.length;
+
+  // 3. a short line on the shared idea, once for each new pair (15 pairs in one request, at most two requests a run)
+  const byId: Record<string, any> = {}; threads.forEach((t: any) => { byId[t.id] = t; });
+  const need = Object.keys(keep).filter((k) => curSet[k]?.note == null).slice(0, 30);   // "" = the model found no shared idea: never asked again
+  let noted = 0;
+  try {
+    for (let i = 0; i < need.length; i += 15) {
+      const part = need.slice(i, i + 15);
+      const brief = (id: string) => { const t = byId[id]; return clean(t.title + " · " + (t.abstract || (posts[id]?.[0]?.text || "")).slice(0, 300)); };
+      const prompt = part.map((k, n) => { const [a, b] = k.split("|"); return "זוג " + (n + 1) + ":\nא. " + brief(a) + "\nב. " + brief(b); }).join("\n\n");
+      const system = "לפניך זוגות של דיונים מבית מדרש. לכל זוג כתוב שורה אחת של 4 עד 8 מילים בעברית, שאומרת מה הרעיון המשותף לשניהם, " +
+        "למשל: ״שניהם על ספק ואמונה״. בגובה העיניים, פשוט ומדויק, בלי מליצות, בלי שמות של אנשים ובלי סימני הדגשה. " +
+        "אם אין ביניהם רעיון משותף ממשי, החזר null לאותו זוג. החזר JSON בלבד: מערך של מחרוזות או null, לפי סדר הזוגות.";
+      await take(admin, c, noteModel, (system.length + prompt.length) / 3 + 400);
+      const j = await google(noteModel + ":generateContent", { systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1200, responseMimeType: "application/json" } });
+      const raw = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+      let arr: unknown[] | null = null; try { arr = JSON.parse(raw); } catch { arr = null; }
+      if (!Array.isArray(arr)) { out.noteRaw = raw.slice(0, 300); continue; }   // an answer that cannot be read: the pairs wait for the next run
+      for (let n = 0; n < part.length; n++) {
+        const v = arr[n];
+        const note = typeof v === "string" ? v.replace(/[*_#`״"]/g, (ch) => (ch === "״" || ch === "\"" ? "״" : "")).replace(/\s+/g, " ").trim().slice(0, 80) : "";
+        const words = note.split(" ").filter(Boolean).length;
+        const [a, b] = part[n].split("|");
+        // a pair the model found no shared idea for is kept with an empty line: never shown, and never asked about again
+        if (!note || words < 3 || words > 10) { await admin.from("thread_links").update({ note: "", note_at: new Date().toISOString() }).eq("a", a).eq("b", b); out.noShared = (Number(out.noShared) || 0) + 1; continue; }
+        await admin.from("thread_links").update({ note, note_at: new Date().toISOString() }).eq("a", a).eq("b", b);
+        noted++;
+      }
+      if (i + 15 < need.length) await wait(1500);
+    }
+  } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = (out.stopped ? out.stopped + " · " : "") + e.message; }
+  out.noted = noted;
+  return out;
+}
+
+Deno.serve(async (req) => {
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    const body = await req.json().catch(() => null);
+    if (body?.kind !== "related_run" || typeof body.key !== "string" || body.key.length < 20) return json({ error: "bad request" }, 400);
+    const { data: ok } = await admin.rpc("guard_key_ok", { key: body.key });
+    if (ok !== true) return json({ error: "bad key" }, 403);
+    // a check from the database (body.wait) gets the result; the scheduled run answers at once and goes on after the answer
+    if (body.wait) return json(await run(admin));
+    const job = run(admin).catch((e) => console.error("related:", e?.message || e));
+    // deno-lint-ignore no-explicit-any
+    (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
+    return json({ started: true });
+  } catch (e) {
+    return json({ error: String((e as Error)?.message || e) }, 500);
+  }
+});
