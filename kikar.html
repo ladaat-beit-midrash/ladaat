@@ -3022,11 +3022,11 @@ body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; pa
 .aw-reply:active { transform: scale(.97); }
 .aw-reply .ic { width: 14px; height: 14px; stroke-width: 1.7; }
 /* "אין צורך לענות": a small quiet check beside "השב", clearer when the row is under the pointer */
-.aw-off { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;
-  color: var(--muted); opacity: .45; transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.aw-off { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: none; border-radius: var(--r-pill); background: none; cursor: pointer;
+  font: inherit; font-size: .8rem; font-weight: 500; color: var(--muted); opacity: .6; transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
 .aw-li:hover .aw-off, .aw-off:focus-visible { opacity: .85; }
 .aw-off:hover { opacity: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.aw-off .ic { width: 15px; height: 15px; stroke-width: 1.6; }
+.aw-off .ic { width: 14px; height: 14px; stroke-width: 1.6; }
 .toast .toast-undo { border: none; background: none; padding: 0; font: inherit; font-size: .95rem; color: var(--gilt); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(234 217 176 / .4); }
 .toast .toast-undo::before { content: "·"; margin-inline-end: 12px; color: rgb(243 234 214 / .5); text-decoration: none; display: inline-block; }
 .feed-row .fr-title { font-family: var(--f-display); font-weight: 700; font-size: 1.06rem; line-height: 1.35; color: var(--accent); text-wrap: pretty; }
@@ -8193,7 +8193,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         var li = feedRow(x, false);
         li.classList.add("aw-li");
         li.appendChild(h("button", { class: "aw-reply", type: "button", title: "תגובה ל" + user(x.p.author).name + ", ישר בדיון", onclick: function () { reply(x); } }, icon("reply"), "השב"));
-        li.appendChild(h("button", { class: "aw-off", type: "button", title: "אין צורך לענות", "aria-label": "אין צורך לענות ל" + user(x.p.author).name, onclick: function () { letGo(x.p.id); } }, icon("check")));
+        li.appendChild(h("button", { class: "aw-off", type: "button", title: "אין צורך לענות", "aria-label": "אין צורך לענות ל" + user(x.p.author).name, onclick: function () { letGo(x.p.id); } }, icon("check"), "פתור"));
         return li;
       })), list.more);
   }
