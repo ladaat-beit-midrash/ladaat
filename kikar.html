@@ -2066,6 +2066,8 @@ html.sw-still [data-lx] { transition: none !important; }
 /* moving through the site, like a Mac: going in, the page slides right and the new one comes in from the left; going back, the reverse.
    Opening a message grows that very message into the next page */
 html.luxe #main { view-transition-name: lx-main; }
+/* a click during a page change's animation goes through the moving picture to the real page under it: it was lost before (Moshe 12.11.2026) */
+::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 ::view-transition-group(lx-main) { animation-duration: .45s; animation-timing-function: var(--m-out); }
 ::view-transition-image-pair(lx-main) { overflow: hidden; border-radius: var(--r-m); }
@@ -3643,6 +3645,11 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   document.documentElement.classList.toggle("photos", !!FEATURES.photos);
   FEATURES.luxe = LUXE;
   document.documentElement.classList.toggle("luxe", LUXE);
+  // a pointer pressed right now: the live redraws wait for it (refreshLive), so the button under it is not replaced between the press and the click.
+  // It is let go a moment after the release, once the click itself has run
+  var pointerDown = false;
+  document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(function () { pointerDown = false; }, 0); }, true); });
   var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
   document.documentElement.classList.toggle("macos", MACOS);
@@ -15978,6 +15985,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   function refreshLive(full) {
     if (full === true) refreshFull = true;
     if (!state.me) return;
+    // never redraw under a pressed button: the click that follows would land on a replaced element and do nothing
+    if (pointerDown) { clearTimeout(refreshLive.p); refreshLive.p = setTimeout(function () { refreshLive(); }, 120); return; }
     // never redraw under someone's fingers: wait until they leave the text box
     var a = document.activeElement;
     var typing = a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.rich);

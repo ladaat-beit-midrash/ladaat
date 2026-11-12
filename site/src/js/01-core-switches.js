@@ -126,6 +126,11 @@
   document.documentElement.classList.toggle("photos", !!FEATURES.photos);
   FEATURES.luxe = LUXE;
   document.documentElement.classList.toggle("luxe", LUXE);
+  // a pointer pressed right now: the live redraws wait for it (refreshLive), so the button under it is not replaced between the press and the click.
+  // It is let go a moment after the release, once the click itself has run
+  var pointerDown = false;
+  document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(function () { pointerDown = false; }, 0); }, true); });
   var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
   document.documentElement.classList.toggle("macos", MACOS);

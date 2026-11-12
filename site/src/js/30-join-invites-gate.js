@@ -387,6 +387,8 @@
   function refreshLive(full) {
     if (full === true) refreshFull = true;
     if (!state.me) return;
+    // never redraw under a pressed button: the click that follows would land on a replaced element and do nothing
+    if (pointerDown) { clearTimeout(refreshLive.p); refreshLive.p = setTimeout(function () { refreshLive(); }, 120); return; }
     // never redraw under someone's fingers: wait until they leave the text box
     var a = document.activeElement;
     var typing = a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.rich);
