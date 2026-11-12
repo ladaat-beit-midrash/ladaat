@@ -54,11 +54,24 @@
       } }, icon("bookmark"), on ? "שמור" : "שמירה");
   }
   var savedShown = {};
+  // something saved in a discussion older than what the page holds (Moshe 12.11.2026, found by the QA worker): it is read on demand, once,
+  // and shown meanwhile as a quiet "loading" row; only what turns out to be gone, or closed to the member, leaves the list
+  var savedLoad = {};
+  function savedFetch(x) {
+    var k = x.t + "/" + (x.p || "");
+    if (savedLoad[k] || !LIVE) return savedLoad[k] || "done";
+    savedLoad[k] = "loading";
+    var db = window.LADAAT_DB, job = x.p && db.loadPost ? db.loadPost(x.p) : db.loadThread && db.loadThread(x.t) ? db.threadLoaded(x.t) : null;
+    Promise.resolve(job).then(function () {}, function () {}).then(function () { savedLoad[k] = "done"; setTimeout(function () { if (ui.space === "__saved") renderMain(); }, 150); });
+    return "loading";
+  }
   function renderSaved() {
+    var waiting = 0;
     var rows = savedList().map(function (x) {
       var t = thread(x.t), s = t && space(t.spaceId);
-      if (!t || !s || !canSee(s) || threadHidden(t)) return null;
-      var p = x.p ? t.posts.find(function (q) { return q.id === x.p; }) : null;
+      var p = t && x.p ? t.posts.find(function (q) { return q.id === x.p; }) : null;
+      if (!t || (x.p && !p && t.older)) { if (savedFetch(x) === "loading") waiting++; return null; }
+      if (!s || !canSee(s) || threadHidden(t)) return null;
       if (x.p && (!p || p.deleted)) return null;
       return { x: x, t: t, s: s, p: p };
     }).filter(Boolean).sort(function (a, b) { return b.x.ts - a.x.ts; });
@@ -79,8 +92,9 @@
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(rows.length) })),
       h("p", { class: "legend", text: "הודעות ושרשורים ששמרת. הרשימה אישית, ואף חבר אחר לא רואה אותה." }),
+      waiting ? h("p", { class: "legend", text: waiting === 1 ? "טוען פריט שמור אחד מדיון ישן…" : "טוען " + waiting + " פריטים שמורים מדיונים ישנים…" }) : null,
       rows.length ? h("div", { class: "panel" }, h("ul", { class: "feed" }, rows.map(row)))
-        : emptyAct("עוד לא שמרת כלום. בכל הודעה ובכל שרשור יש כפתור ״שמירה״, והוא שומר אותם כאן.", "לדיונים בפורום", function () { go("general"); }));
+        : waiting ? null : emptyAct("עוד לא שמרת כלום. בכל הודעה ובכל שרשור יש כפתור ״שמירה״, והוא שומר אותם כאן.", "לדיונים בפורום", function () { go("general"); }));
   }
 
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
