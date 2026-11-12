@@ -3641,11 +3641,20 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   if (LUXE) document.addEventListener("click", function (e) { lxTap = { el: e.target, t: Date.now() }; }, true);
   // the browser tab carries the page's name, like a Mac window title (TAB_TITLE), and before it what waits for the member alone (Moshe 12.11.2026):
   // the bell's new notices and the mentions and replies to them, "(3) לדעת"; the installed app shows the same number on its icon
+  // the installed app's icon (Moshe 12.11.2026): a number when something waits, and nothing at all otherwise; setAppBadge with no number
+  // draws an empty dot on Windows, so it is never called that way. Cleared on every load (a badge left from an older version) and on sign-out
+  function appBadge(n) {
+    try {
+      if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(Math.min(n, 99)).catch(function () {});
+      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+    } catch (e) {}
+  }
+  appBadge(0);
   function tabTitle() {
-    var n = 0; try { n = state && state.me ? bellCount() + homeBadge() : 0; } catch (e) {}
+    var n = 0; try { n = state && state.me ? bellCount() + awaitingList().length : 0; } catch (e) {}
     var t = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + (tabTitle.base || document.title.replace(/^\(\d+\+?\) /, ""));
     if (document.title !== t) document.title = t;
-    if (n !== tabTitle.n) { tabTitle.n = n; try { if (n && navigator.setAppBadge) navigator.setAppBadge(n).catch(function () {}); else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {}); } catch (e) {} }
+    if (n !== tabTitle.n) { tabTitle.n = n; appBadge(n); }
   }
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
@@ -8158,14 +8167,20 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   // "ממתין לתשובתך" (Moshe 12.11.2026), first in the home page's wide column: who tagged the member or answered them in the last month and
   // has not been answered since, one row per discussion, each with its own "השב". Above the list, the member's week in one quiet line
   // (what took the place of the "השבוע שלך" card and of the "תייגו אותך" and "הגיבו לך" lists). Nothing at all when nobody is waiting
-  function awaitPanel(capped) {
-    var now = Date.now(), since = now - 30 * DAY, week = now - 7 * DAY, items = allItems();
+  // the list itself, also counted on the app's icon (tabTitle): one row per discussion, without what the member let go
+  function awaitingList(items) {
+    var since = Date.now() - 30 * DAY;
     // "אין צורך לענות" (Moshe 12.11.2026): messages the member let go, by message, in the member's prefs (kept across devices);
     // a new mention or reply is a new message and comes up as usual
     var off = prefsOf(state.me).awaitOff || [];
-    var seenKey = {}, waiting = items.filter(function (x) {
+    var seenKey = {};
+    return (items || allItems()).filter(function (x) {
       return x.p.ts >= since && !x.p.deleted && !x.p.pending && !isBlocked(x.p.author) && (mentionsMe(x.p) || repliesToMe(x)) && awaitingMe(x) && off.indexOf(x.p.id) === -1;
     }).sort(function (a, b) { return b.p.ts - a.p.ts; }).filter(function (x) { if (seenKey[x.key]) return false; seenKey[x.key] = 1; return true; });
+  }
+  function awaitPanel(capped) {
+    var now = Date.now(), week = now - 7 * DAY, items = allItems();
+    var waiting = awaitingList(items);
     ui.awaitShown = !!waiting.length;   // the tour skips its step on this panel when it is not drawn
     if (!waiting.length) return null;
     // the week, from what the page holds and the member may see; married-only and circle places are left out of the figures
@@ -8175,7 +8190,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     function n(k, one, many) { return k === 1 ? one : k + " " + many; }
     var weekLine = [wrote ? n(wrote, "הודעה אחת שכתבת", "הודעות שכתבת") : null, answered ? n(answered, "תשובה אחת אליך", "תשובות אליך") : null, tagged ? n(tagged, "תיוג אחד", "תיוגים") : null].filter(Boolean);
     var list = capped("await", waiting, 4);
-    function setOff(list) { prefsOf(state.me).awaitOff = list.slice(-300); save(); renderMain(); }
+    function setOff(list) { prefsOf(state.me).awaitOff = list.slice(-300); save(); renderMain(); tabTitle(); }
     function letGo(pid) {
       setOff((prefsOf(state.me).awaitOff || []).concat(pid));
       toast("הוסר");
@@ -8838,6 +8853,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
   // leaving the account: on the real site the session with the database ends; the next one to open the browser sees the entry page
   function signOutNow() {
+    appBadge(0); tabTitle.n = 0;
     if (LIVE) { window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return; }
     state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
   }
