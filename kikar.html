@@ -3118,6 +3118,28 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
 .mn-ta { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--accent); background: transparent; font: .86rem/1.6 var(--f-display); color: var(--ink); resize: none; padding: 4px 0; outline: none; }
 .mn-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-family: var(--f-body); font-size: .72rem; color: var(--muted); }
 .mn-row .spacer { flex: 1; } .mn-row .act { font-size: .76rem; } .mn-add { color: var(--accent); font-weight: 500; }
+/* Moshe 12.11.2026, the postmodern ideas (4): "מחשבה בתהליך", a quiet mark that the writer is still thinking, an invitation to think together */
+.mood-mark { display: inline-flex; align-items: center; gap: 6px; font: .72rem var(--f-body); color: var(--accent); opacity: .85; border: 0; background: none; padding: 0; margin-inline-start: 4px; }
+button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
+.mood-mark i { width: 9px; height: 9px; border-radius: 50%; border: 1px dashed currentColor; display: inline-block; }
+.post.mood-on .b > .body, .article.mood-on > .body { border-right: 1px dashed color-mix(in srgb, var(--accent) 28%, transparent); padding-right: 12px; }
+.mood-foot { font: .8rem var(--f-display); color: var(--muted); margin-top: 6px; }
+.mood-foot button { border: 0; background: none; color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); padding: 0; font: inherit; cursor: pointer; }
+.mood-pick { display: flex; gap: 8px; align-items: center; margin: 8px 0 2px; }
+.mood-pick button { border: 1px dashed color-mix(in srgb, var(--accent) 32%, transparent); border-radius: 14px; padding: 3px 11px; background: none; color: var(--accent); font: .76rem var(--f-body); cursor: pointer; transition: background .2s; }
+.mood-pick button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent); border-style: solid; }
+/* (6): "איך זה נוגע בי", one personal line after the Torah, joined to it and set apart */
+.heart-line { margin: 22px 0 6px; max-width: 620px; }
+.heart-rule { width: 120px; height: 1px; margin: 0 0 13px; background: linear-gradient(90deg, transparent, var(--gilt) 35%, var(--gilt) 65%, transparent); opacity: .75; }
+.heart-lbl { display: flex; align-items: center; gap: 10px; font: .72rem var(--f-body); color: var(--gilt); letter-spacing: .04em; margin-bottom: 5px; }
+.heart-line p { font: 1.04rem/1.75 "IBM Plex Sans Hebrew", var(--f-body); color: color-mix(in srgb, var(--ink) 85%, transparent); margin: 0; white-space: pre-wrap; }
+.heart-edit, .heart-add { border: 0; background: none; padding: 0; font: .74rem var(--f-body); color: var(--muted); cursor: pointer; }
+.heart-edit { opacity: 0; transition: opacity .2s; } .heart-line:hover .heart-edit, .heart-edit:focus-visible { opacity: 1; }
+.heart-add { display: block; margin-top: 12px; color: var(--gilt); opacity: 0; transition: opacity .2s; }
+.article:hover .heart-add, .post:hover .heart-add, .heart-add:focus-visible { opacity: .9; }
+.heart-in { display: block; width: 100%; max-width: 560px; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 6px 0; font: .95rem "IBM Plex Sans Hebrew", var(--f-body); color: var(--ink); outline: none; }
+.heart-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; font: .72rem var(--f-body); color: var(--muted); }
+.heart-field { margin: 4px 0 2px; } .heart-field > .heart-add { opacity: .9; margin-top: 4px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -3911,6 +3933,9 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       });
     }
     var art = st.threads.find(function (t) { return t.id === "t6"; });
+    var t1 = st.threads.find(function (t) { return t.id === "t1"; });
+    if (t1) { t1.posts[0].mood = "open"; if (t1.posts[2]) t1.posts[2].mood = "unsure"; }
+    if (art) art.posts[0].heart = "כמה פעמים אני בטוח שאני יודע מה קרה, כשבעצם אני יודע רק איפה אני עומד עכשיו.";
     if (art) st.margins = [
       { id: "mn1", post: art.posts[0].id, by: "u1", quote: "והקשתה הגמרא: והא איכא ספק ספיקא, ספק תחתיו ספק אינו תחתיו, ואם תמצי לומר תחתיו, ספק באונס ספק ברצון.", text: "אולי כאן עיקר החידוש: הגמרא אינה דוחה את הספק ספיקא, רק מצמצמת את מקומו.", ts: now - 3 * h },
       { id: "mn2", post: art.posts[0].id, by: "u6", quote: "והקשתה הגמרא: והא איכא ספק ספיקא, ספק תחתיו ספק אינו תחתיו, ואם תמצי לומר תחתיו, ספק באונס ספק ברצון.", text: "ואני קורא את זה הפוך. נראה לי שהספק השני אינו ספק של ממש כאן. לא בטוח.", ts: now - 1 * h },
@@ -8475,6 +8500,11 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       if ((ui.src[srcKey] || []).length) { p.sources = ui.src[srcKey]; delete ui.src[srcKey]; }
       if ((ui.att[srcKey] || []).length) { p.files = ui.att[srcKey]; delete ui.att[srcKey]; }
       attachPoll(p, srcKey);
+      if (kind !== "inspiration") {
+        if (ui.mood && ui.mood[srcKey]) { p.mood = ui.mood[srcKey]; delete ui.mood[srcKey]; }
+        var hv = String((ui.heartDraft || {})[srcKey] || "").trim(); if (hv) p.heart = hv.slice(0, 240);
+        if (ui.heartDraft) delete ui.heartDraft[srcKey]; if (ui.heartOpen) delete ui.heartOpen[srcKey];
+      }
       var t = { id: uid("t"), spaceId: s.id, title: title, author: state.me, ts: Date.now(), posts: [p], tags: [] };
       if (kind === "article") { t.kind = "article"; var ab = document.getElementById(absId); if (ab && ab.value.trim()) t.abstract = ab.value.trim(); }
       else if (kind === "inspiration") { t.kind = "inspiration"; var src0 = document.getElementById(absId); if (src0 && src0.value.trim()) t.abstract = src0.value.trim().slice(0, 160); }
@@ -8504,6 +8534,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
+      kind !== "inspiration" ? [heartField(srcKey), moodPick(srcKey)] : null,
       FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
@@ -8779,12 +8810,14 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
-      lead ? h("article", { class: "article" + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
+      lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
           h("div", null, nameBtn(lead.author), h("div", { class: "where", text: (user(lead.author).title || "") + " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(lead.ts)
-            + (READ_TIME && isArticle && myPref("readTime") ? " · " + readTime(lead.text) : "") })), chiddushSeal(lead) ? sealTag(lead) : null),
+            + (READ_TIME && isArticle && myPref("readTime") ? " · " + readTime(lead.text) : "") })), chiddushSeal(lead) ? sealTag(lead) : null, moodMark(lead)),
         t.abstract ? h("p", { class: "abstract", text: t.abstract }) : null,
         contentEl(s, t, lead),
+        moodFoot(t, lead),
+        heartEl(t, lead),
         lead.author === AI ? aiNote() : null,
         actions(s, t, lead), marginEl(t, lead)) : null,
       lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
@@ -8943,6 +8976,78 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
   document.addEventListener("scroll", mnPillOff, true);
   window.addEventListener("resize", function () { if (document.querySelector(".mn-col.on")) mnLayout(); });
 
+  // ----- "מחשבה בתהליך" (Moshe 12.11.2026; posts.mood, update-98.sql): the writer may mark a message "עוד לא גמור אצלי" or "אני לא בטוח" -----
+  var MOODS = { open: "עוד לא גמור אצלי", unsure: "אני לא בטוח" };
+  function moodPick(key) {
+    ui.mood = ui.mood || {};
+    var row = h("div", { class: "mood-pick", role: "group", "aria-label": "מחשבה בתהליך (לא חובה)" });
+    function paint() {
+      row.replaceChildren.apply(row, Object.keys(MOODS).map(function (k) {
+        return h("button", { type: "button", "aria-pressed": ui.mood[key] === k ? "true" : "false", onclick: function () {
+          if (ui.mood[key] === k) delete ui.mood[key]; else ui.mood[key] = k; paint();
+        } }, MOODS[k]);
+      }));
+    }
+    paint();
+    return row;
+  }
+  // beside the name; the writer may change it later, or take it off once the thought is settled
+  function moodMark(p) {
+    if (!p.mood || p.deleted || !MOODS[p.mood]) return null;
+    var mine = p.author === state.me && !p.pending;
+    var label = [h("i", { "aria-hidden": "true" }), MOODS[p.mood]];
+    if (!mine) return h("span", { class: "mood-mark" }, label);
+    return h("button", { class: "mood-mark", type: "button", title: "לחיצה: " + (p.mood === "open" ? "״אני לא בטוח״" : "בלי סימון, המחשבה התיישבה"), onclick: function () {
+      if (p.mood === "open") p.mood = "unsure"; else delete p.mood;
+      save(); renderMain();
+    } }, label);
+  }
+  function moodFoot(t, p) {
+    if (!t || !p.mood || p.deleted || p.pending || p.author === state.me || !MOODS[p.mood]) return null;
+    return h("div", { class: "mood-foot" }, p.mood === "open" ? "הכותב עוד חושב על זה · " : null,
+      h("button", { type: "button", onclick: function () { startReply(t.id, p, false); } }, "לחשוב יחד"));
+  }
+
+  // ----- "איך זה נוגע בי" (Moshe 12.11.2026; posts.heart, update-98.sql): one personal line after the Torah, joined to it and set apart -----
+  function heartEl(t, p) {
+    if (!t || p.deleted || p.pending) return null;
+    var mine = p.author === state.me, opener = t.posts[0] === p;
+    if (ui.heartEdit === p.id && mine) {
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…" });
+      inp.value = p.heart || "";
+      var done = function (keep) {
+        if (keep) { var v = inp.value.trim(); if (v) p.heart = v.slice(0, 240); else delete p.heart; save(); }
+        ui.heartEdit = null; renderMain();
+      };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") { e.stopPropagation(); done(false); } });
+      setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30);
+      return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp,
+        h("div", { class: "heart-row" }, h("span", { text: "רשות, לא חובה · עד 240 תווים" }), h("span", { class: "spacer" }),
+          h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
+          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: function () { done(true); } }, "שמירה")));
+    }
+    if (p.heart) return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }),
+      h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
+        mine ? h("button", { class: "heart-edit", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "עריכה") : null),
+      h("p", { text: p.heart }));
+    if (mine && opener && p.author !== AI) return h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
+    return null;
+  }
+  // in the new-writing form: a quiet link that opens one line
+  function heartField(key) {
+    ui.heartOpen = ui.heartOpen || {}; ui.heartDraft = ui.heartDraft || {};
+    var box = h("div", { class: "heart-field" });
+    function paint() {
+      if (!ui.heartOpen[key]) { box.replaceChildren(h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartOpen[key] = true; paint(); var i = box.querySelector("input"); if (i) i.focus(); } }, "＋ איך זה נוגע בי (שורה אישית אחת, לא חובה)")); return; }
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…",
+        oninput: function () { ui.heartDraft[key] = inp.value; } });
+      inp.value = ui.heartDraft[key] || "";
+      box.replaceChildren(h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp);
+    }
+    paint();
+    return box;
+  }
+
   // any member can tag a thread from the fixed list; the author and the admin can also remove tags.
   // the tag's options open on hover (or keyboard focus), with no arrow to click
   function tagEditor(t, canRemove) {
@@ -8989,7 +9094,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "↩ ")
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "↩ בתגובה ל") : null;
     var seal = chiddushSeal(p);
-    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
+    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
@@ -8998,6 +9103,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           sendMark(p),
+          moodMark(p),
           unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
         ),
@@ -9005,6 +9111,8 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
         quote,
         !target && p.quote ? branchBack(p.quote) : null,
         contentEl(s, t, p),
+        moodFoot(t, p),
+        heartEl(t, p),
         p.author === AI ? aiNote() : null,
         sigLine(p.author),
         actions(s, t, p),
@@ -9582,6 +9690,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       delete ui.src[key]; delete ui.srcOpen[key];
       if ((ui.att[key] || []).length) { msg.files = ui.att[key]; delete ui.att[key]; }
       attachPoll(msg, key);
+      if (t && ui.mood && ui.mood[key]) { msg.mood = ui.mood[key]; delete ui.mood[key]; }
       var tagged = mentionedIds(text);
       if (tagged.length) msg.mentions = tagged;
       (t ? t.posts : s.messages).push(msg);
@@ -9699,6 +9808,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       h("div", { class: "ta-wrap" }, pop, ta),
       pv ? pv.box : null,
       h("div", { class: "row" },
+        t ? moodPick(key) : null,
         t ? composerExtras(key, true) : voiceBtn(key),
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
