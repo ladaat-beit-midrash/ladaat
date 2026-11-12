@@ -1274,6 +1274,10 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 /* "הוספת משפט" lives in the forum's "השראות" tab */
 /* "הוספת משפט לסבב" on "השראות": the line, and under it a quiet pill of its own in the site's blue */
 .ml-add-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 6px; }
+/* "השראות": under the heading the site's fine gold hairline, full in the middle and fading to its ends (as under the card kickers) */
+.insp-head h2 { display: inline-flex; flex-direction: column; gap: 8px; }
+.insp-head h2::after { content: ""; display: block; width: 80%; align-self: center; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
 .ml-add-btns { display: flex; gap: 10px; flex-wrap: wrap; }
 .ml-add-text { margin: 0; font-size: .84rem; color: var(--muted); }
 .ml-add-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 16px 6px 14px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 999px;
@@ -6412,7 +6416,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     var general = space("general");
     var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public && !t.serial && !(state.slowRead && state.slowRead.t === t.id); }).sort(function (a, b) { return b.ts - a.ts; });
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("h2", { text: "השראות" })),
+      h("div", { class: "head insp-head" }, h("h2", { text: "השראות" })),
       inspHero(),
       lineAddLine(),
       h("p", { class: "insp-page-intro", text: "מקום לקריאות קצרות ולמשפטים שנגעו בלב: משפט ומקורו, קטע ללמוד לאט, ודברים שמרוממים." }),
