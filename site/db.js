@@ -548,7 +548,7 @@
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
       if ("teiku" in t) st.v98 = true;   // "שבעים פנים" and "תיקו" (update-98.sql), the same way
-      st.threads.push({ faces: t.faces || undefined, teiku: t.teiku && typeof t.teiku === "object" ? t.teiku : undefined, tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
+      st.threads.push({ faces: t.faces || undefined, teiku: t.teiku && typeof t.teiku === "object" ? Object.assign({}, t.teiku, { at: T(t.teiku.at) }) : undefined, tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
         posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });

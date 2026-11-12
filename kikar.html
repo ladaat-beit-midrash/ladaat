@@ -3140,6 +3140,34 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 .heart-in { display: block; width: 100%; max-width: 560px; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 6px 0; font: .95rem "IBM Plex Sans Hebrew", var(--f-body); color: var(--ink); outline: none; }
 .heart-row { display: flex; gap: 10px; align-items: center; margin-top: 6px; font: .72rem var(--f-body); color: var(--muted); }
 .heart-field { margin: 4px 0 2px; } .heart-field > .heart-add { opacity: .9; margin-top: 4px; }
+/* Moshe 12.11.2026, the postmodern ideas (5): "שבעים פנים", the answers side by side, none of them chosen */
+.faces-sub { font: .76rem var(--f-body); color: var(--muted); margin: 18px 4px 16px; }
+.faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 26px 0; }
+.face { padding: 0 18px 6px; border-left: 1px solid color-mix(in srgb, var(--accent) 10%, transparent); min-width: 0; }
+.face-bar { height: 1px; margin: 0 0 12px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), transparent); }
+.face-who { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font: .78rem var(--f-body); color: var(--accent); margin-bottom: 8px; }
+.face-who .av { width: 22px; height: 22px; font-size: .6rem; }
+.face-who .name-link { color: inherit; font-size: inherit; }
+.face > .body { font-family: var(--f-display); font-size: .95rem; line-height: 1.8; }
+.face-n { font: .72rem var(--f-body); color: var(--muted); margin-top: 10px; }
+.face-acts { display: flex; gap: 12px; margin-top: 4px; }
+.face-acts .act { font-size: .76rem; padding: 2px 0; }
+.face-acts .act[aria-pressed="true"] { color: var(--accent); }
+.face.add { display: flex; align-items: center; justify-content: center; min-height: 150px; margin: 22px 14px; border: 1px dashed color-mix(in srgb, var(--accent) 24%, transparent); border-radius: var(--r-m); background: none; font: .82rem var(--f-body); color: var(--accent); cursor: pointer; }
+.face.add:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.faces-foot { margin: 20px 0 6px; font: .74rem var(--f-body); color: var(--muted); text-align: center; }
+.face-pick { display: flex; align-items: center; gap: 8px; font: .8rem var(--f-body); color: var(--muted); margin: 6px 0; cursor: pointer; }
+/* (7): "תיקו", a discussion that ends with its question left open, with dignity */
+.teiku { margin: 40px auto 34px; text-align: center; max-width: 540px; }
+.teiku-w { display: flex; align-items: center; gap: 18px; }
+.teiku-w::before, .teiku-w::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gilt) 35%, var(--gilt) 65%, transparent); opacity: .7; }
+.teiku-t { font-family: var(--f-display); font-size: 1.7rem; color: var(--accent); letter-spacing: .06em; }
+.teiku-q { font: .92rem/1.7 var(--f-display); color: color-mix(in srgb, var(--ink) 80%, transparent); margin-top: 10px; }
+.teiku-m { font: .72rem var(--f-body); color: var(--muted); margin-top: 8px; }
+.teiku-m button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+.teiku-form { max-width: 540px; margin: 30px auto; text-align: center; }
+.teiku-form input { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 7px 0; font: .95rem var(--f-display); color: var(--ink); text-align: center; outline: none; margin-top: 12px; }
+.teiku-chip { font: .78rem var(--f-display); color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--gilt) 70%, transparent); padding-bottom: 1px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -3934,6 +3962,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
     }
     var art = st.threads.find(function (t) { return t.id === "t6"; });
     var t1 = st.threads.find(function (t) { return t.id === "t1"; });
+    var t12 = st.threads.find(function (t) { return t.id === "t12"; }); if (t12) t12.faces = true;
+    var t7 = st.threads.find(function (t) { return t.id === "t7"; }); if (t7) t7.teiku = { q: "האם ברירה מגלה את מה שהיה, או יוצרת עכשיו את מה שלא היה.", by: t7.author, at: now - 2 * h };
     if (t1) { t1.posts[0].mood = "open"; if (t1.posts[2]) t1.posts[2].mood = "unsure"; }
     if (art) art.posts[0].heart = "כמה פעמים אני בטוח שאני יודע מה קרה, כשבעצם אני יודע רק איפה אני עומד עכשיו.";
     if (art) st.margins = [
@@ -8511,6 +8541,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       var chosen = kind === "inspiration" ? [] : [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; });
       t.tags = chosen;
       if (kind !== "inspiration" && flavors.length) { t.flavors = flavors.slice(); t.flavor = flavors[0]; }
+      if (kind === "thread" && meta().faces) t.faces = true;
       state.threads.push(t);
       tagMails(state, p, s, t);
       autoFollow(t); newThreadNotes(state, s, t, p);
@@ -8534,6 +8565,9 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
+      kind === "thread" ? h("label", { class: "face-pick", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת" },
+        h("input", { type: "checkbox", checked: !!md.faces, onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
+        "שבעים פנים: התשובות זו לצד זו, בלי תשובה נבחרת") : null,
       kind !== "inspiration" ? [heartField(srcKey), moodPick(srcKey)] : null,
       FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
       h("div", { class: "row" },
@@ -8781,7 +8815,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       if (depth >= 3) return [el].concat(ch.map(function (c) { return node(c, depth + 1); }));
       return [el, toggle, h("div", { class: "kids" }, ch.map(function (c) { return node(c, depth + 1); }))];
     }
-    var flow = ui.threadMode === "flow";
+    var flow = ui.threadMode === "flow", facesOn = !!t.faces && !isArticle && t.kind !== "inspiration";
     var list = flow
       ? posts.slice().sort(function (a, b) { return a.ts - b.ts; }).map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })
       : roots.map(function (p) { return node(p, 0); });
@@ -8797,6 +8831,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
           flavorsOf(t).map(function (k) { return h("span", { class: "chip flavor-chip", text: FLAVORS[k] }); }),
+          t.faces && !isArticle ? h("span", { class: "chip flavor-chip", text: "שבעים פנים" }) : null,
+          t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
             h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
@@ -8822,7 +8858,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
         actions(s, t, lead), marginEl(t, lead)) : null,
       lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
       lead ? h("h3", { class: "disc-head", text: "הדיון במאמר · " + posts.length + " תגובות" }) : null,
-      h("div", { class: "thread-bar" },
+      facesOn ? null : h("div", { class: "thread-bar" },
         h("div", { class: "seg", role: "group", "aria-label": "אופן התצוגה" },
           [["tree", "עץ הדיון"], ["flow", "קריאה רציפה"]].map(function (x) {
             // the member's choice is kept with their settings (Moshe 12.11.2026), and every discussion opens the way they last read
@@ -8832,7 +8868,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
         newOnes.length ? h("button", { class: "new-chip", type: "button", style: "border:none;padding:3px 10px;font-size:.8rem", onclick: function () { flash(newOnes[0].id); } },
           newOnes.length + " הודעות חדשות · מעבר לראשונה") : null),
       threadNav(t),
-      h("div", { class: "posts" }, list),
+      facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
+      teikuEl(s, t),
       composer(s, t)
     );
   }
@@ -9046,6 +9083,61 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
     }
     paint();
     return box;
+  }
+
+  // ----- "שבעים פנים" (Moshe 12.11.2026; threads.faces, update-98.sql): the answers to the opening question side by side, none of them chosen -----
+  // Each direct answer is a "פן". Joining one is the "מסכים" mark (❤️). What answers a פן is the talk about the faces, below them.
+  function facesEl(s, t, posts, byId, seen) {
+    var opener = posts[0];
+    if (!opener) return h("div", { class: "posts" });
+    var faces = posts.filter(function (p) { return p !== opener && !p.deleted && (!p.replyTo || p.replyTo === opener.id); });
+    var isFace = {}; faces.forEach(function (f) { isFace[f.id] = true; });
+    var rest = posts.filter(function (p) { return p !== opener && !isFace[p.id] && !p.deleted; }).sort(function (a, b) { return a.ts - b.ts; });
+    var nf = faces.length;
+    function faceEl(p) {
+      var n = ((p.reactions || {})["❤️"] || []).length, joined = ((p.reactions || {})["❤️"] || []).indexOf(state.me) !== -1, mine = p.author === state.me;
+      return h("div", { class: "face" + freshPost(p.id), id: "post-" + p.id, "data-post": p.id },
+        h("div", { class: "face-bar", "aria-hidden": "true" }),
+        h("div", { class: "face-who" }, avatar(p.author), nameBtn(p.author), moodMark(p)),
+        contentEl(s, t, p),
+        h("div", { class: "face-n", text: n === 0 ? "עוד אין מי שמצטרף" : n === 1 ? "חבר אחד חושב כך" : n + " חברים חושבים כך" }),
+        p.pending ? null : h("div", { class: "face-acts" },
+          mine || p.author === AI ? null : h("button", { class: "act", type: "button", "aria-pressed": joined ? "true" : "false", onclick: function () { toggleReact(p, "❤️"); } }, joined ? "הצטרפת לפן הזה" : "גם אני חושב כך"),
+          h("button", { class: "act", type: "button", onclick: function () { startReply(t.id, p, false); } }, "השב"),
+          (mine || isAdmin()) && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; renderMain(); } }, "עריכה") : null));
+    }
+    return h("div", { class: "posts faces-wrap" },
+      postEl(s, t, opener, byId, { flat: true, seen: seen, mode: "flow" }),
+      h("div", { class: "faces-sub", text: "שבעים פנים · " + (nf === 0 ? "עוד אין פנים" : nf === 1 ? "פן אחד עד עכשיו" : nf + " פנים עד עכשיו") + " · אין כאן תשובה נבחרת" }),
+      h("div", { class: "faces" }, faces.map(faceEl),
+        h("button", { class: "face add", type: "button", onclick: function () {
+          delete ui.reply[t.id]; renderMain();
+          var b = document.querySelector("form.composer [data-fk='" + t.id + "']") || document.getElementById("reply-" + t.id);
+          if (b) { b.scrollIntoView({ block: "center", behavior: "smooth" }); b.focus(); }
+        } }, "＋ פן נוסף")),
+      h("div", { class: "faces-foot", text: "כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״." }),
+      rest.length ? [h("h3", { class: "disc-head", text: "השיחה על הפנים" }), rest.map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })] : null);
+  }
+
+  // ----- "תיקו" (Moshe 12.11.2026; threads.teiku, update-98.sql): the opener may seal the discussion as a question left open -----
+  function teikuEl(s, t) {
+    var can = t.author === state.me || isAdmin();
+    if (!t.teiku && ui.teikuDraft === t.id && can) {
+      var inp = h("input", { type: "text", maxlength: "400", "aria-label": "מה נשאר פתוח", placeholder: "מה נשאר פתוח? שורה אחת (לא חובה)" });
+      var seal = function () { t.teiku = { q: inp.value.trim().slice(0, 400), by: state.me, at: Date.now() }; ui.teikuDraft = null; save(); renderMain(); toast("הדיון נחתם בתיקו"); };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); seal(); } if (e.key === "Escape") { e.stopPropagation(); ui.teikuDraft = null; renderMain(); } });
+      return h("div", { class: "teiku-form" }, h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })), inp,
+        h("div", { class: "heart-row", style: "justify-content:center" },
+          h("button", { class: "act", type: "button", onclick: function () { ui.teikuDraft = null; renderMain(); } }, "ביטול"),
+          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: seal }, "חתימה בתיקו")));
+    }
+    if (!t.teiku) return null;
+    var k = t.teiku, by = k.by || t.author;
+    return h("div", { class: "teiku", role: "note", "aria-label": "תיקו: השאלה נשארת פתוחה" },
+      h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })),
+      h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
+      h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
+        can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
   }
 
   // any member can tag a thread from the fixed list; the author and the admin can also remove tags.
@@ -11598,6 +11690,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
+          t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
@@ -12931,6 +13024,11 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
           onclick: function () { ui.thMore = null; renderMain(); openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות הדיון") : null,
         h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { ui.thMore = null; renderMain(); printThread(); } }, icon("print"), "הדפסה / PDF"),
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
+        (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
+          onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
+        (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
+          onclick: function () { ui.thMore = null; if (t.teiku) { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } else { ui.teikuDraft = t.id; renderMain(); var f = document.querySelector(".teiku-form input"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } } } },
+          icon("check"), t.teiku ? "פתיחת התיקו" : "חתימה בתיקו") : null,
         canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
         del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
         del));
