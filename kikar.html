@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#23405e">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
    Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
@@ -3065,19 +3065,26 @@ html body .top .wrap { padding-bottom: 0 !important; }
 html body .head-grid .top-tools { align-self: end; margin-bottom: 8px; }
 html body .head-grid .topnav { position: relative; align-self: end; gap: 2px !important; padding: 0 !important; border: none !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; }
 html body .top .topnav button { position: relative; z-index: 1; padding: 10px 22px 12px !important; border-radius: 12px 12px 0 0 !important; background: none !important; box-shadow: none !important;
-  font-family: "IBM Plex Sans Hebrew", var(--f-body) !important; font-size: 1.12rem !important; font-weight: 500 !important; letter-spacing: 0 !important; line-height: 1.2;
-  color: rgb(246 240 226 / .78) !important; transition: color .25s ease, background-color .25s ease !important; }
+  font-family: var(--f-display) !important; font-size: 1.14rem !important; font-weight: 500 !important; letter-spacing: .02em !important; line-height: 1.2;
+  color: rgb(241 228 196 / .82) !important; transition: color .25s ease, background-color .25s ease !important; }
 html body .top .topnav button::after, html body .top .topnav button + button::before { display: none !important; }
 html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb(255 255 255 / .04) !important; color: #fffaf0 !important; }
-html body .top .topnav button[aria-current="true"] { color: #fff !important; font-weight: 500 !important; text-shadow: none; }
+html body .top .topnav button[aria-current="true"] { color: #fbf4e3 !important; font-weight: 700 !important; text-shadow: none; }
 /* the word is what the glass is measured on; its count rides above its end like a superscript and does not move the glass */
 .topnav .nav-w { position: relative; display: inline-block; }
 html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-inline-start: calc(100% + 2px); margin: 0; vertical-align: baseline; }
-/* the tab (Moshe, round 4): plain and really transparent, the way Apple does it: a touch of frosted glass behind the current place,
-   rounded above, rising from the header's bottom edge, with one crisp 1px hairline along its top and sides (a real border, never a blur) */
+/* the tab (Moshe, rounds 4-5): plain and really transparent, the way Apple does it: a touch of frosted glass behind the current place,
+   rounded above, rising from the header's bottom edge. The page comes out of it: its last few pixels pass softly into the page's own colour,
+   and at its foot a tiny inward curve (5px) on each side in exactly that colour. One crisp 1px hairline on the top and sides, fading out downward */
 .topnav .nav-tab { position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: calc(100% + 4px); box-sizing: border-box; pointer-events: none; opacity: 0;
-  border: 1px solid rgb(255 255 255 / .24); border-bottom: none; border-radius: 12px 12px 0 0; background: rgb(255 255 255 / .07);
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(0deg, var(--bg) 0, color-mix(in srgb, var(--bg) 55%, transparent) 4px, color-mix(in srgb, var(--bg) 14%, transparent) 9px, transparent 13px), rgb(255 255 255 / .07);
   -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
+.topnav .nav-tab::before { content: ""; position: absolute; inset: 0; border: 1px solid rgb(255 255 255 / .26); border-bottom: none; border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
+.topnav .nav-tab::after { content: ""; position: absolute; bottom: 0; left: -5px; right: -5px; height: 5px;
+  background: radial-gradient(circle at 0 0, transparent 5px, var(--bg) 5.6px) left bottom / 5px 5px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 5px, var(--bg) 5.6px) right bottom / 5px 5px no-repeat; }
 .topnav .nav-tab.on { opacity: 1; }
 .topnav .nav-tab.glide { transition: left .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .topnav .nav-tab.glide { transition: none; } }
