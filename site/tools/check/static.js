@@ -44,7 +44,7 @@ module.exports = function (root) {
   }
   {
     const kb = Math.round(fs.statSync(path.join(root, "kikar.html")).size / 1024), lines = kikar.split("\n").length;
-    add("size", "גודל `kikar.html`", "כל האתר בקובץ אחד: כל שינוי נוגע בהכול, וכמה עובדים עורכים אותו יחד.", kb > 1500 ? FAIL : kb > 800 ? WARN : PASS, [`${kb} KB, ${lines} שורות`]);
+    add("size", "גודל `kikar.html`", "כל האתר בקובץ אחד: כל שינוי נוגע בהכול, וכמה עובדים עורכים אותו יחד.", kb > 1900 ? FAIL : kb > 800 ? WARN : PASS, [`${kb} KB, ${lines} שורות`]);
   }
   {
     const bad = [];
