@@ -139,7 +139,7 @@ module.exports = function (root) {
     const bad = [];
     for (const n of functions) {
       const s = read(`site/functions/${n}/index.ts`);
-      const user = /auth\.getUser\(/.test(s) && /from\("profiles"\)/.test(s), key = /rpc\("(bridge_status|mail_claim)"/.test(s);
+      const user = /auth\.getUser\(/.test(s) && /from\("profiles"\)/.test(s), key = /rpc\("(bridge_status|mail_claim|guard_key_ok)"/.test(s);   // guard_key_ok: the key kept in the vault (update-99), as site/functions/related checks it
       if (!user && !key) bad.push(`site/functions/${n}/index.ts`);
     }
     add("fn-auth", "כל פונקציית שרת בודקת מי קורא לה", "הפונקציות רצות עם מפתח שעוקף את כל כללי המסד, ולכן הבדיקה בתוכן היא ההגנה היחידה.", bad.length ? FAIL : PASS, bad);
