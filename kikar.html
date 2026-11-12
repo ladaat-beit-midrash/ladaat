@@ -4222,7 +4222,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
   function tagMails(st, p, s, t, only) {
     st.users.forEach(function (u) {
-      if (u.id === p.author || String(p.text).indexOf("@" + u.name) === -1 || (only && only.indexOf(u.id) === -1)) return;
+      if (u.id === p.author || String(p.text).indexOf("@" + u.name) === -1 || (only && only.indexOf(u.id) === -1) || !mentionable(u.id, s)) return;
       var pref = st.prefs[u.id] || {};
       if (pref.tagMail === false) return;
       var from = st.users.find(function (x) { return x.id === p.author; });
@@ -4904,7 +4904,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
           if (p.author !== state.me) adminLog("ערך הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
           p.text = v; p.edited = Date.now();
           // a member tagged while editing is told once, like a tag in a new message (those tagged before are not told again)
-          var now = mentionedIds(v), old = p.mentions || [], added = now.filter(function (id) { return old.indexOf(id) === -1; });
+          var now = mentionedIds(v, at0.s), old = p.mentions || [], added = now.filter(function (id) { return old.indexOf(id) === -1; });
           p.mentions = now;
           if (added.length && at0.s) tagMails(state, Object.assign({}, p, { ts: Date.now() }), at0.s, at0.t || null, added);
         }
@@ -5027,10 +5027,14 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     return out;
   }
 
-  function mentionedIds(text) {
+  function mentionedIds(text, s) {
     var flat = nameNorm(text);
-    return state.users.filter(function (u) { return u.id !== state.me && nameNorm(u.name) && flat.indexOf("@" + nameNorm(u.name)) !== -1; }).map(function (u) { return u.id; });
+    return state.users.filter(function (u) { return u.id !== state.me && nameNorm(u.name) && flat.indexOf("@" + nameNorm(u.name)) !== -1 && mentionable(u.id, s); }).map(function (u) { return u.id; });
   }
+  // a name tagged in a private place (a private chat or forum, a group) means something only to its members: nobody else is told, offered or linked
+  function mentionable(id, s) { return !s || s.public || (s.members || []).indexOf(id) !== -1; }
+  // the place whose messages are being drawn now (renderThreadBody, renderChatList), so a tag of someone outside it shows as plain words
+  var mentionPlace = null;
 
   // ----- profiles -----
   // a member's name or picture leads to their profile page; with MEMBER_CARD their business card sits at its top
@@ -9172,7 +9176,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       } else if (!title || !body) { err.textContent = "צריך כותרת וגם תוכן כדי לפרסם."; return; }
       if (attBusy(srcKey)) return;
       var p = { id: uid("p"), author: state.me, text: body, ts: Date.now(), reactions: {} };
-      var tagged0 = mentionedIds(body); if (tagged0.length) p.mentions = tagged0;
+      var tagged0 = mentionedIds(body, s); if (tagged0.length) p.mentions = tagged0;
       if ((ui.src[srcKey] || []).length) { p.sources = ui.src[srcKey]; delete ui.src[srcKey]; }
       if ((ui.att[srcKey] || []).length) { p.files = ui.att[srcKey]; delete ui.att[srcKey]; }
       attachPoll(p, srcKey);
@@ -9453,7 +9457,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
 
   // ----- thread as a reply tree -----
-  function renderThread(s, t) { return quietFirst("t:" + t.id, function () { return renderThreadBody(s, t); }); }
+  function renderThread(s, t) { return quietFirst("t:" + t.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderThreadBody(s, t); } finally { mentionPlace = was; } }); }
   function renderThreadBody(s, t) {
     var byId = {}, kids = {}, roots = [];
     var isArticle = t.kind === "article", lead = isArticle ? t.posts[0] : null;
@@ -10522,7 +10526,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } }, icon(info.icon));
     }));
   }
-  function renderChat(s, inDock) { return quietFirst((inDock ? "d:" : "m:") + s.id, function () { return renderChatList(s, inDock); }); }
+  function renderChat(s, inDock) { return quietFirst((inDock ? "d:" : "m:") + s.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderChatList(s, inDock); } finally { mentionPlace = was; } }); }
   function renderChatList(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     var key = keyOf(s, null), seen = seenTs(key), divided = false;
@@ -10620,7 +10624,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       if ((ui.att[key] || []).length) { msg.files = ui.att[key]; delete ui.att[key]; }
       attachPoll(msg, key);
       if (t && ui.mood && ui.mood[key]) { msg.mood = ui.mood[key]; delete ui.mood[key]; }
-      var tagged = mentionedIds(text);
+      var tagged = mentionedIds(text, s);
       if (tagged.length) msg.mentions = tagged;
       (t ? t.posts : s.messages).push(msg);
       tagMails(state, msg, s, t);
@@ -14558,7 +14562,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|\s)@([^\s@]{0,20})$/);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
-      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me; }).map(user).filter(function (u) {
+      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me && mentionable(id, s); }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
       }).slice(0, 6);
       if (!items.length) { hide(); return; }
@@ -14651,10 +14655,10 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
       else if (m[7] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]));
       else if (m[9] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }));
-      else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); el.appendChild(who && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
+      else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, who.id); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, who.id); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(who.id); },
-        onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(who.id); } } }) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
+        onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(who.id); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
       last = re.lastIndex;
     }
     if (last < text.length) appendText(el, noMarks(text.slice(last)));
