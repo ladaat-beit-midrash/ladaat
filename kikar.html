@@ -3791,6 +3791,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return st;
   }
 
+  // a new discussion in an open forum: a quiet notice to every member, named by topic for one who follows it (prefs.tagFollow), as update-93.sql
+  // does on the real site; there the database writes it, and notify() keeps to the page's own member
+  function newThreadNotes(st, s, t, p) {
+    if (!s || s.kind !== "forum" || !s.public) return;
+    st.users.forEach(function (u) {
+      var pref = st.prefs[u.id] || {};
+      if (u.id === p.author || u.id === AI || (p.mentions || []).indexOf(u.id) !== -1 || (pref.kinds || {}).newthread === false) return;
+      var g = (pref.tagFollow || []).find(function (x) { return (t.tags || []).indexOf(x) !== -1; });
+      notify(st, u.id, "newthread", user(p.author).name + " פתח דיון חדש: \"" + t.title + "\"" + (g ? " (בנושא " + g + ")" : ""), { s: s.id, t: t.id, p: p.id, g: g || undefined });
+    });
+  }
   function tagMails(st, p, s, t, only) {
     st.users.forEach(function (u) {
       if (u.id === p.author || String(p.text).indexOf("@" + u.name) === -1 || (only && only.indexOf(u.id) === -1)) return;
@@ -6983,7 +6994,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       var p = { id: uid("p"), author: state.me, text: text, ts: Date.now(), reactions: {} };
       var tg = mentionedIds(text); if (tg.length) p.mentions = tg;
       var t = { id: uid("t"), spaceId: s.id, title: quickTitle(text), author: state.me, ts: Date.now(), posts: [p], tags: [], flavor: "open" };
-      state.threads.push(t); tagMails(state, p, s, t); autoFollow(t);
+      state.threads.push(t); tagMails(state, p, s, t); autoFollow(t); newThreadNotes(state, s, t, p);
       delete ui.drafts["qs-home"]; save(); render(); toast("פורסם בפורום");
       aiCheckPost(s, t, p);
     }
@@ -7683,6 +7694,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               h("select", { id: "pref-freq", onchange: function (e) { pref.freq = e.target.value; save(); } }, Object.keys(FREQ).map(function (k) {
                 return h("option", { value: k, selected: pref.freq === k }, FREQ[k]);
               }))),
+            h("label", { class: "field", for: "pref-newthreads", style: "padding:0 16px 10px" }, "דיון חדש בפורום הפתוח",
+              h("select", { id: "pref-newthreads", onchange: function (e) { if (e.target.value === "now") pref.newThreads = "now"; else delete pref.newThreads; save(); } },
+                h("option", { value: "digest", selected: pref.newThreads !== "now" }, "רק בסיכום היומי או השבועי"),
+                h("option", { value: "now", selected: pref.newThreads === "now" }, "מיד, עם מייל העדכונים")),
+              h("small", { class: "pref-hint", text: "דיון בנושא שאתם עוקבים אחריו מגיע תמיד מיד." })),
             h("label", { class: "pref", for: "pref-followall" },
               h("input", { type: "checkbox", id: "pref-followall", checked: !!pref.followAll, onchange: function (e) { pref.followAll = e.target.checked; save(); } }),
               h("span", null, "לעקוב אחרי כל הדיונים: התראה על כל הודעה חדשה, בכל דיון שאני רואה")),
@@ -8053,7 +8069,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (kind !== "inspiration" && flavors.length) { t.flavors = flavors.slice(); t.flavor = flavors[0]; }
       state.threads.push(t);
       tagMails(state, p, s, t);
-      autoFollow(t);
+      autoFollow(t); newThreadNotes(state, s, t, p);
       delete ui.drafts[titleId]; delete ui.drafts[bodyId]; delete ui.drafts[absId]; delete ui.drafts[metaId];
       save(); go(s.id, t.id);
       if (QUIET_CONFIRM) toast(kind === "article" ? "המאמר פורסם" : kind === "inspiration" ? "ההשראה עלתה" : "השרשור נפתח");
@@ -10916,13 +10932,25 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (LIVE) window.LADAAT_DB.threadViewed(t.id); else save();
   }
 
+  // "עדכנו אותי על דיונים בנושא הזה" (Moshe 12.11.2026): every new discussion in the topic reaches the bell, and the mail at once (update-93.sql)
+  function tagFollowBtn(g) {
+    var pref = prefsOf(state.me), list = pref.tagFollow || [], on = list.indexOf(g) !== -1;
+    return h("button", { class: "act follow-btn", type: "button", "aria-pressed": on ? "true" : "false",
+      title: on ? "לא להתריע על דיונים חדשים בנושא הזה" : "התראה בפעמון ובמייל על כל דיון חדש בנושא הזה",
+      onclick: function () {
+        pref.tagFollow = on ? list.filter(function (x) { return x !== g; }) : list.concat([g]);
+        if (!pref.tagFollow.length) delete pref.tagFollow;
+        save(); renderMain(); toast(on ? "לא נעדכן אותך על דיונים בנושא ״" + g + "״" : "נעדכן אותך על כל דיון חדש בנושא ״" + g + "״");
+      } }, icon("bell"), on ? "מעדכנים אותי על הנושא" : "עדכנו אותי על דיונים בנושא הזה");
+  }
   function renderTopic() {
     var g = ui.tag;
     var list = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
-        h("h2", { text: g }), h("span", { class: "chip pub", text: list.length + " שרשורים" })),
+        h("h2", { text: g }), h("span", { class: "chip pub", text: list.length + " שרשורים" }),
+        h("span", { class: "spacer" }), tagFollowBtn(g)),
       h("div", { class: "tagbar" }, shownTags().map(function (c) {
         return h("button", { class: "tag-btn", type: "button", "aria-pressed": c === g ? "true" : "false", onclick: function () { openTopic(c); } }, c);
       })),
@@ -12249,7 +12277,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (!title.value.trim()) { err.textContent = "תנו לנושא כותרת."; return; }
       var np = { id: uid("p"), author: state.me, text: body.value.trim(), ts: Date.now(), reactions: {}, quote: { author: p.author, text: snippet(p.text, 600), t: t.id, p: p.id } };
       var nt = { id: uid("t"), spaceId: s.id, title: title.value.trim(), author: state.me, ts: Date.now(), posts: [np], tags: (t.tags || []).slice() };
-      state.threads.push(nt); autoFollow(nt);
+      state.threads.push(nt); autoFollow(nt); newThreadNotes(state, s, nt, np);
       if (p.author !== state.me) notify(state, p.author, "reply", me().name + " פתח את תגובתך כנושא חדש: \"" + nt.title + "\"", { s: s.id, t: nt.id, p: np.id });
       save(); ui.modal = null; renderModal(); go(s.id, nt.id); toast("נפתח נושא חדש מהתגובה");
     } },
@@ -14449,7 +14477,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   // ---------- update emails: every like, tag, reply and invitation since the last email, each a link ----------
   var FREQ = { now: "מיד, בכל עדכון", day: "סיכום יומי", week: "סיכום שבועי", fortnight: "סיכום אחת לשבועיים", month: "סיכום אחת לחודש", off: "לא לשלוח" };
   // the kinds of update a member may turn off (likes and tags only ever wait for a digest; see update-29.sql)
-  var NOTE_KINDS = [["reply", "תגובה להודעה שלי"], ["follow", "הודעה חדשה בדיון שאני עוקב אחריו"], ["like", "לייקים"], ["event", "הזמנה למפגש"], ["favorite", "מועדף פתח דיון או כתב"]];
+  var NOTE_KINDS = [["reply", "תגובה להודעה שלי"], ["follow", "הודעה חדשה בדיון שאני עוקב אחריו"], ["like", "לייקים"], ["event", "הזמנה למפגש"], ["favorite", "מועדף פתח דיון או כתב"], ["newthread", "דיון חדש בפורום הפתוח"]];
   // a member's own choices decide what reaches the bell and the email: a kind switched off, and a thread muted with "אל תעדכנו אותי"
   // ---------- חסימת חברים: a personal setting. The blocked member's messages are folded for the blocker, no private talk can be started with them,
   // and no update or mail comes from them (the database drops those, update-63.sql). The blocked member is never told. Live: a private table; the demo keeps it in prefs.

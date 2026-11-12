@@ -451,6 +451,34 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "93") {
+    // update-93: a new discussion in the open forum leaves a quiet notice; a followed topic is named; a member who turned the kind off gets none
+    await sql(STAGING, file("update-93.sql"));
+    console.log("update-93 הורץ על פרויקט הבדיקה");
+    const TH = "00000000-0000-4000-8000-00000000f093", P1 = "00000000-0000-4000-8000-00000000f094", P2 = "00000000-0000-4000-8000-00000000f095";
+    const run = () => as(null, `update profiles set prefs = coalesce(prefs, '{}'::jsonb) || '{"tagFollow":["הלכה-בדיקה"]}' where id = '${B}';
+        update profiles set prefs = coalesce(prefs, '{}'::jsonb) || '{"kinds":{"newthread":false}}' where id = '${C}';
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
+        insert into threads (id, space_id, kind, title, author, tags) values ('${TH}', '${FORUM}', 'thread', 'דיון בדיקה 93', '${A}', '{הלכה-בדיקה}');
+        insert into posts (id, space_id, thread_id, author, text) values ('${P1}', '${FORUM}', '${TH}', '${A}', 'פתיחה');
+        insert into posts (id, space_id, thread_id, author, text) values ('${P2}', '${FORUM}', '${TH}', '${A}', 'המשך')`,
+      `select (select count(*)::int from notifications where kind = 'newthread' and target->>'t' = '${TH}') total,
+              (select count(*)::int from notifications where kind = 'newthread' and target->>'t' = '${TH}' and to_member = '${A}') author,
+              (select count(*)::int from notifications where kind = 'newthread' and target->>'t' = '${TH}' and to_member = '${C}') off,
+              (select target->>'g' from notifications where kind = 'newthread' and target->>'t' = '${TH}' and to_member = '${B}') b_tag,
+              (select count(*)::int from notifications where kind = 'newthread' and target->>'p' = '${P2}') later,
+              (select count(*)::int from profiles) members`);
+    const raw = await run(); if (raw.error) console.log("שגיאה  " + raw.error); const r = one(raw);
+    if (r.total > 0 && r.author === 0 && r.off === 0 && r.b_tag === "הלכה-בדיקה" && r.later === 0) console.log("עובר  דיון חדש: התראה שקטה לחברים, נושא במעקב מצוין, לא לכותב ולא למי שכיבה, ולא על הודעה שנייה " + JSON.stringify(r));
+    else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
+    const [def] = await sql(STAGING, "select pg_get_functiondef('public.mail_claim(text,text,uuid)'::regprocedure) ~ 'new_now' ok");
+    if (def.ok) console.log("עובר  mail_claim משאיר דיון חדש לסיכום"); else { bad++; console.log("נכשל  mail_claim"); }
+    await sql(STAGING, file("update-93-revert.sql"));
+    const after = one(await run());
+    const [def2] = await sql(STAGING, "select pg_get_functiondef('public.mail_claim(text,text,uuid)'::regprocedure) ~ 'new_now' ok");
+    if (after.total === 0 && !def2.ok) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(after)); }
+    await sql(STAGING, file("update-93.sql")); await sql(STAGING, file("update-93.sql"));
+    console.log("update-93 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "92") {
     // update-92: a simcha's text up to 2000 characters; the revert brings back 300
     const def = async () => { const [r] = await sql(STAGING, "select pg_get_constraintdef(oid) d from pg_constraint where conname = 'simchas_text_check'"); return r ? r.d : ""; };
