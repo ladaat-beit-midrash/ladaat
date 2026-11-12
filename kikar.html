@@ -9041,23 +9041,6 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       er,
       h("div", { class: "row" }, h("button", { class: "btn sm", type: "submit" }, "החלפת הסיסמה")));
   }
-  // the management corrects a member's name (a typo at sign-up); the member still edits it in their own profile too (Moshe 12.11.2026)
-  function adminRenameRow(u) {
-    var inp = h("input", { type: "text", value: u.name, maxlength: "60", "aria-label": "השם המתוקן", style: "flex:1;min-width:220px" });
-    function done() { ui.renaming = null; render(); }
-    function keep() {
-      var v = inp.value.trim().replace(/\s+/g, " ");
-      if (!v || v === u.name) { done(); return; }
-      if (state.users.some(function (x) { return x.id !== u.id && x.name.trim().toLowerCase() === v.toLowerCase(); })) { toast("כבר יש חבר בשם הזה"); inp.focus(); return; }
-      var was = u.name; u.name = v;
-      adminLog("תיקן את השם ״" + was + "״ ל״" + v + "״"); ui.renaming = null; save(); render(); toast("השם תוקן");
-    }
-    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); keep(); } else if (e.key === "Escape") { e.preventDefault(); done(); } });
-    setTimeout(function () { inp.focus(); inp.select(); }, 0);
-    return h("div", { class: "row", style: "align-items:center;gap:8px" }, inp,
-      h("button", { class: "btn sm", type: "button", onclick: keep }, "שמירת השם"),
-      h("button", { class: "btn quiet sm", type: "button", onclick: done }, "ביטול"));
-  }
   function renderProfile(id) {
     var u = user(id), mine = id === state.me;
     var items = allItems().filter(function (x) { return x.p.author === id; });
@@ -9079,9 +9062,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         u.bio && u.bio.length > BIO_ON_CARD ? h("p", { class: "pbio pbio-full" }, h("b", { text: "על עצמי: " }), u.bio) : null,
         !u.bio && mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null,
         mine ? learningEditor() : null,
-        !mine && isAdmin() && ui.renaming === id ? adminRenameRow(u) : null,
         h("div", { class: "row" },
-          !mine && isAdmin() && id !== AI && ui.renaming !== id ? h("button", { class: "btn quiet sm", type: "button", title: "תיקון השם של החבר (גלוי רק להנהלה)", onclick: function () { ui.renaming = id; render(); } }, "תיקון השם") : null,
           mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
           !mine && id !== AI ? h("button", { class: "btn quiet sm fav-btn", type: "button", "aria-pressed": isFav(id) ? "true" : "false", title: "מועדפים באים ראשונים ברשימות, ואפשר לקבל התראה כשהם כותבים. ההגדרות בהגדרות האישיות.", onclick: function () { setFav(id, !isFav(id), false); toast(isFav(id) ? "נוסף למועדפים" : "הוסר מהמועדפים"); } }, icon("star"), isFav(id) ? "הסרה מהמועדפים" : "הוספה למועדפים") : null,
