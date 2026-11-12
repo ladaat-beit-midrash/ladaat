@@ -252,12 +252,22 @@
   }
   document.addEventListener("click", function () { if (ui.meOpen) { ui.meOpen = false; renderMe(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.meOpen && !ui.modal) { ui.meOpen = false; renderMe(); var b = document.getElementById("mebtn"); if (b) b.focus(); } });
-  // the name is a link to the page's own address (the site, or demo.html), so a click loads the home page afresh; a draft typed a moment
-  // ago is written to this browser first, so the reload never loses it
+  // the name: home, and everything read again from the server, inside this page (Moshe 12.11.2026). A reload took him out of the installed
+  // app's window or out of the site, so a plain click never loads the page: it goes home, reads it all again (refreshLive, the same full read
+  // as a return to the page), and the page breathes once while it does. A draft typed a moment ago is kept first. The address stays as the
+  // link's target only for opening it elsewhere (a middle click, Ctrl+click)
   (function () {
     var bb = document.querySelector(".brand-box"); if (!bb) return;
     bb.setAttribute("href", location.pathname);
-    bb.addEventListener("click", function () { clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (e) {} });
+    bb.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
+      e.preventDefault();
+      clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (x) {}
+      go("__home"); toTop();
+      var mainEl = document.getElementById("main");
+      if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
+      if (LIVE && state.me) refreshLive(true);
+    });
   })();
   // a member inside a forum they see (a private forum, a group) writes there, never by mistake in the open forum; anywhere else, the open forum
   function pubHere() { var sp = space(ui.space); return sp && sp.kind === "forum" && canSee(sp) ? sp : space("general"); }
