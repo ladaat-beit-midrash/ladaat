@@ -2,6 +2,8 @@
 {
   "name": "divine-sunset-7d29",
   "compatibility_date": "2026-10-01",
-  "assets": { "directory": "./public" },
+  // worker.js runs first on every request, only to send http:// to https:// (12.11.2026); everything else is the files as before
+  "main": "worker.js",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "preview_urls": false
 }

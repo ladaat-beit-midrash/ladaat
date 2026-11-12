@@ -3,7 +3,8 @@
 {
   "name": "ladaat-staging",
   "compatibility_date": "2026-10-01",
-  "assets": { "directory": "./public-staging" },
+  "main": "worker.js",
+  "assets": { "directory": "./public-staging", "binding": "ASSETS", "run_worker_first": true },
   "workers_dev": true,
   "preview_urls": false
 }
