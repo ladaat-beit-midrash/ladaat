@@ -1328,6 +1328,9 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .side-foot { border-top: 1px solid var(--line); padding-top: 12px; }
 .navitem .ic { width: 18px; height: 18px; margin-inline: 5px; }
 .brand-box { cursor: pointer; }
+a.brand-box, a.brand-box:hover, a.brand-box:focus-visible { color: inherit; text-decoration: none; }
+a.brand-box { transition: opacity .18s ease; }
+a.brand-box:hover { opacity: .86; }
 /* outline icons: blue line, white fill */
 .ic { width: 17px; height: 17px; flex: none; fill: var(--surface); stroke: var(--accent); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
@@ -3355,11 +3358,11 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   <header class="top">
     <div class="wrap head-grid">
       <nav class="topnav" id="topnav" aria-label="תפריט ראשי"></nav>
-      <div class="brand-box" role="link" tabindex="0" aria-label="לדעת, לעמוד הבית">
+      <a class="brand-box" href="./" aria-label="לדעת, לעמוד הבית">
         <h1 class="brand">לדעת</h1>
         <div class="motto">ולא יהיה עסק כל העולם אלא לדעת את ה׳</div>
         <div class="motto2"></div>
-      </div>
+      </a>
       <div class="top-tools">
         <button class="icon-btn" id="fullbtn" type="button" aria-label="מסך מלא" title="מסך מלא"></button>
         <span id="bellslot"></span>
@@ -5575,7 +5578,13 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
   document.addEventListener("click", function () { if (ui.meOpen) { ui.meOpen = false; renderMe(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.meOpen && !ui.modal) { ui.meOpen = false; renderMe(); var b = document.getElementById("mebtn"); if (b) b.focus(); } });
-  document.querySelector(".brand-box").addEventListener("click", function () { go("__home"); });
+  // the name is a link to the page's own address (the site, or demo.html), so a click loads the home page afresh; a draft typed a moment
+  // ago is written to this browser first, so the reload never loses it
+  (function () {
+    var bb = document.querySelector(".brand-box"); if (!bb) return;
+    bb.setAttribute("href", location.pathname);
+    bb.addEventListener("click", function () { clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (e) {} });
+  })();
   // a member inside a forum they see (a private forum, a group) writes there, never by mistake in the open forum; anywhere else, the open forum
   function pubHere() { var sp = space(ui.space); return sp && sp.kind === "forum" && canSee(sp) ? sp : space("general"); }
   document.getElementById("pub").addEventListener("click", function () { var sp = pubHere(); openPublish(sp ? sp.id : "general", navOn() ? "thread" : "article"); });
