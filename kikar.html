@@ -2230,6 +2230,44 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .wk-faces { display: flex; gap: 12px; flex-wrap: wrap; }
 .wk-faces button { display: flex; flex-direction: column; align-items: center; gap: 4px; border: none; background: none; cursor: pointer; font: inherit; font-size: .78rem; color: var(--ink); padding: 4px; border-radius: 8px; }
 .wk-faces button:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* Moshe 12.11.2026, "חידוש השבוע": quiet and dignified; the kicker in blue with a fine gold line under it, the words as a quotation, the count in gold */
+.cw-card { display: flex; flex-direction: column; gap: 10px; padding: 18px 24px 16px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: 12px; background: var(--surface); }
+.cw-kicker { align-self: flex-start; display: inline-flex; flex-direction: column; gap: 6px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; color: var(--accent); }
+.cw-kicker::after { content: ""; display: block; width: 80%; align-self: center; height: 2px; background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
+.cw-title { margin: 0; font-family: var(--f-display); font-size: 1.22rem; color: var(--accent); }
+.cw-quote { margin: 0; padding: 10px 16px; border-inline-start: 3px solid var(--accent); border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  font-family: var(--f-display); font-size: 1.04rem; line-height: 1.75; color: var(--ink); }
+.cw-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .86rem; color: var(--muted); }
+.cw-n { color: var(--gilt); font-weight: 600; }
+/* TRACKS (off by default): a group's study track at the top of its forum; the bar in blue, where the pace would have the group as a fine gold mark */
+.trk-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
+.trk { display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+.trk-top, .trk-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.trk-kicker { font-size: .76rem; font-weight: 600; color: var(--accent); letter-spacing: .02em; }
+.trk-title { margin: 0; font-family: var(--f-display); font-size: 1.3rem; color: var(--accent); }
+.trk-meta { font-size: .84rem; color: var(--muted); }
+.trk-bar { position: relative; height: 7px; margin: 4px 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.trk-fill { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; border-radius: 99px; background: var(--accent); transition: width .25s ease; }
+.trk-pace { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-inline-start: -1px; border-radius: 2px; background: var(--pres-gold); }
+.trk-line { font-size: .9rem; color: var(--ink); }
+.trk-line b { font-weight: 600; }
+.trk-turn { display: inline-flex; align-items: center; gap: 8px; }
+.trk-done { color: var(--gilt); font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; }
+.trk-empty { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--muted); }
+.trk-go { cursor: pointer; border-radius: 12px; outline: none; }
+.trk-go:hover .trk, .trk-go:focus-visible .trk { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.trk-rot { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; }
+.trk-rot label { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
+/* "מקורות הדיון": the sources of a thread, each with the messages that cited it */
+.tsrc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
+.tsrc-list > li { display: flex; flex-direction: column; gap: 4px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.tsrc-ref { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.tsrc-open { border: none; background: none; padding: 0; cursor: pointer; font-family: var(--f-display); font-weight: 700; font-size: 1.05rem; color: var(--accent); text-align: start; }
+.tsrc-open:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.tsrc-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: .84rem; color: var(--muted); }
+.tsrc-who button { border: none; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 30%, transparent); text-underline-offset: 3px; }
 /* the network map */
 .net-wrap { display: flex; flex-direction: column; gap: 8px; }
 /* the network map: no box, soft tapered ties in the site's blue, members as their seals with the gold presence ring, gold only for tags and the focused member */
@@ -2944,6 +2982,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   var QUIET_CONFIRM = true;
   // a trial, off until Moshe approves: one place for navigation (the right sidebar), the top bar keeps only the name and the actions
   var ONE_NAV = false;
+  // TRACKS: group study tracks (update-91.sql). A circle or a private forum picks a masechet or a sefer and a pace; one shared progress bar
+  // and the order of who gives the next shiur. Off until Moshe opens it: true shows it at the top of every circle and private forum,
+  // and in a panel "מסלולי הלימוד שלי" on the home page. The demonstration alone also opens it with ?tracks=1 in the address, for a look
+  var TRACKS = false || (DEMO_SITE && /[?&]tracks=1(&|$)/.test(location.search));
+  // CHIDDUSH_WEEK: "חידוש השבוע" on "בית המדרש במבט" and in the weekly summary: the message with the most "חידוש" marks this week, counted, no AI
+  var CHIDDUSH_WEEK = true;
+  // THREAD_SOURCES: "מקורות הדיון" in a thread's ⋯ menu: every source the discussion mentioned, each with the messages that cited it
+  var THREAD_SOURCES = true;
   // reading and writing aids; each member can turn any of them off in "הגדרות אישיות" (prefs.off), on top of these site switches
   var FLOAT_QUOTE = true;    // a small "ציטוט" pill over text one selects in a message
   var JUMP_UNREAD = true;    // a thread opens at its first unread message
@@ -4120,6 +4166,54 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       wrap.appendChild(rb);
     });
     return wrap;
+  }
+  // ---------- THREAD_SOURCES, "מקורות הדיון": every source the discussion mentioned, in the order it first came up: the sources attached
+  // to messages (p.sources) and the Bavli references written inside them (REF_RE, as AUTO_REF reads them). The same daf and amud written
+  // in two ways ("ברכות ח ע״א", "ברכות ח.", "ברכות ח, א") is one source. Each opens inside the site, and in Otzaria on the member's computer
+  function bavliKey(ref) {
+    var r = String(ref || "").replace(/["״׳'“”]/g, "").replace(/^מסכת /, "").replace(/\s+/g, " ").trim();
+    var m = r.match(new RegExp("^(" + BAVLI.join("|") + ") (?:דף )?([א-ת]{1,3})(?:[ ,]*(?:ע)?([אב])(?![א-ת])|\\s*([.:]))?"));
+    if (!m || !DAF_NUM.test(m[2])) return r;
+    var side = m[3] || (m[4] === "." ? "א" : m[4] === ":" ? "ב" : "");
+    return m[1] + "|" + libGem(m[2]) + "|" + side;
+  }
+  function threadSourceList(t) {
+    var map = {}, order = [];
+    function add(ref, p, src) {
+      var k = bavliKey(ref); if (!k) return;
+      var e = map[k];
+      if (!e) { e = map[k] = { ref: String(ref).trim(), src: src || { ref: String(ref).trim() }, posts: [] }; order.push(e); }
+      else if (src && src.text && !e.src.text) e.src = src;
+      if (e.posts.indexOf(p) === -1) e.posts.push(p);
+    }
+    t.posts.slice().sort(function (a, b) { return a.ts - b.ts; }).forEach(function (p) {
+      if (p.deleted || p.pending) return;
+      (p.sources || []).forEach(function (x) { if (x && x.ref) add(x.ref, p, x); });
+      var txt = plain(p.text || ""), m; REF_RE.lastIndex = 0;
+      while ((m = REF_RE.exec(txt))) { var daf = m[2].replace(/["״׳']/g, ""); if (daf && daf !== "א" && DAF_NUM.test(daf)) add(m[0].replace(/^מסכת /, ""), p); }
+    });
+    return order;
+  }
+  function threadSourcesModal(m) {
+    var t = thread(m.t), s = t && space(t.spaceId);
+    if (!t || !s) return h("div", { class: "modal" }, h("p", { text: "השרשור לא נמצא." }));
+    var list = threadSourceList(t), day = hebFmt({ day: "numeric", month: "short" });
+    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "מקורות הדיון" },
+      h("h3", { text: "מקורות הדיון" }),
+      h("p", { class: "legend", text: list.length ? "המקורות שהוזכרו בשרשור ״" + t.title + "״, לפי סדר הופעתם. ליד כל מקור, ההודעות שהביאו אותו."
+        : "בשרשור ״" + t.title + "״ עוד לא הוזכרו מקורות." }),
+      list.length ? h("ol", { class: "tsrc-list" }, list.map(function (e) {
+        return h("li", null,
+          h("div", { class: "tsrc-ref" },
+            h("button", { class: "tsrc-open", type: "button", title: "פתיחת המקור", onclick: function () { openModal({ kind: "source", src: e.src }); } }, e.ref),
+            otzariaLink(e.ref)),
+          h("div", { class: "tsrc-who" },
+            h("span", { text: e.posts.length === 1 ? "הובא בהודעה של" : "הובא ב-" + e.posts.length + " הודעות:" }),
+            e.posts.map(function (p) {
+              return h("button", { type: "button", title: snippet(p.text || "", 120), onclick: function () { closeModal(); go(s.id, t.id, p.id); } }, user(p.author).name + " · " + day.format(p.ts));
+            })));
+      })) : null,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
   }
   function sourcesEl(p) {
     return (p.sources || []).map(function (x) {
@@ -5690,7 +5784,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (s.kind === "chat") { main.replaceChildren(headFor(s), renderChat(s)); return; }
     if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
     main.replaceChildren.apply(main, [headFor(s), t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
-      t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
+      !t ? trackPanel(s) : null, t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
   }
 
   // ---------- what's new ----------
@@ -6233,7 +6327,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "wk-row" },
         // the hot discussion is shown by its opening message, so it never repeats the chiddush beside it
         hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts[0] || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
-        best ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "חידוש השבוע" }), glPost(best, glLikes(best.p) + " סימונים")) : null,
+        best && !CHIDDUSH_WEEK ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "חידוש השבוע" }), glPost(best, glLikes(best.p) + " סימונים")) : null,
         fresh.length ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הצטרפו השבוע" }),
           h("div", { class: "wk-faces" }, fresh.map(function (u) { return h("button", { type: "button", title: u.name, onclick: function () { openProfile(u.id); } }, avatar(u.id, "sm"), h("span", { text: first(u.id) })); }))) : null));
   }
@@ -6508,6 +6602,29 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       })) : h("p", { class: "gl-empty", text: "אין בשורות בחודש האחרון. כשיש שמחה, אפשר לבשר עליה כאן." }));
   }
 
+  // ---------- "חידוש השבוע" (Moshe, 12.11.2026): the message written this week that got the most "חידוש" marks (💡), counted, no AI.
+  // From the open discussions only (glItems), like the rest of this page; the author's own mark is not counted, nor members who asked not to be ranked.
+  // The weekly mail carries the same (update-91.sql, week_chiddush), and so does the weekly summary's preview (digest)
+  function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
+  function weekChiddush(xs) {
+    return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
+      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; })[0] || null;
+  }
+  function chiddushWord(n) { return n === 1 ? "סימון ״חידוש״ אחד" : n + " סימוני ״חידוש״"; }
+  function chiddushCard() {
+    var x = weekChiddush(glItems(glSince("week")));
+    if (!x) return null;
+    return h("section", { class: "cw-card", "aria-label": "חידוש השבוע" },
+      h("span", { class: "cw-kicker", text: "חידוש השבוע" }),
+      h("h3", { class: "cw-title", text: x.t.title }),
+      h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
+      h("div", { class: "cw-foot" },
+        h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
+        nameBtn(x.p.author),
+        h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+  }
   function renderGlance() {
     var hidden = me().noRank;
     glStatsEnsure();
@@ -6518,6 +6635,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "בשורה טובה") : null),
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
+      CHIDDUSH_WEEK ? chiddushCard() : null,
       h("div", { class: "gl-grid" },
         glCard("likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים", glRank("likes", "סימונים")),
         glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
@@ -6743,6 +6861,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           ),
         h("div", { class: "main" },
           learnPanel(),
+          trackHomePanel(),
           myWeekPanel(),
           quickShare(),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
@@ -9504,6 +9623,204 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         h("div", { class: "row", style: "padding:0 16px 14px" },
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "train", tab: "learn" }); } }, "הנחיות פעילות, רעיונות שאושרו ולמידה מהפורומים"))));
   }
+  // ---------- TRACKS: group study tracks (update-91.sql; the switch is off). A circle or a private forum picks a masechet or a sefer and a pace.
+  // One shared bar shows where the group stands (done_unit), with a fine gold mark where the pace would have it, and a turn order says who gives
+  // the next shiur. Live: the table study_tracks, which only members who see the place can read or change; the demonstration keeps them in state.studyTracks
+  var BAVLI_END = { "ברכות": 64, "שבת": 157, "עירובין": 105, "פסחים": 121, "שקלים": 22, "יומא": 88, "סוכה": 56, "ביצה": 40, "ראש השנה": 35, "תענית": 31, "מגילה": 32,
+    "מועד קטן": 29, "חגיגה": 27, "יבמות": 122, "כתובות": 112, "נדרים": 91, "נזיר": 66, "סוטה": 49, "גיטין": 90, "קידושין": 82, "בבא קמא": 119, "בבא מציעא": 119,
+    "בבא בתרא": 176, "סנהדרין": 113, "מכות": 24, "שבועות": 49, "עבודה זרה": 76, "הוריות": 14, "זבחים": 120, "מנחות": 110, "חולין": 142, "בכורות": 61, "ערכין": 34,
+    "תמורה": 34, "כריתות": 28, "מעילה": 22, "תמיד": 33, "נדה": 73 };
+  var TRK_UNITS = { "דף": "דפים", "פרק": "פרקים", "סימן": "סימנים", "עמוד": "עמודים" };
+  var TRK = { list: null, busy: false };
+  function trkAll() {
+    if (!TRACKS) return [];
+    if (!LIVE) return state.studyTracks || (state.studyTracks = []);
+    if (!TRK.list && !TRK.busy) {
+      TRK.busy = true;
+      window.LADAAT_DB.client.from("study_tracks").select("*").order("created_at").then(function (r) {
+        TRK.busy = false; TRK.list = (r && !r.error && r.data) || []; renderMain();
+      }, function () { TRK.busy = false; TRK.list = []; });
+    }
+    return TRK.list || [];
+  }
+  function trkU(tr) { return tr.kind === "bavli" ? "דף" : tr.unit_word || "פרק"; }
+  function trkUnit(tr, n) { return trkU(tr) + " " + hebNum(n); }
+  function trkName(tr) { return (tr.kind === "bavli" ? "מסכת " : "") + tr.book; }
+  function trkPaceWord(v, u) {
+    var pl = TRK_UNITS[u] || u; v = Number(v);
+    if (v === 3) return "שלושה " + pl + " ביום";
+    if (v === 2) return "שני " + pl + " ביום";
+    if (v === 1) return u + " ביום";
+    if (v === 0.5) return "עמוד ביום";
+    if (Math.abs(v - 2 / 7) < 1e-6) return "שני " + pl + " בשבוע";
+    if (Math.abs(v - 1 / 7) < 1e-6) return u + " בשבוע";
+    return v + " " + pl + " ביום";
+  }
+  function trkPaces(kind) { return (kind === "bavli" ? [3, 2, 1, 0.5, 2 / 7, 1 / 7] : [3, 2, 1, 2 / 7, 1 / 7]); }
+  // where the pace would have the group by today: the units of every full day since the start, and today's
+  function trkDue(tr) {
+    var d = Math.round((new Date(new Date().toLocaleDateString("en-CA") + "T12:00:00") - new Date(tr.started_on + "T12:00:00")) / DAY);
+    if (!(d >= 0)) return tr.first_unit - 1;
+    return Math.min(tr.last_unit, tr.first_unit - 1 + Math.floor((d + 1) * Number(tr.pace) + 1e-9));
+  }
+  // a change is shown at once; on the live site it is undone, with a word, when the database refuses it
+  function trkWrite(tr, fields, done) {
+    var old = {}; Object.keys(fields).forEach(function (k) { old[k] = tr[k]; tr[k] = fields[k]; });
+    renderMain();
+    if (!LIVE) { save(); if (done) done(); return; }
+    window.LADAAT_DB.client.from("study_tracks").update(fields).eq("id", tr.id).select().single().then(function (r) {
+      if (r.error || !r.data) throw r.error || new Error("no row");
+      Object.keys(r.data).forEach(function (k) { tr[k] = r.data[k]; }); renderMain(); if (done) done();
+    }).catch(function () { Object.keys(old).forEach(function (k) { tr[k] = old[k]; }); renderMain(); toast("השינוי לא נשמר. נסו שוב."); });
+  }
+  function trackCard(tr, s, compact) {
+    var total = tr.last_unit - tr.first_unit + 1, done = tr.done_unit == null ? tr.first_unit - 1 : tr.done_unit, due = trkDue(tr);
+    var count = Math.max(0, done - tr.first_unit + 1), pct = Math.min(1, count / total), duePct = Math.max(0, Math.min(1, (due - tr.first_unit + 1) / total));
+    var finished = done >= tr.last_unit, next = Math.max(done + 1, tr.first_unit), left = tr.last_unit - Math.max(done, tr.first_unit - 1);
+    var u = trkU(tr), pl = TRK_UNITS[u] || u, turns = tr.turns || [], at = (tr.turn_at || 0) % Math.max(turns.length, 1), who = turns.length ? turns[at] : null;
+    var lag = due - done;
+    return h("div", { class: "trk" },
+      h("div", { class: "trk-top" },
+        h("span", { class: "trk-kicker", text: compact ? spaceTitle(s) : "מסלול הלימוד של החבורה" }),
+        h("span", { class: "spacer" }),
+        h("span", { class: "trk-meta", text: trkPaceWord(tr.pace, u) + " · מ" + trkUnit(tr, tr.first_unit) + " עד " + trkUnit(tr, tr.last_unit) }),
+        !compact ? h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "track", s: s.id, id: tr.id }); } }, "עריכה") : null),
+      h("h3", { class: "trk-title", text: trkName(tr) }),
+      h("div", { class: "trk-bar", role: "progressbar", "aria-label": "ההתקדמות של החבורה", "aria-valuemin": "0", "aria-valuemax": String(total), "aria-valuenow": String(count) },
+        h("span", { class: "trk-fill", style: "width:" + (pct * 100).toFixed(2) + "%" }),
+        !finished && duePct > 0 ? h("span", { class: "trk-pace", title: "לפי הקצב: " + trkUnit(tr, due), style: "inset-inline-start:" + (duePct * 100).toFixed(2) + "%" }) : null),
+      h("div", { class: "trk-line" },
+        finished ? h("span", { class: "trk-done", text: "החבורה סיימה את " + trkName(tr) + ". הדרן עלך!" })
+          : h("span", null,
+              done < tr.first_unit ? "עוד לא התחלנו" : h("span", null, "הגענו עד ", h("b", { text: trkUnit(tr, done) })),
+              " · " + (lag > 0 ? "לפי הקצב: " + trkUnit(tr, due) : lag < 0 ? "מקדימים את הקצב" : "בדיוק לפי הקצב") +
+              " · " + (left === 1 ? "נשאר " + u + " אחד" : "נשארו " + left + " " + pl)),
+        h("span", { class: "spacer" }),
+        !finished && !compact ? h("button", { class: "btn sm", type: "button", onclick: function () {
+          trkWrite(tr, { done_unit: Math.min(tr.last_unit, next) }, function () { toast(next >= tr.last_unit ? "סיום! הדרן עלך " + trkName(tr) : "נרשם: החבורה סיימה את " + trkUnit(tr, next)); });
+        } }, "סיימנו את " + trkUnit(tr, next)) : null),
+      who && !finished ? h("div", { class: "trk-line" },
+        h("span", { class: "trk-turn" }, h("span", { text: "את השיעור הבא מוסר" }), avatar(who, "sm"), h("b", { text: user(who).name })),
+        tr.last_by ? h("span", { class: "trk-meta", text: "· הקודם: " + user(tr.last_by).name + (tr.last_at ? ", " + ago(new Date(tr.last_at).getTime()) : "") }) : null,
+        h("span", { class: "spacer" }),
+        !compact ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          var nx = turns[(at + 1) % turns.length];
+          trkWrite(tr, { last_by: who, last_at: new Date().toISOString(), turn_at: (at + 1) % turns.length }, function () { toast("יישר כח! הבא בתור: " + user(nx).name); });
+        } }, "השיעור נמסר") : null,
+        !compact && turns.length > 1 ? h("button", { class: "act", type: "button", title: "מעבר לבא בתור, בלי לרשום שיעור", onclick: function () { trkWrite(tr, { turn_at: (at + 1) % turns.length }); } }, "דילוג") : null) : null);
+  }
+  // at the top of a circle or a private forum
+  function trackPanel(s) {
+    if (!TRACKS || !s || s.kind !== "forum" || s.public || s.fixed) return null;
+    var list = trkAll().filter(function (tr) { return tr.space_id === s.id; });
+    return h("div", { class: "trk-wrap" },
+      list.map(function (tr) { return trackCard(tr, s, false); }),
+      h("div", { class: "trk-empty" },
+        list.length ? null : h("span", { text: "מסלול לימוד משותף: בוחרים מסכת או ספר וקצב, ורואים יחד כמה נלמד ומי מוסר את השיעור הבא." }),
+        h("span", { class: "spacer" }),
+        list.length < 10 ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "track", s: s.id }); } }, "＋ מסלול לימוד") : null));
+  }
+  // on the home page, beside the daily learning
+  function trackHomePanel() {
+    if (!TRACKS) return null;
+    var list = trkAll().filter(function (tr) { var s = space(tr.space_id); return s && canSee(s); });
+    if (!list.length) return null;
+    return h("div", { class: "panel" }, h("h4", null, "מסלולי הלימוד שלי"),
+      h("div", { class: "main", style: "gap:10px;padding:0 16px 16px" }, list.map(function (tr) {
+        var s = space(tr.space_id);
+        return h("div", { class: "trk-go", role: "link", tabindex: "0", title: "ל" + spaceTitle(s), onclick: function () { go(s.id); },
+          onkeydown: function (e) { if (e.key === "Enter") go(s.id); } }, trackCard(tr, s, true));
+      })));
+  }
+  function trackModal(m) {
+    var s = space(m.s), tr = m.id ? trkAll().find(function (x) { return x.id === m.id; }) : null;
+    if (!s || (m.id && !tr)) return h("div", { class: "modal" }, h("p", { text: "המסלול לא נמצא." }), h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
+    var f = m.f || (m.f = tr ? { kind: tr.kind, book: tr.book, first: tr.first_unit, last: tr.last_unit, unit: tr.unit_word, pace: Number(tr.pace), from: tr.started_on, turns: (tr.turns || []).slice() }
+      : { kind: "bavli", book: "ברכות", first: 2, last: BAVLI_END["ברכות"], unit: "דף", pace: 1, from: new Date().toLocaleDateString("en-CA"), turns: s.members.slice() });
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    function num(id, v, min) { var i = h("input", { id: id, type: "number", min: String(min), max: "5000", step: "1", style: "width:100%" }); i.value = String(v); return i; }
+    var kindSeg = h("div", { class: "seg", role: "group", "aria-label": "מה לומדים" }, [["bavli", "מסכת בבלי"], ["book", "ספר אחר"]].map(function (x) {
+      return h("button", { type: "button", "aria-pressed": f.kind === x[0] ? "true" : "false", onclick: function () {
+        if (f.kind === x[0]) return;
+        f.kind = x[0];
+        if (x[0] === "bavli") { f.book = BAVLI_END[f.book] ? f.book : "ברכות"; f.first = 2; f.last = BAVLI_END[f.book]; f.unit = "דף"; }
+        else { f.book = ""; f.first = 1; f.last = 10; f.unit = "פרק"; if (f.pace === 0.5) f.pace = 1; }
+        renderModal();
+      } }, x[1]);
+    }));
+    var book = f.kind === "bavli"
+      ? h("select", { id: "trk-book", onchange: function () { f.book = this.value; f.first = f.book === "תמיד" ? 25 : 2; f.last = BAVLI_END[f.book]; renderModal(); } },
+          BAVLI.map(function (b) { return h("option", { value: b, selected: b === f.book }, b); }))
+      : h("input", { id: "trk-book", type: "text", maxlength: "80", placeholder: "למשל: מסילת ישרים", oninput: function () { f.book = this.value; } });
+    if (f.kind !== "bavli") book.value = f.book;
+    var unit = f.kind === "bavli" ? null : h("select", { id: "trk-unit", onchange: function () { f.unit = this.value; renderModal(); } },
+      Object.keys(TRK_UNITS).map(function (k) { return h("option", { value: k, selected: k === f.unit }, k); }));
+    var firstIn = num("trk-first", f.first, 0), lastIn = num("trk-last", f.last, 1);
+    firstIn.oninput = function () { f.first = Number(this.value); }; lastIn.oninput = function () { f.last = Number(this.value); };
+    var u = f.kind === "bavli" ? "דף" : f.unit;
+    var pace = h("select", { id: "trk-pace", onchange: function () { f.pace = Number(this.value); } }, trkPaces(f.kind).map(function (v) {
+      return h("option", { value: String(v), selected: Math.abs(v - f.pace) < 1e-6 }, trkPaceWord(v, u));
+    }));
+    var from = h("input", { id: "trk-from", type: "date", oninput: function () { f.from = this.value; } }); from.value = f.from;
+    var people = s.members.filter(function (id) { return state.users.some(function (x) { return x.id === id; }); });
+    var rot = h("ul", { class: "trk-rot" }, people.map(function (id) {
+      var c = h("input", { type: "checkbox", checked: f.turns.indexOf(id) !== -1, onchange: function () {
+        if (this.checked) { if (f.turns.indexOf(id) === -1) f.turns.push(id); } else f.turns = f.turns.filter(function (x) { return x !== id; });
+      } });
+      return h("li", null, h("label", null, c, avatar(id, "sm"), h("span", { text: user(id).name })));
+    }));
+    function submit(e) {
+      e.preventDefault();
+      var b = String(f.kind === "bavli" ? f.book : book.value).trim(), a = Math.round(Number(f.first)), z = Math.round(Number(f.last));
+      if (!b) { err.textContent = "חסר שם הספר."; return; }
+      if (!(a >= 0 && z >= a && z <= 5000)) { err.textContent = "הטווח לא תקין: ה" + u + " האחרון צריך לבוא אחרי הראשון."; return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f.from || "")) { err.textContent = "חסר תאריך ההתחלה."; return; }
+      // the order of the turns is the order of the place's members
+      var turns = people.filter(function (id) { return f.turns.indexOf(id) !== -1; });
+      var row = { book: b.slice(0, 80), kind: f.kind, first_unit: a, last_unit: z, unit_word: u, pace: f.pace, started_on: f.from, turns: turns };
+      if (tr) {
+        if (tr.done_unit != null && tr.done_unit > z) row.done_unit = z;
+        if (JSON.stringify(turns) !== JSON.stringify(tr.turns || [])) row.turn_at = 0;
+        closeModal(); trkWrite(tr, row, function () { toast("המסלול עודכן"); });
+        return;
+      }
+      row.space_id = s.id; row.created_by = state.me;
+      if (!LIVE) { row.id = "trk" + Date.now(); row.done_unit = null; row.turn_at = 0; row.created_at = new Date().toISOString(); trkAll().push(row); save(); closeModal(); renderMain(); toast("המסלול נפתח. בהצלחה!"); return; }
+      err.textContent = "שומר…";
+      window.LADAAT_DB.client.from("study_tracks").insert(row).select().single().then(function (r) {
+        if (r.error || !r.data) throw r.error || new Error("no row");
+        (TRK.list = TRK.list || []).push(r.data); closeModal(); renderMain(); toast("המסלול נפתח. בהצלחה!");
+      }).catch(function () { err.textContent = "המסלול לא נשמר. נסו שוב."; });
+    }
+    function remove() {
+      if (!m.armed) { m.armed = true; renderModal(); return; }
+      function local() { if (LIVE) TRK.list = (TRK.list || []).filter(function (x) { return x !== tr; }); else state.studyTracks = trkAll().filter(function (x) { return x !== tr; }); save(); closeModal(); renderMain(); toast("המסלול נמחק"); }
+      if (!LIVE) { local(); return; }
+      window.LADAAT_DB.client.from("study_tracks").delete().eq("id", tr.id).select().then(function (r) {
+        if (r.error || !r.data || !r.data.length) throw r.error || new Error("not removed");
+        local();
+      }).catch(function () { err.textContent = "המחיקה לא הצליחה. רק מי שפתח את המסלול, או ההנהלה, יכולים למחוק אותו."; });
+    }
+    var canDel = tr && (tr.created_by === state.me || isAdmin());
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": tr ? "עריכת מסלול הלימוד" : "מסלול לימוד חדש", onsubmit: submit },
+      h("h3", { text: tr ? "עריכת מסלול הלימוד" : "מסלול לימוד ל" + spaceTitle(s) }),
+      h("p", { class: "legend", text: "החבורה לומדת יחד: פס אחד מראה עד היכן הגיעה, וקו זהב דק מראה היכן הייתה לפי הקצב. כל חבר בקבוצה יכול לרשום התקדמות ושיעור שנמסר." }),
+      kindSeg,
+      h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
+        h("label", { class: "field", for: "trk-book", style: "flex:2;min-width:200px" }, f.kind === "bavli" ? "המסכת" : "הספר", book),
+        unit ? h("label", { class: "field", for: "trk-unit", style: "flex:1;min-width:110px" }, "לומדים לפי", unit) : null),
+      h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
+        h("label", { class: "field", for: "trk-first", style: "flex:1;min-width:110px" }, "מ" + u, firstIn),
+        h("label", { class: "field", for: "trk-last", style: "flex:1;min-width:110px" }, "עד " + u, lastIn),
+        h("label", { class: "field", for: "trk-pace", style: "flex:2;min-width:180px" }, "הקצב", pace),
+        h("label", { class: "field", for: "trk-from", style: "flex:1;min-width:150px" }, "מתחילים ב", from)),
+      h("div", { class: "field" }, h("span", { text: "תור מוסרי השיעור, לפי הסדר" }), rot),
+      err,
+      h("div", { class: "row end" },
+        canDel ? h("button", { class: "btn quiet danger" + (m.armed ? " armed" : ""), type: "button", style: "margin-inline-end:auto", onclick: remove }, m.armed ? "ללחוץ שוב למחיקה" : "מחיקת המסלול") : null,
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "submit" }, tr ? "שמירה" : "פתיחת המסלול")));
+  }
   function learnPanel() {
     if (isAdmin()) setTimeout(aiAutoAdmin, 1500);
     var learn = todayDafim();
@@ -11500,6 +11817,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
         unreadBtn(s, t),
         readBtn(),
+        THREAD_SOURCES ? h("button", { class: "act", type: "button", title: "כל המקורות שהוזכרו בשרשור, וליד כל אחד ההודעות שציטטו אותו",
+          onclick: function () { ui.thMore = null; renderMain(); openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות הדיון") : null,
         h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { ui.thMore = null; renderMain(); printThread(); } }, icon("print"), "הדפסה / PDF"),
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
@@ -13763,7 +14082,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var perThread = {};
     week.forEach(function (x) { if (x.t) perThread[x.t.id] = (perThread[x.t.id] || 0) + 1; });
     var hot = Object.keys(perThread).map(function (tid) { return { t: thread(tid), n: perThread[tid] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
-    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot,
+    var best = CHIDDUSH_WEEK ? weekChiddush(glItems(since)) : null;
+    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot, best: best,
       wrote: mine.filter(function (x) { return x.p.ts >= since; }).length };
   }
 
@@ -13943,6 +14263,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("ul", { class: "mail-list" }, weekNotes.slice(0, 12).map(function (n) { return h("li", null, mailA(n.text, function () { openNote(n); })); }))) : null,
           d.active.length ? h("div", null, h("b", null, "הפורומים והשיחות הפעילים השבוע"),
             h("ul", { class: "mail-list" }, d.active.slice(0, 6).map(function (x) { return h("li", null, mailA(spaceTitle(x.s) + " · " + x.n + " הודעות", function () { go(x.s.id); })); }))) : null,
+          d.best ? h("div", null, h("b", null, "חידוש השבוע"),
+            h("ul", { class: "mail-list" }, h("li", null, mailA(d.best.t.title + " · " + user(d.best.p.author).name + ": " + snippet(d.best.p.text, 90) + " (" + chiddushWord(chiddushCount(d.best.p)) + ")",
+              function () { go(d.best.s.id, d.best.t.id, d.best.p.id); })))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
             h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + (x.n === 1 ? "הודעה חדשה" : x.n + " הודעות חדשות"), function () { go(x.t.spaceId, x.t.id); })); }))) : null,
           h("p", { class: "legend", text: "הלייקים והתודות נספרים על ההודעות שכתבת בחודש האחרון. המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));
@@ -13973,7 +14296,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
     document.body.appendChild(overlay);
