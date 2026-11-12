@@ -124,11 +124,9 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .navitem:hover { background: var(--sunk); }
 .navitem[aria-current="true"] { background: var(--accent-soft); font-weight: 700; }
 .navitem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* "קראתי לאחרונה": the title on its line, the writer's name small and quiet under it */
-#side .recent-item { align-items: flex-start; padding-block: 5px; }
-#side .recent-item .nm { display: flex; flex-direction: column; gap: 1px; font-size: .9rem !important; }
-#side .recent-item .rc-t, #side .recent-item .rc-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#side .recent-item .rc-a { font-size: .74rem; font-weight: 400; color: var(--muted); letter-spacing: .01em; }
+/* "קראתי לאחרונה": the title alone, the writer only in the hover title */
+#side .recent-item { padding-block: 5px; }
+#side .recent-item .nm { font-size: .9rem !important; }
 .navitem .ct { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .navitem .badge { font-size: .75rem; font-weight: 700; background: var(--ai); color: #fff; border-radius: var(--r-pill); padding: 0 7px; font-variant-numeric: tabular-nums; }
 .empty-note { font-size: .85rem; color: var(--muted); padding: 6px 10px; }

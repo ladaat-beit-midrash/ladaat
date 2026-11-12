@@ -54,7 +54,7 @@
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           sendMark(p),
           moodMark(p),
-          unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
+          // no "חדש" label: the message is already marked as unread (the simplification scan, 12.11.2026)
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
         ),
         p.askedBy ? h("div", { class: "asked-by" }, "לבקשת ", nameBtn(p.askedBy), p.request ? h("span", { text: ": ״" + snippet(p.request, 160) + "״" }) : null) : null,
@@ -204,9 +204,9 @@
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
-      // a thin line between answering the message and keeping it (link, save, unread, edit)
-      h("span", { class: "acts-sep", "aria-hidden": "true" }),
-      h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); } }, icon("link"), "קישור"),
+      // the simplification scan (12.11.2026): on hover only "השב", the like and the quote; link, saving, unread and editing wait in ⋯
+      moreMenu(p, [
+      h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
@@ -214,8 +214,7 @@
         go(s.id); toast("ההודעה סומנה כלא נקראה. היא מחכה לך ב״לא נקראו״ שבסרגל הצד");
       } }, icon("unread"), "סימון כלא נקרא") : null,
       // one's own message, or any message for the management: editing leaves a quiet "נערך" mark
-      (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
-      moreMenu(p))
+      (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null]))
     );
   }
 

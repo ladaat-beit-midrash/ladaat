@@ -100,7 +100,7 @@
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
   // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
   // deleting comes last, in calm red, after a hairline
-  function threadMore(s, t, canPin) {
+  function threadMore(s, t, canPin, facesOn) {
     var open = ui.thMore === t.id;
     var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
       onclick: function (e) {
@@ -118,6 +118,14 @@
     return h("span", { class: "th-more" }, btn,
       h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
         onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        // moved here from the head of the discussion (the simplification scan, 12.11.2026): search, the way of reading, and "סימון כלא נקרא"
+        h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.thMore = null; ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); var q = document.getElementById("ts-q"); if (q) q.focus(); } }, icon("search"), "חיפוש בשרשור"),
+        facesOn ? null : (function (to) {
+          // the member's choice is kept with their settings (Moshe 12.11.2026), and every discussion opens the way they last read
+          return h("button", { class: "act", type: "button", title: to === "flow" ? "כל ההודעות לפי סדר הכתיבה" : "כל תגובה מתחת להודעה שהיא עונה לה",
+            onclick: function () { ui.thMore = null; ui.threadMode = to; if (state.me) { prefsOf(state.me).threadMode = to; save(); } renderMain(); } },
+            icon(to === "flow" ? "textlines" : "msgs"), to === "flow" ? "קריאה רציפה" : "עץ הדיון");
+        })(ui.threadMode === "flow" ? "tree" : "flow"),
         unreadBtn(s, t),
         readBtn(),
         THREAD_SOURCES ? h("button", { class: "act", type: "button", title: "כל המקורות שהוזכרו בשרשור, וליד כל אחד ההודעות שציטטו אותו",

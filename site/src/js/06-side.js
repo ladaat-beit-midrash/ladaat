@@ -79,7 +79,7 @@
       var s = space(t.spaceId); if (!s || s.kind === "chat") return null;
       return h("li", null, h("button", { class: "navitem recent-item", type: "button", title: t.title + " · " + user(t.author).name,
         onclick: function () { go.resume = r.y || 0; go(t.spaceId, t.id); } },
-        h("span", { class: "nm" }, h("span", { class: "rc-t", text: t.title }), h("small", { class: "rc-a", text: user(t.author).name }))));
+        h("span", { class: "nm", text: t.title })));   // the writer only in the hover title (the simplification scan, 12.11.2026)
     }).filter(Boolean).slice(0, 5);
     return rows.length ? foldSection("recent", "קראתי לאחרונה", h("ul", { class: "navlist recent-list" }, rows)) : null;
   }
@@ -269,9 +269,23 @@
     render();
   }
 
+  function spaceMore(s) {
+    var items = [
+      s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), "חברי הקבוצה") : null,
+      !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle ? "צירוף חברים" : "הזמנת משתתפים") : null,
+      // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+      s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "act", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { ui.spMore = null; dockChat(s); } }, icon("msgs"), "פתיחה בחלונית בצד") : null
+    ].filter(Boolean);
+    if (!items.length) return null;
+    var open = ui.spMore === s.id;
+    return h("span", { class: "th-more" },
+      h("button", { class: "act th-more-btn sp-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
+        onclick: function (e) { e.stopPropagation(); ui.spMore = open ? null : s.id; renderMain(); } }, icon("more")),
+      open ? h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onkeydown: function (e) { if (e.key === "Escape") { ui.spMore = null; renderMain(); } } }, items) : null);
+  }
   function headFor(s) {
-    var chip = s.public
-      ? h("span", { class: "chip pub" }, "פתוח לכל " + state.users.length + " החברים")
+    // the general forum has no "פתוח לכל N החברים" chip any more (the simplification scan, 12.11.2026); a private place keeps its count
+    var chip = s.public ? null
       : h("span", { class: "chip lock" }, (s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
     var partner = circlePartner(s);
     return h("div", { class: "head" },
@@ -285,10 +299,8 @@
         s.kind === "forum" ? wanderBtn() : null,
         // a circle's forum and chat are two doors of one place
         partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
-        s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
-        !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, s.circle ? "+ צירוף חברים" : "+ הזמנת משתתפים") : null,
-        // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
-        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בחלונית בצד") : null,
+        // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
+        spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },

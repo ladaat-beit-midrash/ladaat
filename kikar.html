@@ -1601,11 +1601,9 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .navitem:hover { background: var(--sunk); }
 .navitem[aria-current="true"] { background: var(--accent-soft); font-weight: 700; }
 .navitem .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* "קראתי לאחרונה": the title on its line, the writer's name small and quiet under it */
-#side .recent-item { align-items: flex-start; padding-block: 5px; }
-#side .recent-item .nm { display: flex; flex-direction: column; gap: 1px; font-size: .9rem !important; }
-#side .recent-item .rc-t, #side .recent-item .rc-a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#side .recent-item .rc-a { font-size: .74rem; font-weight: 400; color: var(--muted); letter-spacing: .01em; }
+/* "קראתי לאחרונה": the title alone, the writer only in the hover title */
+#side .recent-item { padding-block: 5px; }
+#side .recent-item .nm { font-size: .9rem !important; }
 .navitem .ct { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .navitem .badge { font-size: .75rem; font-weight: 700; background: var(--ai); color: #fff; border-radius: var(--r-pill); padding: 0 7px; font-variant-numeric: tabular-nums; }
 .empty-note { font-size: .85rem; color: var(--muted); padding: 6px 10px; }
@@ -3006,6 +3004,9 @@ body:has(.tour-spot) .acts .sec > * { opacity: 1 !important; visibility: visible
 #main .composer .fmt-bar { max-height: 90px; transition: opacity .2s ease, max-height .24s var(--m-out), padding .24s var(--m-out), margin .24s var(--m-out), visibility 0s; }
 #main .composer:not(:focus-within) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden;
   transition: opacity .16s ease, max-height .22s var(--m-out), padding .22s var(--m-out), margin .22s var(--m-out), visibility 0s .22s; }
+/* the writing form (the simplification scan, 12.11.2026): title, body and publishing; the format bar comes only while the cursor or a selection is in the body,
+   not while writing the title or choosing a tag. The tools (source, file, recording, poll) stay as they are */
+#main .composer.new-card:focus-within:not(:has(.ta-wrap:focus-within, .fmt-bar:focus-within)) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden; }
 body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; padding-block: 3px; margin-block: 0; visibility: visible; }
 /* the thread's head: the name, then one line of quiet facts with the tools at its far end */
 .thread-title > h2 { margin: 0 0 6px; }
@@ -5027,31 +5028,36 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     if (LIVE) window.LADAAT_DB.deleteOwnThread(t.id).then(gone, function () { ui.confirmDelThread = null; renderMain(); toast("אי אפשר למחוק את השרשור: כבר כתבו בו."); });
     else gone();
   }
-  function moreMenu(p) {
+  // extra: the message's quieter actions (link, saving, "סימון כלא נקרא", editing), which since the simplification scan (12.11.2026) wait in this ⋯ menu;
+  // a click on one of them closes the menu first
+  function moreMenu(p, extra) {
     var mine = p.author === state.me;
-    // another member's message: the one thing to do is to tell the management, once (renderMod shows it to them)
+    var ext = (extra || []).filter(Boolean);
+    ext.forEach(function (b) { b.addEventListener("click", function () { ui.more = null; }, true); });
+    // another member's message: besides the quieter actions, the one thing to do is to tell the management, once (renderMod shows it to them)
     if (!mine && !isAdmin()) {
-      if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
+      var canTell = !(p.deleted || p.pending || p.author === AI || !LIVE);
+      if (!canTell && !ext.length) return null;
       var told = (p.reports || []).indexOf(state.me) !== -1;
       if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
+      if (!canTell) return h("span", { class: "more-menu" }, ext,
+        h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
       // a member of ועדת רוח האתר may pass the message to the committee by himself, with a word on why (update-99)
       if (GUARD && GUARD.me === true && GUARD.flag === p.id) return h("span", { class: "more-menu g-flag" },
         h("input", { type: "text", class: "g-flag-in", maxlength: 300, placeholder: "במילה או שתיים: למה", "aria-label": "למה להעביר לוועדה", value: GUARD.flagText,
           oninput: function (e) { GUARD.flagText = e.target.value; }, onkeydown: function (e) { if (e.key === "Enter") guardReport(p); } }),
         h("button", { class: "act", type: "button", onclick: function () { guardReport(p); } }, "העברה לוועדה"),
         h("button", { class: "act qx", type: "button", "aria-label": "ביטול", title: "ביטול", onclick: function () { GUARD.flag = null; renderMain(); } }, icon("close")));
-      return h("span", { class: "more-menu" },
+      return h("span", { class: "more-menu" }, ext,
         told ? h("span", { class: "act", text: "דווח להנהלה" })
           : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
         GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, gName("toCommittee")) : null,
         h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
     }
-    if (ui.more !== p.id) return [
-      // the member's own message: "מחיקה" in plain sight, which opens the menu with the delete ready for its second press
-      mine && !p.pending && !p.deleted ? h("button", { class: "act danger", type: "button", onclick: function () { ui.more = p.id; ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה") : null,
-      h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"))];
+    // deleting one's own message waits in the menu too (the simplification scan: only "השב", the like and the quote come up on hover)
+    if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", title: "עוד", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"));
     var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
-    return h("span", { class: "more-menu" },
+    return h("span", { class: "more-menu" }, ext,
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id
@@ -5500,8 +5506,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       var n = counts[x[0]] || 0;
       return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
-          // something new: only a small quiet dot, no number; the exact number lives in the tooltip (Moshe, simplification item 4)
-          n ? h("span", { class: "nav-ct nav-dot", role: "img", title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), "aria-label": n + (x[0] === "__events" ? " חדשים" : " שלא נקראו") }) : null));
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
@@ -6009,7 +6014,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       var s = space(t.spaceId); if (!s || s.kind === "chat") return null;
       return h("li", null, h("button", { class: "navitem recent-item", type: "button", title: t.title + " · " + user(t.author).name,
         onclick: function () { go.resume = r.y || 0; go(t.spaceId, t.id); } },
-        h("span", { class: "nm" }, h("span", { class: "rc-t", text: t.title }), h("small", { class: "rc-a", text: user(t.author).name }))));
+        h("span", { class: "nm", text: t.title })));   // the writer only in the hover title (the simplification scan, 12.11.2026)
     }).filter(Boolean).slice(0, 5);
     return rows.length ? foldSection("recent", "קראתי לאחרונה", h("ul", { class: "navlist recent-list" }, rows)) : null;
   }
@@ -6199,9 +6204,23 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     render();
   }
 
+  function spaceMore(s) {
+    var items = [
+      s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), "חברי הקבוצה") : null,
+      !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle ? "צירוף חברים" : "הזמנת משתתפים") : null,
+      // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+      s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "act", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { ui.spMore = null; dockChat(s); } }, icon("msgs"), "פתיחה בחלונית בצד") : null
+    ].filter(Boolean);
+    if (!items.length) return null;
+    var open = ui.spMore === s.id;
+    return h("span", { class: "th-more" },
+      h("button", { class: "act th-more-btn sp-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
+        onclick: function (e) { e.stopPropagation(); ui.spMore = open ? null : s.id; renderMain(); } }, icon("more")),
+      open ? h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onkeydown: function (e) { if (e.key === "Escape") { ui.spMore = null; renderMain(); } } }, items) : null);
+  }
   function headFor(s) {
-    var chip = s.public
-      ? h("span", { class: "chip pub" }, "פתוח לכל " + state.users.length + " החברים")
+    // the general forum has no "פתוח לכל N החברים" chip any more (the simplification scan, 12.11.2026); a private place keeps its count
+    var chip = s.public ? null
       : h("span", { class: "chip lock" }, (s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
     var partner = circlePartner(s);
     return h("div", { class: "head" },
@@ -6215,10 +6234,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         s.kind === "forum" ? wanderBtn() : null,
         // a circle's forum and chat are two doors of one place
         partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
-        s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
-        !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, s.circle ? "+ צירוף חברים" : "+ הזמנת משתתפים") : null,
-        // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
-        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בחלונית בצד") : null,
+        // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
+        spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
@@ -7206,7 +7223,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     { sel: function () { return sideItems(["לא נקראו", "השראות"]); }, when: function () { return INSP_PAGE; }, title: "לא נקראו והשראות", text: "״לא נקראו״ אוסף כל מה שעוד לא קראת, לפי דיון. ״השראות״ הוא מקום למשפטים קצרים ולקריאה איטית, ובראשו משפט שמתחלף בכל ביקור." },
     { sel: "#main .wq-strip", at: "home", when: function () { return weekQuestions().length > 0; }, title: "שאלת השבוע", text: "שאלה פתוחה שחבר בחר להציג השבוע. לחיצה עליה מובילה לדיון, ואפשר להצטרף אליו." },
     { sel: "#main .post .acts", at: "thread", title: "תגובה להודעה", text: "מתחת לכל הודעה: ״השב״ כדי לענות לה, ״ציטוט״ כדי לצטט ממנה, ו״לייק״. עמידה עם העכבר על הלייק פותחת עוד סימונים: יישר כח, חידוש, מסכים, צריך עיון." },
-    { sel: "#main .th-more-btn", at: "thread", title: "אפשרויות הדיון", text: "הכפתור ״⋯״ בראש הדיון: סימון כלא נקרא, ייצוא ל-HTML, הדפסה או PDF, ומחיקה כשמותר. בהודעה עצמה, ״⋯״ מאפשר לערוך או למחוק את שלך, ולסמן כלא נקרא הודעה של אחרים." },
+    { sel: "#main .th-more-btn", at: "thread", title: "אפשרויות הדיון", text: "הכפתור ״⋯״ בראש הדיון: חיפוש בשרשור, עץ הדיון או קריאה רציפה, סימון כלא נקרא, ייצוא ל-HTML, הדפסה או PDF, ומחיקה כשמותר. בהודעה עצמה, ״⋯״ מאפשר לערוך או למחוק את שלך, ולסמן כלא נקרא הודעה של אחרים." },
     { sel: "#main .composer .more-toggle", at: "thread", title: "⋯ עוד", text: "האפשרויות הנוספות מחכות כאן, כדי שהכתיבה תישאר פשוטה. בתגובה: ״מחשבה בתהליך״, אם עוד לא גמור אצלך. בכתיבה חדשה: סוג הכתיבה, ״מאחורי החידוש״, ״שבעים פנים״, ״איך זה נוגע בי״ ושיתוף הטיוטה עם חבר." },
     { sel: "#main .thread-title", at: "thread", title: "קריאה", text: "בהודעה ארוכה או במאמר, סימון משפט מציע ״הערה בשוליים״. ״הבאה שלא נקראה״ (או המקש n) קופצת להודעה הבאה שלא קראת. בסוף הדיון מופיעים ״דיונים קרובים״." },
     { sel: "#main .composer .fmt-bar", at: "thread", when: function () { return RICH_EDITOR; }, title: "עיצוב הטקסט", text: "שורת הכלים מדגישה, מטה, מוסיפה כותרת, רשימה, ציטוט וקישור, ו״הערה על מילה״ ו״הסתרה״. הטקסט מוצג כפי שיופיע, וקיצורים כמו Ctrl+B עובדים." },
@@ -7397,8 +7414,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   }
   // ---------- tips: the first time a member reaches each part of the site, a short note explains it ----------
   var TIPS = [
-    { key: "thread", when: function () { return !!ui.thread; }, sel: "#main .thread-bar .seg", title: "קריאה רציפה או עץ הדיון",
-      text: "השרשור נפתח בקריאה רציפה, לפי סדר הזמן. ״עץ הדיון״ מראה מי ענה למי. ״מעקב״ למעלה שולח לך התראה על כל תגובה חדשה." },
+    { key: "thread", when: function () { return !!ui.thread; }, sel: "#main .th-more-btn", title: "קריאה רציפה או עץ הדיון",
+      text: "השרשור נפתח בקריאה רציפה, לפי סדר הזמן. ב״⋯״ שבראש הדיון אפשר לעבור ל״עץ הדיון״, שמראה מי ענה למי, ולחפש בשרשור. ״מעקב״ שולח לך התראה על כל תגובה חדשה." },
     { key: "chat", when: function () { var s = space(ui.space); return !!s && s.kind === "chat"; }, sel: "#main .chat-panel .composer", title: "איך כותבים בצ'אט",
       text: "בצ'אט Enter שולח, ו-Shift+Enter יורד שורה. בדיון בפורום Enter יורד שורה, ו-Ctrl+Enter שולח. עמידה עם העכבר על הודעה מציגה: השב, ציטוט ולייק. בהודעה שלך יש גם עריכה ומחיקה (בכפתור ⋯)." },
     { key: "events", when: function () { return ui.space === "__events"; }, sel: "#main .head", title: S("סיומים"),
@@ -9614,7 +9631,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       var n = descendants(p.id), closed = !!ui.collapsed[p.id];
       var toggle = h("button", { class: "subtoggle", type: "button", "aria-expanded": closed ? "false" : "true",
         onclick: function () { ui.collapsed[p.id] = !closed; renderMain(); } },
-        closed ? "▸ הצגת " + n + " תגובות להודעה של " + first(p.author) : "▾ " + n + " תגובות להודעה של " + first(p.author) + " · קיפול");
+        (closed ? "▸ " : "▾ ") + (n === 1 ? "תגובה אחת" : n + " תגובות"));
+      toggle.title = (closed ? "הצגת התגובות להודעה של " : "קיפול התגובות להודעה של ") + first(p.author);
       if (closed) return [el, toggle];
       if (depth >= 3) return [el].concat(ch.map(function (c) { return node(c, depth + 1); }));
       return [el, toggle, h("div", { class: "kids" }, ch.map(function (c) { return node(c, depth + 1); }))];
@@ -9626,7 +9644,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     var canPin = isAdmin();
     var mineT = t.author === state.me;
     return h("div", { class: "main" },
-      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } }, "כל השרשורים ב" + s.name),
+      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } , title: "לכל השרשורים ב" + s.name }, "חזרה"),
       // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
       // with the thread's tools at its far (left) end
       wanderBar(s, t),
@@ -9643,12 +9661,10 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
             h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
           h("span", { class: "spacer" }),
-          // light and airy (Moshe): following, saving and search stay in view, "סימון כלא נקרא" as a small envelope;
-          // the rest wait in "אפשרויות" under ⋯, deleting last and in calm red
+          // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
+          // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
           followBtn(t), saveBtn(t, null),
-          h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); } }, icon("search"), "חיפוש בשרשור"),
-          unreadBtn(s, t, true),
-          threadMore(s, t, canPin)),
+          threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
@@ -9664,15 +9680,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         actions(s, t, lead), marginEl(t, lead)) : null,
       lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
       lead ? h("h3", { class: "disc-head", text: "הדיון במאמר · " + posts.length + " תגובות" }) : null,
-      facesOn ? null : h("div", { class: "thread-bar" },
-        h("div", { class: "seg", role: "group", "aria-label": "אופן התצוגה" },
-          [["tree", "עץ הדיון"], ["flow", "קריאה רציפה"]].map(function (x) {
-            // the member's choice is kept with their settings (Moshe 12.11.2026), and every discussion opens the way they last read
-            return h("button", { type: "button", "aria-pressed": ui.threadMode === x[0] ? "true" : "false", title: x[0] === "flow" ? "כל ההודעות לפי סדר הכתיבה" : "כל תגובה מתחת להודעה שהיא עונה לה",
-              onclick: function () { ui.threadMode = x[0]; if (state.me) { prefsOf(state.me).threadMode = x[0]; save(); } renderMain(); } }, x[1]);
-          })),
-        newOnes.length ? h("button", { class: "new-chip", type: "button", style: "border:none;padding:3px 10px;font-size:.8rem", onclick: function () { flash(newOnes[0].id); } },
-          newOnes.length + " הודעות חדשות · מעבר לראשונה") : null),
+      // the bar of tree or continuous reading and "N הודעות חדשות" is gone: the choice is in ⋯, and the discussion already opens at the first unread message
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       teikuEl(s, t),
@@ -10199,7 +10207,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           sendMark(p),
           moodMark(p),
-          unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
+          // no "חדש" label: the message is already marked as unread (the simplification scan, 12.11.2026)
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
         ),
         p.askedBy ? h("div", { class: "asked-by" }, "לבקשת ", nameBtn(p.askedBy), p.request ? h("span", { text: ": ״" + snippet(p.request, 160) + "״" }) : null) : null,
@@ -10349,9 +10357,9 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
-      // a thin line between answering the message and keeping it (link, save, unread, edit)
-      h("span", { class: "acts-sep", "aria-hidden": "true" }),
-      h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); } }, icon("link"), "קישור"),
+      // the simplification scan (12.11.2026): on hover only "השב", the like and the quote; link, saving, unread and editing wait in ⋯
+      moreMenu(p, [
+      h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
@@ -10359,8 +10367,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         go(s.id); toast("ההודעה סומנה כלא נקראה. היא מחכה לך ב״לא נקראו״ שבסרגל הצד");
       } }, icon("unread"), "סימון כלא נקרא") : null,
       // one's own message, or any message for the management: editing leaves a quiet "נערך" mark
-      (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
-      moreMenu(p))
+      (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null]))
     );
   }
 
@@ -14046,7 +14053,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
   // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
   // deleting comes last, in calm red, after a hairline
-  function threadMore(s, t, canPin) {
+  function threadMore(s, t, canPin, facesOn) {
     var open = ui.thMore === t.id;
     var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
       onclick: function (e) {
@@ -14064,6 +14071,14 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     return h("span", { class: "th-more" }, btn,
       h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
         onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        // moved here from the head of the discussion (the simplification scan, 12.11.2026): search, the way of reading, and "סימון כלא נקרא"
+        h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.thMore = null; ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); var q = document.getElementById("ts-q"); if (q) q.focus(); } }, icon("search"), "חיפוש בשרשור"),
+        facesOn ? null : (function (to) {
+          // the member's choice is kept with their settings (Moshe 12.11.2026), and every discussion opens the way they last read
+          return h("button", { class: "act", type: "button", title: to === "flow" ? "כל ההודעות לפי סדר הכתיבה" : "כל תגובה מתחת להודעה שהיא עונה לה",
+            onclick: function () { ui.thMore = null; ui.threadMode = to; if (state.me) { prefsOf(state.me).threadMode = to; save(); } renderMain(); } },
+            icon(to === "flow" ? "textlines" : "msgs"), to === "flow" ? "קריאה רציפה" : "עץ הדיון");
+        })(ui.threadMode === "flow" ? "tree" : "flow"),
         unreadBtn(s, t),
         readBtn(),
         THREAD_SOURCES ? h("button", { class: "act", type: "button", title: "כל המקורות שהוזכרו בשרשור, וליד כל אחד ההודעות שציטטו אותו",

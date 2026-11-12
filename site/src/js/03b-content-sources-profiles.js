@@ -319,31 +319,36 @@
     if (LIVE) window.LADAAT_DB.deleteOwnThread(t.id).then(gone, function () { ui.confirmDelThread = null; renderMain(); toast("אי אפשר למחוק את השרשור: כבר כתבו בו."); });
     else gone();
   }
-  function moreMenu(p) {
+  // extra: the message's quieter actions (link, saving, "סימון כלא נקרא", editing), which since the simplification scan (12.11.2026) wait in this ⋯ menu;
+  // a click on one of them closes the menu first
+  function moreMenu(p, extra) {
     var mine = p.author === state.me;
-    // another member's message: the one thing to do is to tell the management, once (renderMod shows it to them)
+    var ext = (extra || []).filter(Boolean);
+    ext.forEach(function (b) { b.addEventListener("click", function () { ui.more = null; }, true); });
+    // another member's message: besides the quieter actions, the one thing to do is to tell the management, once (renderMod shows it to them)
     if (!mine && !isAdmin()) {
-      if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
+      var canTell = !(p.deleted || p.pending || p.author === AI || !LIVE);
+      if (!canTell && !ext.length) return null;
       var told = (p.reports || []).indexOf(state.me) !== -1;
       if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
+      if (!canTell) return h("span", { class: "more-menu" }, ext,
+        h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
       // a member of ועדת רוח האתר may pass the message to the committee by himself, with a word on why (update-99)
       if (GUARD && GUARD.me === true && GUARD.flag === p.id) return h("span", { class: "more-menu g-flag" },
         h("input", { type: "text", class: "g-flag-in", maxlength: 300, placeholder: "במילה או שתיים: למה", "aria-label": "למה להעביר לוועדה", value: GUARD.flagText,
           oninput: function (e) { GUARD.flagText = e.target.value; }, onkeydown: function (e) { if (e.key === "Enter") guardReport(p); } }),
         h("button", { class: "act", type: "button", onclick: function () { guardReport(p); } }, "העברה לוועדה"),
         h("button", { class: "act qx", type: "button", "aria-label": "ביטול", title: "ביטול", onclick: function () { GUARD.flag = null; renderMain(); } }, icon("close")));
-      return h("span", { class: "more-menu" },
+      return h("span", { class: "more-menu" }, ext,
         told ? h("span", { class: "act", text: "דווח להנהלה" })
           : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
         GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, gName("toCommittee")) : null,
         h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
     }
-    if (ui.more !== p.id) return [
-      // the member's own message: "מחיקה" in plain sight, which opens the menu with the delete ready for its second press
-      mine && !p.pending && !p.deleted ? h("button", { class: "act danger", type: "button", onclick: function () { ui.more = p.id; ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה") : null,
-      h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"))];
+    // deleting one's own message waits in the menu too (the simplification scan: only "השב", the like and the quote come up on hover)
+    if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", title: "עוד", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"));
     var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
-    return h("span", { class: "more-menu" },
+    return h("span", { class: "more-menu" }, ext,
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id

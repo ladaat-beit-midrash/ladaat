@@ -226,6 +226,9 @@ body:has(.tour-spot) .acts .sec > * { opacity: 1 !important; visibility: visible
 #main .composer .fmt-bar { max-height: 90px; transition: opacity .2s ease, max-height .24s var(--m-out), padding .24s var(--m-out), margin .24s var(--m-out), visibility 0s; }
 #main .composer:not(:focus-within) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden;
   transition: opacity .16s ease, max-height .22s var(--m-out), padding .22s var(--m-out), margin .22s var(--m-out), visibility 0s .22s; }
+/* the writing form (the simplification scan, 12.11.2026): title, body and publishing; the format bar comes only while the cursor or a selection is in the body,
+   not while writing the title or choosing a tag. The tools (source, file, recording, poll) stay as they are */
+#main .composer.new-card:focus-within:not(:has(.ta-wrap:focus-within, .fmt-bar:focus-within)) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden; }
 body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; padding-block: 3px; margin-block: 0; visibility: visible; }
 /* the thread's head: the name, then one line of quiet facts with the tools at its far end */
 .thread-title > h2 { margin: 0 0 6px; }
