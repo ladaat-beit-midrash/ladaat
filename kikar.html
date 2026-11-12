@@ -7211,14 +7211,14 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   var TOUR = [
     { sel: null, at: "home", title: "ברוך הבא ל״לדעת״", text: function () { return T("home.about") + " נעבור יחד על האתר בכמה צעדים קצרים. בכל רגע אפשר ללחוץ ״דילוג״, ולחזור לסיור דרך ״מדריך לאתר״ בסרגל הימני."; } },
     { sel: "#topnav", title: "שלושת החלקים של האתר", text: function () { return navOn() ? S("״בית המדרש״: דף הבית, מה חדש ומה קורה. ״הפורום״: כל הכתיבה במקום אחד, בלשוניות: הכול, דיונים, מאמרים והשראות. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה.") : S("״פורום״: דיונים פתוחים לכל החברים. ״מאמרים ודיונים״: מאמרים ארוכים שחברי בית המדרש דנים בהם. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה."); } },
-    { sel: ".brand-box", title: "חזרה לדף הבית", text: S("לחיצה על השם ״לדעת״ מחזירה תמיד לדף הבית. שם רואים מה חדש: מי תייג אותך, מי ענה לך ואילו סיומים קרובים.") },
+    { sel: ".brand-box .brand", title: "חזרה לדף הבית", text: S("לחיצה על השם ״לדעת״ מחזירה תמיד לדף הבית. שם רואים מה חדש: מי תייג אותך, מי ענה לך ואילו סיומים קרובים.") },
     { sel: ".panel.await", at: "home", when: function () { return !!ui.awaitShown; }, title: "ממתין לתשובתך", text: "בראש דף הבית: מי שתייג אותך או ענה לך, ועוד לא השבת לו. ״השב״ פותח את התגובה ישר בדיון. מעל הרשימה, שורה קצרה על השבוע שלך." },
     { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
     { sel: "#bellslot", title: "התראות", text: "המספר על הפעמון מראה כמה דברים חדשים נוגעים אליך: מישהו תייג אותך, ענה לך, סימן לייק או הזמין אותך. לחיצה על התראה מובילה ישר למקום." },
     { sel: "#searchbtn", title: "חיפוש", text: "לחיצה כאן פותחת חיפוש. אפשר לחפש מילה, שם של ספר או נושא, בכל הדיונים שאתה רשאי לראות. קיצור מקלדת: Ctrl+K." },
     { sel: "#pub", title: "כתיבה חדשה", text: function () { return navOn() ? "הכפתור הזה פותח כתיבה לכל דבר. בוחרים באריח לאן זה הולך: בית המדרש, הצ'אט, פורום פרטי, צ'אט פרטי, השראות (משפט קצר שנגע בך, עם מקורו) או נושא. אחר כך כותבים, ובבית המדרש ובפורום פרטי בוחרים גם אם זה דיון או מאמר." : "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים."; } },
     { sel: "#side", title: "הסרגל הימני", text: function () { return navOn() ? "כאן החלקים האישיים שלך: החבר׳ה שלי, שיחות ופורומים פרטיים ונושאים, ובשוליים ״בית המדרש במבט״, קרדיטים, מדריך לאתר ופנייה להנהלה." : "כאן נמצאים: נושאים, הפורומים והשיחות הפרטיים שלך, חברותא, רשימת החברים, קרדיטים, מדריך לאתר ופנייה להנהלה."; } },
-    { sel: "#side .cat-spaces", when: function () { return INSP_PAGE; }, title: "לא נקראו והשראות", text: "״לא נקראו״ אוסף כל מה שעוד לא קראת, לפי דיון. ״השראות״ הוא מקום למשפטים קצרים ולקריאה איטית, ובראשו משפט שמתחלף בכל ביקור." },
+    { sel: function () { return sideItems(["לא נקראו", "השראות"]); }, when: function () { return INSP_PAGE; }, title: "לא נקראו והשראות", text: "״לא נקראו״ אוסף כל מה שעוד לא קראת, לפי דיון. ״השראות״ הוא מקום למשפטים קצרים ולקריאה איטית, ובראשו משפט שמתחלף בכל ביקור." },
     { sel: "#main .wq-strip", at: "home", when: function () { return weekQuestions().length > 0; }, title: "שאלת השבוע", text: "שאלה פתוחה שחבר בחר להציג השבוע. לחיצה עליה מובילה לדיון, ואפשר להצטרף אליו." },
     { sel: "#main .post .acts", at: "thread", title: "תגובה להודעה", text: "מתחת לכל הודעה: ״השב״ כדי לענות לה, ״ציטוט״ כדי לצטט ממנה, ו״לייק״. עמידה עם העכבר על הלייק פותחת עוד סימונים: יישר כח, חידוש, מסכים, צריך עיון." },
     { sel: "#main .th-more-btn", at: "thread", title: "אפשרויות הדיון", text: "הכפתור ״⋯״ בראש הדיון: סימון כלא נקרא, ייצוא ל-HTML, הדפסה או PDF, ומחיקה כשמותר. בהודעה עצמה, ״⋯״ מאפשר לערוך או למחוק את שלך, ולסמן כלא נקרא הודעה של אחרים." },
@@ -7229,13 +7229,33 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     { sel: "#main .ai-toggle", at: "thread", title: "עוזר ה-AI", text: "העוזר עונה על שאלות על הדיון, מסכם דיון ארוך, ויכול גם לכתוב בשרשור לבקשתך. הוא לא מתערב מעצמו, רק כשמבקשים ממנו." },
     { sel: "#side .nav-credits", title: "קרדיטים לעוזר", text: "כל שימוש בעוזר עולה כמה קרדיטים. כאן רואים כמה נשארו לך וקונים עוד. המחיר הוא מחיר העלות בלבד, בלי רווח." },
     { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו, ולחיצה נוספת על אותו כפתור, או על ״סגירה״, סוגרת אותו. שיחה פרטית אפשר לפתוח באותה חלונית, ב״פתיחה בצד״, ולהמשיך לגלוש. בצ׳אט, עמידה על הודעה של חבר מציגה שורת סימונים מהירים, ובשיחה עם חבר אחד שני סימנים אומרים שההודעה נקראה." },
-    { sel: "[data-pres]", when: function () { return !!document.querySelector("[data-pres].on"); }, title: "מי באתר עכשיו", text: "נקודה ליד שם של חבר מראה שהוא באתר ברגע זה. עמידה על השם פותחת כרטיס קטן עליו, עם כפתור לשיחה פרטית." },
+    { sel: function () { return otherOnline(); }, when: function () { return !!otherOnline(); }, title: "מי באתר עכשיו", text: "נקודה ליד שם של חבר מראה שהוא באתר ברגע זה. עמידה על השם פותחת כרטיס קטן עליו, עם כפתור לשיחה פרטית." },
     { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן כותבים כמה מילים על עצמך ומה אתה לומד כעת. ב״הגדרות אישיות״ בוחרים אילו מיילים לקבל ובאיזו תדירות." },
-    { sel: null, at: "settings", title: "תצוגה שקטה", text: "בהגדרות האישיות אפשר לבחור ״תצוגה שקטה״: בלי תמונות, כמעט בלי זהב, ועם מעט תנועה." },
+    { sel: function () { return [].slice.call(document.querySelectorAll("#main .prefs-panel .pref")).filter(function (l) { return /תצוגה שקטה/.test(l.textContent); })[0] || null; }, at: "settings", title: "תצוגה שקטה", text: "בהגדרות האישיות אפשר לבחור ״תצוגה שקטה״: בלי תמונות, כמעט בלי זהב, ועם מעט תנועה." },
     { sel: "#desk-panel", at: "settings", when: function () { return LIVE && deskSupported(); }, title: "התראות בדפדפן", text: "מתג אחד כאן מאפשר התראה על המסך כשמגיבים לך, מתייגים אותך או כותבים לך בשיחה פרטית, כשהאתר פתוח בלשונית ברקע. ההרשאה נשאלת רק כאן, ואין התראות בשבת ובחג." },
     { sel: "#pw-panel", at: "settings", when: function () { return LIVE; }, title: "סיסמה ויציאה", text: "כאן בוחרים סיסמה חדשה. מי ששכח סיסמה לוחץ ״שכחתי סיסמה״ בדף הכניסה, ומקבל מייל עם קישור. ״יציאה מהחשבון״ נמצאת בסוף ההגדרות, ורצוי להשתמש בה במחשב משותף." },
     { sel: null, at: "home", title: "זהו, אפשר להתחיל", text: "בפעם הראשונה שתיכנס לכל חלק באתר יקפוץ טיפ קצר שמסביר אותו. כל ההסברים נמצאים גם ב״מדריך לאתר״. לימוד מועיל." }
   ];
+  // another member who is on the site now (never the member's own seal in the top bar)
+  function otherOnline() {
+    return [].slice.call(document.querySelectorAll("[data-pres].on")).filter(function (e) { return e.getAttribute("data-pres") !== String(state.me) && !e.closest("#mebtn, .top"); })[0] || null;
+  }
+  // the sidebar's own items, found by their names (the sidebar draws them without ids)
+  function sideItems(names) {
+    return [].slice.call(document.querySelectorAll("#side .navitem")).filter(function (b) { var n = b.querySelector(".nm"); return n && names.indexOf(n.textContent.trim()) !== -1; });
+  }
+  // what a stop lights: one element, or several (their joint box); none when it is not on the screen now
+  function tourTargets(step) {
+    var t = typeof step.sel === "function" ? step.sel() : step.sel ? document.querySelector(step.sel) : null;
+    var list = (Array.isArray(t) ? t : t ? [t] : []).filter(function (e) { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; });
+    return list;
+  }
+  function tourBox(list) {
+    if (!list.length) return null;
+    var l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    list.forEach(function (e) { var x = e.getBoundingClientRect(); l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); b = Math.max(b, x.bottom); });
+    return { left: l, top: t, right: r, bottom: b, width: r - l, height: b - t };
+  }
   // the steps that fit this member and this site now (a step with `when` shows only while it returns true)
   // decided once, when the tour starts, so the steps do not shift under the member
   function tourSteps() { if (!ui.tourList || ui.tour === 0) ui.tourList = TOUR.filter(function (s) { return !s.when || s.when(); }); return ui.tourList; }
@@ -7267,7 +7287,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "לא תודה"),
         h("button", { class: "btn", type: "button", onclick: function () { closeModal(); go("__home"); setTimeout(function () { ui.tour = 0; renderTour(); }, 320); } }, "כן, בבקשה")));
   }
-  function endTour() { ui.tour = null; (state.toured = state.toured || {})[state.me] = true; save(); renderTour(); render(); }
+  function endTour() { if (tourFollowOff) tourFollowOff(); ui.tour = null; (state.toured = state.toured || {})[state.me] = true; save(); renderTour(); render(); }
   // the tour layer stays on screen between steps: the light glides from one place to the next,
   // the page scrolls smoothly when it has to, and the card fades its words in place
   var tourSeq = 0, tourOwnScroll = false;
@@ -7289,6 +7309,43 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       if ((moved || waited > 350) && still >= 5 || waited > 1500) done(); else setTimeout(tick, 16);
     })();
   }
+  // where the card stands: beside a thing in the sidebar (on the page's side of it), or anything tall; under the top bar; else below it,
+  // or above it when there is no room below; and if it would still cover the lit part, beside it on the roomier side
+  function tourCardPlace(r, cw, ch, vw, vh, target) {
+    var gap = 18, clampX = function (x) { return Math.min(Math.max(12, x), vw - cw - 12); }, clampY = function (y) { return Math.min(Math.max(12, y), vh - ch - 12); };
+    var beside = function () {
+      var leftRoom = r.left - gap - 12, rightRoom = vw - r.right - gap - 12;
+      var x = leftRoom >= cw || leftRoom >= rightRoom ? r.left - gap - cw : r.right + gap;
+      return [clampX(x), clampY(r.top + r.height / 2 - ch / 2)];
+    };
+    if ((target && target.closest("#side")) || r.height > vh * .6) return beside();
+    var x = clampX(r.left + r.width / 2 - cw / 2);
+    if (r.bottom + gap + ch <= vh - 12) return [x, r.bottom + gap];
+    if (r.top - gap - ch >= 12) return [x, r.top - gap - ch];
+    return beside();
+  }
+  // while a stop is open, the light and the card follow the page if it scrolls or the window changes size
+  var tourFollowOff = null;
+  function tourFollow(step, targets, spot, card, pad) {
+    if (tourFollowOff) tourFollowOff();
+    if (!targets.length) { tourFollowOff = null; return; }
+    var queued = false;
+    function again() {
+      if (queued) return; queued = true;
+      requestAnimationFrame(function () {
+        queued = false;
+        if (!document.body.contains(card) || ui.tour == null) { if (tourFollowOff) tourFollowOff(); return; }
+        var r = tourBox(targets.filter(function (e) { return document.body.contains(e); }));
+        if (!r || !r.width) return;
+        var map = tourMap(), vw = window.innerWidth, vh = window.innerHeight, a = map(r.left - pad, r.top - pad);
+        spot.style.left = a[0] + "px"; spot.style.top = a[1] + "px"; spot.style.width = (r.width + pad * 2) * a[2] + "px"; spot.style.height = (r.height + pad * 2) * a[2] + "px";
+        var cb = card.getBoundingClientRect(), p = tourCardPlace(r, cb.width, cb.height, vw, vh, targets[0]), c = map(p[0], p[1]);
+        card.style.left = c[0] + "px"; card.style.top = c[1] + "px";
+      });
+    }
+    window.addEventListener("scroll", again, true); window.addEventListener("resize", again);
+    tourFollowOff = function () { window.removeEventListener("scroll", again, true); window.removeEventListener("resize", again); tourFollowOff = null; };
+  }
   function renderTour() {
     var layer = document.getElementById("tour");
     if (ui.tour == null || !state.me) { if (layer) dropOut(layer); return; }
@@ -7300,19 +7357,28 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     var spot = layer.querySelector(".tour-spot"), card = layer.querySelector(".tour-card");
     card.classList.add("fading");
     if (tourGo(step)) return;   // the page changed; it draws the tour again once it has settled
-    var target = step.sel && document.querySelector(step.sel);
+    var targets = tourTargets(step), target = targets[0] || null;
+    // a stop whose thing is not on the screen now (a switch is off, or this member has none of it) is passed over, in the direction of travel
+    if (step.sel && !target) {
+      var nx = i + (ui.tourBack ? -1 : 1);
+      if (nx >= 0 && nx < STEPS.length) { ui.tour = nx; renderTour(); return; }
+    }
     var needScroll = false;
     if (target) {
-      var tr = target.getBoundingClientRect(), vh0 = window.innerHeight;
+      var tr = tourBox(targets), vh0 = window.innerHeight;
       var fixedPart = target.closest(".top, #dock") || target.id === "side";
       needScroll = !fixedPart && (tr.top < 70 || tr.bottom > vh0 - 20) && tr.height < vh0 * .8;
-      if (needScroll) { tourOwnScroll = true; target.scrollIntoView({ behavior: "smooth", block: target.closest("#side") ? "nearest" : "center" }); }
+      if (needScroll) {
+        tourOwnScroll = true;
+        if (target.closest("#side")) { target.scrollIntoView({ behavior: "auto", block: "nearest" }); needScroll = false; }
+        else target.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     }
     (needScroll ? function (f) { waitScroll(target, f); } : function (f) { f(); })(function () {
       tourOwnScroll = false;
       if (seq !== tourSeq || ui.tour !== i) return;
       var map = tourMap(), pad = 6, vw = window.innerWidth, vh = window.innerHeight;
-      var r = target && target.getBoundingClientRect();
+      var r = tourBox(targets);
       if (r && (!r.width || !r.height)) r = null;
       // the light: around the target, or shrunk to a point in the middle for the opening and closing words
       var box = r ? [r.left - pad, r.top - pad, r.width + pad * 2, r.height + pad * 2] : [vw / 2, vh / 2, 0, 0];
@@ -7329,18 +7395,18 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("div", { class: "row" },
           i < STEPS.length - 1 ? h("button", { class: "act", type: "button", onclick: endTour }, "דילוג") : null,
           h("span", { class: "spacer" }),
-          i > 0 ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.tour = i - 1; renderTour(); } }, "הקודם") : null,
-          h("button", { class: "btn sm", type: "button", onclick: function () { if (i < STEPS.length - 1) { ui.tour = i + 1; renderTour(); } else endTour(); } }, i < STEPS.length - 1 ? "הבא" : "סיום")));
+          i > 0 ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.tourBack = true; ui.tour = i - 1; renderTour(); } }, "הקודם") : null,
+          h("button", { class: "btn sm", type: "button", onclick: function () { ui.tourBack = false; if (i < STEPS.length - 1) { ui.tour = i + 1; renderTour(); } else endTour(); } }, i < STEPS.length - 1 ? "הבא" : "סיום")));
       // the card sits below the highlighted part, or above it when there is no room, and inside the window
       var cb = card.getBoundingClientRect(), cw = cb.width, ch = cb.height, top, left;
       if (r) {
-        top = r.bottom + 16; if (top + ch > vh - 12) top = Math.max(12, r.top - ch - 16);
-        left = Math.min(Math.max(12, r.left + r.width / 2 - cw / 2), vw - cw - 12);
-        if (r.height > vh * .6) { top = Math.max(12, vh / 2 - ch / 2); left = r.left > vw / 2 ? Math.max(12, r.left - cw - 20) : Math.min(vw - cw - 12, r.right + 20); }
+        var pos = tourCardPlace(r, cw, ch, vw, vh, target);
+        top = pos[1]; left = pos[0];
       } else { top = vh / 2 - ch / 2; left = vw / 2 - cw / 2; }
       var c = map(left, top);
       card.style.left = c[0] + "px"; card.style.top = c[1] + "px";
       card.classList.remove("fading");
+      tourFollow(step, targets, spot, card, pad);
       var focusBtn = card.querySelector(".btn:last-child"); if (focusBtn) focusBtn.focus({ preventScroll: true });
     });
   }
