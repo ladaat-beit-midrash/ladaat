@@ -2937,6 +2937,44 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 .sw-scene.sw-veil { position: absolute; inset: 0 0 auto 0; height: 440px; margin: 0; z-index: -1; border-radius: 0; background: none; -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent); mask-image: linear-gradient(180deg, #000 20%, transparent); }
 .sw-scene.sw-veil img.on { opacity: .13; }
 .sw-scene.sw-veil::after, .sw-scene.sw-veil .sw-glass { display: none; }
+:root { --gold: #b08d45; --gold-light: #e2c68c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gold: #d2b077; } }
+:root[data-theme="dark"] { --gold: #d2b077; }
+/* Moshe 12.11.2026, the right sidebar as direction ב "one quiet panel": one soft surface (the page's own tone, not bright white),
+   no colour per category, a fine gold line with ❦ in its middle between the categories, blue headings, the current place on a soft blue */
+#side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats, #side.side-cats > .cat-top {
+  background: color-mix(in srgb, var(--accent) 2.5%, var(--bg)) !important; }
+#side.side-cats { border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); border-radius: 12px; box-shadow: 0 1px 2px rgb(15 35 64 / .05); }
+#side.side-cats > .side-cat { padding: 10px 10px 12px; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat { position: relative; padding-top: 20px; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before { content: "❦"; position: absolute; top: -1px; inset-inline: 14px; height: 16px; line-height: 16px; text-align: center;
+  font-size: .68rem; color: var(--gold); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(176 141 69 / .7) 30%, transparent 44%, transparent 56%, rgb(176 141 69 / .7) 70%, transparent) center / 100% 1px no-repeat; }
+#side.side-cats .side-cat h3 { color: var(--accent) !important; font-family: "Heebo", var(--f-body) !important; font-size: .82rem !important; font-weight: 600 !important; letter-spacing: .02em !important; }
+#side.side-cats .side-cat section + section { border-top: none;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%) top center / 86% 1px no-repeat; }
+#side.side-cats .navitem { border-radius: 8px; }
+#side.side-cats .navitem:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+#side.side-cats .navitem[aria-current="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; color: var(--accent); box-shadow: none !important; }
+#side.side-cats .navitem > .ic, #side.side-cats .navitem > svg { width: 17px; height: 17px; flex: none; color: var(--accent); opacity: .85; }
+/* Moshe 12.11.2026, every count of what was not read yet: one very small gold ring raised at the top end of the word, like a superscript
+   (a fine gold line, clear inside, the figure in gold), in the top bar, the sidebar, the bell, the chat button and the chat lists */
+.topnav .nav-ct, .unread-b, .navitem .unread-b, .bell-badge, .top .bell-badge, .fab-badge {
+  position: static; display: inline-flex !important; align-items: center; justify-content: center; align-self: flex-start; flex: none;
+  min-width: 13px !important; height: 13px !important; padding: 0 3px !important; box-sizing: border-box; margin: -.15em 1px 0 0;
+  border: .8px solid rgb(176 141 69 / .85) !important; border-radius: 999px !important; background: transparent !important; color: #9a7633 !important;
+  font-family: "Heebo", var(--f-body) !important; font-size: .54rem !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: 0;
+  font-variant-numeric: tabular-nums; box-shadow: none !important; vertical-align: super; }
+.topnav .nav-ct, .top .bell-badge { border-color: rgb(222 196 138 / .85) !important; color: #e2c68c !important; }
+.topnav button { align-items: flex-start; }
+.topnav .nav-ct { margin-top: -.1em; }
+#side .navitem.has-new .nm { flex: 0 1 auto; }
+#side .navitem .unread-b { margin-inline-end: auto; }
+/* the bell and the chat button: the ring rides on the icon's upper corner */
+.bell-badge, .top .bell-badge { position: absolute; top: -3px; inset-inline-end: -5px; margin: 0; }
+.fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .fab-badge { color: #d2b077 !important; border-color: rgb(210 176 119 / .8) !important; } }
+:root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .fab-badge { color: #d2b077 !important; border-color: rgb(210 176 119 / .8) !important; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -3439,6 +3477,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     gear: "M18.5 12a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM14.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM18.5 12H21M5.5 12H3M12 5.5V3M12 18.5V21M16.6 7.4l1.77-1.77M7.4 7.4L5.63 5.63M7.4 16.6l-1.77 1.77M16.6 16.6l1.77 1.77",
     // the guide: a question mark in a ring, so it is not the book of "חברותא"
     guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6M12 16.8v.2",
+    // the sidebar's places (Moshe 12.11.2026, one family of thin line icons in place of the mixed signs)
+    home: "M4 11l8-6 8 6v8.5H4zM10 19.5V14h4v5.5",
+    lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
+    ring: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2"
   };
   function icon(name, cls) {
@@ -5364,15 +5406,15 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     side.replaceChildren();
     side.classList.add("side-cats");
     var mainList = h("ul", { class: "navlist" },
-      navOn() ? null : item("__home", mark("◆"), H("בית המדרש", "דף הבית"), hb),
-      navOn() ? null : item("general", mark("§"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
+      navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
+      navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
-      item("__unread", mark("•"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
-      space("proposals") && canSee(space("proposals")) ? item("proposals", mark("§"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
-      glanceVisible() ? item("__glance", mark("◎"), "בית המדרש במבט") : null,
-      isAdmin() && FEATURES.admin ? item("__admin", mark("❖"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
+      item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
+      space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
+      glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
+      isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
-      [item("__articles", mark("·"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", mark("·"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
+      [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
       var n = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }).length;
       return h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__topics" && ui.tag === c ? "true" : "false",
@@ -5391,14 +5433,14 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       circlesOn() ? h("section", { class: "side-circles" },
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלכם, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
-          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, mark("○"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, icon("ring"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
           : sideEmpty("people", "בחרו חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
       // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
       // and the page of all of them is the last line inside
       foldSection("priv-forums", "פורומים פרטיים",
         h("div", null,
           myForums.length
-            ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, mark("◇"), s.name, spaceNew(s)); }))
+            ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
             : sideLine("פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
         ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
