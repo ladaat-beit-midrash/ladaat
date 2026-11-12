@@ -6476,8 +6476,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     if (!v.list || !v.list.length) return null;
     var show = MONTHLY.open ? v.list : v.list.slice(0, 3);
     return h("div", { class: "mo-voices" },
-      h("span", { class: "mo-sub", text: "מה נאמר החודש" }),
-      h("p", { class: "mo-voices-note", text: "כמה דברים שחברים כתבו החודש, כל אחד בדרכו." }),
+      h("span", { class: "mo-sub", text: "החודש החולף" }),
+      h("p", { class: "mo-voices-note", text: "כמה דברים שחברים כתבו בו, כל אחד בדרכו." }),
       h("div", { class: "mo-voice-row" }, show.map(function (x) {
         return h("button", { class: "mo-voice", type: "button", title: "למעבר להודעה", onclick: function () { var th = thread(x.thread_id); go(th ? th.spaceId : (x.s || "general"), x.thread_id, x.post_id); } },
           h("q", { text: snippet(x.text || "", 170) }),
