@@ -1212,6 +1212,18 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .home-dedication { text-align: center; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .92rem; color: var(--muted); padding: 2px 0 4px; }
 .halacha cite { display: block; margin-top: 6px; font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .85rem; color: var(--p-muted, var(--muted)); }
 .home-hero h2 { margin: 0; font-family: var(--f-display); font-size: 2rem; }
+/* MONTH_LINE: the line of the visit under the title, in the Rashi letters, cream on the photo; its source in gold after a fine gold hairline */
+.home-hero .month-line { margin: 6px 0 8px !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; max-width: 64ch; color: rgb(244 236 218 / .94) !important; }
+.home-hero .month-line.ml-in { animation: ml-in .9s ease both; }
+@keyframes ml-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.home-hero .ml-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1.16rem; line-height: 1.6; }
+.home-hero .ml-src { display: inline-flex; align-items: center; gap: 8px; font-style: normal; font-family: var(--f-display); font-size: .86rem; color: #e2c88f; letter-spacing: .02em; white-space: nowrap; }
+.home-hero .ml-src::before { content: ""; width: 22px; height: 1px; background: linear-gradient(90deg, transparent, #d9b46a); }
+.home-hero .ml-add { border: none; background: none; padding: 0 2px; cursor: pointer; font: inherit; font-size: .74rem; color: rgb(244 236 218 / .55); text-shadow: none;
+  text-decoration: underline; text-decoration-color: rgb(226 200 143 / .35); text-underline-offset: 3px; opacity: 0; transition: opacity .25s ease, color .2s ease; }
+.home-hero:hover .ml-add, .home-hero .ml-add:focus-visible { opacity: 1; }
+.home-hero .ml-add:hover { color: #e2c88f; }
+.ml-admin-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-weight: 400; font-size: 1.02rem; }
 .home-hero p { margin: 2px 0 0; color: var(--head-muted); }
 .home-hero .btn.quiet { background: rgb(255 255 255 / .12); color: var(--head-ink); }
 .home-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) !important; }
@@ -5882,6 +5894,206 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     document.documentElement.style.setProperty("--theme-img", 'url("media/' + THEMES[key].hero + '.jpg?v=1")');
     return key;
   }
+  // ---------- MONTH_LINE (Moshe 12.11.2026): a line at the head of the home page, under the title, in the Rashi letters with a touch of gold.
+  // The pool: lines of the sages, the Zohar, chassidut and musar (LINES_GENERAL, every source checked; a line with any doubt was left out),
+  // the month's own line (MONTH_LINES, by the Hebrew month, as THEMES and themeNow), and lines the members suggested once the management
+  // added (update-94/95.sql, inspire_lines: in the rotation at once, Moshe "אני סומך על החברים"; the management may hide or delete one afterwards). One line is picked at each visit, never the same as the last visit's, and comes in softly
+  var MONTH_LINE = true;
+  var LINES_GENERAL = [
+    ["על שלשה דברים העולם עומד: על התורה, ועל העבודה, ועל גמילות חסדים", "אבות א, ב"],
+    ["עשה לך רב, וקנה לך חבר, והוי דן את כל האדם לכף זכות", "אבות א, ו"],
+    ["הוי מתלמידיו של אהרן: אוהב שלום ורודף שלום, אוהב את הבריות ומקרבן לתורה", "אבות א, יב"],
+    ["אמור מעט ועשה הרבה, והוי מקבל את כל האדם בסבר פנים יפות", "אבות א, טו"],
+    ["לא המדרש הוא העיקר, אלא המעשה", "אבות א, יז"],
+    ["דע מה למעלה ממך: עין רואה, ואוזן שומעת, וכל מעשיך בספר נכתבים", "אבות ב, א"],
+    ["עשה רצונו כרצונך, כדי שיעשה רצונך כרצונו", "אבות ב, ד"],
+    ["אל תאמר לכשאפנה אשנה, שמא לא תפנה", "אבות ב, ד"],
+    ["במקום שאין אנשים, השתדל להיות איש", "אבות ב, ה"],
+    ["וכל מעשיך יהיו לשם שמים", "אבות ב, יב"],
+    ["היום קצר והמלאכה מרובה", "אבות ב, טו"],
+    ["שנים שיושבין ויש ביניהן דברי תורה, שכינה שרויה ביניהם", "אבות ג, ב"],
+    ["סייג לחכמה שתיקה", "אבות ג, יג"],
+    ["חביב אדם שנברא בצלם", "אבות ג, יד"],
+    ["איזהו חכם? הלומד מכל אדם", "אבות ד, א"],
+    ["איזהו גבור? הכובש את יצרו", "אבות ד, א"],
+    ["איזהו עשיר? השמח בחלקו", "אבות ד, א"],
+    ["הוי רץ למצוה קלה ובורח מן העבירה, שמצוה גוררת מצוה", "אבות ד, ב"],
+    ["אל תהי בז לכל אדם... שאין לך אדם שאין לו שעה, ואין לך דבר שאין לו מקום", "אבות ד, ג"],
+    ["יפה שעה אחת בתשובה ומעשים טובים בעולם הזה, מכל חיי העולם הבא", "אבות ד, יז"],
+    ["אל תסתכל בקנקן, אלא במה שיש בו", "אבות ד, כ"],
+    ["הוי עז כנמר, וקל כנשר, רץ כצבי, וגבור כארי, לעשות רצון אביך שבשמים", "אבות ה, כ"],
+    ["הפך בה והפך בה, דכלא בה", "אבות ה, כב"],
+    ["לפום צערא אגרא", "אבות ה, כג"],
+    ["אין לך בן חורין אלא מי שעוסק בתלמוד תורה", "אבות ו, ב"],
+    ["כל מה שברא הקדוש ברוך הוא בעולמו, לא בראו אלא לכבודו", "אבות ו, יא"],
+    ["רחמנא ליבא בעי", "סנהדרין קו ע״ב"],
+    ["כל ישראל ערבים זה בזה", "שבועות לט ע״א"],
+    ["גדול תלמוד, שהתלמוד מביא לידי מעשה", "קידושין מ ע״ב"],
+    ["אין דברי תורה מתקיימין אלא במי שממית עצמו עליה", "ברכות סג ע״ב"],
+    ["הכל בידי שמים, חוץ מיראת שמים", "ברכות לג ע״ב"],
+    ["אחד המרבה ואחד הממעיט, ובלבד שיכוין לבו לשמים", "מנחות קי ע״א"],
+    ["תלמידי חכמים מרבים שלום בעולם", "ברכות סד ע״א"],
+    ["הרבה למדתי מרבותי, ומחברי יותר מרבותי, ומתלמידי יותר מכולן", "תענית ז ע״א"],
+    ["או חברותא או מיתותא", "תענית כג ע״א"],
+    ["יגעתי ומצאתי, תאמין", "מגילה ו ע״ב"],
+    ["אין אדם עומד על דברי תורה אלא אם כן נכשל בהן", "גיטין מג ע״א"],
+    ["מה הוא חנון ורחום, אף אתה היה חנון ורחום", "שבת קלג ע״ב"],
+    ["גדולה הכנסת אורחים מהקבלת פני שכינה", "שבת קכז ע״א"],
+    ["כל המקיים נפש אחת מישראל, כאילו קיים עולם מלא", "סנהדרין לז ע״א"],
+    ["דרך ארץ קדמה לתורה", "ויקרא רבה ט, ג"],
+    ["שויתי ה׳ לנגדי תמיד", "תהלים טז, ח"],
+    ["טעמו וראו כי טוב ה׳", "תהלים לד, ט"],
+    ["אור זרע לצדיק, ולישרי לב שמחה", "תהלים צז, יא"],
+    ["קרוב ה׳ לכל קראיו, לכל אשר יקראהו באמת", "תהלים קמה, יח"],
+    ["בכל דרכיך דעהו, והוא יישר ארחתיך", "משלי ג, ו"],
+    ["עץ חיים היא למחזיקים בה, ותמכיה מאשר", "משלי ג, יח"],
+    ["כי שבע יפול צדיק וקם", "משלי כד, טז"],
+    ["כמים הפנים לפנים, כן לב האדם לאדם", "משלי כז, יט"],
+    ["ועשו לי מקדש, ושכנתי בתוכם", "שמות כה, ח"],
+    ["כי קרוב אליך הדבר מאד, בפיך ובלבבך לעשותו", "דברים ל, יד"],
+    ["מלא כל הארץ כבודו", "ישעיהו ו, ג"],
+    ["אסתכל באורייתא וברא עלמא", "זוהר, פרשת תרומה"],
+    ["לית אתר פנוי מניה", "תיקוני זוהר, תיקון נז"],
+    ["נפש השנית בישראל היא חלק אלוה ממעל ממש", "תניא, פרק ב"],
+    ["מצוה גדולה להיות בשמחה תמיד", "ליקוטי מוהר״ן תנינא, כד"],
+    ["אם אתה מאמין שיכולין לקלקל, תאמין שיכולין לתקן", "ליקוטי מוהר״ן תנינא, קיב"],
+    ["אין שום יאוש בעולם כלל", "ליקוטי מוהר״ן תנינא, עח"],
+    ["האדם צריך לעבור על גשר צר מאד מאד, והכלל והעיקר שלא יתפחד כלל", "ליקוטי מוהר״ן תנינא, מח"],
+    ["דע, כי צריך לדון את כל אדם לכף זכות", "ליקוטי מוהר״ן א, רפב"],
+    ["האדם לא נברא אלא להתענג על ה׳ ולהנות מזיו שכינתו", "מסילת ישרים, פרק א"],
+    ["יסוד החסידות ושורש העבודה התמימה, הוא שיתברר ויתאמת אצל האדם מה חובתו בעולמו", "מסילת ישרים, פרק א"],
+    ["עושה האמת מפני שהוא אמת", "רמב״ם, הלכות תשובה י, ב"],
+    ["אחרי הפעולות נמשכים הלבבות", "ספר החינוך, מצוה טז"],
+    ["תתנהג תמיד לדבר בנחת לכל אדם ובכל עת", "אגרת הרמב״ן"]
+  ];
+  // the month's own line; Adar of a leap year: Adar I takes "משנכנס אדר" and Adar II "עבדו את ה׳ בשמחה"
+  var MONTH_LINES = {
+    tishrei: ["פִּתְחוּ לִי פֶּתַח כְּחֻדּוֹ שֶׁל מַחַט, וַאֲנִי פּוֹתֵחַ לָכֶם פְּתָחִים שֶׁיִּהְיוּ עֲגָלוֹת וּקְרוֹנוֹת נִכְנָסוֹת בּוֹ", "שיר השירים רבה ה, ב"],
+    cheshvan: ["לֹא עָלֶיךָ הַמְּלָאכָה לִגְמוֹר, וְלֹא אַתָּה בֶן חוֹרִין לִבָּטֵל מִמֶּנָּה", "אבות ב, טז"],
+    kislev: ["נֵר ה׳ נִשְׁמַת אָדָם", "משלי כ, כז"],
+    tevet: ["הַבָּא לִטָּהֵר מְסַיְּעִין אוֹתוֹ", "שבת קד ע״א"],
+    shevat: ["כִּי הָאָדָם עֵץ הַשָּׂדֶה", "דברים כ, יט"],
+    adar: ["מִשֶּׁנִּכְנַס אֲדָר מַרְבִּין בְּשִׂמְחָה", "תענית כט ע״א"],
+    adar2: ["עִבְדוּ אֶת ה׳ בְּשִׂמְחָה", "תהלים ק, ב"],
+    nisan: ["בְּכָל דּוֹר וָדוֹר חַיָּב אָדָם לִרְאוֹת אֶת עַצְמוֹ כְּאִלּוּ הוּא יָצָא מִמִּצְרַיִם", "פסחים קטז ע״ב"],
+    iyar: ["אֲנִי ה׳ רֹפְאֶךָ", "שמות טו, כו"],
+    sivan: ["בְּכָל יוֹם יִהְיוּ בְעֵינֶיךָ כַּחֲדָשִׁים", "רש״י דברים כו, טז"],
+    tamuz: ["אִם אֵין אֲנִי לִי, מִי לִי... וְאִם לֹא עַכְשָׁיו, אֵימָתַי", "אבות א, יד"],
+    av: ["כָּל הַמִּתְאַבֵּל עַל יְרוּשָׁלַיִם זוֹכֶה וְרוֹאֶה בְּשִׂמְחָתָהּ", "תענית ל ע״ב"],
+    elul: ["אֲנִי לְדוֹדִי וְדוֹדִי לִי", "שיר השירים ו, ג"]
+  };
+  function monthKey() {
+    try {
+      var p = new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long" }).formatToParts(new Date());
+      var mn = String((p.filter(function (x) { return x.type === "month"; })[0] || {}).value || "").toLowerCase();
+      if (/^adar ii|^adar 2/.test(mn)) return "adar2";
+      if (/^adar/.test(mn)) return "adar";
+    } catch (e) { }
+    return ["", "tishrei", "cheshvan", "kislev", "tevet", "shevat", "adar", "adar", "nisan", "iyar", "sivan", "tamuz", "av", "elul"][hebMonthNo()] || "";
+  }
+  // the members' lines (update-94, 95): "approved" are in the rotation, "rejected" are the ones the management hid (a member sees their own, the management all)
+  var LINES = { list: null, busy: false };
+  function linesAll() {
+    if (!LIVE) return state.inspireLines || (state.inspireLines = []);
+    if (!LINES.list && !LINES.busy) {
+      LINES.busy = true;
+      window.LADAAT_DB.client.from("inspire_lines").select("*").order("created_at", { ascending: false }).limit(500).then(function (r) {
+        LINES.busy = false; LINES.list = (r && !r.error && r.data) || []; if (ui.space === "__lines") renderMain();
+        // the approved ones are kept in this browser too, so the next visit can draw from them at once
+        try { localStorage.setItem(KEY + ":lines", JSON.stringify(LINES.list.filter(function (x) { return x.status === "approved"; }).map(function (x) { return [x.text, x.source]; }).slice(0, 300))); } catch (e) { }
+      }, function () { LINES.busy = false; LINES.list = []; });
+    }
+    return LINES.list || [];
+  }
+  // one pick for the whole visit; the month's line counts three times in the draw, so it comes up often in its own month
+  var linePick = null, lineShown = false;
+  function pickLine() {
+    if (linePick) return linePick;
+    var pool = LINES_GENERAL.slice(), mk = MONTH_LINES[monthKey()];
+    if (mk) pool.push(mk, mk, mk);
+    if (LIVE && LINES.list === null) { linesAll(); try { (JSON.parse(localStorage.getItem(KEY + ":lines") || "[]") || []).forEach(function (x) { if (x && x[0] && x[1]) pool.push([String(x[0]), String(x[1])]); }); } catch (e) { } }
+    else linesAll().forEach(function (x) { if (x.status === "approved") pool.push([x.text, x.source]); });
+    var last = ""; try { last = localStorage.getItem(KEY + ":line") || ""; } catch (e) { }
+    var choice = pool[Math.floor(Math.random() * pool.length)];
+    for (var i = 0; i < 6 && choice[0] === last && pool.length > 1; i++) choice = pool[Math.floor(Math.random() * pool.length)];
+    try { localStorage.setItem(KEY + ":line", choice[0]); } catch (e) { }
+    return (linePick = choice);
+  }
+  function monthLine() {
+    if (!MONTH_LINE) return null;
+    var l = pickLine(), fresh = !lineShown; lineShown = true;
+    return h("p", { class: "month-line" + (fresh && !STILL ? " ml-in" : "") },
+      h("span", { class: "ml-text", text: l[0] }), h("cite", { class: "ml-src", text: l[1] }),
+      h("button", { class: "ml-add", type: "button", title: "הוספת משפט לסבב שבראש דף הבית", onclick: function () { openModal({ kind: "lineAdd" }); } }, "הוספת משפט"));
+  }
+  function lineAddModal(m) {
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    var text = h("textarea", { id: "line-text", rows: 3, maxlength: "300", placeholder: "המשפט, מילה במילה כפי שהוא כתוב במקור" }); text.value = m.text || "";
+    var src = h("input", { id: "line-src", type: "text", maxlength: "120", placeholder: "למשל: אבות ב, טז · ליקוטי מוהר״ן א, רפב" }); src.value = m.src || "";
+    function submit(e) {
+      e.preventDefault();
+      m.text = text.value.trim(); m.src = src.value.trim();
+      if (m.text.length < 4) { err.textContent = "חסר המשפט."; text.focus(); return; }
+      if (m.src.length < 2) { err.textContent = "חסר המקור. משפט נכנס לסבב רק עם מקור מדויק."; src.focus(); return; }
+      var row = { text: m.text, source: m.src };
+      function done() { closeModal(); toast("תודה! המשפט נכנס לסבב בראש דף הבית"); }
+      if (!LIVE) { row.id = "ln" + Date.now(); row.status = "approved"; row.created_by = state.me; row.created_at = new Date().toISOString(); linesAll().unshift(row); save(); done(); return; }
+      err.textContent = "שולח…";
+      window.LADAAT_DB.client.from("inspire_lines").insert(row).select().single().then(function (r) {
+        if (r.error || !r.data) throw r.error || new Error("no row");
+        (LINES.list = LINES.list || []).unshift(r.data); done();
+      }).catch(function (x) { err.textContent = /too many/.test(String(x && x.message)) ? "אפשר להוסיף עד עשרה משפטים ביום. נשמח לעוד מחר." : "המשפט לא נשלח. נסו שוב."; });
+    }
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "הוספת משפט", onsubmit: submit },
+      h("h3", { text: "הוספת משפט לראש הדף" }),
+      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שמרומם את הלב. הוא נכנס מיד לסבב בראש דף הבית, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
+      h("label", { class: "field", for: "line-text" }, "המשפט", text),
+      h("label", { class: "field", for: "line-src" }, "המקור", src),
+      err,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "submit" }, "הוספה לסבב")));
+  }
+  // ניהול › תוכן ובית המדרש › על הפרק › משפטים לראש דף הבית
+  function linesSet(x, fields, msg) {
+    var old = {}; Object.keys(fields).forEach(function (k) { old[k] = x[k]; x[k] = fields[k]; });
+    renderMain(); renderSide();
+    if (!LIVE) { save(); toast(msg); return; }
+    window.LADAAT_DB.client.from("inspire_lines").update(fields).eq("id", x.id).select().single().then(function (r) {
+      if (r.error || !r.data) throw r.error || new Error("no row");
+      toast(msg);
+    }).catch(function () { Object.keys(old).forEach(function (k) { x[k] = old[k]; }); renderMain(); toast("השינוי לא נשמר. נסו שוב."); });
+  }
+  function linesRemove(x) {
+    function local() { if (LIVE) LINES.list = (LINES.list || []).filter(function (y) { return y !== x; }); else state.inspireLines = linesAll().filter(function (y) { return y !== x; }); save(); renderMain(); toast("המשפט נמחק"); }
+    if (!LIVE) { local(); return; }
+    window.LADAAT_DB.client.from("inspire_lines").delete().eq("id", x.id).then(function (r) { if (r.error) throw r.error; local(); }).catch(function () { toast("המחיקה לא הצליחה. נסו שוב."); });
+  }
+  function renderLinesAdmin() {
+    var all = linesAll(), ok = all.filter(function (x) { return x.status !== "rejected"; }), hid = all.filter(function (x) { return x.status === "rejected"; });
+    function row(x) {
+      return h("li", null,
+        h("div", { style: "flex:1;min-width:0" },
+          h("b", { class: "ml-admin-text", text: x.text }),
+          h("div", { class: "where", text: x.source + " · הוסיף " + user(x.created_by).name + (x.created_at ? " · " + ago(new Date(x.created_at).getTime()) : "") })),
+        x.status === "rejected"
+          ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("החזיר לסבב משפט: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "approved" }, "המשפט חזר לסבב"); } }, "החזרה לסבב")
+          : h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("הסתיר משפט מהסבב: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "rejected" }, "המשפט הוסתר"); } }, "הסתרה"),
+        h("button", { class: "btn quiet sm danger" + (ui.lineDel === x.id ? " armed" : ""), type: "button", onclick: function () {
+          if (ui.lineDel !== x.id) { ui.lineDel = x.id; renderMain(); return; }
+          ui.lineDel = null; adminLog("מחק משפט: ״" + snippet(x.text, 60) + "״"); linesRemove(x);
+        } }, ui.lineDel === x.id ? "ללחוץ שוב למחיקה" : "מחיקה"));
+    }
+    function part(title, list, empty) { return h("div", { class: "panel" }, h("h4", null, title + (list.length ? " · " + list.length : "")), list.length ? h("ul", { class: "inv-list" }, list.map(row)) : h("div", { class: "empty", text: empty })); }
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("h2", { text: "משפטים לראש דף הבית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      h("p", { class: "legend", text: "בראש דף הבית מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
+      LIVE && LINES.list === null ? h("div", { class: "panel" }, skel(3)) : null,
+      part("משפטים שהוסיפו החברים", ok, "עוד לא נוספו משפטים."),
+      hid.length ? part("מוסתרים", hid, "") : null);
+  }
   function hebMonthNo() {
     if (SCENE_MONTH_FORCE) return SCENE_MONTH_FORCE;
     try {
@@ -6173,8 +6385,8 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
-    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs") {
-      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
     }
     if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
@@ -7271,6 +7483,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
+          monthLine(),
           h("p", null, "שלום " + first(state.me) + ". ",
             total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראתם", onclick: function () { go("__unread"); } }, "יש " + total + " הודעות שלא קראתם") : "קראתם הכול.")),
         h("span", { class: "spacer" }),
@@ -11666,7 +11879,8 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
           C("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", null, function () { go("__tags"); }, !!FEATURES.tags)]),
         F("today", "על הפרק", "הסוגיה שעל הפרק והלימוד היומי של דף הבית", [
           C("הסוגיה שעל הפרק", state.issue && state.issue.on ? "פועלת עכשיו, ומוצגת בדף הבית" : "אפשרות, כבויה כרגע. בחירת סוגיה לדף הבית וארכיון הסוגיות", null, function () { go("__issue"); }),
-          C("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת ושלושת הדפים של כל יום, לדף הבית", null, function () { openModal({ kind: "study" }); }, !!STUDY_ON)]),
+          C("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת ושלושת הדפים של כל יום, לדף הבית", null, function () { openModal({ kind: "study" }); }, !!STUDY_ON),
+          C("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, עם אפשרות להסתיר או למחוק", null, function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, MONTH_LINE)]),
         F("spaces", "מרחבים ורשת", "מפת הקשרים והצפייה במרחבים פרטיים, בלי להשתתף", [
           C("מבנה הרשת", "מפת קשרים, חברים ומרחבים. בלי תוכן פרטי", null, function () { go("__network"); }),
           C("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", null, function () { go("__spaces"); })])]),
@@ -14877,7 +15091,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
     document.body.appendChild(overlay);
