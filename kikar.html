@@ -3410,6 +3410,17 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 .mcard .mcard-face { background-image: linear-gradient(180deg, rgb(250 248 243 / .06) 0%, rgb(250 248 243 / .16) 22%, rgb(252 250 246 / .72) 44%, #fcfaf6 64%), url("media/lake-mist.jpg?v=1");
   background-size: 100% 100%, cover; background-position: 0 0, center 55%; background-repeat: no-repeat; }
 .mcard .mcard-face::before { opacity: .95; background-size: 140px 140px; }
+/* Moshe 12.11.2026, one ❦ divider for the whole site: the leaf and its thin line both in gold, the line full beside the leaf and fading out to its ends.
+   One definition (the tokens below) for the sidebar, the dividers under a card or an article (ornRule), and the entry page */
+:root { --orn-gold: rgb(176 141 69 / .72);
+  --orn-half-l: linear-gradient(90deg, transparent, var(--orn-gold)); --orn-half-r: linear-gradient(90deg, var(--orn-gold), transparent);
+  --orn-line: linear-gradient(90deg, transparent, var(--orn-gold) 32%, transparent 44%, transparent 56%, var(--orn-gold) 68%, transparent) center / 100% 1px no-repeat; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before, #side.side-cats > .cat-top::after { color: var(--gold); background: var(--orn-line); }
+.orn-rule, .orn { color: var(--gold); }
+.orn-rule span { color: var(--gold); }
+/* right to left: ::before sits on the right of the leaf, ::after on its left */
+.orn-rule::before, .orn::before { background: var(--orn-half-r); }
+.orn-rule::after, .orn::after { background: var(--orn-half-l); }
 </style>
 
 <div dir="rtl" lang="he">
