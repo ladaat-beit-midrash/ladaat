@@ -1865,6 +1865,13 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .mention-pop .av { width: 24px; height: 24px; font-size: .7rem; }
 /* what's new */
 .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+/* Moshe 12.11.2026: in the narrow column every heading reads as its own category: larger, in the site's blue, more air above, and a fine line
+   fading out after it (its colour from --orn-line, the shared ornament colour, so it follows the ❦ line when that changes) */
+.home-grid > .main:nth-child(2) > .panel > h4 { display: flex; align-items: center; gap: 12px; padding: 22px 16px 6px; font-size: 1.14rem; font-weight: 700; letter-spacing: .01em;
+  color: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.home-grid > .main:nth-child(2) > .panel:first-child > h4 { padding-top: 12px; }
+.home-grid > .main:nth-child(2) > .panel > h4::after { content: ""; flex: 1; height: 1px; min-width: 24px;
+  background: linear-gradient(270deg, var(--orn-line, color-mix(in srgb, var(--accent) 40%, transparent)), transparent); }
 .feed { list-style: none; margin: 0; padding: 0; }
 .feed li + li { border-top: 1px solid var(--line); }
 .feed-row { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: start; padding: 12px 16px; background: none; border: none; }
