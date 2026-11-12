@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#23405e">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=IBM+Plex+Sans+Hebrew:wght@400;500&display=swap">
 <style>
 /* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
    Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
@@ -3064,45 +3064,20 @@ html body .top { box-shadow: none !important; }
 html body .top .wrap { padding-bottom: 0 !important; }
 html body .head-grid .top-tools { align-self: end; margin-bottom: 8px; }
 html body .head-grid .topnav { position: relative; align-self: end; gap: 2px !important; padding: 0 !important; border: none !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; }
-html body .top .topnav button { position: relative; z-index: 1; padding: 11px 24px 12px !important; border-radius: 16px 16px 0 0 !important; background: none !important; box-shadow: none !important;
-  font-family: "Suez One", var(--f-display) !important; font-size: 1.18rem !important; font-weight: 400 !important; letter-spacing: .03em !important; line-height: 1.15;
-  color: rgb(246 236 210 / .84) !important; transition: color .25s ease, background-color .25s ease !important; }
+html body .top .topnav button { position: relative; z-index: 1; padding: 10px 22px 12px !important; border-radius: 12px 12px 0 0 !important; background: none !important; box-shadow: none !important;
+  font-family: "IBM Plex Sans Hebrew", var(--f-body) !important; font-size: 1.12rem !important; font-weight: 500 !important; letter-spacing: 0 !important; line-height: 1.2;
+  color: rgb(246 240 226 / .78) !important; transition: color .25s ease, background-color .25s ease !important; }
 html body .top .topnav button::after, html body .top .topnav button + button::before { display: none !important; }
 html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb(255 255 255 / .04) !important; color: #fffaf0 !important; }
-html body .top .topnav button[aria-current="true"] { color: #fffdf6 !important; font-weight: 400 !important; text-shadow: 0 1px 1px rgb(10 20 35 / .5), 0 0 12px rgb(10 20 35 / .35); }
+html body .top .topnav button[aria-current="true"] { color: #fff !important; font-weight: 500 !important; text-shadow: none; }
 /* the word is what the glass is measured on; its count rides above its end like a superscript and does not move the glass */
 .topnav .nav-w { position: relative; display: inline-block; }
 html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-inline-start: calc(100% + 2px); margin: 0; vertical-align: baseline; }
-/* the tab: a window of frosted glass that rises from the header's bottom edge, rounded above, and at its foot it flares out
-   to both sides with inward curves, so the page below seems to come out of the glass. One element, cut by a mask:
-   the body with its two rounded top corners, and the two flares (each a square with a quarter circle taken out) */
-.topnav .nav-tab { --fl: 8px; --rt: 16px; position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: calc(100% + 6px); pointer-events: none; opacity: 0;
-  -webkit-backdrop-filter: blur(24px) saturate(.5) brightness(1.2); backdrop-filter: blur(24px) saturate(.5) brightness(1.2);
-  --m: linear-gradient(#000, #000);
-  -webkit-mask: var(--m) center bottom / calc(100% - 2 * var(--fl)) calc(100% - var(--rt)) no-repeat,
-    var(--m) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt)) var(--rt) no-repeat,
-    radial-gradient(circle at 100% 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    radial-gradient(circle at 0 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    radial-gradient(circle at 0 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) left bottom / var(--fl) var(--fl) no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) right bottom / var(--fl) var(--fl) no-repeat;
-          mask: var(--m) center bottom / calc(100% - 2 * var(--fl)) calc(100% - var(--rt)) no-repeat,
-    var(--m) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt)) var(--rt) no-repeat,
-    radial-gradient(circle at 100% 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    radial-gradient(circle at 0 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    radial-gradient(circle at 0 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) left bottom / var(--fl) var(--fl) no-repeat,
-    radial-gradient(circle at 100% 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) right bottom / var(--fl) var(--fl) no-repeat;
-  /* the glass line: a very thin white edge along the top and around the two top corners, fading down the sides; at the foot the glass
-     meets the page's own colour (var(--bg)) exactly, through the small flares; a soft light from above, and a clear, faintly sky-tinted milk */
-  background:
-    linear-gradient(90deg, transparent, rgb(255 255 255 / .95) 12%, rgb(255 255 255 / .95) 88%, transparent) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt) + 8px) 1px no-repeat,
-    radial-gradient(circle at 100% 100%, transparent calc(var(--rt) - 1.1px), rgb(255 255 255 / .85) calc(var(--rt) - .5px), rgb(255 255 255 / .85) var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    radial-gradient(circle at 0 100%, transparent calc(var(--rt) - 1.1px), rgb(255 255 255 / .85) calc(var(--rt) - .5px), rgb(255 255 255 / .85) var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
-    linear-gradient(rgb(255 255 255 / .4), rgb(255 255 255 / 0)) left var(--fl) top var(--rt) / 1px 50% no-repeat,
-    linear-gradient(rgb(255 255 255 / .4), rgb(255 255 255 / 0)) right var(--fl) top var(--rt) / 1px 50% no-repeat,
-    linear-gradient(0deg, var(--bg) 0, var(--bg) 1px, transparent var(--fl)),
-    radial-gradient(90% 80% at 50% 0, rgb(255 255 255 / .42), transparent 80%),
-    linear-gradient(180deg, rgb(226 238 255 / .42), rgb(208 226 252 / .25) 65%, rgb(216 232 252 / .3));
-  background-color: rgb(190 214 245 / .22); }
+/* the tab (Moshe, round 4): plain and really transparent, the way Apple does it: a touch of frosted glass behind the current place,
+   rounded above, rising from the header's bottom edge, with one crisp 1px hairline along its top and sides (a real border, never a blur) */
+.topnav .nav-tab { position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: calc(100% + 4px); box-sizing: border-box; pointer-events: none; opacity: 0;
+  border: 1px solid rgb(255 255 255 / .24); border-bottom: none; border-radius: 12px 12px 0 0; background: rgb(255 255 255 / .07);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
 .topnav .nav-tab.on { opacity: 1; }
 .topnav .nav-tab.glide { transition: left .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .topnav .nav-tab.glide { transition: none; } }
@@ -5114,8 +5089,8 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     if (!NAV_TAB) return;
     if (!cur) { NAV_TAB.classList.remove("on"); return; }
     if (!cur.offsetWidth) return;
-    // measured on the word alone (not its count): the word, the button's own side air, and the two flares
-    var w = cur.querySelector(".nav-w") || cur, pad = parseFloat(getComputedStyle(cur).paddingLeft) || 0, fl = parseFloat(getComputedStyle(NAV_TAB).getPropertyValue("--fl")) || 8;
+    // measured on the word alone (not its count): the word and the button's own side air
+    var w = cur.querySelector(".nav-w") || cur, pad = parseFloat(getComputedStyle(cur).paddingLeft) || 0, fl = 0;
     var x = w === cur ? cur.offsetLeft : cur.offsetLeft + w.offsetLeft - pad, wd = w === cur ? cur.offsetWidth : w.offsetWidth + 2 * pad;
     NAV_TAB.style.left = (x - fl) + "px"; NAV_TAB.style.width = (wd + 2 * fl) + "px";
     if (!NAV_TAB.classList.contains("on")) { NAV_TAB.classList.add("on"); setTimeout(function () { NAV_TAB.classList.add("glide"); }, 60); }
