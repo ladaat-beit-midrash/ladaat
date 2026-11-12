@@ -90,10 +90,16 @@
     var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
     if (!list.length) return null;
     var row = MONTHLY.arch ? list.find(function (x) { return x.period === MONTHLY.arch; }) || list[0] : list[0], d = row.data;
-    if (!MONTHLY.arch && ((state.monthSeen || {})[state.me] === row.period)) return null;
+    // closing is kept in the member's prefs, which the database keeps (state.monthSeen alone was lost on every load, and the card came back); until the next summary
+    var seenP = prefsOf(state.me).monthSeen || (state.monthSeen || {})[state.me];
+    if (!MONTHLY.arch && seenP === list[0].period) return null;
     var older = list.filter(function (x) { return x.period !== row.period; });
     var close = function (e) {
-      dismissCard(e && e.currentTarget && e.currentTarget.closest(".mo-card"), function () { (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period; MONTHLY.arch = null; save(); renderMain(); });
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      var card = e && e.currentTarget && e.currentTarget.closest(".mo-card");
+      prefsOf(state.me).monthSeen = list[0].period; (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period; MONTHLY.arch = null; MONTHLY.open = false;
+      save();
+      dismissCard(card, function () { renderMain(); });
     };
     var edit = MONTHLY.edit && isAdmin(), fields = {};
     var field = function (key, val, rows) { var t = h("textarea", { class: "mo-edit", rows: rows || 3, "aria-label": "עריכת הסיכום" }); t.value = val || ""; fields[key] = t; return t; };
