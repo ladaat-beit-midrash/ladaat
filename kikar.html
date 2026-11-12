@@ -3268,22 +3268,15 @@ html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-dur
 .sw-scene.sw-end img.on { opacity: .45; }
 .sw-scene.sw-veil img.on { opacity: .09; }
 html.sw-glass .dock-panel { background-blend-mode: luminosity; }
-/* 2. Gold only in the top bar. Everywhere else the ornaments, the fine lines, the rings and the seal turn to the site's blue,
-   through the shared tokens (--gold, --pres-gold); the top bar keeps its gold */
-:root { --gold: #5d82aa; --pres-gold: #4f739b; --pres-gold-hi: #a9c6e3; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gold: #8fb3d9; --pres-gold: #8fb3d9; } }
-:root[data-theme="dark"] { --gold: #8fb3d9; --pres-gold: #8fb3d9; }
-.top { --gold: #b08d45; --pres-gold: #c29a52; --pres-gold-hi: #ecd8a2; }
-#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before, #side.side-cats > .cat-top::after {
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 60%, transparent) 30%, transparent 44%, transparent 56%, color-mix(in srgb, var(--gold) 60%, transparent) 70%, transparent) center / 100% 1px no-repeat; }
-#main .unread-b, #side .unread-b, .dock-panel .unread-b, .fab-badge, .panel h4 .aw-n {
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent) !important; color: var(--accent) !important; box-shadow: none !important; }
-.mcard-mark { background: linear-gradient(180deg, #5d82aa 0%, #23405e 100%); -webkit-background-clip: text; background-clip: text; }
+/* 2. Gold in measure (Moshe 12.11.2026, "not too much"): the top bar and the right sidebar stay gold; everywhere else gold and blue
+   go together, about half and half: blue lines with a small gold ornament, a fine gold ring around a blue figure, the seal's line in blue */
+.orn-rule span { color: var(--gold); }
+.post.ch-seal::after, .article.ch-seal::after { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 22%, color-mix(in srgb, var(--accent) 55%, transparent) 78%, transparent); }
+#main .unread-b, .dock-panel .unread-b, .fab-badge, .panel h4 .aw-n { border-color: rgb(176 141 69 / .8) !important; color: var(--accent) !important; box-shadow: none !important; }
 html.sw-member-card .av:not(.ai), .mcard .mcard-face .mcard-main .av.av:not(.ai) {
   background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, linear-gradient(color-mix(in srgb, var(--accent) 40%, var(--surface)), color-mix(in srgb, var(--accent) 40%, var(--surface))) border-box !important;
   box-shadow: 0 1px 2px rgb(29 47 67 / .14) !important; }
 html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 1px 3px rgb(29 47 67 / .2) !important; }
-.members-cards .mcard-link:focus-visible .mcard-face { outline-color: var(--accent); }
 /* 3. Motion: light, short and smooth. The entry photo no longer drifts, a page of the daf no longer wipes across,
    the highlight of a message is brief, and nothing takes half a second to arrive */
 .photo-bg .slide:only-child.on { animation: none; transform: none; }
