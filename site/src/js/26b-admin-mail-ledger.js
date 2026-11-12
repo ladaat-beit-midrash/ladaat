@@ -441,7 +441,8 @@
       rows = q ? found(q) : recent();
       if (q.length >= 2) rows.push({ ic: "search", label: "חיפוש מלא של ״" + q + "״", where: "בכל ההודעות", full: true, open: function () { run(); } });
       sel = Math.min(sel, Math.max(rows.length - 1, 0));
-      list.replaceChildren.apply(list, [!q && rows.length ? h("li", { class: "qs-head", role: "presentation", text: "ביקרת לאחרונה" }) : null].concat(rows.map(function (r, i) {
+      // replaceChildren writes a null as the word "null", so the header is left out rather than passed as null (QA 12.11.2026)
+      list.replaceChildren.apply(list, (!q && rows.length ? [h("li", { class: "qs-head", role: "presentation", text: "ביקרת לאחרונה" })] : []).concat(rows.map(function (r, i) {
         return h("li", { id: "qs-" + i, role: "option", class: "qs-row" + (r.full ? " qs-full" : "") + (i === sel ? " on" : ""), "aria-selected": i === sel ? "true" : "false",
           onmousemove: function () { if (sel !== i) { sel = i; mark(); } }, onmousedown: function (e) { e.preventDefault(); pick(i); } },
           r.av ? avatar(r.av, "sm") : h("span", { class: "qs-ic", "aria-hidden": "true" }, icon(r.ic)),

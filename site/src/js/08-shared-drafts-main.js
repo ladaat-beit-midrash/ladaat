@@ -131,7 +131,7 @@
       if (m.text.length < 4) { err.textContent = "חסר המשפט."; text.focus(); return; }
       if (m.src.length < 2) { err.textContent = "חסר המקור. משפט נכנס לסבב רק עם מקור מדויק."; src.focus(); return; }
       var row = { text: m.text, source: m.src };
-      function done() { closeModal(); toast("תודה. המשפט נכנס לסבב בראש דף הבית"); }
+      function done() { closeModal(); toast("תודה. המשפט נכנס לסבב בראש ״השראות״"); }
       if (!LIVE) { row.id = "ln" + Date.now(); row.status = "approved"; row.created_by = state.me; row.created_at = new Date().toISOString(); linesAll().unshift(row); save(); done(); return; }
       err.textContent = "שולח…";
       window.LADAAT_DB.client.from("inspire_lines").insert(row).select().single().then(function (r) {
@@ -141,7 +141,7 @@
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "הוספת משפט", onsubmit: submit },
       h("h3", { text: "הוספת משפט לראש הדף" }),
-      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שאמר לך משהו. הוא נכנס מיד לסבב בראש דף הבית, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
+      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שאמר לך משהו. הוא נכנס מיד לסבב בראש ״השראות״, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
       h("label", { class: "field", for: "line-text" }, "המשפט", text),
       h("label", { class: "field", for: "line-src" }, "המקור", src),
       err,
@@ -184,7 +184,7 @@
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "משפטים לראש דף הבית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      h("p", { class: "legend", text: "בראש דף הבית מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
+      h("p", { class: "legend", text: "בראש ״השראות״ מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
       LIVE && LINES.list === null ? h("div", { class: "panel" }, skel(3)) : null,
       part("משפטים שהוסיפו החברים", ok, "עוד לא נוספו משפטים."),
       hid.length ? part("מוסתרים", hid, "") : null);

@@ -4,6 +4,8 @@
   var MN_MIN = 500, MN_MAX = 280;
   function mnOk(t, p) {
     if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
+    // a "פן" in a "שבעים פנים" discussion is a narrow card beside the others, with no margin of its own (facesEl), so the offer would lead nowhere
+    if (t.faces && t.kind !== "article" && t.kind !== "inspiration" && p !== t.posts[0] && (!p.replyTo || p.replyTo === t.posts[0].id)) return false;
     return (t.kind === "article" && t.posts[0] === p) || String(p.text || "").length >= MN_MIN;
   }
   function marginEl(t, p) {

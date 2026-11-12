@@ -511,6 +511,8 @@
   }
   function noteVisible(n) {
     if (n.target.ev) return visibleEvents().some(function (e) { return e.id === n.target.ev; });
+    // a shared draft has no place of its own: the notice reaches only the member it was shared with, and openNote opens "טיוטות משותפות" (QA 12.11.2026)
+    if (n.target.sd) return true;
     var s = space(n.target.s); return !!s && canSee(s);
   }
   function openNote(n) {

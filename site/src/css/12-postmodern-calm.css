@@ -93,6 +93,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 html.sw-quiet .sw-scene, html.sw-quiet .mail-scene::before { display: none !important; }
 html.sw-quiet #scroller, html.sw-quiet #main:has(.members-cards), html.sw-quiet .dock-panel, html.sw-quiet .mail-scene { background-image: none !important; }
 html.sw-quiet #main:has(.members-cards) { background: none !important; padding: 0; }
+/* the head of "השראות" carries a landscape too: in the quiet view a plain deep blue, so its light words stay readable (QA 12.11.2026) */
+html.sw-quiet .insp-hero { background: color-mix(in srgb, var(--accent) 82%, #0b0d12) !important; }
 html.sw-quiet #main:has(.members-cards) .head { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
 html.sw-quiet .profile-head::before { background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important; }
 html.sw-quiet .mcard-face { background-image: none !important; }

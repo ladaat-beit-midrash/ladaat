@@ -206,7 +206,8 @@
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
     new MutationObserver(function () {
-      var hd = null; [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"].some(function (s) { return (hd = mainEl.querySelector(s)); });
+      // a member's card names the profile page; on "חברי בית המדרש" every member is such a card, so there the page's own heading counts (QA 12.11.2026)
+      var hd = null; (mainEl.querySelector(".members-cards") ? [".thread-title h2", ".head h2", "h2"] : [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"]).some(function (s) { return (hd = mainEl.querySelector(s)); });
       var name = hd ? hd.textContent.trim() : "";
       tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
     }).observe(mainEl, { childList: true });

@@ -599,9 +599,9 @@
           function () { go(x.s.id, x.t ? x.t.id : null); }, function () { discard(["reply-" + x.key]); });
       }))) : null,
       SHARED_DRAFTS ? h("div", { class: "panel" }, h("h4", null, "טיוטות משותפות"), h("div", { class: "main", style: "padding:0 16px 14px" },
-        h("p", { class: "ml-add-line" }, sdAll().length ? "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך." : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
+        h("p", { class: "ml-add-line" }, sdAll().length ? (sdAll().length === 1 ? "יש טיוטה אחת ששיתפת או ששיתפו איתך." : "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך.") : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
           h("button", { class: "side-empty-link", type: "button", onclick: function () { ui.sdOpen = null; go("__sdrafts"); } }, "לטיוטות המשותפות")))) : null,
-      d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחילו לכתוב ולא תשלח יישמר כאן." }));
+      d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחיל לכתוב ולא תשלח יישמר כאן." }));
   }
 
   // the optional kind of a discussion, chosen when it is opened (threads.flavor, update-43.sql)

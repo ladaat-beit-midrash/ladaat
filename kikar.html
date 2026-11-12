@@ -3348,6 +3348,8 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 html.sw-quiet .sw-scene, html.sw-quiet .mail-scene::before { display: none !important; }
 html.sw-quiet #scroller, html.sw-quiet #main:has(.members-cards), html.sw-quiet .dock-panel, html.sw-quiet .mail-scene { background-image: none !important; }
 html.sw-quiet #main:has(.members-cards) { background: none !important; padding: 0; }
+/* the head of "השראות" carries a landscape too: in the quiet view a plain deep blue, so its light words stay readable (QA 12.11.2026) */
+html.sw-quiet .insp-hero { background: color-mix(in srgb, var(--accent) 82%, #0b0d12) !important; }
 html.sw-quiet #main:has(.members-cards) .head { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
 html.sw-quiet .profile-head::before { background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important; }
 html.sw-quiet .mcard-face { background-image: none !important; }
@@ -3701,7 +3703,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
     new MutationObserver(function () {
-      var hd = null; [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"].some(function (s) { return (hd = mainEl.querySelector(s)); });
+      // a member's card names the profile page; on "חברי בית המדרש" every member is such a card, so there the page's own heading counts (QA 12.11.2026)
+      var hd = null; (mainEl.querySelector(".members-cards") ? [".thread-title h2", ".head h2", "h2"] : [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"]).some(function (s) { return (hd = mainEl.querySelector(s)); });
       var name = hd ? hd.textContent.trim() : "";
       tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
     }).observe(mainEl, { childList: true });
@@ -6796,7 +6799,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       if (m.text.length < 4) { err.textContent = "חסר המשפט."; text.focus(); return; }
       if (m.src.length < 2) { err.textContent = "חסר המקור. משפט נכנס לסבב רק עם מקור מדויק."; src.focus(); return; }
       var row = { text: m.text, source: m.src };
-      function done() { closeModal(); toast("תודה. המשפט נכנס לסבב בראש דף הבית"); }
+      function done() { closeModal(); toast("תודה. המשפט נכנס לסבב בראש ״השראות״"); }
       if (!LIVE) { row.id = "ln" + Date.now(); row.status = "approved"; row.created_by = state.me; row.created_at = new Date().toISOString(); linesAll().unshift(row); save(); done(); return; }
       err.textContent = "שולח…";
       window.LADAAT_DB.client.from("inspire_lines").insert(row).select().single().then(function (r) {
@@ -6806,7 +6809,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "הוספת משפט", onsubmit: submit },
       h("h3", { text: "הוספת משפט לראש הדף" }),
-      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שאמר לך משהו. הוא נכנס מיד לסבב בראש דף הבית, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
+      h("p", { class: "legend", text: "משפט מדברי חז״ל, הזוהר, החסידות או המוסר, שאמר לך משהו. הוא נכנס מיד לסבב בראש ״השראות״, ולכן חשוב לכתוב אותו מילה במילה ולציין מקור מדויק." }),
       h("label", { class: "field", for: "line-text" }, "המשפט", text),
       h("label", { class: "field", for: "line-src" }, "המקור", src),
       err,
@@ -6849,7 +6852,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "משפטים לראש דף הבית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      h("p", { class: "legend", text: "בראש דף הבית מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
+      h("p", { class: "legend", text: "בראש ״השראות״ מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
       LIVE && LINES.list === null ? h("div", { class: "panel" }, skel(3)) : null,
       part("משפטים שהוסיפו החברים", ok, "עוד לא נוספו משפטים."),
       hid.length ? part("מוסתרים", hid, "") : null);
@@ -9506,9 +9509,9 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
           function () { go(x.s.id, x.t ? x.t.id : null); }, function () { discard(["reply-" + x.key]); });
       }))) : null,
       SHARED_DRAFTS ? h("div", { class: "panel" }, h("h4", null, "טיוטות משותפות"), h("div", { class: "main", style: "padding:0 16px 14px" },
-        h("p", { class: "ml-add-line" }, sdAll().length ? "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך." : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
+        h("p", { class: "ml-add-line" }, sdAll().length ? (sdAll().length === 1 ? "יש טיוטה אחת ששיתפת או ששיתפו איתך." : "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך.") : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
           h("button", { class: "side-empty-link", type: "button", onclick: function () { ui.sdOpen = null; go("__sdrafts"); } }, "לטיוטות המשותפות")))) : null,
-      d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחילו לכתוב ולא תשלח יישמר כאן." }));
+      d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחיל לכתוב ולא תשלח יישמר כאן." }));
   }
 
   // the optional kind of a discussion, chosen when it is opened (threads.flavor, update-43.sql)
@@ -9703,6 +9706,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   var MN_MIN = 500, MN_MAX = 280;
   function mnOk(t, p) {
     if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
+    // a "פן" in a "שבעים פנים" discussion is a narrow card beside the others, with no margin of its own (facesEl), so the offer would lead nowhere
+    if (t.faces && t.kind !== "article" && t.kind !== "inspiration" && p !== t.posts[0] && (!p.replyTo || p.replyTo === t.posts[0].id)) return false;
     return (t.kind === "article" && t.posts[0] === p) || String(p.text || "").length >= MN_MIN;
   }
   function marginEl(t, p) {
@@ -13928,7 +13933,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       rows = q ? found(q) : recent();
       if (q.length >= 2) rows.push({ ic: "search", label: "חיפוש מלא של ״" + q + "״", where: "בכל ההודעות", full: true, open: function () { run(); } });
       sel = Math.min(sel, Math.max(rows.length - 1, 0));
-      list.replaceChildren.apply(list, [!q && rows.length ? h("li", { class: "qs-head", role: "presentation", text: "ביקרת לאחרונה" }) : null].concat(rows.map(function (r, i) {
+      // replaceChildren writes a null as the word "null", so the header is left out rather than passed as null (QA 12.11.2026)
+      list.replaceChildren.apply(list, (!q && rows.length ? [h("li", { class: "qs-head", role: "presentation", text: "ביקרת לאחרונה" })] : []).concat(rows.map(function (r, i) {
         return h("li", { id: "qs-" + i, role: "option", class: "qs-row" + (r.full ? " qs-full" : "") + (i === sel ? " on" : ""), "aria-selected": i === sel ? "true" : "false",
           onmousemove: function () { if (sel !== i) { sel = i; mark(); } }, onmousedown: function (e) { e.preventDefault(); pick(i); } },
           r.av ? avatar(r.av, "sm") : h("span", { class: "qs-ic", "aria-hidden": "true" }, icon(r.ic)),
@@ -15985,7 +15991,15 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     var s = space(ui.space);
     var ch = window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
     if (ch && ch.some(function (c) { return c.note; })) renderBell();   // a notification arrived or went (a mark on the member's message, taken back)
-    if (s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
+    // the line above a discussion ("טוען את ההודעות הקודמות…" or "לא נטענו. לנסות שוב") lies outside the messages the soft paths redraw:
+    // once the read of the older messages ended, well or not, the whole page is drawn, or the line stays "טוען…" for ever (QA 12.11.2026)
+    var ol = ui.thread && document.querySelector(".main .older-line"), olStale = false;
+    if (ol) {
+      var ot = state.threads.find(function (x) { return x.id === ui.thread; });
+      var oFailed = !!(ot && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(ot.id));
+      olStale = !ot || !ot.older || oFailed !== !!ol.querySelector("button");
+    }
+    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
     renderMain(); renderSide(); softDock(); applyPops();
     return true;
@@ -16508,6 +16522,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   }
   function noteVisible(n) {
     if (n.target.ev) return visibleEvents().some(function (e) { return e.id === n.target.ev; });
+    // a shared draft has no place of its own: the notice reaches only the member it was shared with, and openNote opens "טיוטות משותפות" (QA 12.11.2026)
+    if (n.target.sd) return true;
     var s = space(n.target.s); return !!s && canSee(s);
   }
   function openNote(n) {
@@ -16767,7 +16783,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   function guardCheck() {
     if (!GUARD || !LIVE || !state.me || GUARD.me !== undefined || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
     GUARD.me = false;
-    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) guardCount(); }, function () {});
+    // a committee member's side bar is drawn at once: guardCount draws only when the count changes, and with nothing waiting it stays 0 (QA 12.11.2026)
+    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) { if (!isAdmin()) renderSide(); guardCount(); } }, function () {});
   }
   function guardCount() { guardRpc("guard_open_count").then(function (n) { var was = GUARD.count; GUARD.count = n || 0; if (was !== GUARD.count) render(); }, function () {}); }
   function guardLoad() {

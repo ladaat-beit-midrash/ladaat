@@ -471,7 +471,15 @@
     var s = space(ui.space);
     var ch = window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
     if (ch && ch.some(function (c) { return c.note; })) renderBell();   // a notification arrived or went (a mark on the member's message, taken back)
-    if (s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
+    // the line above a discussion ("טוען את ההודעות הקודמות…" or "לא נטענו. לנסות שוב") lies outside the messages the soft paths redraw:
+    // once the read of the older messages ended, well or not, the whole page is drawn, or the line stays "טוען…" for ever (QA 12.11.2026)
+    var ol = ui.thread && document.querySelector(".main .older-line"), olStale = false;
+    if (ol) {
+      var ot = state.threads.find(function (x) { return x.id === ui.thread; });
+      var oFailed = !!(ot && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(ot.id));
+      olStale = !ot || !ot.older || oFailed !== !!ol.querySelector("button");
+    }
+    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
     renderMain(); renderSide(); softDock(); applyPops();
     return true;
