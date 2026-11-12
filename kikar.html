@@ -3394,6 +3394,10 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 .mcard .mcard-sheen { display: block !important; z-index: 2; background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / .3), transparent 42%); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mcard .mcard-face { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(0 0 0 / .5), 0 18px 30px -14px rgb(0 0 0 / .7) !important; } }
 :root[data-theme="dark"] .mcard .mcard-face { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(0 0 0 / .5), 0 18px 30px -14px rgb(0 0 0 / .7) !important; }
+/* Moshe 12.11.2026, the card's picture: a lake in the mist (option א), printed on the chromo paper: a pale paper veil softens its contrast,
+   and the grain, the sheen and the crisp edge stay over it */
+.mcard .mcard-face { background-image: linear-gradient(180deg, rgb(250 248 243 / .42) 0%, rgb(250 248 243 / .6) 18%, rgb(252 250 246 / .86) 36%, #fcfaf6 58%), url("media/lake-mist.jpg?v=1");
+  background-size: 100% 100%, cover; background-position: 0 0, center 55%; background-repeat: no-repeat; }
 </style>
 
 <div dir="rtl" lang="he">
