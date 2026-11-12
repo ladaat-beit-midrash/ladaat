@@ -69,7 +69,10 @@ module.exports = function (root) {
   {
     const reviewed = [/return el\.innerHTML;/, /exec\("insertHTML", parts\.map/, /exec\("insertHTML", n\.outerHTML/, /exec\("insertHTML", sp\.outerHTML \+ String\.fromCharCode\(0xA0\)/,
       // a paste is read in an inert document (nothing runs or loads there), and only an allow-list is copied out of it (pasteMarkup, Word pictures); reviewed 10.11.2026
-      /var doc; try \{ doc = new DOMParser\(\)\.parseFromString\(html, "text\/html"\); \} catch \(e\) \{ return null; \}/, /var imgs = \[\]; try \{ imgs = \[\]\.slice\.call\(new DOMParser\(\)\.parseFromString\(html, "text\/html"\)\.images\); \} catch \(e0\) \{\}/];   // the last: a picked member's tag, a span made with textContent (reviewed)
+      /var doc; try \{ doc = new DOMParser\(\)\.parseFromString\(html, "text\/html"\); \} catch \(e\) \{ return null; \}/, /var imgs = \[\]; try \{ imgs = \[\]\.slice\.call\(new DOMParser\(\)\.parseFromString\(html, "text\/html"\)\.images\); \} catch \(e0\) \{\}/,
+      // a Word file (docxClean): mammoth's HTML is read in an inert document and only an allow-list of tags is rebuilt with createElement and text nodes;
+      // pictures only as data:image URIs, links only http(s) with noopener; reviewed 12.11.2026
+      /var doc = new DOMParser\(\)\.parseFromString\("<div>" \+ html \+ "<\/div>", "text\/html"\), root = doc\.body\.firstChild, out = document\.createElement\("div"\);/];   // the last: a picked member's tag, a span made with textContent (reviewed)
     const re = /\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|srcdoc|insertHTML|createContextualFragment|new DOMParser|\bnew Function\b|\beval\(/g;
     const hits = [];
     for (const [s, name] of [[kikar, "kikar.html"], [dbjs, "site/db.js"]]) for (const m of s.matchAll(re)) {
