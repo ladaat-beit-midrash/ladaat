@@ -3429,6 +3429,18 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 /* right to left: ::before sits on the right of the leaf, ::after on its left */
 .orn-rule::before, .orn::before { background: var(--orn-half-r); }
 .orn-rule::after, .orn::after { background: var(--orn-half-l); }
+/* Moshe 12.11.2026, one look for the section headings across the site (option א): a clear gap above the heading and a short fine blue line over it,
+   which stretches slowly when the pointer rests on its panel. One definition: the tokens below and this selector list. The line is drawn from the
+   start of the text itself (the content box), so it stays aligned whatever padding a heading has; the right sidebar keeps its own ❦ dividers */
+:root { --h-gap: 30px; --h-line: color-mix(in srgb, var(--accent) 55%, transparent); --h-line-w: 34px; --h-line-w-on: 64px; }
+.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h { margin-top: var(--h-gap); padding-top: 12px;
+  background-image: linear-gradient(var(--h-line), var(--h-line)); background-repeat: no-repeat; background-origin: content-box; background-clip: border-box;
+  background-size: var(--h-line-w) 1.5px; background-position: right 0 top -12px; transition: background-size .6s var(--m-out); }
+.panel > h4:first-child, .wk h4:first-child, .sec-h:first-child { margin-top: 0; }
+.panel:hover > h4, .mo-card:hover .mo-sub, :hover > h3.disc-head, .wk:hover h4, :hover > .sec-h { background-size: var(--h-line-w-on) 1.5px; }
+.wk h4::after { display: none; }   /* the old short gold line under the week's headings gives way to the shared one */
+html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) { transition: none; }
+@media (prefers-reduced-motion: reduce) { :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) { transition: none; } }
 </style>
 
 <div dir="rtl" lang="he">
