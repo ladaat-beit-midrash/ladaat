@@ -99,8 +99,9 @@
 .empty-act p, .bell-empty p { margin: 0; }
 .bell-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .qs-field { position: relative; }
-.qs-field input { padding-inline-end: 76px; }
-.qs-kbd { position: absolute; top: 50%; inset-inline-end: 14px; transform: translateY(-50%); pointer-events: none; }
+.qs-field input { padding-left: 72px; }
+.qs-kbd { position: absolute; top: 50%; left: 14px; transform: translateY(-50%); pointer-events: none; font-size: .68rem !important; opacity: .75; transition: opacity .15s ease; }
+.qs-field input:not(:placeholder-shown) + .qs-kbd { opacity: 0; }
 kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; color: var(--muted); padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--sunk); direction: ltr; unicode-bidi: isolate; }
 .keys-list { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 6px 0 14px; align-items: center; }
 .keys-list dt, .keys-list dd { margin: 0; }

@@ -464,7 +464,8 @@
     });
     return h("form", { class: "modal search-modal", role: "dialog", "aria-modal": "true", "aria-label": "חיפוש", onsubmit: run },
       h("h3", { text: "חיפוש" }), h("div", { class: "qs-field" }, inp, kbd), list,
-      h("p", { text: "מקומות, חברים וכותרות מופיעים תוך כדי הקלדה. חיפוש מלא עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם." }),
+      // one quiet line (Moshe 12.11.2026: no clutter); what the full search covers waits in its tooltip
+      h("p", { class: "qs-note", title: "חיפוש מלא עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם.", text: "חברים, מקומות וכותרות מופיעים תוך כדי הקלדה." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "submit" }, "חיפוש")));
