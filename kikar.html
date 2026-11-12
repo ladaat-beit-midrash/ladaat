@@ -410,6 +410,18 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .about-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 20px; border-radius: var(--r-l); background: var(--surface); border: 1px solid color-mix(in srgb, var(--gilt) 35%, var(--line)); border-inline-start: 3px solid var(--gilt); }
 .about-card b { font-family: var(--f-display); color: var(--accent); font-size: 1.1rem; }
 .about-card p { margin: 0; line-height: 1.75; color: var(--ink); }
+/* the spirit of the beit midrash (Moshe 12.11.2026): one text for the guide and the join form, set like a page in a book */
+.ruach { display: flex; flex-direction: column; gap: 14px; padding: 22px 26px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.ruach > h3 { margin: 0; font-family: var(--f-display); font-size: 1.45rem; font-weight: 600; color: var(--accent); letter-spacing: .01em; }
+.ruach .ru-open { margin: 0; font-size: 1.04rem; line-height: 1.85; color: var(--ink); max-width: 62ch; }
+.ruach .ru-open b { font-weight: 600; }
+.ruach .ru-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line)); }
+.ruach .ru-part h4 { margin: 0 0 6px; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; color: var(--accent); }
+.ruach .ru-part p, .ruach .ru-part li { margin: 0; font-size: .95rem; line-height: 1.75; color: var(--ink); }
+.ruach .ru-part ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ruach .ru-part li { position: relative; padding-inline-start: 14px; }
+.ruach .ru-part li::before { content: ""; position: absolute; inset-inline-start: 0; top: .78em; width: 5px; height: 1px; background: var(--gilt); }
+.ruach .ru-close { margin: 0; text-align: center; font-family: var(--f-display); font-size: 1.05rem; color: var(--muted); letter-spacing: .02em; }
 .notice-card { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--ink); }
 .notice-card b { flex: none; padding: 3px 12px; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: .95rem; letter-spacing: .02em; }
 .notice-card p { margin: 0; font-size: 1.08rem; font-weight: 700; line-height: 1.6; }
@@ -1050,6 +1062,11 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .join-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--p-line); }
 .join-sec h3 { margin: 0; font-family: var(--f-display); font-size: 1.2rem; color: var(--p-accent); }
 .join-sec.recs { border-top: 1px solid var(--p-accent); }
+.join-sec.ruach-sec .ruach { padding: 4px 0 0; background: none; border: none; border-radius: 0; }
+.join-sec.ruach-sec .ruach > h3 { display: none; }
+.join-sec.ruach-sec .ruach h4 { color: var(--p-accent); }
+.join-sec.ruach-sec .ruach .ru-parts { border-top-color: var(--p-line); }
+.ruach-agree { margin: 0; text-align: center; font-size: .95rem; color: var(--muted); }
 .pbg { margin: 0; font-size: .95rem; color: var(--muted); }/* joining by recommendation */
 .recs { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--r-s); background: #f7f9fb; }
 .recs b { color: var(--p-accent); }
@@ -6682,6 +6699,27 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
       ]]
     ];
   }
+  // the spirit of the beit midrash, as Moshe approved it (12.11.2026; משרד/רוח/רוח-האתר.md): shown in the guide and when joining
+  var RUACH = {
+    open: ["״לדעת״ הוא בית מדרש של תורה ושל לב.", "עוסקים בו בגמרא ובהלכה, במחשבה ובהשקפה, ומביאים אליו גם את מה שעובר עלינו: את השאלות, את הקשיים ואת השמחות. כאן התורה והלב הולכים יחד, וכל אחד מהם מאיר את חברו."],
+    parts: [
+      ["כך אנחנו נוהגים", ["דנים על סברות, ושומרים על כבודו של כל חבר.", "מקשיבים עד הסוף, ועונים למה שנאמר באמת.", "מפרגנים, מחבקים מרחוק, ונותנים מקום לאהבה שבין החברים.", "כותבים בגובה העיניים: הדדית, חברית, מאדם לאדם."]],
+      ["מה מצוין אצלנו", "שאלות אמונה קשות, נושאים רגישים, וביקורת על דרכים מקובלות. כל אלה מצוינים כאן, בתנאי אחד: שהדיבור יהיה גבוה, טוב ואיכותי. כלומר, שיבוא מאמת ולא מטינה, ייאמר ביראת שמים ובכבוד, ויבקש להאיר ולא לנגח."],
+      ["מה לא בבית המדרש שלנו", ["פגיעה בחבר: לעג, זלזול או השפלה.", "דיבורים רעים על אנשים, על רבנים ועל מוסדות, ופוליטיקה.", "חתירה במקום לימוד, או ניסיון להזיז את ההלכה ממקומה. אותה מבררים כאן בדרכה של תורה.", "נאומים ומליצות במקום דיבור של אמת."]],
+      ["שמירה", "לבית המדרש יש ועדת פיקוח, בליווי סיוע AI. הערה שמגיעה לחבר, מגיעה אליו בפרטיות ובכבוד."]
+    ],
+    close: "והאמת והשלום אהבו."
+  };
+  function ruachBlock() {
+    return h("section", { class: "ruach", "aria-label": "רוח בית המדרש" },
+      h("h3", { text: "רוח בית המדרש" }),
+      h("p", { class: "ru-open" }, h("b", { text: RUACH.open[0] }), " " + RUACH.open[1]),
+      h("div", { class: "ru-parts" }, RUACH.parts.map(function (x) {
+        return h("div", { class: "ru-part" }, h("h4", { text: x[0] }),
+          typeof x[1] === "string" ? h("p", { text: x[1] }) : h("ul", null, x[1].map(function (li) { return h("li", { text: li }); })));
+      })),
+      h("p", { class: "ru-close", text: RUACH.close }));
+  }
   function guideSite() {
     var forum = H("פורום", "בית המדרש"), home = H("בית המדרש", "דף הבית");
     return [
@@ -6696,7 +6734,8 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
         h("div", { class: "row" },
           FEATURES.tour ? h("button", { class: "btn sm", type: "button", onclick: function () { go("__home"); setTimeout(function () { ui.tour = 0; renderTour(); }, 60); } }, "התחלת הסיור") : null,
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openProfile(state.me); } }, "לפרופיל שלי"))),
-      h("div", { class: "about-card" }, h("b", { text: FEATURES.aboutTitle }), h("p", { text: T("home.about") }))
+      h("div", { class: "about-card" }, h("b", { text: FEATURES.aboutTitle }), h("p", { text: T("home.about") })),
+      ruachBlock()
     ].concat(guideGroups().map(function (grp) {
       return h("section", { class: "gd-sec" }, h("h3", { text: grp[0] }),
         h("div", { class: "guide-grid" }, grp[1].filter(Boolean).map(function (g) {
@@ -14799,9 +14838,11 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
             h("div", { class: "two" },
               h("label", { class: "field", for: "j-rec1" }, h("span", null, "ממליץ ", h("span", { class: "req", text: "*" })), rec1),
               h("label", { class: "field", for: "j-rec2" }, "ממליץ נוסף", rec2))),
+          h("section", { class: "join-sec ruach-sec" }, h("h3", { text: "רוח בית המדרש" }), ruachBlock()),
           h("label", { class: "row", for: "j-tag", style: "gap:8px;font-size:.92rem" }, tagIn, "לשלוח לי מייל כשמתייגים אותי"),
           h("label", { class: "row", for: "j-week", style: "gap:8px;font-size:.92rem" }, weekIn, "לשלוח לי סיכום שבועי במייל"),
           err,
+          h("p", { class: "ruach-agree", text: "קראתי, ואני מצטרף ברוח הזו." }),
           h("div", { class: "row", style: "justify-content:center" }, h("button", { class: "btn", type: "submit" }, "שליחת בקשת הצטרפות"))));
     } else {
       page = h("div", { class: "gate-page entry-page", dir: "rtl", lang: "he" },
