@@ -24,3 +24,38 @@
 .pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
 .pearl-who b { color: var(--accent); font-weight: 600; }
 .pearl-who .act { margin-inline-start: auto; }
+
+/* Moshe 12.11.2026, the management's pages (.main.adm: ניהול, its folders, mail, the ledger, the log, tags, the committee) in the beit midrash's own look:
+   the same type, blue headings with the shared thin line, blue with a touch of gold. Unlike the reading pages, here every category keeps a delicate frame,
+   a soft hairline with rounded corners and no heavy shadow, so the work stays orderly. Prefixed by #main so it outweighs the macOS shadow layer */
+:root { --adm-hair: color-mix(in srgb, var(--accent) 13%, var(--line)); --adm-hair-on: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+#main > .adm .head h2 { color: var(--accent); }
+#main > .adm .head .chip.lock { background: transparent; border: 1px solid color-mix(in srgb, var(--gilt) 40%, transparent); color: color-mix(in srgb, var(--gilt) 75%, var(--ink)); }
+#main > .adm h3.disc-head { color: var(--accent); font-size: 1.1rem; }
+#main > .adm h3.disc-head::after { background: linear-gradient(270deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent); }
+#main > .adm .panel h4 { color: var(--accent); }
+#main > .adm .legend { color: var(--muted); line-height: 1.65; }
+/* the frames: one hairline, rounded, flat on the paper */
+#main > .adm .panel, #main > .adm .admin-card, #main > .adm .g-item, #main > .adm .stat, #main > .adm .ledger-status, #main > .adm .notice-card {
+  border: 1px solid var(--adm-hair); border-radius: var(--r-m); box-shadow: none; }
+#main > .adm .panel.empty { border-style: solid; color: var(--muted); }
+/* the folder and task cards: a short gold line appears at the top corner when the pointer rests on one, and the frame turns a little bluer */
+#main > .adm .admin-card { position: relative; background: var(--surface); transition: border-color .25s var(--m-out), transform .25s var(--m-out), background-color .25s var(--m-out); }
+#main > .adm .admin-card::before { content: ""; position: absolute; inset-inline-start: 18px; top: -1px; width: 0; height: 2px; background: var(--gilt); transition: width .35s var(--m-out); }
+#main > .adm .admin-card:hover, #main > .adm .admin-card:focus-visible { border-color: var(--adm-hair-on); box-shadow: none; transform: translateY(-1px); }
+#main > .adm .admin-card:hover::before, #main > .adm .admin-card:focus-visible::before { width: 30px; }
+#main > .adm .admin-card.folder { border-style: solid; background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+#main > .adm .admin-card.folder b::after { color: var(--gilt); }
+#main > .adm .admin-card b { color: var(--accent); }
+#main > .adm .admin-card .count { color: var(--accent); }
+#main > .adm .admin-waiting .admin-card { border-color: color-mix(in srgb, var(--gilt) 35%, var(--line)); }
+#main > .adm .admin-crumbs .act[aria-current="true"] { color: var(--accent); font-weight: 600; }
+/* inner rows and tables: softer hairlines than the frame around them */
+#main > .adm .inv-list li, #main > .adm .admin-prefs > .pref, #main > .adm .price-table td, #main > .adm .ledger-table th { border-color: color-mix(in srgb, var(--accent) 8%, var(--line)); }
+#main > .adm .inv-list li:last-child { border-bottom: 0; }
+#main > .adm .ledger-table th { color: var(--accent); }
+#main > .adm .g-item { padding: 18px 22px; transition: border-color .25s var(--m-out); }
+#main > .adm .g-item:hover { border-color: var(--adm-hair-on); }
+#main > .adm .g-tag { color: var(--accent); }
+html.sw-still #main > .adm *, html.sw-still #main > .adm > * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #main > .adm *, #main > .adm > * { animation: none !important; transition: none !important; } }

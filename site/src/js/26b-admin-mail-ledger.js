@@ -34,8 +34,8 @@
     var head = h("div", { class: "head" },
       h("button", { class: "back", type: "button", onclick: function () { ui.notice = null; go("__admin"); } }, "לניהול"),
       h("h2", { text: "מייל לחברים" }));
-    if (!LIVE) return h("div", { class: "main" }, head, h("div", { class: "panel empty", text: "שליחת מייל חופשית פועלת רק באתר האמיתי." }));
-    if (n.done) return h("div", { class: "main" }, head, h("div", { class: "panel" }, h("div", { style: "padding:16px" },
+    if (!LIVE) return h("div", { class: "main adm" }, head, h("div", { class: "panel empty", text: "שליחת מייל חופשית פועלת רק באתר האמיתי." }));
+    if (n.done) return h("div", { class: "main adm" }, head, h("div", { class: "panel" }, h("div", { style: "padding:16px" },
       h("b", { text: "המייל נשלח ל-" + n.done.sent + " נמענים." }),
       n.done.failed ? h("p", { class: "err", text: "לא הצלחנו לשלוח אל " + n.done.failed + " כתובות: " + (n.done.failedTo || []).join(", ") + ". המכסה שלהן הוחזרה." }) : null,
       h("p", { class: "where", text: "נשארו להיום " + n.done.remaining + " מיילים מתוך המכסה היומית. הפעולה נרשמה ביומן ההנהלה." }),
@@ -44,7 +44,7 @@
     function readFields() { var s = document.getElementById("nt-subject"), t = document.getElementById("nt-text"), x = document.getElementById("nt-extra"); if (s) n.subject = s.value; if (t) n.text = t.value; if (x) n.extra = x.value; }
     if (n.step === "confirm") {
       var chk = n.check;
-      return h("div", { class: "main" }, head,
+      return h("div", { class: "main adm" }, head,
         h("div", { class: "panel" }, h("div", { style: "padding:16px;display:flex;flex-direction:column;gap:12px" },
           h("b", { text: "המייל ייצא ל-" + r.count + " נמענים" }),
           chk && chk.error ? h("p", { class: "err", text: chk.error }) : chk ? h("p", { class: "where", text: "אחרי השליחה יישארו להיום " + (chk.remaining - r.count < 0 ? 0 : chk.remaining - r.count) + " מיילים מהמכסה היומית (" + chk.remaining + " פנויים עכשיו)." }) : h("p", { class: "where", text: "בודק את המכסה…" }),
@@ -72,7 +72,7 @@
     var txt = h("textarea", { id: "nt-text", rows: 10, maxlength: "8000", placeholder: "תוכן המייל. שורה ריקה מפרידה בין פסקאות.", "aria-label": "תוכן", oninput: recount }); txt.value = n.text;
     var ext = h("textarea", { id: "nt-extra", rows: 2, dir: "ltr", placeholder: "name@example.com, other@example.com", "aria-label": "כתובות נוספות", oninput: recount }); ext.value = n.extra;
     setTimeout(recount, 0);
-    return h("div", { class: "main" }, head,
+    return h("div", { class: "main adm" }, head,
       h("p", { class: "legend", text: "מייל חופשי מכתובת האתר, בתבנית המייל של בית המדרש. המכסה היומית משותפת לכל המיילים של האתר, ולא שולחים בשבת ובחג. כל שליחה נרשמת ביומן ההנהלה (הנושא ומספר הנמענים, בלי התוכן)." }),
       h("div", { class: "panel" }, h("div", { style: "padding:16px;display:flex;flex-direction:column;gap:12px" },
         h("div", { class: "row" }, h("b", { text: "נמענים" }), h("span", { class: "spacer" }),
@@ -102,7 +102,7 @@
     var inp = h("input", { id: "log-q", type: "search", placeholder: "חיפוש ביומן, למשל שם של חבר או ״תגית״", value: ui.logQ || "",
       oninput: function (e) { ui.logQ = e.target.value; clearTimeout(renderAdminLog.t); renderAdminLog.t = setTimeout(function () { renderMain(); var el = document.getElementById("log-q"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
     var dayFmt = hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }), lastDay = "";
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "יומן פעולות" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -118,7 +118,7 @@
   function renderTagAdmin() {
     var addIn = h("input", { id: "tag-new", type: "text", placeholder: "שם התגית החדשה", maxlength: "30" });
     function uses(c) { return state.threads.filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }).length; }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "תגיות" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -284,7 +284,7 @@
     var ppLeft = pp ? Math.max(0, pp.cost_ils - ppGot) : 0;
     var ids = Object.keys(L.members).concat(Object.keys(state.credits || {})).filter(function (x, i, a) { return a.indexOf(x) === i; });
     var recent = (state.aiUsage || []).slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 12);
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "קופת הקרדיטים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),

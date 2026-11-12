@@ -104,14 +104,14 @@
         h("button", { class: "btn sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
-    if (!LIVE) return h("div", { class: "main" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
+    if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
     if (GUARD.tab === "committee" && !isAdmin()) GUARD.tab = "open";
     if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null) guardLoad();
     var list = GUARD.list || [];
     var main = list.filter(function (x) { return x.status !== "open" || x.level >= 2 || x.kind !== "flag"; });
     var watch = list.filter(function (x) { return x.status === "open" && x.kind === "flag" && x.level < 2; });
     var tabs = [["open", "ממתין להחלטה"], ["done", "מה הוחלט"]].concat(isAdmin() ? [["committee", "חברי הוועדה"]] : []);
-    return h("div", { class: "main guard-page" },
+    return h("div", { class: "main adm guard-page" },
       h("div", { class: "head" },
         isAdmin() ? h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול") : null,
         h("h2", { text: gName("committee") }), h("span", { class: "chip lock", text: "גלוי רק להנהלה ולוועדה" })),

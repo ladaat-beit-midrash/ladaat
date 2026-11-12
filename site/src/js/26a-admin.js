@@ -65,7 +65,7 @@
   function defText(row) { return !FEATURES.haredi && OLD_TEXTS[row[0]] ? OLD_TEXTS[row[0]] : row[2]; }
   function renderTexts() {
     var boxes = {};
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "טקסטים באתר" })),
@@ -146,7 +146,7 @@
           save(); renderMain();
         } }, b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
     }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "עוזר באגים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -187,7 +187,7 @@
   }
   function renderInbox() {
     var all = (state.contacts || []).slice().sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "פניות להנהלה" }), h("span", { class: "chip lock", text: contactsNew() + " חדשות" })),
@@ -237,7 +237,7 @@
       } });
       return h("label", { class: "pref" }, h("span", { text: label }), i, h("span", { text: "ימים" }));
     }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "חברים שהפסיקו לכתוב" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -370,7 +370,7 @@
     // what waits for a decision stays one click away on the top page
     var waiting = [];
     (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick) waiting.push(k); }); })(tree);
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         path.length ? h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול") : null,
         h("h2", { text: path.length ? cur.title : "ניהול" }),
@@ -395,7 +395,7 @@
       var last = items.reduce(function (m, p) { return Math.max(m, p.ts); }, s.created || 0);
       return { s: s, n: items.length, last: last };
     }).sort(function (a, b) { return b.last - a.last; });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "מרחבים פרטיים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -433,7 +433,7 @@
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, "פתיחה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, "מחיקה"));
     }))) : h("div", { class: "panel empty", text: "אין שרשורים בפורום הזה." });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__spaces"); } }, "למרחבים הפרטיים"),
         h("h2", { text: spaceTitleNeutral(s) }), avatars(s.members)),

@@ -1128,6 +1128,41 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
 .pearl-who b { color: var(--accent); font-weight: 600; }
 .pearl-who .act { margin-inline-start: auto; }
+
+/* Moshe 12.11.2026, the management's pages (.main.adm: ניהול, its folders, mail, the ledger, the log, tags, the committee) in the beit midrash's own look:
+   the same type, blue headings with the shared thin line, blue with a touch of gold. Unlike the reading pages, here every category keeps a delicate frame,
+   a soft hairline with rounded corners and no heavy shadow, so the work stays orderly. Prefixed by #main so it outweighs the macOS shadow layer */
+:root { --adm-hair: color-mix(in srgb, var(--accent) 13%, var(--line)); --adm-hair-on: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+#main > .adm .head h2 { color: var(--accent); }
+#main > .adm .head .chip.lock { background: transparent; border: 1px solid color-mix(in srgb, var(--gilt) 40%, transparent); color: color-mix(in srgb, var(--gilt) 75%, var(--ink)); }
+#main > .adm h3.disc-head { color: var(--accent); font-size: 1.1rem; }
+#main > .adm h3.disc-head::after { background: linear-gradient(270deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent); }
+#main > .adm .panel h4 { color: var(--accent); }
+#main > .adm .legend { color: var(--muted); line-height: 1.65; }
+/* the frames: one hairline, rounded, flat on the paper */
+#main > .adm .panel, #main > .adm .admin-card, #main > .adm .g-item, #main > .adm .stat, #main > .adm .ledger-status, #main > .adm .notice-card {
+  border: 1px solid var(--adm-hair); border-radius: var(--r-m); box-shadow: none; }
+#main > .adm .panel.empty { border-style: solid; color: var(--muted); }
+/* the folder and task cards: a short gold line appears at the top corner when the pointer rests on one, and the frame turns a little bluer */
+#main > .adm .admin-card { position: relative; background: var(--surface); transition: border-color .25s var(--m-out), transform .25s var(--m-out), background-color .25s var(--m-out); }
+#main > .adm .admin-card::before { content: ""; position: absolute; inset-inline-start: 18px; top: -1px; width: 0; height: 2px; background: var(--gilt); transition: width .35s var(--m-out); }
+#main > .adm .admin-card:hover, #main > .adm .admin-card:focus-visible { border-color: var(--adm-hair-on); box-shadow: none; transform: translateY(-1px); }
+#main > .adm .admin-card:hover::before, #main > .adm .admin-card:focus-visible::before { width: 30px; }
+#main > .adm .admin-card.folder { border-style: solid; background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+#main > .adm .admin-card.folder b::after { color: var(--gilt); }
+#main > .adm .admin-card b { color: var(--accent); }
+#main > .adm .admin-card .count { color: var(--accent); }
+#main > .adm .admin-waiting .admin-card { border-color: color-mix(in srgb, var(--gilt) 35%, var(--line)); }
+#main > .adm .admin-crumbs .act[aria-current="true"] { color: var(--accent); font-weight: 600; }
+/* inner rows and tables: softer hairlines than the frame around them */
+#main > .adm .inv-list li, #main > .adm .admin-prefs > .pref, #main > .adm .price-table td, #main > .adm .ledger-table th { border-color: color-mix(in srgb, var(--accent) 8%, var(--line)); }
+#main > .adm .inv-list li:last-child { border-bottom: 0; }
+#main > .adm .ledger-table th { color: var(--accent); }
+#main > .adm .g-item { padding: 18px 22px; transition: border-color .25s var(--m-out); }
+#main > .adm .g-item:hover { border-color: var(--adm-hair-on); }
+#main > .adm .g-tag { color: var(--accent); }
+html.sw-still #main > .adm *, html.sw-still #main > .adm > * { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #main > .adm *, #main > .adm > * { animation: none !important; transition: none !important; } }
 .pbg { margin: 0; font-size: .95rem; color: var(--muted); }/* joining by recommendation */
 .recs { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--r-s); background: #f7f9fb; }
 .recs b { color: var(--p-accent); }
@@ -13186,7 +13221,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   function defText(row) { return !FEATURES.haredi && OLD_TEXTS[row[0]] ? OLD_TEXTS[row[0]] : row[2]; }
   function renderTexts() {
     var boxes = {};
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "טקסטים באתר" })),
@@ -13267,7 +13302,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
           save(); renderMain();
         } }, b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
     }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "עוזר באגים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -13308,7 +13343,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   }
   function renderInbox() {
     var all = (state.contacts || []).slice().sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "פניות להנהלה" }), h("span", { class: "chip lock", text: contactsNew() + " חדשות" })),
@@ -13358,7 +13393,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       } });
       return h("label", { class: "pref" }, h("span", { text: label }), i, h("span", { text: "ימים" }));
     }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "חברים שהפסיקו לכתוב" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -13491,7 +13526,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     // what waits for a decision stays one click away on the top page
     var waiting = [];
     (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick) waiting.push(k); }); })(tree);
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         path.length ? h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול") : null,
         h("h2", { text: path.length ? cur.title : "ניהול" }),
@@ -13516,7 +13551,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       var last = items.reduce(function (m, p) { return Math.max(m, p.ts); }, s.created || 0);
       return { s: s, n: items.length, last: last };
     }).sort(function (a, b) { return b.last - a.last; });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "מרחבים פרטיים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -13554,7 +13589,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, "פתיחה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, "מחיקה"));
     }))) : h("div", { class: "panel empty", text: "אין שרשורים בפורום הזה." });
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__spaces"); } }, "למרחבים הפרטיים"),
         h("h2", { text: spaceTitleNeutral(s) }), avatars(s.members)),
@@ -13603,8 +13638,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var head = h("div", { class: "head" },
       h("button", { class: "back", type: "button", onclick: function () { ui.notice = null; go("__admin"); } }, "לניהול"),
       h("h2", { text: "מייל לחברים" }));
-    if (!LIVE) return h("div", { class: "main" }, head, h("div", { class: "panel empty", text: "שליחת מייל חופשית פועלת רק באתר האמיתי." }));
-    if (n.done) return h("div", { class: "main" }, head, h("div", { class: "panel" }, h("div", { style: "padding:16px" },
+    if (!LIVE) return h("div", { class: "main adm" }, head, h("div", { class: "panel empty", text: "שליחת מייל חופשית פועלת רק באתר האמיתי." }));
+    if (n.done) return h("div", { class: "main adm" }, head, h("div", { class: "panel" }, h("div", { style: "padding:16px" },
       h("b", { text: "המייל נשלח ל-" + n.done.sent + " נמענים." }),
       n.done.failed ? h("p", { class: "err", text: "לא הצלחנו לשלוח אל " + n.done.failed + " כתובות: " + (n.done.failedTo || []).join(", ") + ". המכסה שלהן הוחזרה." }) : null,
       h("p", { class: "where", text: "נשארו להיום " + n.done.remaining + " מיילים מתוך המכסה היומית. הפעולה נרשמה ביומן ההנהלה." }),
@@ -13613,7 +13648,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     function readFields() { var s = document.getElementById("nt-subject"), t = document.getElementById("nt-text"), x = document.getElementById("nt-extra"); if (s) n.subject = s.value; if (t) n.text = t.value; if (x) n.extra = x.value; }
     if (n.step === "confirm") {
       var chk = n.check;
-      return h("div", { class: "main" }, head,
+      return h("div", { class: "main adm" }, head,
         h("div", { class: "panel" }, h("div", { style: "padding:16px;display:flex;flex-direction:column;gap:12px" },
           h("b", { text: "המייל ייצא ל-" + r.count + " נמענים" }),
           chk && chk.error ? h("p", { class: "err", text: chk.error }) : chk ? h("p", { class: "where", text: "אחרי השליחה יישארו להיום " + (chk.remaining - r.count < 0 ? 0 : chk.remaining - r.count) + " מיילים מהמכסה היומית (" + chk.remaining + " פנויים עכשיו)." }) : h("p", { class: "where", text: "בודק את המכסה…" }),
@@ -13641,7 +13676,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var txt = h("textarea", { id: "nt-text", rows: 10, maxlength: "8000", placeholder: "תוכן המייל. שורה ריקה מפרידה בין פסקאות.", "aria-label": "תוכן", oninput: recount }); txt.value = n.text;
     var ext = h("textarea", { id: "nt-extra", rows: 2, dir: "ltr", placeholder: "name@example.com, other@example.com", "aria-label": "כתובות נוספות", oninput: recount }); ext.value = n.extra;
     setTimeout(recount, 0);
-    return h("div", { class: "main" }, head,
+    return h("div", { class: "main adm" }, head,
       h("p", { class: "legend", text: "מייל חופשי מכתובת האתר, בתבנית המייל של בית המדרש. המכסה היומית משותפת לכל המיילים של האתר, ולא שולחים בשבת ובחג. כל שליחה נרשמת ביומן ההנהלה (הנושא ומספר הנמענים, בלי התוכן)." }),
       h("div", { class: "panel" }, h("div", { style: "padding:16px;display:flex;flex-direction:column;gap:12px" },
         h("div", { class: "row" }, h("b", { text: "נמענים" }), h("span", { class: "spacer" }),
@@ -13671,7 +13706,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var inp = h("input", { id: "log-q", type: "search", placeholder: "חיפוש ביומן, למשל שם של חבר או ״תגית״", value: ui.logQ || "",
       oninput: function (e) { ui.logQ = e.target.value; clearTimeout(renderAdminLog.t); renderAdminLog.t = setTimeout(function () { renderMain(); var el = document.getElementById("log-q"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 250); } });
     var dayFmt = hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }), lastDay = "";
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "יומן פעולות" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -13687,7 +13722,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   function renderTagAdmin() {
     var addIn = h("input", { id: "tag-new", type: "text", placeholder: "שם התגית החדשה", maxlength: "30" });
     function uses(c) { return state.threads.filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }).length; }
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "תגיות" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -13853,7 +13888,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var ppLeft = pp ? Math.max(0, pp.cost_ils - ppGot) : 0;
     var ids = Object.keys(L.members).concat(Object.keys(state.credits || {})).filter(function (x, i, a) { return a.indexOf(x) === i; });
     var recent = (state.aiUsage || []).slice().sort(function (a, b) { return b.ts - a.ts; }).slice(0, 12);
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "קופת הקרדיטים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
@@ -17020,14 +17055,14 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
         h("button", { class: "btn sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
-    if (!LIVE) return h("div", { class: "main" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
+    if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
     if (GUARD.tab === "committee" && !isAdmin()) GUARD.tab = "open";
     if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null) guardLoad();
     var list = GUARD.list || [];
     var main = list.filter(function (x) { return x.status !== "open" || x.level >= 2 || x.kind !== "flag"; });
     var watch = list.filter(function (x) { return x.status === "open" && x.kind === "flag" && x.level < 2; });
     var tabs = [["open", "ממתין להחלטה"], ["done", "מה הוחלט"]].concat(isAdmin() ? [["committee", "חברי הוועדה"]] : []);
-    return h("div", { class: "main guard-page" },
+    return h("div", { class: "main adm guard-page" },
       h("div", { class: "head" },
         isAdmin() ? h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול") : null,
         h("h2", { text: gName("committee") }), h("span", { class: "chip lock", text: "גלוי רק להנהלה ולוועדה" })),
