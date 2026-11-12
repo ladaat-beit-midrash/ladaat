@@ -438,7 +438,7 @@
         t ? composerExtras(key, true) : voiceBtn(key),
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
-        h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח · Shift+Enter לשורה חדשה · @ לתיוג" }),
+        h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
         h("button", { class: "btn", type: "submit" }, "שליחה")
       ),
       artHint

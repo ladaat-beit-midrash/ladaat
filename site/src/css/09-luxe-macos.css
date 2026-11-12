@@ -12,20 +12,6 @@ html.luxe .top .brand-box { position: relative; }
 html.luxe .top .brand-box::after { content: "❦"; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); width: min(230px, 70%);
   font-size: 11px; line-height: 12px; text-align: center; color: #ead9b0; opacity: .9; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgb(234 217 176 / .75) 28%, transparent 44%, transparent 56%, rgb(234 217 176 / .75) 72%, transparent) center / 100% 1px no-repeat; }
-/* the opening shimmer (LX_OUTLINE): once on load, a quick white light runs along the outline of the letters of the name in the top bar,
-   then along the motto. A copy of the text with only a white stroke lies over it, and a moving band reveals that stroke */
-.lx-ol { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  html.lx-outline .top h1.brand, html.lx-outline .top .motto { position: relative; }
-  html.lx-outline .top .lx-ol { display: block; position: absolute; inset: 0; pointer-events: none; white-space: inherit;
-    color: transparent; -webkit-text-fill-color: transparent; background: none !important; filter: none !important; text-shadow: none;
-    -webkit-text-stroke: 1px #fff;
-    -webkit-mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%); mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%);
-    -webkit-mask-size: 100% 300%; mask-size: 100% 300%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: lx-ol .85s .3s cubic-bezier(.45, 0, .25, 1) both; }
-  html.lx-outline .top h1.brand .lx-ol { -webkit-text-stroke-width: 2.4px; }
-  html.lx-outline .top .motto .lx-ol { -webkit-text-stroke-width: 1px; animation-duration: .75s; animation-delay: 1.05s; }
-}
-@keyframes lx-ol { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 /* gold hover, inside the page and its windows only (not the top bar) */
 html.luxe #scroller .btn, html.luxe .overlay .btn { transition: transform var(--m-base) var(--m-spring), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
 html.luxe #scroller .btn:not(:disabled):hover, html.luxe .overlay .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px -3px rgb(30 25 15 / .25), 0 0 0 1px color-mix(in srgb, var(--gilt) 55%, transparent); }

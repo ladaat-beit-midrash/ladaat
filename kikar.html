@@ -2045,20 +2045,6 @@ html.luxe .top .brand-box { position: relative; }
 html.luxe .top .brand-box::after { content: "❦"; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); width: min(230px, 70%);
   font-size: 11px; line-height: 12px; text-align: center; color: #ead9b0; opacity: .9; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgb(234 217 176 / .75) 28%, transparent 44%, transparent 56%, rgb(234 217 176 / .75) 72%, transparent) center / 100% 1px no-repeat; }
-/* the opening shimmer (LX_OUTLINE): once on load, a quick white light runs along the outline of the letters of the name in the top bar,
-   then along the motto. A copy of the text with only a white stroke lies over it, and a moving band reveals that stroke */
-.lx-ol { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  html.lx-outline .top h1.brand, html.lx-outline .top .motto { position: relative; }
-  html.lx-outline .top .lx-ol { display: block; position: absolute; inset: 0; pointer-events: none; white-space: inherit;
-    color: transparent; -webkit-text-fill-color: transparent; background: none !important; filter: none !important; text-shadow: none;
-    -webkit-text-stroke: 1px #fff;
-    -webkit-mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%); mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%);
-    -webkit-mask-size: 100% 300%; mask-size: 100% 300%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: lx-ol .85s .3s cubic-bezier(.45, 0, .25, 1) both; }
-  html.lx-outline .top h1.brand .lx-ol { -webkit-text-stroke-width: 2.4px; }
-  html.lx-outline .top .motto .lx-ol { -webkit-text-stroke-width: 1px; animation-duration: .75s; animation-delay: 1.05s; }
-}
-@keyframes lx-ol { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
 /* gold hover, inside the page and its windows only (not the top bar) */
 html.luxe #scroller .btn, html.luxe .overlay .btn { transition: transform var(--m-base) var(--m-spring), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
 html.luxe #scroller .btn:not(:disabled):hover, html.luxe .overlay .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px -3px rgb(30 25 15 / .25), 0 0 0 1px color-mix(in srgb, var(--gilt) 55%, transparent); }
@@ -3514,8 +3500,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   var DESIGN = 1;
   // the luxury layer (soft cards, smooth windows, gold hover, header ornament, reveal on scroll) on top of whichever design is shown; false removes it
   var LUXE = true;
-  // the opening shimmer along the outline of "לדעת" and the motto in the top bar; false removes it
-  var LX_OUTLINE = true;
   // the macOS layer (glass, hairlines, Finder-like sidebar, spring windows, thin scroll bars, system type); false removes it
   var MACOS = true;
   // the right sidebar's colours: "a" light blue-tinted glass (Moshe's choice), "" the plain sidebar
@@ -3631,7 +3615,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   document.documentElement.classList.toggle("luxe", LUXE);
   var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
-  document.documentElement.classList.toggle("lx-outline", LX_OUTLINE);
   document.documentElement.classList.toggle("macos", MACOS);
   if (SIDE_STYLE) document.documentElement.setAttribute("data-side", SIDE_STYLE);
   document.documentElement.classList.toggle("lx-rise", MODAL_RISE);
@@ -3675,15 +3658,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       fab.classList.add("gulp");
     }
   }
-  // the outline shimmer needs a stroke-only copy of each text; it is laid over the text once, when the page has its final wording
-  if (LX_OUTLINE && !STILL) window.addEventListener("load", function () {
-    if (!myPref("shimmer") || !myPref("motion")) return;
-    document.querySelectorAll(".top h1.brand, .top .motto").forEach(function (el) {
-      var txt = el.textContent.trim(); if (!txt) return;
-      var ol = document.createElement("span"); ol.className = "lx-ol"; ol.setAttribute("aria-hidden", "true"); ol.textContent = txt;
-      el.appendChild(ol); ol.addEventListener("animationend", function () { ol.remove(); });
-    });
-  });
   // the last thing clicked, so a page opened from a message can grow out of that message (see go)
   var lxTap = null;
   if (LUXE) document.addEventListener("click", function (e) { lxTap = { el: e.target, t: Date.now() }; }, true);
@@ -9033,9 +9007,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
-          h("span", null, "תצוגה שקטה", h("small", { text: "בלי תמונות, כמעט בלי זהב וקישוטים, ומעט תנועה. נשארות רק התמונה בכניסה, התמונה בדף הבית והסרגל העליון." }))),
-        sw("motion", "הנפשות ותנועה במעברים"),
-        LX_OUTLINE ? sw("shimmer", "הבזק האור על ״לדעת״ בפתיחת האתר") : null),
+          h("span", null, "תצוגה שקטה", h("small", { text: "בלי תמונות וקישוטים, ומעט תנועה." }))),
+        sw("motion", "הנפשות ותנועה במעברים")),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
@@ -10949,7 +10922,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         t ? composerExtras(key, true) : voiceBtn(key),
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
-        h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח · Shift+Enter לשורה חדשה · @ לתיוג" }),
+        h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
         h("button", { class: "btn", type: "submit" }, "שליחה")
       ),
       artHint
@@ -13121,7 +13094,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "טקסטים באתר" })),
-      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר, במקום אחד. שנה מה שתרצה ולחץ שמירה. השאר ריק כדי לחזור לנוסח המקורי." }),
+      h("p", { class: "legend", text: "כל הטקסטים המסבירים באתר. שדה ריק חוזר לנוסח המקורי." }),
       h("div", { class: "texts-list" }, TEXTS.map(function (row) {
         var ta = h("textarea", { id: "txt-" + row[0].replace(".", "-"), rows: defText(row).indexOf("\n") !== -1 ? 14 : defText(row).length > 80 ? 3 : 1, "aria-label": row[1] });
         ta.value = (state.texts || {})[row[0]] || defText(row);

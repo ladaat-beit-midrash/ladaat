@@ -13,8 +13,6 @@
   var DESIGN = 1;
   // the luxury layer (soft cards, smooth windows, gold hover, header ornament, reveal on scroll) on top of whichever design is shown; false removes it
   var LUXE = true;
-  // the opening shimmer along the outline of "לדעת" and the motto in the top bar; false removes it
-  var LX_OUTLINE = true;
   // the macOS layer (glass, hairlines, Finder-like sidebar, spring windows, thin scroll bars, system type); false removes it
   var MACOS = true;
   // the right sidebar's colours: "a" light blue-tinted glass (Moshe's choice), "" the plain sidebar
@@ -130,7 +128,6 @@
   document.documentElement.classList.toggle("luxe", LUXE);
   var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
-  document.documentElement.classList.toggle("lx-outline", LX_OUTLINE);
   document.documentElement.classList.toggle("macos", MACOS);
   if (SIDE_STYLE) document.documentElement.setAttribute("data-side", SIDE_STYLE);
   document.documentElement.classList.toggle("lx-rise", MODAL_RISE);
@@ -174,15 +171,6 @@
       fab.classList.add("gulp");
     }
   }
-  // the outline shimmer needs a stroke-only copy of each text; it is laid over the text once, when the page has its final wording
-  if (LX_OUTLINE && !STILL) window.addEventListener("load", function () {
-    if (!myPref("shimmer") || !myPref("motion")) return;
-    document.querySelectorAll(".top h1.brand, .top .motto").forEach(function (el) {
-      var txt = el.textContent.trim(); if (!txt) return;
-      var ol = document.createElement("span"); ol.className = "lx-ol"; ol.setAttribute("aria-hidden", "true"); ol.textContent = txt;
-      el.appendChild(ol); ol.addEventListener("animationend", function () { ol.remove(); });
-    });
-  });
   // the last thing clicked, so a page opened from a message can grow out of that message (see go)
   var lxTap = null;
   if (LUXE) document.addEventListener("click", function (e) { lxTap = { el: e.target, t: Date.now() }; }, true);
