@@ -750,6 +750,18 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .text-item textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); resize: vertical; }
 .text-item .where { font-size: .8rem; color: var(--muted); }
 .search-modal input { width: 100%; padding: 12px 16px; font-size: 1.05rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--bg); }/* dialogs: gentler corners, a close button in the corner, right-to-left text */
+/* the account menu: the bell's panel, from the name; a quiet head with the member, then the rows, sign-out last after a hairline */
+#meslot { position: relative; display: inline-flex; }
+.bell-panel.me-panel { inset-inline-end: 0; width: 280px; }
+.me-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--line); }
+.me-head b { display: block; font-family: var(--f-display); color: var(--accent); font-size: 1.08rem; }
+.me-head small { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.me-list { display: flex; flex-direction: column; padding: 6px; }
+.me-item { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: none; padding: 8px 10px; border-radius: 12px; text-align: start; color: var(--ink); font: inherit; cursor: pointer; }
+.me-item:hover, .me-item:focus-visible { background-color: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
+.me-l { flex: 1; }
+.me-ct { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: .74rem; text-align: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.me-sep { height: 1px; margin: 4px 10px; background: var(--line); }
 /* instant jumps under the search box: quiet rows, the chosen one on a soft blue, the full search last after a hairline */
 .qs-list { list-style: none; margin: 10px 0 0; padding: 4px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .qs-head { padding: 6px 12px 4px; font-size: .74rem; letter-spacing: .02em; color: var(--muted); }
@@ -4975,7 +4987,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     document.querySelector(".top .motto2").textContent = FEATURES.kollelBrand ? T("site.donor") : "";
     var mb = document.getElementById("mebtn");
     mb.replaceChildren(avatar(state.me), first(state.me));
-    mb.setAttribute("aria-label", "הפרופיל שלי");
+    mb.setAttribute("aria-label", "החשבון שלי"); mb.title = "החשבון שלי";
   }
   // ---------- the notification bell: tags, likes, replies, invitations and followed threads, each a link ----------
   function notesSeen() { return (state.notesSeen || {})[state.me] || Date.now() - 7 * DAY; }
@@ -4986,7 +4998,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var btn = h("button", { class: "icon-btn bell-btn", type: "button", "aria-label": n ? "התראות, " + n + " חדשות" : "התראות", title: "התראות", "aria-expanded": ui.bellOpen ? "true" : "false",
       onclick: function (e) {
         e.stopPropagation();
-        ui.bellOpen = !ui.bellOpen;
+        ui.bellOpen = !ui.bellOpen; if (ui.bellOpen && ui.meOpen) { ui.meOpen = false; renderMe(); }
         if (ui.bellOpen) { ui.bellSince = notesSeen(); (state.notesSeen = state.notesSeen || {})[state.me] = Date.now(); save(); }
         renderBell();
       } }, icon("bell"), n && !ui.bellOpen ? h("span", { class: "bell-badge", "data-ck": "bell", text: n > 99 ? "99+" : String(n) }) : null);
@@ -5039,7 +5051,47 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   document.addEventListener("fullscreenchange", paintFullBtn);
   document.addEventListener("webkitfullscreenchange", paintFullBtn);
   paintFullBtn();
-  document.getElementById("mebtn").addEventListener("click", function () { goProfile(state.me); });
+  // the account menu on the name (Moshe 12.11.2026): the member's own places in one quiet panel, in the bell's manner;
+  // Escape or a click outside closes it, and Escape gives the focus back to the name
+  (function () { var b = document.getElementById("mebtn"), w = document.createElement("span"); w.id = "meslot"; b.parentNode.insertBefore(w, b); w.appendChild(b); })();
+  document.getElementById("mebtn").addEventListener("click", function (e) { e.stopPropagation(); ui.meOpen = !ui.meOpen; if (ui.meOpen && ui.bellOpen) { ui.bellOpen = false; renderBell(); } renderMe(); });
+  function renderMe() {
+    var slot = document.getElementById("meslot"), b = document.getElementById("mebtn");
+    if (!slot || !state.me) return;
+    b.setAttribute("aria-expanded", ui.meOpen ? "true" : "false"); b.setAttribute("aria-haspopup", "menu");
+    var was = slot.querySelector(".me-panel");
+    if (!ui.meOpen) { if (was) { if (STILL) was.remove(); else springOut(was); } return; }
+    if (was) was.remove();
+    function close() { ui.meOpen = false; renderMe(); }
+    function row(ic, label, act, count) {
+      return h("button", { class: "me-item", type: "button", role: "menuitem", onclick: function () { close(); act(); } },
+        h("span", { class: "bell-ic", "aria-hidden": "true" }, icon(ic)), h("span", { class: "me-l", text: label }), count ? h("span", { class: "me-ct", text: String(count) }) : null);
+    }
+    function toMail() {
+      if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me);
+      setTimeout(function () { var f = document.getElementById("pref-freq"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); } }, 120);
+    }
+    var nd = draftEntries().n;
+    var panel = h("div", { class: "bell-panel me-panel", role: "menu", "aria-label": "החשבון שלי", onclick: function (e) { e.stopPropagation(); },
+      onkeydown: function (e) {
+        var items = [].slice.call(panel.querySelectorAll(".me-item")), i = items.indexOf(document.activeElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = items.length; var down = e.key === "ArrowDown"; items[i < 0 ? (down ? 0 : n - 1) : (i + (down ? 1 : n - 1)) % n].focus(); }
+      } },
+      h("div", { class: "me-head" }, avatar(state.me), h("div", null, h("b", { text: me().name }), me().title ? h("small", { text: me().title }) : null)),
+      h("div", { class: "me-list" },
+        row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
+        row("bookmark", "שמורים", function () { go("__saved"); }),
+        row("edit", "טיוטות", function () { go("__drafts"); }, nd),
+        PERSONAL_SETTINGS ? row("gear", "הגדרות אישיות", function () { go("__settings"); }) : null,
+        row("bell", "תדירות המיילים", toMail),
+        h("span", { class: "me-sep", "aria-hidden": "true" }),
+        row("lock", "יציאה מהחשבון", signOutNow)));
+    slot.appendChild(panel);
+    var br = b.getBoundingClientRect(); springIn(panel, br.left + br.width / 2, br.bottom);
+    var f = panel.querySelector(".me-item"); if (f) f.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", function () { if (ui.meOpen) { ui.meOpen = false; renderMe(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.meOpen && !ui.modal) { ui.meOpen = false; renderMe(); var b = document.getElementById("mebtn"); if (b) b.focus(); } });
   document.querySelector(".brand-box").addEventListener("click", function () { go("__home"); });
   // a member inside a forum they see (a private forum, a group) writes there, never by mistake in the open forum; anywhere else, the open forum
   function pubHere() { var sp = space(ui.space); return sp && sp.kind === "forum" && canSee(sp) ? sp : space("general"); }
