@@ -222,3 +222,12 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 #main .qshare :is(.rich-ta, textarea):is(:focus, :focus-visible, :focus-within) { outline: none !important; box-shadow: none !important; background: repeating-linear-gradient(180deg, transparent 0 calc(var(--qs-lh) - 1px), color-mix(in srgb, var(--accent) 24%, transparent) calc(var(--qs-lh) - 1px) var(--qs-lh)) content-box !important; }
 #main .qshare .rich-ta.is-empty::before { inset-inline-start: 2px; top: 3px; line-height: var(--qs-lh); }
 #main .qshare { margin-bottom: 26px !important; }
+/* Moshe 12.11.2026, the navigator of a long discussion: not a white strip but a small capsule in the middle, a soft paper tone with a hairline,
+   two quiet arrows (to the start up, to the end down; the words in the tooltip) and "1 / 27" in small grey figures between them */
+.thread-nav { width: fit-content; margin: 0 auto 10px !important; gap: 2px !important; padding: 2px 4px !important; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)) !important;
+  border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px -4px rgb(15 35 64 / .18); }
+.thread-nav .tn-lab { flex: none; min-width: 52px; padding: 0 4px; font-size: .74rem; color: var(--muted); letter-spacing: .02em; direction: ltr; }
+.thread-nav .tn-btn { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; transition: background-color .15s ease; }
+.thread-nav .tn-btn .ic { width: 15px; height: 15px; fill: none; opacity: .75; }
+.thread-nav .tn-btn:hover, .thread-nav .tn-btn:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.thread-nav .tn-btn:hover .ic { opacity: 1; }

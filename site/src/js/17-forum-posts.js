@@ -96,11 +96,12 @@
   function threadNav(t) {
     var list = t.posts.filter(function (p) { return !p.deleted && !p.pending; }).sort(function (a, b) { return a.ts - b.ts; });
     if (list.length < 20) return null;
-    var lab = h("span", { class: "tn-lab", "aria-live": "off", text: "הודעה 1 מתוך " + list.length });
+    var lab = h("span", { class: "tn-lab", "aria-live": "off", title: "הודעה 1 מתוך " + list.length, text: "1 / " + list.length });
     function jump(p) { var el = document.getElementById("post-" + p.id); if (!el) { ui.collapsed = {}; renderMain(); setTimeout(function () { flash(p.id); }, 60); } else flash(p.id); }
     var bar = h("div", { class: "thread-nav", role: "navigation", "aria-label": "ניווט בשרשור" },
-      h("button", { class: "act", type: "button", onclick: function () { jump(list[0]); } }, "לתחילה"), lab,
-      h("button", { class: "act", type: "button", onclick: function () { jump(list[list.length - 1]); } }, "לסוף"));
+      // Moshe 12.11.2026: a small capsule in the middle, two quiet arrows (their words in the tooltip) and "1 / 27" between them
+      h("button", { class: "tn-btn", type: "button", title: "לתחילת הדיון", "aria-label": "לתחילת הדיון", onclick: function () { jump(list[0]); } }, icon("totop")), lab,
+      h("button", { class: "tn-btn", type: "button", title: "לסוף הדיון", "aria-label": "לסוף הדיון", onclick: function () { jump(list[list.length - 1]); } }, icon("tobottom")));
     // the number follows the message at the top of the screen
     var sc = document.getElementById("scroller");
     if (sc) {
@@ -113,7 +114,7 @@
           if (!lab) return;
           var top = sc.getBoundingClientRect().top + 90, at = 0;
           for (var i = 0; i < list.length; i++) { var el = document.getElementById("post-" + list[i].id); if (el && el.getBoundingClientRect().top <= top) at = i; }
-          lab.textContent = "הודעה " + (at + 1) + " מתוך " + list.length;
+          lab.textContent = (at + 1) + " / " + list.length; lab.title = "הודעה " + (at + 1) + " מתוך " + list.length;
         }, 80);
       };
       sc.addEventListener("scroll", upd, { passive: true });

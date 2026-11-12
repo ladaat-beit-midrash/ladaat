@@ -3465,6 +3465,15 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 #main .qshare :is(.rich-ta, textarea):is(:focus, :focus-visible, :focus-within) { outline: none !important; box-shadow: none !important; background: repeating-linear-gradient(180deg, transparent 0 calc(var(--qs-lh) - 1px), color-mix(in srgb, var(--accent) 24%, transparent) calc(var(--qs-lh) - 1px) var(--qs-lh)) content-box !important; }
 #main .qshare .rich-ta.is-empty::before { inset-inline-start: 2px; top: 3px; line-height: var(--qs-lh); }
 #main .qshare { margin-bottom: 26px !important; }
+/* Moshe 12.11.2026, the navigator of a long discussion: not a white strip but a small capsule in the middle, a soft paper tone with a hairline,
+   two quiet arrows (to the start up, to the end down; the words in the tooltip) and "1 / 27" in small grey figures between them */
+.thread-nav { width: fit-content; margin: 0 auto 10px !important; gap: 2px !important; padding: 2px 4px !important; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)) !important;
+  border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent) !important; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px -4px rgb(15 35 64 / .18); }
+.thread-nav .tn-lab { flex: none; min-width: 52px; padding: 0 4px; font-size: .74rem; color: var(--muted); letter-spacing: .02em; direction: ltr; }
+.thread-nav .tn-btn { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--accent); cursor: pointer; transition: background-color .15s ease; }
+.thread-nav .tn-btn .ic { width: 15px; height: 15px; fill: none; opacity: .75; }
+.thread-nav .tn-btn:hover, .thread-nav .tn-btn:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.thread-nav .tn-btn:hover .ic { opacity: 1; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -3947,6 +3956,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     shake: "M11 17l2 2a1 1 0 1 0 3-3M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8",
     copy: "M9 9h10v11H9zM5 15V4h10",
     totop: "M6 4h12M12 20V8M7 13l5-5 5 5",
+    tobottom: "M6 20h12M12 4v12M7 11l5 5 5-5",
     tick: "M5 12.5l4.5 4.5L19 7.5",
     tick2: "M1.5 12.5l4.5 4.5L15.5 7.5M9.5 14.5l2.5 2.5L22 7.5",
     download: "M12 4v11M7 11l5 5 5-5M5 20h14",
@@ -10256,11 +10266,12 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   function threadNav(t) {
     var list = t.posts.filter(function (p) { return !p.deleted && !p.pending; }).sort(function (a, b) { return a.ts - b.ts; });
     if (list.length < 20) return null;
-    var lab = h("span", { class: "tn-lab", "aria-live": "off", text: "הודעה 1 מתוך " + list.length });
+    var lab = h("span", { class: "tn-lab", "aria-live": "off", title: "הודעה 1 מתוך " + list.length, text: "1 / " + list.length });
     function jump(p) { var el = document.getElementById("post-" + p.id); if (!el) { ui.collapsed = {}; renderMain(); setTimeout(function () { flash(p.id); }, 60); } else flash(p.id); }
     var bar = h("div", { class: "thread-nav", role: "navigation", "aria-label": "ניווט בשרשור" },
-      h("button", { class: "act", type: "button", onclick: function () { jump(list[0]); } }, "לתחילה"), lab,
-      h("button", { class: "act", type: "button", onclick: function () { jump(list[list.length - 1]); } }, "לסוף"));
+      // Moshe 12.11.2026: a small capsule in the middle, two quiet arrows (their words in the tooltip) and "1 / 27" between them
+      h("button", { class: "tn-btn", type: "button", title: "לתחילת הדיון", "aria-label": "לתחילת הדיון", onclick: function () { jump(list[0]); } }, icon("totop")), lab,
+      h("button", { class: "tn-btn", type: "button", title: "לסוף הדיון", "aria-label": "לסוף הדיון", onclick: function () { jump(list[list.length - 1]); } }, icon("tobottom")));
     // the number follows the message at the top of the screen
     var sc = document.getElementById("scroller");
     if (sc) {
@@ -10273,7 +10284,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
           if (!lab) return;
           var top = sc.getBoundingClientRect().top + 90, at = 0;
           for (var i = 0; i < list.length; i++) { var el = document.getElementById("post-" + list[i].id); if (el && el.getBoundingClientRect().top <= top) at = i; }
-          lab.textContent = "הודעה " + (at + 1) + " מתוך " + list.length;
+          lab.textContent = (at + 1) + " / " + list.length; lab.title = "הודעה " + (at + 1) + " מתוך " + list.length;
         }, 80);
       };
       sc.addEventListener("scroll", upd, { passive: true });
