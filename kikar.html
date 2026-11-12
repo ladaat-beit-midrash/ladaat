@@ -3988,6 +3988,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     home: "M4 11l8-6 8 6v8.5H4zM10 19.5V14h4v5.5",
     lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
     ring: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    // "השראות" (Moshe 12.11.2026): a quill, from lucide (ISC license), for short lines and slow reading
+    feather: "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1zM16 8L2 22M17.5 15H9",
     people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2"
   };
   function icon(name, cls) {
@@ -6123,7 +6125,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
-      INSP_PAGE ? item("__insp", icon("bulb"), "השראות") : null,
+      INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,

@@ -186,7 +186,7 @@
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
-      INSP_PAGE ? item("__insp", icon("bulb"), "השראות") : null,
+      INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
