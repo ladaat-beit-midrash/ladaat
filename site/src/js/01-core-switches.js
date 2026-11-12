@@ -1,0 +1,503 @@
+(function () {
+  "use strict";
+  // dialogs, toasts and the chat live outside the page wrapper, so the whole document reads right to left
+  document.documentElement.setAttribute("dir", "rtl"); document.documentElement.setAttribute("lang", "he");
+  // the demonstration site (demo.html, made by build.ps1): the sample content only, no database, its own storage
+  var DEMO_SITE = !!window.LADAAT_DEMO;
+  // the demo's one visitor: an ordinary sample member, never the management
+  var DEMO_ME = "u6";
+  var KEY = DEMO_SITE ? "ladaat-demo-v1" : "ladaat-proto-v8";
+  var tourAsked = false;   // the demo's "would you like a tour?" window is shown once per load
+  // the design version: "חזור לגרסה X" changes only this number. Each design adds to the one before it;
+  // the system parts (files, payments, permissions, the NetFree entry) do not depend on it
+  var DESIGN = 1;
+  // the luxury layer (soft cards, smooth windows, gold hover, header ornament, reveal on scroll) on top of whichever design is shown; false removes it
+  var LUXE = true;
+  // the opening shimmer along the outline of "לדעת" and the motto in the top bar; false removes it
+  var LX_OUTLINE = true;
+  // the macOS layer (glass, hairlines, Finder-like sidebar, spring windows, thin scroll bars, system type); false removes it
+  var MACOS = true;
+  // the right sidebar's colours: "a" light blue-tinted glass (Moshe's choice), "" the plain sidebar
+  var SIDE_STYLE = "a";
+  // windows rise from below and slide back down; the general chat grows out of its button and is swallowed back in. false removes each
+  var MODAL_RISE = true;
+  var CHAT_GENIE = true;
+  // one blue palette: leftover gold, beige and purple accents become the site's blue, and card top-stripes go; false brings them back
+  var BLUE_ONLY = true;
+  // the right sidebar: quiet small group headings with more space between the groups; and the topics folded away until their heading is clicked
+  var SIDE_GROUPS = true;
+  var SIDE_COLLAPSE = true;
+  // the sidebar's group headings read as buttons, and "פורומים פרטיים" / "שיחות פרטיות" open a page of all of them as tiles
+  var SIDE_LINKS = true;
+  // the "צפייה באתר ההדגמה" link as a soft blue pill with an eye, breathing gently so it is noticed
+  var DEMO_PILL = true;
+  // "בית המדרש במבט": a page of public activity (rankings, the network map); "לומד כעת" on cards and lists;
+  // "השבוע בבית המדרש" at the top of that page; mazal tov: a simcha announced, and a popup on each member's next visit
+  var GLANCE = true;
+  var LEARNING_STATUS = true;   // shown only on the profile and on the member's card (Moshe, 6.11.2026)
+  var WEEK_CARD = true;
+  var MAZAL_TOV = true;
+  // reading and responding: a thin progress line in a thread, its title floating at the top once scrolled past,
+  // a small pop when marking a message, and a new message of one's own easing into place with a soft blue glow. false removes each
+  var LX_PROGRESS = true;
+  var LX_STICKY = true;
+  var LX_REACT = true;
+  var LX_NEWPOST = true;
+  // each member's business card (in a window from their name or picture, and at the top of their profile), and embossed round pictures
+  var MEMBER_CARD = true;
+  // the profile page below the card, finished like a fine settings page: tidy figures, switches, quiet headings and buttons
+  var PROFILE_POLISH = true;
+  // small, smooth Mac-like motion across the whole site: every control eases between states, presses give, menus and fields respond softly
+  var MAC_MOTION = true;
+  // Moshe 11.11.2026, a proposal waiting for his approval: the floating chat as frosted glass over the month's picture (--theme-img). false = as before
+  var GLASS = false;
+  // Moshe 11.11.2026 chose two places for glass: the entry page as frosted glass over the landscape, and the members' cards over a library
+  var GLASS_GATE = true, GLASS_MEMBERS = true;
+  // the back and forward buttons as a small glass capsule that stays at the top while scrolling
+  var HIST_FLOAT = true;
+  // easier use, the Mac way: back returns to the same place on the page; the browser tab names the page; keyboard shortcuts
+  // (Ctrl+K or / for search, Alt+arrows for back and forward); writing boxes grow with the text; a quiet note confirms an action
+  var SCROLL_MEMORY = true;
+  var TAB_TITLE = true;
+  var KEY_SHORTCUTS = true;
+  var AUTO_GROW = true;
+  // RICH_EDITOR: the forum's writing boxes (new discussion, reply, edit) are a Word-like box with no visible marks; the stored text is still the same light markup.
+  // false brings back the plain textareas (with the toolbar and the preview button) everywhere
+  var RICH_EDITOR = true;
+  var QUIET_CONFIRM = true;
+  // a trial, off until Moshe approves: one place for navigation (the right sidebar), the top bar keeps only the name and the actions
+  var ONE_NAV = false;
+  // TRACKS: group study tracks (update-91.sql). A circle or a private forum picks a masechet or a sefer and a pace; one shared progress bar
+  // and the order of who gives the next shiur. Moshe 12.11.2026: a switch in ניהול, "מסלולי לימוד קבוצתיים" (state.tracksOn, the setting
+  // "study_tracks"), off until he opens it. On: the tracks show at the top of every circle and private forum, and as a quiet section in the right
+  // sidebar for every member. Off: nothing of them shows. The demonstration also opens it with ?tracks=1 in the address, for a look
+  function tracksOn() { return !!state && state.tracksOn === true || (DEMO_SITE && /[?&]tracks=1(&|$)/.test(location.search)); }
+  // CHIDDUSH_WEEK: "חידוש השבוע" on "בית המדרש במבט" and in the weekly summary: the message with the most "חידוש" marks this week, counted, no AI
+  var CHIDDUSH_WEEK = true;
+  // THREAD_SOURCES: "מקורות הדיון" in a thread's ⋯ menu: every source the discussion mentioned, each with the messages that cited it
+  var THREAD_SOURCES = true;
+  // CHIDDUSH_SEAL (Moshe 12.11.2026): a message or an article with three "חידוש" marks or more carries a fine gold line at its side and a small "חידוש" at its head
+  var CHIDDUSH_SEAL = true, CHIDDUSH_SEAL_MIN = 3;
+  // Moshe's content ideas (12.11.2026), update-97.sql: writing types and opening questions in the writing box, "מאחורי החידוש", "שאלת השבוע",
+  // "השראות" as a page of its own with "קריאה איטית", "קולות החודש" in the monthly card, and a draft shared with one or two members.
+  // "ספר בהמשכים" waits behind a switch in ניהול (state.serialOn, the setting "serial_book"), off
+  var OPENING_PROMPTS = true, BEHIND_LINE = true, WEEK_QUESTION = true, INSP_PAGE = true, SLOW_READING = true, MONTH_VOICES = true, SHARED_DRAFTS = true;
+  function serialOn() { return !!state && state.serialOn === true; }
+  // "סגירת דף" (Moshe 12.11.2026): "סיימתי את הלימוד היום" on the daily learning card covers it for a moment in deep blue, like a page turned, and it comes back.
+  // A switch in ניהול › האתר עצמו (state.dafCloseOn, the setting "daf_close"), off until Moshe opens it. The card itself shows only while the daily learning is on (STUDY_ON)
+  function dafCloseOn() { return !!state && state.dafCloseOn === true; }
+  // reading and writing aids; each member can turn any of them off in "הגדרות אישיות" (prefs.off), on top of these site switches
+  var FLOAT_QUOTE = true;    // a small "ציטוט" pill over text one selects in a message
+  var JUMP_UNREAD = true;    // a thread opens at its first unread message
+  var SRC_PEEK = true;       // resting on a source shows its text in a small card
+  var READ_TIME = true;      // an estimated reading time on articles
+  var AUTO_REF = true;       // a Bavli reference typed in a message ("ברכות ח ע״א") opens the source
+  var DRAFTS_LIST = true;    // the publish page lists unfinished drafts and counts words
+  var PERSONAL_SETTINGS = true; // each member's "הגדרות אישיות" page
+  var DESIGNS = {
+    1: { ai: true, chat: true, tour: true, classic: false, tags: true, guide: true, admin: true, colophon: true, kollelBrand: false, aboutTitle: "מה זה ״לדעת״",
+      tagList: ["מקרא", "סוגיות", "הלכה", "מחשבה", "מועדים", "אקטואליה", "שירה וסיפור", "כללי"] },
+    2: { ai: false, chat: false, tour: false },
+    3: { classic: true },
+    4: { tags: false, guide: false, siyumim: true },
+    5: { admin: false, haredi: true },
+    6: { colophon: false, kollelBrand: true },
+    7: { aboutTitle: "אודות בית המדרש" },
+    8: { tags: true, tagList: ["מקרא", "סוגיות", "הלכה", "מחשבה", "מועדים", "אקטואליה", "שירה וסיפור", "כללי", "מבחנים", "מלגות"] },
+    9: { tagList: ["זרעים", "מועד", "נשים", "נזיקין", "קדשים", "טהרות", "מבחנים", "מלגות"] },
+    10: { chiddush: true },
+    11: { phoneNotice: true }
+  };
+  // a word the design names: the older word, or "חידוש" from design 10 on
+  function W(old, chiddush) { return FEATURES.chiddush ? chiddush : old; }
+  // the classic-haredi wording from design 5 on ("בית המדרש" for the forum, "דף הבית" for home)
+  function H(old, haredi) { return FEATURES.haredi ? haredi : old; }
+  // "סיומים" from design 4 on; before that the same texts speak of "מפגשים"
+  function S(text) { return FEATURES.siyumim ? text : text.replace(/סיומים/g, "מפגשים").replace(/סיום/g, "מפגש"); }
+  // the prominent notice that the site works alongside the phone line (entry page and home page)
+  function phoneNotice() {
+    if (!FEATURES.phoneNotice) return null;
+    return h("div", { class: "notice-card", role: "note" }, h("b", { text: "הבהרה" }), h("p", { text: T("site.phoneNotice") }));
+  }
+  // what is shown for now; turning one back to true brings that part back, nothing was removed from the code
+  // netfreeDemo: the "כניסה לבדיקה, ללא סיסמה" button on the real entry page; it signs in to the NetFree reviewers' member account (real site, no sample content)
+  var FEATURES = { netfreeDemo: false };
+  for (var dv = 1; dv <= DESIGN; dv++) Object.keys(DESIGNS[dv] || {}).forEach(function (k) { FEATURES[k] = DESIGNS[dv][k]; });
+  document.documentElement.classList.toggle("classic", FEATURES.classic);
+  document.documentElement.classList.toggle("kollel", FEATURES.kollelBrand);
+  document.documentElement.classList.toggle("photos", !!FEATURES.photos);
+  FEATURES.luxe = LUXE;
+  document.documentElement.classList.toggle("luxe", LUXE);
+  var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
+  document.documentElement.classList.toggle("lx-outline", LX_OUTLINE);
+  document.documentElement.classList.toggle("macos", MACOS);
+  if (SIDE_STYLE) document.documentElement.setAttribute("data-side", SIDE_STYLE);
+  document.documentElement.classList.toggle("lx-rise", MODAL_RISE);
+  document.documentElement.classList.toggle("lx-genie", CHAT_GENIE);
+  document.documentElement.classList.toggle("blue-only", BLUE_ONLY);
+  document.documentElement.classList.toggle("side-groups", SIDE_GROUPS);
+  // switch classes on <html> carry an sw- prefix when their name could match a component's class
+  document.documentElement.classList.toggle("sw-member-card", MEMBER_CARD);
+  document.documentElement.classList.toggle("profile-polish", PROFILE_POLISH);
+  document.documentElement.classList.toggle("sw-mac-motion", MAC_MOTION);
+  document.documentElement.classList.toggle("sw-glass", GLASS || /[?&]glass=1(&|$)/.test(location.search));
+  document.documentElement.classList.toggle("sw-glass-gate", GLASS_GATE);
+  document.documentElement.classList.toggle("sw-glass-members", GLASS_MEMBERS);
+  document.documentElement.classList.toggle("sw-hist-float", HIST_FLOAT);
+  document.documentElement.classList.toggle("sw-side-links", SIDE_LINKS);
+  document.documentElement.classList.toggle("sw-demo-pill", DEMO_PILL);
+  document.documentElement.classList.toggle("sw-glance", GLANCE);
+  document.documentElement.classList.toggle("sw-learning", LEARNING_STATUS);
+  document.documentElement.classList.toggle("sw-week-card", WEEK_CARD);
+  document.documentElement.classList.toggle("sw-mazal", MAZAL_TOV);
+  document.documentElement.classList.toggle("sw-one-nav", ONE_NAV);
+  // audit 10.11.2026: the short moment after the member pressed a switch, so only that switch and what it changed settle in (see sw-moment in the styles)
+  (function () {
+    var t = 0, root = document.documentElement;
+    document.addEventListener("click", function (e) {
+      if (STILL || !e.target.closest || !e.target.closest(".forum-tabs button, .seg button, .tag-btn, .mo-more")) return;
+      root.classList.add("sw-moment"); clearTimeout(t); t = setTimeout(function () { root.classList.remove("sw-moment"); }, 420);
+    }, true);
+  })();
+  // the chat panel scales between its full size and the round button's size, anchored on the button
+  function genie(p, fab, dir) {
+    // measured with no animation on it, so a window caught mid-opening still shrinks from its full size
+    p.classList.remove("genie-in", "genie-out");
+    var pr = p.getBoundingClientRect(), fr = fab.getBoundingClientRect();
+    if (!pr.width) { if (dir === "out") p.remove(); return; }
+    p.style.transformOrigin = (fr.left + fr.width / 2 - pr.left) + "px " + (fr.top + fr.height / 2 - pr.top) + "px";
+    p.style.setProperty("--g-s", (fr.width / pr.width).toFixed(3));
+    p.classList.add(dir === "in" ? "genie-in" : "genie-out");
+    if (dir === "out") {
+      var gone = function () { p.remove(); }; p.addEventListener("animationend", gone); setTimeout(gone, 600);
+      fab.classList.add("gulp");
+    }
+  }
+  // the outline shimmer needs a stroke-only copy of each text; it is laid over the text once, when the page has its final wording
+  if (LX_OUTLINE && !STILL) window.addEventListener("load", function () {
+    if (!myPref("shimmer") || !myPref("motion")) return;
+    document.querySelectorAll(".top h1.brand, .top .motto").forEach(function (el) {
+      var txt = el.textContent.trim(); if (!txt) return;
+      var ol = document.createElement("span"); ol.className = "lx-ol"; ol.setAttribute("aria-hidden", "true"); ol.textContent = txt;
+      el.appendChild(ol); ol.addEventListener("animationend", function () { ol.remove(); });
+    });
+  });
+  // the last thing clicked, so a page opened from a message can grow out of that message (see go)
+  var lxTap = null;
+  if (LUXE) document.addEventListener("click", function (e) { lxTap = { el: e.target, t: Date.now() }; }, true);
+  // the browser tab carries the page's name, like a Mac window title (TAB_TITLE), and before it what waits for the member alone (Moshe 12.11.2026):
+  // the bell's new notices and the mentions and replies to them, "(3) לדעת"; the installed app shows the same number on its icon
+  // the installed app's icon (Moshe 12.11.2026): a number when something waits, and nothing at all otherwise; setAppBadge with no number
+  // draws an empty dot on Windows, so it is never called that way. Cleared on every load (a badge left from an older version) and on sign-out
+  function appBadge(n) {
+    try {
+      if (n > 0 && navigator.setAppBadge) navigator.setAppBadge(Math.min(n, 99)).catch(function () {});
+      else if (navigator.clearAppBadge) navigator.clearAppBadge().catch(function () {});
+    } catch (e) {}
+  }
+  appBadge(0);
+  function tabTitle() {
+    var n = 0; try { n = state && state.me ? bellCount() + awaitingList().length : 0; } catch (e) {}
+    var t = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + (tabTitle.base || document.title.replace(/^\(\d+\+?\) /, ""));
+    if (document.title !== t) document.title = t;
+    if (n !== tabTitle.n) { tabTitle.n = n; appBadge(n); }
+  }
+  if (TAB_TITLE) (function () {
+    var mainEl = document.getElementById("main"); if (!mainEl) return;
+    new MutationObserver(function () {
+      var hd = null; [".thread-title h2", ".mcard-name", ".head h2", ".home-hero h2", "h2"].some(function (s) { return (hd = mainEl.querySelector(s)); });
+      var name = hd ? hd.textContent.trim() : "";
+      tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
+    }).observe(mainEl, { childList: true });
+  })();
+  // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left
+  if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
+    if (!state || !state.me || !myPref("keys")) return;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable;
+    if (((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.key === "ל")) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+      if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
+    }
+    if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { if (ui.modal) return; e.preventDefault(); openModal({ kind: "keys" }); return; }
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !typing) {
+      e.preventDefault(); if (e.key === "ArrowRight") goBack(); else goFwd();
+    }
+  });
+  // FLOAT_QUOTE: selecting a few words in a message brings up a small "ציטוט" pill right above them; it opens a reply quoting them
+  if (FLOAT_QUOTE) (function () {
+    var pill = document.createElement("button"); pill.type = "button"; pill.className = "lx-quote"; pill.textContent = "ציטוט"; pill.hidden = true;
+    document.body.appendChild(pill);
+    var picked = null;
+    function hide() { pill.hidden = true; picked = null; }
+    document.addEventListener("mouseup", function (e) {
+      if (e.target === pill) return;
+      setTimeout(function () {
+        if (!state || !state.me || !myPref("floatQuote") || !ui.thread) return hide();
+        var sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
+        if (!text || !sel.rangeCount) return hide();
+        var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+        var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
+        if (!post) return hide();
+        var r = sel.getRangeAt(0).getBoundingClientRect();
+        picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };
+        pill.style.top = Math.max(8, r.top - 38) + "px"; pill.style.left = (r.left + r.width / 2) + "px"; pill.hidden = false;
+      }, 0);
+    });
+    pill.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    pill.addEventListener("click", function () {
+      if (!picked) return;
+      var x = allItems().find(function (y) { return y.p.id === picked.id; });
+      var text = picked.text; hide();
+      if (!x) return;
+      lastSel = text; startReply(x.t ? x.t.id : x.s.id, x.p, true);
+    });
+    document.addEventListener("scroll", hide, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  })();
+  // SRC_PEEK: resting the mouse on a source that shows no text of its own brings up a small card with the opening of its text, from the library
+  if (SRC_PEEK) (function () {
+    var card = document.createElement("div"); card.className = "lx-peek"; card.hidden = true; card.setAttribute("role", "tooltip");
+    document.body.appendChild(card);
+    var showT = 0, hideT = 0, cur = null, peekMem = {};
+    function place(el) {
+      var r = el.getBoundingClientRect(), top = r.bottom + 8;
+      if (top + 190 > window.innerHeight) top = Math.max(8, r.top - 198);
+      card.style.top = top + "px"; card.style.left = Math.max(12, Math.min(window.innerWidth - 372, r.left + r.width / 2 - 180)) + "px";
+    }
+    function fill(ref, text, err) {
+      card.replaceChildren.apply(card, [h("b", { text: ref }), h("p", { class: err ? "peek-err" : null, text: text })].concat(err ? [] : [h("span", { class: "peek-credit", text: LIB_CREDIT })]));
+    }
+    function show(el) {
+      var ref = el.getAttribute("data-ref") || el.textContent.trim(); cur = el;
+      place(el); card.hidden = false;
+      if (peekMem[ref]) { fill(ref, peekMem[ref]); return; }
+      fill(ref, "מביא את המקור…", true);
+      libResolve({ ref: ref }).then(function (loc) {
+        if (!loc) throw { none: true };
+        return lib({ action: "piece", path: loc.path, ref: loc.at });
+      }).then(function (r) {
+        var t = String(r && r.text || "").replace(/\s+/g, " ").trim(); t = t.length > 280 ? t.slice(0, 280) + "…" : t;
+        peekMem[ref] = t || "המקור ריק."; if (cur === el) fill(ref, peekMem[ref]);
+      }).catch(function (e) { if (cur === el) fill(ref, e && e.none ? "המקור הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע.", true); });
+    }
+    function hide() { clearTimeout(showT); hideT = setTimeout(function () { card.hidden = true; cur = null; }, 120); }
+    document.addEventListener("mouseover", function (e) {
+      var el = e.target.closest && e.target.closest(".auto-ref, .src .ref-link");
+      if (!el || !myPref("srcPeek")) return;
+      if (el.classList.contains("ref-link") && el.parentElement.querySelector(".txt")) return;   // its text is already shown
+      clearTimeout(hideT); clearTimeout(showT); showT = setTimeout(function () { show(el); }, 380);
+    });
+    document.addEventListener("mouseout", function (e) { var el = e.target.closest && e.target.closest(".auto-ref, .src .ref-link"); if (el) hide(); });
+    document.addEventListener("scroll", function () { card.hidden = true; cur = null; }, true);
+  })();
+  // JUMP_UNREAD: a quiet pill to return to the top of a thread after it opened at the first unread message
+  var topPill = null;
+  function showTopPill() {
+    var sc = document.getElementById("scroller");
+    if (!topPill) {
+      topPill = document.createElement("button"); topPill.type = "button"; topPill.className = "lx-top-pill"; topPill.textContent = "לתחילת הדיון"; topPill.hidden = true;
+      topPill.addEventListener("click", function () { sc.scrollTo({ top: 0 }); topPill.hidden = true; });
+      document.body.appendChild(topPill);
+      sc.addEventListener("scroll", function () { if (sc.scrollTop < 120) topPill.hidden = true; }, { passive: true });
+    }
+    topPill.hidden = false;
+  }
+  // writing boxes grow gently with the text, up to most of the screen (AUTO_GROW)
+  // the publish form's quiet word count follows the writing (DRAFTS_LIST)
+  if (DRAFTS_LIST) document.addEventListener("input", function (e) {
+    var ta = e.target; if (!ta || !(ta.tagName === "TEXTAREA" || ta.rich) || !/^nt-body-/.test(ta.id || "")) return;
+    var wc = document.getElementById("wc-" + ta.id); if (wc) wc.textContent = wordCount(ta.value);
+  });
+  if (AUTO_GROW) document.addEventListener("input", function (e) {
+    var ta = e.target;
+    if (!ta || ta.tagName !== "TEXTAREA" || !ta.closest || !ta.closest(".composer, .new-card") || ta.closest(".dock-panel")) return;
+    ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * .6)) + "px";
+  });
+  // inside a thread: a thin line at the top of the page that fills as one reads (LX_PROGRESS), and the thread's title
+  // in a quiet glass strip once its heading has scrolled out of view (LX_STICKY)
+  if (LX_PROGRESS || LX_STICKY) (function () {
+    var sc = document.getElementById("scroller"), mainEl = document.getElementById("main");
+    if (!sc || !mainEl) return;
+    var bar = document.createElement("div"), prog = document.createElement("div"), ttl = document.createElement("div");
+    bar.id = "lx-bar"; prog.className = "lx-prog"; ttl.className = "lx-ttl"; prog.setAttribute("aria-hidden", "true"); ttl.setAttribute("aria-hidden", "true");
+    if (LX_STICKY) bar.appendChild(ttl);
+    if (LX_PROGRESS) bar.appendChild(prog);
+    // "הבאה שלא נקראה" (Moshe 12.11.2026): a small pill at the strip's far end, "3 שלא נקראו · הבאה ↓", and the key n. It only moves the reader
+    // down to the next unread message; the messages keep their order, by the time they were written
+    var nx = document.createElement("button"); nx.type = "button"; nx.className = "lx-next"; nx.hidden = true; bar.appendChild(nx);
+    var passed = {}, passedIn = null, ahead = [];
+    function unreadAhead() {
+      if (passedIn !== ui.thread) { passed = {}; passedIn = ui.thread; }
+      var mid = sc.getBoundingClientRect().top + sc.clientHeight * .45;
+      return [].slice.call(mainEl.querySelectorAll(".posts .post.unread, .article.unread")).filter(function (el) { return !passed[el.id] && el.getBoundingClientRect().top > mid; });
+    }
+    function nextUnread() {
+      var el = ahead[0]; if (!el) return;
+      passed[el.id] = true;
+      var fold = el.querySelector(".body.folded"), pid = el.getAttribute("data-post");
+      if (fold) { (ui.unfold = ui.unfold || {})[pid] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
+      sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 58, behavior: STILL ? "auto" : "smooth" });
+      el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
+      update();
+    }
+    nx.addEventListener("click", nextUnread);
+    document.addEventListener("keydown", function (e) {
+      if (e.code !== "KeyN" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || nx.hidden || ui.modal) return;
+      var tg = e.target || {}; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || "") || tg.isContentEditable) return;
+      if (state && state.me && !myPref("keys")) return;
+      e.preventDefault(); nextUnread();
+    });
+    sc.insertBefore(bar, sc.firstChild);
+    function update() {
+      var h2 = mainEl.querySelector(".thread-title h2");
+      bar.classList.toggle("on", !!h2);
+      ahead = h2 ? unreadAhead() : [];
+      nx.hidden = !ahead.length; bar.classList.toggle("has-next", !!ahead.length);
+      if (ahead.length) {
+        var lbl = ahead.length === 1 ? "הודעה אחת שלא נקראה" : ahead.length + " הודעות שלא נקראו";
+        if (nx.textContent !== lbl) { nx.textContent = lbl; nx.title = "מעבר להודעה הבאה שלא קראת (מקש n)"; }
+        nx.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10) + "px";
+      }
+      if (!h2) { bar.classList.remove("stuck"); return; }
+      var max = sc.scrollHeight - sc.clientHeight;
+      var sr = sc.getBoundingClientRect(), hr = h2.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), br = bar.getBoundingClientRect();
+      // the reading line stands upright at the outer (left) edge of the thread column and fills from the top down
+      prog.style.setProperty("--p", (max > 0 ? Math.min(1, sc.scrollTop / max) : 0).toFixed(4));
+      prog.style.top = (sr.top + 18) + "px"; prog.style.height = Math.max(80, sc.clientHeight - 36) + "px"; prog.style.left = Math.max(6, mr.left - 16) + "px";
+      var stuck = hr.bottom < sr.top + 4;
+      if (stuck) { ttl.textContent = h2.textContent; ttl.style.left = (mr.left - br.left) + "px"; ttl.style.width = mr.width + "px"; }
+      bar.classList.toggle("stuck", stuck);
+    }
+    // scroll events already come once per frame, so the bar is updated right in them
+    sc.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    new MutationObserver(update).observe(mainEl, { childList: true });
+    // a message opened or closed in the tree, or one arriving live, changes what is ahead
+    new MutationObserver(function () { if (ui.thread) update(); }).observe(mainEl, { childList: true, subtree: true });
+  })();
+  // luxury layer: on every page, cards rise in each time they are scrolled to, from below when scrolling down and from above when
+  // scrolling up; what is already on screen is left alone, so re-renders never flicker. It is only a transform and an opacity (cheap),
+  // one observer for all cards, and it stops at once when the member turned motion off or the computer asks for reduced motion.
+  // audit 10.11.2026: switched off, scrolling must not move anything (רוח-העיצוב)
+  var SCROLL_RISE = false;
+  if (SCROLL_RISE && LUXE && window.IntersectionObserver && window.MutationObserver) (function () {
+    var scroller = document.getElementById("scroller"), mainEl = document.getElementById("main");
+    if (!scroller || !mainEl) return;
+    var CARDS = ".panel, .post, .article, .member-card, .mcard, .gl-card, .wk-card, .thread-row, .event, .stat";
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        var el = e.target;
+        if (!el.isConnected) { io.unobserve(el); return; }
+        if (STILL || e.isIntersecting) { el.classList.remove("lx-wait", "lx-wait-up"); return; }
+        var below = e.boundingClientRect.top > (e.rootBounds ? e.rootBounds.top : 0);
+        el.classList.toggle("lx-wait", below); el.classList.toggle("lx-wait-up", !below);
+      });
+    }, { root: scroller, rootMargin: "-6px 0px -40px 0px" });
+    var pending = false;
+    new MutationObserver(function () {
+      if (pending) return; pending = true;
+      setTimeout(function () {
+        pending = false;
+        mainEl.querySelectorAll(CARDS).forEach(function (el) { if (!el.hasAttribute("data-lx")) { el.setAttribute("data-lx", ""); io.observe(el); } });
+      }, 30);
+    }).observe(mainEl, { childList: true, subtree: true });
+  })();
+  function brandName() { return FEATURES.kollelBrand ? T("site.brand") : "לדעת"; }
+  // the site can be installed as an app (manifest.webmanifest); sw.js stores nothing, it only makes the browser offer the install
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", function () { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} });
+
+  var AI = "ai";
+  // reaction keys stay as stored; each is drawn as a quiet outline icon with a name
+  var EMOJI = ["👍", "🙏", "💡", "❤️", "😮", "💪"];
+  var REACT = {
+    "👍": { icon: "like", label: "לייק" },
+    "💪": { icon: "strength", label: "בריונות" },
+    "🙏": { icon: "star", label: "יישר כח" },
+    "💡": { icon: "bulb", label: "חידוש" },
+    "❤️": { icon: "check", label: "מסכים" },
+    "😮": { icon: "search", label: "צריך עיון" }
+  };
+  // the chat has its own, everyday set of reactions
+  var CHAT_EMOJI = ["👍", "😊", "😮", "😢", "🤝", "💪"];
+  var CHAT_REACT = {
+    "👍": { icon: "like", label: "לייק" },
+    "💪": { icon: "strength", label: "בריונות" },
+    "😊": { icon: "smile", label: "חיוך" },
+    "😮": { icon: "wow", label: "וואו" },
+    "😢": { icon: "sad", label: "עצוב" },
+    "🤝": { icon: "shake", label: "ישר-כוח" }
+  };
+  function reactInfo(e) { return CHAT_REACT[e] || REACT[e] || { icon: "like", label: "סימון" }; }
+  function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
+  var ICONS = {
+    wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
+    mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
+    textlines: "M5 7h14M5 12h14M5 17h9",
+    like: "M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l3.6-6.4A1.6 1.6 0 0 1 13.5 4.6L12.8 9H18a2 2 0 0 1 2 2.3l-1.2 6.9A2 2 0 0 1 16.8 20H7",
+    // flexed biceps, from lucide (ISC license), the three strokes joined into one path
+    strength: "M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1M15 14a5 5 0 0 0-7.584 2M9.964 6.825C8.019 7.977 9.5 13 8 15",
+    star: "M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z",
+    bulb: "M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z",
+    check: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.7 2.7L16.2 9.6",
+    search: "M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20.5 20.5l-5-5",
+    reply: "M9.5 14.5L4.5 9.5l5-5M4.5 9.5H14a6 6 0 0 1 6 6v4",
+    quote: "M5 17c2.5-1 3.5-3 3.5-6V7H4.5v4.5H8M14 17c2.5-1 3.5-3 3.5-6V7h-4v4.5H17",
+    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+    // chat reactions, drawn as outline faces
+    smile: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.8v.4M15 9.8v.4M8.2 14c1 1.5 2.3 2.2 3.8 2.2s2.8-.7 3.8-2.2",
+    wow: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.6v.6M15 9.6v.6M12 13.2a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8z",
+    sad: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9 9.8v.4M15 9.8v.4M8.4 16.4c1-1.3 2.2-1.9 3.6-1.9s2.6.6 3.6 1.9",
+    shake: "M11 17l2 2a1 1 0 1 0 3-3M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8",
+    copy: "M9 9h10v11H9zM5 15V4h10",
+    totop: "M6 4h12M12 20V8M7 13l5-5 5 5",
+    tick: "M5 12.5l4.5 4.5L19 7.5",
+    tick2: "M1.5 12.5l4.5 4.5L15.5 7.5M9.5 14.5l2.5 2.5L22 7.5",
+    download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+    forward: "M14.5 4.5l5 5-5 5M19.5 9.5H10a6 6 0 0 0-6 6v4",
+    unread: "M4 6h16v12H4zM4 7l8 6 8-6",
+    // the same envelope with its corner left open for a small ring: "not read yet"
+    unreadDot: "M15 6H4v12h16v-7M4 7l8 6 4.2-3.1M19.5 3.2a2.4 2.4 0 1 1 0 4.8 2.4 2.4 0 0 1 0-4.8z",
+    pin: "M9 4h6l-1 5 3 3H7l3-3zM12 12v8",
+    edit: "M15 4.5l4.5 4.5L9 19.5H4.5V15z",
+    trash: "M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13",
+    plus: "M12 5v14M5 12h14",
+    more: "M6 12h.01M12 12h.01M18 12h.01",
+    chat: "M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z",
+    cal: "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 3.5v4M16 3.5v4",
+    eye: "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    // the format toolbar: a heading (a tall stroke over a shorter line), a list (three lines with their points), a note on a word (a word with a small speech mark above)
+    fmtHeading: "M5 6h14M12 6v12M8.5 18h7",
+    fmtList: "M4.5 7h10M4.5 12h10M4.5 17h10M19 7h.01M19 12h.01M19 17h.01",
+    fmtNote: "M4 19h10M4 15h7M13.5 4.5h6.5v6h-3.2L14.5 13v-2.5h-1z",
+    eyeOff: "M4 4l16 16M10.2 5.7A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a15.6 15.6 0 0 1-2.9 3.6M6.7 7.3C4 9 2.5 12 2.5 12S6 18.5 12 18.5c1.8 0 3.3-.5 4.6-1.2M9.9 9.9a3 3 0 0 0 4.2 4.2",
+    msgs: "M4 5h16v11H9l-5 4z",
+    close: "M6 6l12 12M18 6L6 18",
+    down: "M6 9.5l6 6 6-6",
+    next: "M9 6l6 6-6 6",
+    bookmark: "M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z",
+    book: "M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5",
+    clip: "M15.5 7.5l-6.4 6.4a2 2 0 0 0 2.8 2.8l6.7-6.7a4 4 0 0 0-5.7-5.7L6.2 11a6 6 0 0 0 8.5 8.5l5-5",
+    chart: "M5 20V11M12 20V5M19 20v-7M3.5 20h17",
+    prev: "M15 6l-6 6 6 6",
+    bell: "M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14zM10 21a2.2 2.2 0 0 0 4 0",
+    expand: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+    shrink: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+    print: "M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z",
+    // the management (Moshe 12.11.2026): three fine sliders with their knobs, in place of the gear
+    gear: "M4 7h9M17 7h3M15 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4 12h3M11 12h9M9 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4 17h11M19 17h1M17 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
+    // the guide: a question mark in a ring, so it is not the book of "חברותא"
+    guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6M12 16.8v.2",
+    // the sidebar's places (Moshe 12.11.2026, one family of thin line icons in place of the mixed signs)
+    home: "M4 11l8-6 8 6v8.5H4zM10 19.5V14h4v5.5",
+    lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
+    ring: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+    people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2"
+  };
+  function icon(name, cls) {
+    var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+    s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "ic" + (cls ? " " + cls : "")); s.setAttribute("aria-hidden", "true");
+    var p = document.createElementNS(NS, "path"); p.setAttribute("d", ICONS[name] || ""); s.appendChild(p);
+    return s;
+  }
+  var DAY = 86400000;
+

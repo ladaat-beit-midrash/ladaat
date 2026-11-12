@@ -1,0 +1,723 @@
+  // ---------- members & profiles ----------
+  // the members in the order of the marks (likes and the other reactions) others gave their messages;
+  // only messages the viewer may see are counted, so a private forum reveals nothing
+  function likesReceived() {
+    var n = {};
+    function add(p) { Object.keys(p.reactions || {}).forEach(function (e) { (p.reactions[e] || []).forEach(function (who) { if (who !== p.author) n[p.author] = (n[p.author] || 0) + 1; }); }); }
+    visibleThreads().forEach(function (t) { t.posts.forEach(add); });
+    state.spaces.forEach(function (s) { if (s.kind === "chat" && canSee(s)) (s.messages || []).forEach(add); });
+    return n;
+  }
+  function renderMembers() {
+    var likes = likesReceived();
+    var people = state.users.slice().sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
+    // three cards to a row, each as wide as a third of the area allows (460 x 263 is the card's full size)
+    function fit(grid) {
+      if (!grid.isConnected) return;
+      var top = grid.getBoundingClientRect().top + (window.pageYOffset || 0), gapY = 14, gapX = 18;
+      var z = Math.max(.4, Math.min(1, (grid.clientWidth - 2 * gapX) / 3 / 460));
+      grid.style.gridTemplateColumns = "repeat(3, " + (460 * z).toFixed(1) + "px)";
+      [].forEach.call(grid.children, function (c) { c.style.zoom = z.toFixed(3); });
+    }
+    var grid = h("div", { class: "members members-cards" }, people.map(function (u) {
+        var c = memberCard(u.id);
+        c.classList.add("mcard-link"); c.setAttribute("tabindex", "0"); c.setAttribute("role", "link");
+        c.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("a")) openProfile(u.id); });
+        c.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === c) openProfile(u.id); });
+        return c;
+      }));
+    setTimeout(function () { fit(grid); }, 0);
+    if (!renderMembers.bound) { renderMembers.bound = true; window.addEventListener("resize", function () { var g = document.querySelector(".members-cards"); if (g) fit(g); }); }
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
+        h("h2", { text: "חברי בית המדרש" }),
+        h("span", { class: "chip pub", text: state.users.length + " חברים" })),
+      grid);
+  }
+
+  function emailPrefsPanel() {
+    var pref = prefsOf(state.me);
+    var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
+    return h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות במייל"),
+            h("p", { class: "sub" }, "נשלח אל ", me().email ? h("span", { dir: "ltr", text: me().email }) : "כתובת לא ידועה", "."),
+            h("label", { class: "pref", for: "pref-tag" },
+              h("input", { type: "checkbox", id: "pref-tag", checked: pref.tagMail, onchange: function (e) { pref.tagMail = e.target.checked; save(); } }),
+              h("span", null, "מייל בכל פעם שמתייגים אותי")),
+            h("label", { class: "pref", for: "pref-week" },
+              h("input", { type: "checkbox", id: "pref-week", checked: pref.weekly, onchange: function (e) { pref.weekly = e.target.checked; save(); } }),
+              h("span", null, "סיכום שבועי במייל")),
+            h("label", { class: "field", for: "pref-freq", style: "padding:0 16px 10px" }, "מייל עדכונים (לייקים, תיוגים, תגובות והזמנות, כל אחד עם קישור)",
+              h("select", { id: "pref-freq", onchange: function (e) { pref.freq = e.target.value; save(); } }, Object.keys(FREQ).map(function (k) {
+                return h("option", { value: k, selected: pref.freq === k }, FREQ[k]);
+              }))),
+            h("label", { class: "field", for: "pref-newthreads", style: "padding:0 16px 10px" }, "דיון חדש בפורום הפתוח",
+              h("select", { id: "pref-newthreads", onchange: function (e) { if (e.target.value === "now") pref.newThreads = "now"; else delete pref.newThreads; save(); } },
+                h("option", { value: "digest", selected: pref.newThreads !== "now" }, "רק בסיכום היומי או השבועי"),
+                h("option", { value: "now", selected: pref.newThreads === "now" }, "מיד, עם מייל העדכונים")),
+              h("small", { class: "pref-hint", text: "דיון בנושא שאתה עוקב אחריו מגיע תמיד מיד." })),
+            h("label", { class: "pref", for: "pref-followall" },
+              h("input", { type: "checkbox", id: "pref-followall", checked: !!pref.followAll, onchange: function (e) { pref.followAll = e.target.checked; save(); } }),
+              h("span", null, "לעקוב אחרי כל הדיונים: התראה על כל הודעה חדשה, בכל דיון שאני רואה")),
+            h("div", { class: "field", style: "padding:0 16px 6px" }, "אילו עדכונים להביא",
+              h("small", { class: "pref-hint", text: "לייקים ותיוגים מגיעים רק בסיכום, ולא מיד." })),
+            NOTE_KINDS.map(function (k) {
+              return h("label", { class: "pref" },
+                h("input", { type: "checkbox", checked: (pref.kinds || {})[k[0]] !== false, onchange: function (e) { pref.kinds = pref.kinds || {}; if (e.target.checked) delete pref.kinds[k[0]]; else pref.kinds[k[0]] = false; save(); renderBell(); } }),
+                h("span", null, k[1]));
+            }),
+            h("div", { class: "row", style: "padding:0 16px 14px" },
+              h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים (" + myNotes(pref.lastMail || Date.now() - 7 * DAY).length + ")"),
+              h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "week" }); } }, "תצוגה מקדימה של הסיכום"),
+              // the letters sent are kept only in the demonstration; on the real site the mail server keeps them, and the list here would always be empty
+              LIVE ? null : h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "box" }); } }, "המיילים שלי (" + myMail + ")")));
+  }
+  // leaving the account: on the real site the session with the database ends; the next one to open the browser sees the entry page
+  function signOutNow() {
+    appBadge(0); tabTitle.n = 0;
+    if (LIVE) { window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return; }
+    state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
+  }
+  function signOutPanel() {
+    if (!LIVE) return null;
+    return h("div", { class: "panel prefs-panel" }, h("h4", null, "החשבון"),
+      h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך." }),
+      h("div", { class: "row", style: "padding:0 16px 14px" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));
+  }
+
+  // "הגדרות אישיות": each member's own choices. They only turn off, for this member, what the management turned on for the site
+  function renderSettings() {
+    var pref = prefsOf(state.me); pref.off = pref.off || {};
+    function change() { save(); applyPersonal(); }
+    function sw(key, label, hint) {
+      return h("label", { class: "pref" },
+        h("input", { type: "checkbox", checked: !pref.off[key], onchange: function (e) { if (e.target.checked) delete pref.off[key]; else pref.off[key] = true; change(); } }),
+        h("span", null, label, hint ? h("small", { text: hint }) : null));
+    }
+    var sizes = [["s", "קטן"], ["m", "רגיל"], ["l", "גדול"], ["xl", "גדול מאוד"]];
+    return h("div", { class: "main profile-page settings-page" },
+      h("div", { class: "head" }, h("h2", { text: "הגדרות אישיות" })),
+      h("p", { class: "legend", text: "הבחירות שלך נשמרות בחשבון, ועוברות איתך לכל מחשב." }),
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "קריאה"),
+        h("div", { class: "field" }, "גודל האות בהודעות ובמאמרים",
+          h("div", { class: "seg", role: "group", "aria-label": "גודל האות" }, sizes.map(function (x) {
+            return h("button", { type: "button", "aria-pressed": (pref.font || "m") === x[0] ? "true" : "false", onclick: function () { pref.font = x[0]; change(); renderMain(); } }, x[1]);
+          }))),
+        JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון בהודעה הראשונה שעוד לא קראתי") : null,
+        READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
+        SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
+        AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null),
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
+        FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
+        DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
+        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש (בתיבת כתיבה: קישור) · Alt+חצים אחורה וקדימה") : null),
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
+        h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
+          h("span", null, "תצוגה שקטה", h("small", { text: "בלי תמונות, כמעט בלי זהב וקישוטים, ומעט תנועה. נשארות רק התמונה בכניסה, התמונה בדף הבית והסרגל העליון." }))),
+        sw("motion", "הנפשות ותנועה במעברים"),
+        LX_OUTLINE ? sw("shimmer", "הבזק האור על ״לדעת״ בפתיחת האתר") : null),
+      GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
+        h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
+          h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
+      sigAllowed() ? sigPanel() : null,
+      emailPrefsPanel(),
+      LIVE && deskSupported() ? deskPanel() : null,
+      favoritesPanel(),
+      blockedPanel(),
+      LIVE ? passwordPanel() : null,
+      signOutPanel());
+  }
+  // ---------- browser notifications: from the page only (the Notification API), no push server ----------
+  // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
+  // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows
+  // the member's own "which updates to bring" choices. A private chat shows the name only, never the text.
+  var deskBase = null;
+  function deskSupported() { return typeof window.Notification === "function"; }
+  function deskNotify() {
+    try {
+      if (!LIVE || !state.me || !deskSupported()) return;
+      var pool = [];
+      myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag" || n.kind === "favorite") pool.push({ ts: n.ts, id: n.id, note: n }); });
+      state.spaces.forEach(function (s) {
+        if (s.kind !== "chat" || s.public || s.circle || s.married || !canSee(s)) return;
+        (s.messages || []).forEach(function (p) { if (p.author !== state.me && !blockLevel(p.author) && !p.deleted && !p.pending) pool.push({ ts: p.ts, id: p.id, space: s, from: p.author }); });
+      });
+      var newest = pool.reduce(function (m, x) { return Math.max(m, x.ts); }, 0);
+      if (deskBase == null) { deskBase = newest; return; }
+      var fresh = pool.filter(function (x) { return x.ts > deskBase; }).sort(function (a, b) { return a.ts - b.ts; });
+      deskBase = Math.max(deskBase, newest);
+      if (!fresh.length || !document.hidden || quietNow() || window.Notification.permission !== "granted" || !prefsOf(state.me).desk) return;
+      function show(title, body, tag, onclick) {
+        var n = new window.Notification(title, { body: body, tag: tag, lang: "he", dir: "rtl", icon: "icon-192.png" });
+        n.onclick = function () { try { window.focus(); n.close(); onclick(); } catch (e) {} };
+      }
+      if (fresh.length > 3) { show("לדעת", fresh.length + " עדכונים חדשים בבית המדרש", "ladaat-many", function () { go("__home"); }); return; }
+      fresh.forEach(function (x) {
+        if (x.note) show("לדעת", x.note.text, "ladaat-" + x.id, function () { openNote(x.note); });
+        else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
+      });
+    } catch (e) {}
+  }
+  function deskPanel() {
+    var pref = prefsOf(state.me), note = h("small", { class: "pref-hint" });
+    function hint() {
+      var p = window.Notification.permission;
+      note.textContent = p === "denied" ? "הדפדפן חוסם התראות לאתר הזה. אפשר לשנות זאת בסמל שליד כתובת האתר." : "";
+    }
+    hint();
+    return h("div", { class: "panel prefs-panel", id: "desk-panel" }, h("h4", null, "התראות בדפדפן"),
+      h("label", { class: "pref", for: "pref-desk" },
+        h("input", { type: "checkbox", id: "pref-desk", checked: !!pref.desk && window.Notification.permission === "granted", onchange: function (e) {
+          var box = e.target;
+          if (!box.checked) { pref.desk = false; save(); return; }
+          Promise.resolve(window.Notification.permission === "default" ? window.Notification.requestPermission() : window.Notification.permission).then(function (r) {
+            if (r === "granted") { pref.desk = true; save(); toast("ההתראות הופעלו"); } else { box.checked = false; pref.desk = false; save(); }
+            hint();
+          });
+        } }),
+        h("span", null, "התראה על המסך כשמגיבים לי, מתייגים אותי או כותבים לי בשיחה פרטית",
+          h("small", { text: "רק כשהאתר פתוח בלשונית ברקע, ולא בשבת ובחג. בשיחה פרטית יופיע השם בלבד. ההתראות לפי הבחירות שלמעלה." }))),
+      note);
+  }
+  // the choice of level, under "חסימת חבר" on a member's profile: quiet, hide or full, and taking the block off
+  function blockControls(id) {
+    var cur = blockLevel(id), open = ui.blockOpen === id;
+    if (!cur && !open) return h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.blockOpen = id; renderMain(); } }, "חסימת חבר");
+    return h("span", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center", role: "group", "aria-label": "רמת החסימה" },
+      h("span", { class: "where", text: "חסימה:" }),
+      BLOCK_LEVELS.map(function (l) {
+        return h("button", { class: "btn quiet sm", type: "button", "aria-pressed": cur === l[0] ? "true" : "false", title: l[2] + " הוא לא יידע.", onclick: function () { ui.blockOpen = null; setBlocked(id, l[0]); } }, l[1]);
+      }),
+      cur ? h("button", { class: "act", type: "button", onclick: function () { ui.blockOpen = null; setBlocked(id, ""); } }, "ביטול חסימה") : h("button", { class: "act", type: "button", onclick: function () { ui.blockOpen = null; renderMain(); } }, "ביטול"));
+  }
+  // "חברים שחסמתי" in the personal settings: the list with its level, each with "ביטול חסימה"
+  function blockedPanel() {
+    var ids = blockedIds().filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
+    return h("div", { class: "panel prefs-panel", id: "block-panel" }, h("h4", null, "חברים שחסמתי"),
+      h("p", { class: "sub", text: "שלוש רמות: ״בלי התראות״ (אין ממנו עדכונים ומיילים, וההודעות נראות), ״הסתרת הודעות״ (ההודעות שלו מתכווצות, ואי אפשר לפתוח איתו שיחה פרטית), ״הסתרה מלאה״ (גם דיונים שפתח לא מופיעים ברשימות). הוא לא יודע שחסמת אותו. את החסימה מפעילים מהפרופיל שלו." }),
+      ids.length ? h("ul", { class: "act-list" }, ids.map(function (id) {
+        return h("li", null, h("span", { class: "row", style: "gap:10px;padding:6px 16px;align-items:center" }, avatar(id), h("span", { class: "nm", text: user(id).name }), h("span", { class: "spacer" }),
+          h("select", { "aria-label": "רמת החסימה של " + user(id).name, onchange: function (e) { setBlocked(id, e.target.value); } }, BLOCK_LEVELS.map(function (l) { return h("option", { value: l[0], selected: blockLevel(id) === l[0] }, l[1]); })),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setBlocked(id, ""); } }, "ביטול חסימה")));
+      })) : h("div", { class: "where", style: "padding:0 16px 12px", text: "לא חסמת אף חבר." }));
+  }
+  // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
+  function favoritesPanel() {
+    var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !m[u.id] && !blockLevel(u.id); });
+    var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
+    return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
+      h("p", { class: "sub", text: "חברים שסימנת כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),
+      ids.length ? h("label", { class: "pref", for: "fav-all" },
+        h("input", { type: "checkbox", id: "fav-all", checked: !!allOn, onchange: function (e) { setFavNotifyAll(e.target.checked); } }), h("span", null, "התראה על כל המועדפים")) : null,
+      ids.length ? h("ul", { class: "act-list" }, ids.map(function (id) {
+        return h("li", null, h("span", { class: "row", style: "gap:10px;padding:6px 16px;align-items:center" }, avatar(id), h("span", { class: "nm", text: user(id).name }), h("span", { class: "spacer" }),
+          h("label", { class: "pref", style: "padding:0" }, h("input", { type: "checkbox", checked: !!m[id].notify, onchange: function (e) { setFavNotify(id, e.target.checked); } }), h("span", { text: "התראה" })),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setFav(id, false, false); } }, "הסרה")));
+      })) : h("div", { class: "where", style: "padding:0 16px 8px", text: "עוד לא סימנת מועדפים." }),
+      addable.length ? h("label", { class: "field", style: "padding:0 16px 12px" }, "הוספת מועדף",
+        h("select", { onchange: function (e) { if (e.target.value) setFav(e.target.value, true, false); } },
+          [h("option", { value: "" }, "בחירת חבר")].concat(addable.map(function (u) { return h("option", { value: u.id }, u.name); })))) : null);
+  }
+  // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
+  function passwordPanel() {
+    var p1 = h("input", { id: "cp-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
+    var p2 = h("input", { id: "cp-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
+    var er = h("div", { class: "err", "aria-live": "polite" });
+    return h("form", { class: "panel prefs-panel", id: "pw-panel", onsubmit: function (e) {
+      e.preventDefault();
+      if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
+      if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
+      window.LADAAT_DB.changePassword(p1.value).then(function (r) {
+        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא הוחלפה. אם זה חוזר, צא והיכנס שוב, או השתמש ב״שכחתי סיסמה״."; return; }
+        p1.value = ""; p2.value = ""; er.textContent = ""; toast("הסיסמה הוחלפה");
+      }, function () { er.textContent = "הסיסמה לא הוחלפה. נסה שוב בעוד רגע."; });
+    } },
+      h("h4", null, "שינוי סיסמה"),
+      h("label", { class: "field", for: "cp-pw1" }, "סיסמה חדשה", p1),
+      h("label", { class: "field", for: "cp-pw2" }, "הסיסמה שוב", p2),
+      er,
+      h("div", { class: "row" }, h("button", { class: "btn sm", type: "submit" }, "החלפת הסיסמה")));
+  }
+  // the management corrects a member's name (a typo at sign-up); the member still edits it in their own profile too (Moshe 12.11.2026)
+  function adminRenameRow(u) {
+    var inp = h("input", { type: "text", value: u.name, maxlength: "60", "aria-label": "השם המתוקן", style: "flex:1;min-width:220px" });
+    function done() { ui.renaming = null; render(); }
+    function keep() {
+      var v = inp.value.trim().replace(/\s+/g, " ");
+      if (!v || v === u.name) { done(); return; }
+      if (state.users.some(function (x) { return x.id !== u.id && x.name.trim().toLowerCase() === v.toLowerCase(); })) { toast("כבר יש חבר בשם הזה"); inp.focus(); return; }
+      var was = u.name; u.name = v;
+      adminLog("תיקן את השם ״" + was + "״ ל״" + v + "״"); ui.renaming = null; save(); render(); toast("השם תוקן");
+    }
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); keep(); } else if (e.key === "Escape") { e.preventDefault(); done(); } });
+    setTimeout(function () { inp.focus(); inp.select(); }, 0);
+    return h("div", { class: "row", style: "align-items:center;gap:8px" }, inp,
+      h("button", { class: "btn sm", type: "button", onclick: keep }, "שמירת השם"),
+      h("button", { class: "btn quiet sm", type: "button", onclick: done }, "ביטול"));
+  }
+  function renderProfile(id) {
+    var u = user(id), mine = id === state.me;
+    var items = allItems().filter(function (x) { return x.p.author === id; });
+    var shared = state.spaces.filter(function (s) { return canSee(s) && members(s).indexOf(id) !== -1; });
+    var reacts = 0, threadsOpened = 0;
+    allItems().forEach(function (x) {
+      if (x.p.author !== id) return;
+      var r = x.p.reactions || {}; Object.keys(r).forEach(function (e) { reacts += r[e].length; });
+    });
+    state.threads.forEach(function (t) { var s = space(t.spaceId); if (t.author === id && s && canSee(s)) threadsOpened++; });
+    var recent = items.filter(function (x) { return x.s.kind === "forum"; }).sort(function (a, b) { return b.p.ts - a.p.ts; }).slice(0, 6);
+    return h("div", { class: "main profile-page" },
+      h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
+      // with MEMBER_CARD the business card leads the personal area, with the actions and the longer background under it
+      MEMBER_CARD ? h("div", { class: "profile-card" },
+        memberCard(id),
+        u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
+        // the card has room for one short line; a longer "על עצמי" is shown whole under it
+        u.bio && u.bio.length > BIO_ON_CARD ? h("p", { class: "pbio pbio-full" }, h("b", { text: "על עצמי: " }), u.bio) : null,
+        !u.bio && mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null,
+        mine ? learningEditor() : null,
+        !mine && isAdmin() && ui.renaming === id ? adminRenameRow(u) : null,
+        h("div", { class: "row" },
+          !mine && isAdmin() && id !== AI && ui.renaming !== id ? h("button", { class: "btn quiet sm", type: "button", title: "תיקון השם של החבר (גלוי רק להנהלה)", onclick: function () { ui.renaming = id; render(); } }, "תיקון השם") : null,
+          mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
+               : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
+          !mine && id !== AI ? h("button", { class: "btn quiet sm fav-btn", type: "button", "aria-pressed": isFav(id) ? "true" : "false", title: "מועדפים באים ראשונים ברשימות, ואפשר לקבל התראה כשהם כותבים. ההגדרות בהגדרות האישיות.", onclick: function () { setFav(id, !isFav(id), false); toast(isFav(id) ? "נוסף למועדפים" : "הוסר מהמועדפים"); } }, icon("star"), isFav(id) ? "הסרה מהמועדפים" : "הוספה למועדפים") : null,
+          !mine && !u.admin && id !== AI ? blockControls(id) : null,
+          mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null,
+          mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null)) :
+      h("div", { class: "profile-head panel" },
+        avatar(id, "xl"),
+        h("div", { class: "pinfo" },
+          h("h2", { text: u.name }),
+          u.title ? h("div", { class: "title", text: u.title }) : null,
+          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email })) : null,
+          u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
+          u.bio ? h("p", { class: "pbio", text: u.bio }) : (mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null),
+          h("div", { class: "row" },
+            mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
+                 : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
+            mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null))),
+      h("div", { class: "stats" },
+        stat(items.length, mine ? "הודעות שכתבת" : "הודעות במרחבים שלך"),
+        stat(threadsOpened, W("דיונים שנפתחו", "חידושים שנכתבו")),
+        stat(reacts, mine ? "סימונים שקיבלת" : "סימונים שקיבל"),
+        stat(shared.length, mine ? "מרחבים שאתה חבר בהם" : "מרחבים משותפים לך")),
+      // with PERSONAL_SETTINGS the email choices live with the other personal choices, in "הגדרות אישיות"
+      mine && !PERSONAL_SETTINGS ? emailPrefsPanel() : null,
+      h("div", { class: "home-grid" },
+        h("div", { class: "panel" }, h("h4", null, mine ? "ההודעות האחרונות שלך" : "הודעות אחרונות"),
+          recent.length ? h("ul", { class: "feed" }, recent.map(function (x) { return feedRow(x, false); })) : h("div", { class: "empty", text: "אין הודעות להצגה." })),
+        h("div", { class: "panel" }, h("h4", null, mine ? "המרחבים שלך" : "מרחבים משותפים"),
+          h("ul", { class: "act-list" }, shared.map(function (s) {
+            return h("li", null, h("button", { type: "button", onclick: function () { go(s.id); } },
+              h("span", { class: "nm", text: spaceTitle(s) }),
+              h("span", { class: "where", text: s.public ? "פתוח לכולם" : "פרטי" })));
+          }))))
+    );
+  }
+
+  function profileModal() {
+    var u = me();
+    var photo = u.photo || "";
+    var prev = h("span", { id: "pf-prev" }, avatar(state.me, "xl"));
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    var titleIn = h("input", { id: "pf-title", type: "text", placeholder: "לדוגמה: מגיד שיעור, חוקר מחשבה" }); titleIn.value = u.title || "";
+    var bioIn = h("textarea", { id: "pf-bio", rows: 4, placeholder: "כמה מילים על עצמך: מה אתה לומד, מה מעניין אותך" }); bioIn.value = u.bio || "";
+    // on the real site the address is the one the member signs in with, and the database does not take a change from here: it is shown, not edited
+    var emailIn = h("input", { id: "pf-email", type: "email", dir: "ltr", readonly: LIVE }); emailIn.value = u.email || "";
+    var file = h("input", { id: "pf-photo", type: "file", accept: "image/*", onchange: function (e) {
+      readPhoto(e.target.files && e.target.files[0], function (url, preview) {
+        photo = url; prev.replaceChildren(h("img", { class: "av xl", src: preview || photo, alt: "" }));
+      }, function () { err.textContent = "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG."; });
+    } });
+    function submit(e) {
+      e.preventDefault();
+      var em = LIVE ? u.email : emailIn.value.trim();
+      if (!LIVE && !validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; return; }
+      if (!LIVE && state.users.some(function (x) { return x.id !== u.id && (x.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה אצל חבר אחר."; return; }
+      u.email = em; u.title = titleIn.value.trim(); u.bio = bioIn.value.trim(); if (PROFILE_PHOTOS) u.photo = photo || undefined;
+      save(); ui.modal = null; render(); toast("הפרופיל עודכן");
+    }
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "עריכת הפרופיל", onsubmit: submit },
+      h("h3", { text: "עריכת הפרופיל" }),
+      PROFILE_PHOTOS ? h("div", { class: "row", style: "gap:16px" }, prev,
+        h("div", { class: "field", style: "flex:1" }, h("label", { for: "pf-photo" }, "תמונת פרופיל"), file,
+          photo ? h("button", { class: "act", type: "button", style: "align-self:flex-start", onclick: function () {
+            photo = ""; prev.replaceChildren(h("span", { class: "av xl", text: u.name.charAt(0) }));
+          } }, "הסרת התמונה") : null)) : h("div", { class: "row" }, prev),
+      h("label", { class: "field", for: "pf-email" }, "כתובת מייל", emailIn,
+        LIVE ? h("small", { class: "where", text: "זו הכתובת שאיתה נכנסים לאתר. לשינוי שלה, כתוב להנהלה ב״פנייה להנהלה״." }) : null),
+      h("label", { class: "field", for: "pf-title" }, "תפקיד או תיאור קצר", titleIn),
+      h("label", { class: "field", for: "pf-bio" }, "על עצמי", bioIn),
+      err,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "submit" }, "שמירה")));
+  }
+
+  function newThreadForm(s, fixedKind, opts) {
+    var titleId = "nt-title-" + s.id, bodyId = "nt-body-" + s.id, absId = "nt-abs-" + s.id, srcKey = "new-" + s.id;
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    // the draft keeps more than the words: the kind, the discussion types, the tags and the sources, one set per place (ui.drafts["nt-meta-…"])
+    var metaId = "nt-meta-" + s.id;
+    function meta() { try { return JSON.parse(ui.drafts[metaId] || "{}") || {}; } catch (e0) { return {}; } }
+    function setMeta(patch) {
+      var m = meta(); for (var k in patch) m[k] = patch[k];
+      var empty = (!m.kind || m.kind === "thread") && !(m.flavors || []).length && !(m.tags || []).length && !(m.src || []).length && !m.behind && !m.weekq && !m.sd;
+      if (empty) delete ui.drafts[metaId]; else ui.drafts[metaId] = JSON.stringify(m);
+      saveSoon();
+    }
+    var md = meta();
+    if (!(ui.src[srcKey] || []).length && (md.src || []).length) ui.src[srcKey] = md.src.slice();
+    var kind = fixedKind || ui.newKind || md.kind || "thread";
+    if (opts && opts.kinds && opts.kinds.indexOf(kind) === -1) kind = opts.kinds[0];
+    var nav = navOn();   // the navigation trial: write first, then choose where it goes (a discussion, an article or an inspiration)
+    var flavors = (md.flavors || []).filter(function (k) { return FLAVORS[k]; });
+    var picks = h("div", { class: "tagbar" }, shownTags().map(function (c) {
+      return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
+        h("input", { type: "checkbox", value: c, checked: (md.tags || []).indexOf(c) !== -1, onchange: function () {
+          setMeta({ tags: [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; }) });
+        } }), c);
+    }));
+    var bodyTa = draftInput("textarea", bodyId, kind === "inspiration" ? "משפט קצר שנגע בך" : kind === "article" ? "גוף המאמר. אחרי הפרסום חברי בית המדרש יוכלו לדון בו." : openingPrompt(), { rows: kind === "article" ? 10 : 4, rich: true, "data-fk": srcKey });
+    bodyTa.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) { e.preventDefault(); var fm = bodyTa.closest("form"); if (fm) fm.requestSubmit(); } });
+    var pv = bodyTa.rich ? null : previewBox(bodyTa, function () {
+      var tt = (ui.drafts[titleId] || "").trim();
+      return [tt ? h("b", { text: tt }) : null, (ui.src[srcKey] || []).length ? sourcesEl({ sources: ui.src[srcKey] }) : null];
+    });
+    // the pieces of the form; the trial puts the words first and the choice of place right after them
+    var KINDS = nav ? [["thread", "דיון"], ["article", "מאמר"], ["inspiration", "השראה"]] : [["thread", W("שרשור דיון", "חידוש")], ["article", "מאמר לדיון"]];
+    if (opts && opts.kinds) KINDS = KINDS.filter(function (x) { return opts.kinds.indexOf(x[0]) !== -1; });
+    var kindSeg = fixedKind ? null : h("div", { class: "seg", role: "group", "aria-label": "סוג" }, KINDS.map(function (x) {
+      return h("button", { type: "button", "aria-pressed": kind === x[0] ? "true" : "false", onclick: function () { ui.newKind = x[0]; setMeta({ kind: x[0] }); renderMain(); } }, x[1]);
+    }));
+    var flavorBlock = kind === "inspiration" ? null : h("div", { class: "tagbar flavor-pick", role: "group", "aria-label": "סוג הדיון (לא חובה, אפשר כמה)" },
+      h("span", { class: "lbl", text: "סוג הכתיבה (לא חובה):" }),
+      FLAVOR_PICK.map(function (k) {
+        return h("button", { class: "tag-btn", type: "button", "aria-pressed": flavors.indexOf(k) !== -1 ? "true" : "false", onclick: function (ev) {
+          var i = flavors.indexOf(k); if (i === -1) flavors.push(k); else flavors.splice(i, 1);
+          ev.currentTarget.setAttribute("aria-pressed", i === -1 ? "true" : "false"); setMeta({ flavors: flavors.slice() });
+        } }, FLAVORS[k]);
+      }));
+    var titleBlock = kind === "inspiration" ? null : draftInput("input", titleId, kind === "article" ? "כותרת המאמר" : "כותרת", { type: "text" });
+    var absBlock = kind === "article" ? draftInput("input", absId, "תקציר בשורה או שתיים (לא חובה)", { type: "text" }) : kind === "inspiration" ? draftInput("input", absId, "מקור: ספר, מאמר או אומר (לא חובה)", { type: "text" }) : null;
+    var bodyBlock = [fmtBar(bodyId), h("div", { class: "ta-wrap" }, mentionFor(bodyTa, s), bodyTa)];
+    var choose = !nav || fixedKind || KINDS.length < 2 ? null : h("div", { class: "nav-pick" }, h("span", { class: "lbl", text: "סוג" }), kindSeg);
+    setMeta({ src: (ui.src[srcKey] || []).slice() });
+    // "מאחורי החידוש": one optional line, how the idea came to be; closed until the member opens it
+    var behindTa = null, behindBlock = null;
+    if (BEHIND_LINE && kind === "thread") {
+      behindTa = h("textarea", { rows: 2, maxlength: "600", placeholder: "איך הרעיון נולד אצלך? יוצג מקופל מתחת לכותרת", "aria-label": "מאחורי החידוש", oninput: function () { setMeta({ behind: this.value }); } });
+      behindTa.value = md.behind || "";
+      behindBlock = h("label", { class: "field behind-field" }, "מאחורי החידוש (לא חובה)", behindTa);
+    }
+    // "שאלת השבוע": any member may put a question of their own at the head of the home page, for a week
+    var weekqBox = WEEK_QUESTION && kind === "thread" && s.public ? h("input", { type: "checkbox", checked: !!md.weekq, onchange: function () { setMeta({ weekq: this.checked }); } }) : null;
+    var weekqBlock = weekqBox ? h("label", { class: "weekq-pick", title: "השאלה תוצג בשקט בראש דף הבית במשך שבוע" }, weekqBox, "להציג כ״שאלת השבוע״ בראש דף הבית") : null;
+    var shareBtn = SHARED_DRAFTS && kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "לשתף את הטיוטה עם חבר או שניים, לחשוב יחד לפני הפרסום", onclick: function () {
+      var tEl = document.getElementById(titleId), bEl = document.getElementById(bodyId);
+      openModal({ kind: "sdShare", title: tEl ? tEl.value.trim() : "", body: bEl ? bEl.value.trim() : "", sd: meta().sd || null, onDone: function (id) { setMeta({ sd: id }); } });
+    } }, icon("people"), meta().sd ? "עדכון הטיוטה המשותפת" : "שיתוף הטיוטה") : null;
+    // Moshe (12.11.2026): a simple member sees one action; everything else waits behind one quiet "עוד" (extrasMenu, shared with the reply box)
+    var moreHint = [flavors.map(function (k) { return FLAVORS[k]; }).join(", "), md.behind ? "מאחורי החידוש" : "", md.weekq ? "שאלת השבוע" : "", md.sd ? "משותפת" : ""].filter(Boolean).join(" · ");
+    // the margin-notes worker's choices join the same menu: "שבעים פנים", "איך זה נוגע בי" (heartField) and the mood of the writing (moodPick)
+    var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת" },
+        h("input", { type: "checkbox", checked: !!md.faces, onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
+        "שבעים פנים: התשובות זו לצד זו, בלי תשובה נבחרת") : null;
+    if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
+    var moreBlock = extrasMenu("w-" + s.id, [flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
+      weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
+    return h("form", { class: "new-card composer", onsubmit: function (e) {
+      e.preventDefault();
+      var titleEl = document.getElementById(titleId), title = titleEl ? titleEl.value.trim() : "", body = document.getElementById(bodyId).value.trim();
+      if (kind === "inspiration") {
+        if (!body) { err.textContent = "כתוב את המשפט שנגע בך."; return; }
+        if (body.length > 600) { err.textContent = "השראה היא משפט קצר: עד 600 תווים."; return; }
+        title = quickTitle(body);
+      } else if (!title || !body) { err.textContent = "צריך כותרת וגם תוכן כדי לפרסם."; return; }
+      if (attBusy(srcKey)) return;
+      var p = { id: uid("p"), author: state.me, text: body, ts: Date.now(), reactions: {} };
+      var tagged0 = mentionedIds(body, s); if (tagged0.length) p.mentions = tagged0;
+      if ((ui.src[srcKey] || []).length) { p.sources = ui.src[srcKey]; delete ui.src[srcKey]; }
+      if ((ui.att[srcKey] || []).length) { p.files = ui.att[srcKey]; delete ui.att[srcKey]; }
+      attachPoll(p, srcKey);
+      if (kind !== "inspiration") {
+        if (ui.mood && ui.mood[srcKey]) { p.mood = ui.mood[srcKey]; delete ui.mood[srcKey]; }
+        var hv = String((ui.heartDraft || {})[srcKey] || "").trim(); if (hv) p.heart = hv.slice(0, 240);
+        if (ui.heartDraft) delete ui.heartDraft[srcKey]; if (ui.heartOpen) delete ui.heartOpen[srcKey];
+      }
+      var t = { id: uid("t"), spaceId: s.id, title: title, author: state.me, ts: Date.now(), posts: [p], tags: [] };
+      if (kind === "article") { t.kind = "article"; var ab = document.getElementById(absId); if (ab && ab.value.trim()) t.abstract = ab.value.trim(); }
+      else if (kind === "inspiration") { t.kind = "inspiration"; var src0 = document.getElementById(absId); if (src0 && src0.value.trim()) t.abstract = src0.value.trim().slice(0, 160); }
+      var chosen = kind === "inspiration" ? [] : [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; });
+      t.tags = chosen;
+      if (kind !== "inspiration" && flavors.length) { t.flavors = flavors.slice(); t.flavor = flavors[0]; }
+      if (behindTa && behindTa.value.trim()) t.behind = behindTa.value.trim().slice(0, 600);
+      if (weekqBox && weekqBox.checked) t.weekq = Date.now();
+      ui.behindOpen = null;
+      if (kind === "thread" && meta().faces) t.faces = true;
+      state.threads.push(t);
+      tagMails(state, p, s, t);
+      autoFollow(t); newThreadNotes(state, s, t, p);
+      delete ui.drafts[titleId]; delete ui.drafts[bodyId]; delete ui.drafts[absId]; delete ui.drafts[metaId];
+      save(); go(s.id, t.id);
+      if (QUIET_CONFIRM) toast(kind === "article" ? "המאמר פורסם" : kind === "inspiration" ? "ההשראה עלתה" : "השרשור נפתח");
+      aiCheckPost(s, t, p);
+    } },
+      h("div", { class: "row" },
+        h("div", { style: "flex:1" },
+          h("span", { class: "new-kicker", text: nav ? "פרסום" : kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
+          h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
+        nav ? null : kindSeg),
+      nav ? [bodyBlock, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock],
+      moreBlock,
+      pv ? pv.box : null,
+      DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
+      // the title is suggested from what was written, so the button sits under the body and fills the title field above
+      aiUse("title", s) && kind !== "inspiration" ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", disabled: !!ui.aiTitle,
+        onclick: function () { suggestTitle(s, titleId, bodyId, err); } }, ui.aiTitle ? "מנסח כותרת…" : "✦ הצעת כותרת לפי מה שכתבת")) : null,
+      (ui.src[srcKey] || []).length ? h("div", { class: "src-chips" }, ui.src[srcKey].map(function (x) { return h("span", { class: "src-chip", text: "מקור: " + x.ref }); })) : null,
+      ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
+      attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
+      h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
+      FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
+      h("div", { class: "row" },
+        composerExtras(srcKey, true), pv ? pv.btn : null,
+        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn", type: "submit" }, "פרסום")));
+  }
+  // publishing has its own page; buttons elsewhere just lead here
+  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; go("__publish"); }
+  // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
+  // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
+  var PUB_DESTS = [["open", "בית המדרש", "book", "הפורום הפתוח לכולם"], ["chat", "הצ'אט", "chat", "הצ'אט הפתוח"], ["pforum", "פורום פרטי", "people", "לחבורה שלך"],
+    ["pchat", "צ'אט פרטי", "msgs", "שיחה פרטית"], ["insp", "השראות", "bulb", "משפט שנגע בך"], ["topic", "נושא", "bookmark", "לפי נושא"]];
+  function renderPublishNav() {
+    var general = space("general"), lobby = space("lobby");
+    var pforums = state.spaces.filter(function (x) { return x.kind === "forum" && !x.public && canSee(x); });
+    var pchats = state.spaces.filter(function (x) { return x.kind === "chat" && !x.public && canSee(x); });
+    if (!ui.pubDest) {
+      var sp0 = space(ui.pubSpace);
+      if (ui.newKind === "inspiration") ui.pubDest = "insp";
+      else if (sp0 && sp0.kind === "forum" && !sp0.public && canSee(sp0)) { ui.pubDest = "pforum"; ui.pubSub = sp0.id; }
+      else ui.pubDest = "open";
+    }
+    var dest = ui.pubDest;
+    // one private place, or one topic: chosen for the member; several: the member chooses
+    if ((dest === "pforum" || dest === "pchat") && !ui.pubSub) { var own = dest === "pforum" ? pforums : pchats; if (own.length === 1) ui.pubSub = own[0].id; }
+    var tiles = h("div", { class: "dest-tiles", role: "radiogroup", "aria-label": "לאן זה הולך" }, PUB_DESTS.map(function (d) {
+      return h("button", { type: "button", class: "dest-tile", role: "radio", "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
+        if (ui.pubDest !== d[0]) { ui.pubDest = d[0]; ui.pubSub = null; } renderMain();
+      } }, icon(d[2]), h("b", { text: d[1] }), h("span", { text: d[3] }));
+    }));
+    var sub = null, body = null;
+    function chips(label, list, key, mk) {
+      return h("div", { class: "dest-sub" }, h("span", { class: "lbl", text: label }), list.map(function (x) {
+        return h("button", { type: "button", class: "tag-btn", "aria-pressed": ui.pubSub === key(x) ? "true" : "false", onclick: function () { ui.pubSub = key(x); if (mk) mk(x); renderMain(); } }, x.name || x);
+      }));
+    }
+    if (dest === "open") body = general ? newThreadForm(general, null, { kinds: ["thread", "article"] }) : null;
+    else if (dest === "insp") body = general ? newThreadForm(general, "inspiration") : null;
+    else if (dest === "chat") body = lobby && canSee(lobby) ? h("div", { class: "panel" }, h("h4", null, "הצ'אט הפתוח"), composer(lobby, null, false)) : null;
+    else if (dest === "topic") {
+      var topics = shownTags();
+      sub = chips("נושא", topics, function (x) { return x; }, function (x) {
+        var mid = "nt-meta-general", m = {}; try { m = JSON.parse(ui.drafts[mid] || "{}") || {}; } catch (e0) { m = {}; }
+        m.tags = [x]; m.kind = "thread"; ui.drafts[mid] = JSON.stringify(m); saveSoon();
+      });
+      body = ui.pubSub && general ? newThreadForm(general, "thread") : null;
+    } else if (dest === "pforum") {
+      sub = !pforums.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין פורום פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "forum" }); } }, "פורום חדש"))
+        : pforums.length > 1 || !ui.pubSub ? chips("איזה פורום", pforums, function (x) { return x.id; }) : null;
+      var pf = space(ui.pubSub); body = pf && pf.kind === "forum" && !pf.public && canSee(pf) ? newThreadForm(pf, null, { kinds: ["thread", "article"] }) : null;
+    } else if (dest === "pchat") {
+      sub = !pchats.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין צ'אט פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "chat" }); } }, "שיחה חדשה"))
+        : pchats.length > 1 || !ui.pubSub ? chips("איזו שיחה", pchats, function (x) { return x.id; }) : null;
+      var pc = space(ui.pubSub); body = pc && pc.kind === "chat" && !pc.public && canSee(pc) ? h("div", { class: "panel" }, h("h4", null, spaceTitle(pc)), composer(pc, null, false)) : null;
+    }
+    return h("div", { class: "main publish-page" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("general"); } }, "חזרה"),
+        h("h2", { text: "כתיבה חדשה" })),
+      tiles, sub, body,
+      DRAFTS_LIST && myPref("drafts") && (dest === "open" || dest === "insp" || dest === "topic" || dest === "pforum") ? draftsPanel("general") : null);
+  }
+  function renderPublish() {
+    if (navOn()) return renderPublishNav();
+    var choices = state.spaces.filter(function (s) { return s.kind === "forum" && canSee(s); });
+    var s = space(ui.pubSpace) && canSee(space(ui.pubSpace)) && space(ui.pubSpace).kind === "forum" ? space(ui.pubSpace) : space("general");
+    var sel = h("select", { id: "pub-space", onchange: function (e) { ui.pubSpace = e.target.value; renderMain(); } },
+      choices.map(function (c) { return h("option", { value: c.id, selected: c.id === s.id, text: c.public ? "בית המדרש (פתוח לכולם)" : c.name + " (פרטי)" }); }));
+    return h("div", { class: "main publish-page" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go(ui.newKind === "article" ? "__articles" : s.id); } }, "חזרה"),
+        h("h2", { text: "פרסום תוכן" })),
+      h("p", { class: "legend", text: T("publish.legend") }),
+      h("label", { class: "field", for: "pub-space", style: "max-width:420px" }, "איפה לפרסם", sel),
+      newThreadForm(s, null),
+      DRAFTS_LIST && myPref("drafts") ? draftsPanel(s.id) : null);
+  }
+  // DRAFTS_LIST: the member's unfinished drafts, one per place, each opening back in the publish form
+  function wordCount(t) { var n = String(t || "").split(/\s+/).filter(Boolean).length; return n ? n + " מילים" : ""; }
+  function draftsPanel(curId) {
+    var ids = [];
+    Object.keys(ui.drafts || {}).forEach(function (k) { var m = /^nt-(?:title|body|abs)-(.+)$/.exec(k); if (m && ui.drafts[k] && ids.indexOf(m[1]) === -1 && space(m[1]) && canSee(space(m[1]))) ids.push(m[1]); });
+    if (!ids.length) return null;
+    return h("div", { class: "panel drafts-panel" }, h("h4", null, "הטיוטות שלי"),
+      h("ul", { class: "act-list" }, ids.map(function (id) {
+        var title = (ui.drafts["nt-title-" + id] || "").trim(), body = (ui.drafts["nt-body-" + id] || "").trim();
+        var label = title || body.split(/\s+/).slice(0, 8).join(" ") || "טיוטה ללא כותרת", sp = space(id);
+        return h("li", null, h("button", { type: "button", "aria-current": id === curId ? "true" : "false", onclick: function () { ui.pubSpace = id; renderMain(); } },
+          h("span", { class: "nm", text: label }),
+          h("span", { class: "where", text: (sp.public ? "בית המדרש" : sp.name) + (body ? " · " + wordCount(body) : "") })));
+      })));
+  }
+
+  // "הטיוטות שלי": every unfinished text of the member in one place: new posts (one per place) and replies or chat messages (one per discussion or chat)
+  function draftEntries() {
+    var D = ui.drafts || {}, posts = [], replies = [], seen = {};
+    Object.keys(D).forEach(function (k) {
+      var m = /^nt-(?:title|body|abs|meta)-(.+)$/.exec(k);
+      if (m && D[k] && !seen[m[1]] && space(m[1]) && canSee(space(m[1]))) {
+        seen[m[1]] = true;
+        var meta; try { meta = JSON.parse(D["nt-meta-" + m[1]] || "{}") || {}; } catch (e) { meta = {}; }
+        var title = (D["nt-title-" + m[1]] || "").trim(), body = (D["nt-body-" + m[1]] || "").trim();
+        if (title || body || (D["nt-abs-" + m[1]] || "").trim() || (meta.tags || []).length || (meta.flavors || []).length) posts.push({ sid: m[1], title: title, body: body, meta: meta });
+      }
+      var r = /^reply-(.+)$/.exec(k);
+      if (r && String(D[k]).trim()) {
+        var t = thread(r[1]), sp = t ? space(t.spaceId) : space(r[1]);
+        if (sp && canSee(sp) && (!t || !threadHidden(t))) replies.push({ key: r[1], t: t, s: sp, text: String(D[k]).trim() });
+      }
+    });
+    return { posts: posts, replies: replies, n: posts.length + replies.length };
+  }
+  function renderDrafts() {
+    var d = draftEntries();
+    function discard(keys) { keys.forEach(function (k) { delete ui.drafts[k]; }); save(); render(); }
+    function row(label, where, onOpen, onDrop) {
+      return h("li", null, h("div", { class: "feed-row saved-row" },
+        h("button", { class: "saved-open", type: "button", onclick: onOpen }, h("span", { class: "t" }, h("b", { text: label }), h("span", { class: "where", text: where }))),
+        h("button", { class: "act", type: "button", onclick: onDrop }, "מחיקת הטיוטה")));
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "הטיוטות שלי" }), h("span", { class: "chip pub", text: String(d.n) })),
+      h("p", { class: "legend", text: "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." }),
+      d.posts.length ? h("div", { class: "panel" }, h("h4", null, "פרסומים חדשים"), h("ul", { class: "feed" }, d.posts.map(function (x) {
+        var sp = space(x.sid), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
+        var extras = [(x.meta.kind === "article" ? "מאמר" : null), (x.meta.flavors || []).map(function (k) { return FLAVORS[k]; }).join(" · ") || null, (x.meta.tags || []).length ? (x.meta.tags || []).join(", ") : null, x.body ? wordCount(x.body) : null].filter(Boolean);
+        return row(label, (sp.public ? "בית המדרש" : sp.name) + (extras.length ? " · " + extras.join(" · ") : ""),
+          function () { ui.pubSpace = x.sid; ui.newKind = x.meta.kind || "thread"; go("__publish"); },
+          function () { discard(["nt-title-" + x.sid, "nt-body-" + x.sid, "nt-abs-" + x.sid, "nt-meta-" + x.sid]); });
+      }))) : null,
+      d.replies.length ? h("div", { class: "panel" }, h("h4", null, "תגובות והודעות"), h("ul", { class: "feed" }, d.replies.map(function (x) {
+        return row(x.t ? x.t.title : spaceTitle(x.s), (x.t ? "תגובה · " + spaceTitle(x.s) : "הודעה בצ'אט") + " · " + snippet(x.text, 70),
+          function () { go(x.s.id, x.t ? x.t.id : null); }, function () { discard(["reply-" + x.key]); });
+      }))) : null,
+      SHARED_DRAFTS ? h("div", { class: "panel" }, h("h4", null, "טיוטות משותפות"), h("div", { class: "main", style: "padding:0 16px 14px" },
+        h("p", { class: "ml-add-line" }, sdAll().length ? "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך." : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
+          h("button", { class: "side-empty-link", type: "button", onclick: function () { ui.sdOpen = null; go("__sdrafts"); } }, "לטיוטות המשותפות")))) : null,
+      d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחילו לכתוב ולא תשלח יישמר כאן." }));
+  }
+
+  // the optional kind of a discussion, chosen when it is opened (threads.flavor, update-43.sql)
+  // "עיון" (Moshe, 11.11.2026): the discussion type was "מאמר", the same word as the kind of post beside it; the stored key stays "article"
+  var FLAVORS = { question: "שאלה", idea: "רעיון", article: "עיון", open: "שיח פתוח", musing: "הגיג", poem: "שיר", openq: "שאלה פתוחה", story: "סיפור", heart: "גילוי לב", chiddush: "חידוש" };
+  // the order in the writing box (Moshe 12.11.2026, update-97): the new kinds of writing first, then the older ones; none is the default
+  var FLAVOR_PICK = ["chiddush", "musing", "openq", "poem", "story", "heart", "question", "idea", "article", "open"];
+  // OPENING_PROMPTS: a quiet question in the empty writing box, another at each opening, said to one person
+  var PROMPTS = ["מה הפריע לך בסוגיה?", "איפה הספק שלך כאן?", "מה זה מזכיר לך מהחיים?", "איזו קושיה לא נותנת לך מנוח?", "מה התחדש לך היום שלא ידעת אתמול?",
+    "איזה רש״י פתח לך את הסוגיה?", "מה היית שואל את בעל המימרא, אילו ישב מולך?", "איפה הלב שלך בסוגיה הזו?", "איזו מילה עצרה אותך בדף?", "באיזו שאלה היית רוצה שהחברים יעזרו לך?",
+    "מה הקשר בין מה שלמדת לבין היום שלך?", "איזה תירוץ לא יושב לך טוב?", "מה למדת מחבר בשבוע האחרון?", "על מה היית רוצה לחשוב עוד, ביחד?", "איזה דבר קטן בסוגיה נראה לך גדול?",
+    "איזה פסוק ליווה אותך השבוע?", "מה היית מוסיף לדברי המפרש?", "מה התחדש לך בתפילה, בלימוד או בדרך?"];
+  var promptIx = Math.floor(Math.random() * PROMPTS.length), promptAt = 0;
+  function openingPrompt() {
+    if (!OPENING_PROMPTS) return W("מה תרצה להעלות לדיון?", "על איזה דף, ומה החידוש?");
+    if (Date.now() - promptAt > 60000) { promptIx = (promptIx + 1) % PROMPTS.length; }
+    promptAt = Date.now();
+    return PROMPTS[promptIx];
+  }
+  // a discussion may carry several types (threads.flavors, update-47.sql); before that update it has the one in threads.flavor
+  function flavorsOf(t) { return (t.flavors && t.flavors.length ? t.flavors : t.flavor ? [t.flavor] : []).filter(function (k) { return FLAVORS[k]; }); }
+  // "השראות": short sentences that caught a member, each with an optional line of its source; the words come from the opening message, the source from the abstract
+  // a gentle card, once, a week or so after joining: marking favorites; closed for good with either button
+  function favNudgeCard() {
+    if (!favNudgeDue()) return null;
+    function done() { prefsOf(state.me).favNudge = true; save(); }
+    return h("div", { class: "about-card fav-nudge" },
+      h("div", { class: "row" }, h("b", { text: "מועדפים" }), h("span", { class: "spacer" }), h("button", { class: "act", type: "button", onclick: function () { done(); renderMain(); } }, "לא עכשיו")),
+      h("p", { text: "סמן כמה חברים כמועדפים, כדי שתראה קודם את מה שהם כותבים. הכוכב נמצא בפרופיל של כל חבר, ואפשר גם לבקש התראה כשהם כותבים, בהגדרות האישיות." }),
+      h("div", { class: "row" }, h("button", { class: "btn sm", type: "button", onclick: function () { done(); go("__members"); } }, "לחברי בית המדרש"), h("button", { class: "btn quiet sm", type: "button", onclick: function () { done(); renderMain(); } }, "הבנתי")));
+  }
+  function inspText(t) { var p = (t.posts || []).filter(function (q) { return !q.deleted; })[0]; return p ? String(p.text || "") : t.title; }
+  function inspirationList(list) {
+    if (!list.length) return h("div", { class: "panel empty", text: "עוד אין השראות. משפט קצר שנגע בך, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״." });
+    return h("ul", { class: "insp-list" }, list.map(function (t) {
+      return h("li", null, h("button", { type: "button", class: "insp-item", onclick: function () { go(t.spaceId, t.id); } },
+        h("span", { class: "insp-text", text: snippet(inspText(t), 420) }),
+        t.abstract ? h("span", { class: "insp-src", text: "— " + t.abstract }) : null,
+        h("span", { class: "insp-by", text: user(t.author).name + " · " + ago(lastTs(t) && t.ts ? t.ts : t.ts) })));
+    }));
+  }
+  // a quiet strip on the home page: the latest inspirations, each a sentence and its source; nothing at all when there are none
+  function inspirationStrip() {
+    if (!navOn()) return null;
+    var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3);
+    if (!list.length) return null;
+    return h("section", { class: "insp-strip", "aria-label": "השראות" },
+      h("div", { class: "insp-head" }, h("span", { class: "insp-kicker", text: "השראה" }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () { if (INSP_PAGE) go("__insp"); else { ui.forumTab = "insp"; go("general"); } } }, "כל ההשראות")),
+      h("div", { class: "insp-row" }, list.map(function (t) {
+        return h("button", { type: "button", class: "insp-card", onclick: function () { go(t.spaceId, t.id); } },
+          h("span", { class: "insp-text", text: snippet(inspText(t), 200) }), t.abstract ? h("span", { class: "insp-src", text: "— " + t.abstract }) : null);
+      })));
+  }
+  function renderThreadList(s) {
+    var all = threadsOf(s.id);
+    // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
+    var tab = navOn() && s.id === "general" ? (ui.forumTab || "all") : null;
+    function tabOf(t) { return t.kind === "article" ? "articles" : t.kind === "inspiration" ? "insp" : "disc"; }
+    if (tab && tab !== "all") all = all.filter(function (t) { return tabOf(t) === tab; });
+    var filter = ui.tag && ui.space === s.id ? ui.tag : null;
+    var list = filter ? all.filter(function (t) { return (t.tags || []).indexOf(filter) !== -1; }) : all;
+    var fl = ui.flavorFilter && all.some(function (t) { return flavorsOf(t).indexOf(ui.flavorFilter) !== -1; }) ? ui.flavorFilter : null;
+    if (fl) list = list.filter(function (t) { return flavorsOf(t).indexOf(fl) !== -1; });
+    var kindsUsed = Object.keys(FLAVORS).filter(function (k) { return all.some(function (t) { return flavorsOf(t).indexOf(k) !== -1; }); });
+    var used = shownTags().filter(function (c) { return all.some(function (t) { return (t.tags || []).indexOf(c) !== -1; }); });
+    var tabBar = !tab ? null : h("div", { class: "forum-tabs", role: "tablist", "aria-label": "חלקי הפורום", onkeydown: function (e) {
+        // arrow keys move along the tabs (right to left, as the page reads)
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        var bs = [].slice.call(e.currentTarget.querySelectorAll("button")), i = bs.indexOf(document.activeElement);
+        if (i < 0) return; e.preventDefault();
+        var nx = bs[(i + (e.key === "ArrowLeft" ? 1 : -1) + bs.length) % bs.length]; nx.click();
+        var lab = nx.textContent; setTimeout(function () { var b = [].slice.call(document.querySelectorAll(".forum-tabs button")).find(function (x) { return x.textContent === lab; }); if (b) b.focus(); }, 0);
+      } },
+      [["all", "הכול"], ["disc", "דיונים"], ["articles", "מאמרים"], ["insp", "השראות"]].map(function (x) {
+        return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { if (x[0] === "insp" && INSP_PAGE) { go("__insp"); return; } ui.forumTab = x[0]; ui.tag = null; ui.flavorFilter = null; renderMain(); } }, x[1]);
+      }));
+    return h("div", { class: "main" },
+      tabBar,
+      h("div", { class: "row" }, h("span", { class: "spacer" }),
+        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
+      kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
+        h("span", { class: "lbl", text: "סינון לפי סוג:" }),
+        h("button", { class: "tag-btn", type: "button", "aria-pressed": !fl ? "true" : "false", onclick: function () { ui.flavorFilter = null; renderMain(); } }, "הכול"),
+        kindsUsed.map(function (k) { return h("button", { class: "tag-btn", type: "button", "aria-pressed": fl === k ? "true" : "false", onclick: function () { ui.flavorFilter = k; renderMain(); } }, FLAVORS[k]); })) : null,
+      used.length ? h("div", { class: "tagbar" },
+        h("span", { class: "lbl", text: "סינון לפי נושא:" }),
+        h("button", { class: "tag-btn", type: "button", "aria-pressed": !filter ? "true" : "false", onclick: function () { ui.tag = null; renderMain(); } }, "הכול"),
+        used.map(function (c) {
+          return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
+        })) : null,
+      tab === "insp" ? lineAddLine() : null,
+      tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
+        list.length ? h("ul", { class: "threads" }, list.map(function (t) {
+          return threadRow(t);
+        })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
+      )
+    );
+  }
+

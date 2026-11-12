@@ -43,8 +43,15 @@ module.exports = function (root) {
     add("parse", "הקוד נקרא בלי שגיאת כתיב", "שגיאת תחביר אחת בקובץ הראשי משאירה את האתר ריק לכולם.", bad.length ? FAIL : PASS, bad);
   }
   {
+    // kikar.html is generated from site/src (site/src/assemble.mjs): the size that matters is each part's, which is what a worker reads and edits
     const kb = Math.round(fs.statSync(path.join(root, "kikar.html")).size / 1024), lines = kikar.split("\n").length;
-    add("size", "גודל `kikar.html`", "כל האתר בקובץ אחד: כל שינוי נוגע בהכול, וכמה עובדים עורכים אותו יחד.", kb > 1900 ? FAIL : kb > 800 ? WARN : PASS, [`${kb} KB, ${lines} שורות`]);
+    const order = has("site/src/order.txt") ? read("site/src/order.txt").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")) : [];
+    const big = order.map((p) => [p, Math.round(fs.statSync(path.join(root, "site/src", p)).size / 1024)]).filter((x) => x[1] > 100);
+    add("size", "גודל החלקים ב-`site/src`", "כל חלק נקרא ונערך לבד. חלק גדול מדי מחזיר את הבעיה של קובץ אחד שכולם נוגעים בו: כדאי לפצל אותו לפי נושא ולעדכן את `order.txt`.", !order.length || kb > 3000 || big.some((x) => x[1] > 200) ? FAIL : big.length ? WARN : PASS, [`kikar.html: ${kb} KB, ${lines} שורות, ${order.length} חלקים`].concat(big.map((x) => `site/src/${x[0]}: ${x[1]} KB`)));
+    // the same stitching as site/src/assemble.mjs (its line "generated file", then the parts in order.txt), compared byte for byte
+    const glued = order.length ? Buffer.concat([Buffer.from("<!-- generated file: do not edit kikar.html; edit the parts in site/src, then run node site/src/assemble.mjs -->\n"), ...order.map((p) => fs.readFileSync(path.join(root, "site/src", p)))]) : null;
+    const same = !!glued && glued.equals(fs.readFileSync(path.join(root, "kikar.html")));
+    add("assembled", "`kikar.html` תואם ל-`site/src`", "`kikar.html` נבנה מהחלקים שב-`site/src`. שינוי שנעשה ישירות בו יימחק בהרכבה הבאה, ושינוי ב-`site/src` שלא הורכב לא יעלה. עורכים רק ב-`site/src` ומריצים `node site/src/assemble.mjs`.", same ? PASS : FAIL, same ? [] : ["kikar.html"]);
   }
   {
     const bad = [];

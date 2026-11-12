@@ -1,0 +1,754 @@
+  // ---------- "בית המדרש במבט" (GLANCE): public activity only, through publicItems(); every ranking and map node passes rankable() ----------
+  var GL_PERIODS = [["week", "השבוע"], ["month", "החודש"], ["all", "מאז ומעולם"]];
+  function glSince(per) { return per === "week" ? Date.now() - 7 * DAY : per === "month" ? Date.now() - 30 * DAY : 0; }
+  function glItems(since) { return publicItems().filter(function (x) { return x.p.ts >= since; }); }
+  function glParent(x) { return x.p.replyTo ? (x.t ? x.t.posts : x.s.messages || []).find(function (q) { return q.id === x.p.replyTo; }) : null; }
+  function glLikes(p) { var n = 0, r = p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== p.author) n++; }); }); return n; }
+  function glTagged(p) { var text = String(p.text || ""); return state.users.filter(function (u) { return u.id !== p.author && text.indexOf("@" + u.name) !== -1; }).map(function (u) { return u.id; }); }
+  function ilDay(ts) { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" }); }
+  // each ranking: { member: number } over the chosen period
+  var GL_COUNT = {
+    likes: function (xs) { var c = {}; xs.forEach(function (x) { var n = glLikes(x.p); if (n) c[x.p.author] = (c[x.p.author] || 0) + n; }); return c; },
+    // who gave the most marks to others' messages: counted over the same open messages, never one's own message (update-56.sql does the same on the server)
+    given: function (xs) {
+      var c = {};
+      xs.forEach(function (x) { if (!rankable(x.p.author)) return; var r = x.p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== x.p.author) c[who] = (c[who] || 0) + 1; }); }); });
+      return c;
+    },
+    posts: function (xs) { var c = {}; xs.forEach(function (x) { c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; },
+    tagged: function (xs) { var c = {}; xs.forEach(function (x) { glTagged(x.p).forEach(function (id) { c[id] = (c[id] || 0) + 1; }); }); return c; },
+    answers: function (xs) { var c = {}; xs.forEach(function (x) { var q = glParent(x); if (q && q.author !== x.p.author) c[x.p.author] = (c[x.p.author] || 0) + 1; }); return c; }
+  };
+  function glTop(c, n) {
+    return Object.keys(c).filter(function (id) { return rankable(id) && c[id] > 0; })
+      .sort(function (a, b) { return c[b] - c[a] || user(a).name.localeCompare(user(b).name, "he"); }).slice(0, n || 5);
+  }
+  function glHot(xs) {
+    var by = {};
+    xs.forEach(function (x) { if (!x.t) return; var k = x.t.id; by[k] = by[k] || { x: x, n: 0, people: {} }; by[k].n++; by[k].people[x.p.author] = true; if (x.p.ts > by[k].x.p.ts) by[k].x = x; });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.n - a.n || b.x.p.ts - a.x.p.ts; })[0] || null;
+  }
+  function glChiddush(xs) {
+    return xs.filter(function (x) { return rankable(x.p.author) && glLikes(x.p) > 0; })
+      .sort(function (a, b) { return glLikes(b.p) - glLikes(a.p) || b.p.ts - a.p.ts; })[0] || null;
+  }
+  function glNewest(since) {
+    return state.users.filter(function (u) { return rankable(u.id) && u.joined && u.joined >= since; })
+      .sort(function (a, b) { return b.joined - a.joined; }).slice(0, 5);
+  }
+  function learningLine(u, cls) {
+    return LEARNING_STATUS && u.learningNow ? h("span", { class: cls || "learning-now" }, icon("book"), h("span", { text: u.learningNow })) : null;
+  }
+  function glWho(id, figure) {
+    var u = user(id);
+    return h("li", null,
+      h("button", { class: "gl-who", type: "button", onclick: function () { openProfile(id); } }, avatar(id, "sm"),
+        h("span", { class: "gl-name" }, h("b", { text: u.name }))),
+      figure != null ? h("span", { class: "gl-fig", text: figure }) : null);
+  }
+  function glPeriodSeg(per, set) {
+    return h("div", { class: "seg gl-seg", role: "group", "aria-label": "תקופה" }, GL_PERIODS.map(function (x) {
+      return h("button", { type: "button", "aria-pressed": per === x[0] ? "true" : "false", onclick: function () { set(x[0]); } }, x[1]);
+    }));
+  }
+  // each window of the page can be hidden from the members, or given another title and description, by the management
+  // (state.glanceWin, kept in the settings table under "glance_windows"); the management always sees every window
+  function glCfg(key) { return (state.glanceWin || {})[key] || {}; }
+  function glText(key, title, sub) { var c = glCfg(key); return { title: c.title || title, sub: c.sub ? c.sub : sub }; }
+  function glSet(key, patch, what) {
+    state.glanceWin = state.glanceWin || {};
+    state.glanceWin[key] = Object.assign({}, state.glanceWin[key], patch);
+    adminLog(what + " בעמוד ״בית המדרש במבט״"); save(); renderMain();
+  }
+  // the windows of the page, with the wording the page falls back on (the same as in the glCard / weekCard / simchasCard calls); the management edits
+  // each one's title and description, and whether the members see it, in ניהול (glanceCardsPanel), not on the page itself
+  var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
+    ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
+    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"]];
+  function glanceCardsPanel() {
+    return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
+      h("p", { class: "sub", text: "לכל חלון אפשר לשנות כותרת ותיאור, ולהציג אותו לחברים או להסתיר אותו. כשהשדה ריק, העמוד משתמש בנוסח המקורי, שמופיע כאן באפור. העמוד עצמו נראה להנהלה כמו לכולם." }),
+      h("ul", { class: "gl-cards-list" }, GL_CARDS.map(function (g) {
+        var key = g[0], c = glCfg(key), t = glText(key, g[1], g[2]);
+        var ti = h("input", { type: "text", id: "glc-t-" + key, maxlength: "60", value: c.title || "", placeholder: g[1] });
+        var su = h("input", { type: "text", id: "glc-s-" + key, maxlength: "120", value: c.sub || "", placeholder: g[2] || "בלי תיאור" });
+        return h("li", { class: "gl-cards-item" + (c.hidden ? " is-off" : "") }, h("form", { onsubmit: function (e) {
+          e.preventDefault();
+          glSet(key, { title: ti.value.trim() === g[1] ? "" : ti.value.trim(), sub: su.value.trim() === g[2] ? "" : su.value.trim() }, "שינה את הטקסט של החלון ״" + g[1] + "״"); toast("נשמר");
+        } },
+          h("div", { class: "gl-cards-head" }, h("b", { text: t.title }),
+            h("label", { class: "pref", style: "padding:0" }, h("input", { type: "checkbox", checked: !c.hidden, onchange: function (e) {
+              glSet(key, { hidden: !e.target.checked }, (e.target.checked ? "הציג" : "הסתיר") + " את החלון ״" + t.title + "״");
+            } }), h("span", { text: "מוצג לחברים" }))),
+          h("div", { class: "gl-cards-fields" },
+            h("label", { class: "field", for: "glc-t-" + key }, "כותרת", ti),
+            h("label", { class: "field", for: "glc-s-" + key }, "תיאור", su)),
+          h("div", { class: "row", style: "gap:8px" },
+            h("button", { class: "btn sm", type: "submit" }, "שמירה"),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + g[1] + "״"); } }, "החזרת הנוסח המקורי"))));
+      })));
+  }
+  // a status card redraws only itself when its period changes
+  function glCard(key, title0, sub0, body, opts) {
+    ui.glancePer = ui.glancePer || {};
+    if (glCfg(key).hidden) return null;
+    function build() {
+      var per = ui.glancePer[key] || (opts && opts.per) || "week", tx = glText(key, title0, sub0);
+      var el = h("section", { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") },
+        h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: tx.title }), h("p", { text: tx.sub })),
+          opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) { ui.glancePer[key] = v; el.replaceWith(build()); })),
+        body(glSince(per), per));
+      return el;
+    }
+    return build();
+  }
+  function glQuiet(per) { return h("p", { class: "gl-empty", text: per === "week" ? "השבוע עוד שקט כאן." : per === "month" ? "החודש עוד שקט כאן." : "עוד אין כאן נתונים." }); }
+  // the numbers count every space, private ones too: on the real site the server counts them (glance_stats, update-32.sql) and
+  // hands over only per-member numbers; the contents shown on this page (the hot discussion, the chiddush, the map) stay open-only.
+  // In the demonstration, and if the server is not answering, they are counted from what this browser holds.
+  var glStats = { at: 0, data: null, busy: false, failed: false };
+  function glStatsEnsure() {
+    if (!LIVE || !window.LADAAT_DB.glance || glStats.busy || Date.now() - glStats.at < 30000) return;
+    glStats.busy = true;
+    window.LADAAT_DB.glance().then(function (d) { glStats.data = d; glStats.failed = false; }, function () { glStats.failed = true; })
+      .then(function () { glStats.busy = false; glStats.at = Date.now(); if (glStats.data && ui.space === "__glance") renderMain(); });
+  }
+  function glServer(per) { return LIVE && glStats.data && glStats.data[per] || null; }
+  function glWaiting() { return LIVE && !!window.LADAAT_DB.glance && !glStats.data && !glStats.failed; }
+  function glAll(since) {
+    var out = [];
+    function take(p, s, t) { if (!p.deleted && !p.pending && p.author && p.author !== AI && p.ts >= since) out.push({ p: p, s: s, t: t }); }
+    state.spaces.forEach(function (s) { (s.messages || []).forEach(function (p) { take(p, s, null); }); });
+    state.threads.forEach(function (t) { var s = space(t.spaceId); if (s) t.posts.forEach(function (p) { take(p, s, t); }); });
+    return out;
+  }
+  function glRank(kind, unit) {
+    return function (since, per) {
+      if (glWaiting()) return h("p", { class: "gl-empty", text: "הנתונים בדרך…" });
+      var srv = glServer(per), c = srv && srv[kind] ? srv[kind] : GL_COUNT[kind](LIVE ? glItems(since) : glAll(since)), top = glTop(c);
+      return top.length ? h("ol", { class: "gl-list" }, top.map(function (id) { return glWho(id, c[id] + " " + unit); })) : glQuiet(per);
+    };
+  }
+  function glPost(x, label) {
+    return h("button", { class: "gl-post", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
+      h("span", { class: "gl-post-where", text: x.t ? x.t.title : spaceTitleNeutral(x.s) }),
+      h("span", { class: "gl-post-text", text: snippet(x.p.text || "", 160) }),
+      h("span", { class: "gl-post-meta", text: user(x.p.author).name + " · " + label }));
+  }
+  // "השבוע בבית המדרש": the week's figures, the hot discussion, the chiddush and the new members, all computed
+  function weekCard() {
+    var since = glSince("week"), xs = glItems(since), hot = glHot(xs), fresh = glNewest(since);
+    // the figures count every space (server totals); the hot discussion and the chiddush below come from the open discussions only
+    var srvWeek = glServer("week"), allWeek = srvWeek ? null : glAll(since);
+    // the chiddush comes from another discussion than the hot one when there is one, so the two never repeat each other
+    var best = glChiddush(xs.filter(function (x) { return !hot || !x.t || x.t.id !== hot.x.t.id; })) || glChiddush(xs);
+    if (best && hot && best.t && best.t.id === hot.x.t.id) best = null;
+    var threadsNew = state.threads.filter(function (t) { var s = space(t.spaceId); return s && (LIVE ? s.public && !s.fixed : true) && t.ts >= since; }).length;
+    var people = {}; (allWeek || xs).forEach(function (x) { people[x.p.author] = true; });
+    var marks = (allWeek || xs).reduce(function (n, x) { return n + glLikes(x.p); }, 0);
+    var figPosts = (allWeek || xs).length, writers = Object.keys(people).length;
+    if (srvWeek && srvWeek.totals) { figPosts = srvWeek.totals.posts; threadsNew = srvWeek.totals.threads; marks = srvWeek.totals.marks; writers = srvWeek.totals.writers; }
+    function fig(n, label) { return h("div", { class: "wk-fig" }, h("b", { text: String(n) }), h("span", { text: label })); }
+    if (glCfg("week").hidden) return null;
+    var wtx = glText("week", "השבוע בבית המדרש", "");
+    return h("section", { class: "wk-card" },
+      h("div", { class: "wk-head" }, h("span", { class: "wk-kicker", text: wtx.title }), wtx.sub ? h("p", { class: "wk-sub", text: wtx.sub }) : null, h("h3", { text: figPosts ? "שבוע של תורה" : "שבוע שקט" })),
+      h("div", { class: "wk-figs" }, fig(figPosts, "הודעות"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
+      h("div", { class: "wk-row" },
+        // the hot discussion is shown by its opening message, so it never repeats the chiddush beside it
+        hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts[0] || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
+        best && !CHIDDUSH_WEEK ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "חידוש השבוע" }), glPost(best, glLikes(best.p) + " סימונים")) : null,
+        fresh.length ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הצטרפו השבוע" }),
+          h("div", { class: "wk-faces" }, fresh.map(function (u) { return h("button", { type: "button", title: u.name, onclick: function () { openProfile(u.id); } }, avatar(u.id, "sm"), h("span", { text: first(u.id) })); }))) : null));
+  }
+
+  // ---------- the network map: who replied to or tagged whom in public; a light force layout in SVG ----------
+  function glEdges(xs) {
+    var e = {};
+    // a tie between two members, by kind: r = replies in the open discussions, t = tags, l = likes (a mark one gave to the other's message).
+    // Only the open discussions the viewer can read are used; private chats and private forums are never part of the map.
+    function add(a, b, kind) { if (a === b || !rankable(a) || !rankable(b)) return; var k = a < b ? a + "|" + b : b + "|" + a; var o = e[k] = e[k] || { r: 0, t: 0, l: 0 }; o[kind]++; }
+    xs.forEach(function (x) {
+      var q = glParent(x); if (q) add(x.p.author, q.author, "r");
+      glTagged(x.p).forEach(function (id) { add(x.p.author, id, "t"); });
+      var rx = x.p.reactions || {}; Object.keys(rx).forEach(function (em) { (rx[em] || []).forEach(function (who) { if (who !== x.p.author) add(who, x.p.author, "l"); }); });
+    });
+    return e;
+  }
+  var NET_KINDS = [["r", "תגובות בדיונים", ""], ["t", "תיוגים", "5 4"], ["l", "סימונים", "1.5 4"]];
+  function netMap(since, per) {
+    var W = 760, H = 400, SVG = "http://www.w3.org/2000/svg";
+    var edges = glEdges(glItems(since)), deg = {};
+    var links = Object.keys(edges).map(function (k) {
+      var ab = k.split("|"), o = edges[k], w = o.r + o.t + o.l;
+      deg[ab[0]] = (deg[ab[0]] || 0) + w; deg[ab[1]] = (deg[ab[1]] || 0) + w; return { a: ab[0], b: ab[1], w: w, kinds: o };
+    });
+    var ids = Object.keys(deg);
+    if (ids.length < 2) return glQuiet(per);
+    var nodes = {}, list = ids.map(function (id, i) {
+      var ang = i / ids.length * Math.PI * 2;
+      return nodes[id] = { id: id, x: W / 2 + Math.cos(ang) * 140, y: H / 2 + Math.sin(ang) * 110, vx: 0, vy: 0, r: 14, ph: i * 1.7 };   // the same size for everyone: no message numbers on this map (they are for the management's map only)
+    });
+    // settle the layout before drawing: repulsion between all, springs along the lines, a pull to the middle
+    for (var it = 0; it < 260; it++) {
+      list.forEach(function (a) { list.forEach(function (b) {
+        if (a === b) return; var dx = a.x - b.x, dy = a.y - b.y, d2 = Math.max(80, dx * dx + dy * dy), f = 9000 / d2, d = Math.sqrt(d2);
+        a.vx += dx / d * f; a.vy += dy / d * f;
+      }); });
+      links.forEach(function (l) {
+        var a = nodes[l.a], b = nodes[l.b], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 170) * .006 * 1.5;
+        a.vx += dx / d * f; a.vy += dy / d * f; b.vx -= dx / d * f; b.vy -= dy / d * f;
+      });
+      list.forEach(function (n) {
+        n.vx += (W / 2 - n.x) * .003; n.vy += (H / 2 - n.y) * .005; n.vx *= .82; n.vy *= .82;
+        n.x = Math.max(n.r + 30, Math.min(W - n.r - 30, n.x + n.vx)); n.y = Math.max(n.r + 8, Math.min(H - n.r - 24, n.y + n.vy));
+      });
+    }
+    // then spread the settled shape over the whole frame, keeping its proportions within each axis
+    ["x", "y"].forEach(function (k) {
+      var lo = Math.min.apply(null, list.map(function (n) { return n[k]; })), hi = Math.max.apply(null, list.map(function (n) { return n[k]; }));
+      var a = k === "x" ? 70 : 40, b = k === "x" ? W - 70 : H - 46;
+      list.forEach(function (n) { n[k] = hi - lo < 1 ? (a + b) / 2 : a + (n[k] - lo) / (hi - lo) * (b - a); });
+    });
+    function el(tag, attrs) { var e = document.createElementNS(SVG, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
+    var svg = el("svg", { class: "net-map", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "מפת הקשרים בין חברי בית המדרש" });
+    // one connection per pair: a soft curve that is thin at both members and fuller in its middle (a filled crescent, not a stroke),
+    // its weight and its depth of colour by how strong the tie is, relative to the strongest on the map (no numbers here).
+    // The kinds of tie sit as tiny dots on the curve's middle: blue for replies, gold for tags, pale blue for marks
+    var maxW = Math.max.apply(null, links.map(function (l) { return l.w; })) || 1;
+    var linkEls = links.map(function (l) {
+      var rel = l.w / maxW, g = el("g", { class: "net-tie" });
+      var p = el("path", { class: "net-line", "fill-opacity": (.16 + .4 * rel).toFixed(2) });
+      g.appendChild(p);
+      var dots = NET_KINDS.filter(function (k) { return l.kinds[k[0]] > 0; }).map(function (k) { var d = el("circle", { class: "net-kind k-" + k[0], r: "2.1" }); g.appendChild(d); return d; });
+      // a pair bows to one side or the other by its names, so neighbouring ties curve apart instead of crossing on top of each other
+      g._l = l; g._p = p; g._dots = dots; g._wd = .7 + 2.4 * rel; g._bow = ((l.a + l.b).length % 2 ? 1 : -1) * .14;
+      svg.appendChild(g); return g;
+    });
+    var nodeEls = list.map(function (n) {
+      // a node is the member's seal, as everywhere on the site: initials in the display type on a pale blue disc with a fine blue rim,
+      // and the gold ring of "באתר עכשיו" around it when they are on the site (data-pres: the live presence toggles it in place)
+      var g = el("g", { class: "net-node" + (isHere(n.id) ? " on" : ""), "data-pres": n.id, tabindex: "0", role: "button", "aria-label": user(n.id).name });
+      var t = el("title", {}); t.textContent = user(n.id).name; g.appendChild(t);
+      g.appendChild(el("circle", { class: "net-disc", r: String(n.r) }));
+      g.appendChild(el("circle", { class: "net-pres", cx: (n.r * .707).toFixed(1), cy: (-n.r * .707).toFixed(1), r: "3.4" }));
+      var ini = el("text", { class: "net-ini", "text-anchor": "middle", dy: ".35em" }); ini.textContent = initials(user(n.id).name); g.appendChild(ini);
+      var lab = el("text", { class: "net-label", "text-anchor": "middle", dy: String(n.r + 16) }); lab.textContent = user(n.id).name; g.appendChild(lab);
+      // under the pointer: this member's own ties come forward and the rest of the map fades back
+      function hi(on) {
+        svg.classList.toggle("focus", on); g.classList.toggle("hl", on);
+        var near = {}; near[n.id] = 1;
+        linkEls.forEach(function (e) { var mine = on && (e._l.a === n.id || e._l.b === n.id); e.classList.toggle("hl", mine); if (mine) { near[e._l.a] = 1; near[e._l.b] = 1; } });
+        nodeEls.forEach(function (o) { o.classList.toggle("near", on && !!near[o._n.id] && o !== g); });
+      }
+      g.addEventListener("mouseenter", function () { hi(true); }); g.addEventListener("mouseleave", function () { hi(false); });
+      g.addEventListener("focus", function () { hi(true); }); g.addEventListener("blur", function () { hi(false); });
+      g.addEventListener("click", function () { openProfile(n.id); });
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openProfile(n.id); } });
+      g._n = n; svg.appendChild(g); return g;
+    });
+    function draw(t) {
+      list.forEach(function (n) { n.dx = STILL ? 0 : Math.sin(t / 5200 + n.ph) * 3; n.dy = STILL ? 0 : Math.cos(t / 6100 + n.ph * 1.3) * 2.5; });
+      linkEls.forEach(function (e) {
+        var a = nodes[e._l.a], b = nodes[e._l.b], x1 = a.x + a.dx, y1 = a.y + a.dy, x2 = b.x + b.dx, y2 = b.y + b.dy;
+        var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len;
+        // the curve's control point, bowed off the straight line; the crescent is that curve widened at its middle and pinched at its ends
+        var cx = (x1 + x2) / 2 + nx * len * e._bow, cy = (y1 + y2) / 2 + ny * len * e._bow, wd = e._wd, we = .35;
+        e._p.setAttribute("d", "M" + (x1 + nx * we).toFixed(1) + " " + (y1 + ny * we).toFixed(1) +
+          " Q" + (cx + nx * wd).toFixed(1) + " " + (cy + ny * wd).toFixed(1) + " " + (x2 + nx * we).toFixed(1) + " " + (y2 + ny * we).toFixed(1) +
+          " L" + (x2 - nx * we).toFixed(1) + " " + (y2 - ny * we).toFixed(1) +
+          " Q" + (cx - nx * wd).toFixed(1) + " " + (cy - ny * wd).toFixed(1) + " " + (x1 - nx * we).toFixed(1) + " " + (y1 - ny * we).toFixed(1) + "Z");
+        // the kind dots, side by side along the curve's middle
+        var mx = .25 * x1 + .5 * cx + .25 * x2, my = .25 * y1 + .5 * cy + .25 * y2, tx = dx / len, ty = dy / len;
+        e._dots.forEach(function (d, i) { var o = (i - (e._dots.length - 1) / 2) * 6; d.setAttribute("cx", (mx + tx * o).toFixed(1)); d.setAttribute("cy", (my + ty * o).toFixed(1)); });
+      });
+      nodeEls.forEach(function (g) { var n = g._n; g.setAttribute("transform", "translate(" + (n.x + n.dx).toFixed(1) + " " + (n.y + n.dy).toFixed(1) + ")"); });
+    }
+    draw(0);
+    // a slow drift while the map is on screen; none when motion is off, paused in a hidden tab, gone once the page changes
+    if (!STILL && window.requestAnimationFrame) (function loop(t) {
+      if (!svg.isConnected && t > 2000) return;
+      if (document.visibilityState === "visible" && svg.isConnected) draw(t);
+      requestAnimationFrame(loop);
+    })(0);
+    var NS2 = "http://www.w3.org/2000/svg";
+    // the legend: the three kinds as the same small dots, and a tapered stroke for "a fuller line is a stronger tie"
+    var legend = h("ul", { class: "net-legend", "aria-label": "מקרא" }, NET_KINDS.map(function (k) {
+      return h("li", null, h("i", { class: "net-dot k-" + k[0], "aria-hidden": "true" }), h("span", { text: k[1] }));
+    }).concat([h("li", { class: "net-weight" }, (function () {
+      var s2 = document.createElementNS(NS2, "svg"); s2.setAttribute("width", "40"); s2.setAttribute("height", "10"); s2.setAttribute("viewBox", "0 0 40 10"); s2.setAttribute("aria-hidden", "true");
+      var pth = document.createElementNS(NS2, "path"); pth.setAttribute("d", "M1 5 Q20 1.2 39 5 Q20 8.8 1 5Z"); pth.setAttribute("class", "net-line"); pth.setAttribute("fill-opacity", ".5");
+      s2.appendChild(pth); return s2;
+    })(), h("span", { text: "קו מלא יותר: קשר חזק יותר" }))]));
+    return h("div", { class: "net-wrap" }, svg, legend, h("p", { class: "gl-note", text: "קו מחבר בין שני חברים שהשיבו זה לזה, תייגו זה את זה או סימנו זה את דברי זה, בדיונים הפתוחים בלבד. מעבר עם העכבר מראה את השם, ולחיצה פותחת את הפרופיל." }));
+  }
+
+  // ---------- mazal tov (MAZAL_TOV): a simcha announced once, a quiet popup on each member's next visit ----------
+  var SIMCHA_KINDS = [
+    ["wedding", "חתונה", "wedding", "לרגל החתונה", "יהי רצון שיזכה לבנות בית נאמן בישראל, בית של תורה ויראת שמים, ושתשרה השכינה ביניהם."],
+    ["engaged", "אירוסין", "other", "לרגל האירוסין", "יהי רצון שיזכה לבנות בית נאמן בישראל, ושתהיה החתונה בשעה טובה ומוצלחת."],
+    ["son", "הולדת בן", "birth", "להולדת הבן", "יהי רצון שיזכה לגדלו לתורה, לחופה ולמעשים טובים, ולרוות ממנו רוב נחת."],
+    ["daughter", "הולדת בת", "birth", "להולדת הבת", "יהי רצון שיזכה לגדלה לחופה ולמעשים טובים, ולרוות ממנה רוב נחת."],
+    ["barmitzva", "בר מצווה", "barmitzva", "לרגל בר המצווה של בנו", "יהי רצון שיזכה הבן לגדול בתורה וביראת שמים, ושירוו ממנו הוריו רוב נחת."],
+    ["siyum", "סיום מסכת", "siyum", "לרגל סיום מסכת", "יישר כוח! יהי רצון שיזכה להתחיל מסכתות אחרות ולסיימן, ושלא תמוש התורה מפיו ומפי זרעו."],
+    ["other", "שמחה אחרת", "other", "", ""]];
+  function simchaLine(s) { return "לר׳ " + user(s.member).name + " " + (s.text || ""); }
+  // the occasion ("לרגל החתונה.") and the blessing after it, for the short line of the card; an older simcha is all occasion
+  function simchaParts(s) { var t = s.text || "", i = t.search(/[.!?](\s|$)/); return i > 0 && i < t.length - 1 ? [t.slice(0, i + 1), t.slice(i + 1).trim()] : [t, ""]; }
+  function nextSimcha() {
+    if (!MAZAL_TOV || quietNow()) return null;
+    var seen = (state.simchasSeen || {})[state.me] || [];
+    return (state.simchas || []).find(function (s) {
+      return s.member !== state.me && s.by !== state.me && Date.now() - s.ts < 14 * DAY && seen.indexOf(s.id) === -1 && state.users.some(function (u) { return u.id === s.member; });
+    }) || null;
+  }
+  function wish(s) { if ((s.wishes = s.wishes || []).indexOf(state.me) === -1) s.wishes.push(state.me); save(); }
+  // the welcome: three short steps, each skippable; closing the window at any point ends it
+  function welcomeModal(m) {
+    var steps = 3, dots = h("div", { class: "tour-dots", "aria-hidden": "true", style: "justify-content:center" }, [0, 1, 2].map(function (j) { return h("span", { class: j === m.step ? "on" : "" }); }));
+    function next() { m.step++; renderModal(); }
+    function end() { closeModal(); render(); }   // the tour, offered to a new member, follows
+    var box = h("div", { class: "modal mazal-modal welcome-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא לבית המדרש" }, h("span", { class: "mazal-rule", "aria-hidden": "true" }));
+    if (m.step === 0) {
+      box.append(h("span", { class: "mazal-kicker", text: "בית המדרש" }), h("h3", { class: "mazal-title", text: "ברוך הבא" }),
+        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }), dots,
+        h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: end }, "דילוג"), h("button", { class: "btn", type: "button", onclick: next }, "המשך")));
+    } else if (m.step === 1) {
+      var inp = h("input", { id: "wl-bio", type: "text", maxlength: "140", value: m.bio || me().title || "", placeholder: "למשל: לומד בכולל, אוהב סוגיות בנזיקין", "aria-label": "משפט על עצמך" });
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go2(); } });
+      var go2 = function () { var v = inp.value.trim(); m.bio = v; if (v) { me().title = v; save(); } next(); };
+      box.append(h("h3", { class: "mazal-title", style: "font-size:1.5rem", text: "משפט על עצמך" }),
+        h("p", { class: "mazal-sub", text: "מה אתה לומד, או מה מעניין אותך. החברים יראו אותו מתחת לשמך. לא חובה." }), inp, dots,
+        h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: next }, "דילוג"), h("button", { class: "btn", type: "button", onclick: go2 }, "המשך")));
+      setTimeout(function () { if (inp.isConnected) inp.focus(); }, 60);
+    } else {
+      var own = state.spaces.filter(function (x) { return !x.public && !x.fixed && (x.kind === "forum" || x.kind === "chat") && canSee(x) && members(x).indexOf(state.me) !== -1; }).slice(0, 4);
+      var places = own.map(function (x) { return [x.id, spaceTitle(x), x.kind === "chat" ? "שיחה פרטית" : "פורום פרטי"]; });
+      var open = [["general", "בית המדרש", "הפורום הפתוח לכולם"]]; if (space("lobby") && canSee(space("lobby"))) open.push(["lobby", "הצ'אט הפתוח", "שיחה פתוחה לכולם"]); open.push(["__chavruta", "חברותא", "מחפשים עם מי ללמוד"]);
+      function row(p) { return h("button", { type: "button", class: "btn quiet", style: "display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start", onclick: function () { closeModal(); go(p[0]); } }, h("b", { text: p[1] }), h("span", { class: "where", text: p[2] })); }
+      box.append(h("h3", { class: "mazal-title", style: "font-size:1.5rem", text: places.length ? "הצטרפו אליך" : "איפה מתחילים" }),
+        h("p", { class: "mazal-sub", text: places.length ? "צירפו אותך למקומות האלה. אפשר להיכנס, או להתחיל מהמקומות הפתוחים." : "המקומות הפתוחים לכולם. אפשר להיכנס לאחד, או לדלג." }),
+        h("div", { style: "display:flex;flex-direction:column;gap:8px;width:100%;margin:6px 0" }, places.concat(places.length ? [] : open).map(row)), dots,
+        h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: end }, "דילוג, אסתכל בעצמי")));
+    }
+    return box;
+  }
+  // a gift of credits from the management (update-67.sql): shown once, on the member's next visit, with thanks
+  var giftQueue = [];
+  function giftModal(m) {
+    var g = m.gift || { credits: 0 };
+    return h("div", { class: "modal mazal-modal gift-modal", role: "dialog", "aria-modal": "true", "aria-label": "מתנה מהנהלת בית המדרש" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "מהנהלת בית המדרש" }),
+      h("p", { class: "gift-num", text: String(g.credits) }),
+      h("p", { class: "gift-unit", text: "קרדיטים לעוזר ה-AI" }),
+      h("p", { class: "mazal-line gift-line", text: "הנהלת בית המדרש נתנה לך " + g.credits + " קרדיטים לעוזר ה-AI, כדי שתוכל לנסות אותו." }),
+      h("p", { class: "gift-thanks", text: "תודה שאתה איתנו." }),
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: function () { closeModal(); ui.guideTab = "ai"; go("__guide"); } }, "לנסות את העוזר"),
+        h("button", { class: "btn", type: "button", onclick: closeModal }, "תודה")));
+  }
+  function mazalModal(m) {
+    var s = (state.simchas || []).find(function (x) { return x.id === m.id; });
+    if (!s) return h("div", { class: "modal" }, h("p", { text: "הבשורה כבר אינה כאן." }));
+    var done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
+    return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "מזל טוב" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "בשורה טובה בבית המדרש" }),
+      h("h3", { class: "mazal-title", text: "מזל טוב" }),
+      h("p", { class: "mazal-line", text: simchaLine(s) }),
+      h("p", { class: "mazal-sub", text: n ? "כבר איחלו " + n + " מחברי בית המדרש." : "היו הראשונים לאחל." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
+        done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
+        h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
+  }
+  function simchaModal() {
+    // any member may announce a simcha for any member (update 71); the member themself is chosen to begin with
+    var who = h("select", { id: "sim-who" }, state.users.slice().sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).map(function (u) {
+      return h("option", { value: u.id, selected: u.id === state.me }, u.name + (u.id === state.me ? " (אני)" : ""));
+    }));
+    var kind = h("select", { id: "sim-kind" }, SIMCHA_KINDS.map(function (k) { return h("option", { value: k[0] }, k[1]); }));
+    // each simcha comes with its own blessing, ready in the box (Moshe 12.11.2026): it can be sent as is, or changed and written at length;
+    // a blessing the member changed stays as written when the masechet's name changes, and gives way only to another kind of simcha
+    var extra = h("input", { id: "sim-extra", type: "text", maxlength: "60", placeholder: "למשל: ברכות" });
+    var extraBox = h("label", { class: "field", for: "sim-extra" }, "איזו מסכת", extra);
+    var words = h("textarea", { id: "sim-text", rows: "4", maxlength: "1500", class: "sim-text" });
+    var preview = h("p", { class: "mazal-line sim-preview" });
+    var made = "";
+    function ready() {
+      var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), v = extra.value.trim();
+      if (k[0] === "other") return "";
+      return (k[0] === "siyum" ? (v ? k[3] + " " + v : "לרגל סיום המסכת") : k[3]) + ". " + k[4];
+    }
+    function phrase() { return words.value.trim().replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n"); }
+    function sync(fill) {
+      var k = kind.value;
+      extraBox.hidden = k !== "siyum";
+      words.placeholder = k === "other" ? "על מה המזל טוב, וברכה. למשל: לרגל קבלת הסמיכה. יהי רצון שיזכה להורות הלכה לאמיתה." : "";
+      if (fill && (!words.value.trim() || words.value === made || fill === "kind")) { made = ready(); words.value = made; }
+      preview.textContent = "מזל טוב לר׳ " + user(who.value).name + " " + phrase();
+    }
+    kind.onchange = function () { sync("kind"); }; who.onchange = function () { sync(); }; extra.oninput = function () { sync(true); }; words.oninput = function () { sync(); };
+    setTimeout(function () { sync("kind"); }, 0);
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בשורה טובה", onsubmit: function (e) {
+      e.preventDefault();
+      var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), text = phrase();
+      if (!text || text.length < 3) { toast("כתוב על מה המזל טוב"); words.focus(); return; }
+      (state.simchas = state.simchas || []).unshift({ id: uid("s"), member: who.value, kind: k[2], text: text, by: state.me, ts: Date.now(), wishes: [] });
+      save(); ui.modal = null; renderModal(); go(glanceVisible() ? "__glance" : "__home"); toast("הבשורה פורסמה. החברים יראו אותה בכניסה הבאה");
+    } },
+      h("h3", { text: "בשורה טובה" }),
+      h("p", { class: "legend", text: "אפשר לבשר על שמחה של כל אחד מחברי בית המדרש, וגם על שמחה שלך. החברים יראו אותה פעם אחת, בכניסה הבאה שלהם לאתר." }),
+      h("label", { class: "field", for: "sim-who" }, "בעל השמחה", who),
+      h("label", { class: "field", for: "sim-kind" }, "השמחה", kind),
+      extraBox,
+      h("label", { class: "field", for: "sim-text" }, "הברכה (מוכנה, ואפשר לשנות ולהאריך)", words),
+      preview,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבשורה")));
+  }
+  function simchasCard() {
+    var list = (state.simchas || []).filter(function (s) { return Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
+    if (glCfg("sim").hidden) return null;
+    var stx = glText("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון");
+    return h("section", { class: "gl-card sim-card" },
+      h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: stx.title }), h("p", { text: stx.sub })),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, icon("plus"), "בשורה טובה")),
+      list.length ? h("ul", { class: "sim-list" }, list.map(function (s) {
+        var mine = s.by === state.me || s.member === state.me, done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
+        return h("li", null,
+          avatar(s.member, "sm"),
+          h("div", { class: "sim-body" },
+            h("b", { text: "מזל טוב לר׳ " + user(s.member).name + " " + simchaParts(s)[0] }),
+            simchaParts(s)[1] ? h("span", { class: "sim-wish", text: simchaParts(s)[1] }) : null,
+            h("span", { class: "gl-post-meta", text: ago(s.ts) + (n ? " · " + n + " איחולים" : "") }),
+            mine && n ? h("span", { class: "sim-wishers", text: "איחלו: " + s.wishes.map(function (id) { return user(id).name; }).join(", ") }) : null),
+          mine ? null : done ? h("span", { class: "sim-done", text: "איחלת" }) :
+            h("button", { class: "btn sm mazal-btn", type: "button", onclick: function () { wish(s); toast("האיחול נשלח"); renderMain(); } }, "מזל טוב!"),
+          s.by === state.me || isAdmin() ? armBtn("simcha-" + s.id, "הסרה", "ללחוץ שוב להסרה", function () {
+            state.simchas = state.simchas.filter(function (x) { return x.id !== s.id; }); save(); renderMain(); toast("הבשורה הוסרה");
+          }) : null);
+      })) : h("p", { class: "gl-empty", text: "אין בשורות בחודש האחרון. כשיש שמחה, אפשר לבשר עליה כאן." }));
+  }
+
+  // ---------- "חידוש השבוע" (Moshe, 12.11.2026): the message written this week that got the most "חידוש" marks (💡), counted, no AI.
+  // From the open discussions only (glItems), like the rest of this page; the author's own mark is not counted, nor members who asked not to be ranked.
+  // The weekly mail carries the same (update-91.sql, week_chiddush), and so does the weekly summary's preview (digest)
+  function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
+  function weekChiddush(xs) {
+    return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
+      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; })[0] || null;
+  }
+  function chiddushSeal(p) { return CHIDDUSH_SEAL && !!p && !p.deleted && !p.pending && p.author !== AI && chiddushCount(p) >= CHIDDUSH_SEAL_MIN; }
+  function sealTag(p) { return h("span", { class: "ch-tag", title: chiddushWord(chiddushCount(p)), text: "חידוש" }); }
+  function chiddushWord(n) { return n === 1 ? "סימון ״חידוש״ אחד" : n + " סימוני ״חידוש״"; }
+  function chiddushCard() {
+    var x = weekChiddush(glItems(glSince("week")));
+    if (!x) return null;
+    return h("section", { class: "cw-card", "aria-label": "חידוש השבוע" },
+      h("span", { class: "cw-kicker", text: "חידוש השבוע" }),
+      h("h3", { class: "cw-title", text: x.t.title }),
+      h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
+      h("div", { class: "cw-foot" },
+        h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
+        nameBtn(x.p.author),
+        h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+  }
+  function renderGlance() {
+    var hidden = me().noRank;
+    glStatsEnsure();
+    return h("div", { class: "main glance" },
+      h("div", { class: "head" }, h("h2", { text: "בית המדרש במבט" }),
+        state.glanceOn !== true ? h("span", { class: "chip", title: "אפשר להציג לחברים מתוך ניהול", text: "טיוטה · גלוי רק להנהלה" }) : null,
+        h("span", { class: "spacer" }),
+        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "בשורה טובה") : null),
+      h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
+      WEEK_CARD ? weekCard() : null,
+      CHIDDUSH_WEEK ? chiddushCard() : null,
+      h("div", { class: "gl-grid" },
+        glCard("likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים", glRank("likes", "סימונים")),
+        glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
+        glCard("posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות", glRank("posts", "הודעות")),
+        glCard("tagged", "המתויגים", "מי שתויג הכי הרבה פעמים", glRank("tagged", "תיוגים")),
+        glCard("newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה", function () {
+          var list = state.users.filter(function (u) { return rankable(u.id) && u.joined; }).sort(function (a, b) { return b.joined - a.joined; }).slice(0, 5);
+          return list.length ? h("ol", { class: "gl-list" }, list.map(function (u) { return glWho(u.id, ago(u.joined)); })) : glQuiet("all");
+        }, { noPeriod: true }),
+        // five lists and the simchas, then the map across the full width. "הדיון החם" and "חידוש השבוע" live in the week card at the top only.
+        // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
+        MAZAL_TOV ? simchasCard() : null,
+        glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
+  }
+  // "לומד כעת" on the profile: one line, set or cleared in place
+  function learningEditor() {
+    if (!LEARNING_STATUS) return null;
+    var u = me();
+    if (!ui.learnEdit) return h("div", { class: "learn-edit" },
+      u.learningNow ? learningLine(u, "learning-now big") : h("span", { class: "learning-none", text: "עוד לא כתבת מה אתה לומד כעת." }),
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.learnEdit = true; renderMain(); setTimeout(function () { var i = document.getElementById("learn-in"); if (i) i.focus(); }, 0); } }, "עדכון ״לומד כעת״"));
+    var inp = h("input", { id: "learn-in", type: "text", maxlength: "60", value: u.learningNow || "", placeholder: "למשל: מסכת שבת, פרק כלל גדול", "aria-label": "לומד כעת" });
+    function done(v) { u.learningNow = v; ui.learnEdit = false; save(); render(); toast(v ? "עודכן" : "נוקה"); }
+    return h("form", { class: "learn-edit", onsubmit: function (e) { e.preventDefault(); done(inp.value.trim().slice(0, 60)); } },
+      icon("book"), inp,
+      h("button", { class: "btn sm", type: "submit" }, "שמירה"),
+      u.learningNow ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { done(""); } }, "ניקוי") : null,
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.learnEdit = false; renderMain(); } }, "ביטול"));
+  }
+
+  // every message not read yet, grouped by the discussion or chat it is in, newest place first
+  function renderUnread() {
+    var groups = {}, order = [];
+    allItems().forEach(function (x) {
+      if (!isNew(x.p, x.key) || x.p.deleted) return;
+      if (!groups[x.key]) { groups[x.key] = { s: x.s, t: x.t, list: [] }; order.push(x.key); }
+      groups[x.key].list.push(x);
+    });
+    order.sort(function (a, b) { return groups[b].list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, 0) - groups[a].list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, 0); });
+    var total = order.reduce(function (n, k) { return n + groups[k].list.length; }, 0);
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
+        h("span", { class: "spacer" }),
+        total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });
+          save(); go("__home"); toast("הכול סומן כנקרא");
+        } }, "סימון הכול כנקרא") : null),
+      order.length ? order.map(function (k) {
+        var g = groups[k];
+        g.list.sort(function (a, b) { return a.p.ts - b.p.ts; });
+        return h("div", { class: "panel" },
+          h("h4", null, h("button", { class: "unread-place", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null, g.list[0].p.id); } },
+            g.t ? g.t.title : spaceTitle(g.s), h("span", { class: "new-pill", text: g.list.length + " חדשות" }),
+            h("span", { class: "where", text: g.t ? spaceTitle(g.s) : "צ'אט" }))),
+          h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })));
+      }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לבית המדרש", function () { go("__home"); }));
+  }
+
+  // a short thought from the home page, without opening a full thread: it becomes a thread of its own in the open forum
+  // (marked "שיח פתוח", its title the first words of the thought), so it is read, answered, tagged and mailed like any other
+  function quickTitle(text) {
+    var first = text.split(/\n/)[0].trim(), m = /^(.{12,}?[.?!:])(\s|$)/.exec(first), t = m ? m[1] : first;
+    if (t.length > 70) { var sp = t.lastIndexOf(" ", 70); t = t.slice(0, sp > 35 ? sp : 70) + "…"; }
+    return t;
+  }
+  function quickShare() {
+    var s = space("general"); if (!s || !canSee(s)) return null;
+    var ta = draftInput("textarea", "qs-home", "מה על לבך? מחשבה קצרה, חידוש בשורה או שתיים, שאלה.", { rows: 2, maxlength: "500", rich: true });
+    function send(e) {
+      if (e) e.preventDefault();
+      var text = ta.value.trim(); if (!text) return;
+      var p = { id: uid("p"), author: state.me, text: text, ts: Date.now(), reactions: {} };
+      var tg = mentionedIds(text); if (tg.length) p.mentions = tg;
+      var t = { id: uid("t"), spaceId: s.id, title: quickTitle(text), author: state.me, ts: Date.now(), posts: [p], tags: [], flavor: "open" };
+      state.threads.push(t); tagMails(state, p, s, t); autoFollow(t); newThreadNotes(state, s, t, p);
+      delete ui.drafts["qs-home"]; save(); render(); toast("פורסם בפורום");
+      aiCheckPost(s, t, p);
+    }
+    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) send(e); });
+    return h("form", { class: "qshare", onsubmit: send, "aria-label": "מחשבה קצרה" },
+      h("div", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "qs-kicker", text: "מחשבה קצרה" }), h("span", { class: "spacer" }),
+        ta.rich ? h("button", { class: "act", type: "button", title: "סרגל העיצוב", "aria-label": "סרגל העיצוב", "aria-expanded": ui.qsBar ? "true" : "false", style: "padding:0 8px;font-size:1.05rem;line-height:1.3;color:var(--muted)", onclick: function (ev) {
+          ui.qsBar = !ui.qsBar; var f = ev.currentTarget.closest("form"), bar = f && f.querySelector(".fmt-bar");
+          if (bar) bar.style.display = ui.qsBar ? "" : "none"; ev.currentTarget.setAttribute("aria-expanded", ui.qsBar ? "true" : "false");
+        } }, "⋯") : null), ta.rich ? (function () { var bar = fmtBar("qs-home"); if (!ui.qsBar) bar.style.display = "none"; return bar; })() : null, ta,
+      h("div", { class: "row" }, h("span", { class: "where", text: "תתפרסם בפורום כשרשור של שיח פתוח" }), h("span", { class: "spacer" }),
+        h("button", { class: "btn sm", type: "submit" }, "פרסום")));
+  }
+
+  // "מה חדש מאז ביקורך": what is unread (the same read marks as everywhere else), by place, newest first; nothing at all when nothing is new
+  // audit 10.11.2026: a row that joins a home list while the page is open (a live message from someone else) eases in once;
+  // the first drawing of each list, a redraw, and a row that only moved up stay still
+  var ROWS = {};
+  function rowMarker(group) {
+    var first = !ROWS[group], known = ROWS[group] || (ROWS[group] = {});
+    return function (k) { var isNew = !first && !known[k] && !STILL; known[k] = 1; return isNew ? "row-in" : ""; };
+  }
+  var sinceWasEmpty = null;
+  function sinceVisitPanel() {
+    var mark = rowMarker("since"), groups = {}, order = [], total = 0;
+    allItems().forEach(function (x) {
+      if (!isNew(x.p, x.key) || x.p.deleted || x.p.pending) return;
+      var g = groups[x.key]; if (!g) { g = groups[x.key] = { s: x.s, t: x.t, n: 0, last: x.p }; order.push(x.key); }
+      g.n++; total++; if (x.p.ts > g.last.ts) g.last = x.p;
+    });
+    var appears = sinceWasEmpty === true && !!total && !STILL; sinceWasEmpty = !total;
+    if (!total) return null;
+    order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
+    order = favFirst(order, function (k) { return groups[k].last.author; });   // by the ranking of who wrote last, nothing left out
+    // and what is new in the member's own groups comes first of all
+    order = order.filter(function (k) { return !groups[k].s.public; }).concat(order.filter(function (k) { return groups[k].s.public; }));
+    return h("div", { class: "panel since-panel" + (appears ? " row-in" : "") }, h("h4", null, "מה חדש מאז ביקורך"),
+      h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
+        var g = groups[k];
+        return h("li", { class: mark(k) }, h("button", { type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
+          h("span", { class: "nm" }, h("b", { text: g.t ? g.t.title : spaceTitle(g.s) }), h("br"),
+            h("span", { class: "where", text: (g.t ? spaceTitle(g.s) + " · " : "") + user(g.last.author).name + " · " + ago(g.last.ts) })),
+          h("span", { class: "new-pill", text: g.n + (g.n === 1 ? " חדשה" : " חדשות") })));
+      })),
+      h("div", { style: "padding:6px 16px 12px" },h("button", { class: "act", type: "button", onclick: function () { go("__unread"); } }, "לרשימה המלאה")));
+  }
+
+  // the home page's cards come in one after another, only the first time it is reached in a visit (never on a return or a live redraw)
+  var homeEntered = false;
+  function homeIn() {
+    if (homeEntered || STILL) return "";
+    homeEntered = true;
+    setTimeout(function () { document.querySelectorAll(".home-grid.home-in").forEach(function (g) { g.classList.remove("home-in"); }); }, 1400);
+    return " home-in";
+  }
+  // "ממתין לתשובתך" (Moshe 12.11.2026), first in the home page's wide column: who tagged the member or answered them in the last month and
+  // has not been answered since, one row per discussion, each with its own "השב". Above the list, the member's week in one quiet line
+  // (what took the place of the "השבוע שלך" card and of the "תייגו אותך" and "הגיבו לך" lists). Nothing at all when nobody is waiting
+  // the list itself, also counted on the app's icon (tabTitle): one row per discussion, without what the member let go
+  function awaitingList(items) {
+    var since = Date.now() - 30 * DAY;
+    // "אין צורך לענות" (Moshe 12.11.2026): messages the member let go, by message, in the member's prefs (kept across devices);
+    // a new mention or reply is a new message and comes up as usual
+    var off = prefsOf(state.me).awaitOff || [];
+    var seenKey = {};
+    return (items || allItems()).filter(function (x) {
+      return x.p.ts >= since && !x.p.deleted && !x.p.pending && !isBlocked(x.p.author) && (mentionsMe(x.p) || repliesToMe(x)) && awaitingMe(x) && off.indexOf(x.p.id) === -1;
+    }).sort(function (a, b) { return b.p.ts - a.p.ts; }).filter(function (x) { if (seenKey[x.key]) return false; seenKey[x.key] = 1; return true; });
+  }
+  function awaitPanel(capped) {
+    var now = Date.now(), week = now - 7 * DAY, items = allItems();
+    var waiting = awaitingList(items);
+    ui.awaitShown = !!waiting.length;   // the tour skips its step on this panel when it is not drawn
+    if (!waiting.length) return null;
+    // the week, from what the page holds and the member may see; married-only and circle places are left out of the figures
+    var mine = items.filter(function (x) { return x.p.ts >= week && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
+    var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length,
+      answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }).length, tagged = mine.filter(function (x) { return mentionsMe(x.p); }).length;
+    function n(k, one, many) { return k === 1 ? one : k + " " + many; }
+    var weekLine = [wrote ? n(wrote, "הודעה אחת שכתבת", "הודעות שכתבת") : null, answered ? n(answered, "תשובה אחת אליך", "תשובות אליך") : null, tagged ? n(tagged, "תיוג אחד", "תיוגים") : null].filter(Boolean);
+    var list = capped("await", waiting, 4);
+    function setOff(list) { prefsOf(state.me).awaitOff = list.slice(-300); save(); renderMain(); tabTitle(); }
+    function letGo(pid) {
+      setOff((prefsOf(state.me).awaitOff || []).concat(pid));
+      toast("הוסר");
+      var tb = document.querySelector(".toast");
+      if (tb) tb.appendChild(h("button", { class: "toast-undo", type: "button", onclick: function () {
+        setOff((prefsOf(state.me).awaitOff || []).filter(function (id) { return id !== pid; })); tb.remove();
+      } }, "ביטול"));
+    }
+    function reply(x) {
+      var key = x.t ? x.t.id : x.s.id;
+      go(x.s.id, x.t ? x.t.id : null);
+      setTimeout(function () { startReply(key, x.p, false); }, 0);
+    }
+    return h("div", { class: "panel await" },
+      h("h4", null, "ממתין לתשובתך", h("span", { class: "aw-n", text: String(waiting.length) })),
+      weekLine.length ? h("p", { class: "aw-week" }, h("span", { class: "aw-wk", text: "השבוע שלך" }), weekLine.join(" · ")) : null,
+      h("ul", { class: "feed aw-list" }, list.shown.map(function (x) {
+        var li = feedRow(x, false);
+        li.classList.add("aw-li");
+        li.appendChild(h("button", { class: "aw-reply", type: "button", title: "תגובה ל" + user(x.p.author).name + ", ישר בדיון", onclick: function () { reply(x); } }, icon("reply"), "השב"));
+        li.appendChild(h("button", { class: "aw-off", type: "button", title: "אין צורך לענות", "aria-label": "אין צורך לענות ל" + user(x.p.author).name, onclick: function () { letGo(x.p.id); } }, icon("check"), "פתור"));
+        return li;
+      })), list.more);
+  }
+  // "שאלות שטרם נענו": questions in the open forums of the last two months that nobody but their writer has answered yet; the member's own are left out
+  function openQuestionsPanel(capped) {
+    var since = Date.now() - 60 * DAY;
+    var qs = visibleThreads().filter(function (t) {
+      var sp = space(t.spaceId);
+      if (!sp || !sp.public || sp.kind !== "forum" || t.kind === "article" || t.kind === "inspiration" || t.ts < since || t.author === state.me) return false;
+      if (flavorsOf(t).indexOf("question") === -1 && !/[?？]\s*$/.test(t.title || "")) return false;
+      return !t.posts.some(function (p, i) { return i > 0 && !p.deleted && !p.pending && p.author !== t.author; });
+    }).sort(function (a, b) { return b.ts - a.ts; });
+    if (!qs.length) return null;
+    var list = capped("openq", qs, 4);
+    return h("div", { class: "panel openq" }, h("h4", null, "שאלות שטרם נענו"),
+      h("ul", { class: "act-list" }, list.shown.map(function (t) {
+        return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
+          icon("msgs"), h("span", { class: "nm" }, h("b", { class: "oq-t", text: t.title }), h("br"),
+            h("span", { class: "where", text: user(t.author).name + " · " + ago(t.ts) }))));
+      })), list.more);
+  }
+  // one notice at a time at the top of the home page (Moshe 12.11.2026), instead of a stack: the most needed one, by this order
+  function homeNotice() {
+    var about = !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
+      h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
+      h("p", { text: T("home.about") })) : null;
+    return phoneNotice() || about || favNudgeCard() || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
+  }
+  function renderHome() {
+    // recent public discussions with the words of their latest message (public forums only; closed tags and removed items never get here:
+    // visibleThreads leaves them out, and a deleted message is skipped)
+    var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
+      .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
+      .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
+    // of the 30 freshest, what fits this member first ("for you"), then older ones by time; up to 48 are drawn, and balanceHome keeps
+    // as many as end level with the other column, measured after drawing and again on resize (never fewer than 6; Moshe 10.11.2026)
+    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).concat(recent.slice(30, 48));
+    // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
+    function capped(key, items, n) {
+      if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };
+      return { shown: items.slice(0, n), more: h("button", { class: "home-more", type: "button", onclick: function () { (ui.homeMore = ui.homeMore || {})[key] = true; renderMain(); } },
+        "עוד " + (items.length - n), h("span", { class: "home-more-chev", "aria-hidden": "true" })) };
+    }
+    var fl = capped("follows", follows().map(thread).filter(function (t) { return t && canSee(space(t.spaceId)); }), 4);
+    var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
+    var pref = prefsOf(state.me);
+    var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
+    var total = state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0);
+
+    return h("div", { class: "main" },
+      h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
+        h("div", null,
+          h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
+          h("p", null, "שלום " + first(state.me) + ". ",
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, "יש " + total + " הודעות שלא קראת") : "קראת הכול.")),
+        h("span", { class: "spacer" }),
+        total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });
+          save(); render(); toast("הכול סומן כנקרא");
+        } }, "סימון הכול כנקרא") : null),
+      weekQuestion(),
+      homeNotice(),
+      issueCard(),
+      inspirationStrip(),
+      monthlyCard(),
+      h("div", { class: "home-grid" + homeIn() },
+        h("div", { class: "main" },
+          awaitPanel(capped),
+          sinceVisitPanel(),
+          h("div", { class: "panel" },
+            h("h4", null, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים")),
+            recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
+              var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
+            }); })()) : h("div", { class: "empty", text: W("עוד אין דיונים.", "עוד אין חידושים.") }),
+            h("div", { style: "padding:10px 16px" }, h("button", { class: "act", type: "button", onclick: function () { go("general"); } }, W(H("לכל הדיונים בפורום", "לכל הדיונים בבית המדרש"), "לכל החידושים בבית המדרש")))),
+          ),
+        h("div", { class: "main" },
+          learnPanel(),
+          quickShare(),
+          openQuestionsPanel(capped),
+          // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
+          h("div", { class: "panel" }, h("h4", null, "הרשימות שלך"),
+            h("ul", { class: "act-list" },
+              h("li", null, h("button", { type: "button", onclick: function () { go("__saved"); } }, icon("bookmark"), h("span", { class: "nm", text: "שמורים" }))),
+              h("li", null, h("button", { type: "button", onclick: function () { go("__drafts"); } }, icon("msgs"), h("span", { class: "nm", text: "טיוטות" }),
+                draftEntries().n ? h("span", { class: "new-pill", text: String(draftEntries().n) }) : null)))),
+          fl.shown.length ? h("div", { class: "panel" }, h("h4", null, "במעקב שלך"),
+            h("ul", { class: "act-list" }, fl.shown.map(function (t) {
+              var n = threadNew(t);
+              return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
+                icon("bookmark"), h("span", { class: "nm", text: t.title }), n ? h("span", { class: "new-pill", text: n + " חדשות" }) : h("span", { class: "where", text: "אין חדש" })));
+            })), fl.more) : null,
+          // empty panels are not drawn (Moshe 12.11.2026)
+          events.length ? h("div", { class: "panel" }, h("h4", null, S("סיומים קרובים")),
+            h("ul", { class: "act-list" }, events.map(function (e) {
+              return h("li", null, h("button", { type: "button", onclick: function () { go("__events"); } },
+                icon("cal"), h("span", { class: "nm" }, h("b", { text: e.title }), h("br"), h("span", { class: "where", text: heDate(e.ts) + " · " + hm(e.ts) + " · " + e.place }))));
+            }))) : null
+        )
+      )
+    );
+  }
+

@@ -1,0 +1,198 @@
+/* home */
+/* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
+.home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: var(--r-m); color: var(--head-ink);
+  /* Moshe 10.11.2026: on an ordinary desktop screen (1366x768, 1920x1080) the photo and the whole closed monthly card fit in the first screen */
+  height: clamp(130px, calc(100vh - 500px), 330px); text-shadow: 0 1px 10px rgb(10 8 5 / .45);
+  background: linear-gradient(0deg, rgb(20 18 14 / .66) 0%, rgb(20 18 14 / .22) 42%, rgb(20 18 14 / 0) 72%), var(--hero-img, url("media/gevilim.jpg")) center 45% / cover, #2a2620; }
+/* the book photos, faint behind the pages of the site */
+html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 90%, transparent)), url("media/library-2.jpg?v=2") center / cover fixed; }
+.halacha { margin: 26px auto 4px; max-width: 60ch; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.9; text-align: center; color: var(--p-ink, var(--ink)); }
+.halacha .orn { margin: 0 auto 12px; }
+.dedication { margin: 26px auto 4px; max-width: 60ch; text-align: center; }
+.dedication .orn { margin: 0 auto 10px; }
+.dedication p { margin: 0; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1rem; line-height: 1.8; color: var(--p-ink, var(--ink)); }
+.home-dedication { text-align: center; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .92rem; color: var(--muted); padding: 2px 0 4px; }
+.halacha cite { display: block; margin-top: 6px; font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .85rem; color: var(--p-muted, var(--muted)); }
+.home-hero h2 { margin: 0; font-family: var(--f-display); font-size: 2rem; }
+/* MONTH_LINE: the line of the visit under the title, in the Rashi letters, cream on the photo; its source in gold after a fine gold hairline */
+/* Moshe 12.11.2026: the line lives at the head of "השראות", on the month's picture; only a soft shade at the foot, so the picture keeps its colours */
+.insp-hero { display: flex; align-items: flex-end; min-height: 200px; padding: 22px 28px; border-radius: var(--r-m); overflow: hidden; text-shadow: 0 1px 10px rgb(10 8 5 / .5);
+  background: linear-gradient(0deg, rgb(14 16 20 / .58) 0%, rgb(14 16 20 / .2) 45%, transparent 75%), var(--insp-img) center 50% / cover, #2a2620; }
+.insp-hero .month-line { margin: 0 !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; max-width: 64ch; color: rgb(244 236 218 / .96); }
+.insp-hero .month-line.ml-in { animation: ml-in .9s ease both; }
+.insp-hero .ml-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1.3rem; line-height: 1.6; }
+.insp-hero .ml-src { font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .8rem; color: rgb(244 236 218); white-space: nowrap; text-decoration: none; }
+.insp-hero a.ml-src:hover, .insp-hero a.ml-src:focus-visible { text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.home-hero .month-line { margin: 6px 0 8px !important; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; max-width: 64ch; color: rgb(244 236 218 / .94) !important; }
+.home-hero .month-line.ml-in { animation: ml-in .9s ease both; }
+@keyframes ml-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.home-hero .ml-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: 1.16rem; line-height: 1.6; }
+/* Moshe 12.11.2026: the source small and quiet, in the Rashi letters and in the quote's own light beige (Moshe: light, not dark); a link to Otzaria only shows itself on hover */
+.home-hero .ml-src { font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .78rem; color: rgb(244 236 218); opacity: 1; white-space: nowrap; text-decoration: none; }
+.home-hero a.ml-src:hover, .home-hero a.ml-src:focus-visible { opacity: 1; text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+/* "הוספת משפט" lives in the forum's "השראות" tab */
+/* "הוספת משפט לסבב" on "השראות": the line, and under it a quiet pill of its own in the site's blue */
+.ml-add-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 6px; }
+/* "השראות": under the heading the site's fine gold hairline, full in the middle and fading to its ends (as under the card kickers) */
+.insp-head h2 { display: inline-flex; flex-direction: column; gap: 8px; }
+.insp-head h2::after { content: ""; display: block; width: 80%; align-self: center; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
+.ml-add-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.ml-add-text { margin: 0; font-size: .84rem; color: var(--muted); }
+.ml-add-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 16px 6px 14px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); color: var(--accent); font: inherit; font-size: .86rem; font-weight: 500; cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease; }
+.ml-add-btn:hover, .ml-add-btn:focus-visible { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ml-add-plus { font-size: .95rem; line-height: 1; opacity: .8; }
+.ml-add-line { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: .86rem; color: var(--muted); }
+.ml-admin-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-weight: 400; font-size: 1.02rem; }
+.home-hero p { margin: 2px 0 0; color: var(--head-muted); }
+.home-hero .btn.quiet { background: rgb(255 255 255 / .12); color: var(--head-ink); }
+.home-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) !important; }
+/* Moshe 11.11.2026: one calm step between the photo, the cards under it and the columns — the page's own 16px gap, with no extra margins of the cards on top of it */
+.main > .home-hero ~ :is(.mo-card, .issue-card, .insp-strip) { margin-block: 0; }
+@media (max-width: 1180px) { .home-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+/* events */
+.events { display: flex; flex-direction: column; gap: 12px; }
+.events.past { opacity: .75; }
+.event { display: flex; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px 18px; }
+.event-date { flex: none; width: 72px; text-align: center; border-inline-end: 2px solid var(--leaf); padding-inline-end: 12px; display: flex; flex-direction: column; justify-content: center; }
+.event-date b { font-family: var(--f-display); font-size: 1.9rem; color: var(--accent); line-height: 1; }
+.event-date span { font-size: .85rem; color: var(--muted); }
+.event-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.event-title { font-family: var(--f-display); font-size: 1.2rem; }
+.event-body .where { font-size: .86rem; color: var(--muted); }
+.event-body p { margin: 2px 0; }
+.bubble .bub-more { border: 0; background: none; color: inherit; opacity: 0; cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 4px; margin-inline-start: 4px; border-radius: var(--r-s); transition: opacity .15s; }
+.bubble:hover .bub-more, .bubble .bub-more:focus-visible, .bubble.menu-on .bub-more { opacity: .7; }
+.bubble .bub-more:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.pick-find { width: 100%; margin: 6px 0; }
+.event-sheet { margin: 6px 0 2px; border-top: 1px solid var(--line); padding-top: 6px; }
+.event-sheet > summary { cursor: pointer; font-size: .9rem; color: var(--muted); }
+.event-sheet[open] > summary { color: var(--ink); margin-bottom: 6px; }
+.event-sheet-txt { white-space: pre-wrap; font-size: .95rem; line-height: 1.7; margin-bottom: 6px; }/* discussion rows, like an academic index */
+.thread-row { align-items: flex-start !important; padding: 16px 18px !important; }
+.thread-row .t { display: flex; flex-direction: column; gap: 3px; }
+.thread-row .t b { font-family: var(--f-display); font-size: 1.18rem !important; display: inline !important; }
+.kind-chip { font-size: .74rem; font-weight: 700; color: var(--accent); border: 1px solid var(--accent); border-radius: var(--r-s); padding: 0 7px; line-height: 1.6; }
+.new-pill { font-size: .74rem; font-weight: 700; color: var(--accent-ink); background: var(--accent); border-radius: var(--r-pill); padding: 1px 9px; }
+.counts { display: inline-flex; gap: 12px; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.counts span { display: inline-flex; gap: 4px; align-items: center; }
+.counts .ic { width: 16px; height: 16px; stroke: var(--muted); }
+.thread-row .where { font-size: .84rem; color: var(--muted); }
+.last-msg { display: flex; flex-direction: column; gap: 1px; margin-top: 4px; padding-inline-start: 12px; border-inline-start: 2px solid var(--leaf); }
+.last-msg .who { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.last-msg .txt { font-size: .92rem; color: var(--ink); opacity: .85; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.thread-row.has-new .t b::after { display: none !important; }
+.side-foot { border-top: 1px solid var(--line); padding-top: 12px; }
+.navitem .ic { width: 18px; height: 18px; margin-inline: 5px; }
+.brand-box { cursor: pointer; }
+a.brand-box, a.brand-box:hover, a.brand-box:focus-visible { color: inherit; text-decoration: none; }
+a.brand-box { transition: opacity .18s ease; }
+a.brand-box:hover { opacity: .86; }
+/* outline icons: blue line, white fill */
+.ic { width: 17px; height: 17px; flex: none; fill: var(--surface); stroke: var(--accent); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+[hidden] { display: none !important; }
+/* the few hidden things that fade out instead of vanishing keep their box while hidden (they are invisible and unclickable then);
+   this rule is more specific than the general one above, which stays for everything else */
+.react-pop[hidden] { display: flex !important; }
+.lx-quote[hidden], .lx-top-pill[hidden], .lx-peek[hidden] { display: block !important; }
+.like-wrap { position: relative; display: inline-flex; }
+.react-pop { position: absolute; bottom: calc(100% + 6px); inset-inline-start: 0; z-index: 8; display: flex; gap: 2px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); box-shadow: var(--sh-2); white-space: nowrap; }
+.react-pop button { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; border: none; background: none; border-radius: var(--r-pill); padding: 6px 10px; font-size: .72rem; color: var(--muted); font-weight: 600; }
+.react-pop button .ic { width: 22px; height: 22px; stroke-width: 1.25; transition: transform .15s ease; }
+.react-pop button:hover .ic, .react-pop button:focus-visible .ic { transform: translateY(-2px) scale(1.12); }
+.react-pop button:hover, .react-pop button.on { color: var(--accent); background: var(--accent-soft); }
+/* the reactions bar opens and closes smoothly: it stays laid out while hidden, only invisible, so leaving can fade too */
+.react-pop { transform-origin: right bottom; transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-out), visibility 0s; }
+.react-pop[hidden] { display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px) scale(.94);
+  transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
+.react { border-radius: var(--r-pill) !important; padding: 2px 10px 2px 8px !important; font-size: .82rem !important; font-weight: 600; }
+.act { display: inline-flex; align-items: center; gap: 5px; color: var(--accent) !important; font-weight: 600; }
+.act:hover .ic, .act[aria-pressed="true"] .ic { fill: var(--accent-soft); }
+.react { gap: 5px !important; color: var(--accent) !important; background: var(--surface) !important; border-color: var(--line) !important; }
+.react .ic { width: 16px; height: 16px; }
+.react[aria-pressed="true"] { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
+.react[aria-pressed="true"] .ic { fill: var(--accent-soft); }
+.picker { padding: 3px 6px !important; border-radius: var(--r-s) !important; gap: 2px !important; }
+.picker button { display: inline-flex; align-items: center; gap: 4px; font-size: .82rem !important; color: var(--accent); font-weight: 600; padding: 4px 8px !important; }
+.bubble.mine .acts .act { color: var(--accent) !important; }
+/* gentle entrance for views */
+@media (prefers-reduced-motion: no-preference) {
+  #main.enter > * { animation: rise .32s ease-out both; }
+  #main.enter > *:nth-child(2) { animation-delay: .04s; }
+  #main.enter > *:nth-child(3) { animation-delay: .08s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+/* article */
+.article { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--gilt); border-radius: var(--r); padding: 26px 32px; display: flex; flex-direction: column; gap: 12px; }
+.article.unread { box-shadow: inset -4px 0 0 var(--accent); }
+.article .byline { display: flex; gap: 10px; align-items: center; }
+.article .byline .where { font-size: .84rem; color: var(--muted); }
+.article .abstract { margin: 0; font-family: var(--f-display); font-style: italic; font-size: 1.12rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.disc-head { margin: 8px 0 0; font-family: var(--f-display); font-size: 1.2rem; display: flex; align-items: center; gap: 12px; }
+.disc-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* 11.11.2026: an article's abstract as a quiet lead, upright (Hebrew has no true italic) with a soft blue bar, the language of the
+   monthly card's quotation; and after the ❦ that ends the article, the discussion heading needs no line of its own */
+.article .abstract { font-style: normal; color: color-mix(in srgb, var(--ink) 78%, var(--surface)); line-height: 1.8; border-bottom: none; padding: 4px 16px 4px 0;
+  padding-inline: 16px 0; border-inline-start: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.art-end + .disc-head { color: var(--accent); }
+.art-end + .disc-head::after { content: none; }
+.aside-bal { font-size: .8rem; color: var(--muted); border: none; background: none; text-decoration: underline; text-underline-offset: 2px; }
+/* cited sources */
+.src { margin: 4px 0; padding: 8px 14px; border-inline-start: 3px solid var(--gilt); background: var(--quote); border-radius: 0 4px 4px 0; }
+.src .ref { font-family: var(--f-display); font-weight: 700; font-size: .92rem; color: var(--gilt); display: block; }
+.src .txt { font-family: var(--f-display); font-size: 1.02rem; line-height: 1.75; white-space: pre-wrap; }
+.otz-link { display: inline-block; font-size: .78rem; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; margin-top: 2px; }
+.otz-link:hover { color: var(--accent); }
+.otz-report { margin-inline-start: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: .78rem; color: var(--muted); opacity: .75; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.otz-report:hover { color: var(--accent); opacity: 1; }
+.otz-report:disabled { cursor: default; text-decoration: none; }
+.lib-modal .src-foot { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.src .src-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 2px; }
+.src-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: start; padding: 10px; border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); border-radius: var(--r-s); }
+.src-form input, .src-form textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); min-height: 0 !important; }
+.src-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.src-chip { max-width: 100%; overflow-wrap: anywhere; font-size: .82rem; background: var(--lock-soft); color: var(--lock); border-radius: var(--r-pill); padding: 2px 4px 2px 10px; display: inline-flex; gap: 4px; align-items: center; }
+.src-chip button { border: none; background: none; color: inherit; font-weight: 700; }
+/* texts from the Otzaria library: the day's dafim (Gemara beside Rashi), the source picker and the credit line */
+.lib-daf { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; background: var(--bg); }
+.lib-daf > div { padding: 16px 20px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow-y: auto; }
+.lib-daf > div + div { border-inline-start: 1px solid var(--line); }
+.lib-gemara { font-family: var(--f-display); font-size: 1.14rem; line-height: 2; color: var(--ink); }
+.lib-rashi { font-size: .93rem; line-height: 1.85; color: var(--ink); }
+.lib-col-h { display: block; font-family: var(--f-body); font-size: .78rem; font-weight: 700; letter-spacing: .02em; color: var(--accent); margin-bottom: 8px; }
+.lib-modal .seg { flex-wrap: wrap; }
+.lib-daf.lib-one { grid-template-columns: minmax(0, 1fr); }
+.src-form > .lib-pick, .src-form > .lib-col-h { grid-column: 1 / -1; }
+.src-form > .lib-pick { border-top: none; padding-top: 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.src-form > .lib-col-h { margin: 0; }
+.lib-hit { background: var(--accent-soft); border-radius: var(--r-s); margin: 0 -6px; padding: 0 6px; }
+.lib-pick { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+.lib-pick select, .lib-pick input { padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); font: inherit; font-size: .9rem; }
+.lib-credit { font-size: .78rem; color: var(--muted); }
+.lib-credit a { color: inherit; }
+/* tags, search, moderation */
+.tag-btn { font-size: .8rem; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: var(--r-pill); padding: 1px 10px; }
+.tag-btn:hover, .tag-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+/* audit 10.11.2026: filter pills and segment buttons answer the pointer softly, both ways */
+.tag-btn { transition: border-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.tag-btn[aria-pressed="true"] { background: var(--accent-soft); }
+.tagbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* the "+ תגית" chips: a thin solid hairline in the site blue (Moshe: no dashes; he chose blue over gold) */
+.add-tag { border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent) !important; color: var(--accent) !important; }
+.add-tag:hover, .tag-pick:hover { border-color: var(--accent) !important; background: var(--accent-soft); }
+.tag-input { padding: 4px 10px; border: 1px solid var(--accent); border-radius: var(--r-pill); background: var(--surface); font-size: .85rem; width: 160px; }
+.search { position: relative; flex: 1; max-width: 380px; min-width: 180px; }
+.search input { width: 100%; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); }
+mark { background: var(--lock-soft); color: inherit; border-radius: var(--r-s); padding: 0 2px; }
+.pin-chip { font-size: .72rem; font-weight: 700; color: var(--gilt); border: 1px solid var(--gilt); border-radius: var(--r-pill); padding: 0 7px; }
+.post.deleted .body { color: var(--muted); font-style: italic; }
+.edited { font-size: .76rem; color: var(--muted); }
+.more-menu { display: inline-flex; gap: 2px; border: 1px solid var(--line); border-radius: var(--r-s); padding: 1px; background: var(--surface); }
+.edit-box { display: flex; flex-direction: column; gap: 6px; }
+.edit-box.full textarea { min-height: 220px; resize: vertical; }
+.edit-box > input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); }
+.edit-box textarea { width: 100%; min-height: 80px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--r-s); background: var(--bg); font-family: var(--f-display); font-size: 1.02rem; }
+.report-flag { font-size: .72rem; font-weight: 700; color: var(--danger); }

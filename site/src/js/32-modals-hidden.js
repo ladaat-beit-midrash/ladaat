@@ -1,0 +1,123 @@
+  // ---------- modals ----------
+  function openModal(m) {
+    // the first time a member opens the credits panel, the tour of credits and the AI opens first (once per member), then the panel
+    // the credits are a page now: every old way of opening the panel leads there
+    if (m && m.kind === "credits") { openCredits(m.need); return; }
+    ui.modal = m; renderModal();
+  }
+  function openAiTour() { openModal({ kind: "aitour" }); }
+  function closeModal() {
+    // luxury layer: the window fades away instead of vanishing
+    var ov = document.getElementById("overlay");
+    if (FEATURES.luxe && !STILL && ov) { ov.removeAttribute("id"); ov.classList.add("lx-out"); setTimeout(function () { ov.remove(); }, 300); }
+    ui.modal = null; renderModal();
+  }
+
+  function renderModal() {
+    var old = document.getElementById("overlay"); if (old) old.remove();
+    var m = ui.modal; if (!m) return;
+    if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
+    var box = m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
+    var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay) closeModal(); } }, box);
+    document.body.appendChild(overlay);
+    // the window grows from the button that opened it (its spring stays the shared MODAL_RISE one)
+    if (!STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
+    if (m.kind !== "train" && m.kind !== "credits" && m.kind !== "aitour") { var f = overlay.querySelector("input:not([type=checkbox])"); if (f) f.focus(); }
+  }
+
+  // ---------- silent removal by the management (update-24.sql) ----------
+  // a removed thread or private space disappears for everyone, with no trace and no notification;
+  // it is only marked, and "שרשורים שנמחקו" in the management screen brings it back
+  function hideLabel(what, s) { return what === "thread" ? "השרשור" : what === "post" ? "ההודעה" : s && s.kind === "forum" ? "הפורום" : "השיחה"; }
+  function hideModal(m) {
+    var s = m.what === "space" ? space(m.id) : null, label = hideLabel(m.what, s);
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "מחיקת " + label },
+      h("h3", { text: "מחיקת " + label }),
+      m.fromLead ? h("p", { text: "זו ההודעה הפותחת של השרשור. בלעדיה השרשור יישאר בלי פתיחה, ולכן המחיקה תחול על השרשור כולו." }) : null,
+      h("p", { text: label + " ״" + m.title + "״ " + (label === "ההודעה" || label === "השיחה" ? "תיעלם" : "ייעלם") + " מהאתר לכל החברים, בלי הודעה ובלי סימן שהיה כאן משהו." }),
+      h("p", { class: "legend", text: "אם תתחרט, אפשר להחזיר " + (label === "ההודעה" || label === "השיחה" ? "אותה" : "אותו") + " מ״שרשורים שנמחקו״ שבניהול." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "button", onclick: function () { ui.modal = null; renderModal(); setHidden(m.what, m.id, m.title, true); } }, m.fromLead ? "מחיקת השרשור כולו" : "מחיקה")));
+  }
+  function setHidden(what, id, title, on) {
+    var s = what === "space" ? space(id) : null, label = hideLabel(what, s), fem = label === "ההודעה" || label === "השיחה";
+    var log = (on ? "מחק את " : "החזיר את ") + label + " ״" + title + "״";
+    // leave the removed item before it disappears
+    if (on && (what === "thread" ? ui.thread === id || ui.peekThread === id : ui.space === id || ui.peek === id)) {
+      ui.thread = null; ui.peekThread = null; ui.peek = null; ui.space = isAdmin() ? "__spaces" : "__home";
+      if (what === "thread") ui.space = "__home";
+    }
+    if (LIVE) {
+      window.LADAAT_DB.hide(what, id, on).then(function () {
+        adminLog(log); save(); refreshLive(true);
+        toast(label + (on ? (fem ? " נמחקה" : " נמחק") : (fem ? " הוחזרה" : " הוחזר"))); if (ui.space === "__hidden") loadHidden();
+      }, function (e) { toast(calmErr(e, "hide", "הפעולה לא הצליחה. נסה שוב בעוד רגע.")); });
+      return;
+    }
+    // the prototype keeps the removed item aside, with the notifications that point to it
+    state.hiddenItems = state.hiddenItems || [];
+    if (on) {
+      var item = { what: what, id: id, title: title, at: Date.now(), by: state.me, threads: [], notes: [] };
+      if (what === "post") {
+        var at = findPost(id); if (!at) return;
+        item.post = at.list.find(function (p) { return p.id === id; }); item.spaceId = at.s.id; item.threadId = at.t ? at.t.id : null;
+        item.spaceName = at.t ? at.t.title : spaceTitle(at.s); item.members = [item.post.author];
+        at.list.splice(at.list.indexOf(item.post), 1);
+        item.notes = (state.notes || []).filter(function (n) { return (n.target || {}).p === id; });
+        state.notes = (state.notes || []).filter(function (n) { return item.notes.indexOf(n) === -1; });
+        state.hiddenItems.push(item);
+        adminLog(log); save(); render(); toast("ההודעה נמחקה"); return;
+      }
+      if (what === "thread") { item.threads = state.threads.filter(function (t) { return t.id === id; }); item.spaceName = (space((item.threads[0] || {}).spaceId) || {}).name || ""; }
+      else { item.space = s; item.spaceKind = s.kind; item.members = s.members.slice(); item.threads = state.threads.filter(function (t) { return t.spaceId === id; }); state.spaces = state.spaces.filter(function (x) { return x.id !== id; }); }
+      var gone = item.threads.map(function (t) { return t.id; });
+      state.threads = state.threads.filter(function (t) { return gone.indexOf(t.id) === -1; });
+      item.notes = (state.notes || []).filter(function (n) { var g = n.target || {}; return gone.indexOf(g.t) !== -1 || (what === "space" && g.s === id); });
+      state.notes = (state.notes || []).filter(function (n) { return item.notes.indexOf(n) === -1; });
+      state.hiddenItems.push(item);
+    } else {
+      var back = state.hiddenItems.find(function (x) { return x.what === what && x.id === id; });
+      if (back && back.post) {
+        var home = back.threadId ? thread(back.threadId) : space(back.spaceId), list = home && (back.threadId ? home.posts : home.messages);
+        if (list) { list.push(back.post); list.sort(function (a, b) { return a.ts - b.ts; }); }
+        state.notes = (state.notes || []).concat(back.notes); state.hiddenItems = state.hiddenItems.filter(function (x) { return x !== back; });
+      } else if (back) {
+        if (back.space) state.spaces.push(back.space);
+        state.threads = state.threads.concat(back.threads); state.notes = (state.notes || []).concat(back.notes);
+        state.hiddenItems = state.hiddenItems.filter(function (x) { return x !== back; });
+      }
+    }
+    adminLog(log); save(); render(); toast(label + (on ? (fem ? " נמחקה" : " נמחק") : (fem ? " הוחזרה" : " הוחזר")));
+  }
+  var hiddenList = null;
+  function loadHidden() {
+    if (!LIVE) { hiddenList = (state.hiddenItems || []).slice().reverse(); return; }
+    window.LADAAT_DB.hidden().then(function (list) { hiddenList = list; if (ui.space === "__hidden") renderMain(); },
+      function (e) { hiddenList = []; toast(calmErr(e, "hidden list", "לא הצלחנו לקרוא את הרשימה. נסה שוב בעוד רגע.")); });
+  }
+  function renderHidden() {
+    if (!LIVE || hiddenList === null) loadHidden();
+    var list = hiddenList;
+    function where(x) {
+      if (x.what === "thread") return "שרשור · " + (x.spaceName || "");
+      if (x.what === "post") return "הודעה של " + (x.members && x.members[0] ? user(x.members[0]).name : "חבר") + " · " + (x.spaceName || "");
+      var kind = (x.spaceKind || (x.space || {}).kind) === "forum" ? "פורום פרטי" : "צ'אט";
+      return kind + (x.members && x.members.length ? " · " + x.members.map(first).join(", ") : "");
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { hiddenList = null; go("__admin"); } }, "→ לניהול"),
+        h("h2", { text: "שרשורים שנמחקו" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      h("p", { class: "legend", text: "מה שנמחק כאן אינו גלוי לאף חבר, ואין לו זכר באתר. שחזור מחזיר אותו בדיוק כפי שהיה, עם ההודעות שבו." }),
+      list === null ? h("div", { class: "panel" }, skel(3)) :
+      list.length ? h("div", { class: "panel" }, h("ul", { class: "inv-list" }, list.map(function (x) {
+        return h("li", null,
+          h("div", { style: "flex:1;min-width:0" },
+            h("b", { text: x.title || (x.what === "space" ? "צ'אט פרטי" : "שרשור") }),
+            h("div", { class: "where", text: where(x) + " · נמחק " + ago(x.at) + (x.by ? " על ידי " + user(x.by).name : "") })),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setHidden(x.what, x.id, x.title || "", false); if (!LIVE) { hiddenList = null; renderMain(); } } }, "שחזור"));
+      }))) : h("div", { class: "panel empty", text: "לא נמחק דבר." }));
+  }
+

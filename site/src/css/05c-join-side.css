@@ -1,0 +1,146 @@
+.pbg { margin: 0; font-size: .95rem; color: var(--muted); }/* joining by recommendation */
+.recs { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--p-line); border-radius: var(--r-s); background: #f7f9fb; }
+.recs b { color: var(--p-accent); }
+.recs-hint { font-size: .86rem; color: var(--p-muted); }
+.app-status { align-items: center; text-align: center; }
+.app-status .app-name { font-family: var(--f-display); font-size: 1.25rem; color: var(--p-ink) !important; font-weight: 700; }
+.app-status .app-msg { font-size: 1.02rem !important; color: var(--p-ink) !important; max-width: 46ch; line-height: 1.8; }
+.app-declined .app-msg, .app-paused .app-msg { color: var(--p-muted) !important; }
+.app-steps { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 4px auto; }
+.app-step { display: flex; gap: 10px; align-items: center; color: var(--p-muted); font-size: .92rem; }
+.app-step span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--p-line); display: grid; place-items: center; font-size: .78rem; }
+.app-step.done { color: var(--p-ink); }
+.app-step.done span { background: var(--p-accent); border-color: var(--p-accent); color: #fff; }
+.app-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); }
+.app-card b { font-family: var(--f-display); font-size: 1.1rem; }
+.app-card p { margin: 0 !important; }
+.app-admin { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.app-title { font-family: var(--f-display); font-size: 1.25rem; }
+.app-bio { margin: 0; color: var(--ink); }
+.recs-list { display: flex; flex-direction: column; gap: 8px; }
+.rec-row { border: 1px solid var(--line); border-radius: var(--r-s); padding: 10px 12px; background: var(--bg); display: flex; flex-direction: column; gap: 4px; }
+.rec-row p { margin: 0; font-size: .9rem; }
+.rec-st { font-size: .8rem; color: var(--muted); }
+.rec-yes .rec-st { color: var(--accent); font-weight: 700; }
+.rec-no .rec-st { color: var(--danger); font-weight: 700; }
+/* tag options menu */
+.tag-wrap { position: relative; display: inline-flex; }
+.tag-opt { border: none; background: none; padding: 0; display: inline-grid; place-items: center; color: inherit; opacity: .55; }
+.tag-opt:hover, .tag-opt[aria-expanded="true"] { opacity: 1; }
+.tag-opt .ic { width: 13px; height: 13px; fill: none; stroke: currentColor; }
+.tag-wrap .tag-menu { display: none !important; }
+.tag-wrap.has-menu::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 6px; }
+.tag-wrap.has-menu:hover .tag-menu, .tag-wrap.has-menu:focus-within .tag-menu { display: flex !important; }
+.tag-pick { border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent); }
+.inner-people { list-style: none; margin: 2px 0 0; padding: 0 6px; display: flex; flex-direction: column; gap: 1px; }
+.inner-people button { display: flex; align-items: center; gap: 8px; width: 100%; border: none; background: none; padding: 4px 8px; border-radius: var(--r-s); color: var(--ink); font-size: .88rem; text-align: start; }
+.inner-people button:hover { background: var(--sunk); }
+.inner-people .avatar { width: 24px; height: 24px; font-size: .62rem; }
+.inner-admin { list-style: none; margin: 0; padding: 0 16px 12px; }
+.inner-admin li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.inner-admin .where { color: var(--muted); font-size: .82rem; }
+.star-btn { border: none; background: none; font-size: 1.3rem; line-height: 1; color: var(--muted); padding: 2px 4px; }
+.star-btn.on { color: var(--gilt); }
+/* update email, in the site's own style, on the entry page's landscape */
+.mail-scene { padding: 34px 26px; border-radius: var(--r-l); background: linear-gradient(180deg, rgb(20 32 48 / .12), rgb(20 32 48 / .28)), url("media/landscape-1.jpg?v=2") center 40% / cover; }
+.mail-scene .site-mail { max-width: 560px; margin: 0 auto; box-shadow: var(--sh-2); background: color-mix(in srgb, var(--surface) 96%, transparent); }
+.site-mail { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: var(--r-m); padding: 22px 26px; display: flex; flex-direction: column; gap: 10px; }
+.site-mail .dm-seal { display: flex; flex-direction: column; align-items: center; gap: 0; padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.site-mail .dm-logo { font-family: "Suez One", var(--f-display); font-size: 2rem; color: var(--accent); line-height: 1.1; }
+.site-mail .dm-sub { font-family: "Noto Rashi Hebrew", var(--f-display); color: var(--muted); font-size: .9rem; }
+.site-mail p { margin: 0; color: var(--ink); line-height: 1.7; }
+.dm-links { margin: 2px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; }
+.dm-links li::marker { color: var(--gilt); }
+.dm-links a, .mail-a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; }
+.dm-links a:hover, .mail-a:hover { text-decoration-color: var(--accent); }
+.site-mail .dm-none { color: var(--muted); }
+.dm-cta { display: flex; justify-content: center; padding: 8px 0 2px; }
+.site-mail .dm-foot { font-size: .78rem; color: var(--muted); text-align: center; border-top: 1px solid var(--line); padding-top: 10px; }
+.invite-modal .invite-kicker { font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--gilt); }
+.invite-modal h3 { font-family: var(--f-display); font-size: 1.5rem; margin: 0; }
+.tag-admin { list-style: none; margin: 0; padding: 8px 16px; display: flex; flex-direction: column; }
+.tag-admin li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tag-admin input { flex: 1 1 180px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); font: inherit; }
+.tag-admin .danger { color: var(--danger); }
+.tag-menu { position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 8; display: flex; flex-direction: column; min-width: 140px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); box-shadow: var(--sh-2); }
+.tag-menu button { border: none; background: none; text-align: start; padding: 7px 10px; border-radius: var(--r-s); font-size: .86rem; color: var(--ink); }
+.tag-menu button:hover { background: var(--sunk); }
+.tag-menu button.danger { color: var(--danger); }
+/* "new messages" pills: always white text on blue */
+.new-pill, .thread-row .t .new-pill, .act-list .new-pill, .unread-b { color: var(--accent-ink) !important; background: var(--accent) !important; font-weight: 700 !important; font-size: .74rem !important; }
+/* floating chat */
+.fab { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); inset-inline-end: calc(22px + env(safe-area-inset-left, 0px)); z-index: 12; width: 58px; height: 58px; border-radius: 50%; border: none; background: var(--accent); box-shadow: var(--sh-2); display: grid; place-items: center; }
+.fab .ic { width: 26px; height: 26px; stroke: #fff; fill: none; }
+.fab:hover { background: var(--leaf); }
+.fab-badge { position: absolute; top: -2px; inset-inline-start: -2px; min-width: 22px; height: 22px; border-radius: var(--r-pill); background: var(--leaf); color: #fff; font-size: .78rem; font-weight: 700; display: grid; place-items: center; padding: 0 6px; border: 2px solid var(--surface); }
+.dock-panel { position: fixed; bottom: calc(92px + env(safe-area-inset-bottom, 0px)); inset-inline-end: calc(22px + env(safe-area-inset-left, 0px)); z-index: 12; width: min(410px, calc(100vw - 32px)); height: min(580px, calc(100vh - 150px)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: 0 24px 60px rgb(15 35 64 / .28); display: flex; flex-direction: column; overflow: hidden; }
+.dock-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: var(--head); color: var(--head-ink); }
+.dock-head .ic { stroke: var(--head-ink); fill: none; }
+.dock-head .where { font-size: .8rem; color: var(--head-muted); }
+/* the side panel's title as a quiet switch, and the small list it opens: other talks, latest first, with unread counts, and a new talk */
+.dock-head { position: relative; }
+.dock-sw-btn { display: inline-flex; align-items: center; gap: 7px; border: none; background: none; color: inherit; font: inherit; padding: 3px 7px; margin-inline-start: -4px;
+  border-radius: var(--r-s); cursor: pointer; text-align: start; }
+.dock-sw-btn b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-sw-btn:hover, .dock-sw-btn[aria-expanded="true"] { background: rgb(255 255 255 / .1); }
+.dock-sw-chev { flex: none; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; opacity: .7; transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--m-base) var(--m-out); }
+.dock-sw-btn[aria-expanded="true"] .dock-sw-chev { transform: translateY(1px) rotate(-135deg); }
+.dock-sw { position: absolute; top: calc(100% + 4px); inset-inline: 10px; z-index: 6; max-height: 330px; overflow: auto; display: flex; flex-direction: column; gap: 1px; padding: 5px;
+  border-radius: var(--r-m); background: var(--surface); color: var(--ink); text-align: start;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 16px 36px -14px rgb(15 35 64 / .38); }
+.dock-sw-row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 6px 9px; border: none; background: none; border-radius: var(--r-s); font: inherit; font-size: .88rem;
+  color: var(--ink); text-align: start; cursor: pointer; }
+.dock-sw-row:hover, .dock-sw-row:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.dock-sw-row.cur { color: var(--accent); font-weight: 600; }
+.dock-sw-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock-sw-row .unread-b { flex: none; }
+.dock-sw-ic { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.dock-sw-ic .ic { width: 14px; height: 14px; stroke: var(--accent); fill: none; }
+.dock-sw-new { color: var(--accent); }
+.dock-sw-sep { height: 1px; margin: 4px 8px; background: var(--line); flex: none; }
+.dock-sw-back { align-self: flex-start; border: none; background: none; padding: 3px 8px; font: inherit; font-size: .8rem; color: var(--muted); cursor: pointer; }
+.dock-sw input { box-sizing: border-box; width: 100%; margin: 2px 0 4px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); font: inherit; font-size: .88rem;
+  background: var(--surface); color: var(--ink); }
+.dock-sw-empty { padding: 8px 10px; font-size: .84rem; color: var(--muted); }
+.dock-head .act { color: var(--head-ink) !important; }
+.dock-panel > .panel { border: none; border-radius: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; box-shadow: none; }
+.dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); }
+.dock-panel .bubble { max-width: 88%; }
+.dock-panel .composer { padding: 10px 12px; }
+.dock-panel .composer textarea { min-height: 44px; }
+.dock-panel .composer .hint { display: none; }
+/* the floating chat as frosted glass (switch GLASS, a proposal for Moshe): the month's picture (--theme-img, set by the pictures of the month; a site photo
+   until then) lies under the whole window; the title bar and the writing bar are frosted over it, the messages sit on a soft milky veil that keeps
+   them easy to read, the other side's bubbles are near-white glass and one's own stay solid blue. A computer that asks for less transparency gets it solid */
+html.sw-glass .dock-panel { background: var(--theme-img, url("media/library-2.jpg?v=2")) center / cover no-repeat, var(--surface) !important; }
+html.sw-glass .dock-panel > .panel { background: color-mix(in srgb, var(--bg) 58%, transparent) !important; -webkit-backdrop-filter: blur(16px) saturate(1.25); backdrop-filter: blur(16px) saturate(1.25); }
+html.sw-glass .dock-head { position: relative; z-index: 2; background: color-mix(in srgb, var(--head) 58%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / .16); }
+html.sw-glass .dock-panel .bubbles { background: transparent !important; }
+html.sw-glass .dock-panel .bubble:not(.mine) .bx { background: rgb(255 255 255 / .82); box-shadow: 0 0 0 1px rgb(255 255 255 / .6), 0 1px 2px rgb(15 35 64 / .08); }
+html.sw-glass .dock-panel .bubble.mine .bx { box-shadow: var(--sh-1); }
+html.sw-glass .dock-panel .composer { background: color-mix(in srgb, var(--surface) 66%, transparent) !important; -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55); border-top: none !important; }
+html.sw-glass .dock-panel .composer textarea { background: rgb(255 255 255 / .86) !important; border-color: rgb(255 255 255 / .7) !important; }
+@media (prefers-reduced-transparency: reduce) { html.sw-glass .dock-panel > .panel { background: var(--bg) !important; } html.sw-glass .dock-head { background: var(--head); } html.sw-glass .dock-panel .composer { background: var(--surface) !important; } }
+/* Moshe 11.11.2026, glass where it is at home, over a real picture (switches GLASS_GATE, GLASS_MEMBERS):
+   the entry page's sheet as frosted glass over the landscape, the sign-in card kept white and clear */
+html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .58); -webkit-backdrop-filter: blur(22px) saturate(1.45); backdrop-filter: blur(22px) saturate(1.45);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 30px 80px rgb(0 10 20 / .45); }
+html.sw-glass-gate .gate-page::before { border-color: rgb(255 255 255 / .55); }
+html.sw-glass-gate .gate-card.login-card { background: rgb(255 255 255 / .9); border-radius: var(--r-m); padding: 18px 20px; box-shadow: var(--sh-2); }
+/* the members of the beit midrash: their cards as frosted glass over an old library, the gold "לדעת" kept */
+html.sw-glass-members #main:has(.members-cards) { background: linear-gradient(rgb(14 30 52 / .28), rgb(14 30 52 / .18)), url("media/library-2.jpg?v=2") center / cover fixed; border-radius: var(--r-l); padding: 20px; }
+html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m); padding: 10px 16px; background: rgb(255 255 255 / .74); -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 14px 34px -20px rgb(15 35 64 / .55); }
+/* Moshe 12.11.2026: each member as their full business card (the paper, the sunrise and the name, as on the profile), not glass;
+   one size for all, in an even grid over the library */
+.members-cards .mcard { align-self: start; }
+.members-cards .mcard-face { box-shadow: var(--sh-2) !important; }
+.members-cards .mcard-link:focus-visible { outline: none; }
+.members-cards .mcard-link:focus-visible .mcard-face { outline: 2px solid #e2c68c; outline-offset: 3px; }
+@media (prefers-reduced-transparency: reduce) { html.sw-glass-gate .gate-page { background: rgb(255 255 255 / .97); } }
+/* Moshe 12.11.2026, design unity: the small grey line under a title ("where") and quiet text, as classes and not written into the code */
+.where { font-size: .82rem; color: var(--muted); }
+.muted { color: var(--muted); }

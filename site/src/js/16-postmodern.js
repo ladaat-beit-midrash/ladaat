@@ -1,0 +1,437 @@
+  // ----- margin notes: a short word beside one sentence, like Rashi and Tosafot around the Gemara (Moshe 12.11.2026; update-98.sql) -----
+  // An article, or a message of 500 letters or more: select a sentence, "הערה בשוליים", and a note of up to 280 letters stands beside it,
+  // joined to the sentence by a hairline. Several voices on one page, none of them "winning".
+  var MN_MIN = 500, MN_MAX = 280;
+  function mnOk(t, p) {
+    if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
+    return (t.kind === "article" && t.posts[0] === p) || String(p.text || "").length >= MN_MIN;
+  }
+  function marginEl(t, p) {
+    if (!mnOk(t, p)) return null;
+    var notes = (state.margins || []).filter(function (n) { return n.post === p.id; });
+    var draft = ui.mnDraft && ui.mnDraft.post === p.id ? ui.mnDraft : null;
+    if (!notes.length && !draft) return null;
+    // the notes on one sentence stay together, in the order they were written
+    var groups = [], byQ = {};
+    notes.forEach(function (n) { var g = byQ[n.quote]; if (!g) { g = byQ[n.quote] = { quote: n.quote, notes: [] }; groups.push(g); } g.notes.push(n); });
+    var col = h("aside", { class: "mn-col on", "aria-label": "הערות בשוליים" },
+      groups.map(function (g) {
+        return h("div", { class: "mn-group", "data-q": g.quote }, g.notes.map(function (n) {
+          var del = n.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת ההערה", onclick: function (e) {
+            var b = e.currentTarget;
+            if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק?"; setTimeout(function () { b.classList.remove("sure"); b.textContent = "מחיקה"; }, 3000); return; }
+            state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); renderMain(); toast("ההערה נמחקה");
+          } }, "מחיקה") : null;
+          return h("div", { class: "mn-note" },
+            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), del),
+            h("div", { class: "mn-text", text: n.text }));
+        }));
+      }),
+      draft ? mnComposer(p, draft) : null);
+    setTimeout(mnLayout, 0); setTimeout(mnLayout, 450);
+    return col;
+  }
+  function mnComposer(p, d) {
+    var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך…", "aria-label": "הערה בשוליים" });
+    ta.value = d.text || "";
+    var cnt = h("span");
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים"; }
+    function add() {
+      var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+      (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
+      ui.mnDraft = null; save(); renderMain(); toast("ההערה נוספה בשוליים");
+    }
+    ta.addEventListener("input", upd); upd();
+    ta.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); }
+    });
+    setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40);
+    return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
+      h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), ta,
+      h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
+        h("button", { class: "act mn-add", type: "button", onclick: add }, "הוספה")));
+  }
+  // the sentence inside the message, across its formatting: a Range over its text nodes (the quotes and sources inside it are skipped), or null
+  function mnFind(body, quote) {
+    var w = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), nodes = [], all = "";
+    for (var n = w.nextNode(); n; n = w.nextNode()) {
+      if (n.parentElement && n.parentElement.closest("blockquote, .src, .mn-col")) continue;
+      nodes.push([n, all.length]); all += n.nodeValue;
+    }
+    var at = all.indexOf(quote), len = quote.length;
+    if (at < 0) {
+      try {
+        var m = new RegExp(String(quote).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).exec(all);
+        if (m) { at = m.index; len = m[0].length; }
+      } catch (e) {}
+    }
+    if (at < 0 || !len) return null;
+    var r = document.createRange(), started = false;
+    for (var i = 0; i < nodes.length; i++) {
+      var nd = nodes[i][0], off = nodes[i][1], end = off + nd.nodeValue.length;
+      if (!started && at < end) { r.setStart(nd, at - off); started = true; }
+      if (started && at + len <= end) { r.setEnd(nd, at + len - off); return r; }
+    }
+    return null;
+  }
+  // each group stands beside its sentence (pushed down when the one above is long), with a hairline to where the sentence is
+  function mnLayout() {
+    var marks = [];
+    document.querySelectorAll(".mn-col.on").forEach(function (col) {
+      var host = col.parentElement, body = host && host.querySelector(".body");
+      if (!body) return;
+      host.querySelectorAll(":scope > .mn-line").forEach(function (x) { x.remove(); });
+      var hr = host.getBoundingClientRect(), cr = col.getBoundingClientRect(), last = -1e9;
+      col.querySelectorAll(":scope > .mn-group").forEach(function (g) {
+        var r = mnFind(body, g.getAttribute("data-q")), rects = r ? r.getClientRects() : [];
+        var want = rects.length ? rects[0].top - hr.top - 6 : Math.max(0, last + 16);
+        var top = Math.max(want, last + 16);
+        g.style.top = top + "px";
+        last = top + g.offsetHeight;
+        if (!rects.length) return;
+        marks.push(r);
+        g.onmouseenter = function () { mnHot(r); }; g.onmouseleave = function () { mnHot(null); };
+        var x1 = cr.right - hr.left + 6, y1 = top + 11, x2 = rects[0].left - hr.left - 4, y2 = rects[0].top - hr.top + rects[0].height / 2;
+        if (x2 - x1 < 10) return;
+        var dx = x2 - x1, dy = y2 - y1;
+        host.appendChild(h("div", { class: "mn-line", "aria-hidden": "true",
+          style: "left:" + x1 + "px;top:" + y1 + "px;width:" + Math.hypot(dx, dy) + "px;transform:rotate(" + Math.atan2(dy, dx) + "rad)" }));
+      });
+      host.style.minHeight = last + 28 > host.offsetHeight ? (last + 28) + "px" : "";
+    });
+    if (window.CSS && CSS.highlights && window.Highlight) {
+      if (marks.length) CSS.highlights.set("mn-hl", new Highlight(...marks)); else CSS.highlights.delete("mn-hl");
+    }
+  }
+  function mnHot(r) {
+    if (!(window.CSS && CSS.highlights && window.Highlight)) return;
+    if (r) CSS.highlights.set("mn-hot", new Highlight(r)); else CSS.highlights.delete("mn-hot");
+  }
+  // selecting a sentence in an article or a long message offers "הערה בשוליים" just above it
+  function mnPillOff() { var p = document.getElementById("mn-pill"); if (p) p.remove(); }
+  document.addEventListener("mouseup", function (e) {
+    if (e.target.closest && e.target.closest("#mn-pill")) return;
+    setTimeout(function () {
+      mnPillOff();
+      var sel = window.getSelection();
+      if (!state || !state.me || !sel || sel.isCollapsed || !sel.rangeCount) return;
+      var el = function (n) { return n && (n.nodeType === 1 ? n : n.parentElement); };
+      var a = el(sel.anchorNode), b = a && a.closest(".body"), host = b && b.closest("[data-post]");
+      var f = el(sel.focusNode), txt = sel.toString().trim();
+      if (!host || !f || f.closest(".body") !== b || host.querySelector(".body") !== b || txt.length < 6 || txt.length > 600) return;
+      var x = findPost(host.getAttribute("data-post")), p = x && x.t && x.t.posts.find(function (q) { return q.id === host.getAttribute("data-post"); });
+      if (!p || !mnOk(x.t, p)) return;
+      var rr = sel.getRangeAt(0).getBoundingClientRect();
+      var pill = h("div", { id: "mn-pill", class: "mn-pill", role: "toolbar" },
+        h("button", { type: "button", onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () {
+          mnPillOff(); window.getSelection().removeAllRanges();
+          ui.mnDraft = { post: p.id, quote: txt, text: "" }; renderMain();
+        } }, "הערה בשוליים"));
+      document.body.appendChild(pill);
+      pill.style.top = Math.max(8, rr.top - 42) + "px";
+      pill.style.left = Math.max(8, rr.left + rr.width / 2 - pill.offsetWidth / 2) + "px";
+    }, 10);
+  });
+  document.addEventListener("scroll", mnPillOff, true);
+  window.addEventListener("resize", function () { if (document.querySelector(".mn-col.on")) mnLayout(); });
+
+  // ----- "מחשבה בתהליך" (Moshe 12.11.2026; posts.mood, update-98.sql): the writer may mark a message "עוד לא גמור אצלי" or "אני לא בטוח" -----
+  var MOODS = { open: "עוד לא גמור אצלי", unsure: "אני לא בטוח" };
+  function moodPick(key) {
+    ui.mood = ui.mood || {};
+    var row = h("div", { class: "mood-pick", role: "group", "aria-label": "מחשבה בתהליך (לא חובה)" });
+    function paint() {
+      row.replaceChildren.apply(row, Object.keys(MOODS).map(function (k) {
+        return h("button", { type: "button", "aria-pressed": ui.mood[key] === k ? "true" : "false", onclick: function () {
+          if (ui.mood[key] === k) delete ui.mood[key]; else ui.mood[key] = k; paint();
+        } }, MOODS[k]);
+      }));
+    }
+    paint();
+    return row;
+  }
+  // beside the name; the writer may change it later, or take it off once the thought is settled
+  function moodMark(p) {
+    if (!p.mood || p.deleted || !MOODS[p.mood]) return null;
+    var mine = p.author === state.me && !p.pending;
+    var label = [h("i", { "aria-hidden": "true" }), MOODS[p.mood]];
+    if (!mine) return h("span", { class: "mood-mark" }, label);
+    return h("button", { class: "mood-mark", type: "button", title: "לחיצה: " + (p.mood === "open" ? "״אני לא בטוח״" : "בלי סימון, המחשבה התיישבה"), onclick: function () {
+      if (p.mood === "open") p.mood = "unsure"; else delete p.mood;
+      save(); renderMain();
+    } }, label);
+  }
+  function moodFoot(t, p) {
+    if (!t || !p.mood || p.deleted || p.pending || p.author === state.me || !MOODS[p.mood]) return null;
+    return h("div", { class: "mood-foot" }, p.mood === "open" ? "הכותב עוד חושב על זה · " : null,
+      h("button", { type: "button", onclick: function () { startReply(t.id, p, false); } }, "לחשוב יחד"));
+  }
+
+  // ----- "איך זה נוגע בי" (Moshe 12.11.2026; posts.heart, update-98.sql): one personal line after the Torah, joined to it and set apart -----
+  function heartEl(t, p) {
+    if (!t || p.deleted || p.pending) return null;
+    var mine = p.author === state.me, opener = t.posts[0] === p;
+    if (ui.heartEdit === p.id && mine) {
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…" });
+      inp.value = p.heart || "";
+      var done = function (keep) {
+        if (keep) { var v = inp.value.trim(); if (v) p.heart = v.slice(0, 240); else delete p.heart; save(); }
+        ui.heartEdit = null; renderMain();
+      };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") { e.stopPropagation(); done(false); } });
+      setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30);
+      return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp,
+        h("div", { class: "heart-row" }, h("span", { text: "רשות, לא חובה · עד 240 תווים" }), h("span", { class: "spacer" }),
+          h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
+          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: function () { done(true); } }, "שמירה")));
+    }
+    if (p.heart) return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }),
+      h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
+        mine ? h("button", { class: "heart-edit", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "עריכה") : null),
+      h("p", { text: p.heart }));
+    if (mine && opener && p.author !== AI) return h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
+    return null;
+  }
+  // in the new-writing form: a quiet link that opens one line
+  function heartField(key) {
+    ui.heartOpen = ui.heartOpen || {}; ui.heartDraft = ui.heartDraft || {};
+    var box = h("div", { class: "heart-field" });
+    function paint() {
+      if (!ui.heartOpen[key]) { box.replaceChildren(h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartOpen[key] = true; paint(); var i = box.querySelector("input"); if (i) i.focus(); } }, "＋ איך זה נוגע בי (שורה אישית אחת, לא חובה)")); return; }
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…",
+        oninput: function () { ui.heartDraft[key] = inp.value; } });
+      inp.value = ui.heartDraft[key] || "";
+      box.replaceChildren(h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp);
+    }
+    paint();
+    return box;
+  }
+
+  // ----- "שבעים פנים" (Moshe 12.11.2026; threads.faces, update-98.sql): the answers to the opening question side by side, none of them chosen -----
+  // Each direct answer is a "פן". Joining one is the "מסכים" mark (❤️). What answers a פן is the talk about the faces, below them.
+  function facesEl(s, t, posts, byId, seen) {
+    var opener = posts[0];
+    if (!opener) return h("div", { class: "posts" });
+    var faces = posts.filter(function (p) { return p !== opener && !p.deleted && (!p.replyTo || p.replyTo === opener.id); });
+    var isFace = {}; faces.forEach(function (f) { isFace[f.id] = true; });
+    var rest = posts.filter(function (p) { return p !== opener && !isFace[p.id] && !p.deleted; }).sort(function (a, b) { return a.ts - b.ts; });
+    var nf = faces.length;
+    function faceEl(p) {
+      var n = ((p.reactions || {})["❤️"] || []).length, joined = ((p.reactions || {})["❤️"] || []).indexOf(state.me) !== -1, mine = p.author === state.me;
+      return h("div", { class: "face" + freshPost(p.id), id: "post-" + p.id, "data-post": p.id },
+        h("div", { class: "face-bar", "aria-hidden": "true" }),
+        h("div", { class: "face-who" }, avatar(p.author), nameBtn(p.author), moodMark(p)),
+        contentEl(s, t, p),
+        h("div", { class: "face-n", text: n === 0 ? "עוד אין מי שמצטרף" : n === 1 ? "חבר אחד חושב כך" : n + " חברים חושבים כך" }),
+        p.pending ? null : h("div", { class: "face-acts" },
+          mine || p.author === AI ? null : h("button", { class: "act", type: "button", "aria-pressed": joined ? "true" : "false", onclick: function () { toggleReact(p, "❤️"); } }, joined ? "הצטרפת לפן הזה" : "גם אני חושב כך"),
+          h("button", { class: "act", type: "button", onclick: function () { startReply(t.id, p, false); } }, "השב"),
+          (mine || isAdmin()) && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; renderMain(); } }, "עריכה") : null));
+    }
+    return h("div", { class: "posts faces-wrap" },
+      postEl(s, t, opener, byId, { flat: true, seen: seen, mode: "flow" }),
+      h("div", { class: "faces-sub", text: "שבעים פנים · " + (nf === 0 ? "עוד אין פנים" : nf === 1 ? "פן אחד עד עכשיו" : nf + " פנים עד עכשיו") + " · אין כאן תשובה נבחרת" }),
+      h("div", { class: "faces" }, faces.map(faceEl),
+        h("button", { class: "face add", type: "button", onclick: function () {
+          delete ui.reply[t.id]; renderMain();
+          var b = document.querySelector("form.composer [data-fk='" + t.id + "']") || document.getElementById("reply-" + t.id);
+          if (b) { b.scrollIntoView({ block: "center", behavior: "smooth" }); b.focus(); }
+        } }, "＋ פן נוסף")),
+      h("div", { class: "faces-foot", text: "כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״." }),
+      rest.length ? [h("h3", { class: "disc-head", text: "השיחה על הפנים" }), rest.map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })] : null);
+  }
+
+  // ----- "תיקו" (Moshe 12.11.2026; threads.teiku, update-98.sql): the opener may seal the discussion as a question left open -----
+  // off for now (Moshe 12.11.2026, "להוריד לבינתיים"): nothing of it shows, not in the ⋯ menu, not at the end, not in the list; true brings it back
+  var TEIKU = false;
+  function teikuEl(s, t) {
+    if (!TEIKU) return null;
+    var can = t.author === state.me || isAdmin();
+    if (!t.teiku && ui.teikuDraft === t.id && can) {
+      var inp = h("input", { type: "text", maxlength: "400", "aria-label": "מה נשאר פתוח", placeholder: "מה נשאר פתוח? שורה אחת (לא חובה)" });
+      var seal = function () { t.teiku = { q: inp.value.trim().slice(0, 400), by: state.me, at: Date.now() }; ui.teikuDraft = null; save(); renderMain(); toast("הדיון נחתם בתיקו"); };
+      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); seal(); } if (e.key === "Escape") { e.stopPropagation(); ui.teikuDraft = null; renderMain(); } });
+      return h("div", { class: "teiku-form" }, h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })), inp,
+        h("div", { class: "heart-row", style: "justify-content:center" },
+          h("button", { class: "act", type: "button", onclick: function () { ui.teikuDraft = null; renderMain(); } }, "ביטול"),
+          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: seal }, "חתימה בתיקו")));
+    }
+    if (!t.teiku) return null;
+    var k = t.teiku, by = k.by || t.author;
+    return h("div", { class: "teiku", role: "note", "aria-label": "תיקו: השאלה נשארת פתוחה" },
+      h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })),
+      h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
+      h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
+        can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
+  }
+
+  // ----- the discussions this member may read, light: for "מה זה מזכיר" and "נדודים" (thread_corpus, update-98.sql; the sample site: its own) -----
+  function corpusNow() {
+    if (LIVE && window.LADAAT_DB.corpus) return window.LADAAT_DB.corpus().catch(function () { return corpusLocal(); });
+    return Promise.resolve(corpusLocal());
+  }
+  function corpusLocal() {
+    return visibleThreads().filter(function (t) { return t.kind !== "inspiration"; }).map(function (t) {
+      var ps = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), refs = [];
+      ps.forEach(function (p) { (p.sources || []).forEach(function (x) { if (x && x.ref && refs.indexOf(x.ref) === -1) refs.push(x.ref); }); });
+      return { id: t.id, spaceId: t.spaceId, title: t.title, tags: t.tags || [], refs: refs,
+        body: ((t.abstract || "") + " " + ps.filter(function (p) { return p.author !== AI; }).map(function (p) { return String(p.text || "").slice(0, 1200); }).join(" ")).slice(0, 4000),
+        ts: t.ts, last: ps.reduce(function (m, p) { return Math.max(m, p.ts || 0); }, t.ts), n: ps.length };
+    });
+  }
+  function openCorpusThread(c) {
+    var x = thread(c.id);
+    if (x && space(x.spaceId)) { go(x.spaceId, x.id); return; }
+    location.hash = "#t-" + c.id;   // an older discussion is read first (openFromHash)
+  }
+
+  // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
+  function wanderBtn() {
+    return h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+  }
+  function wander() {
+    corpusNow().then(function (all) {
+      var cur = ui.thread, seen = ui.wanderSeen = ui.wanderSeen || [];
+      var ok = function (c, days) { return c.id !== cur && c.n >= 2 && Date.now() - (c.last || c.ts) > days * DAY && seen.indexOf(c.id) === -1; };
+      var pool = all.filter(function (c) { return ok(c, 30); });
+      if (pool.length < 3) pool = all.filter(function (c) { return ok(c, 7); });
+      if (!pool.length) { ui.wanderSeen = []; pool = all.filter(function (c) { return c.id !== cur && c.n >= 2; }); }
+      if (!pool.length) { toast("עוד אין כאן דיונים ישנים לנדוד אליהם"); return; }
+      var c = pool[Math.floor(Math.random() * pool.length)];
+      seen.push(c.id); if (seen.length > 40) seen.shift();
+      ui.wandered = c.id;
+      openCorpusThread(c);
+    }, function () { toast("הנדודים לא נפתחו הפעם. אפשר לנסות שוב"); });
+  }
+  function wanderBar(s, t) {
+    if (ui.wandered !== t.id) return null;
+    var who = {}; t.posts.forEach(function (p) { if (!p.deleted && p.author && p.author !== AI) who[p.author] = 1; });
+    var n = Object.keys(who).length;
+    return h("div", { class: "wander-bar" }, icon("wander"),
+      h("span", null, "הגעת לכאן ", h("b", { text: "בנדודים" }), " · דיון מ" + hebFmt({ month: "long", year: "numeric" }).format(t.ts) + (n > 1 ? ", שהשתתפו בו " + n + " חברים" : "")),
+      h("span", { class: "spacer" }),
+      h("button", { type: "button", onclick: wander }, "עוד נדודים"));
+  }
+
+  // ----- "מה זה מזכיר" (Moshe 12.11.2026): at the end of a discussion, up to three that are truly near it -----
+  // No AI and no cost: shared sources (the same daf counts most, the same masechet a little), shared tags, and the words themselves
+  // (TF-IDF over titles and texts, Hebrew prefixes and final letters folded). Below a real connection, nothing is shown.
+  var REL_STOP = ("את של על זה זו זאת הוא היא הם הן לא אם כי אבל גם יש אין מה כל עם אני אתה אנחנו רק כך כמו אלא או היה היתה היו אחד אחת " +
+    "יותר מאוד כאן שם עוד כבר אז לו לה להם אצל אותו אותה אותם שלו שלה שלי שלך שלנו מי איך למה כדי אחר אחרי לפני בין תחת מתוך עצמו " +
+    "דבר דברים הזה הזאת האלה אלה כאשר כשם ולא שלא שהוא שהיא שזה ואם ואין ויש וכן כן אפשר צריך נראה לומר אומר אמר אמרו כתב כתבו " +
+    "ממש פשוט נכון בעצם בדיוק הרבה קצת טוב שאלה תשובה דיון שני שתי שנים אינה אינו אינם כמה כלל במה מהו להיות רוצה רוצים עולם בעולם " +
+    "כוח פעם פעמים יום ימים אדם אנשים חושב חושבים יודע לדעת הכל כולם עכשיו תמיד באמת דווקא ממנו ממנה אותי אותך אליו אליה עליו עליה " +
+    "כאילו כלומר אולי ודאי מצד יכול יכולים צריכים אפילו בלי רבה רבים מעט גדול קטן קטנה חדש ראשון שני שלישי עצמי בשביל מאד הייתי " +
+    "מביא מביאים הביא שהביא מובא בראש בסוף נאמר רואים רואה מקום ענין עניין אחרת שונה וכו כגון למשל היינו דהיינו כיון משום לפי ולכן לכן " +
+    "אולם אמנם כמובן בכלל ממילא הרי שהרי שכן ואילו ואף אף נוסף נוספת אחרים אחרות מאוחר מוקדם כעת היום אתמול מחר שבוע חודש שנה " +
+    "חבר חברים כתבת שאלת כתוב תודה שלום נא לכם לנו אצלנו אצלי לגבי בנוגע שאני שאתה שאנחנו שיש שאין שהם וזה וגם ואני").split(" ");
+  var REL_STOPSET = {}; REL_STOP.forEach(function (w) { REL_STOPSET[w] = 1; });
+  function relStem(w) {
+    w = w.replace(/[ךםןףץ]/g, function (c) { return { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" }[c]; });
+    for (var i = 0; i < 2 && w.length >= 4 && "והבלשכמ".indexOf(w[0]) !== -1; i++) w = w.slice(1);
+    return w;
+  }
+  function relWords(text) {
+    var out = {}, shown = {};
+    String(text || "").replace(/[\u0591-\u05C7"'״׳]/g, "").split(/[^\u05D0-\u05EAa-z0-9]+/i).forEach(function (raw) {
+      if (raw.length < 3 || REL_STOPSET[raw]) return;
+      var w = relStem(raw.toLowerCase());
+      if (w.length < 3 || REL_STOPSET[w] || (w.length === 3 && raw.length > 4)) return;   // a short stem cut from a long word is too loose to join two discussions
+      out[w] = (out[w] || 0) + 1; if (!shown[w] || raw.length < shown[w].length) shown[w] = raw;
+    });
+    return { tf: out, shown: shown };
+  }
+  // a source as "masechet daf" and as "masechet" alone: from the sources, and from the text (REF_RE, the Bavli)
+  function relRefs(c) {
+    var full = {}, book = {}, label = {};
+    function add(b, daf, lab) { b = b.trim(); if (!b) return; book[b] = 1; if (daf) { var k = b + " " + daf; full[k] = 1; label[k] = lab || k; } label[b] = label[b] || b; }
+    (c.refs || []).forEach(function (r) {
+      var m = /^(.*?)\s+(?:דף\s+)?([א-ת]{1,3})["״׳']?\s*[,.:]?\s*(?:ע["״']?)?([אב])?["״׳']?$/.exec(String(r).replace(/[\u0591-\u05C7]/g, "").trim());
+      if (m) add(m[1], m[2], m[1] + " " + m[2]); else add(String(r), null);
+    });
+    var re = new RegExp(REF_RE.source, "g"), mm;
+    while ((mm = re.exec(c.body || ""))) add(mm[1], String(mm[2]).replace(/["״׳']/g, ""), mm[1] + " " + String(mm[2]).replace(/["״׳']/g, ""));
+    return { full: full, book: book, label: label };
+  }
+  var relIndex = null;
+  function relBuild(all) {
+    if (relIndex && relIndex.all === all) return relIndex;
+    var df = {}, tagDf = {}, docs = {};
+    all.forEach(function (c) {
+      var t = relWords(c.title), b = relWords(c.body), tf = {};
+      Object.keys(b.tf).forEach(function (w) { tf[w] = (tf[w] || 0) + b.tf[w]; });
+      Object.keys(t.tf).forEach(function (w) { tf[w] = (tf[w] || 0) + 3 * t.tf[w]; });   // the title says what the discussion is about
+      Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+      (c.tags || []).forEach(function (g) { tagDf[g] = (tagDf[g] || 0) + 1; });
+      docs[c.id] = { c: c, tf: tf, shown: Object.assign({}, b.shown, t.shown), refs: relRefs(c) };
+    });
+    var N = all.length || 1;
+    Object.keys(docs).forEach(function (id) {
+      var d = docs[id], v = {}, norm = 0;
+      Object.keys(d.tf).forEach(function (w) {
+        if (df[w] < 2 && N > 3) return;   // a word no other discussion has cannot join two of them
+        if (df[w] > N * 0.5 && N > 6) return;   // nor one that almost all of them have
+        var x = (1 + Math.log(d.tf[w])) * Math.log(1 + N / df[w]); v[w] = x; norm += x * x;
+      });
+      d.v = v; d.norm = Math.sqrt(norm) || 1;
+    });
+    relIndex = { all: all, docs: docs, tagDf: tagDf, N: N };
+    return relIndex;
+  }
+  function relFor(id, all) {
+    var ix = relBuild(all), me = ix.docs[id];
+    if (!me) return [];
+    var out = [], cosAll = [];
+    Object.keys(ix.docs).forEach(function (oid) {
+      if (oid === id) return;
+      var o = ix.docs[oid], dot = 0, words = [];
+      Object.keys(me.v).forEach(function (w) { if (o.v[w]) { var x = me.v[w] * o.v[w]; dot += x; words.push([w, x]); } });
+      var cos = dot / (me.norm * o.norm);
+      var dafs = Object.keys(me.refs.full).filter(function (k) { return o.refs.full[k]; });
+      var books = Object.keys(me.refs.book).filter(function (k) { return o.refs.book[k]; });
+      var tags = (me.c.tags || []).filter(function (g) { return (o.c.tags || []).indexOf(g) !== -1; });
+      var tagW = tags.reduce(function (a, g) { return a + Math.log(1 + ix.N / (ix.tagDf[g] || 1)); }, 0) / Math.log(1 + ix.N);
+      var score = cos + (dafs.length ? 0.35 + 0.1 * (dafs.length - 1) : 0) + (books.length ? 0.08 : 0) + 0.06 * Math.min(tagW, 2);
+      // a real connection: the same daf, or words that truly meet (with a tag or a masechet beside them, a little less is enough)
+      cosAll.push(cos);
+      if (!dafs.length && cos < 0.12) return;
+      words.sort(function (a, b) { return b[1] - a[1]; });
+      var why = dafs.length ? me.refs.label[dafs[0]] : books.length ? books[0] : null;
+      var bits = [why, tags[0] || null];
+      out.push({ c: o.c, score: score, cos: cos, daf: dafs.length > 0, near: books.length > 0 || tags.length > 0, why: bits.filter(Boolean).join(" · ") });
+    });
+    // a real connection stands out from what this discussion shares with all the others: the same daf, or words well above the usual
+    var mean = cosAll.reduce(function (a, x) { return a + x; }, 0) / (cosAll.length || 1);
+    var sd = Math.sqrt(cosAll.reduce(function (a, x) { return a + (x - mean) * (x - mean); }, 0) / (cosAll.length || 1));
+    var bar = Math.max(0.2, mean + 1.6 * sd);
+    out = out.filter(function (r) { return r.daf || r.cos >= bar || (r.near && r.cos >= Math.max(0.16, bar - 0.06)); });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 3);
+  }
+  function relatedEl(s, t) {
+    if (t.kind === "inspiration") return null;
+    ui.relCache = ui.relCache || {};
+    var box = h("div", { class: "remind", hidden: true });
+    function paint(items) {
+      if (!items.length) { box.hidden = true; return; }
+      box.hidden = false;
+      box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "דיונים קרובים" }),
+        h("div", { class: "remind-g" }, items.map(function (r) {
+          return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
+            h("div", { class: "remind-t", text: r.c.title }),
+            r.why ? h("div", { class: "remind-why", text: "גם כאן: " + r.why }) : null,
+            h("div", { class: "remind-d", text: hebFmt({ month: "long", year: "numeric" }).format(r.c.last || r.c.ts) + " · " + (r.c.n === 1 ? "הודעה אחת" : r.c.n + " הודעות") }));
+        })));
+    }
+    var hit = ui.relCache[t.id];
+    if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
+    corpusNow().then(function (all) {
+      var items = relFor(t.id, all);
+      ui.relCache[t.id] = { at: Date.now(), items: items };
+      if (document.body.contains(box)) paint(items);
+    }, function () {});
+    return box;
+  }
+

@@ -1,0 +1,258 @@
+/* quick reactions: a thin row on the top edge of another member's message, shown while the pointer is on it */
+.hov-reacts { position: absolute; top: -17px; inset-inline-end: 6px; z-index: 3; display: none; gap: 1px; padding: 2px 3px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); }
+.chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { display: flex; }
+.chat-panel .bubble.menu-on .hov-reacts { display: none; }
+.hov-reacts button { width: 26px; height: 26px; border: none; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.hov-reacts button:hover, .hov-reacts button:focus-visible { background: var(--sunk); }
+.hov-reacts button.on { background: var(--accent-soft); }
+.hov-reacts .ic { width: 16px; height: 16px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dock-head .dock-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-panel .bubble.menu-on .bx { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent); }
+.fwd-note { display: flex; align-items: center; gap: 4px; font-size: .72rem; color: var(--muted); font-style: italic; }
+.fwd-note .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+.peek-note { display: flex; flex-direction: column; gap: 2px; padding: 10px 16px; border-radius: var(--r-m); background: color-mix(in srgb, var(--gilt) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gilt) 35%, var(--line)); }
+.peek-note b { font-family: var(--f-display); color: var(--accent); }
+.peek-note span { color: var(--muted); font-size: .88rem; }
+.peek-list { padding: 6px 18px !important; }
+.peek-msg { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.peek-msg:last-child { border-bottom: none; }
+.peek-msg .body { font-family: "Heebo", var(--f-body); font-size: .98rem; line-height: 1.7; }
+.rsvp { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-m); overflow: hidden; background: var(--surface); }
+.rsvp-btn { border: none; background: none; padding: 7px 14px; font: inherit; font-size: .88rem; font-weight: 600; color: var(--ink); }
+.rsvp-btn + .rsvp-btn { border-inline-start: 1px solid var(--line); }
+.rsvp-btn:hover { background: var(--sunk); }
+.rsvp-btn.on.yes { background: var(--accent); color: var(--accent-ink); }
+.rsvp-btn.on.no { background: var(--sunk); color: var(--muted); }
+.rsvp-btn.on.maybe { background: color-mix(in srgb, var(--gilt) 18%, var(--surface)); color: var(--ink); }
+.event-del { font-size: .78rem; color: var(--muted); }
+.event-del:hover { color: var(--danger); }
+/* the real site: no prototype bar and no demo entry */
+body.live .demo-note, body.live .demo-entry { display: none !important; }.tools-row { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.tour-card h3 { margin: 0; font-family: var(--f-display); color: var(--accent); font-size: 1.3rem; }
+.tour-card p { margin: 0; color: var(--ink); line-height: 1.65; font-size: .95rem; }
+.tour-step { font-size: .74rem; font-weight: 700; color: var(--gilt); letter-spacing: .04em; }
+.tour-dots { display: flex; gap: 5px; margin: 4px 0 2px; }
+.tour-dots span { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour-dots span.on { background: var(--accent); width: 16px; border-radius: var(--r-s); }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.guide-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.guide-card b { font-family: var(--f-display); color: var(--accent); font-size: 1.05rem; }
+.guide-card p { margin: 0; color: var(--ink); font-size: .9rem; line-height: 1.65; flex: 1; }
+.guide-card .act { align-self: flex-start; }
+/* the guide's two parts, the "מתחילים כאן" steps, its headings and the questions that open */
+.guide-page { display: flex; flex-direction: column; gap: 18px; }
+.guide-page .seg { align-self: flex-start; }
+.gd-start { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 18px 22px; display: flex; flex-direction: column; gap: 10px; }
+.gd-start h3, .gd-sec > h3 { margin: 0; font-family: var(--f-display); color: var(--accent); font-size: 1.2rem; }
+.gd-start ol { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 6px; line-height: 1.7; }
+.gd-start .row { gap: 8px; flex-wrap: wrap; }
+.gd-sec { display: flex; flex-direction: column; gap: 12px; }
+.gd-sec > p { margin: 0; color: var(--muted); line-height: 1.7; max-width: 72ch; }
+.gd-text { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.75; }
+.gd-text p, .gd-text ul { margin: 0; }
+.gd-text ul { padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
+.gd-text .price-table { max-width: 520px; }
+.gd-note { font-family: var(--f-display); font-size: 1.02rem; color: var(--ink); text-align: center; padding: 6px 12px; }
+.gd-faq details { border-top: 1px solid var(--line); padding: 10px 0; }
+.gd-faq details:first-child { border-top: none; }
+.gd-faq summary { cursor: pointer; font-weight: 700; color: var(--ink); }
+.gd-faq details p { margin: 8px 0 0; color: var(--ink); line-height: 1.7; }
+.credits-guide { align-self: flex-start; }
+/* the issue of the day (home), signatures, the way back from a branched thread, search in a thread, the saved page */
+.issue-card { border-block: 1px solid var(--line); padding: 20px 4px 16px; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 8px; }
+.issue-kicker { font-size: .8rem; letter-spacing: .08em; color: var(--accent); font-weight: 600; }
+.issue-title { margin: 0; font-family: var(--f-display); font-size: 1.55rem; line-height: 1.3; color: var(--ink); }
+.issue-note { margin: 0; color: var(--muted); line-height: 1.75; max-width: 70ch; }
+.issue-past { list-style: none; margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; }
+.issue-past li { display: flex; gap: 12px; align-items: baseline; }
+/* 11.11.2026: "הסוגיה שעל הפרק" speaks the same language as "מה למדנו החודש": the kicker in blue display type with a fine gold
+   hairline under it, fuller in the centre and fading at the ends; the note in a darker, more readable ink */
+.issue-card .issue-kicker { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; letter-spacing: .02em; }
+.issue-card .issue-kicker::after { content: ""; display: block; width: 80%; align-self: center; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
+.issue-card .issue-note { color: color-mix(in srgb, var(--ink) 78%, var(--surface)); }
+/* "מה למדנו החודש": a quiet card in the home page, numbered topics with a gold numeral, the connecting lines on a gold rule */
+.mo-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 20px 24px 16px; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--sh-1); }
+.mo-head { align-items: center; gap: 10px; }
+.mo-head .mo-x { margin-inline: -6px 0; }
+/* a dismissed card (dismissCard): it fades and rises a little while its height, padding and margin ease away */
+.card-out { opacity: 0; transform: translateY(-6px); height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; margin-top: 0 !important; margin-bottom: 0 !important;
+  border-width: 0 !important; transition: opacity .22s ease, transform .28s var(--m-out), height .28s var(--m-out), padding .28s var(--m-out), margin .28s var(--m-out), border-width .28s var(--m-out); }
+.mo-x { border: 0; background: none; color: var(--muted); font-size: 1.25rem; line-height: 1; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; transition: background .2s, color .2s; }
+.mo-x:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--ink); }
+.mo-topics { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 28px; }
+.mo-card.open .mo-topics { grid-template-columns: 1fr; gap: 14px; }
+.mo-topics li { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.mo-card.open .mo-topics li { padding: 12px 0 2px; }
+.mo-num { flex: none; font-family: var(--f-display); color: #b08a3e; font-size: 1.05rem; min-width: 1.1em; text-align: center; }
+.mo-body { flex: 1; min-width: 0; }
+.mo-title { margin: 0; font-family: var(--f-display); font-size: 1.06rem; font-weight: 600; color: var(--ink); line-height: 1.45; }
+.mo-sum { margin: 4px 0 0; color: var(--ink); opacity: .86; line-height: 1.8; max-width: 72ch; }
+.mo-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 6px; font-size: .84rem; }
+.mo-people { color: var(--muted); }
+.mo-thread { border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); background: none; color: var(--accent); border-radius: var(--r-pill); padding: 2px 10px; font: inherit; cursor: pointer; transition: background .2s; }
+.mo-thread:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.mo-sub { display: block; font-size: .8rem; letter-spacing: .06em; color: var(--accent); font-weight: 600; margin-bottom: 4px; }
+.mo-links { margin-top: 6px; padding: 4px 16px 4px 0; border-inline-start: 2px solid #c9a65a; }
+.mo-links p { margin: 0; line-height: 1.85; max-width: 72ch; color: var(--ink); }
+.mo-faith { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.mo-small .mo-title { font-size: .98rem; }
+.mo-foot { align-items: center; gap: 12px; margin-top: 4px; flex-wrap: wrap; }
+.mo-count { font-size: .8rem; color: var(--muted); }
+.mo-arch { font: inherit; font-size: .84rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-s); padding: 3px 8px; background: transparent; }
+.mo-admin { display: inline-flex; gap: 10px; }
+.mo-edit { width: 100%; font: inherit; line-height: 1.7; border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 12px; }
+/* "מה למדנו החודש", refined (Moshe, 10.11.2026): a fine page of the month. White surface, generous padding and a thin gold edge along the top,
+   a small gold kicker with a short rule, the month as a heading with a gold underline, three topics as columns with gold numerals,
+   and a quiet footer under a hairline. No gradients, no glow */
+.mo-card { position: relative; padding: 26px 30px 20px; gap: 12px; }
+.mo-card::before { content: ""; position: absolute; top: -1px; inset-inline: 26px; height: 2px; border-radius: 0 0 2px 2px; background: var(--pres-gold); opacity: .85; }
+.mo-card .mo-head { gap: 8px; }
+.mo-card .issue-kicker, .mo-card .mo-sub { display: inline-flex; align-items: center; gap: 10px; color: color-mix(in srgb, var(--pres-gold) 82%, var(--ink)); font-size: .74rem;
+  font-weight: 600; letter-spacing: .14em; }
+.mo-card .issue-kicker::after, .mo-card .mo-sub::after { content: ""; width: 26px; height: 1px; background: var(--pres-gold); opacity: .8; }
+.mo-card .mo-x { width: 24px; height: 24px; font-size: 1.05rem; color: color-mix(in srgb, var(--muted) 75%, transparent); }
+.mo-card .mo-x:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.mo-card .issue-title { font-size: 1.6rem; line-height: 1.3; }
+.mo-card .issue-title::after { content: ""; display: block; width: 32px; height: 1px; margin-top: 10px; background: var(--pres-gold); opacity: .8; }
+.mo-card .issue-note { max-width: 68ch; font-size: 1.02rem; line-height: 1.8; color: color-mix(in srgb, var(--ink) 80%, var(--surface)); }
+/* closed: three columns divided by thin vertical hairlines, the numeral above the title */
+.mo-card .mo-topics:not(.mo-small) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 8px; }
+.mo-card .mo-topics li { flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 18px 6px; border-top: none; }
+.mo-card .mo-topics:not(.mo-small) li + li { border-inline-start: 1px solid var(--line); }
+.mo-card .mo-topics:not(.mo-small) li:first-child { padding-inline-start: 0; }
+.mo-card .mo-num { font-size: 1.5rem; font-weight: 400; line-height: 1; color: var(--pres-gold); min-width: 0; text-align: start; }
+.mo-card .mo-title { font-weight: 600; }
+/* open: a single column; the summary, the people and the discussions aligned under the numeral, a hairline between topics */
+.mo-card.open .mo-topics, .mo-card.open .mo-topics:not(.mo-small) { grid-template-columns: 1fr; gap: 0; }
+.mo-card.open .mo-topics li { padding: 14px 0 10px; border-inline-start: none !important; }
+.mo-card.open .mo-topics li + li { border-top: 1px solid var(--line); }
+/* the connecting lines and the faith section: the same kicker, a gold rule on the start side */
+.mo-card .mo-links, .mo-card .mo-faith { margin-top: 10px; padding: 4px 18px 4px 0; padding-inline: 18px 0; border: none; border-inline-start: 2px solid var(--pres-gold); }
+.mo-card .mo-faith .mo-topics { grid-template-columns: 1fr; }
+.mo-card .mo-faith .mo-topics li { padding: 8px 0; }
+/* the footer: a hairline above, a quiet outlined button with a chevron, the count beside it */
+.mo-card .mo-foot { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mo-more { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px 4px 10px; border: none; border-radius: var(--r-pill); background: transparent; color: var(--accent);
+  font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.mo-more:hover, .mo-more:focus-visible { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.mo-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); transition: transform var(--m-base) var(--m-out); }
+.mo-more[aria-expanded="true"] .mo-chev { transform: translateY(1px) rotate(-135deg); }
+.mo-card .mo-count { font-size: .78rem; }
+/* Moshe 11.11.2026, the card as he wants it (replaces the "quiet" layers of 10-11.11):
+   a blue top line, fuller in the centre and thinning out to the ends; the close mark up in the top corner; the kicker in blue
+   with a fine gold hairline of the same shape under it, and no line under the month; the letters with no dash after them;
+   real section headings; "הקווים המחברים" as a real quotation with a blue bar; and the card ending in the full-width blue ❦ divider */
+.mo-card { position: relative; border-color: color-mix(in srgb, var(--line) 80%, transparent); border-bottom-color: transparent; padding-bottom: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 3%, var(--surface)), var(--surface) 70%); }
+.mo-card::before { top: -1px; inset-inline: 0; height: 3px; border-radius: 0; opacity: 1;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 85%, transparent) 30%, var(--accent) 50%, color-mix(in srgb, var(--accent) 85%, transparent) 70%, transparent);
+  clip-path: ellipse(50% 100% at 50% 0); }
+.mo-card::after { content: none; }
+.mo-card .mo-x { position: absolute; top: 10px; inset-inline-start: 12px; width: 26px; height: 26px; display: grid; place-items: center;
+  color: color-mix(in srgb, var(--muted) 75%, transparent); }
+.mo-card .mo-x .ic { width: 13px; height: 13px; stroke-width: 1.3; }
+.mo-card .mo-head { padding-top: 6px; }
+.mo-card .issue-kicker { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; font-family: var(--f-display); font-size: 1.08rem;
+  font-weight: 700; letter-spacing: .02em; color: var(--accent); }
+.mo-card .issue-kicker::after { content: ""; display: block; width: 80%; align-self: center; height: 2px; opacity: 1;
+  background: linear-gradient(90deg, transparent, var(--pres-gold) 35%, var(--pres-gold) 65%, transparent); clip-path: ellipse(50% 50% at 50% 50%); }
+.mo-card .issue-title::after { content: none; display: none; }
+.mo-card .mo-num { display: inline-block; font-family: var(--f-display); font-size: 1.12rem; font-weight: 700; letter-spacing: .02em; line-height: 1; color: var(--pres-gold); min-width: 0; text-align: start; }
+.mo-card .mo-num::after { content: none; }
+.mo-card .mo-title { font-family: var(--f-display); font-size: 1.1rem; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.mo-card.open .mo-topics:not(.mo-small) .mo-title { font-size: 1.2rem; }
+.mo-card .mo-topics:not(.mo-small) { row-gap: 16px; }
+.mo-card .mo-topics:not(.mo-small) li:nth-child(3n+1) { border-inline-start: none; padding-inline-start: 0; }
+/* section headings: display font, blue, with presence */
+.mo-card .mo-sub { display: block; margin: 0 0 8px; font-family: var(--f-display); font-size: 1.12rem; font-weight: 700; letter-spacing: .01em; color: var(--accent); }
+.mo-card .mo-sub::after { content: none; }
+/* the connecting lines as a real quotation: a blue bar on the start side, a faint blue ground, the words in the display font */
+.mo-card .mo-links { margin-top: 18px; padding: 14px 20px 14px 18px; padding-inline: 20px 18px; border: none; border-inline-start: 3px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 0; border-start-end-radius: 8px; border-end-end-radius: 8px; background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.mo-card .mo-links p { margin: 0; font-family: var(--f-display); font-size: 1.08rem; line-height: 1.9; color: color-mix(in srgb, var(--ink) 90%, var(--surface)); }
+.mo-card .mo-faith { margin-top: 20px; padding: 0; border: none; }
+/* the card ends in the signature divider, the full width of the card, clearly blue */
+.mo-card .mo-end { width: 100%; margin: 6px 0 0; color: var(--accent); font-size: .95rem; }
+.mo-card .mo-end::before { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 60%, transparent)); }
+.mo-card .mo-end::after { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 60%, transparent), transparent); }
+/* the signature divider: two fine lines fading out, a small ❦ between them, in the site's blue (ornRule) */
+.orn-rule { display: flex; align-items: center; gap: 12px; width: min(360px, 70%); margin: 18px auto; color: color-mix(in srgb, var(--accent) 80%, var(--surface)); font-size: .85rem; line-height: 1; }
+.orn-rule::before, .orn-rule::after { content: ""; flex: 1; height: 1px; }
+.orn-rule::before { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent)); }
+.orn-rule::after { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, transparent), transparent); }
+/* "הפורומים שלך" (update-82): under the general part, each closed forum of the member in a quiet block of its own */
+.mo-card .mo-forums { margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 14px; }
+.mo-forum { display: flex; flex-direction: column; gap: 2px; }
+.mo-fname { align-self: flex-start; border: 0; background: none; padding: 0; font-family: var(--f-display); font-size: 1.04rem; font-weight: 600; color: var(--ink); cursor: pointer; transition: color .2s; }
+.mo-fname:hover, .mo-fname:focus-visible { color: var(--accent); }
+.mo-forum .mo-sum { margin-top: 2px; }
+.mo-ftopics { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-width: 72ch; font-size: .94rem; line-height: 1.75; color: color-mix(in srgb, var(--ink) 80%, var(--surface)); }
+.mo-ft { font-weight: 600; color: var(--ink); }
+/* a shorter screen: the monthly card a little tighter, so it fits under the photo without scrolling */
+@media (max-height: 800px) { .mo-card { padding: 18px 26px 14px; gap: 8px; } .mo-card .issue-title { font-size: 1.35rem; } .mo-card .issue-title::after { margin-top: 6px; } .mo-card .mo-foot { margin-top: 2px; padding-top: 10px; } .mo-card .issue-note { line-height: 1.65; } }
+.rep-fold { margin-top: 4px; }
+.rep-toggle { color: var(--muted); font-size: .84rem; }
+.rep-list { margin: 6px 0 0; padding-inline-start: 14px; border-inline-start: 1px solid var(--line); }
+.thread-nav { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: 4px 10px; margin: 0 0 8px; background: var(--surface); border-block: 1px solid var(--line); font-size: .82rem; color: var(--muted); }
+.thread-nav .tn-lab { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.flavor-chip { font-size: .78rem; color: var(--muted); }
+.flavor-pick { margin-bottom: 4px; }
+.post-sig { margin-top: 8px; font-size: .84rem; color: var(--muted); font-style: italic; }
+.branch-back { display: inline-block; margin: 2px 0 6px; }
+.ts-box { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ts-box input[type=search] { flex: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); }
+.ts-results { max-height: 340px; overflow: auto; margin: 0; }
+.saved-row { display: flex; align-items: flex-start; gap: 10px; }
+.saved-row .saved-open { flex: 1; text-align: start; background: none; border: none; font: inherit; color: inherit; cursor: pointer; padding: 0; }
+.ts-results mark, .home-excerpts mark { background: var(--accent-soft); color: inherit; }
+/* the credits page: one quiet column, set like a purchase page in a book shop; no cards with shadows */
+.credits-page .credits-sheet { max-width: 880px; margin: 0 auto; padding: 18px 8px 70px; display: flex; flex-direction: column; gap: 26px; }
+.credits-page h4 { margin: 0; font-size: .82rem; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.credits-page .packs { gap: 14px; }
+.credits-page .pack { padding: 26px 14px 18px; border-radius: var(--r-m); background: var(--surface); box-shadow: none; }
+.credits-page .pack.best { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.credits-page .pack-credits b { font-size: 2.3rem; }
+.credits-page .paypal-box { max-width: 420px; }
+.credits-page .credits-head .credits-balance { flex: none; flex-direction: column; align-items: flex-start; gap: 0; padding: 0; background: none; border-radius: 0; }
+.credits-page .credits-head h3 { margin: 0; padding: 0; font-size: 1.8rem; line-height: 1.2; }
+.guide-page kbd { font-family: var(--f-body); font-size: .82em; padding: 1px 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: color-mix(in srgb, var(--line) 30%, transparent); }
+.invited-note { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; border-radius: var(--r-m); background: color-mix(in srgb, var(--gilt) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--gilt) 35%, var(--line)); text-align: center; }
+.invited-note b { font-family: var(--f-display); color: var(--accent); }
+.invited-note span { color: var(--muted); font-size: .9rem; }
+.inv-list { list-style: none; margin: 0; padding: 4px 16px 14px; }
+.inv-list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ct-types { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.ct-type { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: var(--r-pill); padding: 7px 14px; font: inherit; font-size: .9rem; font-weight: 500; }
+.ct-type:hover { border-color: var(--gilt); }
+.ct-type.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.inbox-item { padding: 16px 18px !important; display: flex; flex-direction: column; gap: 10px; }
+.inbox-item.new { border-inline-start: 3px solid var(--gilt) !important; }
+.inbox-subj { font-family: var(--f-display); color: var(--accent); font-size: 1.05rem; }
+.ct-badge { font-size: .74rem; font-weight: 700; padding: 2px 10px; border-radius: var(--r-pill); background: var(--sunk); color: var(--muted); }
+.ct-badge.ct-bug { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
+.ct-badge.ct-idea { background: color-mix(in srgb, var(--gilt) 16%, var(--surface)); color: color-mix(in srgb, var(--gilt) 70%, var(--ink)); }
+.ct-badge.ct-request { background: var(--accent-soft); color: var(--accent); }
+/* the greeting in a soft light tone, and the link beside it nearly white: the colour alone shows it is a link */
+.home-hero p { color: rgb(236 232 224 / .82) !important; }
+.unread-link { border: none; background: none; padding: 0; color: #fbf8f1; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; transition: color .2s ease; }
+.unread-link:hover { color: #ffffff; }
+/* scroll bars: thin, rounded and quiet, in the site's colours */
+html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 35%, transparent) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 30%, transparent) transparent; }
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 28%, transparent); border-radius: var(--r-s); border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--gilt) 70%, transparent); background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+.unread-place { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border: none; background: none; padding: 0; font: inherit; color: var(--accent); font-family: var(--f-display); font-size: 1.05rem; font-weight: 700; text-align: start; }
+.unread-place .where { font-family: var(--f-body); font-weight: 400; font-size: .8rem; color: var(--muted); }
+.log-list { list-style: none; margin: 0; padding: 6px 16px 14px; }
+.log-day { font-family: var(--f-display); color: var(--accent); font-weight: 700; padding: 14px 0 4px; border-bottom: 1px solid var(--line); }
+.log-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .92rem; }
+.log-row time { flex: none; width: 44px; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+#log-q { padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); font: inherit; }
+.top .admin-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); border: 1px solid rgb(234 217 176 / .45); background: rgb(234 217 176 / .1); color: #f1e4c4; padding: 6px 14px; font-weight: 600; }
+.top .admin-btn .ic { stroke: #f1e4c4; fill: none; width: 17px; height: 17px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: none; }
+.top .admin-btn .badge { background: #e9d6a8; color: #1d2f43; border-radius: var(--r-pill); font-size: .72rem; font-weight: 700; padding: 0 7px; }

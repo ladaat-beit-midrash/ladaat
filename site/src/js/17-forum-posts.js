@@ -1,0 +1,324 @@
+  // any member can tag a thread from the fixed list; the author and the admin can also remove tags.
+  // the tag's options open on hover (or keyboard focus), with no arrow to click
+  function tagEditor(t, canRemove) {
+    var open = ui.tagAdd === t.id;
+    var free = shownTags().filter(function (c) { return (t.tags || []).indexOf(c) === -1 && (isAdmin() || !(state.tagMarried || {})[c]); });   // married: only when opened (update-59.sql)
+    function addTag(v) {
+      t.tags = t.tags || [];
+      if (state.categories.indexOf(v) !== -1 && t.tags.indexOf(v) === -1) t.tags.push(v);
+      ui.tagAdd = null; save(); render(); toast("התגית נוספה");
+    }
+    return h("div", { class: "tagbar" },
+      (t.tags || []).map(function (g) {
+        // removing a tag is tucked inside its hover menu, so a stray click never deletes it
+        return h("span", { class: "tag-wrap" + (canRemove ? " has-menu" : "") },
+          h("button", { class: "tag-btn", type: "button", onclick: function () { openTopic(g); } }, g),
+          canRemove ? h("span", { class: "tag-menu", role: "menu" },
+            h("button", { type: "button", role: "menuitem", onclick: function () { openTopic(g); } }, "מעבר לנושא"),
+            h("button", { type: "button", role: "menuitem", class: "danger", onclick: function () {
+              t.tags = t.tags.filter(function (x) { return x !== g; }); save(); render(); toast("התגית הוסרה");
+            } }, "הסרת התגית")) : null);
+      }),
+      open ? [free.length ? free.map(function (c) { return h("button", { class: "tag-btn tag-pick", type: "button", onclick: function () { addTag(c); } }, "＋ " + c); })
+                          : h("span", { class: "legend", text: "כל התגיות כבר מסומנות." }),
+              h("button", { class: "act", type: "button", onclick: function () { ui.tagAdd = null; renderMain(); } }, "ביטול")]
+           : free.length ? h("button", { class: "tag-btn add-tag", type: "button", onclick: function () { ui.tagAdd = t.id; renderMain(); } }, "＋ תגית") : null);
+  }
+
+  function quoteBlock(q, jumpId, label) {
+    var more = Array.isArray(q.more) ? q.more.slice(0, 6).filter(function (x) { return x && typeof x.text === "string"; }) : [];
+    var one = function (x, jump) {
+      var attrs = { class: "q" + (jump ? " jump" : "") };
+      if (jump) { attrs.tabindex = "0"; attrs.role = "button"; attrs.title = "מעבר להודעה המקורית";
+        attrs.onclick = function () { flash(jump); };
+        attrs.onkeydown = function (e) { if (e.key === "Enter") flash(jump); }; }
+      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " כתב:" }), "\"" + plain(x.text) + "\"");
+    };
+    if (!more.length) return one(q, jumpId);
+    return h("div", { class: "qs" }, one(q, jumpId), more.map(function (x) { return one(x, null); }));
+  }
+
+  function postEl(s, t, p, byId, opt) {
+    var target = p.replyTo && byId[p.replyTo];
+    var unread = isNew(p, keyOf(s, t), opt.seen);
+    var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "↩ ")
+      : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "↩ בתגובה ל") : null;
+    var seal = chiddushSeal(p);
+    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
+      h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
+      h("div", { class: "b" },
+        h("div", { class: "meta" },
+          seal ? sealTag(p) : null,
+          nameBtn(p.author),
+          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
+          h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
+          sendMark(p),
+          moodMark(p),
+          unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
+          isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
+        ),
+        p.askedBy ? h("div", { class: "asked-by" }, "לבקשת ", nameBtn(p.askedBy), p.request ? h("span", { text: ": ״" + snippet(p.request, 160) + "״" }) : null) : null,
+        quote,
+        !target && p.quote ? branchBack(p.quote) : null,
+        contentEl(s, t, p),
+        moodFoot(t, p),
+        heartEl(t, p),
+        p.author === AI ? aiNote() : null,
+        sigLine(p.author),
+        actions(s, t, p),
+        t && opt.mode !== "tree" ? repliesFold(t, p) : null
+      ),
+      t ? marginEl(t, p) : null
+    );
+  }
+
+  // under a message, a quiet line "3 תגובות" that opens its direct replies (by replyTo) in place, and closes them again
+  function repliesFold(t, p) {
+    var kids = t.posts.filter(function (q) { return q.replyTo === p.id && !q.deleted; });
+    if (!kids.length) return null;
+    ui.repOpen = ui.repOpen || {};
+    var wrap = h("div", { class: "rep-fold" });
+    function paint() {
+      var open = !!ui.repOpen[p.id];
+      wrap.replaceChildren(
+        h("button", { class: "act rep-toggle", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.repOpen[p.id] = !open; paint(); } },
+          (open ? "▾ " : "▸ ") + (kids.length === 1 ? "תגובה אחת" : kids.length + " תגובות")),
+        open ? h("ul", { class: "feed rep-list" }, kids.map(function (q) {
+          return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { flash(q.id); } }, avatar(q.author),
+            h("span", { class: "t" }, h("span", { class: "row", style: "gap:6px" }, h("b", { text: user(q.author).name }), h("span", { class: "where", text: ago(q.ts) })), bodyEl(snippet(q.text, 240)))));
+        })) : "");
+    }
+    paint();
+    return wrap;
+  }
+
+  // a thin navigator for long threads (20 messages or more): "הודעה 37 מתוך 120", with jumps to the start and the end
+  function threadNav(t) {
+    var list = t.posts.filter(function (p) { return !p.deleted && !p.pending; }).sort(function (a, b) { return a.ts - b.ts; });
+    if (list.length < 20) return null;
+    var lab = h("span", { class: "tn-lab", "aria-live": "off", text: "הודעה 1 מתוך " + list.length });
+    function jump(p) { var el = document.getElementById("post-" + p.id); if (!el) { ui.collapsed = {}; renderMain(); setTimeout(function () { flash(p.id); }, 60); } else flash(p.id); }
+    var bar = h("div", { class: "thread-nav", role: "navigation", "aria-label": "ניווט בשרשור" },
+      h("button", { class: "act", type: "button", onclick: function () { jump(list[0]); } }, "לתחילה"), lab,
+      h("button", { class: "act", type: "button", onclick: function () { jump(list[list.length - 1]); } }, "לסוף"));
+    // the number follows the message at the top of the screen
+    var sc = document.getElementById("scroller");
+    if (sc) {
+      if (threadNav.off) threadNav.off();
+      var tick = false, upd = function () {
+        if (tick) return; tick = true;
+        setTimeout(function () {
+          tick = false;
+          var lab = document.querySelector(".thread-nav .tn-lab");
+          if (!lab) return;
+          var top = sc.getBoundingClientRect().top + 90, at = 0;
+          for (var i = 0; i < list.length; i++) { var el = document.getElementById("post-" + list[i].id); if (el && el.getBoundingClientRect().top <= top) at = i; }
+          lab.textContent = "הודעה " + (at + 1) + " מתוך " + list.length;
+        }, 80);
+      };
+      sc.addEventListener("scroll", upd, { passive: true });
+      threadNav.off = function () { sc.removeEventListener("scroll", upd); threadNav.off = null; };
+    }
+    return bar;
+  }
+
+  // A link to one message lands on it exactly (Moshe 12.11.2026): it waits for the message to be drawn (a discussion still being read, a page
+  // change still running), puts its top just under the discussion's sticky bar, and keeps it there for a few seconds while pictures and
+  // older messages above it load and push it down; a wheel, a key or a click of the member's own ends the holding at once.
+  // instant: on arrival from another page (go); a jump inside the same page glides there first.
+  function flash(id, instant, tries) {
+    var el = document.getElementById("post-" + id);
+    if (!el) {
+      tries = tries || 0;
+      if (tries === 1 && ui.collapsed && Object.keys(ui.collapsed).length) { ui.collapsed = {}; renderMain(); }
+      if (tries < 80) setTimeout(function () { flash(id, instant, tries + 1); }, 75);
+      return;
+    }
+    var fold = el.querySelector(".body.folded");
+    if (fold) { (ui.unfold = ui.unfold || {})[id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
+    el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
+    var sc = scrollerOf(el);
+    if (!sc || sc === document.scrollingElement || el.classList.contains("bubble")) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    function off() {
+      var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
+      var nav = sc.querySelector(".thread-nav"), top = sc.getBoundingClientRect().top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
+      return el.getBoundingClientRect().top - top;
+    }
+    var stop = false, until = Date.now() + (instant ? 4000 : 2500), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
+    function quit() { stop = true; }
+    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); }
+    EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
+    var glide = !instant && !STILL;
+    // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
+    sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
+    // after the glide (if any), the place is held: whatever grows above the message, it stays just under the bar
+    setTimeout(function hold() {
+      if (stop || (!el.isConnected && !document.getElementById("post-" + id))) { done(); return; }
+      var d = off(); if (Math.abs(d) > 2) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
+      if (Date.now() < until) setTimeout(hold, 50); else done();
+    }, glide ? 650 : 50);
+  }
+
+  // audit 10.11.2026: a mark someone else just added (it came live) ticks once on its count; one's own marks have their own motion
+  var RX_SEEN = {};
+  function rxTick(p, e, n, mine) {
+    var k = p.id + "|" + e, was = RX_SEEN[k], known = RX_SEEN[p.id];
+    RX_SEEN[k] = n + "|" + mine;
+    if (STILL || !known) return "";
+    var w = was ? was.split("|") : ["0", String(mine)];
+    return n > +w[0] && w[1] === String(mine) ? " rx-tick" : "";
+  }
+  function actions(s, t, p) {
+    if (p.deleted) return null;
+    var r = p.reactions || {};
+    var chips = EMOJI.filter(function (e) { return r[e] && r[e].length; }).map(function (e) {
+      var mine = r[e].indexOf(state.me) !== -1;
+      return h("button", { class: "react" + rxTick(p, e, r[e].length, mine), type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
+        title: REACT[e].label + ": " + r[e].map(function (id) { return user(id).name; }).join(", "),
+        onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { class: "rx-n", text: String(r[e].length) }));
+    });
+    RX_SEEN[p.id] = 1;
+    var key = t ? t.id : s.id;
+    var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
+    // Moshe 12.11.2026: "השב" and the like stand at rest; quoting and keeping (.sec) come up with the message under the pointer or in focus
+    return h("div", { class: "acts" },
+      chips,
+      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
+      p.author === state.me ? null : likeButton(p, likedMe),
+      h("span", { class: "sec" },
+      h("button", { class: "act", type: "button",
+        onmousedown: function () { captureSel(p.id); },
+        onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
+      // a thin line between answering the message and keeping it (link, save, unread, edit)
+      h("span", { class: "acts-sep", "aria-hidden": "true" }),
+      h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); } }, icon("link"), "קישור"),
+      t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
+      // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
+      t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
+        markUnread("t:" + t.id, p.ts - 1);
+        go(s.id); toast("ההודעה סומנה כלא נקראה. היא מחכה לך ב״לא נקראו״ שבסרגל הצד");
+      } }, icon("unread"), "סימון כלא נקרא") : null,
+      // one's own message, or any message for the management: editing leaves a quiet "נערך" mark
+      (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
+      moreMenu(p))
+    );
+  }
+
+  // a click likes; resting on the button (or a long press) opens the other reactions
+  function likeButton(p, likedMe) {
+    var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
+      var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
+      return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label,
+        onclick: function (ev) { ev.stopPropagation(); toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
+    }));
+    var showT, hideT, pressT, longPressed = false;
+    function show() { clearTimeout(hideT); pop.hidden = false; }
+    function hide() { clearTimeout(showT); hideT = setTimeout(function () { pop.hidden = true; }, 220); }
+    var btn = h("button", { class: "act like-btn", type: "button", "aria-pressed": likedMe ? "true" : "false", "aria-haspopup": "menu", "data-rx": "👍",
+      title: "לייק. השהו את העכבר לסימונים נוספים",
+      onclick: function () { if (longPressed) { longPressed = false; return; } toggleReact(p, "👍"); },
+      onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
+      onpointerdown: function (e) { if (e.pointerType === "touch") pressT = setTimeout(function () { longPressed = true; show(); }, 450); },
+      onpointerup: function () { clearTimeout(pressT); } },
+      icon("like"), "לייק");
+    return h("span", { class: "like-wrap",
+      onmouseenter: function () { clearTimeout(hideT); showT = setTimeout(show, 380); },
+      onmouseleave: hide,
+      onkeydown: function (e) { if (e.key === "Escape") { pop.hidden = true; btn.focus(); } } }, pop, btn);
+  }
+
+  function captureSel(pid) {
+    lastSel = "";
+    try {
+      var sel = window.getSelection();
+      var box = document.querySelector('[data-post="' + pid + '"] .body');
+      if (sel && box && sel.rangeCount && box.contains(sel.anchorNode)) lastSel = sel.toString().trim();
+    } catch (e) {}
+  }
+
+  function startReply(key, p, withQuote) {
+    var text = withQuote ? (lastSel || snippet(p.text, 280)) : null;
+    lastSel = "";
+    var old = ui.reply[key], q = withQuote ? { author: p.author, text: text } : null;
+    if (old && old.quote && q) {
+      // a second quote joins the first in the same message (up to 6); the same passage twice is kept once
+      var all = [old.quote].concat(old.more || []);
+      if (!all.some(function (x) { return x.author === q.author && x.text === q.text; }) && all.length < 6) old.more = (old.more || []).concat([q]);
+    } else ui.reply[key] = { to: p.id, author: p.author, quote: q, preview: snippet(p.text, 120) };
+    // replying to a member tags them, with or without a quote (a member's report, 11.11.2026), unless it is a private talk between two (where they are the only other reader anyway)
+    if (p.author !== state.me && p.author !== AI) {
+      var at = findPost(p.id), sp = at && at.s;
+      if (!(sp && sp.kind === "chat" && !sp.public && sp.members.length <= 2)) {
+        var dk = "reply-" + key, nm = "@" + user(p.author).name, cur = ui.drafts[dk] || "";
+        if (cur.indexOf(nm) === -1) ui.drafts[dk] = nm + " " + cur;
+      }
+    }
+    renderMain();
+    // the writing box comes to the reader softly: a gentle scroll to it, the cursor already inside, and the "replying to" strip settling in once
+    var ta = document.getElementById("reply-" + key);
+    if (ta) {
+      ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
+      var box = ta.closest(".composer"), rp = box && box.querySelector(".replying");
+      if (rp && !STILL) { rp.classList.remove("rp-in"); void rp.offsetWidth; rp.classList.add("rp-in"); }
+    }
+  }
+
+  function toggleReact(p, e) {
+    p.reactions = p.reactions || {};
+    var arr = p.reactions[e] = p.reactions[e] || [];
+    var i = arr.indexOf(state.me);
+    // no marking one's own message (the database holds the same rule, update-48.sql); taking back an old mark is still allowed
+    if (i === -1 && p.author === state.me) { if (!arr.length) delete p.reactions[e]; toast("אי אפשר לסמן את ההודעה של עצמך."); return; }
+    if (i === -1) arr.push(state.me); else arr.splice(i, 1);
+    if (!arr.length) delete p.reactions[e];
+    if (i === -1 && p.author !== state.me) {
+      var x = allItems().find(function (y) { return y.p === p; });
+      if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + (x.t ? " " + W("בדיון", "בחידוש") + " \"" + x.t.title + "\"" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
+    }
+    // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
+    var ds = ui.dockOpen && dockSpaceObj();
+    var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };
+    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { saveDirect(rx); renderDock(); } else { saveDirect(rx); renderMain(); }
+    // a mark just added comes alive (LX_REACT); one taken back settles back
+    popMark(p.id, e, i === -1);
+  }
+  // The motion of a mark is remembered for a moment, so it survives the redraws that follow a click on the real site: the write goes out
+  // and the live channel echoes it back, which rebuilds the page and replaces the button a few hundred milliseconds into its motion.
+  // After every redraw, applyPops finds the new button and carries the motion on from the point it had reached (a negative delay),
+  // so it plays once, whole, and never restarts.
+  var POPS = {};
+  function popMark(pid, e, given) {
+    if (!LX_REACT || STILL) return;
+    POPS[pid + "|" + e] = { t: performance.now(), cls: given ? "lx-pop" : "lx-unpop" };
+    applyPops();
+  }
+  // the bloom of a mark just given, centred on its icon: a fine ring that opens out and fades, and five tiny sparks, blue and gold,
+  // that drift outward and vanish. Drawn on the button itself, so it follows the button through a redraw like the rest of the motion
+  function burst(b, age) {
+    var old = b.querySelector(".rx-burst"); if (old) old.remove();
+    var ic = b.querySelector(".ic"); if (!ic) return;
+    var br = b.getBoundingClientRect(), ir = ic.getBoundingClientRect();
+    var bu = h("span", { class: "rx-burst", "aria-hidden": "true", style: "left:" + Math.round(ir.left - br.left + ir.width / 2 - b.clientLeft) + "px;top:" + Math.round(ir.top - br.top + ir.height / 2 - b.clientTop) + "px" },
+      h("i", { class: "rx-ring" }));
+    [0, 72, 144, 216, 288].forEach(function (a) { bu.appendChild(h("i", { class: "rx-spark", style: "--a:" + (a + 18) + "deg" })); });
+    b.appendChild(bu);
+    setTimeout(function () { bu.remove(); }, Math.max(0, 760 - (age || 0)));
+  }
+  function applyPops() {
+    if (STILL) { POPS = {}; return; }
+    var now = performance.now();
+    Object.keys(POPS).forEach(function (k) {
+      var pp = POPS[k], age = now - pp.t;
+      if (age > 760) { delete POPS[k]; return; }
+      var cut = k.lastIndexOf("|"), pid = k.slice(0, cut), e = k.slice(cut + 1);
+      document.querySelectorAll('[id="post-' + pid + '"] [data-rx="' + e + '"]').forEach(function (b) {
+        if (b._popT === pp.t) return;   // already moving
+        b.classList.remove("lx-pop", "lx-unpop");
+        b.style.setProperty("--pop-d", (-age / 1000).toFixed(3) + "s");
+        void b.offsetWidth; b.classList.add(pp.cls); b._popT = pp.t;
+        if (pp.cls === "lx-pop") burst(b, age);
+        setTimeout(function () { b.classList.remove(pp.cls); b.style.removeProperty("--pop-d"); b._popT = null; }, Math.max(0, 760 - age));
+      });
+    });
+  }
+

@@ -1,0 +1,632 @@
+  // ---------- attachments: images, PDF and audio ----------
+  // in the real site the file goes to Storage and the post keeps only its path, name, type and size;
+  // in the prototype it is kept inside the post, small enough for the browser
+  var MAX_FILE = 20 * 1024 * 1024;
+  function attSpace(key) {
+    if (key.indexOf("new-") === 0) return key.slice(4);
+    var t = state.threads.find(function (x) { return x.id === key; });
+    return t ? t.spaceId : key;
+  }
+  function attBusy(key) {
+    if (!(ui.att[key] || []).some(function (a) { return a.uploading; })) return false;
+    toast("רגע, הקובץ עוד עולה…");
+    return true;
+  }
+  function shrinkImage(file, max) {
+    return new Promise(function (ok, no) {
+      var img = new Image(), src = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(src);
+        var k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        c.toBlob(function (b) { if (b) ok(b); else no(); }, "image/jpeg", .85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(src); no({ unreadable: true }); };
+      img.src = src;
+    });
+  }
+  function uploadAtt(key, file) {
+    var list = ui.att[key] = ui.att[key] || [];
+    if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
+    var a = { name: file.name, type: file.type, size: file.size, uploading: true };
+    list.push(a); renderMain();
+    var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file);
+    ready.then(function (blob) {
+      if (blob.size > MAX_FILE) throw { big: true };
+      a.type = blob.type || a.type; a.size = blob.size;
+      return window.LADAAT_DB.uploadFile(attSpace(key), blob, a.type);
+    }).then(function (path) { a.path = path; delete a.uploading; renderMain(); }, function (e) {
+      var i = list.indexOf(a); if (i !== -1) list.splice(i, 1);
+      renderMain();
+      toast(e && e.big ? "הקובץ גדול מדי (עד 20MB)." : e && e.unreadable ? "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG." : "העלאת הקובץ לא הצליחה. נסה שוב.");
+    });
+  }
+  // where a file is opened from: inside the post (prototype), or a signed link to Storage (the real site)
+  function fileSrc(el, a, asBlob, attr) {
+    attr = attr || "src";
+    // content inside the post exists only in the prototype and the demo; on the real site anything there was written by hand and is ignored (update-53.sql refuses it too)
+    if (a.data && !LIVE) { el[attr] = asBlob ? dataToBlobUrl(a.data) : a.data; return el; }
+    if (!a.path || !LIVE) return el;
+    var ref = "files:" + a.path, now = window.LADAAT_DB.fileUrlNow(ref);
+    if (now) el[attr] = now;
+    else window.LADAAT_DB.fileUrl(ref).then(function (u) { el[attr] = u; }, function () {
+      if (el.parentNode) el.replaceWith(attr === "href" ? "" : h("span", { class: "where", text: "הקובץ לא זמין" }));
+    });
+    return el;
+  }
+  // a profile photo: a picture inside the profile (prototype, older members) or a path in Storage
+  function photoSrc(el, ref) {
+    if (!LIVE || !/^photos:/.test(ref)) { el.src = ref; return el; }
+    var now = window.LADAAT_DB.fileUrlNow(ref);
+    if (now) el.src = now; else window.LADAAT_DB.fileUrl(ref).then(function (u) { el.src = u; }, function () {});
+    return el;
+  }
+  // paste and drop of a file into a writing box (data-fk names its attachment list): the same path as the attach button, with the same type and size limits.
+  // A paste that carries words stays plain text; the box's own handlers keep that. Boxes with no attachment list (edit, quick share) are left alone
+  // a field with a length limit (a title, a mail's subject, a signature) shows how much is left once it is near the limit,
+  // and a paste longer than the room left says that only its beginning went in (the browser cuts it quietly otherwise)
+  function limitOf(el) { return el && /^(INPUT|TEXTAREA)$/.test(el.tagName) && el.maxLength > 0 ? el.maxLength : 0; }
+  function lenNote(el) {
+    var max = limitOf(el); if (!max) return;
+    var left = max - el.value.length, near = left <= Math.max(8, Math.round(max * 0.15));
+    var n = el.nextElementSibling && el.nextElementSibling.classList.contains("len-left") ? el.nextElementSibling : null;
+    if (!near) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement("span"); n.className = "len-left"; n.setAttribute("aria-live", "polite"); el.insertAdjacentElement("afterend", n); }
+    n.textContent = left <= 0 ? "הגעת לאורך המרבי" : left === 1 ? "נשאר תו אחד" : "נשארו " + left + " תווים";
+  }
+  document.addEventListener("input", function (e) { lenNote(e.target); }, true);
+  document.addEventListener("paste", function (e) {
+    var el = e.target, max = limitOf(el); if (!max) return;
+    var tx = (e.clipboardData && e.clipboardData.getData("text/plain")) || "", a = el.selectionStart, b = el.selectionEnd;
+    var room = max - el.value.length + (a != null && b != null ? b - a : 0);
+    if (tx.length > room) toast("הטקסט ארוך מהמותר כאן. נכנסו רק " + Math.max(0, room) + " התווים הראשונים.");
+  }, true);
+  function dropKey(t) { var b = t && t.closest ? t.closest("[data-fk]") : null; return b ? b.getAttribute("data-fk") : null; }
+  document.addEventListener("paste", function (e) {
+    var key = dropKey(e.target), cd = e.clipboardData; if (!key || !cd) return;
+    var files = [].slice.call(cd.files || []), tx = cd.getData("text/plain");
+    if (!tx) { if (!files.length) return; e.preventDefault(); e.stopPropagation(); files.forEach(function (f) { addFile(key, f); }); return; }
+    // words with pictures (Word, a web page): the words go on into the box as usual, and the pictures become attachments.
+    // A table copied from Excel also arrives with a picture of its cells, so that one is left out.
+    var html = cd.getData("text/html") || "";
+    if (!/<img[\s>]/i.test(html) || /urn:schemas-microsoft-com:office:excel|ProgId content=Excel/i.test(html)) return;
+    var imgs = []; try { imgs = [].slice.call(new DOMParser().parseFromString(html, "text/html").images); } catch (e0) {}
+    var got = files.filter(function (f) { return /^image\//.test(f.type); }).slice(0, imgs.length || 1);
+    if (!got.length) imgs.slice(0, 10).forEach(function (im, i) {
+      var m = /^data:(image\/(png|jpeg|gif|webp));base64,([A-Za-z0-9+\/=\s]+)$/.exec(im.getAttribute("src") || ""); if (!m) return;
+      try { var bin = atob(m[3].replace(/\s/g, "")), a = new Uint8Array(bin.length); for (var j = 0; j < bin.length; j++) a[j] = bin.charCodeAt(j);
+        got.push(new File([a], "image-" + (i + 1) + "." + (m[2] === "jpeg" ? "jpg" : m[2]), { type: m[1] })); } catch (e1) {}
+    });
+    got.forEach(function (f) { addFile(key, f); });
+    if (!got.length && imgs.length) toast("התמונות שבטקסט לא עברו בהדבקה. אפשר להעתיק ולהדביק כל תמונה בנפרד.");
+  }, true);
+  document.addEventListener("drop", function (e) {
+    var key = dropKey(e.target), dt = e.dataTransfer; if (!key || !dt || !dt.files || !dt.files.length) return;
+    e.preventDefault(); e.stopPropagation();
+    [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
+  }, true);
+  function attachBtn(key) {
+    var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
+      [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
+      e.target.value = "";
+    } });
+    return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
+  }
+  var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  // Word: only .docx (a .docm or an old .doc may carry macros); a browser that gives no type for it gets it from the name
+  function attType(file) {
+    var n = String(file.name || "").toLowerCase();
+    if (/\.(docm|dotm|doc|dot)$/.test(n)) return null;
+    if (/\.docx$/.test(n) && (!file.type || file.type === DOCX || file.type === "application/octet-stream")) return DOCX;
+    return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
+  }
+  function addFile(key, file) {
+    var ft = attType(file);
+    if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
+    if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
+    if (LIVE) { uploadAtt(key, file); return; }
+    var list = ui.att[key] = ui.att[key] || [];
+    if (/^image\//.test(file.type)) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          list.push({ name: file.name, type: "image/jpeg", data: c.toDataURL("image/jpeg", .82) }); renderMain();
+        };
+        img.onerror = function () { toast("לא הצלחתי לקרוא את התמונה"); };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+      return;
+    }
+    if (file.size > 1.5 * 1024 * 1024) { toast("הקובץ גדול מדי (עד 1.5MB)."); return; }
+    var r2 = new FileReader();
+    r2.onload = function () { list.push({ name: file.name, type: file.type || "application/octet-stream", size: file.size, data: r2.result }); renderMain(); };
+    r2.readAsDataURL(file);
+  }
+  function attChips(key) {
+    var list = ui.att[key] || [];
+    if (!list.length) return null;
+    return h("div", { class: "src-chips" }, list.map(function (a, i) {
+      return h("span", { class: "src-chip" }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : "")) : (/^image/.test(a.type) ? "תמונה: " : /pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { list.splice(i, 1); renderMain(); } }, "✕"));
+    }));
+  }
+  function dataToBlobUrl(data) {
+    var parts = data.split(","), mime = (parts[0].match(/data:([^;]+)/) || [])[1] || "application/octet-stream";
+    var bin = atob(parts[1]), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([arr], { type: mime }));
+  }
+  function attachmentsEl(p) {
+    if (!p.files || !p.files.length) return null;
+    return h("div", { class: "atts" }, p.files.map(function (a) {
+      if (/^image\//.test(a.type)) return h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: "lazy" }), a));
+      if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
+      if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
+      if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
+      // a PDF is shown inside the post, in a frame of its own that scrolls
+      if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
+        h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name })), pdfView(a, p.id));
+      return h("button", { class: "att-file", type: "button", onclick: function () { openModal({ kind: "file", file: a }); } }, icon("clip"), h("span", { text: a.name }),
+        h("span", { class: "where", text: !a.size ? "" : a.size < 1024 * 1024 ? Math.max(1, Math.round(a.size / 1024)) + " KB" : (a.size / 1024 / 1024).toFixed(1) + " MB" }));
+    }));
+  }
+  // a Word file: a quiet card as wide as a PDF, with its name, its size and "הורדה"; it is only downloaded (Content-Disposition: attachment), never opened here
+  function fileSize(n) { return !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB"; }
+  function docxCard(a) {
+    var btn = h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+      if (a.data && !LIVE) { var x = h("a", { href: dataToBlobUrl(a.data), download: a.name }); document.body.appendChild(x); x.click(); x.remove(); return; }
+      if (!a.path || !LIVE) return;
+      btn.disabled = true;
+      window.LADAAT_DB.fileDownloadUrl("files:" + a.path, a.name).then(function (u) { btn.disabled = false; var x = h("a", { href: u, download: a.name, rel: "noopener" }); document.body.appendChild(x); x.click(); x.remove(); },
+        function () { btn.disabled = false; toast("הקובץ לא זמין כרגע."); });
+    } }, icon("download"), "הורדה");
+    return h("div", { class: "att-doc" },
+      h("span", { class: "att-doc-ic", "aria-hidden": "true" }, "W"),
+      h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: ["מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
+      btn);
+  }
+  // A Word file is read inside the message as well: mammoth.js (kept on this site, mammoth.browser.min.js, loaded only when a Word file is
+  // on the page; no outside viewer, which would send the file away and which the members' filters block) turns it into plain HTML, which
+  // is then cleaned to a short list of tags: no scripts, no styles, no frames, links only to http(s) and never opening by themselves,
+  // pictures only as data URIs. The frame is kept between redraws, like the PDF's.
+  var mammothLib = null, docxFrames = {};
+  function loadMammoth() {
+    if (!mammothLib) mammothLib = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "mammoth.browser.min.js?v=1.8.0";
+      s.onload = function () { if (window.mammoth) ok(window.mammoth); else { mammothLib = null; no(); } };
+      s.onerror = function () { mammothLib = null; no(); };
+      document.head.appendChild(s);
+    });
+    return mammothLib;
+  }
+  var DOCX_TAGS = { P: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, STRONG: 1, B: 1, EM: 1, I: 1, U: 1, S: 1, SUP: 1, SUB: 1, BR: 1, UL: 1, OL: 1, LI: 1,
+    TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TD: 1, TH: 1, BLOCKQUOTE: 1, IMG: 1, A: 1, SPAN: 1 };
+  var DOCX_DROP = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, LINK: 1, META: 1, FORM: 1, INPUT: 1, BUTTON: 1, TEXTAREA: 1, SELECT: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1, VIDEO: 1, AUDIO: 1, SOURCE: 1 };
+  function docxClean(html) {
+    var doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html"), root = doc.body.firstChild, out = document.createElement("div");
+    (function copy(from, to) {
+      [].slice.call(from.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.nodeValue)); return; }
+        if (n.nodeType !== 1 || DOCX_DROP[n.tagName]) return;
+        if (!DOCX_TAGS[n.tagName]) { copy(n, to); return; }   // an unknown tag gives way to its words
+        var el = document.createElement(n.tagName.toLowerCase());
+        if (n.tagName === "IMG") {
+          var src = n.getAttribute("src") || "";
+          if (!/^data:image\/(png|jpe?g|gif|webp|bmp);base64,[a-z0-9+\/=\s]+$/i.test(src)) return;
+          el.src = src; el.alt = (n.getAttribute("alt") || "").slice(0, 200); el.loading = "lazy";
+        } else if (n.tagName === "A") {
+          var href = n.getAttribute("href") || "";
+          if (/^https?:\/\//i.test(href)) { el.href = href; el.target = "_blank"; el.rel = "noopener noreferrer nofollow"; }
+          else { copy(n, to); return; }
+        } else if (n.tagName === "TD" || n.tagName === "TH") {
+          ["colspan", "rowspan"].forEach(function (k) { var v = parseInt(n.getAttribute(k), 10); if (v > 1 && v < 50) el.setAttribute(k, String(v)); });
+        }
+        to.appendChild(el); copy(n, el);
+      });
+    })(root, out);
+    return out;
+  }
+  function docxView(a, postId) {
+    var key = a.path || postId + "|" + a.name, old = docxFrames[key];
+    if (old) return old;
+    var box = docxFrames[key] = h("div", { class: "att-docx-pages", tabindex: "0", "aria-label": a.name }, h("span", { class: "where", text: "טוען את המסמך…" }));
+    var bytes = a.data && !LIVE ? fetch(a.data).then(function (r) { return r.arrayBuffer(); })
+      : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path).then(function (u) { return fetch(u); }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); })
+      : Promise.reject();
+    Promise.all([loadMammoth(), bytes]).then(function (r) { return r[0].convertToHtml({ arrayBuffer: r[1] }); }).then(function (res) {
+      var body = docxClean(res.value || "");
+      body.className = "docx-body"; body.setAttribute("dir", "auto");
+      if (!body.textContent.trim() && !body.querySelector("img")) { box.replaceChildren(h("span", { class: "where", text: "המסמך ריק, או שאי אפשר להציג אותו כאן. אפשר להוריד אותו." })); return; }
+      box.replaceChildren(body);
+    }, function () { box.classList.add("att-docx-off"); box.replaceChildren(h("span", { class: "where", text: "לא הצלחנו להציג את המסמך כאן. אפשר להוריד אותו." })); delete docxFrames[key]; });
+    return box;
+  }
+  // PDF pages are drawn by PDF.js (loaded on first use), so they show the same way on a computer and a phone.
+  // The frame is kept between redraws, so it does not reload or jump back to the first page.
+  var pdfLib = null, pdfFrames = {};
+  function loadPdfJs() {
+    if (!pdfLib) pdfLib = new Promise(function (ok, no) {
+      var base = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+      var s = document.createElement("script");
+      s.src = base + "pdf.min.js";
+      s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js"; ok(window.pdfjsLib); };
+      s.onerror = function () { pdfLib = null; no(); };
+      document.head.appendChild(s);
+    });
+    return pdfLib;
+  }
+  function pdfView(a, postId) {
+    var key = a.path || postId + "|" + a.name, old = pdfFrames[key];
+    if (old) { old.back = true; requestAnimationFrame(function () { old.scrollTop = old.lastTop || 0; old.back = false; }); return old; }
+    // the pages are drawn left to right, as the PDF was made; drawn right to left (as the site is), the letters scatter
+    var box = pdfFrames[key] = h("div", { class: "att-pdf-pages", dir: "ltr", tabindex: "0", "aria-label": a.name,
+      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0;display:flex;flex-direction:column;gap:6px" },
+      h("span", { class: "where", text: "טוען את הקובץ…" }));
+    box.addEventListener("scroll", function () { if (box.isConnected && !box.back) box.lastTop = box.scrollTop; });
+    var url = a.data && !LIVE ? Promise.resolve(dataToBlobUrl(a.data)) : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path) : Promise.reject();
+    Promise.all([loadPdfJs(), url]).then(function (r) { return r[0].getDocument({ url: r[1], isEvalSupported: false }).promise; }).then(function (doc) {
+      box.replaceChildren();
+      var ratio = window.devicePixelRatio || 1;
+      // each page waits until it is close to being seen
+      var seen = new IntersectionObserver(function (es) {
+        es.forEach(function (e) {
+          if (!e.isIntersecting || e.target.drawn) return;
+          e.target.drawn = true; seen.unobserve(e.target);
+          doc.getPage(e.target.pageNo).then(function (pg) {
+            var c = e.target, vp = pg.getViewport({ scale: (c.clientWidth || 600) / pg.getViewport({ scale: 1 }).width * ratio });
+            c.width = vp.width; c.height = vp.height; c.style.aspectRatio = vp.width + "/" + vp.height;
+            var ctx = c.getContext("2d"); ctx.direction = "ltr";
+            pg.render({ canvasContext: ctx, viewport: vp });
+          });
+        });
+      }, { root: box, rootMargin: "600px 0px" });
+      doc.getPage(1).then(function (first) {
+        var v1 = first.getViewport({ scale: 1 });
+        for (var i = 1; i <= doc.numPages; i++) {
+          var c = h("canvas", { "aria-label": "עמוד " + i, style: "display:block;width:100%;height:auto;flex:none;aspect-ratio:" + v1.width + "/" + v1.height + ";background:#fff;box-shadow:0 1px 3px rgb(0 0 0 / .15)" });
+          c.pageNo = i; box.appendChild(c); seen.observe(c);
+        }
+      });
+    }, function () { box.style.height = "auto"; box.replaceChildren(h("span", { class: "where", text: "הקובץ לא זמין" })); delete pdfFrames[key]; });
+    return box;
+  }
+  function fileModal(m) {
+    var a = m.file, view;
+    if (/^image\//.test(a.type)) view = fileSrc(h("img", { alt: a.name, style: "max-width:100%;border-radius:8px" }), a);
+    else view = fileSrc(h("iframe", { title: a.name, sandbox: "", style: "width:100%;height:70vh;border:1px solid var(--line);border-radius:8px" }), a, true);
+    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": a.name }, h("h3", { text: a.name }), view);
+  }
+
+  // ---------- polls ----------
+  function pollForm(key) {
+    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?" });
+    // one field per answer: א, ב, ג to start, more on request
+    var LETTERS = "אבגדהוזח";
+    ui.pollN = ui.pollN || {};
+    var n = ui.pollN[key] || 3;
+    var fields = [];
+    for (var i = 0; i < n; i++) fields.push(h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳" }));
+    function addPoll() {
+      var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
+      if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return; }
+      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; renderMain();
+    }
+    return h("div", { class: "src-form poll-form" }, q, fields,
+      h("div", { class: "row" },
+        n < LETTERS.length ? h("button", { class: "act", type: "button", onclick: function () {
+          // keep what was already typed when another field is added
+          var vals = fields.map(function (f) { return f.value; }), qv = q.value;
+          ui.pollN[key] = n + 1; renderMain();
+          setTimeout(function () {
+            var qi = document.getElementById("poll-q-" + key); if (qi) qi.value = qv;
+            vals.forEach(function (v, j) { var f = document.getElementById("poll-o-" + key + "-" + j); if (f) f.value = v; });
+            var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus();
+          }, 0);
+        } }, "＋ תשובה נוספת") : null,
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
+  }
+  function pollChip(key) {
+    var pl = ui.poll[key]; if (!pl) return null;
+    return h("div", { class: "src-chips" }, h("span", { class: "src-chip" }, "סקר: " + pl.q,
+      h("button", { type: "button", "aria-label": "הסרת הסקר", onclick: function () { delete ui.poll[key]; renderMain(); } }, "✕")));
+  }
+  function attachPoll(msg, key) {
+    var pl = ui.poll[key]; if (!pl) return;
+    msg.poll = { q: pl.q, opts: pl.opts.map(function (x) { return { t: x, votes: [] }; }) };
+    delete ui.poll[key];
+  }
+  // Polls are private: nobody sees who voted for what. Before voting a member sees only how many members took part; after voting, the percentage of each answer.
+  // On the real site (update-47.sql) the database holds back the other members' votes: p.poll.voters is the number who voted and o.n the count of an answer
+  // (sent only to a member who voted); in the prototype the votes sit in the post and the same rules are applied when drawing.
+  function pollStats(p) {
+    var opts = p.poll.opts, mine = -1;
+    opts.forEach(function (o, i) { if (o.votes.indexOf(state.me) !== -1) mine = i; });
+    var counts, total;
+    if (p.poll.voters != null) { total = p.poll.voters; counts = opts.map(function (o) { return o.n == null ? 0 : o.n; }); }
+    else { counts = opts.map(function (o) { return o.votes.length; }); total = counts.reduce(function (a, n) { return a + n; }, 0); }
+    // out of the members who can see the poll: everyone in an open place, only the space's members in a private forum or chat
+    var at = findPost(p.id), who = at && at.s ? members(at.s).length : state.users.length;
+    return { mine: mine, counts: counts, total: total, members: Math.max(1, who, total), othersVoted: total - (mine === -1 ? 0 : 1) > 0 };
+  }
+  function pollEl(p) {
+    if (!p.poll) return null;
+    var st = pollStats(p), voted = st.mine !== -1, pct = function (n) { return st.total ? Math.round(100 * n / st.total) : 0; };
+    function vote(i) {
+      var was = st.mine === i, opt = was ? null : i;
+      if (LIVE && state.pollPriv) {
+        window.LADAAT_DB.pollVote(p.id, opt).then(function (r) {
+          p.poll.opts.forEach(function (x, j) { x.votes = j === opt ? [state.me] : []; x.n = r.counts ? r.counts[j] : undefined; });
+          p.poll.voters = r.voters; renderMain();
+        }, function () { toast("ההצבעה לא נשמרה. נסה שוב בעוד רגע."); });
+        return;
+      }
+      p.poll.opts.forEach(function (x, j) { x.votes = x.votes.filter(function (v) { return v !== state.me; }); if (j === opt) x.votes.push(state.me); });
+      save(); renderMain();
+    }
+    return h("div", { class: "poll" },
+      h("b", { class: "poll-q", text: p.poll.q }),
+      p.poll.opts.map(function (o, i) {
+        var mine = st.mine === i;
+        return h("button", { class: "poll-opt" + (mine ? " on" : ""), type: "button", onclick: function () { vote(i); } },
+          voted ? h("span", { class: "poll-bar", style: "width:" + pct(st.counts[i]) + "%" }) : null,
+          h("span", { class: "poll-t", text: (mine ? "✓ " : "") + o.t }),
+          voted ? h("span", { class: "poll-n", text: pct(st.counts[i]) + "%" }) : null);
+      }),
+      h("span", { class: "where", text: voted
+        ? "הצביעו " + st.total + " מתוך " + st.members + " חברים · לחיצה על התשובה שלך מבטלת"
+        : st.total + " מתוך " + st.members + " חברים כבר הצביעו (" + Math.round(100 * st.total / st.members) + "%). התוצאות נחשפות אחרי ההצבעה, וההצבעה אישית." }));
+  }
+  // ---------- asking the AI to write in the thread, under its own name ----------
+  function aiAskBtn(key) {
+    ui.aiReq = ui.aiReq || {};
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
+  }
+  function aiReqForm(s, t, key) {
+    var rep = ui.reply[key];
+    var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?" });
+    setTimeout(function () { ta.focus(); }, 0);
+    function send() {
+      var r = ta.value.trim(); if (!r) { ta.focus(); return; }
+      ui.aiReq[key] = false;
+      askPublic(s, t, r, rep ? rep.to : null);
+      delete ui.reply[key];
+    }
+    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    return h("div", { class: "ai-req" },
+      h("b", { text: "בקשה מ" + aiCfg().name }),
+      h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
+      ta, engineSeg(),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; renderMain(); } }, "ביטול"),
+        h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
+  }
+  function askPublic(s, t, request, replyToId, ok) {
+    if (!needSample()) return;
+    if (!ok) return aiGate("post", [s], function (cs) { askPublic(s, t, request, replyToId, { consent: cs }); });
+    if (!charge("post")) return;
+    var c = aiCfg();
+    aiBegin();
+    var prompt =
+      "אתה \"" + c.name + "\", נציג ה-AI של הקהילה ״לדעת״, קהילה של אנשי הגות ולומדי תורה. " + aiName(state.me) + " ביקש ממך לכתוב הודעה שתתפרסם בשרשור, בשמך, לעיני כל המשתתפים.\n" +
+      "כללי יסוד: כתוב בעברית. עד 200 מילים אלא אם ביקשו יותר. אל תמציא מקורות או עובדות; כשאינך בטוח, אמור זאת. אל תפתח במילים כמו ״בהחלט״ או ״שאלה מצוינת״. בלי Markdown, אבל אפשר כותרת בשורה שמתחילה ב-## ותבליטים שמתחילים ב-•.\n" +
+      privateRule(s) + "\n\n" +
+      guideText(s.id) +
+      (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
+      (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
+      "\nהמקום: " + whereText(s) + "\nנושא השרשור: " + t.title + "\n\nהשיחה עד עכשיו:\n" + transcript(t.posts, 40) + "\n\n" +
+      "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nכתוב רק את ההודעה עצמה.";
+    var post = { id: uid("p"), author: AI, text: "כותב…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
+    if (replyToId) post.replyTo = replyToId;
+    // the server saves the post in the AI's name (update-14.sql); the browser only shows it
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t.id, replyTo: replyToId || null } });
+    t.posts.push(post);
+    render();
+    setTimeout(function () { var el = document.getElementById("post-" + post.id); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 30);
+    function paint() { var el = document.querySelector('[data-post="' + post.id + '"] .body'); if (el) el.textContent = post.text; }
+    sample(prompt, { cache: false, onText: function (u) { if (u.text) { post.text = u.text; paint(); } } })
+      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("ההודעה של הנציג פורסמה בשרשור"); })
+      .catch(function (e) {
+        t.posts = t.posts.filter(function (x) { return x.id !== post.id; });
+        refund("post"); save(); render(); toast(aiError(e));
+      });
+  }
+
+  // a title for a new thread, from what the member already wrote; nothing is published until they press "פרסום"
+  function suggestTitle(s, titleId, bodyId, err, ok) {
+    var body = (document.getElementById(bodyId) || {}).value || "";
+    if (ui.aiTitle || !needSample()) return;
+    if (body.trim().length < 20) { err.textContent = "כתוב קודם את התוכן, והעוזר יציע לו כותרת."; return; }
+    if (!ok) return aiGate("title", [s], function (c) { suggestTitle(s, titleId, bodyId, err, { consent: c }); });
+    if (!charge("title")) return;
+    aiBegin();
+    var prompt = "הצע כותרת אחת קצרה (עד 8 מילים), עניינית ומכובדת, לשרשור דיון בבית מדרש תורני, לפי התוכן שלהלן. " +
+      "בלי מירכאות, בלי נקודה בסוף ובלי מילות פתיחה. כתוב רק את הכותרת.\n\nהתוכן:\n" + aiText(snippet(body, 3000));
+    ui.aiTitle = true; renderMain();
+    aiSend([s], ok.consent);
+    sample(prompt, { cache: false })
+      .then(function (res) {
+        var v = String(res && res.text || "").replace(/["״׳']/g, "").split("\n")[0].trim().slice(0, 120);
+        ui.drafts[titleId] = v;
+        var el = document.getElementById(titleId); if (el && v) el.value = v;
+      })
+      .catch(function (e) { refund("title"); toast(aiError(e)); })
+      .then(function () { ui.aiTitle = false; renderMain(); });
+  }
+  // a new post in an open space is read once, and one that may not suit the beit midrash is pointed out to the management
+  function aiCheckPost(s, t, p) {
+    if (!FEATURES.ai || !aiCfg().enabled || !aiAuto("flag") || !s || !s.public || !sample || String(p.text || "").length < 40) return;
+    if (!freeAI("flag") && balance() < price("flag")) return;
+    meterKind = "flag";
+    aiBegin();
+    var text = aiText(snippet(p.text, 4000));
+    aiSend([s], false, { post: { id: p.id, space: s.id, thread: t ? t.id : null } });
+    sample.json("בדוק אם ההודעה הבאה, שנכתבה בבית מדרש תורני, מכילה לשון פוגענית, ניבול פה, השמצה של אדם, פרסומת, או תוכן שאינו הולם בית מדרש. " +
+      "מחלוקת חריפה לגופו של עניין וביקורת עניינית הן בסדר גמור. החזר JSON בלבד: {\"flag\":true או false,\"reason\":\"משפט קצר\"}\n\nההודעה:\n" + text, { cache: false })
+      .catch(function () {});
+  }
+
+  // ---------- voice messages: record, send as a file in Storage (Opus, about 24 kbit/s), play with a waveform ----------
+  // The recording is an ordinary attachment { type: audio/…, voice: true, dur: seconds, peaks: [0..100] } on the post, so storage, access rules,
+  // mail and deletion are the ones files already have. The post's text is "הקלטה קולית (0:42)" unless the member wrote something.
+  var VOICE_MAX = 300, VOICE_BARS = 40, VOICE_MARK = /^הקלטה קולית \(\d+:\d\d\)$/;
+  var rec = null, voiceAud = {}, voiceTx = {};
+  function fmtDur(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function micMsg(err) {
+    var n = err && err.name;
+    if (n === "NotAllowedError" || n === "SecurityError") return "הגישה למיקרופון נחסמה. כדי להקליט, יש להתיר את המיקרופון לאתר הזה (בסמל שליד כתובת האתר) ולנסות שוב.";
+    if (n === "NotFoundError" || n === "OverconstrainedError") return "לא נמצא מיקרופון במחשב.";
+    if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגרו אותה ונסה שוב.";
+    return "לא הצלחנו להפעיל את המיקרופון.";
+  }
+  function voiceBtn(key) {
+    if (rec && rec.key === key) return rec.panel;
+    return h("button", { class: "act tool-voice", type: "button", disabled: !!rec, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: function () { recStart(key); } }, icon("mic"));
+  }
+  function recStart(key) {
+    if (rec) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast("הדפדפן הזה לא מאפשר הקלטה. נסה דפדפן עדכני, ובאתר המאובטח בלבד."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      if (rec) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var mt = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); }) || "";
+      var mr;
+      try { mr = new MediaRecorder(stream, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 }); }
+      catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); toast("לא הצלחנו להתחיל הקלטה בדפדפן הזה."); return; }
+      var r = rec = { key: key, mr: mr, stream: stream, chunks: [], levels: [], t0: Date.now(), cancel: false, away: 0, ticks: 0 };
+      try { var AC = window.AudioContext || window.webkitAudioContext; r.ctx = new AC(); var src = r.ctx.createMediaStreamSource(stream); r.an = r.ctx.createAnalyser(); r.an.fftSize = 512; src.connect(r.an); r.buf = new Uint8Array(r.an.fftSize); } catch (e) { r.an = null; }
+      var cv = h("canvas", { class: "vrec-wave", width: 240, height: 30, "aria-hidden": "true" }), tm = h("span", { class: "vrec-time", text: "0:00" });
+      r.cv = cv; r.tm = tm;
+      r.panel = h("span", { class: "vrec", role: "group", "aria-label": "הקלטה בעיצומה" },
+        h("i", { class: "vrec-dot", "aria-hidden": "true" }), cv, tm,
+        h("button", { class: "act", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
+        h("button", { class: "act", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+      mr.onstop = function () {
+        clearInterval(r.timer);
+        r.stream.getTracks().forEach(function (t) { t.stop(); });
+        try { if (r.ctx) r.ctx.close(); } catch (e) {}
+        var dur = (Date.now() - r.t0) / 1000;
+        if (rec === r) rec = null;
+        if (!r.cancel && r.chunks.length) {
+          if (dur < 1) toast("ההקלטה קצרה מדי.");
+          else addVoice(r.key, new Blob(r.chunks, { type: r.mr.mimeType || mt || "audio/webm" }), dur, voicePeaks(r.levels));
+        }
+        renderMain();
+      };
+      mr.start(1000);
+      r.timer = setInterval(recTick, 80);
+      renderMain();
+    }, function (err) { toast(micMsg(err)); });
+  }
+  function recTick() {
+    var r = rec; if (!r) return;
+    r.ticks++;
+    var lv = 0;
+    if (r.an) { r.an.getByteTimeDomainData(r.buf); var s = 0; for (var i = 0; i < r.buf.length; i++) { var v = (r.buf[i] - 128) / 128; s += v * v; } lv = Math.min(1, Math.sqrt(s / r.buf.length) * 3.2); }
+    r.levels.push(lv);
+    var el = (Date.now() - r.t0) / 1000;
+    r.tm.textContent = fmtDur(el);
+    var c = r.cv.getContext("2d"), W = r.cv.width, H = r.cv.height, n = 40, bw = W / n;
+    c.clearRect(0, 0, W, H); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#23405e";
+    var last = r.levels.slice(-n);
+    for (var k = 0; k < last.length; k++) {   // the newest bar on the right, the older ones move to the left
+      var h2 = Math.max(3, last[last.length - 1 - k] * (H - 4)), x = W - (k + 1) * bw;
+      c.fillRect(x + 1, (H - h2) / 2, Math.max(2, bw - 3), h2);
+    }
+    // the recording belongs to the composer it started in: if that is gone (the member went elsewhere), it ends rather than listen on
+    if (!r.panel.isConnected) { if (++r.away > 12) { toast("ההקלטה בוטלה כי עזבת את מקום הכתיבה."); recStop(true); } } else r.away = 0;
+    if (el >= VOICE_MAX) { toast("הגעת לחמש דקות, ההקלטה נעצרה והתווספה."); recStop(false); }
+  }
+  function recStop(cancel) {
+    var r = rec; if (!r) return;
+    r.cancel = !!cancel; clearInterval(r.timer);
+    if (r.mr.state !== "inactive") r.mr.stop();
+  }
+  // forty bars for the player, 0..100, taken from the levels heard while recording
+  function voicePeaks(levels) {
+    var out = [], n = VOICE_BARS, per = Math.max(1, levels.length / n), mx = 0.0001;
+    for (var i = 0; i < n; i++) { var a = Math.floor(i * per), b = Math.max(a + 1, Math.floor((i + 1) * per)), m = 0; for (var j = a; j < b && j < levels.length; j++) m = Math.max(m, levels[j]); out.push(m); mx = Math.max(mx, m); }
+    return out.map(function (v) { return Math.round(Math.sqrt(Math.min(1, v / mx)) * 100); });   // the square root lifts the quiet parts, so speech looks like speech
+  }
+  function addVoice(key, blob, dur, peaks) {
+    var list = ui.att[key] = ui.att[key] || [];
+    var type = String(blob.type || "audio/webm").split(";")[0], ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+    var a = { name: "הקלטה קולית." + ext, type: type, size: blob.size, voice: true, dur: Math.round(dur), peaks: peaks, uploading: true };
+    if (blob.size > MAX_FILE) { toast("ההקלטה גדולה מדי."); return; }
+    list.push(a);
+    function fail() { var i = list.indexOf(a); if (i !== -1) list.splice(i, 1); renderMain(); toast("העלאת ההקלטה לא הצליחה. נסה שוב."); }
+    if (LIVE) window.LADAAT_DB.uploadFile(attSpace(key), blob, type).then(function (path) { a.path = path; delete a.uploading; renderMain(); }, fail);
+    else { var fr = new FileReader(); fr.onload = function () { a.data = fr.result; delete a.uploading; renderMain(); }; fr.onerror = fail; fr.readAsDataURL(blob); }
+  }
+  function voiceOnly(p) { return VOICE_MARK.test(String(p.text || "").trim()) && (p.files || []).some(function (a) { return a.voice; }); }
+  function voiceEl(a, p) {
+    var id = a.path || (p.id + "|" + a.name), total = a.dur || 0;
+    var peaks = a.peaks && a.peaks.length ? a.peaks : new Array(VOICE_BARS).fill(45);
+    var aud = voiceAud[id];
+    if (!aud) { aud = voiceAud[id] = new Audio(); aud.preload = "none"; fileSrc(aud, a); }
+    // the room's quiet is taken off and neighbours are averaged, so the wave reads as speech and not as a flat comb
+    var floor = Math.min.apply(null, peaks);
+    var bars = peaks.map(function (v, i) {
+      var near = (peaks[Math.max(0, i - 1)] + v * 2 + peaks[Math.min(peaks.length - 1, i + 1)]) / 4;
+      return h("i", { style: "height:" + (3 + Math.round(Math.max(0, near - floor) / Math.max(1, 100 - floor) * 25)) + "px" });
+    });
+    var wave = h("div", { class: "vp-wave", role: "slider", tabindex: "0", "aria-label": "מקום בהקלטה", "aria-valuemin": "0", "aria-valuemax": String(total) }, bars);
+    var time = h("span", { class: "vp-time", text: fmtDur(total) });
+    var btn = h("button", { class: "vp-btn", type: "button", "aria-label": "ניגון" }, h("i", { class: "vp-ic" }));
+    var speed = h("button", { class: "vp-speed", type: "button", title: "מהירות ניגון" }, "1×");
+    var rates = [1, 1.5, 2];
+    function paint() {
+      var t = aud.currentTime || 0, frac = total ? Math.min(1, t / total) : 0, upto = Math.round(frac * bars.length);
+      bars.forEach(function (b, i) { b.className = i < upto ? "done" : ""; });
+      time.textContent = fmtDur(!aud.paused || t > 0.2 ? t : total);
+      wave.setAttribute("aria-valuenow", String(Math.round(t)));
+      btn.classList.toggle("on", !aud.paused); btn.setAttribute("aria-label", aud.paused ? "ניגון" : "עצירה");
+    }
+    aud.ontimeupdate = paint; aud.onplay = paint; aud.onpause = paint; aud.onended = function () { aud.currentTime = 0; paint(); };
+    aud.onerror = function () { if (!aud.dataset.retry) { aud.dataset.retry = "1"; aud.removeAttribute("src"); fileSrc(aud, a); } else toast("ההקלטה לא זמינה כרגע."); };
+    speed.textContent = (aud.playbackRate || 1) + "×";
+    speed.onclick = function () { var i = (rates.indexOf(aud.playbackRate) + 1) % rates.length; aud.playbackRate = rates[i]; speed.textContent = rates[i] + "×"; };
+    btn.onclick = function () {
+      if (!aud.paused) { aud.pause(); return; }
+      Object.keys(voiceAud).forEach(function (k) { if (voiceAud[k] !== aud) voiceAud[k].pause(); });
+      var pl = aud.play(); if (pl && pl.catch) pl.catch(function () { toast("ההקלטה לא זמינה כרגע."); });
+    };
+    function seek(e) {
+      var r = wave.getBoundingClientRect(), frac = Math.max(0, Math.min(1, (r.right - e.clientX) / r.width));   // right to left
+      aud.currentTime = frac * total; paint();
+    }
+    wave.addEventListener("click", seek);
+    wave.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") { aud.currentTime = Math.min(total, aud.currentTime + 5); e.preventDefault(); }
+      if (e.key === "ArrowRight") { aud.currentTime = Math.max(0, aud.currentTime - 5); e.preventDefault(); }
+    });
+    paint();
+    var tx = voiceTx[id], box = null;
+    if (tx && (tx.text || tx.err || tx.busy)) box = h("div", { class: "vp-tx" },
+      h("div", { class: "vp-tx-top" }, h("span", { class: "vp-tx-h", text: "טקסט ההקלטה" }),
+        tx.busy ? null : h("button", { class: "act vp-tx-x", type: "button", onclick: function () { delete voiceTx[id]; renderMain(); } }, "סגירה")),
+      tx.busy ? h("div", { class: "where", text: "מתמלל…" }) : tx.err ? h("div", { class: "err", text: tx.err }) : h("div", { class: "vp-tx-t", text: tx.text }),
+      tx.text ? h("span", { class: "where", text: "נכתב אוטומטית ועבר ליטוש קל, ייתכנו טעויות." }) : null);
+    var txBtn = !a.path && LIVE ? null : h("button", { class: "act vp-txbtn", type: "button", title: tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", "aria-label": tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", disabled: !!(tx && tx.busy), onclick: function () {
+      if (tx && tx.text) { delete voiceTx[id]; renderMain(); return; }
+      if (!LIVE) { voiceTx[id] = { err: "התמלול פועל באתר עצמו, לא בגרסת ההדגמה." }; renderMain(); return; }
+      voiceTx[id] = { busy: true }; renderMain();
+      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: a.path }).then(function (r) { voiceTx[id] = { text: r.text }; renderMain(); },
+        function (e) { voiceTx[id] = { err: calmErr(e, "voice text", "לא הצלחנו לכתוב את ההקלטה כרגע. נסה שוב בעוד רגע.") }; renderMain(); });
+    } }, icon("textlines"));
+    return h("div", { class: "vp" }, h("div", { class: "vp-row" }, btn, wave, time, speed, txBtn), box);
+  }
+
+  function composerExtras(key, withSources) {
+    return h("span", { class: "tools-row" },
+      withSources ? h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור") : null,
+      attachBtn(key), voiceBtn(key),
+      h("button", { class: "act tool-poll", type: "button", onclick: function () { ui.pollOpen[key] = !ui.pollOpen[key]; renderMain(); } }, icon("chart"), "סקר"));
+  }
+

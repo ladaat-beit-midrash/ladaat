@@ -1,0 +1,266 @@
+  // ---------- AI helper column ----------
+  function aiContext() {
+    var s = space(ui.space);
+    if (!s || !canSee(s) || !aiOn(s)) return null;
+    var t = ui.thread ? thread(ui.thread) : null;
+    return { s: s, t: t, key: t ? "t:" + t.id : "s:" + s.id, label: t ? "השרשור \"" + t.title + "\"" : spaceTitle(s) };
+  }
+  function chatLog(key) {
+    var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
+    return all[key] = all[key] || [];
+  }
+
+  function renderAside() {
+    var aside = document.getElementById("aside");
+    var ctx = aiContext();
+    aside.hidden = !ui.aiOpen || ui.space === "__network" || !ctx;
+    if (aside.hidden) { aside.replaceChildren(); return; }
+    if (ui.aiTab === "ask" && !aiFeat("ask")) ui.aiTab = "sum";
+    if (ui.aiTab === "sum" && !aiFeat("summary")) ui.aiTab = "ask";
+    var tabs = h("div", { class: "seg tabs", role: "group", "aria-label": "מצב העוזר" },
+      [["ask", "שאלה"], ["sum", "סיכום"]].filter(function (x) { return aiFeat(x[0] === "sum" ? "summary" : "ask"); }).map(function (x) {
+        return h("button", { type: "button", "aria-pressed": ui.aiTab === x[0] ? "true" : "false", onclick: function () { ui.aiTab = x[0]; renderAside(); } }, x[1]);
+      }));
+    var parts = ui.aiTab === "ask" ? askPane(ctx) : sumPane(ctx);
+    aside.replaceChildren(
+      h("div", { class: "aside-head" },
+        h("button", { type: "button", "aria-label": "סגירת העוזר", title: "סגירה", onclick: function () { setAiOpen(false); } }, "✕"),
+        h("b", { text: "✦ " + aiCfg().name }),
+        h("button", { class: "aside-bal", type: "button", onclick: function () { openModal({ kind: "credits" }); } }, balance() + " קרדיטים")),
+      h("div", { class: "aside-ctx", text: "מתייחס ל: " + ctx.label }),
+      tabs,
+      parts[0], parts[1]
+    );
+    var body = aside.querySelector(".aside-body"); if (body && ui.aiTab === "ask") body.scrollTop = body.scrollHeight;
+  }
+
+  function askPane(ctx) {
+    var log = chatLog(ctx.key);
+    var body = h("div", { class: "aside-body" },
+      log.length ? log.map(function (m, i) {
+        return h("div", { class: "msg " + (m.role === "user" ? "q" : "a") + (m.pending ? " pending" : ""), id: "ai-msg-" + i, text: m.text });
+      }) : [
+        h("div", { class: "private-note", text: "שאל את העוזר על הדיון. השיחה כאן פרטית: רק אתה רואה אותה, והיא לא מופיעה בפורום." }),
+        h("div", { class: "suggest" }, [
+          ctx.t ? "מה דעתך על הדיון?" : "על מה מדברים כאן לאחרונה?",
+          "אילו מקורות קשורים לנושא?",
+          "מה עמדות הצדדים במחלוקת?"
+        ].map(function (q) { return h("button", { type: "button", onclick: function () { askHelper(ctx, q); } }, q); }))
+      ]
+    );
+    var id = "ai-ask-" + ctx.key;
+    var ta = draftInput("textarea", id, "שאלה לעוזר…", {
+      onkeydown: function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }
+    });
+    function submit() {
+      var q = ta.value.trim(); if (!q || ui.aiBusy) return;
+      delete ui.drafts[id]; ta.value = "";
+      askHelper(ctx, q);
+    }
+    var foot = h("div", { class: "aside-foot" }, ta, engineSeg(),
+      h("div", { class: "row" },
+        log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn ai sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
+    return [body, foot];
+  }
+
+  // the assistant speaks only when spoken to; in a private forum or chat (such as the community committee)
+  // it answers exactly what was asked and may offer, in one line, to say more
+  function privateRule(s) {
+    var base = "אתה פועל רק כשפונים אליך ישירות, כמו עכשיו; אל תיזום ואל תגיב לדברים שלא הופנו אליך.";
+    if (!s || s.public) return base;
+    return base + " זהו מרחב פרטי (״" + spaceTitleNeutral(s) + "״): ענה רק על מה שנשאל, בלי להרחיב לנושאים שלא עלו בשאלה. אם יש נושאים נוספים שכדאי להתייחס אליהם, הצע זאת בשורה אחת בסוף (למשל: ״אם תרצה, אוכל להתייחס גם ל...״), בלי לפרט אותם.";
+  }
+  function askHelper(ctx, question, ok) {
+    if (ui.aiBusy || !needSample()) return;
+    if (!ok) return aiGate("ask", [ctx.s], function (c) { askHelper(ctx, question, { consent: c }); });
+    if (!charge("ask")) return;
+    var log = chatLog(ctx.key);
+    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : itemsOfSpace(ctx.s).slice(-60);
+    aiBegin();
+    var rules =
+      "אתה עוזר AI בתוך הקהילה ״לדעת״, קהילה של אנשי הגות ולומדי תורה. " + aiName(state.me) + " פונה אליך באופן פרטי, בחלונית צד; התשובה שלך לא מתפרסמת בפורום.\n" +
+      "כללי יסוד: כתוב בעברית. היה תמציתי (עד 150 מילים אלא אם ביקשו יותר). תן דעה כנה ומנומקת. אל תמציא מקורות או עובדות על אנשים. בלי Markdown.\n" +
+      privateRule(ctx.s) + "\n" +
+      (aiCfg().answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + aiCfg().answerRules + "\n\n" : "") +
+      guideText(ctx.s.id) +
+      "המקום: " + whereText(ctx.s) + "\n" + (ctx.t ? "נושא השרשור: " + ctx.t.title + "\n" : "") +
+      "\nהתוכן (מספור ההודעות ומי מגיב למי). כל הודעה מובאת כאן בשלמותה, גם אם קביעה קודמת בשיחה הזו אמרה שהיא קטועה:\n" + transcript(items, 200);
+    var turns = [{ role: "user", content: rules }];
+    log.filter(function (m) { return !m.pending && !m.failed; }).slice(-10).forEach(function (m) { turns.push({ role: m.role, content: aiText(m.text) }); });
+    turns.push({ role: "user", content: aiText(question) });
+
+    log.push({ role: "user", text: question });
+    var ans = { role: "assistant", text: "חושב…", pending: true };
+    log.push(ans);
+    var idx = log.length - 1;
+    ui.aiBusy = true; renderAside();
+    aiSend([ctx.s], ok.consent);
+    sample(turns, { cache: false, onText: function (u) {
+      ans.text = u.text;
+      var el = document.getElementById("ai-msg-" + idx); if (el) el.textContent = u.text;
+    } })
+      .then(function (res) { ans.text = res.text; })
+      .catch(function (e) { ans.text = aiError(e); ans.failed = true; refund("ask"); })
+      .then(function () { ans.pending = false; ui.aiBusy = false; save(); renderAside(); });
+  }
+
+  function sumPane(ctx) {
+    var sum = ui.sum;
+    var scopes = [];
+    if (ctx.t) scopes.push(["thread", "השרשור הזה"]);
+    scopes.push(["space", ctx.s.kind === "chat" ? "השיחה הזו" : "הפורום הזה"]);
+    scopes.push(["all", "כל המרחבים שלי"]);
+    if (sum.scope === "auto" || !scopes.some(function (x) { return x[0] === sum.scope; })) sum.scope = scopes[0][0];
+    if (!sum.kind) sum.kind = "full";
+    var key = sum.scope + "|" + ctx.key + "|" + sum.days + "|" + (sum.scope === "thread" ? sum.kind : "");
+    if (sum.key !== key && !sum.busy) { sum.text = ""; sum.ai = false; sum.key = key; }
+    var out = h("div", { class: "sum-out" + (sum.text ? (sum.ai ? " ai-made" : "") : " idle"), id: "sum-out", "aria-live": "polite",
+      text: sum.text || (sum.scope !== "thread" ? "הסיכום יפרט את הנושאים, ההחלטות, המחשבות והכיוונים בתקופה שבחרת."
+        : sum.kind === "map" ? "מפת העמדות: סיכום קצר של הדיון לפי העמדות, המקורות שהובאו לכל עמדה, והשאלות שנשארו פתוחות."
+        : "הסיכום יפרט מי טען מה, איפה המחלוקת, מה הוסכם ומה נשאר פתוח.") });
+    var body = h("div", { class: "aside-body" },
+      h("span", { class: "lbl", text: "מה לסכם" }),
+      h("div", { class: "seg", role: "group", "aria-label": "מה לסכם" }, scopes.map(function (x) {
+        return h("button", { type: "button", "aria-pressed": sum.scope === x[0] ? "true" : "false", disabled: sum.busy, onclick: function () { sum.scope = x[0]; renderAside(); } }, x[1]);
+      })),
+      sum.scope === "thread" ? [
+        h("span", { class: "lbl", text: "סוג הסיכום" }),
+        h("div", { class: "seg", role: "group", "aria-label": "סוג הסיכום" }, [["full", "סיכום מלא"], ["map", "מפת העמדות"]].map(function (k) {
+          return h("button", { type: "button", "aria-pressed": sum.kind === k[0] ? "true" : "false", disabled: sum.busy, onclick: function () { sum.kind = k[0]; renderAside(); } }, k[1]);
+        }))
+      ] : null,
+      sum.scope !== "thread" ? [
+        h("span", { class: "lbl", text: "תקופה" }),
+        h("div", { class: "seg", role: "group", "aria-label": "תקופה" }, [[7, "שבוע"], [30, "חודש"], [90, "3 חודשים"]].map(function (p) {
+          return h("button", { type: "button", "aria-pressed": sum.days === p[0] ? "true" : "false", disabled: sum.busy, onclick: function () { sum.days = p[0]; renderAside(); } }, p[1]);
+        }))
+      ] : null,
+      sum.scope === "all" ? h("div", { class: "private-note", text: "כולל רק מרחבים שאתה חבר בהם." }) : null,
+      out
+    );
+    var foot = h("div", { class: "aside-foot" }, engineSeg(), h("div", { class: "row" },
+      sum.text && !sum.busy ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+        try { navigator.clipboard.writeText(sum.text).then(function () { toast("הסיכום הועתק"); }, selectOut); } catch (e) { selectOut(); }
+      } }, "העתקה") : null,
+      h("span", { class: "spacer" }),
+      h("button", { class: "btn ai sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
+    return [body, foot];
+  }
+  function selectOut() {
+    var el = document.getElementById("sum-out"); if (!el) return;
+    var r = document.createRange(); r.selectNodeContents(el);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    toast("הטקסט מסומן. לחץ Ctrl+C כדי להעתיק");
+  }
+
+  function summaryMaterial(ctx, scope, days) {
+    var since = Date.now() - days * DAY;
+    if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
+    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(canSee);
+    var parts = [];
+    spaces.forEach(function (s) {
+      if (s.kind === "chat") {
+        var msgs = s.messages.filter(function (p) { return p.ts >= since; });
+        if (msgs.length) parts.push("=== " + whereText(s) + " ===\n" + transcript(msgs, 150));
+      } else {
+        threadsOf(s.id).forEach(function (t) {
+          var ps = t.posts.filter(function (p) { return p.ts >= since; });
+          if (ps.length) parts.push("=== " + whereText(s) + " · שרשור: " + t.title + " ===\n" + transcript(ps, 150));
+        });
+      }
+    });
+    var text = parts.join("\n\n");
+    return text.length > 60000 ? text.slice(-60000) : text;
+  }
+
+  function runSummary(ctx, ok) {
+    var sum = ui.sum;
+    if (sum.busy || !needSample()) return;
+    var scope = sum.scope, days = sum.days, key = sum.key;
+    var from = scope === "all" ? state.spaces.filter(canSee) : [ctx.s];
+    if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
+    aiBegin();
+    var material = summaryMaterial(ctx, scope, days);
+    if (!material.trim()) { aiMask = null; sum.ai = false; sum.text = "לא היו הודעות בתקופה הזו."; renderAside(); return; }
+    if (!charge("summary")) { aiMask = null; return; }
+    var ask = scope === "thread" && sum.kind === "map"
+      ? "הכן ״מפת עמדות״ קצרה של הדיון העיוני הבא. מבנה:\nהשאלה שבמחלוקת (במשפט אחד)\nהעמדות: לכל עמדה שורה אחת של הטענה, מי מחזיק בה, והנימוק בקצרה\nהמקורות שהובאו: כל מקור, מי הביא אותו ולאיזו עמדה הוא משמש\nשאלות פתוחות: מה עוד לא הוכרע\nקצר ככל האפשר, בלי חזרות ובלי דעה משלך."
+      : scope === "thread"
+      ? "סכם את הדיון הבא. מבנה הסיכום:\nנושא הדיון\nהעמדות העיקריות (מי טען מה ובאיזה נימוק)\nנקודות המחלוקת\nהסכמות והחלטות\nשאלות פתוחות להמשך"
+      : "סכם את הפעילות ב-" + days + " הימים האחרונים. מבנה הסיכום:\nהנושאים שנדונו\nהחלטות שהתקבלו\nמחשבות ורעיונות בולטים\nויכוחים ועמדות שונות\nכיוונים ומשימות להמשך";
+    var prompt =
+      "אתה עוזר ה-AI של הקהילה ״לדעת״, קהילה של אנשי הגות ולומדי תורה, ותפקידך כאן לסכם.\n" +
+      guideText(scope === "all" ? "all" : ctx.s.id) +
+      (aiCfg().summaryRules ? "הוראות לסיכום מאת הנהלת בית המדרש: " + aiCfg().summaryRules + "\n\n" : "") +
+      ask + "\n\nכתוב כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•. ציין שמות של משתתפים כשזה עוזר להבין מי אמר מה. היה נאמן למה שנכתב ואל תוסיף דברים שלא נאמרו. בלי Markdown.\n\n" +
+      "החומר:\n" + material;
+    sum.busy = true; sum.ai = false; sum.text = "מסכם…"; renderAside();
+    aiSend(from, ok.consent);
+    sample(prompt, { cache: false, onText: function (u) {
+      if (sum.key !== key) return;
+      sum.text = u.text; sum.ai = true; var el = document.getElementById("sum-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; }
+    } })
+      .then(function (res) { if (sum.key === key) { sum.text = res.text; sum.ai = true; } })
+      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } })
+      .then(function () { sum.busy = false; renderAside(); });
+  }
+
+  // ---------- AI self-learning (admin approves) ----------
+  // the management's task, by hand or once a week by itself; it reads only the open spaces
+  function runLearning(quiet) {
+    if (ui.learning || !needSample() || !aiFeat("learn") || !charge("learn")) return;
+    var since = Date.now() - 60 * DAY;
+    var open = state.spaces.filter(function (s) { return s.public; });
+    aiBegin();
+    var blocks = open.map(function (s) {
+      var items = itemsOfSpace(s).filter(function (p) { return p.ts >= since; });
+      if (!items.length) return "";
+      var titles = s.kind === "forum" ? threadsOf(s.id).map(function (t) { return t.title; }).join(" | ") : "";
+      var text = transcript(items, 80);
+      if (text.length > 6000) text = text.slice(-6000);
+      return "### מזהה: " + s.id + " · " + whereText(s) + (titles ? "\nשרשורים: " + titles : "") + "\n" + text;
+    }).filter(Boolean).join("\n\n");
+    var current = state.guides.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
+    var pending = state.proposals.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
+    var prompt =
+      "אתה נציג ה-AI של הקהילה ״לדעת״, קהילה של אנשי הגות ולומדי תורה. אתה לומד את הקהילה כדי להתאים את עצמך אליה.\n" +
+      "קרא את הפעילות האחרונה בכל מרחב, ולמד את השפה, הסגנון, הכיוון ודרך הדיון: הכללית של הרשת, ושל כל פורום בנפרד.\n" +
+      "נסח לעצמך הנחיות חדשות או משופרות, שהנהלת בית המדרש תאשר או תדחה. כל הנחיה היא משפט או שניים, בגוף שני (\"דבר...\", \"הימנע...\"), מעשית וברורה.\n" +
+      "כללים:\n" +
+      "• הנחיה אחת או שתיים לרשת כולה (scope: \"all\"), והנחיה אחת לכל היותר לכל מרחב שיש בו מספיק חומר (scope: מזהה המרחב).\n" +
+      "• ההנחיות עוסקות בסגנון, בלשון ובכיוון בלבד. אל תכלול בהן שמות של אנשים, ציטוטים או פרטים מתוך דיונים פרטיים.\n" +
+      "• אל תחזור על הנחיות קיימות או ממתינות. אם הנחיה קיימת צריכה שיפור, הצע נוסח חדש וכתוב זאת בנימוק.\n" +
+      "• הנימוק (reason) הוא משפט קצר: מה ראית בקהילה שהוביל להנחיה.\n" +
+      "בנוסף, הצע עד שלושה רעיונות לשיפור ולייעול של האופן שבו אתה משרת את הקהילה (ideas), למשל סוג סיכום שכדאי להציע, פורום שבו כדאי להפעיל או לכבות אותך, או שינוי בפרופיל שלך. ההנהלה תאשר או תדחה.\n\n" +
+      "הפרופיל הנוכחי שלך: " + (aiCfg().profile || "(אין)") + "\nהסגנון הנוכחי: " + (aiCfg().style || "(אין)") + "\n\n" +
+      "הנחיות מאושרות קיימות:\n" + current + "\n\nהנחיות שממתינות לאישור:\n" + pending + "\n\n" +
+      "החזר JSON בלבד בצורה הזו:\n{\"proposals\":[{\"scope\":\"all\",\"text\":\"...\",\"reason\":\"...\"}],\"ideas\":[{\"text\":\"...\",\"reason\":\"...\"}]}\n\n" +
+      "הפעילות:\n" + blocks;
+    ui.learning = true; if (!quiet) renderModal();
+    aiSend(open, false);
+    sample.json(prompt, { cache: false })
+      .then(function (res) {
+        var list = res && Array.isArray(res.proposals) ? res.proposals : [];
+        var ideas = res && Array.isArray(res.ideas) ? res.ideas : [];
+        var added = 0;
+        list.forEach(function (p) {
+          var sc = String(p && p.scope || "");
+          var text = String(p && p.text || "").trim();
+          if (!text || (sc !== "all" && !space(sc))) return;
+          state.proposals.push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+          added++;
+        });
+        ideas.slice(0, 3).forEach(function (p) {
+          var text = String(p && p.text || "").trim(); if (!text) return;
+          state.proposals.push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+          added++;
+        });
+        save();
+        if (!quiet || added) toast(added ? "נציג ה-AI הגיש " + added + " הצעות לאישורך" : "לא נמצאו הצעות חדשות");
+      })
+      .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
+      .then(function () { ui.learning = false; render(); });
+  }
+

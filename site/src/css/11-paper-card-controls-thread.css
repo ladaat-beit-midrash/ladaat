@@ -1,0 +1,465 @@
+/* the paper: a cotton grain only (Moshe asked to remove the laid grid lines) */
+.mcard-face::before { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .33 0 0 0 0 .38 0 0 0 1.1 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"); }
+/* a fine gold frame set in from the edge */
+.mcard-face::after { content: ""; position: absolute; inset: 8px; border: 1px solid rgb(176 138 70 / .7); border-radius: var(--r-s); pointer-events: none;
+  box-shadow: inset 0 0 0 3px rgb(250 247 239 / .6), inset 0 0 0 3.6px rgb(176 138 70 / .3); }
+.mcard-face > * { position: relative; }
+.mcard-emblem { align-self: flex-end; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 6px 6px 0 0; }
+.mcard-orn { width: 92px; font-size: 10px; line-height: 10px; text-align: center; color: #a57d3a;
+  background: linear-gradient(90deg, transparent, rgb(176 138 70 / .8) 28%, transparent 42%, transparent 58%, rgb(176 138 70 / .8) 72%, transparent) center / 100% 1px no-repeat; }
+.mcard-mark { font-family: "Suez One", var(--f-display); font-size: 2rem; line-height: 1;
+  background: var(--gold-foil); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #a57d3a;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / .6)); }
+.mcard-main { display: flex; align-items: center; gap: 16px; margin-top: auto; padding-inline: 6px; }
+.mcard-name { font-family: var(--f-display); font-weight: 700; font-size: 1.55rem; line-height: 1.15; letter-spacing: .01em; color: #1d2f43;
+  text-shadow: 0 1px 0 rgb(255 255 255 / .8), 0 -1px 0 rgb(29 47 67 / .18); }
+.mcard-title { font-size: .86rem; color: #46586b; margin-top: 2px; }
+.mcard-bio { margin: 0; padding-inline: 6px; font-size: .86rem; color: #46586b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 6px 2px; font-size: .78rem; color: #46586b;
+  border-top: 1px solid rgb(35 64 94 / .28); }
+.mcard-since { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcard-mail { flex: none; margin-right: auto; color: #23405e; text-decoration: none; border-bottom: 1px solid rgb(35 64 94 / .35); }
+.mcard-mail:hover { border-bottom-color: #23405e; }
+.mcard .mcard-face .mcard-main .av.av:not(.ai) { width: 58px !important; height: 58px !important; font-size: 1.3rem !important; flex: none; --av-bg: #fdfbf6; color: #23405e !important;
+  border: 2px solid transparent !important;
+  background: linear-gradient(#fdfbf6, #fdfbf6) padding-box, conic-gradient(from 210deg, #a87b34, #f4e2ad, #b8883c, #8a6326, #ead193, #a87b34) border-box !important;
+  box-shadow: inset 0 0 0 3px #fdfbf6, inset 0 0 0 3.8px rgb(35 64 94 / .22), inset 0 2px 3px rgb(255 255 255 / .9), 0 0 7px rgb(214 178 104 / .32), 0 3px 8px rgb(29 47 67 / .18) !important;
+  text-shadow: 0 1px 0 rgb(255 255 255 / .9), 0 -1px 0 rgb(29 47 67 / .25); }
+.mcard-sheen { position: absolute !important; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(circle at var(--mx) var(--my), rgb(255 250 235 / .45), transparent 46%); }
+@media (prefers-reduced-motion: no-preference) { .mcard:hover .mcard-sheen { opacity: 1; } }
+/* Moshe 10.11.2026: the card sharper and clearer: plain paper with no photo wash, grain or hover haze, one crisp edge instead of the inner gold frame,
+   darker text without the embossed shadow, and the avatar without its glow. The soft corners stay */
+/* only the paper's colour: the shorthand "background" also took away the sunrise picture of the card (Moshe 11.11.2026: the picture stays) */
+.mcard-face { background-color: #fcfaf6 !important; border: 1px solid rgb(29 47 67 / .2);
+  box-shadow: var(--sh-2) !important; }
+.mcard-face::before, .mcard-face::after, .mcard-sheen, .mcard-orn { display: none !important; }
+.mcard-mark { filter: none; }
+.mcard-name { color: #12233a; text-shadow: none; }
+.mcard-title, .mcard-bio, .mcard-foot { color: #33465a; }
+.mcard-foot { border-top-color: rgb(29 47 67 / .16); }
+.mcard .mcard-face .mcard-main .av.av:not(.ai) { box-shadow: inset 0 0 0 3px #fdfbf6, 0 1px 3px rgb(29 47 67 / .16) !important; text-shadow: none; }
+/* the favourite button: released is a plain quiet button with an outlined star; pressed sits in, tinted, with a filled gold star */
+.fav-btn { transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+.fav-btn .ic { fill: none; transition: fill var(--m-fast) var(--m-hover), stroke var(--m-fast) var(--m-hover); }
+.fav-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)) !important; color: var(--accent) !important;
+  box-shadow: inset 0 1px 3px rgb(15 35 64 / .22), inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent); }
+.fav-btn[aria-pressed="true"] .ic { fill: var(--pres-gold, #c9a14e); stroke: var(--pres-gold, #c9a14e); }
+@media (prefers-reduced-motion: reduce) { .mcard-face { transform: none; transition: none; } }
+.profile-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
+.profile-card .pbg, .profile-card .pbio { max-width: 460px; margin: 0; text-align: center; }
+.profile-card .pbio-full { white-space: pre-wrap; overflow-wrap: anywhere; border-inline-start: 0; padding-inline-start: 0; }
+/* round pictures to match the card (MEMBER_CARD): a raised ivory disc with blue pressed-in initials, framed by a very thin polished gold ring
+   (a conic gold drawn in the border) with a faint warm glow */
+html.sw-member-card .av:not(.ai) { --av-bg: #fbf9f3; color: #23405e !important; border: 1.5px solid transparent !important;
+  background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, conic-gradient(from 210deg, #a87b34, #f4e2ad, #b8883c, #8a6326, #ead193, #a87b34) border-box !important;
+  box-shadow: inset 0 0 0 1.5px var(--av-bg), inset 0 0 0 2px rgb(35 64 94 / .16), inset 0 1px 1px rgb(255 255 255 / .85), 0 0 5px rgb(214 178 104 / .28), 0 1px 2px rgb(29 47 67 / .16) !important; }
+html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: inset 0 0 0 1.5px var(--av-bg), inset 0 0 0 2px rgb(35 64 94 / .16), inset 0 1px 1px rgb(255 255 255 / .85), 0 0 8px rgb(224 190 115 / .45), 0 1px 2px rgb(29 47 67 / .16) !important; }
+html.sw-member-card .av.seal { text-shadow: 0 1px 0 rgb(255 255 255 / .9), 0 -1px 0 rgb(29 47 67 / .22); }
+html.sw-member-card .av.sm:not(.ai) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 1px 1px rgb(29 47 67 / .16) !important; text-shadow: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]).sw-member-card .av:not(.ai) { --av-bg: #1f2a36; color: #d5e1ee !important;
+    box-shadow: inset 0 0 0 1.5px #1f2a36, inset 0 1px 0 rgb(255 255 255 / .08), 0 0 5px rgb(214 178 104 / .2), 0 1px 2px rgb(0 0 0 / .45) !important; }
+  :root:not([data-theme="light"]).sw-member-card .av.seal { text-shadow: 0 -1px 0 rgb(0 0 0 / .55); } }
+:root[data-theme="dark"].sw-member-card .av:not(.ai) { --av-bg: #1f2a36; color: #d5e1ee !important;
+  box-shadow: inset 0 0 0 1.5px #1f2a36, inset 0 1px 0 rgb(255 255 255 / .08), 0 0 5px rgb(214 178 104 / .2), 0 1px 2px rgb(0 0 0 / .45) !important; }
+:root[data-theme="dark"].sw-member-card .av.seal { text-shadow: 0 -1px 0 rgb(0 0 0 / .55); }
+/* the profile page under the card (PROFILE_POLISH): one row of quiet figures, settings like a fine preferences page, small headings */
+html.profile-polish .profile-page { gap: 18px; }
+html.profile-polish .profile-page .stats { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 12px; }
+html.profile-polish .profile-page .stat { padding: 16px 18px 14px !important; border: 1px solid var(--line); border-radius: var(--r-m) !important; box-shadow: var(--sh-1); text-align: start; }
+html.profile-polish .profile-page .stat b { font-family: var(--f-display); font-weight: 700; font-size: 1.85rem !important; line-height: 1.1; color: var(--accent); }
+html.profile-polish .profile-page .stat span { display: block; margin-top: 4px; font-size: .78rem; color: var(--muted); }
+html.profile-polish .profile-page .panel h4 { text-align: start; font-family: var(--f-body); font-size: .78rem; font-weight: 600; letter-spacing: .03em; color: var(--muted); padding: 16px 20px 8px; }
+html.profile-polish .profile-page .feed-row, html.profile-polish .profile-page .act-list button { padding-inline: 20px; }
+html.profile-polish .prefs-panel { padding-bottom: 6px; }
+html.profile-polish .prefs-panel .sub { margin: 0; padding: 0 20px 10px; text-align: start; font-size: .85rem; color: var(--muted); }
+html.profile-polish .prefs-panel .pref { align-items: center; justify-content: space-between; margin: 0 20px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .95rem; cursor: pointer; }
+html.profile-polish .prefs-panel .pref span { font-size: .95rem !important; }
+/* a Mac-style switch in the site's blue in place of the plain checkbox */
+html.profile-polish .prefs-panel .pref input[type="checkbox"] { order: 2; flex: none; appearance: none; -webkit-appearance: none; margin: 0; width: 36px; height: 21px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 16%, transparent); position: relative; cursor: pointer; transition: background-color .2s ease; }
+html.profile-polish .prefs-panel .pref input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .2s var(--m-out); }
+html.profile-polish .prefs-panel .pref input[type="checkbox"]:checked { background: var(--accent); }
+html.profile-polish .prefs-panel .pref input[type="checkbox"]:checked::before { transform: translateX(-15px); }
+html.profile-polish .prefs-panel .field { margin: 0 20px; padding: 12px 0 14px !important; border-top: 1px solid var(--line); font-size: .95rem; font-weight: 400; display: flex !important; flex-direction: column; align-items: flex-start !important; gap: 8px; text-align: start !important; direction: rtl; }
+html.profile-polish .prefs-panel select { appearance: none; -webkit-appearance: none; width: auto; min-width: 220px; align-self: flex-start; padding: 7px 12px 7px 34px; font: inherit; font-size: .92rem;
+  color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-s); background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%237a8794' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 12px center; cursor: pointer; }
+html.profile-polish .prefs-panel select:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+html.profile-polish .prefs-panel .row { margin: 0 20px; padding: 12px 0 10px !important; border-top: 1px solid var(--line); gap: 4px; flex-wrap: wrap; }
+html.profile-polish .prefs-panel .row .btn { background: none !important; color: var(--accent) !important; border: none; padding: 5px 10px; border-radius: var(--r-s); font-weight: 600; font-size: .86rem; }
+html.profile-polish .prefs-panel .row .btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; filter: none; }
+@media (prefers-reduced-motion: reduce) { html.profile-polish .prefs-panel .pref input[type="checkbox"], html.profile-polish .prefs-panel .pref input[type="checkbox"]::before { transition: none; } }
+/* audit 10.11.2026: the management's site switches (ניהול › האתר עצמו) are the same blue switch as in the personal settings, one row each with a hairline between */
+.admin-prefs > .pref { align-items: center; justify-content: space-between; gap: 16px; margin: 0 20px; padding: 12px 0; border-top: 1px solid var(--line); font-size: .95rem; cursor: pointer; }
+.admin-prefs > .pref:first-child { border-top: none; }
+.admin-prefs > .pref input[type="checkbox"] { order: 2; flex: none; appearance: none; -webkit-appearance: none; margin: 0; width: 36px; height: 21px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--ink) 16%, transparent); position: relative; cursor: pointer; transition: background-color .2s ease; }
+.admin-prefs > .pref input[type="checkbox"]::before { content: ""; position: absolute; top: 2px; right: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .2s var(--m-out); }
+.admin-prefs > .pref input[type="checkbox"]:checked { background: var(--accent); }
+.admin-prefs > .pref input[type="checkbox"]:checked::before { transform: translateX(-15px); }
+@media (prefers-reduced-motion: reduce) { .admin-prefs > .pref input[type="checkbox"], .admin-prefs > .pref input[type="checkbox"]::before { transition: none; } }
+/* site-wide Mac-like motion (MAC_MOTION). The selectors sit inside :where(), so they weigh nothing and any element that already
+   has its own transition or animation keeps it; everything else eases softly between its states */
+@media (prefers-reduced-motion: no-preference) {
+  :where(html.sw-mac-motion) :where(button, a, .chip, .tag, .navitem, .thread-row, .feed-row, .act-list button, .seg button, .side-add, .icon-btn, label.pref) {
+    transition: color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), border-color var(--m-fast) var(--m-hover), box-shadow var(--m-base) var(--m-out),
+      opacity var(--m-fast) var(--m-hover), filter var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
+  :where(html.sw-mac-motion) :where(input, textarea, select) { transition: border-color var(--m-fast) var(--m-hover), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
+  /* a press gives a little, like a Mac button: it sinks at once (a very short press time) and springs back on release.
+     Wide rows give less than small buttons; a plain link dims for a moment. Inside :where(), so nothing with its own transform is touched */
+  :where(html.sw-mac-motion) :where(button:not(:disabled):not(.thread-row):not(.feed-row):active, .chip:active, .tag:active) { transform: scale(.96); transition-duration: var(--m-press); }
+  :where(html.sw-mac-motion) :where(.thread-row:active, .feed-row:active, .navitem:active, .sp-tile:active, .gl-card:active) { transform: scale(.99); transition-duration: var(--m-press); }
+  :where(html.sw-mac-motion) :where(a:not(.btn):active, .name-link:active, .auto-ref:active) { opacity: .6; transition-duration: var(--m-press); }
+  /* menus that open inside a message drop in like a sheet */
+  html.sw-mac-motion .more-menu { animation: mac-sheet var(--m-base) var(--m-out) both; }
+  /* the history arrows and small round buttons answer the mouse */
+  :where(html.sw-mac-motion) :where(.hist-row button:hover, .icon-btn:hover) { transform: scale(1.06); }
+  /* cards that lead somewhere float up a little under the mouse (never a message being read) */
+  :where(html.sw-mac-motion) :where(.sp-tile, .member-card, .gl-card.click) { transition: transform var(--m-base) var(--m-out), box-shadow var(--m-base) var(--m-out), border-color var(--m-fast) var(--m-hover); }
+  :where(html.sw-mac-motion) :where(.sp-tile:hover, .member-card:hover, .gl-card.click:hover) { transform: translateY(-2px); box-shadow: var(--sh-2); }
+}
+/* fields: a soft blue glow while typing */
+:where(html.sw-mac-motion) :where(input:not([type=checkbox]):not([type=radio]), textarea, select):focus { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
+/* the back and forward buttons (HIST_FLOAT): a small glass capsule at the top of the right sidebar panel;
+   it stays in place while the panel's list scrolls (the panel itself stays with the page) */
+html.sw-hist-float .side { padding-top: 0 !important; }
+html.sw-hist-float .side > .hist-row { position: sticky; top: 0; z-index: 3; display: flex; justify-content: flex-start; width: auto; max-width: none;
+  margin: 0 -8px -8px; padding: 10px 10px 8px !important; background: inherit; border-radius: 12px 12px 0 0; }
+html.sw-hist-float .hist-row .hist-btns { pointer-events: auto; gap: 2px; margin: 0; padding: 3px; border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface) 78%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6);
+  border: 1px solid var(--line); box-shadow: var(--sh-1); }
+html.sw-hist-float .hist-row .hist { width: 30px !important; height: 30px !important; border: none !important; background: transparent !important; }
+html.sw-hist-float .hist-row .hist .ic { width: 15px; height: 15px; stroke-width: 2; }
+html.sw-hist-float .hist-row .hist:not(:disabled):hover { background: color-mix(in srgb, var(--accent) 9%, transparent) !important; }
+html.sw-hist-float .hist-row .hist:disabled { opacity: .28; }
+/* one place for navigation (ONE_NAV, a trial): the places move from the top bar into the sidebar */
+.one-nav-only { display: none; }
+html.sw-one-nav .one-nav-only { display: list-item; list-style: none; }
+html.sw-one-nav .topnav { visibility: hidden; }
+/* personal font size (PERSONAL_SETTINGS) for the text of messages, articles and sources */
+html.sw-fs-s { --fs-k: .92; } html.sw-fs-l { --fs-k: 1.12; } html.sw-fs-xl { --fs-k: 1.26; }
+html.sw-fs-s .post .body, html.sw-fs-l .post .body, html.sw-fs-xl .post .body, html.sw-fs-s .article .body, html.sw-fs-l .article .body, html.sw-fs-xl .article .body,
+html.sw-fs-s .src .txt, html.sw-fs-l .src .txt, html.sw-fs-xl .src .txt, html.sw-fs-s .bubble .bx, html.sw-fs-l .bubble .bx, html.sw-fs-xl .bubble .bx { font-size: calc(.95rem * var(--fs-k)) !important; }
+html.sw-fs-s .post .body, html.sw-fs-l .post .body, html.sw-fs-xl .post .body, html.sw-fs-s .article .body, html.sw-fs-l .article .body, html.sw-fs-xl .article .body { font-size: calc(1rem * var(--fs-k)) !important; }
+/* a member who turned motion off */
+html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+/* the computer's own "reduce motion": every motion ends at once (a near-zero time rather than none, so code that waits for an animation's end still hears it).
+   Colour is not motion: the soft hover tone of tiles, rows and buttons stays, 0.22s in and out (Moshe, 10.11.2026), and nothing else moves */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important;
+    transition-property: color, background-color, border-color, box-shadow, fill, stroke !important; transition-duration: .25s !important; transition-timing-function: cubic-bezier(.4, 0, .4, 1) !important; transition-delay: 0s !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+/* a liked message: the thumb fills in the site's blue, so the change reads at a glance */
+.like-btn[aria-pressed="true"] .ic, .react[aria-pressed="true"] .ic, .react-pill.mine .ic { fill: color-mix(in srgb, var(--accent) 26%, transparent); }
+/* the quick reactions over a chat message fade in and out instead of jumping */
+.chat-panel .bubble .hov-reacts { display: flex; opacity: 0; visibility: hidden; transform: translateY(3px) scale(.96); transform-origin: left bottom;
+  transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
+.chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { opacity: 1; visibility: visible; transform: none;
+  transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), visibility 0s; }
+.chat-panel .bubble.menu-on .hov-reacts { display: none; }
+/* QUIET CONTROLS (8.11.2026): one calm look for the action row under a message, the inline choice and confirm groups, and the format toolbar.
+   No hard frames: a faint tinted ground with a hairline, quiet ink at rest, the site's blue only for what is on, danger red only for deleting */
+/* the action row: lighter weight and quieter ink, more air, a soft ground under the pointer; what the member has given stays blue */
+.post .acts, .article .acts { gap: 2px; margin-top: 8px; }
+.post .acts .act, .article .acts .act { color: color-mix(in srgb, var(--ink) 60%, transparent) !important; font-weight: 500; font-size: .84rem; padding: 4px 9px; border-radius: var(--r-s); gap: 6px; }
+.post .acts .act .ic, .article .acts .act .ic { width: 15px; height: 15px; stroke-width: 1.6; }
+.post .acts .act:hover, .article .acts .act:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 5.5%, transparent); }
+.post .acts .act:not([aria-pressed="true"]):hover .ic, .article .acts .act:not([aria-pressed="true"]):hover .ic { fill: none; }
+.post .acts .act[aria-pressed="true"], .article .acts .act[aria-pressed="true"] { color: var(--accent) !important; font-weight: 600; }
+.post .acts .react, .article .acts .react { margin-inline-end: 4px; }
+/* marks, forum and chat alike (Moshe: "למה הלייק מעט כהה?"): a soft light pill, a fine stroke in a gentle tone instead of black ink,
+   the site's blue for the marks the member gave, and clear counts. The same in the hover row and the right-click menu */
+.react-pill, .react { --rx-ink: color-mix(in srgb, var(--ink) 58%, var(--surface)); font-variant-numeric: tabular-nums; }
+.react-pill { height: 24px; padding: 0 8px; gap: 3px; border: none !important; color: var(--rx-ink) !important; font-size: .74rem; font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(15 35 64 / .06) !important; }
+.react-pill:hover { background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
+.react { color: var(--rx-ink) !important; background: color-mix(in srgb, var(--accent) 4%, var(--surface)) !important; border-color: color-mix(in srgb, var(--ink) 9%, transparent) !important; }
+/* the chip's own proportions: icon and count balanced on one line, even padding, a hairline; the count a touch smaller than the label text */
+.post .acts .react, .article .acts .react { height: 28px; box-sizing: border-box; padding: 0 11px 0 10px !important; gap: 6px !important; align-items: center; }
+.react .ic { width: 15px !important; height: 15px !important; }
+.react .rx-n, .react-pill .rx-n { font-size: .8rem; font-weight: 600; line-height: 1; letter-spacing: .01em; }
+.react-pill { padding: 0 9px !important; gap: 4px !important; }
+.react-pill .ic { width: 14px; height: 14px; }
+/* "you marked this": the site's blue, a pale blue ground, a slightly firmer count; a gentle give under the finger for every mark */
+.react[aria-pressed="true"] .rx-n, .react-pill.mine .rx-n { font-weight: 700; }
+.react:active, .react-pill:active, .hov-reacts button:active, .chat-menu-reacts button:active { transform: scale(.93); transition-duration: var(--m-press); }
+/* the premium touch: a soft light along the chip's top edge, a hairline instead of a border, and the faintest lift.
+   Given: a confident pale blue, a firmer blue hairline and a soft blue glow beneath, still light */
+.post .acts .react, .article .acts .react, .react-pill { border-color: transparent !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent), 0 1px 2px rgb(15 35 64 / .06) !important; }
+.post .acts .react[aria-pressed="true"], .article .acts .react[aria-pressed="true"], .react-pill.mine { background: color-mix(in srgb, var(--accent) 14%, var(--surface)) !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 55%, transparent), 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent), 0 1px 3px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
+.hov-reacts button.on, .chat-menu-reacts button.on { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+.like-btn[aria-pressed="true"] { color: var(--accent) !important; font-weight: 600; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .post .acts .react, :root:not([data-theme="light"]) .react-pill { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; } }
+:root[data-theme="dark"] .post .acts .react, :root[data-theme="dark"] .react-pill { box-shadow: inset 0 1px 0 rgb(255 255 255 / .06), 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent) !important; }
+.react:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)) !important; }
+.react-pill.mine, .react[aria-pressed="true"] { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 11%, var(--surface)) !important; }
+.react-pill.mine { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent) !important; }
+.react[aria-pressed="true"] { border-color: color-mix(in srgb, var(--accent) 35%, transparent) !important; }
+.react-pill .ic, .react .ic, .hov-reacts .ic, .chat-menu-reacts .ic { stroke: currentColor !important; stroke-width: 1.4 !important; }
+.hov-reacts button, .chat-menu-reacts button { color: color-mix(in srgb, var(--ink) 58%, var(--surface)); }
+.hov-reacts button:hover, .chat-menu-reacts button:hover { color: var(--ink); }
+.hov-reacts button.on, .chat-menu-reacts button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.react-pill.mine .ic, .react[aria-pressed="true"] .ic, .hov-reacts button.on .ic, .chat-menu-reacts button.on .ic { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.acts-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--line); }
+/* audit 10.11.2026: after the thin line, the keeping actions rest at half voice and come up with the message under the pointer or in focus */
+.post .acts-sep ~ .act, .article .acts-sep ~ .act { transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.post:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]), .article:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]) { opacity: .5; }
+/* Moshe 12.11.2026, a quieter page: under each message only "השב" stands at rest, in a calm blue; the rest (.sec) comes up softly with the
+   message under the pointer or in keyboard focus. What the member gave (a saved message) stays in view; an open "⋯" keeps its row open */
+.acts .sec { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.post .acts .act.act-reply, .article .acts .act.act-reply { color: color-mix(in srgb, var(--accent) 86%, var(--ink)) !important; }
+.post .acts .act.act-reply:hover, .article .acts .act.act-reply:hover { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.acts .sec > * { transition: opacity var(--m-fast) var(--m-hover), visibility 0s; }
+.post:not(:hover):not(:focus-within):not(:has(.more-menu)) .acts .sec > :not([aria-pressed="true"]),
+.article:not(:hover):not(:focus-within):not(:has(.more-menu)) .acts .sec > :not([aria-pressed="true"]) { opacity: 0; visibility: hidden; transition: opacity var(--m-fast) var(--m-hover), visibility 0s var(--m-fast); }
+body:has(.tour-spot) .acts .sec > * { opacity: 1 !important; visibility: visible !important; }
+/* the writing box: its format bar comes only while one writes in it (and during the tour, which points at it) */
+#main .composer .fmt-bar { max-height: 90px; transition: opacity .2s ease, max-height .24s var(--m-out), padding .24s var(--m-out), margin .24s var(--m-out), visibility 0s; }
+#main .composer:not(:focus-within) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden;
+  transition: opacity .16s ease, max-height .22s var(--m-out), padding .22s var(--m-out), margin .22s var(--m-out), visibility 0s .22s; }
+body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; padding-block: 3px; margin-block: 0; visibility: visible; }
+/* the thread's head: the name, then one line of quiet facts with the tools at its far end */
+.thread-title > h2 { margin: 0 0 6px; }
+.thread-title .th-meta { gap: 8px; align-items: center; flex-wrap: wrap; row-gap: 4px; }
+.th-sub { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0; color: var(--muted); font-size: .86rem; }
+.th-sub > * + *::before { content: "·"; margin: 0 7px; color: color-mix(in srgb, var(--gilt) 70%, var(--muted)); }
+.th-sub time { cursor: default; }
+/* a thread row: the faces of who took part, a little overlapped, where the view counter was; "טיוטה שלך" in a soft gold-edged word */
+.tr-people { display: inline-flex; align-items: center; flex-direction: row; padding-inline-start: 6px; }
+.tr-people .av { margin-inline-start: -6px; box-shadow: 0 0 0 2px var(--surface) !important; }
+.tr-people .av:first-child { margin-inline-start: 0; }
+.tr-more { margin-inline-start: 5px; font-size: .74rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* the home page (Moshe 12.11.2026): "ממתין לתשובתך" first in the wide column, a discussion's name in the display face, the open questions */
+.panel.await h4 { display: flex; align-items: center; gap: 8px; }
+.aw-n { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: var(--r-pill); display: inline-grid; place-items: center; font-size: .74rem; font-weight: 700;
+  font-family: var(--f-body); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 40%, transparent); font-variant-numeric: tabular-nums; }
+.aw-week { margin: -2px 16px 6px; font-size: .84rem; color: var(--muted); }
+.aw-wk { margin-inline-end: 8px; padding-inline-end: 8px; font-weight: 600; color: color-mix(in srgb, var(--accent) 75%, var(--ink)); border-inline-end: 1px solid var(--line); }
+.aw-list .aw-li { display: flex; align-items: center; gap: 4px; padding-inline-end: 14px; }
+.aw-list .aw-li .feed-row { flex: 1; min-width: 0; }
+.aw-reply { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: none; border-radius: var(--r-pill); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.aw-reply:hover { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
+.aw-reply:active { transform: scale(.97); }
+.aw-reply .ic { width: 14px; height: 14px; stroke-width: 1.7; }
+/* "אין צורך לענות": a small quiet check beside "השב", clearer when the row is under the pointer */
+.aw-off { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border: none; border-radius: var(--r-pill); background: none; cursor: pointer;
+  font: inherit; font-size: .8rem; font-weight: 500; color: var(--muted); opacity: .6; transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.aw-li:hover .aw-off, .aw-off:focus-visible { opacity: .85; }
+.aw-off:hover { opacity: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.aw-off .ic { width: 14px; height: 14px; stroke-width: 1.6; }
+.toast .toast-undo { border: none; background: none; padding: 0; font: inherit; font-size: .95rem; color: var(--gilt); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgb(234 217 176 / .4); }
+.toast .toast-undo::before { content: "·"; margin-inline-end: 12px; color: rgb(243 234 214 / .5); text-decoration: none; display: inline-block; }
+.feed-row .fr-title { font-family: var(--f-display); font-weight: 700; font-size: 1.06rem; line-height: 1.35; color: var(--accent); text-wrap: pretty; }
+.feed-row.titled .row b { font-weight: 600; font-size: .86rem; }
+.openq .oq-t { font-family: var(--f-display); font-weight: 700; color: var(--ink); }
+.draft-chip { flex: none; padding: 1px 9px; border-radius: var(--r-pill); font-size: .74rem; font-weight: 600; color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 45%, transparent); }
+/* the inline group that opens from "⋯" (and any confirm like it): a soft capsule, no frame; a round close control at its end */
+.more-menu { align-items: center; gap: 2px; padding: 3px; border: none; border-radius: var(--r-m); background: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
+.post .more-menu .act, .article .more-menu .act { padding: 4px 10px; }
+.post .more-menu .act:hover, .article .more-menu .act:hover { background: var(--surface); box-shadow: var(--sh-1); }
+/* deleting: plain red text, then, once armed, a light red ground with the same words in a firmer weight */
+.act.danger, .btn.danger, .post .acts .act.danger, .article .acts .act.danger { color: var(--danger) !important; }
+.act.danger .ic { stroke: currentColor; }
+.act.danger:hover, .btn.danger:hover, .post .acts .act.danger:hover, .article .acts .act.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent) !important; box-shadow: none !important; }
+.act.danger.armed, .btn.danger.armed, .post .acts .act.danger.armed, .article .acts .act.danger.armed { background: color-mix(in srgb, var(--danger) 11%, var(--surface)) !important; font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 22%, transparent) !important; }
+@media (prefers-reduced-motion: no-preference) { .act.danger.armed, .btn.danger.armed { animation: armed-in var(--m-base) var(--m-spring) both; } }
+@keyframes armed-in { from { transform: scale(.96); } to { transform: none; } }
+.act.qx, .post .acts .act.qx { width: 26px; height: 26px; padding: 0 !important; justify-content: center; border-radius: 50%; color: var(--muted) !important; }
+.act.qx .ic { width: 13px; height: 13px; stroke-width: 2; }
+.act.qx:hover, .post .acts .act.qx:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 8%, transparent) !important; box-shadow: none !important; }
+/* the small question bar inside the editor (a link's address, a note's text): the same quiet ground instead of a blue frame */
+.rich-ask { border: none; border-radius: var(--r-m); padding: 5px 6px 5px 12px; background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
+.rich-ask label { color: var(--ink); font-weight: 500; }
+@media (prefers-reduced-motion: no-preference) { .rich-ask { animation: mac-sheet var(--m-base) var(--m-out) both; } }
+/* the thread's header: a few calm actions, an envelope-only "סימון כלא נקרא", and "⋯ אפשרויות" holding the rest */
+.thread-title .row .act { color: color-mix(in srgb, var(--ink) 60%, transparent) !important; font-weight: 500; font-size: .84rem; padding: 4px 9px; border-radius: var(--r-s); gap: 6px; }
+.thread-title .row .act:hover { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 5.5%, transparent); }
+.thread-title .row .act[aria-pressed="true"] { color: var(--accent) !important; }
+.thread-title .row .act .ic { width: 15px; height: 15px; stroke-width: 1.6; }
+.act.ic-only, .act.th-more-btn { width: 30px; height: 30px; padding: 0 !important; justify-content: center; border-radius: 50% !important; }
+.act.ic-only .ic, .act.th-more-btn .ic { width: 17px; height: 17px; }
+.act.th-more-btn[aria-expanded="true"] { color: var(--ink) !important; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.th-more { position: relative; display: inline-flex; }
+.th-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 20; min-width: 220px; display: flex; flex-direction: column; gap: 1px; padding: 5px;
+  border-radius: var(--r-m); background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent), 0 14px 34px -14px rgb(15 35 64 / .32); }
+.thread-title .th-menu .act { width: 100%; justify-content: flex-start; border-radius: var(--r-s) !important; padding: 7px 10px; font-size: .88rem; color: var(--ink) !important; white-space: nowrap; }
+.thread-title .th-menu .act:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.thread-title .th-menu .act.danger { color: var(--danger) !important; }
+.thread-title .th-menu .act.danger:hover { background: color-mix(in srgb, var(--danger) 8%, transparent) !important; }
+.th-menu-sep { height: 1px; margin: 4px 8px; background: var(--line); }
+/* the format toolbar: one segmented bar on a faint ground, three groups split by hairlines; the format under the caret stays lit like a pressed key */
+.fmt-bar { display: inline-flex; flex-wrap: wrap; align-items: center; align-self: flex-start; gap: 1px; padding: 3px; border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
+.fmt-bar button { border: none; background: transparent; border-radius: var(--r-s); padding: 4px 11px; font: inherit; font-size: .83rem; font-weight: 500; line-height: 1.5;
+  color: color-mix(in srgb, var(--ink) 72%, transparent); cursor: pointer; }
+.fmt-bar button b { font-weight: 700; }
+.fmt-bar button:hover { border: none; color: var(--ink); background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.fmt-bar button[aria-pressed="true"] { color: var(--accent); background: var(--surface); box-shadow: 0 1px 2px rgb(15 35 64 / .1), inset 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); }
+.fmt-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+/* the icon toolbar: compact square keys, fine strokes, B, I and U set as type; the format under the caret lit in the site's blue */
+.fmt-bar.fmt-icons { gap: 2px; padding: 3px 4px; }
+.fmt-bar.fmt-icons button { width: 30px; height: 28px; padding: 0; display: inline-grid; place-items: center; color: color-mix(in srgb, var(--ink) 66%, transparent); }
+.fmt-bar.fmt-icons button .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fmt-bar.fmt-icons .fmt-g { font-family: var(--f-display); font-size: 1.02rem; line-height: 1; }
+.fmt-bar.fmt-icons .g-b { font-weight: 800; }
+.fmt-bar.fmt-icons .g-i { font-style: italic; font-weight: 500; }
+.fmt-bar.fmt-icons .g-u { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.fmt-bar.fmt-icons button:hover { color: var(--ink); }
+.fmt-bar.fmt-icons button[aria-pressed="true"] { color: var(--accent); }
+.fmt-bar.fmt-icons .fmt-sep { height: 18px; margin: 0 5px; }
+/* small floating pills and cards (quote a selection, back to the top, a source's opening) fade out as softly as they came in */
+.lx-quote[hidden], .lx-top-pill[hidden], .lx-peek[hidden] { display: block; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .14s ease, visibility 0s .14s; }
+/* the settings page: the font size buttons and the hints under each line */
+.settings-page .prefs-panel .seg { align-self: flex-start; }
+.settings-page .pref small { display: block; margin-top: 2px; font-size: .8rem; color: var(--muted); }
+/* FLOAT_QUOTE: the small pill over a selection */
+.lx-quote { position: fixed; z-index: 40; transform: translateX(-50%); padding: 5px 14px; border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--line));
+  background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .84rem; font-weight: 600; box-shadow: var(--sh-2); cursor: pointer; }
+/* both pills are centred with translateX(-50%), so their entrance keeps that shift instead of jumping sideways */
+@media (prefers-reduced-motion: no-preference) { .lx-quote:not([hidden]), .lx-top-pill:not([hidden]) { animation: pill-in var(--m-base) var(--m-out) both; } }
+@keyframes pill-in { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.96); } to { opacity: 1; transform: translateX(-50%); } }
+/* JUMP_UNREAD: the quiet pill back to the top of the thread */
+.lx-top-pill { position: fixed; z-index: 30; bottom: 28px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: var(--r-pill); border: 1px solid var(--line); font: inherit; font-size: .86rem;
+  color: var(--accent); background: color-mix(in srgb, var(--surface) 85%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sh-2); cursor: pointer; }
+/* SRC_PEEK: the small card with a source's opening */
+.lx-peek { position: fixed; z-index: 45; width: 360px; max-width: calc(100vw - 24px); padding: 12px 16px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  box-shadow: var(--sh-2); direction: rtl; text-align: start; pointer-events: none; }
+.lx-peek b { display: block; font-family: var(--f-display); font-size: .98rem; color: var(--accent); margin-bottom: 4px; }
+.lx-peek p { margin: 0; font-family: var(--f-display); font-size: .95rem; line-height: 1.7; }
+.lx-peek .peek-err { color: var(--muted); font-family: var(--f-body); font-size: .88rem; }
+.lx-peek .peek-credit { display: block; margin-top: 6px; font-size: .72rem; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .lx-peek:not([hidden]) { animation: lx-fade .16s ease reverse both; } }
+/* AUTO_REF: a reference typed in a message, shown as a quiet link */
+.auto-ref { display: inline; padding: 0; margin: 0; border: none; background: none; font: inherit; color: var(--accent); cursor: pointer;
+  border-bottom: 1px dotted color-mix(in srgb, var(--accent) 55%, transparent); }
+.auto-ref:hover { border-bottom-style: solid; }
+/* DRAFTS_LIST: the word count under the writing box */
+.new-card .wc { align-self: flex-end; margin-top: -4px; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.drafts-panel { margin-top: 18px; }
+/* toasts: dark ink on the light frosted glass, so every word reads clearly (about 13:1) */
+html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, var(--surface) 94%, transparent) !important; border: 1px solid var(--line) !important;
+  box-shadow: var(--sh-2) !important; font-weight: 500; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast.toast { color: #eef3f8 !important; } }
+:root[data-theme="dark"] .toast.toast { color: #eef3f8 !important; }
+.tip-card p, .tour-card p { color: var(--ink) !important; }
+/* the chat's options menu, at a compact Mac-menu size */
+.chat-menu { width: 196px !important; padding: 5px !important; border-radius: var(--r-m) !important; font-size: 13px; }
+.chat-menu-reacts { padding: 2px 3px 5px !important; margin-bottom: 3px !important; }
+.chat-menu-reacts button { width: 28px !important; height: 28px !important; }
+.chat-menu-reacts .ic { width: 17px !important; height: 17px !important; }
+.chat-menu-list button, .chat-menu .menu-date-row { gap: 8px !important; padding: 5px 9px !important; border-radius: var(--r-s) !important; font-size: 13px !important; line-height: 1.35; }
+.chat-menu-list .ic { width: 14px !important; height: 14px !important; }
+/* MODAL_RISE for the small windows and cards too: they rise as they open and drop as they close */
+@media (prefers-reduced-motion: no-preference) {
+  html.lx-rise .lx-drop-out { animation: rise-out .2s var(--m-in) both !important; }
+  html.lx-rise .tour.lx-drop-out .tour-card, html.lx-rise .tour.lx-drop-out .tour-spot { animation: rise-out .2s var(--m-in) both !important; }
+  html.lx-rise .tour.lx-drop-out { animation: lx-fade .2s ease both !important; }
+}
+/* the demo's "would you like a tour?" window: small and quiet */
+.modal.tour-ask { width: min(400px, 92vw); gap: 10px; }
+.modal.tour-ask h3 { margin: 0; font-family: var(--f-display); font-size: 1.35rem; }
+.modal.tour-ask .sub { margin: 0 0 8px; color: var(--muted); font-size: .92rem; line-height: 1.6; }
+:root.blue-only .av.seal { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 2.6px color-mix(in srgb, var(--accent) 40%, transparent); }
+/* NATURE_IMAGES: one quiet picture per page (map: SCENES). A band over the title, a closing picture at the page's end, or a faint veil behind the page. Never behind messages or text. */
+#main { position: relative; isolation: isolate; }
+.sw-scene { position: relative; overflow: hidden; height: 128px; margin: 0 0 18px; border-radius: var(--r-m); background: var(--sunk); pointer-events: none; }
+.sw-scene img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.sw-scene img.on { opacity: .92; }
+@media (prefers-reduced-motion: no-preference) { html:not(.sw-still) .sw-scene img { transition: opacity .7s ease; } }
+.sw-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(234 217 176 / var(--sw-gold, 0)) 0 1px, transparent 1px), linear-gradient(180deg, rgb(var(--sw-veil, 18 31 46) / .06), rgb(var(--sw-veil, 18 31 46) / .34)); }
+.sw-scene .sw-glass { display: none; }
+.sw-scene.sw-end { height: 150px; margin: 34px 0 6px; -webkit-mask-image: linear-gradient(180deg, transparent, #000 55%); mask-image: linear-gradient(180deg, transparent, #000 55%); }
+.sw-scene.sw-end img.on { opacity: .7; }
+.sw-scene.sw-end::after, .sw-scene.sw-end .sw-glass { display: none; }
+.sw-scene.sw-veil { position: absolute; inset: 0 0 auto 0; height: 440px; margin: 0; z-index: -1; border-radius: 0; background: none; -webkit-mask-image: linear-gradient(180deg, #000 20%, transparent); mask-image: linear-gradient(180deg, #000 20%, transparent); }
+.sw-scene.sw-veil img.on { opacity: .13; }
+.sw-scene.sw-veil::after, .sw-scene.sw-veil .sw-glass { display: none; }
+:root { --gold: #b08d45; --gold-light: #e2c68c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gold: #d2b077; } }
+:root[data-theme="dark"] { --gold: #d2b077; }
+/* Moshe 12.11.2026, the right sidebar as direction ב "one quiet panel": one soft surface (the page's own tone, not bright white),
+   no colour per category, a fine gold line with ❦ in its middle between the categories, blue headings, the current place on a soft blue */
+#side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats, #side.side-cats > .cat-top {
+  background: color-mix(in srgb, var(--accent) 2.5%, var(--bg)) !important; }
+#side.side-cats { border: 1px solid color-mix(in srgb, var(--accent) 10%, var(--line)); border-radius: var(--r-m); box-shadow: var(--sh-1); }
+#side.side-cats > .side-cat { padding: 10px 10px 12px; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat { position: relative; padding-top: 20px; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before { content: "❦"; position: absolute; top: -1px; inset-inline: 14px; height: 16px; line-height: 16px; text-align: center;
+  font-size: .68rem; color: var(--gold); pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(176 141 69 / .7) 30%, transparent 44%, transparent 56%, rgb(176 141 69 / .7) 70%, transparent) center / 100% 1px no-repeat; }
+#side.side-cats .side-cat h3 { color: var(--accent) !important; font-family: "Heebo", var(--f-body) !important; font-size: .82rem !important; font-weight: 600 !important; letter-spacing: .02em !important; }
+#side.side-cats .side-cat section + section { border-top: none;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%) top center / 86% 1px no-repeat; }
+#side.side-cats .navitem { border-radius: var(--r-s); }
+#side.side-cats .navitem:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+#side.side-cats .navitem[aria-current="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent) !important; color: var(--accent); box-shadow: none !important; }
+#side.side-cats .navitem > .ic, #side.side-cats .navitem > svg { width: 17px; height: 17px; flex: none; color: var(--accent); opacity: .85; }
+/* Moshe 12.11.2026, every count of what was not read yet: one very small gold ring raised at the top end of the word, like a superscript
+   (a fine gold line, clear inside, the figure in gold), in the top bar, the sidebar, the bell, the chat button and the chat lists */
+.topnav .nav-ct, .unread-b, .navitem .unread-b, .bell-badge, .top .bell-badge, .fab-badge, .panel h4 .aw-n {
+  position: static; display: inline-flex !important; align-items: center; justify-content: center; align-self: flex-start; flex: none;
+  min-width: 13px !important; height: 13px !important; padding: 0 3.5px !important; box-sizing: border-box; margin: -.3em 4px 0 0;
+  border: none !important; border-radius: 7px !important; background: var(--accent) !important; color: #fff !important;
+  font-family: "Heebo", var(--f-body) !important; font-size: 7.5px !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums; text-box: trim-both cap alphabetic; text-align: center;
+  box-shadow: none !important; vertical-align: super; }
+/* in the dark header: a thin light ring, clear inside, the figure light */
+.topnav .nav-ct, .top .bell-badge { min-width: 12px !important; height: 12px !important; padding: 0 2.5px !important; border-radius: 6px !important;
+  border: .75px solid rgb(238 243 248 / .72) !important; background: transparent !important; color: #eef3f7 !important; font-weight: 500 !important; box-shadow: none !important; }
+/* Moshe 12.11.2026, the top bar: no capsule and no gold line under the header; the three places sit on the header's bottom edge,
+   and the current one has a tab of milky frosted glass behind it that slides to the next place (.nav-tab, placed by placeNavTab) */
+html body .top { box-shadow: none !important; }
+html body .top .wrap { padding-bottom: 0 !important; }
+html body .head-grid .top-tools { align-self: end; margin-bottom: 8px; }
+html body .head-grid .topnav { position: relative; align-self: end; gap: 2px !important; padding: 0 !important; border: none !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; }
+html body .top .topnav button { position: relative; z-index: 1; padding: 10px 22px 12px !important; border-radius: 12px 12px 0 0 !important; background: none !important; box-shadow: none !important;
+  font-family: var(--f-display) !important; font-size: 1.14rem !important; font-weight: 500 !important; letter-spacing: .02em !important; line-height: 1.2;
+  color: rgb(241 228 196 / .82) !important; transition: color .25s ease, background-color .25s ease !important; }
+html body .top .topnav button::after, html body .top .topnav button + button::before { display: none !important; }
+html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb(255 255 255 / .04) !important; color: #fffaf0 !important; }
+html body .top .topnav button[aria-current="true"] { color: #fbf4e3 !important; font-weight: 700 !important; text-shadow: none; }
+/* the word is what the glass is measured on; its count rides above its end like a superscript and does not move the glass */
+.topnav .nav-w { position: relative; display: inline-block; }
+html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-inline-start: calc(100% + 3px); margin: 0; vertical-align: baseline; }
+/* the tab (Moshe, rounds 4-5): plain and really transparent, the way Apple does it: a touch of frosted glass behind the current place,
+   rounded above, rising from the header's bottom edge. The page comes out of it: its last few pixels pass softly into the page's own colour,
+   and at its foot a tiny inward curve (5px) on each side in exactly that colour. One crisp 1px hairline on the top and sides, fading out downward */
+.topnav .nav-tab { position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: calc(100% + 4px); box-sizing: border-box; pointer-events: none; opacity: 0;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(0deg, var(--bg) 0, color-mix(in srgb, var(--bg) 62%, transparent) 2.5px, color-mix(in srgb, var(--bg) 24%, transparent) 5px, color-mix(in srgb, var(--bg) 6%, transparent) 7px, transparent 8px), rgb(255 255 255 / .07);
+  -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8); }
+.topnav .nav-tab::before { content: ""; position: absolute; inset: 0; border: 1px solid rgb(255 255 255 / .26); border-bottom: none; border-radius: inherit;
+  -webkit-mask: linear-gradient(#000 40%, transparent); mask: linear-gradient(#000 40%, transparent); }
+.topnav .nav-tab::after { content: ""; position: absolute; bottom: 0; left: -8px; right: -8px; height: 8px;
+  background: linear-gradient(0deg, var(--bg) 0, color-mix(in srgb, var(--bg) 62%, transparent) 2.5px, color-mix(in srgb, var(--bg) 24%, transparent) 5px, color-mix(in srgb, var(--bg) 6%, transparent) 7px, transparent 8px), rgb(255 255 255 / .07);
+  -webkit-mask: radial-gradient(circle at 0 0, transparent 7.6px, #000 8px) left bottom / 8px 8px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 7.6px, #000 8px) right bottom / 8px 8px no-repeat;
+          mask: radial-gradient(circle at 0 0, transparent 7.6px, #000 8px) left bottom / 8px 8px no-repeat,
+    radial-gradient(circle at 100% 0, transparent 7.6px, #000 8px) right bottom / 8px 8px no-repeat; }
+.topnav .nav-tab.on { opacity: 1; }
+.topnav .nav-tab.glide { transition: left .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; }
+@media (prefers-reduced-motion: reduce) { .topnav .nav-tab.glide { transition: none; } }
+#side .navitem.has-new .nm { flex: 0 1 auto; }
+/* Moshe 12.11.2026: the ring rides just after the word (on its left), like a superscript */
+#side .navitem .unread-b { margin-inline-end: auto; }
+/* the bell and the chat button: the ring rides on the icon's upper corner */
+.bell-badge, .top .bell-badge { position: absolute; top: -3px; inset-inline-start: -5px; inset-inline-end: auto; margin: 0; }
+.fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; color: var(--accent) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
+:root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }

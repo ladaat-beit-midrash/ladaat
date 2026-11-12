@@ -1,0 +1,42 @@
+</style>
+
+<div dir="rtl" lang="he">
+  <header class="top">
+    <div class="wrap head-grid">
+      <nav class="topnav" id="topnav" aria-label="תפריט ראשי"></nav>
+      <a class="brand-box" href="./" aria-label="לדעת, לעמוד הבית">
+        <h1 class="brand">לדעת</h1>
+        <div class="motto">ולא יהיה עסק כל העולם אלא לדעת את ה׳</div>
+        <div class="motto2"></div>
+      </a>
+      <div class="top-tools">
+        <button class="icon-btn" id="fullbtn" type="button" aria-label="מסך מלא" title="מסך מלא"></button>
+        <span id="bellslot"></span>
+        <button class="icon-btn" id="searchbtn" type="button" aria-label="חיפוש" title="חיפוש (Ctrl+K)" aria-keyshortcuts="Control+K"></button>
+        <span id="adminslot"></span>
+        <button class="pub-btn" id="pub" type="button">＋ מאמר חדש</button>
+        <button class="me-btn" id="mebtn" type="button"></button>
+      </div>
+    </div>
+  </header>
+  <div id="scroller">
+  <div class="demo-note"><div class="wrap demo-bar">
+    <span style="flex:1;min-width:240px">מצב הדגמה: כל האנשים והתוכן הם דוגמה. החליפו משתמש כדי לראות מה כל אחד רואה. שלמה אדלר הוא מהנהלת בית המדרש.</span>
+    <label class="persona" for="persona">צופים כ:
+      <select id="persona"></select>
+    </label>
+    <button class="ghost" id="logout" type="button">יציאה</button>
+    <button class="ghost" id="reset" type="button">איפוס נתוני הדוגמה</button>
+  </div></div>
+  <div class="wrap hist-row" id="histrow"></div>
+  <div class="wrap app" id="app">
+    <nav class="side" id="side" aria-label="מרחבים"></nav>
+    <main class="main" id="main"></main>
+    <aside class="aside" id="aside" aria-label="עוזר AI" hidden></aside>
+  </div>
+  </div>
+  <div id="dock"></div>
+  <div id="gate" hidden></div>
+</div>
+
+<script>

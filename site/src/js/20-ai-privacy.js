@@ -1,0 +1,105 @@
+  // ---------- AI: shared prompt pieces ----------
+  function guidesFor(sid) {
+    return state.guides.filter(function (g) { return g.scope === "all" || g.scope === sid; })
+      .sort(function (a, b) { return a.ts - b.ts; });
+  }
+  function aiCfg() {
+    var c = state.aiCfg = state.aiCfg || {};
+    if (c.enabled == null) c.enabled = true;
+    c.name = c.name || "נציג ה-AI";
+    if (c.profile == null) c.profile = "עוזר למידה של בית המדרש. משיב רק כשפונים אליו, מסכם דיונים לפי בקשה, ואינו מתערב מעצמו.";
+    if (c.style == null) c.style = "";
+    if (c.answerRules == null) c.answerRules = "ענה לעניין ובקיצור. כשמביאים עובדה היסטורית או מקור, ציין מאיפה היא ידועה, וכתוב במפורש כשאינך בטוח.";
+    if (c.summaryRules == null) c.summaryRules = "סכם בנאמנות למה שנכתב: הצג כל עמדה עם שם בעליה ונימוקה, הפרד בין מה שהוסכם למה שנשאר במחלוקת, ואל תכריע בעצמך.";
+    if (c.publicRules == null) c.publicRules = "כשאתה כותב בשרשור, פנה לכל המשתתפים, כתוב בצניעות ובלשון מכובדת, והתייחס רק למה שביקשו ממך.";
+    if (c.allowPublic == null) c.allowPublic = true;
+    c.spaces = c.spaces || {}; c.users = c.users || {};
+    // each task can be switched off, and the automatic ones can be stopped from running by themselves
+    c.features = c.features || {};
+    // Gemini's free quota: the whole site, the share kept for the automatic tasks, each member, and per minute (site/functions/ai)
+    c.limits = Object.assign({ daily: 450, reserve: 80, perMember: 15, perMinute: 8 }, c.limits || {});
+    if (c.maskNames == null) c.maskNames = true;
+    // what the beit midrash is learning: the tractate, the daf it started from and the day it started; three dafim a day
+    c.study = c.study || { masechet: "", daf: 2, from: "" };
+    return c;
+  }
+  // the assistant answers only when asked, and only where the admin allows it
+  function aiOn(s) {
+    if (!FEATURES.ai) return false;
+    var c = aiCfg();
+    return c.enabled && c.users[state.me] !== false && (!s || c.spaces[s.id] !== false);
+  }
+  function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
+  function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
+  // Shabbat and Yom Tov in Jerusalem, candle-lighting to havdalah (update-11.sql): the AI does nothing on its own then
+  // when the times could not be read, the guard errs toward quiet: Friday from 12:00 to Saturday 23:00, Israel time
+  var quietWins = [], quietKnown = false;
+  var IL_TIME = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", weekday: "short", hour: "numeric", hourCycle: "h23" });
+  function quietFallback() {
+    var p = {}; IL_TIME.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var hr = parseInt(p.hour, 10);
+    return (p.weekday === "Fri" && hr >= 12) || (p.weekday === "Sat" && hr < 23);
+  }
+  function quietNow() {
+    if (LIVE && !quietKnown) return quietFallback();
+    var t = Date.now(); return quietWins.some(function (w) { return t >= Date.parse(w.starts) && t < Date.parse(w.ends); });
+  }
+  function loadQuiet() {
+    if (!LIVE) return Promise.resolve();
+    return window.LADAAT_DB.client.rpc("quiet_status").then(function (r) {
+      if (!r || r.error) return;
+      var q = r.data; quietWins = q ? [q.now, q.next].filter(Boolean) : []; quietKnown = true;
+    }, function () {});
+  }
+  function aiUse(kind, s) { return aiOn(s) && aiFeat(kind); }
+
+  // ---------- AI privacy: names are sent as "חבר 1", "חבר 2"..., and a private space only with the member's approval ----------
+  var aiMask = null, aiCtx = null;
+  function aiBegin() { aiMask = aiCfg().maskNames ? {} : null; }
+  function aiName(id) {
+    if (!aiMask || id === AI) return user(id).name;
+    if (!aiMask[id]) aiMask[id] = "חבר " + (Object.keys(aiMask).length + 1);
+    return aiMask[id];
+  }
+  // full names written inside a message (a mention, a greeting) are replaced too; a first name alone is left as written
+  function aiText(text) {
+    if (!aiMask) return text;
+    state.users.slice().sort(function (a, b) { return b.name.length - a.name.length; }).forEach(function (u) {
+      if (u.name && u.name.indexOf(" ") !== -1 && text.indexOf(u.name) !== -1) text = text.split(u.name).join(aiName(u.id));
+    });
+    return text;
+  }
+  // what the next call carries to the server: the spaces its text came from, the approval, the names to put back
+  function aiSend(spaces, consent, extra) {
+    var names = null;
+    if (aiMask) { names = {}; Object.keys(aiMask).forEach(function (id) { names[aiMask[id]] = user(id).name; }); }
+    aiMask = null;
+    aiCtx = Object.assign({ spaces: spaces.filter(Boolean).map(function (s) { return s.id; }), consent: !!consent, names: names }, extra || {});
+  }
+  function unmaskText(text, names) {
+    return Object.keys(names).sort(function (a, b) { return b.length - a.length; })
+      .reduce(function (t, k) { return t.split(k).join(names[k]); }, String(text || ""));
+  }
+  // open spaces go without asking; a private forum or chat only after the member approves, each time
+  function aiGate(kind, spaces, run) {
+    var priv = spaces.filter(function (s) { return s && !s.public; });
+    if (!priv.length) return run(false);
+    if (AI_AUTO.indexOf(kind) !== -1) return;
+    openModal({ kind: "aiConsent", task: kind, where: priv, run: run });
+  }
+  function aiConsentModal(m) {
+    var gem = freeAI(m.task);
+    function go() { var run = m.run; ui.modal = null; renderModal(); run(true); }
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שליחת תוכן פרטי לעוזר" },
+      h("h3", { text: "שליחת תוכן פרטי לעוזר" }),
+      h("p", { text: "כדי לענות, העוזר צריך לקרוא את ההודעות מתוך " + m.where.map(function (s) { return "״" + spaceTitleNeutral(s) + "״"; }).join(", ") + (m.where.length > 1 ? ", שהם מרחבים פרטיים." : ", שהוא מרחב פרטי.") }),
+      h("p", { text: gem
+        ? "הטקסט יישלח ל-Gemini של Google, בשירות החינמי. בשירות הזה Google רשאית להשתמש בטקסט לשיפור המוצרים שלה, ועובדים שלה עשויים לקרוא אותו."
+        : "הטקסט יישלח ל-Claude של חברת Anthropic. לפי התנאים שלה, היא אינה מאמנת את המודלים שלה על טקסט שנשלח כך." }),
+      aiCfg().maskNames ? h("p", { text: "שמות החברים מוחלפים בכינויים (״חבר 1״, ״חבר 2״) לפני השליחה, וחוזרים למקומם בתשובה." }) : null,
+      h("p", { class: "legend", text: "האישור הוא לפעם הזו בלבד." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "button", onclick: go }, "אישור ושליחה")));
+  }
+

@@ -1,0 +1,523 @@
+  // ---------- render ----------
+  // the member is in the middle of writing: the cursor is in a writing box, or a box on the screen already holds words
+  function writingNow() {
+    var a = document.activeElement;
+    if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
+    return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
+  }
+  function render() {
+    var gate = document.getElementById("gate");
+    // the demo has no entry page and no choosing who to be: it is always the one sample member
+    if (DEMO_SITE) state.me = DEMO_ME;
+    if (!state.me || !state.users.some(function (u) { return u.id === state.me; })) {
+      state.me = null; document.getElementById("dock").replaceChildren(); renderGate(gate); renderModal(); return;
+    }
+    gate.hidden = true; gate.replaceChildren();
+    // drafts belong to the person and survive reloads: ui.drafts is their saved draft box
+    state.drafts = state.drafts || {};
+    ui.drafts = state.drafts[state.me] = state.drafts[state.me] || {};
+    applyPersonal();
+    renderPersona();
+    renderTop();
+    renderMain();
+    renderSide();
+    renderAside();
+    rollCounts();
+    var app = document.getElementById("app");
+    app.classList.toggle("show-main", ui.mobileMain);
+    app.classList.toggle("with-ai", ui.aiOpen && !!aiContext());
+    // a member named as a recommender is asked about it as soon as they come in
+    // whoever answered "not sure yet" is asked again, once, two days before the meeting
+    visibleEvents().forEach(function (e) {
+      var soon = e.ts - Date.now();
+      if (soon > 0 && soon < 2 * DAY && (e.maybe || []).indexOf(state.me) !== -1 && !(e.asked || {})[state.me]) {
+        (e.asked = e.asked || {})[state.me] = true;
+        notify(state, state.me, "event", S("הסיום ״") + e.title + "״ מתקרב. האם תגיע?", { ev: e.id }); save();
+      }
+    });
+    // a member's first visit opens the guided tour, before anything else pops up;
+    // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
+    if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }
+    // on the demo site a small window asks first, once per load, whether the visitor would like the tour
+    if (DEMO_SITE) { if (FEATURES.tour && !tourAsked && ui.tour == null && !ui.modal) { tourAsked = true; ui.modal = { kind: "tourAsk" }; } }
+    else if (FEATURES.tour && !(state.toured || {})[state.me] && ui.tour == null && !ui.modal) ui.tour = 0;
+    // the windows below wait while the member is writing (the cursor in a box, or words already in one); they come at the next redraw after that
+    var writing = writingNow();
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var rq = nextRecRequest(); if (rq) ui.modal = { kind: "recommend", appId: rq.id }; }
+    // and an invitation to a forum or chat pops up on the invitee's next visit
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var iv = nextInvite(); if (iv) ui.modal = { kind: "invite", noteId: iv.id }; }
+    // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
+      var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
+      if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; ui.modal = { kind: "waitingApps" }; }
+    }
+    // a member who was invited finished registering: the management is told once per event
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
+      var jn = joinedNotes();
+      if (jn.length) {
+        jn.forEach(function (n) { n.popped = true; });
+        ui.modal = { kind: "invJoined", names: jn.map(function (n) { return String(n.text).replace(/\s*הצטרף בהזמנה.*$/, ""); }) };
+        save();
+      }
+    }
+    // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
+    // one simcha per visit at most; another waits for the next visit
+    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
+    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && !quietNow()) { var gf = giftQueue.shift(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
+    // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    renderTour();
+    setTimeout(renderTip, 120);
+    renderModal();
+  }
+
+  // the row of back and forward buttons; kept by reference, since with HIST_FLOAT it moves into the sidebar, which is redrawn often
+  var HIST_NODE = null;
+  function histNode() { return HIST_NODE || (HIST_NODE = document.getElementById("histrow")); }
+  // the glass tab behind the current place in the top bar: one element kept across redraws, so it slides from the old place to the new one
+  var NAV_TAB = null;
+  function placeNavTab() {
+    var nav = document.getElementById("topnav"), cur = nav && nav.querySelector('button[aria-current="true"]');
+    if (!NAV_TAB) return;
+    if (!cur) { NAV_TAB.classList.remove("on"); return; }
+    if (!cur.offsetWidth) return;
+    // measured on the word alone (not its count): the word and the button's own side air
+    var w = cur.querySelector(".nav-w") || cur, pad = parseFloat(getComputedStyle(cur).paddingLeft) || 0, fl = 0;
+    var x = w === cur ? cur.offsetLeft : cur.offsetLeft + w.offsetLeft - pad, wd = w === cur ? cur.offsetWidth : w.offsetWidth + 2 * pad;
+    NAV_TAB.style.left = (x - fl) + "px"; NAV_TAB.style.width = (wd + 2 * fl) + "px";
+    if (!NAV_TAB.classList.contains("on")) { NAV_TAB.classList.add("on"); setTimeout(function () { NAV_TAB.classList.add("glide"); }, 60); }
+  }
+  window.addEventListener("resize", placeNavTab);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
+  function renderTop() {
+    var nav = document.getElementById("topnav");
+    var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
+      : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
+    var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש"; var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
+    var arrows = h("span", { class: "hist-btns" },
+      h("button", { class: "hist", type: "button", "aria-label": histLabel("חזרה", hist.back), title: histLabel("חזרה", hist.back), disabled: !hist.back.length, onclick: goBack }, icon("next")),
+      h("button", { class: "hist", type: "button", "aria-label": histLabel("קדימה", hist.fwd), title: histLabel("קדימה", hist.fwd), disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
+    histNode().replaceChildren(arrows);
+    // what is still unread in each place, in a small gold ring beside its name (the side bar no longer lists these places)
+    var gen = space("general");
+    // בית המדרש: what is unread everywhere else (groups, private forums, chats); הפורום: the open forum; סיומים: new events
+    var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
+    var allN = state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0);
+    var counts = { __home: Math.max(allN - genN, homeBadge()), general: genN, __events: newEventsCount() };
+    nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
+      var n = counts[x[0]] || 0;
+      return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
+        h("span", { class: "nav-w" }, x[1],
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
+    })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
+    placeNavTab();
+    renderBell();
+    var slot = document.getElementById("adminslot");
+    slot.replaceChildren();
+    // the number of things waiting for the management shows only in the side bar, not here
+    if (isAdmin() && FEATURES.admin) slot.appendChild(h("button", { class: "admin-btn", type: "button", title: "ניהול", "aria-label": "ניהול", onclick: function () { go("__admin"); } }, icon("gear")));
+    // the name at the top: the kollel, in memory of, and its benefactor (FEATURES.kollelBrand); otherwise "לדעת"
+    document.querySelector(".top .brand").textContent = brandName();
+    document.querySelector(".top .motto").textContent = FEATURES.kollelBrand ? T("site.memorial") : T("site.motto");
+    document.querySelector(".top .motto2").textContent = FEATURES.kollelBrand ? T("site.donor") : "";
+    var mb = document.getElementById("mebtn");
+    mb.replaceChildren(avatar(state.me), first(state.me));
+    mb.setAttribute("aria-label", "החשבון שלי"); mb.title = "החשבון שלי";
+  }
+  // ---------- the notification bell: tags, likes, replies, invitations and followed threads, each a link ----------
+  // Opening the bell no longer marks everything read (Moshe 12.11.2026): each notice is read when it is opened, and "סימון הכול כנקרא" reads all.
+  // Everything before notesSeen is read; after it, the notices opened one by one are kept in the member's own prefs (notesRead), pruned to what is still there.
+  function notesSeen() { return (state.notesSeen || {})[state.me] || Date.now() - 7 * DAY; }
+  function notesRead() { var p = prefsOf(state.me); return p.notesRead = p.notesRead || []; }
+  function noteUnread(n) { return n.ts > notesSeen() && notesRead().indexOf(n.id) === -1; }
+  function markNotesRead(ids) {
+    var r = notesRead(), add = ids.filter(function (id) { return r.indexOf(id) === -1; });
+    if (!add.length) return;
+    var seen = notesSeen(), here = {}; (state.notes || []).forEach(function (n) { if (n.ts > seen) here[n.id] = 1; });
+    prefsOf(state.me).notesRead = r.concat(add).filter(function (id) { return here[id]; });
+    save(); renderBell();
+  }
+  function markAllNotesRead() { (state.notesSeen = state.notesSeen || {})[state.me] = Date.now(); prefsOf(state.me).notesRead = []; save(); renderBell(); }
+  // the marks on one message come as one line: "דוד ועוד 3 סימנו את ההודעה שלך"; any other notice is a line of its own
+  function noteGroups(list) {
+    var out = [], byPost = {};
+    list.forEach(function (n) {
+      var k = n.kind === "like" && n.target && n.target.p ? n.target.p : null;
+      if (k && byPost[k]) { byPost[k].all.push(n); return; }
+      var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
+    });
+    out.forEach(function (g) {
+      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = g.n.text;
+      if (g.all.length > 1) {
+        var who = g.n.from ? user(g.n.from).name : String(g.n.text).split(" סימן ")[0], at = g.n.text.indexOf(" על ההודעה שלך");
+        g.text = who + (g.all.length === 2 ? " ועוד אחד" : " ועוד " + (g.all.length - 1)) + " סימנו את ההודעה שלך" + (at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "");
+      }
+    });
+    return out;
+  }
+  function bellCount() { return noteGroups(myNotes(notesSeen())).filter(function (g) { return g.unread; }).length; }
+  function noteRow(g, after) {
+    return h("li", null, h("button", { class: "bell-item" + (g.unread ? " fresh" : ""), type: "button", onclick: function (e) {
+      // the notice that was opened fades softly out of the list first, then its place opens
+      var li = e.currentTarget.closest("li");
+      function open() { if (after) after(); markNotesRead(g.ids); openNote(g.n); }
+      if (STILL || !li || !after) { open(); return; }
+      e.stopPropagation(); li.classList.add("read-out"); setTimeout(open, 180);
+    } },
+      h("span", { class: "bell-ic" }, icon(NOTE_ICON[g.n.kind] || "msgs")),
+      h("span", { class: "bell-t" }, h("span", { text: g.text }), h("small", { text: ago(g.n.ts) })),
+      g.unread ? h("span", { class: "bell-dot", "aria-label": "לא נקרא" }) : null));
+  }
+  function renderBell() {
+    var slot = document.getElementById("bellslot");
+    var n = bellCount();
+    var btn = h("button", { class: "icon-btn bell-btn", type: "button", "aria-label": n ? "התראות, " + n + " חדשות" : "התראות", title: "התראות", "aria-expanded": ui.bellOpen ? "true" : "false",
+      onclick: function (e) {
+        e.stopPropagation();
+        ui.bellOpen = !ui.bellOpen; if (ui.bellOpen && ui.meOpen) { ui.meOpen = false; renderMe(); }
+        renderBell();
+      } }, icon("bell"), n ? h("span", { class: "bell-badge", "data-ck": "bell", text: n > 99 ? "99+" : String(n) }) : null);
+    var panel = null;
+    if (ui.bellOpen) {
+      var groups = noteGroups(myNotes(0)).slice(0, 20);
+      var shut = function () { ui.bellOpen = false; renderBell(); };
+      panel = h("div", { class: "bell-panel", role: "dialog", "aria-label": "התראות", onclick: function (e) { e.stopPropagation(); } },
+        h("div", { class: "bell-head" }, h("b", { text: "התראות" }),
+          n ? h("button", { class: "act", type: "button", onclick: markAllNotesRead }, "סימון הכול כנקרא") : null),
+        groups.length ? h("ul", { class: "bell-list" }, groups.map(function (g) { return noteRow(g, function () { ui.bellOpen = false; }); }))
+          : h("div", { class: "bell-empty" }, h("p", { text: "כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." }),
+              h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מה יגיע במייל")),
+        h("div", { class: "bell-foot" },
+          h("button", { class: "act", type: "button", onclick: function () { shut(); go("__notes"); } }, "כל העדכונים"),
+          h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים")));
+    }
+    // the panel grows from the bell when it opens and leaves a little faster; a redraw while it stays open does not move it
+    var was = slot.querySelector(".bell-panel");
+    slot.replaceChildren(btn, panel || "");
+    if (panel && !was) { var br = btn.getBoundingClientRect(); springIn(panel, br.left + br.width / 2, br.bottom); }
+    if (!panel && was && !STILL) { slot.appendChild(was); springOut(was); }
+    rollCounts(); tabTitle();
+  }
+  // "כל העדכונים": every notice, the newest first, with a quiet filter by kind
+  var NOTE_KIND_NAMES = { tag: "תיוגים", reply: "תגובות", like: "סימונים", follow: "דיונים במעקב", invite: "הזמנות", event: "מפגשים", favorite: "מועדפים", newthread: "דיונים חדשים", admin: "מההנהלה" };
+  function renderNotes() {
+    var all = myNotes(0), kinds = [];
+    all.forEach(function (n) { if (kinds.indexOf(n.kind) === -1) kinds.push(n.kind); });
+    var f = ui.notesKind && kinds.indexOf(ui.notesKind) !== -1 ? ui.notesKind : "";
+    var groups = noteGroups(f ? all.filter(function (n) { return n.kind === f; }) : all), unread = groups.filter(function (g) { return g.unread; }).length;
+    function chip(k, label) { return h("button", { class: "notes-chip", type: "button", "aria-pressed": f === k ? "true" : "false", onclick: function () { ui.notesKind = k; renderMain(); } }, label); }
+    return h("div", { class: "main" },
+      h("div", { class: "head" }, h("h2", { text: "כל העדכונים" }), unread ? h("span", { class: "chip pub", text: unread + " שלא נקראו" }) : null,
+        h("span", { class: "spacer" }),
+        unread ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { markAllNotesRead(); renderMain(); } }, "סימון הכול כנקרא") : null),
+      kinds.length > 1 ? h("div", { class: "notes-chips", role: "group", "aria-label": "סינון לפי סוג" }, [chip("", "הכול")].concat(kinds.map(function (k) { return chip(k, NOTE_KIND_NAMES[k] || k); }))) : null,
+      h("div", { class: "panel" }, groups.length ? h("ul", { class: "bell-list notes-list" }, groups.map(function (g) { return noteRow(g); }))
+        : h("div", { class: "empty", text: f ? "אין עדכונים מהסוג הזה." : "אין עדכונים עדיין. כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." })));
+  }
+  var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear", newthread: "book", favorite: "star" };
+  document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.bellOpen && !ui.modal) { ui.bellOpen = false; renderBell(); var b = document.querySelector(".bell-btn"); if (b) b.focus(); } });
+  // ---------- full screen: the site fills the whole screen, and the same button brings it back ----------
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function paintFullBtn() {
+    var b = document.getElementById("fullbtn"), on = isFull();
+    b.replaceChildren(icon(on ? "shrink" : "expand"));
+    b.setAttribute("aria-label", on ? "יציאה ממסך מלא" : "מסך מלא"); b.title = on ? "יציאה ממסך מלא" : "מסך מלא";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+  document.getElementById("fullbtn").addEventListener("click", function () {
+    var d = document, el = d.documentElement;
+    try {
+      if (isFull()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+      var req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!req) throw new Error("no fullscreen");
+      var p = req.call(el);
+      if (p && p.catch) p.catch(function () { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); });
+    } catch (e) { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); }
+  });
+  document.addEventListener("fullscreenchange", paintFullBtn);
+  document.addEventListener("webkitfullscreenchange", paintFullBtn);
+  paintFullBtn();
+  // the account menu on the name (Moshe 12.11.2026): the member's own places in one quiet panel, in the bell's manner;
+  // Escape or a click outside closes it, and Escape gives the focus back to the name
+  (function () { var b = document.getElementById("mebtn"), w = document.createElement("span"); w.id = "meslot"; b.parentNode.insertBefore(w, b); w.appendChild(b); })();
+  document.getElementById("mebtn").addEventListener("click", function (e) { e.stopPropagation(); ui.meOpen = !ui.meOpen; if (ui.meOpen && ui.bellOpen) { ui.bellOpen = false; renderBell(); } renderMe(); });
+  function renderMe() {
+    var slot = document.getElementById("meslot"), b = document.getElementById("mebtn");
+    if (!slot || !state.me) return;
+    b.setAttribute("aria-expanded", ui.meOpen ? "true" : "false"); b.setAttribute("aria-haspopup", "menu");
+    var was = slot.querySelector(".me-panel");
+    if (!ui.meOpen) { if (was) { if (STILL) was.remove(); else springOut(was); } return; }
+    if (was) was.remove();
+    function close() { ui.meOpen = false; renderMe(); }
+    function row(ic, label, act, count) {
+      return h("button", { class: "me-item", type: "button", role: "menuitem", onclick: function () { close(); act(); } },
+        h("span", { class: "bell-ic", "aria-hidden": "true" }, icon(ic)), h("span", { class: "me-l", text: label }), count ? h("span", { class: "me-ct", text: String(count) }) : null);
+    }
+    function toMail() {
+      if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me);
+      setTimeout(function () { var f = document.getElementById("pref-freq"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); } }, 120);
+    }
+    var nd = draftEntries().n;
+    var panel = h("div", { class: "bell-panel me-panel", role: "menu", "aria-label": "החשבון שלי", onclick: function (e) { e.stopPropagation(); },
+      onkeydown: function (e) {
+        var items = [].slice.call(panel.querySelectorAll(".me-item")), i = items.indexOf(document.activeElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); var n = items.length; var down = e.key === "ArrowDown"; items[i < 0 ? (down ? 0 : n - 1) : (i + (down ? 1 : n - 1)) % n].focus(); }
+      } },
+      h("div", { class: "me-head" }, avatar(state.me), h("div", null, h("b", { text: me().name }), me().title ? h("small", { text: me().title }) : null)),
+      h("div", { class: "me-list" },
+        row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
+        row("bookmark", "שמורים", function () { go("__saved"); }),
+        row("edit", "טיוטות", function () { go("__drafts"); }, nd),
+        PERSONAL_SETTINGS ? row("gear", "הגדרות אישיות", function () { go("__settings"); }) : null,
+        row("bell", "תדירות המיילים", toMail),
+        h("span", { class: "me-sep", "aria-hidden": "true" }),
+        row("lock", "יציאה מהחשבון", signOutNow)));
+    slot.appendChild(panel);
+    var br = b.getBoundingClientRect(); springIn(panel, br.left + br.width / 2, br.bottom);
+    var f = panel.querySelector(".me-item"); if (f) f.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", function () { if (ui.meOpen) { ui.meOpen = false; renderMe(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.meOpen && !ui.modal) { ui.meOpen = false; renderMe(); var b = document.getElementById("mebtn"); if (b) b.focus(); } });
+  // the name is a link to the page's own address (the site, or demo.html), so a click loads the home page afresh; a draft typed a moment
+  // ago is written to this browser first, so the reload never loses it
+  (function () {
+    var bb = document.querySelector(".brand-box"); if (!bb) return;
+    bb.setAttribute("href", location.pathname);
+    bb.addEventListener("click", function () { clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (e) {} });
+  })();
+  // a member inside a forum they see (a private forum, a group) writes there, never by mistake in the open forum; anywhere else, the open forum
+  function pubHere() { var sp = space(ui.space); return sp && sp.kind === "forum" && canSee(sp) ? sp : space("general"); }
+  document.getElementById("pub").addEventListener("click", function () { var sp = pubHere(); openPublish(sp ? sp.id : "general", navOn() ? "thread" : "article"); });
+
+  function renderArticles() {
+    var list = visibleThreads().filter(function (t) { return t.kind === "article"; }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
+        h("h2", { text: W("מאמרים ודיונים", "מאמרים וחידושים") }), h("span", { class: "chip pub", text: list.length + " מאמרים" }),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish("general", "article"); } }, "＋ פרסום תוכן חדש")),
+      h("p", { class: "legend", text: T("articles.legend") }),
+      h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); }))
+        : h("div", { class: "empty", text: "עוד לא פורסמו מאמרים." })));
+  }
+
+  // ----- direct links to a message: the artifact link plus #m-<id> -----
+  var PAGE_URL = LIVE ? location.origin + location.pathname : "https://claude.ai/artifact/CPu6L9pXtJpLcADD7fjC5J";
+  function copyLink(p) {
+    var url = PAGE_URL + "#m-" + p.id;
+    var ok = function () { toast("הקישור להודעה הועתק"); };
+    var fail = function () { openModal({ kind: "link", url: url }); };
+    try { navigator.clipboard.writeText(url).then(ok, fail); } catch (e) { fail(); }
+  }
+  function openFromHash() {
+    // the management is hidden from view for now; it still opens from the address: ...#admin
+    if (location.hash === "#admin") { if (state.me && isAdmin()) go("__admin"); return; }
+    // an invitation from the management: #inv-<invitation id> opens the joining form, without recommenders
+    var iv = /^#inv-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
+    if (iv) {
+      if (state.me) { toast("קישור ההזמנה מיועד למי שעוד אינו חבר בבית המדרש."); return; }
+      if (LIVE) {
+        // the server says whether the invitation is still open, and for which address
+        // a failed check (a filter on the way, no connection) still opens the short form, with the address left for the invitee to write:
+        // the server matches the invitation by that address when the form is sent (on_application)
+        var openInvite = function (email) { ui.liveInvite = { id: iv[1], email: email || "" }; ui.gateView = "join"; render(); };
+        window.LADAAT_DB.client.rpc("invitation_email", { invitation: iv[1] }).then(function (r) {
+          if (r.error) { joinLog("invitation_email · " + (r.error.code || "") + " " + r.error.message); openInvite(""); return; }
+          // an invitation already used (often an old link, merged into one that was used): most likely the member already joined, so the
+          // sign-in form waits, said kindly, and the link leaves the address so a reload does not ask again (Moshe 12.11.2026)
+          if (!r.data) {
+            joinLog("invitation link not open");
+            try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+            ui.inviteUsed = true; ui.gateView = null; render(); toTop();
+            var le = document.getElementById("l-email"); if (le) le.focus();
+            return;
+          }
+          openInvite(r.data);
+        }, function (e) { joinLog("invitation_email · " + (e && e.message || e)); openInvite(""); });
+        return;
+      }
+      ui.inviteId = iv[1]; ui.gateView = "join"; render(); return;
+    }
+    // a recommendation link from the email: #rec-<application id>
+    var r = /^#rec-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
+    if (r) {
+      if (!state.me) return;
+      var app = (state.applications || []).find(function (a) { return a.id === r[1]; });
+      if (!app) { toast("בקשת ההמלצה כבר אינה פעילה"); return; }
+      var mine = app.recommenders.find(function (x) { return x.id === state.me; });
+      if (!mine) { toast("בקשת ההמלצה הזו מיועדת לחבר אחר"); return; }
+      if (mine.status !== "pending" || app.status !== "pending") { toast("כבר השבת על בקשת ההמלצה הזו. תודה"); return; }
+      openModal({ kind: "recommend", appId: app.id, step: 2 });
+      return;
+    }
+    // a row in an update email: #n-<notification id> opens the thread, post or סיום it is about
+    var nt = /^#n-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
+    if (nt) {
+      if (!state.me) return;
+      var note = (state.notes || []).find(function (n) { return n.id === nt[1] && n.to === state.me; });
+      if (!note || !noteVisible(note)) { toast("העדכון בקישור כבר לא זמין לך"); return; }
+      openNote(note);
+      return;
+    }
+    // a thread in the weekly summary: #t-<thread id>
+    var tt = /^#t-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
+    if (tt) {
+      if (!state.me) return;
+      var tx = allItems().find(function (y) { return y.t && y.t.id === tt[1]; });
+      // recent mode: an older discussion is read first, then the link is tried once more
+      if (!tx && LIVE && !openFromHash.retry && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(tt[1])) {
+        window.LADAAT_DB.threadLoaded(tt[1]).then(function () { retryHash(function () { return allItems().some(function (y) { return y.t && y.t.id === tt[1]; }); }); });
+        return;
+      }
+      if (!tx) { toast("הדיון בקישור לא זמין לך"); return; }
+      go(tx.s.id, tx.t.id);
+      return;
+    }
+    var m = /^#m-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
+    if (!m || !state.me) return;
+    var x = allItems().find(function (y) { return y.p.id === m[1]; });
+    if (!x && LIVE && !openFromHash.retry && window.LADAAT_DB.loadPost) {
+      window.LADAAT_DB.loadPost(m[1]).then(function (ok) {
+        if (ok) retryHash(function () { return allItems().some(function (y) { return y.p.id === m[1]; }); });
+        else toast("ההודעה בקישור לא זמינה לך");
+      }, function () { toast("ההודעה בקישור לא זמינה לך"); });
+      return;
+    }
+    if (!x) { toast("ההודעה בקישור לא זמינה לך"); return; }
+    go(x.s.id, x.t ? x.t.id : null, x.p.id);
+  }
+
+  // what was read on demand reaches the state on the next drawing; the link is tried again once it is there (or after three seconds)
+  function retryHash(ready) {
+    var n = 0;
+    (function again() {
+      if (!ready() && n++ < 15) { setTimeout(again, 200); return; }
+      openFromHash.retry = true;
+      try { openFromHash(); } finally { openFromHash.retry = false; }
+    })();
+  }
+  function linkModal(m) {
+    var inp = h("input", { id: "link-url", type: "text", dir: "ltr", readonly: true, style: "width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)" });
+    inp.value = m.url;
+    setTimeout(function () { inp.focus(); inp.select(); }, 0);
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "קישור להודעה" },
+      h("h3", { text: "קישור להודעה" }),
+      h("p", { text: "הקישור מסומן. לחץ Ctrl+C כדי להעתיק. מי שיפתח אותו יגיע ישר להודעה, אם הוא חבר במרחב שבו היא נכתבה." }),
+      inp,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
+  }
+
+  function renderPersona() {
+    var sel = document.getElementById("persona");
+    sel.replaceChildren.apply(sel, state.users.map(function (u) {
+      return h("option", { value: u.id, selected: u.id === state.me, text: u.name + (u.admin ? " (הנהלת בית המדרש)" : "") });
+    }));
+  }
+
+  // history of views for the back and forward arrows
+  var hist = { back: [], fwd: [] };
+  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
+  function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag); }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go(v.space, v.thread, null, true); if (v.space === "__topics") { ui.tag = v.tag; render(); } }
+  function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
+  function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
+  // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
+  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
+    __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
+    __search: "חיפוש", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
+  function histName(v) {
+    if (!v) return "";
+    var t = v.thread && thread(v.thread), sp = space(v.space);
+    if (t && sp && canSee(sp) && !threadHidden(t)) return t.title;
+    if (sp && canSee(sp)) return spaceTitle(sp);
+    if (v.space === "__profile" && v.profile && state.users.some(function (u) { return u.id === v.profile; })) return v.profile === state.me ? "הפרופיל שלי" : user(v.profile).name;
+    if (v.space === "__topics" && v.tag) return v.tag;
+    if (v.space === "__events") return S("סיומים");
+    if (v.space === "__articles") return W("מאמרים ודיונים", "מאמרים וחידושים");
+    return HIST_PAGES[v.space] || "";
+  }
+  function histLabel(word, list) {
+    var name = list.length ? histName(list[list.length - 1]) : "";
+    if (name.length > 48) name = name.slice(0, 47) + "…";
+    return name ? word + " ל: " + name : word;
+  }
+  // a discussion or chat is marked read when it opens; what arrived while it stayed open on the screen was seen too, so leaving it
+  // moves the read mark forward, and those messages do not come back as "חדשה" in the lists
+  function leaveRead() {
+    var os = space(ui.space), ot = os && os.kind === "forum" && ui.thread ? thread(ui.thread) : null;
+    if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
+    var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft || ui.unreadHold === k) return;
+    var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+    if (last > readTs(k)) markRead(k);
+  }
+  function go(sid, tid, pid, fromHist) {
+    if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
+    if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
+    var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
+    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") recentY(leftThread, Math.round(lsc.scrollTop)); }
+    foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
+    leaveRead(); ui.unreadHold = null;
+    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
+    if (sid !== "__topics") ui.tag = null;
+    if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
+    var mainEl = document.getElementById("main");
+    var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;
+    // going back or forward returns to the place on the page where the member was (SCROLL_MEMORY); a new page opens at its top
+    var backY = fromHist && SCROLL_MEMORY ? go.y : null; go.y = null;
+    var resumeY = tid ? go.resume : null; go.resume = null;   // "קראתי לאחרונה": back to where the member stopped reading
+    if (resumeY) backY = resumeY;
+    if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid);
+    function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
+    // no animated transition while the guided tour is open (it measures the new page right away) or when the window is not in focus
+    if (FEATURES.luxe && !STILL && document.startViewTransition && mainEl.isConnected && document.visibilityState === "visible" && ui.tour == null && document.hasFocus()) {
+      // luxury layer: Mac-style move between pages; a message just clicked grows into the page it opens
+      var tap = lxTap && Date.now() - lxTap.t < 800 && lxTap.el.closest ? lxTap.el.closest(".thread-row, .post, .article, .member-card") : null;
+      if (tap && (!tid || !mainEl.contains(tap))) tap = null;
+      document.documentElement.setAttribute("data-lx-nav", tap ? "zoom" : dir);
+      if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
+      var drawn = false, shrinkRow = null; go.drawing = true;
+      var vt = document.startViewTransition(function () {
+        drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place();
+        // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
+        if (!tap && leftThread && !tid) {
+          var row = mainEl.querySelector('.thread-row[data-t="' + leftThread + '"]'), rr = row && row.getBoundingClientRect();
+          if (rr && rr.bottom > 0 && rr.top < window.innerHeight) {
+            shrinkRow = row; mainEl.style.viewTransitionName = "none"; row.style.viewTransitionName = "lx-main";
+            document.documentElement.setAttribute("data-lx-nav", "zoom");
+          }
+        }
+      });
+      // the page always changes, even if the browser drops the animation (a hidden tab, a busy frame)
+      setTimeout(function () { if (!drawn) vt.skipTransition(); }, 300);
+      vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
+      vt.finished.catch(function () {}).then(function () {
+        document.documentElement.removeAttribute("data-lx-nav"); if (tap) tap.style.viewTransitionName = "";
+        if (shrinkRow) { shrinkRow.style.viewTransitionName = ""; mainEl.style.viewTransitionName = ""; }
+      });
+    } else {
+      mainEl.classList.add("enter"); clearTimeout(go.t); go.t = setTimeout(function () { mainEl.classList.remove("enter"); }, 450);
+      render(); place();
+    }
+    setTimeout(function () {
+      // a link to one message: once the new page is drawn (the animated change draws it a moment later), it lands on the message
+      if (pid) { (function land(n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); })(0); return; }
+      var s = space(sid);
+      if (s && s.kind === "chat") {
+        var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
+        if (target) target.scrollIntoView({ block: "center" });
+      }
+      // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
+      if (topPill) topPill.hidden = true;
+      if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
+        var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
+        if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
+          first.scrollIntoView({ block: "center" }); first.classList.add("flash"); setTimeout(function () { first.classList.remove("flash"); }, 1400);
+          showTopPill();
+        }
+      }
+    }, 30);
+  }
+

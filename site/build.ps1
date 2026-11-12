@@ -1,6 +1,9 @@
-# builds the real site (site\public) from the prototype file kikar.html:
-# the same page, with the database connection added. Run it again after every change to kikar.html.
+# builds the real site (site\public) from kikar.html, after stitching kikar.html together from site\src:
+# the same page, with the database connection added. Run it again after every change in site\src.
 $root = Split-Path -Parent $PSScriptRoot
+# kikar.html is a generated file: the parts are edited in site\src and stitched here first (site\src\assemble.mjs)
+& node (Join-Path $PSScriptRoot "src\assemble.mjs")
+if ($LASTEXITCODE -ne 0) { throw "assembling kikar.html from site\src failed" }
 $src = [IO.File]::ReadAllText((Join-Path $root "kikar.html"))
 $out = Join-Path $PSScriptRoot "public"
 New-Item -ItemType Directory -Force $out | Out-Null

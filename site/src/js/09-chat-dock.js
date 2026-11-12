@@ -1,0 +1,208 @@
+  // ---------- floating chat of the beit midrash ----------
+  // The chat at the side of the page: the beit midrash chat, or any private chat the member sends there ("פתיחה בצד"). It stays open while the member
+  // moves through the site and writes in the main window; only the X (or the round button) closes it. A chat that is open in the main window
+  // is never also at the side (the two boxes would share one draft).
+  function dockSpaceObj() {
+    var s = space(ui.dockSpace || "lobby");
+    return s && s.kind === "chat" && canSee(s) ? s : null;
+  }
+  function closeDock() {
+    var ds = dockSpaceObj();
+    ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
+    ui.dockSpace = null; renderDock(); renderSide();
+  }
+  // a double click anywhere outside the open chat panel closes it (a single click still lets the member work beside it)
+  document.addEventListener("dblclick", function (e) {
+    if (!ui.dockOpen) return;
+    var dock = document.getElementById("dock");
+    if (dock && !dock.contains(e.target) && !(e.target.closest && e.target.closest(".modal, .chat-menu"))) closeDock();
+  });
+  // the side panel's title is a quiet button: it opens a small list that grows from it, to move the panel to another talk:
+  // the beit midrash chat, the member's private talks (the latest first, with what is still unread), or a new talk with a member
+  function dockSwitchBtn(title) {
+    return h("button", { class: "dock-title dock-sw-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": ui.dockSwitch ? "true" : "false", title: "מעבר לשיחה אחרת",
+      onclick: function (e) {
+        e.stopPropagation();
+        if (ui.dockSwitch) { closeDockSwitch(); return; }
+        ui.dockSwitch = "list"; ui.dockSwitchQ = ""; renderDock();
+        var m = document.querySelector(".dock-sw"), b = document.querySelector(".dock-sw-btn");
+        if (m && b) { var r = b.getBoundingClientRect(); springIn(m, r.left + r.width / 2, r.bottom); }
+      } }, h("b", { text: title }), h("span", { class: "dock-sw-chev", "aria-hidden": "true" }));
+  }
+  function closeDockSwitch() {
+    if (!ui.dockSwitch) return;
+    var m = document.querySelector(".dock-sw"); ui.dockSwitch = null;
+    if (!m || STILL) { renderDock(); return; }
+    m.classList.add("sf-out"); setTimeout(renderDock, 150);
+  }
+  document.addEventListener("click", function (e) { if (ui && ui.dockSwitch && !(e.target.closest && e.target.closest(".dock-sw, .dock-sw-btn"))) closeDockSwitch(); });
+  function dockSwitchMenu(s) {
+    if (!ui.dockSwitch) return null;
+    function stop(e) { e.stopPropagation(); }
+    function esc(e) { if (e.key === "Escape") { closeDockSwitch(); var b = document.querySelector(".dock-sw-btn"); if (b) b.focus(); } }
+    function row(lead, label, n, onpick, cur) {
+      return h("button", { type: "button", role: "menuitem", class: "dock-sw-row" + (cur ? " cur" : ""), onclick: function (e) { e.stopPropagation(); ui.dockSwitch = null; onpick(); } },
+        lead, h("span", { class: "nm", text: label }), n ? h("span", { class: "unread-b", text: String(n) }) : null);
+    }
+    if (ui.dockSwitch === "new") {
+      var q = (ui.dockSwitchQ || "").trim().toLowerCase();
+      var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).slice(0, 8);
+      return h("div", { class: "dock-sw", role: "menu", "aria-label": "שיחה פרטית חדשה", onclick: stop, onkeydown: esc },
+        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "‹ חזרה"),
+        h("input", { type: "search", id: "dock-sw-q", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: ui.dockSwitchQ || "",
+          oninput: function (e) { ui.dockSwitchQ = e.target.value; renderDock(); } }),
+        people.length ? people.map(function (u) { return row(avatar(u.id, "sm"), u.name, 0, function () { dmWith(u.id, null, true); }); })
+          : h("div", { class: "dock-sw-empty", text: "לא נמצא חבר בשם הזה." }));
+    }
+    function last(c) { return c.messages && c.messages.length ? c.messages[c.messages.length - 1].ts : c.created || 0; }
+    var lobby = space("lobby"), chats = myChatsList().slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
+    return h("div", { class: "dock-sw", role: "menu", "aria-label": "מעבר לשיחה", onclick: stop, onkeydown: esc },
+      lobby ? row(h("span", { class: "dock-sw-ic" }, icon("chat")), "צ'אט בית המדרש", spaceNew(lobby), function () { dockChat(lobby); }, s.id === "lobby") : null,
+      chats.length ? h("div", { class: "dock-sw-sep" }) : null,
+      chats.map(function (c) {
+        var others = c.members.filter(function (m) { return m !== state.me; });
+        return row(others.length === 1 && !c.name ? avatar(others[0], "sm") : h("span", { class: "dock-sw-ic" }, icon("people")), spaceTitle(c), spaceNew(c), function () { dockChat(c); }, c.id === s.id);
+      }),
+      h("div", { class: "dock-sw-sep" }),
+      h("button", { type: "button", role: "menuitem", class: "dock-sw-row dock-sw-new", onclick: function (e) {
+        e.stopPropagation(); ui.dockSwitch = "new"; ui.dockSwitchQ = ""; renderDock(); var i = document.getElementById("dock-sw-q"); if (i) i.focus();
+      } }, h("span", { class: "dock-sw-ic" }, icon("plus")), h("span", { class: "nm", text: "שיחה פרטית חדשה…" })));
+  }
+  function dockChat(s) {
+    ui.dockSpace = s.id === "lobby" ? null : s.id; ui.dockOpen = true;
+    delete ui.seen[keyOf(s)];
+    if (ui.space === s.id) go("__home"); else { renderDock(); renderSide(); }
+  }
+  function renderDock() {
+    var dock = document.getElementById("dock");
+    var lobby = space("lobby");
+    if (!state.me || !lobby || !FEATURES.chat) { dock.replaceChildren(); return; }
+    var s = dockSpaceObj();
+    if (!s) { ui.dockSpace = null; s = lobby; }
+    if (ui.dockOpen && s.id !== "lobby" && s.id === ui.space) { ui.dockOpen = false; ui.dockSpace = null; s = lobby; }
+    var key = keyOf(s), n = ui.dockOpen && s.id === "lobby" ? 0 : spaceNew(lobby);
+    if (ui.dockOpen && !Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); }
+    var title = s.id === "lobby" ? "צ'אט בית המדרש" : spaceTitle(s);
+    var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש",
+      onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
+      icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null,
+      // something unread in a private chat: only a tiny soft blue dot, no number (Moshe 12.11.2026)
+      !ui.dockOpen && myChatsList().some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
+    var head = h("div", { class: "dock-head" },
+      h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
+      icon("chat"), dockSwitchBtn(title),
+      s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
+        : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
+      dockSwitchMenu(s));
+    var was = dock.querySelector(".dock-panel:not(.genie-out)");
+    // the same chat still open: the panel itself stays (no new pop-up, no jump), only its contents are renewed, and the scroll place and the cursor are kept
+    if (ui.dockOpen && was && was.getAttribute("data-s") === s.id) {
+      var ob = was.querySelector(".bubbles"), stick = !ob || ob.scrollHeight - ob.scrollTop - ob.clientHeight < 40, oy = ob ? ob.scrollTop : 0;
+      var a = document.activeElement, at = a && was.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
+      was.setAttribute("aria-label", title);
+      was.replaceChildren(head, renderChat(s, true));
+      var nb = was.querySelector(".bubbles"); if (nb) nb.scrollTop = stick ? nb.scrollHeight : oy;
+      if (at) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
+      var oldFab = dock.querySelector(".fab"); if (oldFab) oldFab.replaceWith(fab); else dock.appendChild(fab);
+      return;
+    }
+    var panel = ui.dockOpen ? h("section", { class: "dock-panel", "data-s": s.id, "aria-label": title }, head, renderChat(s, true)) : null;
+    dock.replaceChildren(panel || document.createTextNode(""), fab);
+    if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
+    // the panel moved to another talk: its contents cross-fade quietly, the panel itself stays still
+    if (panel && was && !STILL) panel.classList.add("dock-swap");
+    // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
+    if (CHAT_GENIE && !STILL) { if (panel && !was) genie(panel, fab, "in"); else if (!panel && was) { dock.insertBefore(was, fab); genie(was, fab, "out"); } }
+    applyPops();   // a mark given in the side panel keeps its motion through the panel's own redraws
+  }
+  // a message that arrives while the member writes in the side panel or in the main window: only the list of messages in the panel is replaced
+  function softDock() {
+    if (!ui.dockOpen) return false;
+    var s = dockSpaceObj(), list = document.getElementById("bubbles-dock");
+    if (!s || !list) return false;
+    try {
+      var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40, y = list.scrollTop;
+      var fresh = renderChat(s, true).querySelector("#bubbles-dock"); list.replaceWith(fresh);
+      fresh.scrollTop = stick ? fresh.scrollHeight : y;
+      paintTyping(s.id);
+      // the panel is on the screen, so what arrives in it is read
+      var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
+      if (!document.hidden && last > readTs(keyOf(s)) && ui.unreadHold !== keyOf(s)) markRead(keyOf(s));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function renderMainCore() {
+    var main = document.getElementById("main");
+    // with the navigation trial the articles page is the "מאמרים" tab of the forum
+    if (ui.space === "__articles" && navOn()) { ui.forumTab = "articles"; ui.space = "general"; ui.thread = null; }
+    if (ui.space === "__network") {
+      if (isAdmin()) { main.replaceChildren(renderNetwork()); return; }
+      ui.space = "__home";
+    }
+    if (ui.space === "__home") { main.replaceChildren(renderHome()); return; }
+    if (ui.space === "__unread") { main.replaceChildren(renderUnread()); return; }
+    if (ui.space === "__notes") { main.replaceChildren(renderNotes()); return; }
+    if (ui.space === "__saved") { main.replaceChildren(renderSaved()); return; }
+    if (ui.space === "__drafts") { main.replaceChildren(renderDrafts()); return; }
+    if (ui.space === "__sdrafts") { main.replaceChildren(renderSharedDrafts()); return; }
+    if (ui.space === "__insp") { main.replaceChildren(renderInspPage()); return; }
+    if (ui.space === "__issue") {
+      if (isAdmin()) { main.replaceChildren(renderIssueAdmin()); return; }
+      ui.space = "__home"; main.replaceChildren(renderHome()); return;
+    }
+    if (ui.space === "__credits" && FEATURES.ai) {
+      if (!ui.creditsEl || ui.creditsBal !== balance()) { ui.creditsBal = balance(); ui.creditsEl = renderCredits(); }
+      if (main.firstChild !== ui.creditsEl || main.childNodes.length !== 1) main.replaceChildren(ui.creditsEl);
+      return;
+    }
+    if (ui.space === "__guide") { main.replaceChildren(renderGuide()); return; }
+    if (ui.space === "__settings" && PERSONAL_SETTINGS) { main.replaceChildren(renderSettings()); return; }
+    if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
+    if (ui.space === "__notice") {
+      if (isAdmin()) { main.replaceChildren(renderNotice()); return; }
+      ui.space = "__home"; main.replaceChildren(renderHome()); return;
+    }
+    if (ui.space === "__glance" && glanceVisible()) { main.replaceChildren(renderGlance()); return; }
+    if (ui.space === "__glance") { ui.space = "__home"; }
+    if ((ui.space === "__forums" || ui.space === "__chats") && SIDE_LINKS) { main.replaceChildren(renderSpaceTiles(ui.space === "__forums" ? "forum" : "chat")); return; }
+    if (ui.space === "__profile") { main.replaceChildren(renderProfile(ui.profile || state.me)); return; }
+    if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
+    if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
+    if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
+    if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
+    if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+      ui.space = "__home"; main.replaceChildren(renderHome()); return;
+    }
+    if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
+    if (ui.space === "__chavruta") { main.replaceChildren(renderChavruta()); return; }
+    if (ui.space === "lobby") { ui.space = "__home"; ui.dockOpen = true; main.replaceChildren(renderHome()); return; }
+    if (ui.space === "__topics") { main.replaceChildren(renderTopic()); return; }
+    if (ui.space === "__mod") {
+      if (isAdmin()) { main.replaceChildren(renderMod()); return; }
+      ui.space = "__home"; main.replaceChildren(renderHome()); return;
+    }
+    var s = space(ui.space);
+    if (!s || !canSee(s)) { ui.space = "__home"; ui.thread = null; main.replaceChildren(renderHome()); return; }
+    var t = s.kind === "forum" && ui.thread && state.threads.find(function (x) { return x.id === ui.thread && x.spaceId === s.id; });
+    // a discussion not here yet (older than the recent days, opened from a link, a notice or a bookmark) is read, and meanwhile a quiet line says so
+    if (!t && ui.thread && s.kind === "forum" && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(ui.thread)) { main.replaceChildren(headFor(s), h("div", { class: "panel" }, skel(5))); return; }
+    if (!t) ui.thread = null;
+    if (s.kind === "chat" || t) {
+      var key = keyOf(s, t);
+      // a talk not saved yet (dmWith) has nothing to mark as read, and its read mark must not reach the database before the talk itself
+      if (!Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); if (s !== ui.dmDraft) markRead(key); if (t) countView(t); }
+    }
+    if (s.kind === "chat") { main.replaceChildren(headFor(s), renderChat(s)); return; }
+    if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
+    // the older messages failed or took too long: a quiet line with a way to try again, instead of "טוען…" for ever
+    var olderFailed = t && t.older && LIVE && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(t.id);
+    main.replaceChildren.apply(main, [headFor(s), olderFailed ? h("p", { class: "older-line" }, "ההודעות הקודמות בדיון לא נטענו. ",
+        h("button", { class: "act", type: "button", onclick: function () { window.LADAAT_DB.loadThread(t.id, true); renderMain(); } }, "לנסות שוב"))
+      : t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
+      !t ? trackPanel(s) : null, t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
+  }
+

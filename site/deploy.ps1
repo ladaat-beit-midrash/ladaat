@@ -1,4 +1,5 @@
-﻿# builds the site from kikar.html and uploads it to Cloudflare (needs `wrangler login` once)
+﻿# builds the site and uploads it to Cloudflare (needs `wrangler login` once). The build first stitches kikar.html from site\src
+# (build.ps1 runs site\src\assemble.mjs), and the gate stops if the committed kikar.html does not match site\src
 #   .\site\deploy.ps1            : from the working folder, as it is now
 #   .\site\deploy.ps1 -FromHead  : from the last commit only, in a clean temporary copy (משרד\זמני\deploy-<time>), so the
 #                                  unfinished changes of other sessions never go up. The copy is removed afterwards, even on failure.

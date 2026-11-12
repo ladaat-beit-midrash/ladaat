@@ -1,0 +1,311 @@
+/* luxury layer (LUXE): everything below applies only while the page carries the class "luxe" */
+/* soft cards: rounder corners, a gold hairline and a layered, gentle shadow */
+html.luxe .panel, html.luxe .post, html.luxe .article, html.luxe .member-card, html.luxe .stat {
+  border-radius: var(--r-m); border-color: color-mix(in srgb, var(--gilt) 22%, var(--line));
+  box-shadow: var(--sh-2); }
+html.luxe .kids .post { box-shadow: var(--sh-1); }
+html.luxe .notice-card { border-radius: var(--r-m); }
+/* the ornament of the entry page, under the name and the motto: two thin lines with a small ❦ between them, in the motto's cream-gold.
+   It hangs below the motto in the free space between the menus, so the bar keeps its height */
+html.luxe .top h1.brand { position: relative; margin-bottom: 9px !important; }
+html.luxe .top .brand-box { position: relative; }
+html.luxe .top .brand-box::after { content: "❦"; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); width: min(230px, 70%);
+  font-size: 11px; line-height: 12px; text-align: center; color: #ead9b0; opacity: .9; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(234 217 176 / .75) 28%, transparent 44%, transparent 56%, rgb(234 217 176 / .75) 72%, transparent) center / 100% 1px no-repeat; }
+/* the opening shimmer (LX_OUTLINE): once on load, a quick white light runs along the outline of the letters of the name in the top bar,
+   then along the motto. A copy of the text with only a white stroke lies over it, and a moving band reveals that stroke */
+.lx-ol { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html.lx-outline .top h1.brand, html.lx-outline .top .motto { position: relative; }
+  html.lx-outline .top .lx-ol { display: block; position: absolute; inset: 0; pointer-events: none; white-space: inherit;
+    color: transparent; -webkit-text-fill-color: transparent; background: none !important; filter: none !important; text-shadow: none;
+    -webkit-text-stroke: 1px #fff;
+    -webkit-mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%); mask-image: linear-gradient(180deg, transparent 40%, #000 50%, transparent 60%);
+    -webkit-mask-size: 100% 300%; mask-size: 100% 300%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; animation: lx-ol .85s .3s cubic-bezier(.45, 0, .25, 1) both; }
+  html.lx-outline .top h1.brand .lx-ol { -webkit-text-stroke-width: 2.4px; }
+  html.lx-outline .top .motto .lx-ol { -webkit-text-stroke-width: 1px; animation-duration: .75s; animation-delay: 1.05s; }
+}
+@keyframes lx-ol { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+/* gold hover, inside the page and its windows only (not the top bar) */
+html.luxe #scroller .btn, html.luxe .overlay .btn { transition: transform var(--m-base) var(--m-spring), box-shadow var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); }
+html.luxe #scroller .btn:not(:disabled):hover, html.luxe .overlay .btn:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 4px 12px -3px rgb(30 25 15 / .25), 0 0 0 1px color-mix(in srgb, var(--gilt) 55%, transparent); }
+html.luxe #scroller .btn:not(:disabled):active, html.luxe .overlay .btn:not(:disabled):active { transform: scale(.96); box-shadow: none; transition-duration: var(--m-press); }
+/* the right sidebar: no bullets, and a quiet grey highlight like a Mac sidebar */
+html.luxe .side .glyph[class="glyph"] { display: none; }
+html.luxe #scroller .navitem, html.luxe #scroller .thread-row { transition: background-color .2s ease; }
+html.luxe #scroller .navitem { border-radius: var(--r-s); }
+html.luxe #scroller .navitem:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+html.luxe #scroller .navitem[aria-current="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+html.luxe #main .body a, html.luxe #main .article a:not(.btn) { text-decoration: none; background: linear-gradient(var(--gilt), var(--gilt)) right bottom / 0 1px no-repeat; transition: background-size .25s ease; }
+html.luxe #main .body a:hover, html.luxe #main .article a:not(.btn):hover { background-size: 100% 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  /* windows rise from the bottom of the screen and drop back down when closed; cards below the visible part rise in on scroll */
+  html.luxe .overlay.lx-out { animation: lx-fade .3s ease both; pointer-events: none; }
+  html.luxe .lx-wait { opacity: 0; transform: translateY(14px); }
+  html.luxe .lx-wait-up { opacity: 0; transform: translateY(-14px); }
+  html.luxe [data-lx] { transition: opacity .5s ease, transform .5s var(--m-out); }
+}
+/* motion switched off by the member (הגדרות אישיות) */
+html.sw-still .lx-wait, html.sw-still .lx-wait-up { opacity: 1 !important; transform: none !important; }
+html.sw-still [data-lx] { transition: none !important; }
+@keyframes lx-fade { to { opacity: 0; } }
+/* moving through the site, like a Mac: going in, the page slides right and the new one comes in from the left; going back, the reverse.
+   Opening a message grows that very message into the next page */
+html.luxe #main { view-transition-name: lx-main; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+::view-transition-group(lx-main) { animation-duration: .45s; animation-timing-function: var(--m-out); }
+::view-transition-image-pair(lx-main) { overflow: hidden; border-radius: var(--r-m); }
+html[data-lx-nav="fwd"]::view-transition-old(lx-main) { animation: lx-to-right .38s var(--m-out) both; }
+html[data-lx-nav="fwd"]::view-transition-new(lx-main) { animation: lx-from-left .45s var(--m-out) both; }
+html[data-lx-nav="back"]::view-transition-old(lx-main) { animation: lx-to-left .38s var(--m-out) both; }
+html[data-lx-nav="back"]::view-transition-new(lx-main) { animation: lx-from-right .45s var(--m-out) both; }
+html[data-lx-nav="zoom"]::view-transition-old(lx-main), html[data-lx-nav="zoom"]::view-transition-new(lx-main) { height: 100%; object-fit: cover; object-position: top; animation-duration: .45s; }
+@keyframes lx-to-right { to { opacity: 0; transform: translateX(70px); } }
+@keyframes lx-from-left { from { opacity: 0; transform: translateX(-70px); } }
+@keyframes lx-to-left { to { opacity: 0; transform: translateX(-70px); } }
+@keyframes lx-from-right { from { opacity: 0; transform: translateX(70px); } }
+@media (prefers-reduced-motion: reduce) { html.luxe .btn, html.luxe .navitem, html.luxe .thread-row, html.luxe #main a { transform: none !important; } }   /* no movement; the hover colour still fades (see the reduce rule) */
+/* macOS layer (MACOS): everything below applies only while the page carries the class "macos". It keeps the blue colours and the wording,
+   and builds on the luxury layer's page transitions and closing windows */
+html.macos { --f-body: "Heebo", -apple-system, BlinkMacSystemFont, "SF Hebrew", "Segoe UI", sans-serif;
+  --mac-ease: var(--m-spring); --mac-hair: color-mix(in srgb, var(--ink) 11%, transparent);
+  --mac-shadow: 0 0 0 .5px rgb(0 0 0 / .02), 0 1px 2px rgb(15 35 64 / .06), 0 8px 24px -10px rgb(15 35 64 / .2);
+  --mac-glass: color-mix(in srgb, var(--surface) 72%, transparent); }
+html.macos body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; line-height: 1.6; }
+/* surfaces: 12px corners, a 1px hairline and a soft layered shadow */
+html.macos .panel, html.macos .post, html.macos .article, html.macos .member-card, html.macos .stat, html.macos .notice-card { border-radius: var(--r-m); border-color: var(--mac-hair); box-shadow: var(--mac-shadow); }
+html.macos .kids .post { box-shadow: var(--sh-1); }
+html.macos .modal { border-radius: var(--r-m) !important; clip-path: inset(0 round 12px); border-color: var(--mac-hair); box-shadow: 0 0 0 .5px rgb(0 0 0 / .06), 0 22px 60px rgb(15 35 64 / .28), 0 4px 12px rgb(15 35 64 / .1); }
+html.macos .modal::before { display: none; }
+html.macos .top { box-shadow: inset 0 -1px 0 rgb(255 255 255 / .14), 0 1px 0 rgb(0 0 0 / .08); }
+/* frosted glass on what floats: the sidebar, the chat, menus, reactions and notices (translucent, blurred, still readable) */
+html.macos .side { background: var(--mac-glass); -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+  border: 1px solid var(--mac-hair); border-radius: var(--r-m); padding: 12px 8px; gap: 20px; box-shadow: var(--mac-shadow); }
+html.macos .dock-panel, html.macos .react-pop, html.macos .chat-menu-list, html.macos .toast { background: color-mix(in srgb, var(--surface) 80%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); border-color: var(--mac-hair); }
+html.macos .dock-panel { border-radius: var(--r-m); }
+html.macos .overlay { background: rgb(15 30 50 / .28); }
+/* sidebar: crisp small labels and Finder-like rounded pills */
+html.macos .side h3 { font-family: var(--f-body) !important; font-size: .72rem !important; font-weight: 600; letter-spacing: .03em !important; padding-inline: 10px; }
+html.macos #scroller .navitem { border-radius: var(--r-s); padding-block: 6px; transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+html.macos #scroller .navitem:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+html.macos #scroller .navitem[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+/* every button answers the mouse, Mac-style: a light tint on hover and a small press */
+html.macos #scroller .btn, html.macos .overlay .btn { transition: filter var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), background-color var(--m-fast) var(--m-hover); }
+html.macos #scroller .btn:not(:disabled):hover, html.macos .overlay .btn:not(:disabled):hover { transform: none; box-shadow: none; filter: brightness(1.1); }
+html.macos .btn:not(:disabled):active, html.macos .icon-btn:active, html.macos .act:active { transform: scale(.96); transition-duration: var(--m-press); }
+html.macos .act, html.macos .chip, html.macos .icon-btn, html.macos .modal-x, html.macos .thread-row { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
+html.macos .act:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+html.macos button.chip:hover, html.macos .chip button:hover { filter: brightness(.96); }
+/* focus rings: a soft blue glow, for the keyboard only */
+html.macos :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent) !important; outline-offset: 1px; }
+html.macos :focus:not(:focus-visible) { outline: none; }
+/* scrolling: no rubber-band chaining, and thin scroll bars that show only while the mouse is over them */
+html.macos #scroller, html.macos .side, html.macos .modal, html.macos .bubbles { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s ease; }
+html.macos #scroller:hover, html.macos .side:hover, html.macos .modal:hover, html.macos .bubbles:hover { scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent; }
+@media (prefers-reduced-motion: no-preference) {
+  /* not the chat lists: their scroll is put back by the script after each redraw, and a smooth glide there read as the list jumping */
+  html.macos #scroller, html.macos .side { scroll-behavior: smooth; }
+  /* windows open with a quick spring from 0.96 and close the same way back; menus and reactions drop down like sheets */
+  html.macos .overlay { animation: lx-fade .2s ease reverse both; }
+  html.macos .overlay.lx-out { animation: lx-fade .2s ease both; }
+  html.macos .chat-menu-list { animation: mac-sheet var(--m-base) var(--m-out) both; }
+}
+@keyframes mac-sheet { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+/* moving between pages: a calmer cross-fade with a short slide */
+html.macos[data-lx-nav="fwd"]::view-transition-old(lx-main) { animation: mac-old-r .26s ease-in both; }
+html.macos[data-lx-nav="fwd"]::view-transition-new(lx-main) { animation: mac-new-l .34s var(--m-out) both; }
+html.macos[data-lx-nav="back"]::view-transition-old(lx-main) { animation: mac-old-l .26s ease-in both; }
+html.macos[data-lx-nav="back"]::view-transition-new(lx-main) { animation: mac-new-r .34s var(--m-out) both; }
+@keyframes mac-old-r { to { opacity: 0; transform: translateX(24px); } }
+@keyframes mac-new-l { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes mac-old-l { to { opacity: 0; transform: translateX(-24px); } }
+@keyframes mac-new-r { from { opacity: 0; transform: translateX(24px); } }
+/* the right sidebar's colours (SIDE_STYLE): "a" light blue-tinted glass; "" keeps the plain sidebar */
+html[data-side="a"] .side { --sd-ink: color-mix(in srgb, var(--accent) 30%, var(--ink)); --sd-muted: color-mix(in srgb, var(--accent) 40%, var(--muted));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 8%, var(--surface)), color-mix(in srgb, var(--accent) 3%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); border-inline-start-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: var(--sh-2); color: var(--sd-ink); }
+html[data-side="a"] .side h3 { color: var(--sd-muted) !important; }
+html[data-side="a"] .side .navitem { color: var(--sd-ink); }
+html[data-side="a"] .side .navitem .ic { stroke: var(--sd-muted); }
+html[data-side="a"] #scroller .side .navitem:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+html[data-side="a"] #scroller .side .navitem[aria-current="true"] { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent); }
+html[data-side="a"] .side .navitem .ct { color: var(--sd-muted); }
+/* windows rise gently from below and slide back down when closed (MODAL_RISE) */
+@media (prefers-reduced-motion: no-preference) {
+  /* the one opening and closing for every window (the luxury and macOS layers' own window motions were folded into this one) */
+  html.lx-rise .modal { animation: rise-in .28s var(--m-out) both; transform-origin: 50% 40%; }
+  html.lx-rise .overlay.lx-out .modal { animation: rise-out .2s var(--m-in) both; }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes rise-out { to { opacity: 0; transform: translateY(8px) scale(.985); } }
+/* the general chat grows out of its round button and is swallowed back into it (CHAT_GENIE) */
+html.lx-genie .dock-panel { animation: none !important; }
+/* the side panel switched to another talk: only its contents cross-fade, quietly */
+@media (prefers-reduced-motion: no-preference) { .dock-panel.dock-swap > :not(.dock-head) { animation: dock-swap .22s ease both; } }
+@keyframes dock-swap { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.lx-genie .dock-panel.genie-in { animation: genie-in .32s var(--m-out) both !important; }
+  html.lx-genie .dock-panel.genie-out { animation: genie-out .32s var(--m-in) both !important; pointer-events: none; }
+  html.lx-genie .fab.gulp { animation: gulp .3s .2s ease-out; }
+}
+@keyframes genie-in { from { opacity: 0; transform: scale(var(--g-s, .15)); border-radius: var(--r-pill); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes genie-out { 65% { opacity: 1; } to { opacity: 0; transform: scale(var(--g-s, .15)); border-radius: var(--r-pill); } }
+/* audit 10.11.2026: a switch the member pressed (forum tabs, a choice of kind or view, a filter, the monthly summary) settles in softly.
+   It plays only in the short moment after that press (html.sw-moment), never on a live redraw. */
+@media (prefers-reduced-motion: no-preference) {
+  html.sw-moment .forum-tabs button[aria-selected="true"] { animation: sw-line var(--m-fast) var(--m-out); }
+  html.sw-moment .seg button[aria-pressed="true"], html.sw-moment .tag-btn[aria-pressed="true"] { animation: sw-fill var(--m-fast) var(--m-hover); }
+  html.sw-moment .forum-tabs ~ :not(.row), html.sw-moment .mo-card .mo-topics, html.sw-moment .mo-card .mo-links, html.sw-moment .mo-card .mo-faith, html.sw-moment .sw-fade { animation: sw-in .24s var(--m-out) both; }
+  .mention-pop:not([hidden]) { animation: sw-in .18s var(--m-out); }
+}
+.seg button { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+@keyframes sw-line { from { border-bottom-color: transparent; } }
+@keyframes sw-fill { from { background-color: transparent; } }
+@keyframes rx-tint { from { background-color: color-mix(in srgb, var(--accent) 16%, var(--surface)); } }
+@keyframes sw-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html.sw-still.sw-moment * { animation: none !important; }
+@keyframes gulp { 40% { transform: scale(1.05); } to { transform: none; } }
+/* one blue palette (BLUE_ONLY): the gold, beige and purple accents left over from older looks become tones of the site's blue,
+   and the coloured stripes on top of cards are gone. Danger red and other colours that carry a meaning stay */
+:root.blue-only { --gilt: #3d6a96; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  --quote: color-mix(in srgb, var(--accent) 5%, var(--surface)); --ai: var(--accent); --ai-soft: var(--accent-soft); --hd-line: #a9c6e3; }
+@media (prefers-color-scheme: dark) { :root.blue-only:not([data-theme="light"]) { --gilt: #8fb3d9; } }
+:root.blue-only[data-theme="dark"] { --gilt: #8fb3d9; }
+:root.blue-only #gate { --p-gilt: #3d6a96; }
+/* the composer: a plain surface with a hairline, a quiet small label, and the type tabs in the site's blue */
+:root.blue-only .new-card { background: var(--surface); border: 1px solid var(--line); border-top-width: 1px; border-top-color: var(--line); border-radius: var(--r-m);
+  padding: 24px 26px !important; gap: 12px; box-shadow: var(--sh-2); }
+:root.blue-only .new-kicker { color: var(--muted); font-size: .74rem; font-weight: 600; letter-spacing: .02em; margin-bottom: 2px; }
+:root.blue-only .new-title { color: var(--ink); font-size: 1.5rem; font-weight: 700; letter-spacing: .005em; }
+:root.blue-only .seg { border-color: var(--line); border-radius: var(--r-s); padding: 2px; gap: 2px; background: var(--sunk); }
+:root.blue-only .seg button { border-radius: var(--r-s); color: var(--muted); }
+:root.blue-only .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+:root.blue-only .new-card input, :root.blue-only .new-card textarea { background: var(--surface); border-color: var(--line); border-radius: var(--r-s); }
+:root.blue-only .new-card input:focus, :root.blue-only .new-card textarea:focus { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+/* no coloured stripes on cards */
+:root.blue-only .article, :root.blue-only .profile-head, :root.blue-only .tour-card { border-top: 1px solid var(--line); }
+:root.blue-only .about-card { border-color: var(--line); border-inline-start: 1px solid var(--line); }
+/* the header: light-blue underlines and badges instead of gold ("לדעת", the motto and the ornament keep their cream-gold) */
+:root.blue-only .topnav button::after { background: var(--hd-line); }
+:root.blue-only .topnav button:hover, :root.blue-only .topnav button[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--hd-line); }
+:root.blue-only .top .pub-btn:hover, :root.blue-only .top .admin-btn:hover, :root.blue-only .top .me-btn:hover, :root.blue-only .top .icon-btn:hover { border-color: rgb(190 215 240 / .5) !important; }
+:root.blue-only .top .admin-btn { color: #e6eef7; border-color: rgb(190 215 240 / .3) !important; }
+:root.blue-only .bell-badge, :root.blue-only .top .admin-btn .badge { background: #ffffff; color: #1d2f43; }
+:root.blue-only .toast { color: #eef3f8; border-color: rgb(255 255 255 / .14); }
+:root.blue-only .tour-spot { box-shadow: 0 0 0 9999px rgb(12 22 36 / .55), 0 0 0 2px var(--hd-line), 0 0 22px 4px rgb(169 198 227 / .35); }
+/* the right sidebar's groups (SIDE_GROUPS): purely typographic, small muted headings and more air between groups */
+html.side-groups .side { gap: 26px !important; padding-block: 16px; }
+html.side-groups .side h3 { font-family: var(--f-body) !important; font-size: .7rem !important; font-weight: 500 !important; letter-spacing: .05em !important;
+  color: var(--muted) !important; margin: 0 0 8px; padding-inline: 10px; opacity: .85; }
+html.side-groups .side h3 .side-add { font-size: .72rem; padding: 1px 8px; border-color: transparent; background: none; color: var(--muted); }
+html.side-groups .side h3 .side-add:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* a group that folds under its heading (SIDE_COLLAPSE): a quiet chevron that turns like Finder's, and the list slides open */
+.side h3 .fold-btn { display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; margin: 0; border: none; background: none; cursor: pointer;
+  color: inherit; font: inherit; font-size: inherit; font-weight: inherit; letter-spacing: inherit; }
+.side h3 .fold-btn:hover { color: var(--ink); }
+/* the right panel: one continuous column of closed categories, each with its own colour */
+#side.side-cats { gap: 0 !important; padding: 0 !important; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); }
+#side.side-cats > .side-cat { --cat: var(--accent); flex: none; padding: 12px; background: color-mix(in srgb, var(--accent) var(--tint), var(--surface)); border-bottom: 1px solid var(--line); }
+#side.side-cats > .side-cat:last-child { border-bottom: none; }
+/* every field darkens gently from top to bottom, and the next one starts a small step darker; between them, the site's thin gold line with its ornament */
+#side.side-cats > .side-cat:not(.cat-top) { position: relative; border-bottom: none; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) var(--a), var(--surface)), color-mix(in srgb, var(--accent) var(--b), var(--surface))); }
+/* one calm, even background along the whole right sidebar (Moshe, 10.11.2026): no top-to-bottom shift and no tint per category band;
+   the bands keep only their quiet ornaments between them */
+#side.side-cats, #side.side-cats > .side-cat, #side.side-cats > .side-cat:not(.cat-top), html[data-side="a"] #side.side-cats { background: color-mix(in srgb, var(--accent) 3%, var(--surface)) !important; }
+#side.side-cats > .cat-spaces { --a: 1%; --b: 3%; }
+#side.side-cats > .cat-private { --a: 4%; --b: 8%; }
+#side.side-cats > .cat-tools { --a: 9%; --b: 13%; }
+#side.side-cats > .cat-top { --tint: 0%; display: flex; justify-content: flex-start; padding: 8px 12px 10px; margin: 0; background: var(--surface); position: sticky; top: 0; z-index: 3; border-bottom: none; }
+/* the arrows stay at the top of the panel; under them the thin gold line with its ornament (Moshe kept it), and the list scrolls beneath both */
+#side.side-cats > .cat-top::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 4; line-height: 16px; text-align: center; font-size: .7rem; color: var(--gold);
+  background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
+#side.side-cats .side-cat h3 { margin: 0 0 6px; padding-inline: 4px; color: var(--muted) !important; font-size: .84rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+#side.side-cats .side-cat h3 .side-link { color: inherit; font: inherit; }
+#side.side-cats .side-cat section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+#side.side-cats .side-cat .side-foot { margin: 0; padding: 0; border: none; }
+#side.side-cats .cat-private .fold h3 { margin: 0; padding: 0; }
+/* the private places (Moshe, 10.11.2026): clear headings in the display type, refined "+" keys, and a graceful empty state */
+#side.side-cats .cat-private section > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding-inline: 4px 0;
+  color: var(--ink) !important; font-family: var(--f-display) !important; font-size: .95rem !important; font-weight: 700 !important; letter-spacing: .01em !important; }
+#side.side-cats .cat-private h3 .side-add { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px 0 8px; border: none; border-radius: var(--r-pill);
+  background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .74rem; font-weight: 600; letter-spacing: 0;
+  box-shadow: none; transition: background-color var(--m-fast) var(--m-hover); }
+#side.side-cats .cat-private h3 .side-add .ic { width: 12px; height: 12px; stroke-width: 2.2; }
+#side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  box-shadow: none; }
+/* Moshe 10.11.2026: "+ פורום חדש" and the like are a small + with words in the accent colour; a soft ground appears only under the pointer */
+#side .side-add { border: none !important; box-shadow: none !important; background: none; padding: 0 8px; border-radius: var(--r-s); }
+#side .side-add:hover, #side .side-add:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* Moshe 11.11.2026: "+ פורום חדש" and the like with no frame; a fine bluish line under the words, fading out at both ends */
+#side .side-add, #side.side-cats .cat-private h3 .side-add { box-shadow: none !important; background: none; border-radius: 0; padding: 0 1px 3px; height: auto;
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 45%, transparent) 18%, color-mix(in srgb, var(--accent) 45%, transparent) 82%, transparent);
+  background-size: 100% 1px; background-repeat: no-repeat; background-position: 0 100%; transition: color var(--m-fast) var(--m-hover); }
+#side .side-add:hover, #side .side-add:focus-visible, #side.side-cats .cat-private h3 .side-add:hover, #side.side-cats .cat-private h3 .side-add:focus-visible { background-color: transparent; background-size: 100% 1px; background-repeat: no-repeat; background-position: 0 100%;
+  background-image: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 75%, transparent) 12%, color-mix(in srgb, var(--accent) 75%, transparent) 88%, transparent); }
+.side-empty { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--surface) 72%, transparent); color: var(--muted); font: inherit; font-size: .8rem; line-height: 1.45; text-align: start; cursor: pointer;
+  transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+.side-empty:hover, .side-empty:focus-visible { border-style: solid; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: var(--surface); color: var(--ink); }
+.side-empty-ic { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+.side-empty-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.side-empty-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side-empty-t b { color: var(--accent); font-size: .78rem; font-weight: 600; }
+/* Moshe 10.11.2026: a plain line with an inline link */
+.side-empty-line { margin: 2px 4px 4px; color: var(--muted); font-size: .8rem; line-height: 1.55; }
+/* Moshe 11.11.2026: the search filters as quiet, deliberate pills: no browser box, a thin line, a fine chevron; a chosen filter takes the blue */
+.search-filters { gap: 10px !important; margin: 12px 0 8px !important; }
+.search-filters select { appearance: none; -webkit-appearance: none; height: 34px; padding: 0 14px 0 34px; border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27 viewBox=%270 0 10 6%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%237a8699%27 stroke-width=%271.3%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E") no-repeat left 14px center;
+  color: var(--ink); font-family: var(--f-body); font-size: .86rem; cursor: pointer; box-shadow: none; outline: none;
+  transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+.search-filters select:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.search-filters select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+.search-filters select.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background-color: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent); font-weight: 600; }
+.search-filters .act { height: 34px; border-radius: var(--r-pill); font-size: .84rem; }
+.side-empty-link { display: inline; padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--m-fast) var(--m-hover); }
+.side-empty-link:hover, .side-empty-link:focus-visible { text-decoration-color: currentColor; }
+/* folded private groups: the whole heading opens them, a fine chevron turns, the "+" stays at the end, and a closed group shows what is unread */
+#side.side-cats .cat-private .fold > h3 { display: flex; align-items: center; gap: 8px; }
+#side.side-cats .cat-private .fold > h3 .fold-btn { width: auto; flex: 1; min-width: 0; justify-content: flex-start; gap: 9px; padding: 4px 4px; border-radius: var(--r-s); font: inherit; color: inherit; }
+#side.side-cats .cat-private .fold > h3 .fold-btn:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+#side.side-cats .cat-private .fold .chev { width: 6px; height: 6px; border-width: 0 1.5px 1.5px 0; color: color-mix(in srgb, var(--accent) 70%, var(--muted)); transition: transform var(--m-base) var(--m-out); }
+.fold-unread { margin-inline-start: auto; font-family: var(--f-body); font-size: .72rem !important; }
+.fold.open .fold-unread { display: none; }
+.fold-all { display: block; margin: 6px 4px 2px; padding: 3px 8px; border: none; border-radius: var(--r-s); background: none; color: var(--accent); font: inherit; font-size: .78rem; font-weight: 600; cursor: pointer; }
+.fold-all:hover, .fold-all:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* the home page's side lists: a quiet "עוד" under a short list */
+.home-more { display: inline-flex; align-items: center; gap: 6px; margin: 2px 12px 10px; padding: 3px 10px; border: none; border-radius: var(--r-pill); background: none;
+  color: var(--accent); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; transition: background-color var(--m-fast) var(--m-hover); }
+.home-more:hover, .home-more:focus-visible { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.home-more-chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-1px) rotate(45deg); }
+#side.side-cats .cat-private .fold.open h3 { margin-bottom: 6px; }
+#side.side-cats .cat-private .fold-btn { width: 100%; padding: 4px; color: inherit; background: none; }
+#side.side-cats .cat-private .fold-btn:hover { color: var(--ink); }
+#side.side-cats .sw-demo-link { margin-top: 8px; border-top: none; }
+/* SIDE_LINKS: the group headings at a readable size, each one a quiet button with a hover and a small chevron */
+html.sw-side-links .side h3 { font-family: var(--f-body) !important; font-size: .9rem !important; font-weight: 600 !important; letter-spacing: 0 !important;
+  color: var(--ink) !important; opacity: 1; padding-inline: 4px; margin-bottom: 6px; }
+html.sw-side-links .side h3 .fold-btn, html.sw-side-links .side h3 .side-link { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 0; border: none; border-radius: var(--r-s);
+  background: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
+html.sw-side-links .side h3 .fold-btn:hover, html.sw-side-links .side h3 .side-link:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
+html.sw-side-links .side h3 .side-link[aria-current="true"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
+html.sw-side-links .side h3 .side-link .go { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); opacity: .5; flex: none; }
+html.sw-side-links .side h3 .side-link:hover .go { opacity: 1; }
+html.sw-side-links .side h3 .side-add { font-size: .8rem; font-weight: 600; padding: 3px 10px 3px 9px; border-color: transparent; background: none; color: var(--accent); cursor: pointer; }
+html.sw-side-links .side h3 .side-add .ic { width: 14px; height: 14px; }
+html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+/* the pages of all private forums and all private chats: hairline tiles in a grid */
+.sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.sp-tile { display: flex; flex-direction: column; gap: 8px; text-align: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface);
+  color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.sp-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--sh-1); transform: translateY(-1px); }
+.sp-tile .sp-top { display: flex; align-items: center; gap: 10px; }
+.sp-tile .sp-name { font-weight: 700; font-size: 1.02rem; color: var(--accent); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-tile .sp-snip { margin: 0; color: var(--ink); font-size: .88rem; line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.8em; }
+.sp-tile .sp-meta { display: flex; gap: 6px 12px; flex-wrap: wrap; color: var(--muted); font-size: .8rem; margin-top: auto; }
+.sp-tile .unread-b { flex: none; }
+.sp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); max-width: 560px; }
+.sp-empty p { margin: 0; color: var(--muted); line-height: 1.7; }

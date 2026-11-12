@@ -1,0 +1,400 @@
+  // ---------- the inner circle: a small, fixed group the management picks ----------
+  // its members are never marked anywhere; they simply have one more chat, always in their sidebar,
+  // and nobody else knows it exists. Only the management sees who is in it.
+  function innerSpace() {
+    var s = space("inner");
+    if (!s) { s = { id: "inner", kind: "chat", public: false, fixed: true, name: "", owner: "", members: [], created: Date.now(), messages: [] }; state.spaces.push(s); }
+    s.name = state.innerName || "החברים";
+    s.members = state.users.filter(function (u) { return u.inner; }).map(function (u) { return u.id; });
+    return s;
+  }
+  // married members (update-57.sql): the management marks them quietly. The mark is kept where no member can read it, not even their own;
+  // whoever is not marked married sees nothing married: not the tag, not the places, not their content, counts or notifications
+  var maritalMap = null;
+  function renderMaritalAdmin() {
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "נשואים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }));
+    var legend = h("p", { class: "legend", text: "תוכן שמסומן ״לנשואים״ (תגית, פורום, צ'אט או קבוצה) מגיע רק למי שמסומן כאן כנשוי. מי שלא סומן נחשב לא נשוי, ולא יודע שהאפשרות קיימת. ההנהלה רואה הכול." });
+    if (!maritalMap) {
+      window.LADAAT_DB.maritalList().then(function (m) { maritalMap = m; if (ui.space === "__marital") renderMain(); }, function () { toast("הרשימה לא נטענה"); });
+      return h("div", { class: "main" }, head, legend, h("div", { class: "panel" }, skel(3)));
+    }
+    function setTo(u, v) {
+      var before = u.id in maritalMap ? maritalMap[u.id] : null;
+      if (v === null) delete maritalMap[u.id]; else maritalMap[u.id] = v;
+      renderMain();
+      window.LADAAT_DB.maritalSet(u.id, v).then(function () { toast("נשמר"); }, function () {
+        if (before === null) delete maritalMap[u.id]; else maritalMap[u.id] = before; renderMain(); toast("לא נשמר. נסה שוב.");
+      });
+    }
+    return h("div", { class: "main" }, head, legend,
+      h("div", { class: "panel" }, h("ul", { class: "inner-admin" }, state.users.filter(function (u) { return !u.admin; }).map(function (u) {
+        var cur = u.id in maritalMap ? (maritalMap[u.id] ? "yes" : "no") : "";
+        var sel = h("select", { "aria-label": "מצב משפחתי: " + u.name, onchange: function (e) { setTo(u, e.target.value === "yes" ? true : e.target.value === "no" ? false : null); } },
+          h("option", { value: "", selected: cur === "" }, "לא סומן"), h("option", { value: "yes", selected: cur === "yes" }, "נשוי"), h("option", { value: "no", selected: cur === "no" }, "לא נשוי"));
+        return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null, h("span", { class: "spacer" }), sel);
+      }))));
+  }
+  function renderInnerAdmin() {
+    var nameIn = h("input", { id: "inner-name", type: "text", value: innerSpace().name, maxlength: "40" });
+    return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+        h("h2", { text: "החבורה הפנימית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      h("p", { class: "legend", text: "חברים שמסומנים בכוכב מקבלים צ'אט קבוע משותף, שמופיע אצלם בסרגל כמו כל שיחה אחרת, בראש השיחות הפרטיות. הסימון לא מופיע בשום מקום: לא אצל אחרים ולא אצלם. אחרים גם לא יודעים שהצ'אט קיים." }),
+      h("div", { class: "panel" },
+        h("form", { class: "row", style: "padding:14px 16px", onsubmit: function (e) {
+          e.preventDefault(); var v = nameIn.value.trim(); state.innerName = v || null; adminLog("שינה את שם הצ'אט הפנימי ל״" + (v || "החברים") + "״"); save(); render(); toast("השם נשמר");
+        } }, h("label", { class: "field", for: "inner-name", style: "flex:1" }, "שם החבורה, כפי שיופיע לחברים בסרגל", nameIn), h("button", { class: "btn quiet sm", type: "submit" }, "שמירה")),
+        h("ul", { class: "inner-admin" }, state.users.map(function (u) {
+          return h("li", null,
+            h("button", { class: "star-btn" + (u.inner ? " on" : ""), type: "button", "aria-pressed": u.inner ? "true" : "false", "aria-label": (u.inner ? "הוצאה מהחבורה: " : "צירוף לחבורה: ") + u.name,
+              onclick: function () { u.inner = !u.inner; innerSpace(); adminLog((u.inner ? "צירף את " : "הוציא את ") + u.name + (u.inner ? " לחבורה הפנימית" : " מהחבורה הפנימית")); save(); render(); toast(u.inner ? u.name + " צורף לחבורה" : u.name + " הוצא מהחבורה"); } }, u.inner ? "★" : "☆"),
+            avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null);
+        }))));
+  }
+
+  // a sidebar group that folds away under its heading (SIDE_COLLAPSE), so the sidebar stays short (Moshe, 10.11.2026). Every group starts
+  // closed and opens from its heading; the open state lives only in memory and is cleared on every move to another page (go), so the
+  // groups are closed again on the next page and on the next visit. Never stored. The group holding the page that is open now is open.
+  // A closed group shows the total of what is unread inside it beside its heading, so nothing is missed.
+  // A group with something unread inside opens by itself, unless the member closed it with their own hand (foldShut, kept for the visit) (Moshe 12.11.2026).
+  var foldMem = {}, foldShut = {};
+  function foldOpen(key) { return !!foldMem[key]; }
+  function foldSave(key, open) { foldMem[key] = open; if (open) delete foldShut[key]; else foldShut[key] = true; }
+  // "קראתי לאחרונה" (Moshe 12.11.2026): the last five discussions or articles the member opened, newest first, with the place on the page;
+  // kept in this browser only (no server traffic for a scroll)
+  function recentKey() { return "lx-recent:" + (state && state.me || ""); }
+  function recentList() { try { var a = JSON.parse(localStorage.getItem(recentKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function recentSave(a) { try { localStorage.setItem(recentKey(), JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+  function recentTouch(tid) {
+    var a = recentList(), old = a.find(function (x) { return x.t === tid; });
+    recentSave([{ t: tid, y: old ? old.y : 0 }].concat(a.filter(function (x) { return x.t !== tid; })));
+  }
+  function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
+  function recentSection() {
+    var cur = ui.thread, rows = recentList().map(function (r) {
+      var t = thread(r.t); if (!t || t.id === cur || visibleThreads().indexOf(t) === -1) return null;
+      var s = space(t.spaceId); if (!s || s.kind === "chat") return null;
+      return h("li", null, h("button", { class: "navitem recent-item", type: "button", title: t.title + " · " + user(t.author).name,
+        onclick: function () { go.resume = r.y || 0; go(t.spaceId, t.id); } },
+        h("span", { class: "nm" }, h("span", { class: "rc-t", text: t.title }), h("small", { class: "rc-a", text: user(t.author).name }))));
+    }).filter(Boolean).slice(0, 5);
+    return rows.length ? foldSection("recent", "קראתי לאחרונה", h("ul", { class: "navlist recent-list" }, rows)) : null;
+  }
+  function foldSection(key, title, body, forced, extra) {
+    var unread = 0;
+    if (body && body.querySelectorAll) body.querySelectorAll(".unread-b").forEach(function (b) { unread += parseInt(b.textContent, 10) || 0; });
+    var open = forced || foldOpen(key) || (unread > 0 && !foldShut[key]), id = "fold-" + key;
+    var sec = h("section", { class: "fold" + (open ? " open" : "") },
+      h("h3", null, h("button", { class: "fold-btn", type: "button", "aria-expanded": open ? "true" : "false", "aria-controls": id, onclick: function (e) {
+        var now = !sec.classList.contains("open");
+        sec.classList.toggle("open", now); e.currentTarget.setAttribute("aria-expanded", now ? "true" : "false"); foldSave(key, now);
+      } }, h("span", { class: "chev", "aria-hidden": "true" }), title,
+        unread ? h("span", { class: "unread-b fold-unread", title: unread + " הודעות שלא נקראו", text: String(unread) }) : null), extra || null),
+      h("div", { class: "fold-body", id: id }, body));
+    return sec;
+  }
+  // the member's groups, the one with the newest message first (in a circle, its forum and its chat together)
+  function spaceLastTs(sp) {
+    var m = sp.created || 0, c = sp.circle ? circlePartner(sp) : null;
+    [sp, c].forEach(function (x) {
+      if (!x) return;
+      if (x.kind === "chat") (x.messages || []).forEach(function (p) { if (p.ts > m) m = p.ts; });
+      else threadsOf(x.id).forEach(function (th) { m = Math.max(m, lastTs(th)); });
+    });
+    return m;
+  }
+  function byActivity(list) { return list.map(function (sp) { return [sp, placeScore(sp), spaceLastTs(sp)]; }).sort(function (a, b) { return b[1] - a[1] || b[2] - a[2]; }).map(function (x) { return x[0]; }); }
+  function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && !s.circle && canSee(s); }); }
+  // the inner circle's chat sits first among the chats, looking like any other (a circle's chat lives under "החבר'ה שלי")
+  function myChatsList() {
+    var inner = innerSpace();
+    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s); }));
+  }
+  // all the member's private forums, or all the private chats, as tiles: newest activity first (SIDE_LINKS)
+  function renderSpaceTiles(kind) {
+    var forum = kind === "forum";
+    function lastOf(s) {
+      if (!forum) return s.messages.length ? s.messages[s.messages.length - 1].ts : s.created || 0;
+      return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
+    }
+    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return lastOf(b) - lastOf(a); });
+    var add = h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
+    function tile(s) {
+      var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
+      if (forum) {
+        var ts = threadsOf(s.id), latest = ts.slice().sort(function (a, b) { return lastTs(b) - lastTs(a); })[0];
+        snip = latest ? "הדיון האחרון: " + latest.title : "עוד לא נפתח כאן דיון.";
+        meta = [s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
+      } else {
+        var m = s.messages[s.messages.length - 1];
+        snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
+        meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
+      }
+      return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+        h("span", { class: "sp-top" },
+          forum ? h("span", { class: "bell-ic" }, icon("people")) : others.length === 1 && !s.name ? avatar(others[0], "sm") : h("span", { class: "bell-ic" }, icon("chat")),
+          h("span", { class: "sp-name", text: spaceTitle(s) }),
+          n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
+        h("p", { class: "sp-snip", text: snip }),
+        h("span", { class: "sp-meta" }, meta.filter(Boolean).map(function (x) { return h("span", { text: x }); })));
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" }, h("h2", { text: forum ? "פורומים פרטיים" : "שיחות פרטיות" }), h("span", { class: "spacer" }), add),
+      list.length ? h("p", { class: "legend", text: forum ? "כל הפורומים הפרטיים שאתה חבר בהם. רק המוזמנים רואים כל פורום." : "כל השיחות הפרטיות שלך. רק המשתתפים רואים כל שיחה." }) : null,
+      list.length ? h("div", { class: "sp-grid" }, list.map(tile)) :
+        h("div", { class: "sp-empty" },
+          h("p", { text: forum ? "עוד אין לך פורום פרטי. פורום פרטי הוא מקום לחבורת לימוד: פותחים אותו ומזמינים אליו את מי שרוצים." : "עוד אין לך שיחות פרטיות. אפשר לפתוח שיחה עם חבר אחד או עם כמה חברים יחד." }),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
+  }
+  // a group heading: with SIDE_LINKS it opens the page of the whole group
+  function sideHead(title, page) {
+    if (!SIDE_LINKS) return title;
+    return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
+      title, h("span", { class: "go", "aria-hidden": "true" }));
+  }
+  // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
+  // an empty private forum or chat list: one quiet line of text with the action as an inline link (Moshe 10-11.11.2026)
+  function sideLine(text, cta, onpick) {
+    return h("p", { class: "side-empty-line" }, text + " ", h("button", { class: "side-empty-link", type: "button", onclick: onpick }, cta));
+  }
+  function sideEmpty(ic, text, cta, onpick) {
+    return h("button", { class: "side-empty", type: "button", onclick: onpick },
+      h("span", { class: "side-empty-ic", "aria-hidden": "true" }, icon(ic)),
+      h("span", { class: "side-empty-t" }, h("span", { text: text }), h("b", { text: cta })));
+  }
+  function renderSide() {
+    var side = document.getElementById("side");
+    var myForums = myForumsList(), myChats = myChatsList();
+
+    function item(id, glyph, label, unread, onclick) {
+      return h("li", null, h("button", {
+        class: "navitem" + (unread ? " has-new" : ""), type: "button", "aria-current": ui.space === id ? "true" : "false",
+        onclick: onclick || function () { go(id); }
+      }, glyph, h("span", { class: "nm", text: label }), unread ? h("span", { class: "unread-b", "data-ck": "nav:" + id, title: unread + " הודעות שלא נקראו", text: String(unread) }) : null));
+    }
+    function mark(t) { return h("span", { class: "glyph", "aria-hidden": "true", text: t }); }
+    var hb = homeBadge();
+
+    var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
+    side.replaceChildren();
+    side.classList.add("side-cats");
+    var mainList = h("ul", { class: "navlist" },
+      navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
+      navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
+      // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
+      item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
+      INSP_PAGE ? item("__insp", icon("bulb"), "השראות") : null,
+      space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
+      glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
+      isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
+      // ועדת הפיקוח (update-99): its members, who are not the management, reach the queue from here
+      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), "ועדת הפיקוח", GUARD.count || null, function () { GUARD.list = null; go("__guard"); }) : null,
+      // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
+      [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
+    var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
+      var n = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1 && threadNew(t) > 0; }).length;
+      return h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__topics" && ui.tag === c ? "true" : "false",
+        onclick: function () { openTopic(c); } }, mark("·"), h("span", { class: "nm", text: c }), n ? h("span", { class: "ct ct-new", title: n === 1 ? "דיון אחד עם הודעות חדשות" : n + " דיונים עם הודעות חדשות", text: String(n) }) : null));
+    }));
+    // with HIST_FLOAT the back and forward capsule sits at the top of this panel and stays there while the list scrolls
+    var histEl = histNode();
+    if (HIST_FLOAT && histEl) histEl.classList.add("side-cat", "cat-top");
+    // the panel is one column of closed categories, each with its own colour: the arrows, the spaces, the topics, the private places, the tools
+    add(side, [
+      HIST_FLOAT && histEl ? histEl : null,
+      // the heading only over a list that shows something (with the top bar's places, a member may have nothing here)
+      ONE_NAV || mainList.querySelector("li:not(.one-nav-only)") ? h("div", { class: "side-cat cat-spaces" }, h("section", null, h("h3", null, "מרחבים"), mainList), recentSection()) : null,
+      h("div", { class: "side-cat cat-private" },
+      // "החבר'ה שלי": the member's own permanent groups, each with a forum and a chat; the count joins both
+      circlesOn() ? h("section", { class: "side-circles" },
+        h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
+        myCircles().length
+          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, icon("ring"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          : sideEmpty("people", "בחר חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
+      // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
+      // and the page of all of them is the last line inside
+      foldSection("priv-forums", "פורומים פרטיים",
+        h("div", null,
+          myForums.length
+            ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
+            : sideLine("פורום ללימוד משותף, רק עם מי שתזמינו.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
+          SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
+        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
+        h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
+      foldSection("priv-chats", "שיחות פרטיות",
+        h("div", null,
+          myChats.length
+            ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
+                var others = s.members.filter(function (m) { return m !== state.me; });
+                return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
+              }))
+            : sideLine("עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); }),
+          SIDE_LINKS && myChats.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__chats"); } }, "כל השיחות הפרטיות") : null),
+        ui.space === "__chats" || myChats.some(function (s) { return s.id === ui.space; }),
+        h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")),
+      // the topics are the last section of the same category as the private places: only the plain hairline between sections
+      !FEATURES.tags ? null : SIDE_COLLAPSE ? foldSection("tags", "נושאים", tagList, ui.space === "__topics") : h("section", null, h("h3", null, "נושאים"), tagList)),
+      trackSide(),
+      h("div", { class: "side-cat cat-tools" },
+      h("section", { class: "side-foot" },
+        h("ul", { class: "navlist" },
+          h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
+            icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
+          h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
+            icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), (function () {
+              var n = state.users.filter(function (u) { return u.id !== AI && !u.removed && u.joined && Date.now() - u.joined < 7 * DAY; }).length;
+              return n ? h("span", { class: "ct ct-new", title: "הצטרפו בשבוע האחרון", text: n + (n === 1 ? " חדש" : " חדשים") }) : null;
+            })())),
+          FEATURES.ai ? h("li", null, h("button", { class: "navitem nav-credits", type: "button", "aria-current": ui.space === "__credits" ? "true" : "false", onclick: function () { openCredits(); } },
+            icon("star"), h("span", { class: "nm", text: "קרדיטים ל-AI" }), h("span", { class: "ct", text: String(balance()) }))) : null,
+          !FEATURES.guide ? null : h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__guide" ? "true" : "false", onclick: function () { go("__guide"); } },
+            icon("guide"), h("span", { class: "nm", text: "מדריך לאתר" }))),
+          h("li", null, h("button", { class: "navitem", type: "button", onclick: function () { openModal({ kind: "contact" }); } },
+            icon("msgs"), h("span", { class: "nm", text: "פנייה להנהלה" }))))),
+      // the site's first days only: a quiet link to the demonstration site at the foot of the list; the management turns it off (state.demoLink)
+      LIVE && state.demoLink !== false ? h("a", { class: "sw-demo-link", href: "demo.html", target: "_blank", rel: "noopener" }, DEMO_PILL ? icon("eye") : null, "צפייה באתר ההדגמה") : null)
+    ]);
+  }
+
+  function aiToggle() {
+    return h("button", { class: "ghost ai-toggle", type: "button", "aria-pressed": ui.aiOpen ? "true" : "false",
+      onclick: function () { setAiOpen(!ui.aiOpen); } }, "✦ עוזר AI");
+  }
+  function setAiOpen(v) {
+    ui.aiOpen = v;
+    try { localStorage.setItem(KEY + ":ai", v ? "1" : "0"); } catch (e) {}
+    render();
+  }
+
+  function headFor(s) {
+    var chip = s.public
+      ? h("span", { class: "chip pub" }, "פתוח לכל " + state.users.length + " החברים")
+      : h("span", { class: "chip lock" }, (s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
+    var partner = circlePartner(s);
+    return h("div", { class: "head" },
+      h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
+      h("h2", { text: spaceTitle(s) }),
+      chip,
+      s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
+      !s.public ? avatars(s.members) : null,
+      h("span", { class: "spacer" }),
+      h("div", { class: "tools" },
+        s.kind === "forum" ? wanderBtn() : null,
+        // a circle's forum and chat are two doors of one place
+        partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
+        s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
+        !s.public && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "invite" }); } }, s.circle ? "+ צירוף חברים" : "+ הזמנת משתתפים") : null,
+        // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+        s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "btn quiet sm", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { dockChat(s); } }, "פתיחה בחלונית בצד") : null,
+        // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
+        ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
+          onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
+          ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
+        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle() : null
+      )
+    );
+  }
+
+  // NATURE_IMAGES: the single map, page -> [file in media/, how, focus]. To swap a picture later, change one line here.
+  // how: "band" = a strip above the title, "end" = a closing picture at the bottom, "veil" = a very faint picture behind the page
+  var NATURE_IMAGES = true;
+  var SCENES = {
+    general:     ["torah", "band", "50% 45%"],            // בית המדרש (the general forum)
+    proposals:   ["cont-birds-sea", "band", "50% 70%"],   // הפורום של הפורום
+    forum:       ["paint-river", "band", "50% 40%"],      // private forums
+    chat:        ["nat-stream", "band", "50% 55%"],       // private chats
+    thread:      ["lib-large", "band", "50% 35%"],        // a discussion or an article being read
+    __articles:  ["lib-old", "band", "50% 60%"],          // the articles page
+    __events:    ["nat-waterfall", "band", "50% 35%"],    // סיומים
+    __chavruta:  ["paint-lake2", "band", "50% 55%"],
+    __home:      ["paint-sunset", "veil", "50% 30%"],
+    __guide:     ["cont-birds-sun", "end", "50% 60%"],
+    __saved:     ["paint-stream", "end", "50% 55%"],
+    __unread:    ["nat-flowers", "end", "50% 70%"],
+    __glance:    ["paint-lake", "end", "50% 55%"]
+  };
+  // MONTHLY_IMAGES (Moshe, 11.11.2026): the same pictures all Hebrew month, a new set the next, so a member remembers a month by its pictures.
+  // SCENES above says where each picture sits; each month only changes WHICH picture sits in a slot. Slots not in SCENES (entry pages, home hero, mail, sidebar, beit-midrash entry) are fixed and never change.
+  // Two themes: libraries / the Torah (pages of reading) and nature (the quiet pages); every month leans on one mood that fits its season and days.
+  var MONTHLY_IMAGES = true;
+  var SCENE_MONTH_FORCE = 0;   // 1-13 (Tishri .. Elul; 6 and 7 are the two Adars) to look at another month; 0 = this month
+  // THEMES OF THE MONTH (Moshe 11.11.2026): a theme is a taste, not a style. Each theme mixes both worlds (libraries and nature) under one spirit,
+  // names which picture sits in which slot, and carries two design lines that belong together: "lib" for the reading pages (general forum, discussions, articles)
+  // and "nat" for the quiet pages. A line is only a very small shift of the picture's blue veil (rgb) and the strength of a thin gold hairline under it.
+  // The general forum keeps the Torah picture in every theme. Which theme the month gets: see themeNow().
+  var LIB_SLOTS = { general: 1, thread: 1, __articles: 1 };
+  var THEMES = {
+    light: { name: "אור", months: [1, 3], re: /אור|נר|חנוכה|הארה|זריח|בוקר|גילוי|מאיר|זוהר/g, hero: "light-mist", veil: ["28 44 70", "30 52 74"], gold: [.3, .16],
+      slots: { thread: "lib-spiral", __articles: "lib-arch", proposals: "sky-sunrise", chat: "light-mist", __events: "olive-sun", __home: "nat-hills", __guide: "light-forest", __saved: "lake-mist", __unread: "nat-blossom", __glance: "nat-peaks", __chavruta: "light-forest2", forum: "nat-lake-pink" } },
+    water: { name: "מים חיים", months: [2, 8, 5], re: /מים|נחל|מעיין|גשם|טבילה|שפע|זרם|תהום|ריבוי|פנים|מקווה|מקוה/g, hero: "nat-lake-calm", veil: ["16 36 56", "14 44 64"], gold: [.26, .12],
+      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "cont-birds-sea", chat: "nat-brook", __events: "nat-waterfall", __home: "paint-stream", __guide: "nat-stream", __saved: "nat-lake-calm", __unread: "nat-cascade", __glance: "nat-rocks", __chavruta: "paint-lake2", forum: "paint-river" } },
+    height: { name: "גבהים", months: [10, 4], re: /הר|סיני|עלי|התעל|מעל|גבוה|גובה|מתן תורה|שבועות|קדוש/g, hero: "paint-lake", veil: ["20 32 58", "26 38 66"], gold: [.28, .14],
+      slots: { thread: "lib-grand", __articles: "lib-vault", proposals: "sky-pink", chat: "lake-dusk", __events: "nat-peaks", __home: "paint-lake", __guide: "nat-lake-pink", __saved: "nat-lake-calm", __unread: "nat-hills", __glance: "paint-sunset", __chavruta: "lake-mist", forum: "paint-river" } },
+    growth: { name: "צמיחה", months: [6, 7, 9], re: /אביב|פריח|צמיח|התחדש|גאולה|שורש|פרי|עץ|זית|תשובה|קמ[יח]/g, hero: "meadow-tree", veil: ["22 38 54", "20 44 56"], gold: [.26, .14],
+      slots: { thread: "lib-shelves", __articles: "lib-old", proposals: "olive-sun", chat: "nat-brook", __events: "olive-grove", __home: "nat-hills", __guide: "meadow-tree", __saved: "olive-tree", __unread: "paint-lake", __glance: "light-forest2", __chavruta: "paint-stream", forum: "nat-lake-calm" } },
+    dusk: { name: "דמדומים", months: [11, 12, 13], re: /תהילים|תפילה|געגוע|ציפור|שקיעה|צדיק ורע|ייסורים|ניסיון|דמעה|צער|אבל|כאב|נחמה|שקט|התבודדות|בכי/g, hero: "sky-sun", veil: ["24 30 54", "28 32 58"], gold: [.3, .18],
+      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "cont-birds-sea", chat: "lake-mist", __events: "desert-dusk", __home: "paint-sunset", __guide: "cont-birds-sun", __saved: "sky-sun", __unread: "cont-birds-mtn", __glance: "nat-sea", __chavruta: "sky-pink", forum: "lake-dusk" } },
+    stone: { name: "אבן וירושלים", months: [12, 1], re: /ארץ ישראל|הארץ|ירושלים|כותל|אבני|מקדש|חומה|עיר|אורות הארץ/g, hero: "olive-grove", veil: ["30 36 52", "34 40 56"], gold: [.32, .2],
+      slots: { thread: "lib-vault", __articles: "book-old", proposals: "desert-dusk", chat: "nat-stream", __events: "city-wall", __home: "paint-sunset", __guide: "olive-tree", __saved: "olive-grove", __unread: "cont-birds-sun", __glance: "paint-lake", __chavruta: "paint-lake2", forum: "nat-peaks" } },
+    // the themes below wait for Moshe's approval (hold: true): they are left out of the monthly choice until the flag is removed (THEME_FORCE still shows them)
+    blossom: { name: "פריחה ואביב", months: [7, 8], re: /פריח|אביב|שקד|ניצן|פרח|ורד|נטיעה|התעוררות|פסח/g, hero: "orchard-bloom", veil: ["26 42 66", "28 48 70"], gold: [.26, .14],
+      slots: { thread: "lib-large", __articles: "lib-spiral", proposals: "bl-almond", chat: "nat-brook", __events: "orchard-bloom", __home: "bl-white", __guide: "bl-pink", __saved: "garden-tree", __unread: "nat-blossom", __glance: "orchard-white", __chavruta: "nat-flowers", forum: "meadow-tree" } },
+    forest: { name: "יער וצל ירוק", months: [5, 9], re: /יער|צל|עצים|אילן|ענפ|שורשי|ירוק|סוכה|סוכות|סבך|חורש/g, hero: "forest-path", veil: ["16 38 54", "18 44 56"], gold: [.24, .12],
+      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "forest-path", chat: "forest-stream", __events: "light-forest", __home: "light-mist", __guide: "light-forest2", __saved: "nat-brook", __unread: "olive-grove", __glance: "orchard-path", __chavruta: "paint-stream", forum: "nat-hills" } },
+    field: { name: "שדות וקציר", months: [9, 10], re: /קציר|שדה|שדות|חיטה|שעור|לחם|עומר|תבואה|זרע|גורן|שבועות/g, hero: "wheat-sunset", veil: ["24 40 58", "26 44 62"], gold: [.3, .18],
+      slots: { thread: "lib-shelves", __articles: "book-old", proposals: "wheat-sunset", chat: "nat-stream", __events: "hay-field", __home: "wheat-soft", __guide: "wheat-hills", __saved: "paint-stream", __unread: "vine-hills", __glance: "meadow-tree", __chavruta: "paint-sunset", forum: "nat-hills" } },
+    orchard: { name: "גנים ופרדסים", months: [13, 1, 5], re: /גן|פרדס|פרי|פירות|תאנ|רימון|גפן|כרם|זית|ארבעת המינים|אתרוג|ענבים|בציר/g, hero: "orchard-gold", veil: ["22 40 58", "24 46 62"], gold: [.28, .16],
+      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "orchard-gold", chat: "orchard-path", __events: "vine-mist", __home: "orchard-white", __guide: "olive-tree", __saved: "garden-tree", __unread: "olive-grove", __glance: "nat-hills", __chavruta: "olive-sun", forum: "meadow-tree" } },
+    snow: { name: "שלג ואור חורף", months: [4, 5], re: /שלג|חורף|קור|לבן|דממה|קרח|כפור|צינה/g, hero: "snow-soft", veil: ["22 36 62", "24 42 68"], gold: [.22, .1],
+      slots: { thread: "lib-arch", __articles: "lib-grand", proposals: "winter-lake", chat: "snow-soft", __events: "snow-pines", __home: "snow-blue", __guide: "lake-mist", __saved: "sky-sunrise", __unread: "nat-peaks", __glance: "lake-dusk", __chavruta: "paint-lake2", forum: "nat-lake-pink" } },
+    sea: { name: "ים וחוף", months: [11, 12, 2], re: /הים|בים|חוף|גלים|שפת הים|אניה|ספינה|מעמקים|נחשול|מפרץ/g, hero: "sea-pale", veil: ["14 36 60", "16 44 68"], gold: [.24, .12],
+      slots: { thread: "lib-vault", __articles: "lib-large", proposals: "cont-birds-sea", chat: "sea-pale", __events: "shore-pink", __home: "shore-gold", __guide: "nat-sea", __saved: "cliffs-white", __unread: "sky-pink", __glance: "cont-birds-sun", __chavruta: "lake-dusk", forum: "paint-sunset" } },
+    desert: { name: "מדבר ושחר", months: [10, 3], re: /מדבר|שחר|חול|חולות|מצדה|סיני|נדודים|ציה|ערבה|צמאון/g, hero: "desert-sun", veil: ["30 38 58", "34 42 62"], gold: [.34, .22],
+      slots: { thread: "lib-dark", __articles: "book-old", proposals: "desert-sun", chat: "desert-dune", __events: "city-wall", __home: "desert-soft", __guide: "desert-dusk", __saved: "lake-mist", __unread: "sky-sunrise", __glance: "olive-tree", __chavruta: "paint-sunset", forum: "nat-peaks" } }
+  };
+  // where the best part of each picture is (object-position): found by script (the busiest band of the picture), then corrected by eye
+  var FOCAL = { "torah": "50% 55%", "lib-old": "38% 65%", "lib-large": "52% 23%", "lib-grand": "46% 45%", "lib-hall": "50% 27%", "lib-spiral": "44% 62%", "lib-shelves": "50% 62%",
+    "paint-river": "51% 31%", "paint-sunset": "43% 54%", "paint-lake": "57% 58%", "paint-lake2": "70% 80%", "paint-stream": "43% 46%", "cont-birds-sun": "49% 54%", "cont-birds-sea": "54% 54%", "cont-birds-mtn": "50% 35%",
+    "nat-waterfall": "51% 45%", "nat-waterfall2": "48% 62%", "nat-cascade": "47% 31%", "nat-stream": "44% 45%", "nat-brook": "47% 40%", "nat-rocks": "47% 73%", "nat-lake-pink": "35% 46%", "nat-lake-calm": "53% 54%",
+    "nat-peaks": "48% 38%", "nat-hills": "54% 46%", "nat-sea": "48% 50%", "nat-blossom": "45% 40%", "nat-flowers": "52% 70%", "city-wall": "49% 69%", "sky-pink": "49% 40%", "sky-sunrise": "44% 50%", "sky-sun": "53% 50%",
+    "light-forest": "50% 35%", "light-forest2": "51% 20%", "light-mist": "43% 65%", "lake-mist": "40% 50%", "lake-dusk": "49% 54%", "meadow-tree": "52% 35%", "olive-sun": "41% 20%", "olive-tree": "55% 62%",
+    "olive-grove": "47% 70%", "desert-dusk": "50% 80%",
+    "bl-almond": "50% 50%", "bl-white": "57% 46%", "bl-pink": "53% 65%", "orchard-bloom": "44% 65%", "garden-tree": "52% 55%", "forest-path": "53% 55%", "forest-stream": "53% 55%", "wheat-sunset": "49% 38%", "wheat-soft": "47% 70%",
+    "wheat-hills": "58% 35%", "hay-field": "49% 62%", "orchard-path": "47% 31%", "orchard-gold": "65% 45%", "orchard-white": "53% 69%", "vine-mist": "42% 38%", "vine-hills": "47% 46%", "snow-soft": "54% 27%", "snow-blue": "54% 65%",
+    "snow-pines": "53% 55%", "winter-lake": "48% 46%", "sea-pale": "38% 70%", "shore-pink": "51% 62%", "shore-gold": "48% 62%", "cliffs-white": "37% 50%", "desert-dune": "43% 38%", "desert-soft": "54% 35%", "desert-sun": "48% 65%", "lib-reading": "47% 58%", "lib-dark": "61% 55%", "lib-arch": "47% 55%", "lib-vault": "48% 55%", "book-old": "48% 58%" };
+  var THEME_FORCE = "";   // a theme's key to look at it, or to hold the management's choice; "" = chosen by the month (themeNow)
+  // the month's text: the latest monthly summary (titles count double) and the names of the open forums; empty until the summary has loaded
+  function monthText() {
+    var t = "", b = "";
+    try {
+      var row = (MONTHLY.list || []).filter(function (x) { return x && !x.hidden && x.data; })[0];
+      if (row) {
+        var d = row.data;
+        (d.topics || []).concat(d.faith || []).forEach(function (x) { t += " " + (x.title || ""); b += " " + (x.summary || ""); });
+        b += " " + (d.intro || "");
+      }
+      state.spaces.forEach(function (s) { if (s.public && s.name) t += " " + s.name; });
+    } catch (e) { }
+    return { title: t, body: b, sig: String(t.length) + ":" + String(b.length) };
+  }
+  var themeCache = null;
+  function themeNow() {
+    var m = hebMonthNo(), tx = monthText(), sig = THEME_FORCE + "|" + m + "|" + tx.sig;
+    if (themeCache && themeCache.sig === sig) return themeCache.key;
+    var best = null, bs = -1;
+    Object.keys(THEMES).forEach(function (k) {
+      var t = THEMES[k], n = t.months.indexOf(m) >= 0 ? 2.5 : 0;
+      if (t.hold) return;   // not approved yet
+      n += 1.6 * Math.sqrt(2 * (tx.title.match(t.re) || []).length + (tx.body.match(t.re) || []).length);   // the root, so one loud subject does not drown the season
+      if (n > bs) { bs = n; best = k; }
+    });
+    var key = THEME_FORCE && THEMES[THEME_FORCE] ? THEME_FORCE : best || "water";
+    if (themeCache && themeCache.key !== key) sceneBoxes = {};   // the month's theme changed (the summary arrived): the pictures are made again
+    themeCache = { sig: sig, key: key };
+    // the floating chat's glass (GLASS) reads the month's picture from here
+    document.documentElement.style.setProperty("--theme-img", 'url("media/' + THEMES[key].hero + '.jpg?v=1")');
+    return key;
+  }

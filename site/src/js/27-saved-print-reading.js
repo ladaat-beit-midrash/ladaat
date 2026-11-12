@@ -1,0 +1,340 @@
+  // ---------- follow and bookmarks ----------
+  function follows() { state.follows = state.follows || {}; return state.follows[state.me] = state.follows[state.me] || []; }
+  function isFollowing(t) { return follows().indexOf(t.id) !== -1; }
+  // whoever opens a thread or writes in it follows it from then on (they can stop from the thread's ״מעקב״ button);
+  // ui.unfollowed remembers a thread the person chose to stop following, so writing again does not force it back
+  function autoFollow(t) {
+    var f = follows();
+    var off = (state.unfollowed = state.unfollowed || {})[state.me] || [];
+    if (f.indexOf(t.id) === -1 && off.indexOf(t.id) === -1) f.push(t.id);
+  }
+  // followers hear about each new message in the thread, unless it already reached them as a tag or a reply
+  function followNotes(t, p) {
+    var s = space(t.spaceId), parent = p.replyTo && t.posts.find(function (q) { return q.id === p.replyTo; });
+    // a member who chose "לעקוב אחרי כל הדיונים" (settings, pref.followAll) hears about every discussion they can see, except one they muted
+    var heard = Object.keys(state.follows || {});
+    state.users.forEach(function (u) { if (heard.indexOf(u.id) === -1 && (prefsOf(u.id) || {}).followAll) heard.push(u.id); });
+    heard.forEach(function (uid) {
+      var mine = ((state.follows || {})[uid] || []).indexOf(t.id) !== -1, all = !!(prefsOf(uid) || {}).followAll && ((state.unfollowed || {})[uid] || []).indexOf(t.id) === -1;
+      if (uid === p.author || !(mine || all)) return;
+      if (!s.public && s.members.indexOf(uid) === -1) return;
+      if (parent && parent.author === uid) return;
+      var u = user(uid); if (String(p.text).indexOf("@" + u.name) !== -1) return;
+      notify(state, uid, "follow", me().name + " כתב " + W("בדיון", "בחידוש") + " שאתה עוקב אחריו: \"" + t.title + "\"", { s: s.id, t: t.id, p: p.id });
+    });
+  }
+  // "עדכנו אותי" / "אל תעדכנו אותי": following a thread is the follows list; stopping adds it to the muted list (state.unfollowed),
+  // which keeps its bell notices and its emails away (myNotes here; mail_claim in update-42.sql) and keeps writing in it from following again
+  function followBtn(t) {
+    var on = isFollowing(t);
+    return h("button", { class: "act follow-btn", type: "button", "aria-pressed": on ? "true" : "false",
+      title: on ? "לא להתריע על הודעות חדשות בדיון הזה, בפעמון ובמייל" : "להתריע על כל הודעה חדשה בדיון הזה",
+      onclick: function () {
+        var list = follows(), i = list.indexOf(t.id);
+        var off = (state.unfollowed = state.unfollowed || {})[state.me] = state.unfollowed[state.me] || [];
+        if (i === -1) { list.push(t.id); var j = off.indexOf(t.id); if (j !== -1) off.splice(j, 1); }
+        else { list.splice(i, 1); if (off.indexOf(t.id) === -1) off.push(t.id); }
+        save(); render(); renderBell(); toast(i === -1 ? "נעדכן אותך על הודעות חדשות בדיון" : "לא נעדכן אותך על הדיון הזה");
+      } }, icon("bell"), on ? "אל תעדכנו אותי" : "עדכנו אותי");
+  }
+
+  // ---------- שמורים: a message or a whole thread a member keeps for later (kept in the member's own prefs) ----------
+  // after update-44.sql the list is the member's own private table (state.saved); before it, and in the demo, it stays in prefs
+  function savedList() { if (state.v44) return state.saved = state.saved || []; var p = prefsOf(state.me); return p.saved = p.saved || []; }
+  function savedIdx(tid, pid) { return savedList().findIndex(function (x) { return x.t === tid && (x.p || null) === (pid || null); }); }
+  function saveBtn(t, p) {
+    var on = savedIdx(t.id, p ? p.id : null) !== -1;
+    return h("button", { class: "act save-btn", type: "button", "aria-pressed": on ? "true" : "false", title: on ? "להסיר מהשמורים" : "לשמור, לחזור אליו מעמוד ״שמורים״",
+      onclick: function () {
+        var l = savedList(), i = savedIdx(t.id, p ? p.id : null);
+        if (i === -1) l.push({ t: t.id, p: p ? p.id : null, ts: Date.now() }); else l.splice(i, 1);
+        save(); render(); toast(i === -1 ? "נשמר ב״שמורים״" : "הוסר מהשמורים");
+        // a small confirming pop on the button that was just saved
+        if (i === -1) popOn(p ? "#post-" + p.id + " .save-btn" : "#main .save-btn[aria-pressed=\"true\"]");
+      } }, icon("bookmark"), on ? "שמור" : "שמירה");
+  }
+  var savedShown = {};
+  function renderSaved() {
+    var rows = savedList().map(function (x) {
+      var t = thread(x.t), s = t && space(t.spaceId);
+      if (!t || !s || !canSee(s) || threadHidden(t)) return null;
+      var p = x.p ? t.posts.find(function (q) { return q.id === x.p; }) : null;
+      if (x.p && (!p || p.deleted)) return null;
+      return { x: x, t: t, s: s, p: p };
+    }).filter(Boolean).sort(function (a, b) { return b.x.ts - a.x.ts; });
+    function row(r) {
+      var lead = r.p || r.t.posts.find(function (q) { return !q.deleted; });
+      // something saved in the last minute settles in at the top, once
+      var sk = r.t.id + "/" + (r.p ? r.p.id : ""), nw = !STILL && Date.now() - r.x.ts < 60000 && !savedShown[sk]; savedShown[sk] = 1;
+      return h("li", { class: nw ? "saved-in" : null }, h("div", { class: "feed-row saved-row" },
+        h("button", { class: "saved-open", type: "button", onclick: function () { go(r.s.id, r.t.id, r.p ? r.p.id : null); } },
+          h("span", { class: "t" },
+            h("span", { class: "row", style: "gap:6px" }, h("b", { text: r.t.title }), h("span", { class: "chip", text: r.p ? "הודעה" : "שרשור" })),
+            h("span", { class: "where", text: (lead ? user(lead.author).name + " · " : "") + spaceTitle(r.s) + " · נשמר " + ago(r.x.ts) }),
+            lead ? bodyEl(snippet(lead.text, 200)) : null)),
+        h("button", { class: "act", type: "button", onclick: function () {
+          var l = savedList(), i = savedIdx(r.t.id, r.p ? r.p.id : null); if (i !== -1) l.splice(i, 1); save(); renderMain(); toast("הוסר מהשמורים");
+        } }, "הסרה")));
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(rows.length) })),
+      h("p", { class: "legend", text: "הודעות ושרשורים ששמרת. הרשימה אישית, ואף חבר אחר לא רואה אותה." }),
+      rows.length ? h("div", { class: "panel" }, h("ul", { class: "feed" }, rows.map(row)))
+        : emptyAct("עוד לא שמרת כלום. בכל הודעה ובכל שרשור יש כפתור ״שמירה״, והוא שומר אותם כאן.", "לדיונים בפורום", function () { go("general"); }));
+  }
+
+  // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
+  // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
+  // deleting comes last, in calm red, after a hairline
+  function threadMore(s, t, canPin) {
+    var open = ui.thMore === t.id;
+    var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
+      onclick: function (e) {
+        e.stopPropagation();
+        if (open) { closeThreadMore(); return; }
+        ui.thMore = t.id; renderMain();
+        var m = document.querySelector(".th-menu"), b = document.querySelector(".th-more-btn");
+        if (m && b) { var r = b.getBoundingClientRect(); springIn(m, r.left + r.width / 2, r.bottom); var f = m.querySelector("button"); if (f) f.focus({ preventScroll: true }); }
+      } }, icon("more"));
+    if (!open) return h("span", { class: "th-more" }, btn);
+    var del = isAdmin() ? h("button", { class: "act danger", type: "button", onclick: function () { ui.thMore = null; openModal({ kind: "hide", what: "thread", id: t.id, title: t.title }); } }, icon("trash"), "מחיקת השרשור")
+      : ownThreadDeletable(t) ? h("button", { class: "act danger" + (ui.confirmDelThread === t.id ? " armed" : ""), type: "button", title: "אפשר למחוק את השרשור רק כל עוד אף אחד אחר לא כתב בו",
+          onclick: function () { if (ui.confirmDelThread === t.id) { ui.thMore = null; deleteOwnThread(s, t); } else { ui.confirmDelThread = t.id; renderMain(); } } },
+          icon("trash"), ui.confirmDelThread === t.id ? "ללחוץ שוב למחיקת השרשור" : "מחיקת השרשור") : null;
+    return h("span", { class: "th-more" }, btn,
+      h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
+        onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        unreadBtn(s, t),
+        readBtn(),
+        THREAD_SOURCES ? h("button", { class: "act", type: "button", title: "כל המקורות שהוזכרו בשרשור, וליד כל אחד ההודעות שציטטו אותו",
+          onclick: function () { ui.thMore = null; renderMain(); openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות הדיון") : null,
+        h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { ui.thMore = null; renderMain(); printThread(); } }, icon("print"), "הדפסה / PDF"),
+        h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
+        (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
+          onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
+        TEIKU && (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
+          onclick: function () { ui.thMore = null; if (t.teiku) { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } else { ui.teikuDraft = t.id; renderMain(); var f = document.querySelector(".teiku-form input"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } } } },
+          icon("check"), t.teiku ? "פתיחת התיקו" : "חתימה בתיקו") : null,
+        canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
+        del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
+        del));
+  }
+  // refocus: closed from the keyboard, the focus goes back to the ⋯ button (drawn anew)
+  function closeThreadMore(refocus) {
+    if (!ui.thMore) return;
+    var m = document.querySelector(".th-menu"); ui.thMore = null; ui.confirmDelThread = null;
+    function done() { renderMain(); if (refocus) { var b = document.querySelector(".th-more-btn"); if (b) b.focus({ preventScroll: true }); } }
+    if (!m || STILL) { done(); return; }
+    m.classList.add("sf-out"); setTimeout(done, 150);
+  }
+  document.addEventListener("click", function () { if (ui.thMore) closeThreadMore(); });
+  // iconOnly: the small envelope with a dot in the thread's header; the full wording stays in its tooltip and in the "⋯" menu
+  function unreadBtn(s, t, iconOnly) {
+    return h("button", { class: "act" + (iconOnly ? " ic-only" : ""), type: "button", title: iconOnly ? "סימון כלא נקרא: השרשור יחזור ל״לא נקראו״" : "השרשור יחזור ל״לא נקראו״",
+      "aria-label": iconOnly ? "סימון כלא נקרא" : null, onclick: function () {
+      ui.thMore = null;
+      var others = t.posts.filter(function (p) { return p.author !== state.me && !p.deleted; });
+      if (!others.length) { toast("אין בשרשור הודעות של אחרים לסמן"); return; }
+      markUnread("t:" + t.id, others[others.length - 1].ts - 1);
+      go(s.id); toast("השרשור סומן כלא נקרא. הוא מחכה לך ב״לא נקראו״ שבסרגל הצד");
+    } }, icon(iconOnly ? "unreadDot" : "unread"), iconOnly ? null : "סימון כלא נקרא");
+  }
+
+  // search inside one thread: every message of it, whether or not it is on screen; a click goes to the message
+  function threadSearch(s, t) {
+    if (ui.tsOpen !== t.id) return null;
+    var out = h("ul", { class: "feed ts-results" }), count = h("p", { class: "legend", "aria-live": "polite" });
+    var input = h("input", { type: "search", id: "ts-q", placeholder: "מילה או ביטוי בכל ההודעות של השרשור", "aria-label": "חיפוש בשרשור", value: ui.tsQ || "" });
+    function run() {
+      var q = input.value.trim(); ui.tsQ = q; out.replaceChildren();
+      if (!q) { count.textContent = ""; return; }
+      var low = q.toLowerCase();
+      var hits = t.posts.filter(function (p) { return !p.deleted && String(p.text || "").toLowerCase().indexOf(low) !== -1; });
+      count.textContent = hits.length ? "נמצאו " + hits.length + " הודעות" : "לא נמצא";
+      hits.forEach(function (p) {
+        var txt = String(p.text).replace(/\s+/g, " "), at = txt.toLowerCase().indexOf(low), from = Math.max(0, at - 60);
+        var piece = (from > 0 ? "…" : "") + txt.slice(from, at + q.length + 110) + (at + q.length + 110 < txt.length ? "…" : "");
+        out.appendChild(h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () {
+          var hidden = !document.getElementById("post-" + p.id);
+          if (hidden) { ui.collapsed = {}; renderMain(); }
+          setTimeout(function () { flash(p.id); }, hidden ? 60 : 0);
+        } }, avatar(p.author), h("span", { class: "t" },
+          h("span", { class: "row", style: "gap:6px" }, h("b", { text: user(p.author).name }), h("span", { class: "where", text: ago(p.ts) })),
+          h("span", { class: "snip" }, hl(piece, q))))));
+      });
+    }
+    input.addEventListener("input", run);
+    setTimeout(function () { run(); input.focus(); }, 0);
+    return h("div", { class: "panel ts-box" },
+      h("div", { class: "row" }, input, h("button", { class: "act", type: "button", onclick: function () { ui.tsOpen = null; ui.tsQ = ""; renderMain(); } }, "סגירה")),
+      count, out);
+  }
+
+  // "תגובה כנושא": from a reply's menu, a new thread opens that starts from it. The new thread stays in the same space and keeps the
+  // same tags, so a closed tag or a private forum never lets the quoted words reach anyone who could not read the reply. The first
+  // message quotes the reply (the quote carries the way back); the author of the reply, and the management, may do it.
+  function branchModal(m) {
+    var at = findPost(m.pid), p = at && at.list.find(function (q) { return q.id === m.pid; });
+    if (!at || !at.t || !p) return h("div", { class: "modal" }, h("p", { text: "ההודעה לא נמצאה." }));
+    var t = at.t, s = at.s, err = h("div", { class: "err", "aria-live": "polite" });
+    var title = h("input", { type: "text", id: "br-title", maxlength: "120", placeholder: "כותרת לנושא החדש" }); title.value = snippet(p.text, 60).replace(/…$/, "");
+    var body = h("textarea", { id: "br-body", rows: 4, placeholder: "מה תרצה להוסיף לפני הציטוט (לא חובה)" });
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "תגובה כנושא", onsubmit: function (e) {
+      e.preventDefault();
+      if (!title.value.trim()) { err.textContent = "תן לנושא כותרת."; return; }
+      var np = { id: uid("p"), author: state.me, text: body.value.trim(), ts: Date.now(), reactions: {}, quote: { author: p.author, text: snippet(p.text, 600), t: t.id, p: p.id } };
+      var nt = { id: uid("t"), spaceId: s.id, title: title.value.trim(), author: state.me, ts: Date.now(), posts: [np], tags: (t.tags || []).slice() };
+      state.threads.push(nt); autoFollow(nt); newThreadNotes(state, s, nt, np);
+      if (p.author !== state.me) notify(state, p.author, "reply", me().name + " פתח את תגובתך כנושא חדש: \"" + nt.title + "\"", { s: s.id, t: nt.id, p: np.id });
+      save(); ui.modal = null; renderModal(); go(s.id, nt.id); toast("נפתח נושא חדש מהתגובה");
+    } },
+      h("h3", { text: "תגובה כנושא" }),
+      h("p", { text: "ייפתח נושא חדש באותו מקום, ובראשו התגובה הזאת בציטוט, עם קישור חזרה אל הדיון שבו נכתבה." }),
+      quoteBlock({ author: p.author, text: snippet(p.text, 300) }, null, ""),
+      h("label", { class: "field", for: "br-title" }, "כותרת", title),
+      h("label", { class: "field", for: "br-body" }, "הערה משלך", body),
+      err,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פתיחת הנושא")));
+  }
+  // the way back printed under a message that started from a reply
+  function branchBack(q) {
+    var src = q && q.t && thread(q.t), sp = src && space(src.spaceId);
+    if (!src || !sp || !canSee(sp) || threadHidden(src)) return null;
+    return h("button", { class: "re branch-back", type: "button", onclick: function () { go(src.spaceId, src.id, q.p); } }, "↩ התגובה המקורית, בדיון ״" + src.title + "״");
+  }
+
+  // ---------- a personal signature, offered once a member has written 50 messages ----------
+  var SIG_MIN = 50;
+  function myPostCount() {
+    if (state.unread && state.unread.n.me != null) return state.unread.n.me;
+    var n = 0, mine = function (p) { if (p.author === state.me && !p.deleted) n++; };
+    state.threads.forEach(function (t) { t.posts.forEach(mine); });
+    state.spaces.forEach(function (s) { (s.messages || []).forEach(mine); });
+    return n;
+  }
+  function sigAllowed() { return !!prefsOf(state.me).sig || myPostCount() >= SIG_MIN; }
+  function sigModal() {
+    var pref = prefsOf(state.me), box = h("textarea", { id: "sig-text", rows: 2, maxlength: "140", placeholder: "למשל: ״ולא הבישן למד״" });
+    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "חתימה אישית", onsubmit: function (e) {
+      e.preventDefault(); var v = box.value.trim().slice(0, 140);
+      if (v) pref.sig = v; save(); ui.modal = null; renderModal(); render(); if (v) toast("החתימה נשמרה");
+    } },
+      h("h3", { text: "חתימה אישית" }),
+      h("p", { text: "כתבת כבר " + SIG_MIN + " הודעות. אפשר להוסיף חתימה קצרה, והיא תופיע בשקט מתחת להודעות שלך. אפשר לשנות אותה או להסיר אותה בכל עת, בהגדרות האישיות." }),
+      h("label", { class: "field", for: "sig-text" }, "החתימה (עד 140 תווים)", box),
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "לא עכשיו"), h("button", { class: "btn", type: "submit" }, "שמירה")));
+  }
+  // in the personal settings, only for a member who has reached 50 messages (or already has a signature)
+  function sigPanel() {
+    var pref = prefsOf(state.me), box = h("textarea", { id: "sig-edit", rows: 2, maxlength: "140", placeholder: "אין חתימה" }); box.value = pref.sig || "";
+    return h("div", { class: "panel prefs-panel" }, h("h4", null, "חתימה אישית"),
+      h("p", { class: "sub", text: "מופיעה בשקט מתחת להודעות שלך. עד 140 תווים." }),
+      h("label", { class: "field", for: "sig-edit", style: "padding:0 16px 8px" }, "החתימה", box),
+      h("div", { class: "row", style: "padding:0 16px 14px" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          var v = box.value.trim().slice(0, 140); if (v) pref.sig = v; else delete pref.sig; pref.sigAsked = true; save(); toast(v ? "החתימה נשמרה" : "החתימה הוסרה");
+        } }, "שמירה")));
+  }
+  function sigLine(id) {
+    var sg = id !== AI && (state.prefs[id] || {}).sig;
+    return sg ? h("div", { class: "post-sig", text: sg }) : null;
+  }
+
+  // ---------- print / save as PDF: only the thread, laid out like a page ----------
+  // "ייצוא ל-HTML" (and Ctrl+S on a thread page): the thread saved as one clean, self-contained file with no scripts and nothing loaded from outside.
+  // It holds only what this member sees on the page (their own view of the thread); every piece of text is escaped, and the writing marks are drawn
+  // by the same code as on the page (bodyEl, which builds DOM nodes and never takes member text as HTML).
+  function exportThread(s, t) {
+    var E = function (x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]; }); };
+    var when = hebFmt({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    function body(text) {
+      var el = bodyEl(text);
+      // a hidden passage keeps only its words (the page's own style darkens them until the mouse rests on them)
+      el.querySelectorAll(".spoil-btn").forEach(function (b) { b.remove(); });
+      el.querySelectorAll("button").forEach(function (b) { var sp = document.createElement("span"); sp.className = "ref"; sp.textContent = b.textContent; b.replaceWith(sp); });
+      el.querySelectorAll("*").forEach(function (n) {
+        ["tabindex", "role", "aria-label", "data-note", "data-uid", "data-ref", "style"].forEach(function (a) { n.removeAttribute(a); });
+        if (n.tagName === "A" && !/^https?:\/\//i.test(n.getAttribute("href") || "")) n.removeAttribute("href");
+      });
+      return el.innerHTML;
+    }
+    var byId = {}; t.posts.forEach(function (p) { byId[p.id] = p; });
+    var posts = t.posts.slice().sort(function (a, b) { return a.ts - b.ts; }).map(function (p) {
+      if (p.deleted) return "<article class=\"gone\"><p>ההודעה נמחקה.</p></article>";
+      var tgt = p.replyTo && byId[p.replyTo];
+      var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
+      return "<article><header><b>" + E(user(p.author).name) + "</b><time>" + E(when.format(p.ts)) + "</time>" +
+        (tgt ? "<span>בתגובה ל" + E(user(tgt.author).name) + "</span>" : "") + (p.edited && p.edited - p.ts > EDIT_GRACE ? "<span>נערך</span>" : "") + "</header>" +
+        qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " כתב:</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
+        "<div class=\"body\">" + body(p.text || "") + "</div>" +
+        (p.sources || []).map(function (x) { return "<p class=\"src\">מקור: " + E(x.ref) + (x.text ? " · " + E(snippet(x.text, 400)) : "") + "</p>"; }).join("") +
+        (p.poll ? "<p class=\"src\">סקר: " + E(p.poll.q) + " (" + p.poll.opts.map(function (o) { return E(o.t); }).join(" / ") + ")</p>" : "") +
+        (p.files || []).map(function (f) { return "<p class=\"src\">קובץ מצורף: " + E(f.name) + "</p>"; }).join("") + "</article>";
+    }).join("\n");
+    var meta = [s.public ? "בית המדרש" : spaceTitle(s)].concat(flavorsOf(t).map(function (k) { return FLAVORS[k]; }), (t.tags || []).filter(function (g) { return !tagClosedFor(g); })).filter(Boolean).map(E).join(" · ");
+    var css = "body{margin:0;background:#f3f6f5;color:#1d2f43;font:18px/1.75 'Frank Ruhl Libre','David',Georgia,serif}main{max-width:44rem;margin:0 auto;padding:3rem 1.5rem 4rem}" +
+      "h1{font-size:2rem;line-height:1.3;margin:0 0 .4rem;color:#23405e}.meta{color:#5a6b7d;font:14px/1.5 'Segoe UI',Arial,sans-serif;margin:0 0 2.2rem;padding-bottom:1.2rem;border-bottom:1px solid #c9d4de}" +
+      "article{padding:1.2rem 0;border-bottom:1px solid #dde4ea}header{display:flex;flex-wrap:wrap;gap:.2rem .9rem;align-items:baseline;font:14px/1.5 'Segoe UI',Arial,sans-serif;color:#5a6b7d}header b{color:#23405e;font-size:15px}" +
+      ".body{margin-top:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}.md-h{display:block;font-weight:700;font-size:1.15em;color:#23405e}.md-q{display:block;border-inline-start:3px solid #9db3c8;padding-inline-start:.8rem;color:#46586b}.md-list{margin:.3rem 0;padding-inline-start:1.4rem;white-space:normal}" +
+      "blockquote{margin:.6rem 0 0;padding:.4rem .9rem;border-inline-start:3px solid #9db3c8;background:#e8eef4;font-size:.92em;color:#35485c}a{color:#23405e}.mention{font-weight:700;color:#23405e}.note{border-bottom:1px dotted #23405e}" +
+      ".spoiler{background:#1d2f43;color:transparent;border-radius:3px}.spoiler:hover{background:#dde7f0;color:inherit}.src{margin:.4rem 0 0;font:14px/1.5 'Segoe UI',Arial,sans-serif;color:#46586b}.gone{color:#7a8794;font-style:italic}" +
+      "footer{margin-top:2rem;color:#7a8794;font:13px/1.5 'Segoe UI',Arial,sans-serif}@media print{body{background:#fff}.spoiler{background:none;color:inherit}}";
+    var html = "<!doctype html>\n<html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + E(t.title) + " · לדעת</title><style>" + css + "</style><" + "/head><" + "body><main>" +
+      "<h1>" + E(t.title) + "</h1><p class=\"meta\">" + meta + "</p>" + posts + "<footer>נשמר מ״לדעת״ ב-" + E(when.format(Date.now())) + ". הקובץ כולל את מה שהיה גלוי לחבר שייצא אותו.</footer></main><" + "/body><" + "/html>";   // split: the NetFree filter injects its script before the first such text in the page, even inside a string
+    var name = String(t.title).replace(/[\\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "שרשור";
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" })); a.download = name + ".html";
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast("השרשור נשמר כקובץ HTML");
+  }
+  document.addEventListener("keydown", function (e) {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyS" || !state || !state.me || !ui.thread || ui.modal) return;
+    var t = state.threads.find(function (x) { return x.id === ui.thread; }), s = t && space(t.spaceId);
+    if (!t || !s || !canSee(s) || threadHidden(t)) return;
+    e.preventDefault(); exportThread(s, t);
+  });
+  function printThread() {
+    document.body.classList.add("printing");
+    var stamp = document.getElementById("print-stamp");
+    if (!stamp) { stamp = h("div", { id: "print-stamp" }); document.getElementById("main").prepend(stamp); }
+    stamp.textContent = "לדעת · בית המדרש · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(Date.now());
+    var done = function () { document.body.classList.remove("printing"); var st = document.getElementById("print-stamp"); if (st) st.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    try { window.print(); } catch (e) { done(); toast("הדפדפן לא אפשר להדפיס מכאן. אפשר ללחוץ Ctrl+P."); return; }
+    setTimeout(done, 1500);
+  }
+
+  // ---------- reading mode: bigger type, no side panels ----------
+  function readBtn() {
+    var on = document.body.classList.contains("reading");
+    return h("button", { class: "act read-btn", type: "button", "aria-pressed": on ? "true" : "false", title: on ? "יציאה ממצב קריאה" : "קריאה בגופן גדול, בלי סרגלים",
+      onclick: function () { setReading(!document.body.classList.contains("reading")); } }, icon("book"), h("span", { text: on ? "יציאה ממצב קריאה" : "מצב קריאה" }));
+  }
+  // reading mode opens like a book: the bars fade away and the text grows into the wider page together, and closes the same way back
+  function setReading(on) {
+    var root = document.documentElement;
+    if (!STILL && document.startViewTransition && document.visibilityState === "visible" && !setReading.busy) {
+      setReading.busy = true; root.setAttribute("data-lx-nav", "read");
+      var done = function () { root.removeAttribute("data-lx-nav"); setReading.busy = false; };
+      var vt = document.startViewTransition(function () { applyReading(on); });
+      vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
+      vt.finished.catch(function () {}).then(done);
+      // never stuck, even if the browser holds or drops the transition: the state is put right and the flag released
+      setTimeout(function () { if (document.body.classList.contains("reading") !== !!on) applyReading(on); done(); }, 1200);
+      return;
+    }
+    applyReading(on);
+  }
+  function applyReading(on) {
+    document.body.classList.toggle("reading", !!on);
+    // the same button switches reading mode on and off, so its label follows the state
+    [].forEach.call(document.querySelectorAll(".read-btn"), function (b) {
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.title = on ? "יציאה ממצב קריאה" : "קריאה בגופן גדול, בלי סרגלים";
+      var s = b.querySelector("span"); if (s) s.textContent = on ? "יציאה ממצב קריאה" : "מצב קריאה";
+    });
+    var exit = document.getElementById("reading-exit");
+    if (on && !exit) document.body.appendChild(h("button", { id: "reading-exit", type: "button", onclick: function () { setReading(false); } }, icon("close"), "יציאה ממצב קריאה"));
+    if (!on && exit) exit.remove();
+    toTop();
+  }
+

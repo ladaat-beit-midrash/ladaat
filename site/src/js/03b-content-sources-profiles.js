@@ -1,0 +1,627 @@
+  // ----- message content: text, cited sources, edit and delete states -----
+  // the opening of a cited source, readable in place: the text the member quoted, or else the beginning of the place in the Otzaria library.
+  // Each place is fetched once, kept for this visit and in this browser (a source never changes: the library is one fixed commit), so it costs nothing to see it again.
+  var SRC_OPEN = 240, srcPrev = {};
+  function srcClip(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    if (t.length <= SRC_OPEN) return { text: t, more: false };
+    var cut = t.slice(0, SRC_OPEN), sp = cut.lastIndexOf(" ");
+    return { text: (sp > SRC_OPEN * .6 ? cut.slice(0, sp) : cut) + "…", more: true };
+  }
+  function srcOpening(x) {
+    var k = x.ref;
+    if (srcPrev[k]) return srcPrev[k];
+    var mem = null; try { mem = localStorage.getItem("ladaat:srcopen:" + k); } catch (e) {}
+    if (mem) return (srcPrev[k] = Promise.resolve(srcClip(mem)));
+    return (srcPrev[k] = libResolve(x).then(function (loc) {
+      if (!loc) return null;
+      return lib({ action: "piece", path: loc.path, ref: loc.at }).then(function (r) {
+        var t = r.text || "";
+        if (loc.n) { var line = t.split("\n").find(function (l) { return l.indexOf("(" + libLetters(loc.n) + ")") === 0; }); if (line) t = line.replace(/^\([א-ת]+\)\s*/, ""); }
+        var c = srcClip(t.split("\n").slice(0, 6).join(" "));
+        if (c.text) try { localStorage.setItem("ladaat:srcopen:" + k, t.split("\n").slice(0, 6).join(" ").slice(0, 400)); } catch (e) {}
+        return c.text ? c : null;
+      });
+    }).catch(function () { return null; }));
+  }
+  // ===== exact links into the member's Otzaria: the book number and the line come from the catalog site/pwa/otzaria-catalog.json =====
+  // (made from the program's own library by site/tools/otzaria/build-catalog.mjs; book numbers differ between library versions, so it is rebuilt
+  // when the library changes, and a place the catalog cannot resolve falls back to the search link). The address: otzaria://open/book/<id>?index=<line>&mark
+  var otzCat = null, otzCatLoading = null;
+  function otzNorm(s) { return String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`]/g, "").replace(/[־\-–,.:;()]/g, " ").replace(/\s+/g, " ").trim(); }
+  function otzCatalog() {
+    if (otzCat) return Promise.resolve(otzCat);
+    if (!otzCatLoading) otzCatLoading = fetch("otzaria-catalog.json").then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) { otzCat = c && c.k ? c : null; return otzCat; }).catch(function () { return null; });
+    return otzCatLoading;
+  }
+  // { id, index, mark } for a written place, or null when the catalog does not have it
+  function otzResolve(cat, ref) {
+    var k = cat.k, al = cat.a || {}, NUM = "([א-ת]{1,3}|\\d{1,3})", m;
+    var s1 = String(ref || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”]/g, "").replace(/,/g, " ").replace(/ע ?([אב])(?![א-ת])/g, " ע$1").replace(/\s+/g, " ").trim();
+    var s2 = otzNorm(s1);
+    function ent(name) { var e = k[name] || (al[name] && k[al[name]]); return e || null; }
+    function chapter(e, ch, item) {
+      var arr = e[2], v = arr[ch - 1];
+      if (!ch || v == null) return null;
+      if (v < 0) return { id: e[1], index: -v, mark: false };
+      var next = arr[ch], count = (next == null ? e[3] : next > 0 ? next - 1 : -next) - v;
+      if (item && item <= count) return { id: e[1], index: v + item - 1, mark: true };
+      return { id: e[1], index: v - 1, mark: false };
+    }
+    function daf(e, n, amud) {
+      var i = n * 2 + (amud ? 1 : 0) - e[2], line = e[3][i];
+      return line == null || i < 0 ? null : { id: e[1], index: line, mark: false };
+    }
+    if ((m = s2.match(new RegExp("^(?:רמבם|משנה תורה) (?:הלכות )?(.+?) (?:פרק )?" + NUM + "(?: (?:הלכה )?" + NUM + ")?$")))) {
+      var e1 = ent("הלכות " + m[1]); if (e1 && e1[0] === "c") return chapter(e1, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+    }
+    if ((m = s2.match(new RegExp("^משנה (?:מסכת )?(.+?) (?:פרק )?" + NUM + "(?: (?:משנה )?" + NUM + ")?$")))) {
+      var e2 = ent("משנה " + m[1]); if (e2 && e2[0] === "c") return chapter(e2, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+    }
+    if ((m = s1.match(new RegExp("^(?:גמרא |בבלי |מסכת )?(.+?) (?:דף )?" + NUM + "(?: ?(עא|עב|\\.|:))?$")))) {
+      var e3 = ent(otzNorm(m[1])); if (e3 && e3[0] === "g") return daf(e3, libNum(m[2]), m[3] === "עב" || m[3] === ":");
+    }
+    // any other work: the longest name at the start, then the place
+    var t = s2.split(" ");
+    for (var i = t.length; i >= 1; i--) {
+      var e = ent(t.slice(0, i).join(" ")); if (!e) continue;
+      var rest = t.slice(i).filter(function (w) { return !/^(פרק|פסוק|הלכה|משנה|סימן|דף)$/.test(w); });
+      if (e[0] === "c") {
+        var ch = rest.length ? libNum(rest[0]) : 0, r = ch && !/^(\d+|[א-ת]{1,3})$/.test(rest[0]) ? null : chapter(e, ch, rest[1] ? libNum(rest[1]) : 0);
+        return r || (rest.length ? null : { id: e[1], index: 0, mark: false });
+      }
+      if (e[0] === "t" && rest.length) {
+        var label = rest.join(" "), hit = null;
+        [label, rest[0]].forEach(function (l) { ["", "סימן ", "פרק ", "תורה ", "פרשה ", "שער ", "מאמר "].forEach(function (p) {
+          if (!hit) hit = e[2].find(function (x) { return x[0] === p + l; }); }); });
+        if (hit) return { id: e[1], index: hit[1], mark: false };
+      }
+      return { id: e[1], index: 0, mark: false };
+    }
+    return null;
+  }
+  function otzUrl(cat, ref) { var r = otzResolve(cat, ref); return r ? "otzaria://open/book/" + r.id + "?index=" + r.index + (r.mark ? "&mark" : "") : null; }
+  // ===== end of exact links =====
+  // opens the member's own Otzaria program (if it is installed) on a search for the source; the search route is used because the program's book numbers
+  // differ between library versions (Otzaria wiki, "User Deep Links"). A plain link: the site does not check whether the program is there.
+  function otzariaLink(ref) {
+    // the address comes from one setting, "otzaria.link" (its default is in the site-texts list; the management can change it in ניהול › טקסטים באתר),
+    // with {ref} standing for the source. If Otzaria adds a route that opens a book by name and place, switching is one line: change the default
+    // below, for example to otzaria://open/ref?q={ref}, or just edit the setting.
+    var otzTpl = T("otzaria.link") || "otzaria://open/detection?q={ref}";
+    // Otzaria's books are files, and a file name cannot hold the quote mark, so its titles drop it (ליקוטי מוהרן, not ליקוטי מוהר"ן): drop it here too
+    var q = String(ref || "").replace(/["״“”]/g, "").replace(/\s+/g, " ").trim();
+    var a = h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(q)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
+    // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays
+    var wrap = h("span", { class: "otz-wrap" }, a);
+    // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays.
+    // Next to an exact link, a quiet report for a link that opened in the wrong place: it goes to client_errors ("[otzaria] mismatch <ref>"), and the management's check rebuilds the catalog
+    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (c) {
+      var u = c && otzUrl(c, ref); if (!u) return;
+      a.setAttribute("href", u);
+      if (!LIVE) return;
+      var rb = h("button", { class: "otz-report", type: "button", text: "הקישור לא פתח במקום הנכון?", onclick: function () {
+        try { window.LADAAT_DB.logError("[otzaria] mismatch " + q, "catalog: " + ((c.v && c.v.library) || "?") + " · " + u); } catch (x) {}
+        rb.textContent = "תודה, נבדוק"; rb.disabled = true;
+      } });
+      wrap.appendChild(rb);
+    });
+    return wrap;
+  }
+  // ---------- THREAD_SOURCES, "מקורות הדיון": every source the discussion mentioned, in the order it first came up: the sources attached
+  // to messages (p.sources) and the Bavli references written inside them (REF_RE, as AUTO_REF reads them). The same daf and amud written
+  // in two ways ("ברכות ח ע״א", "ברכות ח.", "ברכות ח, א") is one source. Each opens inside the site, and in Otzaria on the member's computer
+  function bavliKey(ref) {
+    var r = String(ref || "").replace(/["״׳'“”]/g, "").replace(/^מסכת /, "").replace(/\s+/g, " ").trim();
+    var m = r.match(new RegExp("^(" + BAVLI.join("|") + ") (?:דף )?([א-ת]{1,3})(?:[ ,]*(?:ע)?([אב])(?![א-ת])|\\s*([.:]))?"));
+    if (!m || !DAF_NUM.test(m[2])) return r;
+    var side = m[3] || (m[4] === "." ? "א" : m[4] === ":" ? "ב" : "");
+    return m[1] + "|" + libGem(m[2]) + "|" + side;
+  }
+  function threadSourceList(t) {
+    var map = {}, order = [];
+    function add(ref, p, src) {
+      var k = bavliKey(ref); if (!k) return;
+      var e = map[k];
+      if (!e) { e = map[k] = { ref: String(ref).trim(), src: src || { ref: String(ref).trim() }, posts: [] }; order.push(e); }
+      else if (src && src.text && !e.src.text) e.src = src;
+      if (e.posts.indexOf(p) === -1) e.posts.push(p);
+    }
+    t.posts.slice().sort(function (a, b) { return a.ts - b.ts; }).forEach(function (p) {
+      if (p.deleted || p.pending) return;
+      (p.sources || []).forEach(function (x) { if (x && x.ref) add(x.ref, p, x); });
+      var txt = plain(p.text || ""), m; REF_RE.lastIndex = 0;
+      while ((m = REF_RE.exec(txt))) { var daf = m[2].replace(/["״׳']/g, ""); if (daf && daf !== "א" && DAF_NUM.test(daf)) add(m[0].replace(/^מסכת /, ""), p); }
+    });
+    return order;
+  }
+  function threadSourcesModal(m) {
+    var t = thread(m.t), s = t && space(t.spaceId);
+    if (!t || !s) return h("div", { class: "modal" }, h("p", { text: "השרשור לא נמצא." }));
+    var list = threadSourceList(t), day = hebFmt({ day: "numeric", month: "short" });
+    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "מקורות הדיון" },
+      h("h3", { text: "מקורות הדיון" }),
+      h("p", { class: "legend", text: list.length ? "המקורות שהוזכרו בשרשור ״" + t.title + "״, לפי סדר הופעתם. ליד כל מקור, ההודעות שהביאו אותו."
+        : "בשרשור ״" + t.title + "״ עוד לא הוזכרו מקורות." }),
+      list.length ? h("ol", { class: "tsrc-list" }, list.map(function (e) {
+        return h("li", null,
+          h("div", { class: "tsrc-ref" },
+            h("button", { class: "tsrc-open", type: "button", title: "פתיחת המקור", onclick: function () { openModal({ kind: "source", src: e.src }); } }, e.ref),
+            otzariaLink(e.ref)),
+          h("div", { class: "tsrc-who" },
+            h("span", { text: e.posts.length === 1 ? "הובא בהודעה של" : "הובא ב-" + e.posts.length + " הודעות:" }),
+            e.posts.map(function (p) {
+              return h("button", { type: "button", title: snippet(p.text || "", 120), onclick: function () { closeModal(); go(s.id, t.id, p.id); } }, user(p.author).name + " · " + day.format(p.ts));
+            })));
+      })) : null,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
+  }
+  function sourcesEl(p) {
+    return (p.sources || []).map(function (x) {
+      var open = function (e) { if (e && (e.ctrlKey || e.metaKey)) return; if (e) e.preventDefault(); openModal({ kind: "source", src: x }); };
+      var card = h("div", { class: "src" });
+      // the link opens the source from the Otzaria library inside the site; one that the library does not have opens outside, as before
+      card.appendChild(h("a", { class: "ref ref-link", href: sourceUrl(x.ref), target: "_blank", rel: "noopener", title: "פתיחת המקור", onclick: open }, x.ref));
+      card.appendChild(otzariaLink(x.ref));
+      function fill(c) {
+        if (!c || !c.text) return;
+        card.appendChild(h("div", { class: "txt", text: c.text }));
+        card.appendChild(h("div", { class: "src-foot" },
+          c.more || !x.text ? h("button", { class: "act", type: "button", onclick: function () { open(); } }, "לקריאת המקור כולו") : null,
+          x.lib || !x.text ? libCreditEl() : null));
+      }
+      if (x.text) fill(srcClip(x.text));
+      else if (!("IntersectionObserver" in window)) srcOpening(x).then(fill);
+      else {
+        var io = new IntersectionObserver(function (en) {
+          if (!en.some(function (z) { return z.isIntersecting; })) return;
+          io.disconnect(); srcOpening(x).then(fill);
+        }, { rootMargin: "200px" });
+        io.observe(card);
+      }
+      return card;
+    });
+  }
+  // an edit within the first 3 minutes after posting is a correction, not marked "נערך"
+  var EDIT_GRACE = 3 * 60 * 1000;
+  // a very long message (a chat message past about 1,500 letters, a forum message past about 6,000) shows its first part, faded at the end,
+  // with "להמשך ההודעה". The opening of an article is never folded. Once opened it stays open for this visit.
+  var FOLD_CHAT = 1500, FOLD_FORUM = 6000;
+  function foldBody(p, t) {
+    var el = bodyEl(p.text), text = String(p.text || "");
+    var article = t && t.kind === "article" && t.posts && t.posts[0] && t.posts[0].id === p.id;
+    if (article || text.length < (t ? FOLD_FORUM : FOLD_CHAT) || (ui.unfold || {})[p.id]) return el;
+    el.classList.add("folded");
+    var words = text.trim().split(/\s+/).length;
+    return h("div", { class: "fold-wrap" }, el, h("button", { class: "act fold-more", type: "button", onclick: function (e) {
+      e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
+    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"));
+  }
+  function contentEl(s, t, p) {
+    if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
+    // a message from a member the reader blocked stays folded until the reader opens it
+    if (isBlocked(p.author) && ui.editing !== p.id && !(ui.blockShow || {})[p.id])
+      return h("div", { class: "body", style: "color:var(--muted);font-size:.92em" }, "הודעה מחבר שחסמת. ",
+        h("button", { class: "act", type: "button", onclick: function () { (ui.blockShow = ui.blockShow || {})[p.id] = true; renderMain(); } }, "הצגה"));
+    if (ui.editing === p.id) {
+      var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 }); ta.value = p.text;
+      var at0 = findPost(p.id) || {}, inForum = !!at0.t;
+      // the opening post of a thread opens the same full form as a new thread: title, types, tags (and the summary of an article).
+      // Only the thread's author or an admin may rename it (the database holds the same rule: guard_thread, update-1.sql)
+      var th = at0.t, opener = !!(th && th.posts && th.posts[0] && th.posts[0].id === p.id && (th.author === state.me || isAdmin()));
+      var titleIn = opener ? h("input", { type: "text", id: "edit-title-" + p.id, "aria-label": "כותרת", placeholder: "כותרת" }) : null;
+      if (titleIn) titleIn.value = th.title || "";
+      var absIn = opener && th.kind === "article" ? h("input", { type: "text", id: "edit-abs-" + p.id, "aria-label": "תקציר", placeholder: "תקציר בשורה או שתיים (לא חובה)" }) : null;
+      if (absIn) absIn.value = th.abstract || "";
+      var eflav = opener ? (th.flavors || (th.flavor ? [th.flavor] : [])).filter(function (k) { return FLAVORS[k]; }) : [];
+      var flavBox = opener ? h("div", { class: "tagbar flavor-pick", role: "group", "aria-label": "סוג הדיון (לא חובה, אפשר כמה)" },
+        h("span", { class: "lbl", text: "סוג (לא חובה, אפשר כמה):" }),
+        Object.keys(FLAVORS).map(function (k) {
+          return h("button", { class: "tag-btn", type: "button", "aria-pressed": eflav.indexOf(k) !== -1 ? "true" : "false", onclick: function (ev) {
+            var i = eflav.indexOf(k); if (i === -1) eflav.push(k); else eflav.splice(i, 1);
+            ev.currentTarget.setAttribute("aria-pressed", i === -1 ? "true" : "false");
+          } }, FLAVORS[k]);
+        })) : null;
+      // a discussion becomes married only when it is opened; later only the management may mark it (update-59.sql)
+      var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().filter(function (c) { return isAdmin() || !(state.tagMarried || {})[c] || (th.tags || []).indexOf(c) !== -1; }).map(function (c) {
+        return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
+          h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
+      }))) : null;
+      function done() {
+        var v = ta.value.trim(); if (!v) return;
+        if (opener) {
+          var nt = titleIn.value.trim();
+          if (!nt) { toast("צריך כותרת לשרשור."); titleIn.focus(); return; }
+          if (nt !== th.title && th.author !== state.me) adminLog("שינה כותרת של שרשור של " + user(th.author).name + ": ״" + snippet(th.title, 60) + "״");
+          th.title = nt;
+          if (absIn) { var av0 = absIn.value.trim(); if (av0) th.abstract = av0; else delete th.abstract; }
+          if (eflav.length) { th.flavors = eflav.slice(); th.flavor = eflav[0]; } else { delete th.flavors; delete th.flavor; }
+          if (tagBox) th.tags = (th.tags || []).filter(tagClosedFor).concat([].slice.call(tagBox.querySelectorAll("input:checked")).map(function (i) { return i.value; }));
+        }
+        if (v !== p.text) {
+          if (p.author !== state.me) adminLog("ערך הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
+          p.text = v; p.edited = Date.now();
+          // a member tagged while editing is told once, like a tag in a new message (those tagged before are not told again)
+          var now = mentionedIds(v, at0.s), old = p.mentions || [], added = now.filter(function (id) { return old.indexOf(id) === -1; });
+          p.mentions = now;
+          if (added.length && at0.s) tagMails(state, Object.assign({}, p, { ts: Date.now() }), at0.s, at0.t || null, added);
+        }
+        ui.editing = null; save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
+      }
+      ta.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.isComposing && (inForum ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); done(); }
+        if (e.key === "Escape") { e.stopPropagation(); ui.editing = null; renderMain(); }
+      });
+      setTimeout(function () { ta.focus(); }, 0);
+      var pv = ta.rich ? null : previewBox(ta);
+      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, tagBox, h("div", { class: "row" },
+        h("button", { class: "btn sm", type: "button", onclick: done }, "שמירה"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.editing = null; renderMain(); } }, "ביטול"),
+        pv ? pv.btn : null, h("span", { class: "spacer" }),
+        h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
+    }
+    return [voiceOnly(p) ? null : foldBody(p, t), sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
+  }
+  // where a message lives: its space, its thread (null in a chat) and the list that holds it
+  function findPost(id) {
+    for (var i = 0; i < state.threads.length; i++) { var t = state.threads[i], k = t.posts.findIndex(function (p) { return p.id === id; }); if (k !== -1) return { s: space(t.spaceId), t: t, list: t.posts }; }
+    for (var j = 0; j < state.spaces.length; j++) { var s = state.spaces[j]; if ((s.messages || []).some(function (p) { return p.id === id; })) return { s: s, t: null, list: s.messages }; }
+    return null;
+  }
+  // the management removes one message silently; the opening message of a thread is offered as the whole thread
+  function askHidePost(p) {
+    var at = findPost(p.id), lead = at && at.t && at.t.posts[0] === p;
+    openModal({ kind: "hide", what: lead ? "thread" : "post", id: lead ? at.t.id : p.id, title: lead ? at.t.title : snippet(p.text, 60), fromLead: lead });
+  }
+  // Deleting one's own message: before anyone else has answered it (or, for the opening message, written in the discussion) it goes completely;
+  // after that it stays in its place as "ההודעה נמחקה", so the discussion keeps its order. The database decides the same (delete_own_post, update-47.sql).
+  function answeredByOthers(p) {
+    var at = findPost(p.id), list = at ? at.list : [];
+    var others = function (q) { return q !== p && !q.deleted && q.author !== p.author && !(q.author === AI && q.askedBy === p.author); };
+    if (list.some(function (q) { return q.replyTo === p.id && others(q); })) return true;
+    return !!(at && at.t && at.t.posts[0] === p && at.t.posts.some(others));
+  }
+  function deleteOwnPost(p) {
+    var at = findPost(p.id);
+    function finish(mode) {
+      var threadGone = false;
+      if (mode === "removed" && at) {
+        var i = at.list.indexOf(p); if (i !== -1) at.list.splice(i, 1);
+        if (at.t && !at.t.posts.some(function (q) { return !q.deleted; })) { state.threads = state.threads.filter(function (x) { return x !== at.t; }); threadGone = true; }
+      } else { p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; p.reactions = {}; p.reports = []; delete p.files; delete p.poll; delete p.edited; }
+      ui.more = null; ui.confirmDel = null; save();
+      if (threadGone && at.s) go(at.s.id); else render();
+      toast("ההודעה נמחקה");
+    }
+    if (LIVE && !p.pending) window.LADAAT_DB.deleteOwnPost(p.id).then(finish, function () { ui.confirmDel = null; renderMain(); toast("המחיקה לא הצליחה. נסה שוב בעוד רגע."); });
+    else finish(answeredByOthers(p) ? "marked" : "removed");
+  }  // a discussion may be deleted by whoever opened it while nobody else has written in it (a reply the AI wrote at their request is theirs)
+  function ownThreadDeletable(t) {
+    return t.author === state.me && !t.posts.some(function (q) { return !q.deleted && q.author !== t.author && !(q.author === AI && q.askedBy === t.author); });
+  }
+  // a private forum may be deleted by whoever opened it while nobody else has written in any discussion of it
+  function ownSpaceDeletable(s) {
+    if (!s || s.public || s.fixed || s.kind !== "forum" || s.owner !== state.me) return false;
+    return !state.threads.some(function (t) { return t.spaceId === s.id && t.posts.some(function (q) { return !q.deleted && q.author !== state.me && !(q.author === AI && q.askedBy === state.me); }); });
+  }
+  function deleteOwnSpace(s) {
+    function gone() {
+      state.threads = state.threads.filter(function (t) { return t.spaceId !== s.id; });
+      state.spaces = state.spaces.filter(function (x) { return x.id !== s.id; });
+      ui.confirmDelSpace = null; save(); go("__home"); toast("הפורום נמחק");
+    }
+    if (LIVE) window.LADAAT_DB.deleteOwnSpace(s.id).then(gone, function () { ui.confirmDelSpace = null; renderMain(); toast("אי אפשר למחוק את הפורום: כבר כתבו בו."); });
+    else gone();
+  }
+  function deleteOwnThread(s, t) {
+    function gone() { state.threads = state.threads.filter(function (x) { return x.id !== t.id; }); ui.confirmDelThread = null; save(); go(s.id); toast("השרשור נמחק"); }
+    if (LIVE) window.LADAAT_DB.deleteOwnThread(t.id).then(gone, function () { ui.confirmDelThread = null; renderMain(); toast("אי אפשר למחוק את השרשור: כבר כתבו בו."); });
+    else gone();
+  }
+  function moreMenu(p) {
+    var mine = p.author === state.me;
+    // another member's message: the one thing to do is to tell the management, once (renderMod shows it to them)
+    if (!mine && !isAdmin()) {
+      if (p.deleted || p.pending || p.author === AI || !LIVE) return null;
+      var told = (p.reports || []).indexOf(state.me) !== -1;
+      if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; renderMain(); } }, icon("more"));
+      // a member of ועדת הפיקוח may pass the message to the committee by himself, with a word on why (update-99)
+      if (GUARD && GUARD.me === true && GUARD.flag === p.id) return h("span", { class: "more-menu g-flag" },
+        h("input", { type: "text", class: "g-flag-in", maxlength: 300, placeholder: "במילה או שתיים: למה", "aria-label": "למה להעביר לוועדה", value: GUARD.flagText,
+          oninput: function (e) { GUARD.flagText = e.target.value; }, onkeydown: function (e) { if (e.key === "Enter") guardReport(p); } }),
+        h("button", { class: "act", type: "button", onclick: function () { guardReport(p); } }, "העברה לוועדה"),
+        h("button", { class: "act qx", type: "button", "aria-label": "ביטול", title: "ביטול", onclick: function () { GUARD.flag = null; renderMain(); } }, icon("close")));
+      return h("span", { class: "more-menu" },
+        told ? h("span", { class: "act", text: "דווח להנהלה" })
+          : h("button", { class: "act", type: "button", onclick: function () { (p.reports = p.reports || []).push(state.me); ui.more = null; save(); renderMain(); toast("ההודעה דווחה להנהלה. תודה."); } }, "דיווח להנהלה"),
+        GUARD && GUARD.me === true ? h("button", { class: "act", type: "button", onclick: function () { GUARD.flag = p.id; GUARD.flagText = ""; renderMain(); } }, "לוועדת הפיקוח") : null,
+        h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; renderMain(); } }, icon("close")));
+    }
+    if (ui.more !== p.id) return [
+      // the member's own message: "מחיקה" in plain sight, which opens the menu with the delete ready for its second press
+      mine && !p.pending && !p.deleted ? h("button", { class: "act danger", type: "button", onclick: function () { ui.more = p.id; ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה") : null,
+      h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"))];
+    var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
+    return h("span", { class: "more-menu" },
+      canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
+      isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
+      ui.confirmDel === p.id
+        ? h("button", { class: "act danger armed", type: "button", onclick: function () {
+            glideSoon();   // the messages after it glide up into its place
+            if (p.author !== state.me) {   // the management removes someone else's message: it stays as "ההודעה הוסרה"
+              adminLog("מחק הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
+              p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; p.reactions = {}; p.reports = []; delete p.files; delete p.poll; delete p.edited;
+              ui.more = null; ui.confirmDel = null; save(); render(); toast("ההודעה נמחקה");
+            } else deleteOwnPost(p);
+          } }, icon("trash"), "ללחוץ שוב למחיקה")
+        : h("button", { class: "act danger", type: "button", title: mine && answeredByOthers(p) ? "כבר הגיבו להודעה: היא תישאר במקומה כ״ההודעה נמחקה״" : null, onclick: function () { ui.confirmDel = p.id; renderMain(); } }, icon("trash"), "מחיקה"),
+      h("button", { class: "act qx", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: function () { ui.more = null; ui.confirmDel = null; renderMain(); } }, icon("close")));
+  }
+  function hl(text, q) {
+    if (!q) return [text];
+    var out = [], low = text.toLowerCase(), ql = q.toLowerCase(), i = 0, j;
+    while ((j = low.indexOf(ql, i)) !== -1) { out.push(text.slice(i, j)); out.push(h("mark", { text: text.slice(j, j + q.length) })); i = j + q.length; }
+    out.push(text.slice(i));
+    return out;
+  }
+
+  function mentionedIds(text, s) {
+    var flat = nameNorm(text);
+    return state.users.filter(function (u) { return u.id !== state.me && nameNorm(u.name) && flat.indexOf("@" + nameNorm(u.name)) !== -1 && mentionable(u.id, s); }).map(function (u) { return u.id; });
+  }
+  // a name tagged in a private place (a private chat or forum, a group) means something only to its members: nobody else is told, offered or linked
+  function mentionable(id, s) { return !s || s.public || (s.members || []).indexOf(id) !== -1; }
+  // the place whose messages are being drawn now (renderThreadBody, renderChatList), so a tag of someone outside it shows as plain words
+  var mentionPlace = null;
+
+  // ----- profiles -----
+  // a member's name or picture leads to their profile page; with MEMBER_CARD their business card sits at its top
+  function openProfile(id) { goProfile(id); }
+  function goProfile(id) { ui.profile = id; go("__profile"); }
+  // a member's own choices (PERSONAL_SETTINGS), kept in their prefs so they follow them to any computer
+  function myPref(key) { if (!PERSONAL_SETTINGS || !state || !state.me) return true; var p = state.prefs && state.prefs[state.me]; return !(p && p.off && p.off[key]); }
+  function applyPersonal() {
+    var p = (PERSONAL_SETTINGS && state && state.me && state.prefs && state.prefs[state.me]) || {}, f = p.font || "m", root = document.documentElement;
+    ["s", "l", "xl"].forEach(function (k) { root.classList.toggle("sw-fs-" + k, f === k); });
+    // "תצוגה שקטה" (Moshe 12.11.2026): no pictures but the three, almost no gold, and the least motion
+    var quiet = !!(PERSONAL_SETTINGS && p.quiet);
+    root.classList.toggle("sw-quiet", quiet);
+    var calm = !myPref("motion") || quiet;
+    root.classList.toggle("sw-still", calm);
+    STILL = STILL_MQ || calm;
+  }
+  // the member's business card: fine coated card stock in the site's blue, a faint grain, the name and "לדעת" pressed into it
+  var BIO_ON_CARD = 48;
+  function memberCard(id) {
+    var u = user(id);
+    var face = h("div", { class: "mcard-face" },
+      // the site's emblem: "לדעת" in gold foil with its ornament (two fine lines and a ❦) under it
+      h("div", { class: "mcard-emblem", "aria-hidden": "true" }, h("span", { class: "mcard-mark", text: "לדעת" }), h("span", { class: "mcard-orn", text: "❦" })),
+      h("div", { class: "mcard-main" },
+        avatar(id, "lg"),
+        h("div", { class: "mcard-id" },
+          h("div", { class: "mcard-name" }, u.name),
+          u.title ? h("div", { class: "mcard-title", text: u.title }) : null)),
+      u.bio && u.bio.length <= BIO_ON_CARD ? h("p", { class: "mcard-bio", title: u.bio, text: u.bio }) : null,
+      h("div", { class: "mcard-foot" },
+        u.email && !prefsOf(id).hideMail ? h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }) : h("span")),
+      h("span", { class: "mcard-sheen", "aria-hidden": "true" }));
+    var card = h("div", { class: "mcard", role: "group", "aria-label": "כרטיס הביקור של " + u.name }, face);
+    // a gentle tilt toward the mouse, a few degrees at most, with a soft light where it points
+    if (!STILL) {
+      card.addEventListener("mousemove", function (e) {
+        var r = face.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+        card.style.setProperty("--ry", ((x - .5) * 7).toFixed(2) + "deg"); card.style.setProperty("--rx", ((.5 - y) * 5).toFixed(2) + "deg");
+        card.style.setProperty("--mx", (x * 100).toFixed(1) + "%"); card.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+      });
+      card.addEventListener("mouseleave", function () { card.style.setProperty("--rx", "0deg"); card.style.setProperty("--ry", "0deg"); });
+    }
+    return card;
+  }
+  function nameBtn(id) {
+    if (id === AI) return h("b", { text: user(id).name });
+    return h("button", { class: "name-link" + (isHere(id) ? " on" : ""), "data-pres": id, type: "button", onclick: function () { hcHide(); openProfile(id); },
+      onmouseenter: function (e) { hcShow(e.currentTarget, id); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, id); }, onblur: function () { hcLater(); } }, user(id).name);
+  }
+  // a small card when the pointer rests on a member's name: name, what they do, what they learn now, a few words about them. Never the email.
+  // A click still opens the big card. One card at a time, made from what the page already has (nothing is fetched).
+  var hcEl = null, hcT = null, hcOff = null;
+  function hcHide() { clearTimeout(hcT); clearTimeout(hcOff); if (hcEl) { springOut(hcEl); hcEl = null; } }
+  function hcLater() { clearTimeout(hcT); clearTimeout(hcOff); hcOff = setTimeout(hcHide, 180); }
+  function hcShow(btn, id) {
+    clearTimeout(hcT); clearTimeout(hcOff);
+    hcT = setTimeout(function () {
+      if (!btn.isConnected || !state || !state.users.some(function (x) { return x.id === id; })) return;
+      hcHide();
+      var u = user(id);
+      hcEl = h("div", { class: "hovercard", role: "tooltip", onmouseenter: function () { clearTimeout(hcOff); }, onmouseleave: hcLater },
+        avatar(id, "lg"),
+        h("div", { class: "hc-id" },
+          h("b", { text: u.name }),
+          u.title ? h("span", { class: "hc-title", text: u.title }) : null,
+          u.learningNow && LEARNING_STATUS ? h("span", { class: "hc-learn", text: "לומד כעת: " + u.learningNow }) : null,
+          isHere(id) ? h("span", { class: "hc-on" }, h("i", { class: "pdot on" }), "באתר עכשיו") : null,
+          u.bio ? h("span", { class: "hc-bio", text: snippet(u.bio, 110) }) : null,
+          id !== state.me && id !== AI ? h("button", { class: "act hc-chat", type: "button", onclick: function () { hcHide(); dmWith(id); } }, "שיחה פרטית") : null));
+      document.body.appendChild(hcEl);
+      var r = btn.getBoundingClientRect(), w = hcEl.offsetWidth, hgt = hcEl.offsetHeight;
+      var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+      var top = r.bottom + 8 + hgt > window.innerHeight ? Math.max(8, r.top - hgt - 8) : r.bottom + 8;
+      hcEl.style.left = left + "px"; hcEl.style.top = top + "px";
+      springIn(hcEl, r.left + r.width / 2, top < r.top ? r.top : r.bottom);
+    }, 380);
+  }
+  window.addEventListener("scroll", function () { if (hcEl) hcHide(); }, true);
+  document.addEventListener("mousedown", function (e) { if (hcEl && !(e.target.closest && e.target.closest(".hovercard"))) hcHide(); });
+  // a redraw that removed the name under the pointer leaves no card behind
+  setInterval(function () { if (hcEl && !hcEl.matches(":hover") && !document.querySelector(".name-link:hover, .mention-hc:hover")) hcHide(); }, 1500);
+  // who is on the site now (the live connection's presence, real site only); the dots are switched on and off in place, with no redraw
+  var ONLINE = {};
+  // one mark for "באתר עכשיו", in the gold of the "לדעת" mark: a fine gold underline under a member's name wherever it appears
+  // (posts, chat, lists, mentions), and a gold dot with a slow halo in the corner of their business card. The member's own name counts too.
+  // Every marked element carries data-pres, so the live presence toggles one class in place, with no redraw
+  function isHere(id) { return !!ONLINE[id] || (!!state && String(id) === String(state.me)); }
+  function pdot(id, cls) {
+    if (id === AI) return null;
+    return h("i", { class: "pdot" + (cls ? " " + cls : "") + (isHere(id) ? " on" : ""), "data-pres": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
+  }
+  // "מקליד…": in the open chat (the main window or the side panel), private or the beit midrash chat, from a member who may write there;
+  // it goes after about 5 seconds of silence, and when their message arrives. Several people at once: "X ו-Y מקלידים…". Nothing is stored.
+  var TYPING_MS = 5000;
+  // the line itself: the words, then three small dots that breathe one after another (in place of "…")
+  function typingFill(el, s) {
+    var t = typingText(s);
+    el.textContent = t.replace(/…$/, "");
+    if (t) el.appendChild(h("span", { class: "tdots", "aria-hidden": "true" }, h("i", null), h("i", null), h("i", null)));
+    return el;
+  }
+  function typingText(s) {
+    var tp = ui.typing && ui.typing[s.id], now = Date.now(), names = [];
+    if (!tp) return "";
+    Object.keys(tp).forEach(function (id) {
+      if (now - tp[id] >= TYPING_MS) return;
+      if ((s.messages || []).some(function (m) { return m.author === id && m.ts >= tp[id] - 1500; })) return;
+      names.push(first(id));
+    });
+    return !names.length ? "" : names.length === 1 ? names[0] + " מקליד…" : names.length === 2 ? names[0] + " ו" + names[1] + " מקלידים…" : "כמה חברים מקלידים…";
+  }
+  function paintTyping(spaceId) {
+    var s = space(spaceId); if (!s) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.typing-note[data-space="' + spaceId + '"]'), function (el) { typingFill(el, s); });
+  }
+  function onTyping(from, spaceId) {
+    if (!state || !state.me) return;
+    var s = space(spaceId);
+    if (!s || s.kind !== "chat" || from === state.me) return;
+    if (s.public ? !state.users.some(function (u) { return u.id === from; }) : s.members.indexOf(from) === -1) return;
+    // only a chat that is on the screen now (the main window or the side panel) is told; the rest is dropped at once
+    if (ui.space !== s.id && !(ui.dockOpen && (ui.dockSpace || "lobby") === s.id)) return;
+    ((ui.typing = ui.typing || {})[s.id] = ui.typing[s.id] || {})[from] = Date.now();
+    paintTyping(s.id);
+    setTimeout(function () { paintTyping(s.id); }, TYPING_MS + 100);
+  }
+  function setPresence(ids) {
+    ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pres]"), function (el) { el.classList.toggle("on", isHere(el.getAttribute("data-pres"))); });
+  }
+  function dmWith(id, prefill, toDock) {
+    if (isBlocked(id)) { toast("חסמת את החבר הזה. אפשר לבטל את החסימה בהגדרות האישיות."); return; }
+    var s = state.spaces.find(function (x) { return x.kind === "chat" && !x.public && !x.name && x.members.length === 2 && x.members.indexOf(id) !== -1 && x.members.indexOf(state.me) !== -1; });
+    // a new talk is only drawn until the member writes or attaches something in it (keepDm): a click on a name alone leaves nothing behind,
+    // so the other member never finds an empty talk in his list
+    if (!s && ui.dmDraft && ui.dmDraft.members.indexOf(id) !== -1 && ui.dmDraft.members.indexOf(state.me) !== -1) s = ui.dmDraft;
+    if (!s) s = ui.dmDraft = { id: uid("c"), kind: "chat", public: false, name: "", owner: state.me, members: [state.me, id], created: Date.now(), messages: [] };
+    if (prefill && !ui.drafts["reply-" + s.id]) ui.drafts["reply-" + s.id] = prefill;
+    // a private talk opens across the page; "פתיחה בחלונית בצד" in its head (or the side panel's own list) moves it to the small panel
+    if (toDock && FEATURES.chat) dockChat(s); else go(s.id);
+  }
+  function keepDm(id) {
+    var d = ui.dmDraft;
+    if (!d || d.id !== id) return;
+    ui.dmDraft = null; d.created = Date.now(); state.spaces.push(d); save(); renderSide();
+  }
+
+  var rtf = new Intl.RelativeTimeFormat("he", { numeric: "auto" });
+  function ago(ts) {
+    var s = (ts - Date.now()) / 1000;
+    if (Math.abs(s) < 60) return "עכשיו";
+    if (Math.abs(s) < 3600) return agoClean(rtf.format(Math.round(s / 60), "minute"));
+    if (Math.abs(s) < 86400) return agoClean(rtf.format(Math.round(s / 3600), "hour"));
+    return agoClean(rtf.format(Math.round(s / 86400), "day"));
+  }
+  // Chrome's Hebrew adds the number after a word that already says it ("לפני שעתיים (2)", "לפני שעה (1)"); the number in brackets goes
+  function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
+  // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
+  // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts
+  var HEB_PARTS = new Intl.DateTimeFormat("he-u-ca-hebrew", { day: "numeric", month: "long", year: "numeric" });
+  var WEEKDAY = new Intl.DateTimeFormat("he", { weekday: "long" }), GREG = new Intl.DateTimeFormat("he", { day: "numeric", month: "numeric", year: "numeric" });
+  function hebFmt(o) {
+    return { format: function (ts) {
+      var dt = new Date(ts), out = [];
+      try {
+        var d = 0, m = "", y = 0;
+        HEB_PARTS.formatToParts(dt).forEach(function (p) { if (p.type === "day") d = parseInt(p.value, 10); if (p.type === "month") m = p.value; if (p.type === "year") y = parseInt(p.value, 10); });
+        if (!d || !m || !y) throw 0;
+        if (o.weekday) out.push(WEEKDAY.format(dt) + ",");
+        if (o.day) out.push(gem(d));
+        if (o.month) out.push(o.day ? m.replace(/^ב?/, "ב") : m);
+        if (o.year) out.push(gem(y % 1000));
+      } catch (e) { out = [new Intl.DateTimeFormat("he", { weekday: o.weekday, day: o.day, month: o.month, year: o.year }).format(dt)]; }
+      return out.join(" ") + (o.greg ? " (" + GREG.format(dt) + ")" : "");
+    } };
+  }
+  var dfmt = hebFmt({ day: "numeric", month: "long" });
+  // the full Hebrew date and the hour, shown on resting over a short time ("לפני שעתיים" › "יום שלישי, י״א בחשוון תשפ״ז, 14:05")
+  function fullWhen(ts) { return hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(ts) + " " + hm(ts); }
+
+  // ----- choosing a date: always in the Hebrew calendar (day, month, year; and the hour when asked) -----
+  // answers like the native date fields did: .value is "YYYY-MM-DD" (or "YYYY-MM-DDTHH:MM" with the hour), "" until a day and a month are chosen;
+  // .oninput is called after every change. The civil date is never shown, only used inside the value.
+  var hebMonthsMemo = {};
+  function hebParts(dt) {
+    var d = 0, m = "", y = 0;
+    HEB_PARTS.formatToParts(dt).forEach(function (p) { if (p.type === "day") d = parseInt(p.value, 10); if (p.type === "month") m = p.value; if (p.type === "year") y = parseInt(p.value, 10); });
+    return { d: d, m: m, y: y };
+  }
+  // the months of one Hebrew year, in order: [{ name, days, start: Date at noon of the 1st }]
+  function hebYearMonths(y) {
+    if (hebMonthsMemo[y]) return hebMonthsMemo[y];
+    var out = [], by = {}, dt = new Date(y - 3761, 7, 20, 12);
+    for (var i = 0; i < 420; i++) {
+      var p = hebParts(dt);
+      if (p.y === y) {
+        if (!by[p.m]) { by[p.m] = { name: p.m, days: 0, start: new Date(dt.getTime()) }; out.push(by[p.m]); }
+        by[p.m].days = Math.max(by[p.m].days, p.d);
+      } else if (out.length && p.y > y) break;
+      dt = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1, 12);
+    }
+    return (hebMonthsMemo[y] = out);
+  }
+  function isoLocal(dt, time) {
+    var z = function (n) { return (n < 10 ? "0" : "") + n; };
+    return dt.getFullYear() + "-" + z(dt.getMonth() + 1) + "-" + z(dt.getDate()) + (time ? "T" + z(dt.getHours()) + ":" + z(dt.getMinutes()) : "");
+  }
+  function hebPicker(o) {
+    o = o || {};
+    var now = hebParts(new Date()), cur = { y: now.y, m: "", d: 0, hh: 20, mm: 0 };
+    var wrap = h("span", { class: "heb-pick", id: o.id || null, role: "group", "aria-label": o.label || "תאריך עברי" });
+    var sd = h("select", { "aria-label": "יום" }), sm = h("select", { "aria-label": "חודש" }), sy = h("select", { "aria-label": "שנה" });
+    var sh = o.time ? h("select", { "aria-label": "שעה" }) : null, sn = o.time ? h("select", { "aria-label": "דקות" }) : null;
+    function opt(v, t, on) { var e = h("option", { value: String(v), text: t }); if (on) e.selected = true; return e; }
+    function fill() {
+      var months = hebYearMonths(cur.y);
+      if (cur.m && !months.some(function (x) { return x.name === cur.m; })) cur.m = "";
+      sy.replaceChildren(); for (var y = now.y - 1; y <= now.y + 6; y++) sy.appendChild(opt(y, gem(y % 1000), y === cur.y));
+      sm.replaceChildren(opt("", "חודש", !cur.m)); months.forEach(function (x) { sm.appendChild(opt(x.name, x.name, x.name === cur.m)); });
+      var mo = months.find(function (x) { return x.name === cur.m; }), n = mo ? mo.days : 30;
+      if (cur.d > n) cur.d = n;
+      sd.replaceChildren(opt(0, "יום", !cur.d)); for (var d = 1; d <= n; d++) sd.appendChild(opt(d, gem(d), d === cur.d));
+      if (sh) {
+        sh.replaceChildren(); for (var a = 0; a < 24; a++) sh.appendChild(opt(a, (a < 10 ? "0" : "") + a, a === cur.hh));
+        sn.replaceChildren(); for (var b = 0; b < 60; b += 5) sn.appendChild(opt(b, (b < 10 ? "0" : "") + b, b === cur.mm));
+      }
+    }
+    function read() { cur.y = parseInt(sy.value, 10); cur.m = sm.value; cur.d = parseInt(sd.value, 10) || 0; if (sh) { cur.hh = parseInt(sh.value, 10); cur.mm = parseInt(sn.value, 10); } }
+    function changed() { read(); fill(); if (wrap.oninput) wrap.oninput(); if (o.onchange) o.onchange(wrap.value); }
+    [sd, sm, sy, sh, sn].forEach(function (s) { if (s) s.onchange = changed; });
+    Object.defineProperty(wrap, "value", {
+      get: function () {
+        var mo = hebYearMonths(cur.y).find(function (x) { return x.name === cur.m; });
+        if (!mo || !cur.d) return "";
+        var dt = new Date(mo.start.getFullYear(), mo.start.getMonth(), mo.start.getDate() + cur.d - 1, cur.hh, cur.mm);
+        return isoLocal(dt, !!sh);
+      },
+      set: function (v) {
+        var mt = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(v || "");
+        if (mt) { var dt = new Date(+mt[1], +mt[2] - 1, +mt[3], 12), p = hebParts(dt); cur.y = p.y; cur.m = p.m; cur.d = p.d; if (mt[4]) { cur.hh = +mt[4]; cur.mm = Math.round(+mt[5] / 5) * 5 % 60; } }
+        else { cur.m = ""; cur.d = 0; }
+        fill();
+      }
+    });
+    fill();
+    wrap.append.apply(wrap, [sd, sm, sy].concat(sh ? [h("span", { class: "heb-at", text: "בשעה" }), sh, h("span", { class: "heb-at", text: ":" }), sn] : []));
+    if (o.value) wrap.value = o.value;
+    return wrap;
+  }
+

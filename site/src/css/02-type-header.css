@@ -1,0 +1,268 @@
+/* academic reading: serif bodies, measured line length */
+.thread-title { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.thread-title h2 { font-size: 1.75rem; font-weight: 700; }
+.thread-title .tags { margin-top: 6px; }
+.brand small { font-family: "Noto Rashi Hebrew", var(--f-display); }
+/* header: menu on the right, name centered, tools on the left */
+.head-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.brand-box { align-items: center; text-align: center; }
+.brand { font-size: 2.3rem !important; line-height: 1 !important; }
+/* the name of the site is set in a display face of its own */
+h1.brand, .gate-brand h1 { font-family: "Suez One", var(--f-display) !important; font-weight: 400 !important; letter-spacing: .02em !important; }
+h1.brand { font-size: 2.5rem !important; text-shadow: 0 1px 0 rgb(0 0 0 / .25); }
+/* the name in the header: very light cream with a soft gold sheen */
+.top h1.brand { color: #fdf8ec !important; background: linear-gradient(180deg, #fffdf6 0%, #fbf1da 55%, #ecd6a4 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; text-shadow: none; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .3)); }
+.top-tools { justify-content: flex-end; }
+.topnav button { font-size: 1.16rem !important; padding: 10px 18px !important; border-radius: var(--r-pill) !important; }
+.topnav button:hover, .topnav button[aria-current="true"] { background: none !important; box-shadow: none !important; }
+.top .pub-btn, .top .me-btn { border-radius: var(--r-pill) !important; border-color: rgb(255 255 255 / .16) !important; background: rgb(255 255 255 / .06) !important; font-weight: 600 !important; }
+.top .pub-btn { padding: 7px 16px !important; }
+.top .pub-btn:hover, .top .me-btn:hover { background: rgb(255 255 255 / .14) !important; }
+.top .search { max-width: 180px !important; min-width: 120px !important; }
+.head-grid { grid-template-areas: "nav brand tools"; }
+.head-grid .topnav { grid-area: nav; }
+.head-grid .brand-box { grid-area: brand; }
+.head-grid .top-tools { grid-area: tools; }
+/* the main menu: three separate words with fine gold rules between them; the current one gets a short gold line below */
+.topnav { gap: 0 !important; }
+.topnav button { position: relative; border-radius: 0 !important; background: none !important; box-shadow: none !important; padding: 8px 22px 10px !important; color: rgb(241 228 196 / .82) !important; font-weight: 500 !important; letter-spacing: .02em; transition: color .2s ease; }
+.topnav button + button::before { content: ""; position: absolute; inset-inline-start: 0; top: 28%; bottom: 28%; width: 1px; background: linear-gradient(180deg, transparent, rgb(233 214 168 / .55), transparent); }
+.topnav button::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 0; height: 1.5px; background: var(--gilt); border-radius: var(--r-s); transform: translateX(-50%); transition: width .25s ease; }
+.topnav button:hover { color: #fbf4e3 !important; }
+.topnav button:hover::after { width: 14px; }
+.topnav button[aria-current="true"] { color: #fbf4e3 !important; font-weight: 700 !important; }
+.topnav button[aria-current="true"]::after { width: 26px; }
+/* the header tools, smaller and quieter, so the name has the same breathing room on both sides */
+.top .top-tools { gap: 4px !important; }
+.top .icon-btn { width: 32px !important; height: 32px !important; border-color: rgb(255 255 255 / .12) !important; background: transparent !important; }
+.top .icon-btn:hover { background: rgb(255 255 255 / .08) !important; border-color: rgb(233 214 168 / .45) !important; }
+.top .icon-btn .ic { width: 15px !important; height: 15px !important; stroke-width: 1.7; }
+.top .admin-btn, .top .pub-btn, .top .me-btn { height: 32px; font-size: .84rem !important; font-weight: 500 !important; letter-spacing: .01em; background: transparent !important; border: 1px solid rgb(255 255 255 / .12) !important; transition: border-color .2s ease, background .2s ease; }
+.top .admin-btn { padding: 0 10px !important; color: #f1e4c4; border-color: rgb(233 214 168 / .3) !important; }
+.top .admin-btn .ic { width: 14px !important; height: 14px !important; }
+.top .admin-btn .badge { font-size: .66rem; padding: 0 6px; }
+.top .pub-btn { padding: 0 10px !important; }
+.top .me-btn { padding: 0 10px 0 3px !important; gap: 6px !important; }
+.top .me-btn .av, .top .me-btn .av.seal { width: 24px !important; height: 24px !important; font-size: .6rem !important; }
+.top .admin-btn:hover, .top .pub-btn:hover, .top .me-btn:hover { background: rgb(255 255 255 / .07) !important; border-color: rgb(233 214 168 / .5) !important; }
+.top .bell-badge { min-width: 16px; height: 16px; font-size: .62rem; top: -5px; }
+/* the header always has two rows: the name above, the menu and the buttons in a row below it */
+.head-grid { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand brand" "nav tools"; row-gap: 12px !important; }
+.head-grid .topnav { justify-content: flex-start; }
+.head-grid .top-tools { justify-content: flex-end; }
+.top .icon-btn { width: 35px !important; height: 35px !important; }
+.top .icon-btn .ic { width: 16px !important; height: 16px !important; }
+.top .admin-btn, .top .pub-btn, .top .me-btn { height: 35px; font-size: .9rem !important; }
+.top .admin-btn, .top .pub-btn { padding: 0 13px !important; }
+.top .me-btn { padding: 0 12px 0 4px !important; }
+.top .me-btn .av, .top .me-btn .av.seal { width: 27px !important; height: 27px !important; font-size: .64rem !important; }
+.top .top-tools { gap: 6px !important; }
+@media (max-width: 1100px) {
+  .topnav button { font-size: 1.02rem !important; padding: 7px 13px !important; }
+}
+/* the whole header, a quarter smaller */
+.top .wrap { padding-block: 8px !important; }
+.head-grid { row-gap: 7px !important; }
+h1.brand, .top h1.brand { font-size: 1.9rem !important; }
+.motto { font-size: .72rem !important; }
+.topnav button { font-size: .92rem !important; padding: 5px 16px 6px !important; }
+.top .icon-btn { width: 29px !important; height: 29px !important; }
+.top .icon-btn .ic { width: 14px !important; height: 14px !important; }
+.top .admin-btn, .top .pub-btn, .top .me-btn { height: 29px; font-size: .8rem !important; }
+.top .admin-btn, .top .pub-btn { padding: 0 11px !important; }
+.top .me-btn { padding: 0 10px 0 3px !important; }
+.top .me-btn .av, .top .me-btn .av.seal { width: 23px !important; height: 23px !important; font-size: .56rem !important; }
+.top .bell-badge { min-width: 15px; height: 15px; font-size: .58rem; }
+/* no line under the menu: the current page is simply brighter and bolder */
+.topnav button::after { display: none !important; }
+/* a lower header, with less air around it, but a larger name and larger menu and buttons */
+.top .wrap { padding-block: 5px 6px !important; }
+.head-grid { row-gap: 2px !important; }
+.brand-box { gap: 0 !important; }
+h1.brand, .top h1.brand { font-size: 2.2rem !important; line-height: 1.05 !important; }
+.motto { font-size: .8rem !important; line-height: 1.25 !important; }
+.topnav button { font-size: 1rem !important; padding: 4px 18px 5px !important; }
+.top .icon-btn { width: 32px !important; height: 32px !important; }
+.top .icon-btn .ic { width: 15px !important; height: 15px !important; }
+.top .admin-btn, .top .pub-btn, .top .me-btn { height: 32px; font-size: .88rem !important; }
+.top .admin-btn, .top .pub-btn { padding: 0 12px !important; }
+.top .me-btn .av, .top .me-btn .av.seal { width: 25px !important; height: 25px !important; font-size: .6rem !important; }
+.top .bell-badge { min-width: 16px; height: 16px; font-size: .62rem; }
+/* the main menu on the right a little larger, the buttons on the left slightly */
+.topnav button { font-size: 1.14rem !important; padding: 4px 20px 5px !important; }
+.top .admin-btn, .top .pub-btn, .top .me-btn { font-size: .93rem !important; }
+/* the three places a little larger again, each with a small gold ring holding what is still unread (Moshe 12.11.2026) */
+/* the three places as one quiet segmented track: a hairline capsule, the current place lifted in soft glass with a gold hairline,
+   the others brighten on hover; the rules between the words give way to the track */
+.topnav { gap: 2px !important; padding: 3px; border: 1px solid rgb(233 214 168 / .2); border-radius: var(--r-pill); background: rgb(255 255 255 / .03); box-shadow: inset 0 1px 2px rgb(0 0 0 / .18); width: max-content; }
+.topnav button { font-size: 1.24rem !important; padding: 5px 22px 7px !important; display: inline-flex; align-items: center; gap: 8px; border-radius: var(--r-pill) !important; color: rgb(246 236 210 / .86) !important; font-weight: 600 !important; letter-spacing: .015em; transition: color .2s ease, background-color .25s ease, box-shadow .25s ease !important; }
+.topnav button + button::before { display: none !important; }
+.topnav button:hover { background: rgb(255 255 255 / .06) !important; color: #fffaf0 !important; }
+.topnav button[aria-current="true"] { color: #fffaf0 !important; font-weight: 700 !important; background: linear-gradient(180deg, rgb(255 255 255 / .16), rgb(255 255 255 / .07)) !important; box-shadow: inset 0 0 0 1px rgb(233 214 168 / .45), 0 1px 3px rgb(0 0 0 / .25) !important; }
+.topnav button:focus-visible { outline: 1.5px solid var(--gilt); outline-offset: 2px; }
+.topnav .nav-ct { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border: 1px solid rgb(222 196 138 / .85); border-radius: var(--r-pill); background: transparent !important; color: #e2c68c; font-family: var(--f-body); font-size: .7rem; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; animation: navCtIn .35s ease both; }
+.topnav button[aria-current="true"] .nav-ct { border-color: #ecd6a4; color: #ecd6a4; }
+@keyframes navCtIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .topnav .nav-ct { animation: none; } }
+/* a lower header: the menu and the buttons rise beside the motto, and the name grows a little */
+.top .wrap { padding-block: 4px 5px !important; }
+.head-grid { row-gap: 0 !important; }
+h1.brand, .top h1.brand { font-size: 2.45rem !important; line-height: 1 !important; }
+.motto { font-size: .84rem !important; line-height: 1.2 !important; }
+@media (min-width: 900px) { .head-grid .topnav, .head-grid .top-tools { margin-top: -22px; } }
+/* the header reaches the edges of the window, a little taller, with a larger name and medium-size buttons */
+html, body { margin: 0 !important; padding: 0 !important; }
+.top { margin: 0 !important; width: 100%; border-radius: 0 !important; }
+.top .wrap { padding-block: 9px 10px !important; }
+h1.brand, .top h1.brand { font-size: 2.85rem !important; }
+.motto { font-size: .9rem !important; margin-top: 5px !important; }
+@media (min-width: 900px) { .head-grid .topnav, .head-grid .top-tools { margin-top: -26px; } }
+.top .icon-btn, .top .admin-btn { width: 38px !important; height: 38px !important; }
+.top .icon-btn .ic, .top .admin-btn .ic { width: 18px !important; height: 18px !important; }
+.top .pub-btn, .top .me-btn { height: 38px !important; font-size: 1rem !important; }
+.top .pub-btn { padding: 0 16px !important; }
+.top .me-btn { padding: 0 14px 0 5px !important; }
+.top .me-btn .av, .top .me-btn .av.seal { width: 29px !important; height: 29px !important; font-size: .68rem !important; }
+.top .top-tools { gap: 8px !important; }
+.top .bell-badge { min-width: 18px; height: 18px; font-size: .66rem; }
+/* the management button shows only its gear */
+.top .admin-btn { padding: 0 !important; justify-content: center; border-radius: 50% !important; }
+/* the side bar in a clear, plain face */
+#side .navitem .nm { font-family: "Heebo", var(--f-body) !important; font-size: 1rem; font-weight: 500; }
+#side .navitem[aria-current="true"] .nm { font-weight: 700; }
+#side h3 { font-family: "Heebo", var(--f-body) !important; font-size: .86rem; font-weight: 600; letter-spacing: .02em; }
+@media (max-width: 640px) {
+  .head-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "brand" "nav" "tools"; }
+  .head-grid .topnav, .head-grid .top-tools { justify-content: center; }
+}/* real landscape background: each photo drifts slowly and cross-fades into the next */
+.photo-bg { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; overflow: hidden; background: #1d2f43; }
+.photo-bg .slide { position: absolute; inset: -3%; background-size: cover; background-position: center; opacity: 0; transform: scale(1.03); transition: opacity 2.6s ease, transform 14s linear; }
+.photo-bg .slide.on { opacity: 1; transform: scale(1.1) translateX(-1.2%); }
+.photo-bg .slide:only-child.on { transition: opacity 2s ease; animation: drift-one 48s ease-in-out infinite alternate; }
+@keyframes drift-one { from { transform: scale(1.03) translate(0, 0); } to { transform: scale(1.13) translate(-2%, -1%); } }
+.photo-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(10 20 32 / .18), rgb(10 20 32 / .42)); }
+@media (prefers-reduced-motion: reduce) { .photo-bg .slide { transition: none; transform: none; } }
+/* a separate, inviting place to write something new */
+.publish-page .new-card { max-width: 900px; }
+.new-sep { display: flex; align-items: center; gap: 14px; margin-top: 18px; color: var(--gilt); font-family: var(--f-display); font-size: 1.05rem; }
+.new-sep::before, .new-sep::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gilt), transparent); }
+.new-sep span::before, .new-sep span::after { content: "◆"; font-size: .55rem; margin-inline: 8px; vertical-align: middle; }
+.new-card { background: linear-gradient(180deg, var(--leaf-soft), var(--surface) 140px); border: 1px solid var(--line); border-top: 3px solid var(--gilt); border-radius: var(--r-m); padding: 20px 22px !important; box-shadow: var(--sh-2); }
+.new-kicker { display: block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; color: var(--gilt); }
+.new-title { margin: 0; font-family: var(--f-display); font-size: 1.4rem; }
+/* header icon buttons */
+.top .icon-btn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgb(255 255 255 / .16); background: rgb(255 255 255 / .06); display: grid; place-items: center; }
+.top .icon-btn:hover { background: rgb(255 255 255 / .14); }
+.top .icon-btn .ic { stroke: var(--head-ink); fill: none; width: 18px; height: 18px; }
+#bellslot { position: relative; display: inline-flex; }
+.bell-btn { position: relative; }
+.bell-badge { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: #e9d6a8; color: #1d2f43; font-size: .68rem; font-weight: 700; display: grid; place-items: center; line-height: 1; }
+.bell-panel { position: absolute; top: calc(100% + 10px); inset-inline-end: -60px; width: min(380px, 92vw); max-height: 70vh; overflow: auto; z-index: 25; text-align: start;
+  background: var(--surface); color: var(--ink); border: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line)); border-radius: var(--r-l);
+  box-shadow: var(--sh-2); scrollbar-width: thin; }
+.bell-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+.bell-head b { font-family: var(--f-display); color: var(--accent); font-size: 1.1rem; }
+/* while the bell's or the account's panel is open, the header stands above the page's own sticky layers (the reading bar, z 9 and 10),
+   which otherwise slid over the panel's top and hid "סימון הכול כנקרא" (Moshe 12.11.2026); a window (z 20) still comes above it */
+.top:has(#bellslot .bell-panel), .top:has(#meslot .me-panel) { z-index: 19; }
+.bell-list { list-style: none; margin: 0; padding: 6px; }
+.bell-item { display: flex; gap: 10px; align-items: flex-start; width: 100%; border: none; background: none; padding: 9px 10px; border-radius: var(--r-m); text-align: start; color: var(--ink); }
+.bell-item:hover { background: var(--sunk); }
+.bell-item.fresh { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.bell-ic { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--sunk); }
+.bell-ic .ic { width: 15px; height: 15px; fill: none; stroke: var(--accent); }
+.bell-t { display: flex; flex-direction: column; gap: 2px; font-size: .9rem; line-height: 1.45; }
+.bell-t small { color: var(--muted); font-size: .76rem; }
+.bell-empty { padding: 22px; text-align: center; color: var(--muted); }
+/* the bell: an unread notice keeps a small blue dot until it is opened; the foot leads to every notice and to the mail */
+.bell-dot { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-start: auto; }
+.bell-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
+.notes-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.notes-chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 13px; font: inherit; font-size: .84rem; cursor: pointer; }
+.notes-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background-color: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.notes-list { padding: 6px; }
+/* type: the chat in a plain, clean face like a messaging app; the forum in a book face, set for easy reading;
+   the side bar and the header buttons in the same face as the main menu */
+.chat-panel .bubble .bx, .chat-panel .bubble .body, .chat-panel .composer textarea { font-family: "Heebo", var(--f-body) !important; }
+.chat-panel .bubble .body { font-size: .95rem; line-height: 1.5; }
+/* the reading text (Moshe 12.11.2026, "לא מאוד"): a touch larger than before, with a little more air between the lines */
+.post .body, .article .body { font-family: "Heebo", var(--f-body) !important; font-weight: 400; font-size: 1rem; line-height: 1.74; letter-spacing: 0; color: color-mix(in srgb, var(--ink) 92%, var(--surface)); max-width: 72ch; }
+.article .body { font-size: 1.04rem; line-height: 1.8; max-width: 70ch; }
+/* Moshe 12.11.2026: forum messages and articles justified on both sides, the last line to the start; only on a wide enough screen, spacing between words only, and lists, quotes and code stay to the start (the chat is .msg and is untouched) */
+@media (min-width: 900px) {
+  .post .body, .article .body { text-align: justify; text-align-last: start; text-justify: inter-word; hyphens: none; }
+  .post .body :is(ul, ol, li, blockquote, pre, code, table, h1, h2, h3, h4), .article .body :is(ul, ol, li, blockquote, pre, code, table, h1, h2, h3, h4),
+  .post.reply .post.reply .post.reply .body { text-align: start; }
+}
+#side .navitem, #side h3, .top .pub-btn, .top .admin-btn, .top .me-btn { font-family: var(--f-display) !important; }
+#side .navitem .nm { font-size: 1.04rem; font-weight: 500; letter-spacing: .01em; }
+#side .navitem[aria-current="true"] .nm { font-weight: 700; }
+#side h3 { font-size: .92rem; letter-spacing: .03em; }
+.top .pub-btn, .top .admin-btn, .top .me-btn { font-size: .92rem !important; }
+.tour { position: fixed; inset: 0; z-index: 40; }
+.tour-dim { position: fixed; inset: 0; background: rgb(12 22 36 / .55); }
+.tour-spot { position: fixed; border-radius: var(--r-m); box-shadow: 0 0 0 9999px rgb(12 22 36 / .55), 0 0 0 2px var(--gilt), 0 0 22px 4px rgb(233 214 168 / .35); pointer-events: none;
+  transition: left .45s var(--m-inout), top .45s var(--m-inout), width .45s var(--m-inout), height .45s var(--m-inout), box-shadow .3s ease; }
+.tour-spot.is-center { box-shadow: 0 0 0 9999px rgb(12 22 36 / .55), 0 0 0 0 transparent; }
+.tour-card { transition: left .45s var(--m-inout), top .45s var(--m-inout), opacity .2s ease; }
+.tour-card.fading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+.tour-card { position: fixed; width: min(360px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border-radius: var(--r-l); padding: 20px 22px 16px; display: flex; flex-direction: column; gap: 8px;
+  border: 1px solid color-mix(in srgb, var(--gilt) 35%, var(--line)); box-shadow: 0 24px 60px rgb(10 20 35 / .35); animation: tour-in .25s ease both; text-align: start; }
+@keyframes tour-in { from { opacity: 0; } to { opacity: 1; } }
+.tip-card { position: fixed; z-index: 35; width: min(320px, calc(100vw - 24px)); background: var(--surface); color: var(--ink); border-radius: var(--r-l); padding: 14px 18px 12px; display: flex; flex-direction: column; gap: 6px; text-align: start;
+  border: 1px solid color-mix(in srgb, var(--gilt) 40%, var(--line)); border-top: 3px solid var(--gilt); box-shadow: var(--sh-2); animation: tour-in .3s ease both; }
+.tip-kicker { font-size: .7rem; font-weight: 700; letter-spacing: .06em; color: var(--gilt); }
+.tip-card b { font-family: var(--f-display); color: var(--accent); font-size: 1.05rem; }
+.tip-card p { margin: 0; font-size: .9rem; line-height: 1.6; }
+.about-card { display: flex; flex-direction: column; gap: 6px; padding: 14px 20px; border-radius: var(--r-l); background: var(--surface); border: 1px solid color-mix(in srgb, var(--gilt) 35%, var(--line)); border-inline-start: 3px solid var(--gilt); }
+.about-card b { font-family: var(--f-display); color: var(--accent); font-size: 1.1rem; }
+.about-card p { margin: 0; line-height: 1.75; color: var(--ink); }
+/* the spirit of the beit midrash (Moshe 12.11.2026): one text for the guide and the join form, set like a page in a book */
+.ruach { display: flex; flex-direction: column; gap: 14px; padding: 22px 26px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.ruach > h3 { margin: 0; font-family: var(--f-display); font-size: 1.45rem; font-weight: 600; color: var(--accent); letter-spacing: .01em; }
+.ruach .ru-open { margin: 0; font-size: 1.04rem; line-height: 1.85; color: var(--ink); max-width: 62ch; }
+.ruach .ru-open b { font-weight: 600; }
+.ruach .ru-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px 28px; padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line)); }
+.ruach .ru-part h4 { margin: 0 0 6px; font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; color: var(--accent); }
+.ruach .ru-part p, .ruach .ru-part li { margin: 0; font-size: .95rem; line-height: 1.75; color: var(--ink); }
+.ruach .ru-part ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.ruach .ru-part li { position: relative; padding-inline-start: 14px; }
+.ruach .ru-part li::before { content: ""; position: absolute; inset-inline-start: 0; top: .78em; width: 5px; height: 1px; background: var(--gilt); }
+.ruach .ru-close { margin: 0; text-align: center; font-family: var(--f-display); font-size: 1.05rem; color: var(--muted); letter-spacing: .02em; }
+.notice-card { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--ink); }
+.notice-card b { flex: none; padding: 3px 12px; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-size: .95rem; letter-spacing: .02em; }
+.notice-card p { margin: 0; font-size: 1.08rem; font-weight: 700; line-height: 1.6; }
+.entry-page .notice-card { max-width: 560px; margin: 4px auto 18px; }
+/* chat: the right-click menu, with the reactions on top and the options below */
+.chat-menu { position: fixed; z-index: 30; width: 240px; background: var(--surface); color: var(--ink); border-radius: var(--r-l); padding: 8px; border: 1px solid var(--line);
+  box-shadow: var(--sh-2); animation: tour-in .15s ease both; text-align: start; }
+.chat-menu-reacts { display: flex; justify-content: space-between; padding: 4px 6px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.chat-menu-reacts button { width: 36px; height: 36px; border-radius: 50%; border: none; background: none; display: grid; place-items: center; transition: background var(--m-fast) var(--m-hover), transform .15s ease; }
+.chat-menu-reacts button:hover { background: var(--sunk); transform: scale(1.12); }
+.chat-menu-reacts button.on { background: var(--accent-soft); }
+.chat-menu-reacts .ic { width: 24px; height: 24px; fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.chat-menu-list { display: flex; flex-direction: column; }
+.chat-menu-list button, .menu-date-row { display: flex; align-items: center; gap: 12px; width: 100%; border: none; background: none; padding: 9px 12px; border-radius: var(--r-m); font: inherit; font-size: .93rem; color: var(--ink); text-align: start; cursor: pointer; }
+.chat-menu-list button:hover, .chat-menu-list button:focus-visible, .menu-date-row:hover { background: var(--sunk); outline: none; }
+.chat-menu-list .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.chat-menu-list .danger { color: var(--danger); }
+.menu-date-row { position: relative; }
+.menu-date-row { flex-wrap: wrap; cursor: default; }
+.menu-date-row .heb-pick { display: none; position: absolute; top: -6px; inset-inline-end: 100%; margin-inline-end: 8px; padding: 6px; gap: 4px; flex-wrap: nowrap; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--sh-2); }
+.menu-date-row .heb-pick.open { display: inline-flex; }
+.menu-date-row .heb-pick.flip { inset-inline-end: auto; inset-inline-start: 100%; margin-inline-end: 0; margin-inline-start: 8px; }
+.menu-date-row .heb-pick select { font-size: 12px; padding: 3px 4px; min-width: 0; height: 28px; }
+.heb-pick { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.heb-pick select { width: auto !important; min-width: 0; font: inherit; font-size: .92rem; color: var(--ink); background: var(--paper, #fff); border: 1px solid var(--line, #cfd8e6); border-radius: var(--r-s); padding: 6px 8px; }
+.heb-pick .heb-at { color: var(--muted); font-size: .88rem; }
+.chat-panel .bubble .col { position: relative; }
+.chat-panel .bubble:has(.react-pill) { margin-bottom: 12px; }
+.chat-panel .bubble:has(.react-pill) .bx { padding-bottom: 13px; }
+.react-pills { position: absolute; bottom: -12px; inset-inline-end: 8px; z-index: 1; display: flex; gap: 3px; }
+.react-pill { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 7px; border-radius: var(--r-pill);
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: .72rem; font-weight: 600; box-shadow: var(--sh-1); cursor: pointer; }
+.react-pill.mine { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.react-pill .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.react-pill span { margin-inline-start: 2px; }
+.react-pill:hover { background: var(--sunk); }
