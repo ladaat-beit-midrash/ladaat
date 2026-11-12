@@ -3455,14 +3455,14 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 /* the right sidebar's scrollbar on its right, the outer edge: the scrolling box runs left to right, and everything inside it right to left again */
 #side.side { direction: ltr; }
 #side.side > * { direction: rtl; }
-/* Moshe 12.11.2026, "מחשבה קצרה" on the home page, without a frame: a very soft paper tone and one fine line at its foot, like a line on a sheet,
-   so it shows where the field ends, and air before the next panel. In focus the line turns blue and a little firmer; never a square frame */
-#main .qshare :is(.rich-ta, textarea) { box-sizing: border-box; min-height: 52px; padding: 10px 12px 9px !important; border: 0 !important; border-radius: var(--r-s) var(--r-s) 0 0 !important;
-  background: color-mix(in srgb, var(--accent) 3.5%, var(--surface)) !important; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--accent) 30%, var(--line)) !important;
-  transition: background-color .2s ease; }
-#main .qshare :is(.rich-ta, textarea):is(:focus, :focus-visible, :focus-within) { outline: none !important; background: color-mix(in srgb, var(--accent) 2%, var(--surface)) !important;
-  box-shadow: inset 0 -2px 0 var(--accent) !important; }
-#main .qshare .rich-ta.is-empty::before { inset-inline-start: 12px; top: 10px; }
+/* Moshe 12.11.2026, "מחשבה קצרה" on the home page, as a page of a notebook: no fill and no frame, the same tone as all around it, only the faint
+   ruling of a notebook in a very pale blue, one fine line under each line of text (three of them), so it shows that one writes here and where it ends.
+   In focus the ruling grows a little clearer; nothing else. Air before the next panel */
+#main .qshare :is(.rich-ta, textarea) { --qs-lh: 1.6em; box-sizing: border-box; min-height: calc(3 * var(--qs-lh) + 8px) !important; padding: 3px 2px 4px !important; line-height: var(--qs-lh) !important;
+  border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important;
+  background: repeating-linear-gradient(180deg, transparent 0 calc(var(--qs-lh) - 1px), color-mix(in srgb, var(--accent) 13%, transparent) calc(var(--qs-lh) - 1px) var(--qs-lh)) content-box !important; transition: none; }
+#main .qshare :is(.rich-ta, textarea):is(:focus, :focus-visible, :focus-within) { outline: none !important; box-shadow: none !important; background: repeating-linear-gradient(180deg, transparent 0 calc(var(--qs-lh) - 1px), color-mix(in srgb, var(--accent) 24%, transparent) calc(var(--qs-lh) - 1px) var(--qs-lh)) content-box !important; }
+#main .qshare .rich-ta.is-empty::before { inset-inline-start: 2px; top: 3px; line-height: var(--qs-lh); }
 #main .qshare { margin-bottom: 26px !important; }
 </style>
 
