@@ -3379,6 +3379,21 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 .src .txt { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .88rem; line-height: 1.85; color: color-mix(in srgb, var(--ink) 80%, transparent); text-align: justify; margin-top: 4px; }
 /* Moshe 12.11.2026: the reading column centred in the space beside the right sidebar, the same small gap on both of its sides */
 #scroller .app:not(.with-ai) { column-gap: 24px; padding-left: max(34px, env(safe-area-inset-left, 0px)); }   /* 24px past the 10px scrollbar on the left */
+/* Moshe 12.11.2026, the business card as a real printed card on fine chromo paper: a fine grain (drawn noise, no picture),
+   a soft sheen across the coated face, a crisp edge with a hairline of light, and the low shadow of a card lying on a table */
+.mcard .mcard-face { border: 1px solid rgb(29 47 67 / .15);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), inset 0 0 0 .5px rgb(255 255 255 / .55),
+    0 .5px 0 rgb(20 30 45 / .12), 0 1px 2px rgb(20 30 45 / .16), 0 4px 8px -3px rgb(20 30 45 / .14), 0 18px 30px -16px rgb(20 30 45 / .38) !important; }
+.mcard .mcard-face::before { display: block !important; content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  mix-blend-mode: multiply; opacity: .5; background-size: 180px 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .44 0 0 0 0 .48 0 0 0 .55 -.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.mcard .mcard-face::after { display: block !important; content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; border: none; border-radius: inherit; box-shadow: none;
+  background: linear-gradient(118deg, rgb(255 255 255 / 0) 28%, rgb(255 255 255 / .28) 44%, rgb(255 255 255 / .06) 56%, rgb(255 255 255 / 0) 66%),
+    linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / 0) 34%, rgb(20 30 45 / 0) 72%, rgb(20 30 45 / .04)); }
+.mcard .mcard-face > * { z-index: 1; }
+.mcard .mcard-sheen { display: block !important; z-index: 2; background: radial-gradient(circle at var(--mx) var(--my), rgb(255 255 255 / .3), transparent 42%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mcard .mcard-face { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(0 0 0 / .5), 0 18px 30px -14px rgb(0 0 0 / .7) !important; } }
+:root[data-theme="dark"] .mcard .mcard-face { box-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(0 0 0 / .5), 0 18px 30px -14px rgb(0 0 0 / .7) !important; }
 </style>
 
 <div dir="rtl" lang="he">
