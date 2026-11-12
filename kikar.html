@@ -3292,6 +3292,30 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 1px 3px rgb(29 47
 html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
 .mcard-face { transition: transform .3s var(--m-out); }
 @media (prefers-reduced-motion: no-preference) { html:not(.sw-still) .sw-scene img { transition: opacity .3s ease; } }
+/* Moshe 12.11.2026, the postmodern ideas (2): less symmetry and more air, on the home page, the forum and a discussion (#main[data-air], airView).
+   Fewer boxes and frames, text that breathes, small headings that do not shout; nothing straining to impress */
+#main[data-air] .thread-row, #main[data-air] .post, #main[data-air] .panel, #main[data-air] article.article, #main[data-air] [class*=card] { box-shadow: none !important; border-color: transparent !important; }
+#main[data-air] .post, #main[data-air] .thread-row { background: transparent !important; }
+#main[data-air] .posts .post { padding: 22px 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, transparent) !important; border-radius: 0 !important; }
+#main[data-air] .posts .post:not(:has(> .mn-col.on)) { max-width: 640px; }
+#main[data-air] .posts .post .body { line-height: 1.95 !important; font-size: 1.02rem; }
+#main[data-air] .thread-row { border-radius: 0 !important; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent) !important; padding-top: 16px !important; padding-bottom: 16px !important; }
+#main[data-air] .thread-title h2 { font-size: 1.45rem !important; font-weight: 500 !important; max-width: 620px; line-height: 1.45; }
+#main[data-air] .disc-head, #main[data-air=thread] h3 { font-size: .95rem !important; font-weight: 500 !important; letter-spacing: .01em; }
+#main[data-air] article.article { background: transparent !important; }
+#main[data-air] article.article:not(:has(> .mn-col.on)) { padding-left: 28% !important; }
+#main[data-air] article.article .body { line-height: 2 !important; font-size: 1.04rem; }
+#main[data-air] article.article .abstract { margin-bottom: 28px !important; }
+#main[data-air=home] .about-card, #main[data-air=home] .panel, #main[data-air=home] .qshare { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
+#main[data-air=home] .about-card { max-width: 720px; line-height: 2 !important; padding-top: 18px !important; }
+#main[data-air=home] .panel li, #main[data-air=home] .aw-li { border: 0 !important; background: transparent !important; border-bottom: 1px solid color-mix(in srgb, var(--accent) 7%, transparent) !important; border-radius: 0 !important; }
+#main[data-air=home] .panel h2, #main[data-air=home] .panel h3, #main[data-air=home] .about-card h2, #main[data-air=home] .about-card h3, #main[data-air=home] .panel [class*=head] { font-size: .88rem !important; font-weight: 500 !important; color: var(--accent) !important; letter-spacing: .02em; }
+#main[data-air=forum] .threads, #main[data-air=forum] .threads li { max-width: 760px; margin-right: 0; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+#main[data-air=forum] .thread-row .lbl { background: transparent !important; border: 0 !important; color: var(--muted) !important; padding: 0 !important; font-size: .72rem !important; }
+#main[data-air=thread] .posts { padding-right: 6px; }
+#main[data-air=thread] .posts:not(.faces-wrap) > .post:nth-child(even) { margin-right: 56px !important; }
+/* (3): old and new together: the passage of a source, small, in Rashi script, clean and simple */
+.src .txt { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .88rem; line-height: 1.85; color: color-mix(in srgb, var(--ink) 80%, transparent); text-align: justify; margin-top: 4px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -6692,7 +6716,14 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
     var was = freshQuiet; freshQuiet = !listDrawn[key]; listDrawn[key] = 1;
     try { return draw(); } finally { freshQuiet = was; }
   }
-  function renderMain() { renderMainCore(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); }
+  function renderMain() { renderMainCore(); airView(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); }
+  // "יותר אוויר" (Moshe 12.11.2026): the home page, a forum and a discussion are marked on #main, and the airy layer applies to them only
+  function airView() {
+    var m = document.getElementById("main"); if (!m) return;
+    var sp = ui.space && ui.space.charAt(0) !== "_" ? space(ui.space) : null;
+    var v = ui.space === "__home" ? "home" : sp && sp.kind === "forum" ? (ui.thread ? "thread" : "forum") : "";
+    if (v) { if (m.getAttribute("data-air") !== v) m.setAttribute("data-air", v); } else if (m.hasAttribute("data-air")) m.removeAttribute("data-air");
+  }
   // the home page's two columns end together: the recent discussions (drawn up to 16) keep only as many rows as reach the other column's end,
   // never fewer than 6. Measured after drawing, rows only shown or hidden, nothing moves by itself
   window.addEventListener("resize", function () { clearTimeout(balanceHome.rt); balanceHome.rt = setTimeout(balanceHome, 150); });
@@ -10526,8 +10557,8 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
       t ? fmtBar(id) : null,
       h("div", { class: "ta-wrap" }, pop, ta),
       pv ? pv.box : null,
+      t ? extrasMenu("r-" + key, [moodPick(key)], ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null) : null,
       h("div", { class: "row" },
-        t ? moodPick(key) : null,
         t ? composerExtras(key, true) : voiceBtn(key),
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
