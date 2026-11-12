@@ -286,7 +286,11 @@
   function airView() {
     var m = document.getElementById("main"); if (!m) return;
     var sp = ui.space && ui.space.charAt(0) !== "_" ? space(ui.space) : null;
-    var v = ui.space === "__home" ? "home" : sp && sp.kind === "forum" ? (ui.thread ? "thread" : "forum") : "";
+    // Moshe 12.11.2026: the same air on every page of reading and of the member, not only home, forum and discussion.
+    // Not the chats (their own look) and not the management's pages (work tools); the writing page keeps its form as it is
+    var PAGES = { __events: 1, __glance: 1, __members: 1, __profile: 1, __insp: 1, __topics: 1, __search: 1, __saved: 1, __drafts: 1, __sdrafts: 1,
+      __unread: 1, __notes: 1, __chavruta: 1, __settings: 1, __guide: 1, __articles: 1 };
+    var v = ui.space === "__home" ? "home" : sp && sp.kind === "forum" ? (ui.thread ? "thread" : "forum") : PAGES[ui.space] ? "page" : "";
     if (v) { if (m.getAttribute("data-air") !== v) m.setAttribute("data-air", v); } else if (m.hasAttribute("data-air")) m.removeAttribute("data-air");
   }
   // the home page's two columns end together: the recent discussions (drawn up to 16) keep only as many rows as reach the other column's end,
