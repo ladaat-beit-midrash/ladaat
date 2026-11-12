@@ -143,7 +143,7 @@ begin
     if p.id is null or p.author is null then raise exception 'אין למי לשלוח הערה'; end if;
     words := btrim(coalesce(p_note, ''));
     if length(words) < 4 or length(words) > 600 then raise exception 'ההערה ריקה או ארוכה מדי'; end if;
-    words := case when p_action = 'note_ai' then '✦ הערה מנציג ה-AI: ' || words || ' · התוכן נוצר על ידי AI'
+    words := case when p_action = 'note_ai' then '✦ עוזר AI: קוד אתי · ' || words || ' · התוכן נוצר על ידי AI'
                   else 'הערה מהנהלת בית המדרש: ' || words end;
     -- in the AI's name or the management's: never under the name of the committee member who sent it
     insert into notifications (to_member, kind, text, target, from_member)
