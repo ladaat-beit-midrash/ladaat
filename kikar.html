@@ -2265,6 +2265,9 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .sim-list li:first-child { border-top: none; }
 .sim-body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sim-body b { font-weight: 600; }
+.sim-wish { color: var(--muted); font-size: .9rem; line-height: 1.55; white-space: pre-line; }
+.sim-text { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; font: inherit; }
+.mazal-modal .mazal-line, .sim-preview { white-space: pre-line; }
 .sim-wishers { font-size: .8rem; color: var(--ink); opacity: .8; }
 .sim-done { font-size: .8rem; color: var(--muted); }
 .mazal-modal { text-align: center; align-items: center; gap: 8px; max-width: 440px; padding-top: 30px !important; }
@@ -3892,6 +3895,11 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function readTs(key) { return (state.reads[state.me] || {})[key] || 0; }
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
   function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
+  // "סימון כלא נקרא": the read mark goes back to just before the message (ts), and leaving the page must not mark it read again (leaveRead)
+  function markUnread(key, ts) {
+    (state.reads[state.me] = state.reads[state.me] || {})[key] = ts; ui.unreadHold = key;
+    saveDirect(function () { return [window.LADAAT_DB.rows.read(key, ts)]; });
+  }
   function isNew(p, key, ts) { return p.author !== state.me && p.ts > (ts == null ? readTs(key) : ts); }
   // With the small sign-in (config smallSignIn) the page holds only the last days, so the server counts what is unread (state.unread,
   // update-62.sql), as it was at the sign-in; what arrived since is added here, and a read mark made since makes the page's own count the answer
@@ -4921,7 +4929,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   function leaveRead() {
     var os = space(ui.space), ot = os && os.kind === "forum" && ui.thread ? thread(ui.thread) : null;
     if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
-    var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft) return;
+    var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft || ui.unreadHold === k) return;
     var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
     if (last > readTs(k)) markRead(k);
   }
@@ -4930,7 +4938,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
-    leaveRead();
+    leaveRead(); ui.unreadHold = null;
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = "flow";   // every thread opens in continuous reading
@@ -4946,9 +4954,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       if (tap && (!tid || !mainEl.contains(tap))) tap = null;
       document.documentElement.setAttribute("data-lx-nav", tap ? "zoom" : dir);
       if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
-      var drawn = false, shrinkRow = null;
+      var drawn = false, shrinkRow = null; go.drawing = true;
       var vt = document.startViewTransition(function () {
-        drawn = true; mainEl.style.viewTransitionName = ""; render(); place();
+        drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place();
         // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
         if (!tap && leftThread && !tid) {
           var row = mainEl.querySelector('.thread-row[data-t="' + leftThread + '"]'), rr = row && row.getBoundingClientRect();
@@ -4970,7 +4978,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       render(); place();
     }
     setTimeout(function () {
-      if (pid) { flash(pid); return; }
+      // a link to one message: once the new page is drawn (the animated change draws it a moment later), it lands on the message
+      if (pid) { (function land(n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); })(0); return; }
       var s = space(sid);
       if (s && s.kind === "chat") {
         var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
@@ -5153,6 +5162,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var mainList = h("ul", { class: "navlist" },
       navOn() ? null : item("__home", mark("◆"), H("בית המדרש", "דף הבית"), hb),
       navOn() ? null : item("general", mark("§"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
+      // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
+      item("__unread", mark("•"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
       space("proposals") && canSee(space("proposals")) ? item("proposals", mark("§"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", mark("◎"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", mark("❖"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
@@ -5927,7 +5938,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           : "החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים.", function () { openModal({ kind: "search" }); }, "לחיפוש"],
         ["אחורה וקדימה", "more", "החצים שבראש סרגל הצד מחזירים לדף הקודם" + (SCROLL_MEMORY ? ", בדיוק למקום שבו עצרתם בו," : "") + " ומתקדמים שוב קדימה, כמו בדפדפן.", null, ""],
         ["הודעות שלא קראתם", "eye", "בדף הבית כתוב כמה הודעות עוד לא קראתם. לחיצה על המספר מציגה את כולן, מסודרות לפי דיון.", function () { go("__unread"); }, "להודעות שלא קראתי"],
-        ["סימון כלא נקרא", "eye", "מתחת להודעה של חבר אחר יש ״סימון כלא נקרא״: ההודעה, וכל מה שאחריה, חוזרות ל״הודעות שלא קראת״. כך אפשר לחזור אליהן בהמשך. אותו כפתור יש גם בראש הדיון, לדיון כולו, ובצ'אט בלחיצה ימנית.", null, ""],
+        ["סימון כלא נקרא", "eye", "מתחת להודעה של חבר אחר יש ״סימון כלא נקרא״: ההודעה, וכל מה שאחריה, חוזרות ל״לא נקראו״ שבסרגל הצד. כך אפשר לחזור אליהן בהמשך. אותו כפתור יש גם בראש הדיון, לדיון כולו, ובצ'אט בלחיצה ימנית.", null, ""],
         ["התקנה כאפליקציה", "star", "בדפדפן שתומך בכך, סמל ההתקנה בשורת הכתובת מאפשר להתקין את האתר כאפליקציה. היא נפתחת בחלון משלה, בלי שורת הכתובת.", null, ""],
         ["מצב קריאה", "book", "בכל דיון, ״מצב קריאה״ מגדיל את האות ומסתיר את הסרגלים, כדי ללמוד בשקט." + (LX_PROGRESS ? " קו דק בראש הדף מראה כמה נשאר לקרוא" + (LX_STICKY ? ", וכותרת הדיון נשארת למעלה גם כשגוללים." : ".") : ""), null, ""],
         ["הדפסה ו-PDF", "print", "בראש כל דיון יש ״הדפסה / PDF״: רק הדיון עצמו, מסודר כדף. בחלון ההדפסה בוחרים ״שמירה כ-PDF״.", null, ""],
@@ -6341,10 +6352,16 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
 
   // ---------- mazal tov (MAZAL_TOV): a simcha announced once, a quiet popup on each member's next visit ----------
   var SIMCHA_KINDS = [
-    ["son", "הולדת הבן", "birth", "להולדת הבן"], ["daughter", "הולדת הבת", "birth", "להולדת הבת"],
-    ["wedding", "נישואין", "wedding", "לנישואין"], ["engaged", "אירוסין", "other", "לאירוסין"],
-    ["barmitzva", "בר מצווה", "barmitzva", "לבר המצווה"], ["siyum", "סיום מסכת", "siyum", "לסיום מסכת"], ["other", "אחר", "other", ""]];
+    ["wedding", "חתונה", "wedding", "לרגל החתונה", "יהי רצון שיזכה לבנות בית נאמן בישראל, בית של תורה ויראת שמים, ושתשרה השכינה ביניהם."],
+    ["engaged", "אירוסין", "other", "לרגל האירוסין", "יהי רצון שיזכה לבנות בית נאמן בישראל, ושתהיה החתונה בשעה טובה ומוצלחת."],
+    ["son", "הולדת בן", "birth", "להולדת הבן", "יהי רצון שיזכה לגדלו לתורה, לחופה ולמעשים טובים, ולרוות ממנו רוב נחת."],
+    ["daughter", "הולדת בת", "birth", "להולדת הבת", "יהי רצון שיזכה לגדלה לחופה ולמעשים טובים, ולרוות ממנה רוב נחת."],
+    ["barmitzva", "בר מצווה", "barmitzva", "לרגל בר המצווה של בנו", "יהי רצון שיזכה הבן לגדול בתורה וביראת שמים, ושירוו ממנו הוריו רוב נחת."],
+    ["siyum", "סיום מסכת", "siyum", "לרגל סיום מסכת", "יישר כוח! יהי רצון שיזכה להתחיל מסכתות אחרות ולסיימן, ושלא תמוש התורה מפיו ומפי זרעו."],
+    ["other", "שמחה אחרת", "other", "", ""]];
   function simchaLine(s) { return "לר׳ " + user(s.member).name + " " + (s.text || ""); }
+  // the occasion ("לרגל החתונה.") and the blessing after it, for the short line of the card; an older simcha is all occasion
+  function simchaParts(s) { var t = s.text || "", i = t.search(/[.!?](\s|$)/); return i > 0 && i < t.length - 1 ? [t.slice(0, i + 1), t.slice(i + 1).trim()] : [t, ""]; }
   function nextSimcha() {
     if (!MAZAL_TOV || quietNow()) return null;
     var seen = (state.simchasSeen || {})[state.me] || [];
@@ -6420,28 +6437,32 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       return h("option", { value: u.id, selected: u.id === state.me }, u.name + (u.id === state.me ? " (אני)" : ""));
     }));
     var kind = h("select", { id: "sim-kind" }, SIMCHA_KINDS.map(function (k) { return h("option", { value: k[0] }, k[1]); }));
-    var extra = h("input", { id: "sim-extra", type: "text", maxlength: "60" });
-    var extraBox = h("label", { class: "field", for: "sim-extra" }, h("span", { class: "sim-extra-l" }), extra);
+    // each simcha comes with its own blessing, ready in the box (Moshe 12.11.2026): it can be sent as is, or changed and written at length;
+    // a blessing the member changed stays as written when the masechet's name changes, and gives way only to another kind of simcha
+    var extra = h("input", { id: "sim-extra", type: "text", maxlength: "60", placeholder: "למשל: ברכות" });
+    var extraBox = h("label", { class: "field", for: "sim-extra" }, "איזו מסכת", extra);
+    var words = h("textarea", { id: "sim-text", rows: "4", maxlength: "1500", class: "sim-text" });
     var preview = h("p", { class: "mazal-line sim-preview" });
-    function phrase() {
+    var made = "";
+    function ready() {
       var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), v = extra.value.trim();
-      if (k[0] === "other") return v;
-      if (k[0] === "siyum") return k[3] + (v ? " " + v : "");
-      return k[3];
+      if (k[0] === "other") return "";
+      return (k[0] === "siyum" ? (v ? k[3] + " " + v : "לרגל סיום המסכת") : k[3]) + ". " + k[4];
     }
-    function sync() {
+    function phrase() { return words.value.trim().replace(/[ \t]*\n[ \t]*/g, "\n").replace(/\n{3,}/g, "\n\n"); }
+    function sync(fill) {
       var k = kind.value;
-      extraBox.hidden = k !== "siyum" && k !== "other";
-      extraBox.querySelector(".sim-extra-l").textContent = k === "siyum" ? "איזו מסכת" : "על מה המזל טוב (למשל: לרגל קבלת הסמיכה)";
-      extra.placeholder = k === "siyum" ? "למשל: ברכות" : "לרגל...";
-      preview.textContent = "מזל טוב " + "לר׳ " + user(who.value).name + " " + phrase();
+      extraBox.hidden = k !== "siyum";
+      words.placeholder = k === "other" ? "על מה המזל טוב, וברכה. למשל: לרגל קבלת הסמיכה. יהי רצון שיזכה להורות הלכה לאמיתה." : "";
+      if (fill && (!words.value.trim() || words.value === made || fill === "kind")) { made = ready(); words.value = made; }
+      preview.textContent = "מזל טוב לר׳ " + user(who.value).name + " " + phrase();
     }
-    kind.onchange = sync; who.onchange = sync; extra.oninput = sync;
-    setTimeout(sync, 0);
+    kind.onchange = function () { sync("kind"); }; who.onchange = function () { sync(); }; extra.oninput = function () { sync(true); }; words.oninput = function () { sync(); };
+    setTimeout(function () { sync("kind"); }, 0);
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בשורה טובה", onsubmit: function (e) {
       e.preventDefault();
       var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), text = phrase();
-      if (!text || (k[0] === "other" && text.length < 3)) { toast("כתבו על מה המזל טוב"); extra.focus(); return; }
+      if (!text || text.length < 3) { toast("כתבו על מה המזל טוב"); words.focus(); return; }
       (state.simchas = state.simchas || []).unshift({ id: uid("s"), member: who.value, kind: k[2], text: text, by: state.me, ts: Date.now(), wishes: [] });
       save(); ui.modal = null; renderModal(); go(glanceVisible() ? "__glance" : "__home"); toast("הבשורה פורסמה. החברים יראו אותה בכניסה הבאה");
     } },
@@ -6449,7 +6470,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("p", { class: "legend", text: "אפשר לבשר על שמחה של כל אחד מחברי בית המדרש, וגם על שמחה שלך. החברים יראו אותה פעם אחת, בכניסה הבאה שלהם לאתר." }),
       h("label", { class: "field", for: "sim-who" }, "בעל השמחה", who),
       h("label", { class: "field", for: "sim-kind" }, "השמחה", kind),
-      extraBox, preview,
+      extraBox,
+      h("label", { class: "field", for: "sim-text" }, "הברכה (מוכנה, ואפשר לשנות ולהאריך)", words),
+      preview,
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבשורה")));
   }
   function simchasCard() {
@@ -6464,7 +6487,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         return h("li", null,
           avatar(s.member, "sm"),
           h("div", { class: "sim-body" },
-            h("b", { text: "מזל טוב " + simchaLine(s) }),
+            h("b", { text: "מזל טוב לר׳ " + user(s.member).name + " " + simchaParts(s)[0] }),
+            simchaParts(s)[1] ? h("span", { class: "sim-wish", text: simchaParts(s)[1] }) : null,
             h("span", { class: "gl-post-meta", text: ago(s.ts) + (n ? " · " + n + " איחולים" : "") }),
             mine && n ? h("span", { class: "sim-wishers", text: "איחלו: " + s.wishes.map(function (id) { return user(id).name; }).join(", ") }) : null),
           mine ? null : done ? h("span", { class: "sim-done", text: "איחלת" }) :
@@ -8053,13 +8077,41 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     return bar;
   }
 
-  function flash(id) {
+  // A link to one message lands on it exactly (Moshe 12.11.2026): it waits for the message to be drawn (a discussion still being read, a page
+  // change still running), puts its top just under the discussion's sticky bar, and keeps it there for a few seconds while pictures and
+  // older messages above it load and push it down; a wheel, a key or a click of the member's own ends the holding at once.
+  // instant: on arrival from another page (go); a jump inside the same page glides there first.
+  function flash(id, instant, tries) {
     var el = document.getElementById("post-" + id);
-    if (!el) return;
+    if (!el) {
+      tries = tries || 0;
+      if (tries === 1 && ui.collapsed && Object.keys(ui.collapsed).length) { ui.collapsed = {}; renderMain(); }
+      if (tries < 80) setTimeout(function () { flash(id, instant, tries + 1); }, 75);
+      return;
+    }
     var fold = el.querySelector(".body.folded");
     if (fold) { (ui.unfold = ui.unfold || {})[id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
-    el.scrollIntoView({ block: "center", behavior: "smooth" });
     el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
+    var sc = scrollerOf(el);
+    if (!sc || sc === document.scrollingElement || el.classList.contains("bubble")) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    function off() {
+      var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
+      var nav = sc.querySelector(".thread-nav"), top = sc.getBoundingClientRect().top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
+      return el.getBoundingClientRect().top - top;
+    }
+    var stop = false, until = Date.now() + (instant ? 4000 : 2500), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
+    function quit() { stop = true; }
+    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); }
+    EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
+    var glide = !instant && !STILL;
+    // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
+    sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
+    // after the glide (if any), the place is held: whatever grows above the message, it stays just under the bar
+    setTimeout(function hold() {
+      if (stop || (!el.isConnected && !document.getElementById("post-" + id))) { done(); return; }
+      var d = off(); if (Math.abs(d) > 2) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
+      if (Date.now() < until) setTimeout(hold, 50); else done();
+    }, glide ? 650 : 50);
   }
 
   // audit 10.11.2026: a mark someone else just added (it came live) ticks once on its count; one's own marks have their own motion
@@ -8095,9 +8147,9 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); } }, icon("link"), "קישור"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
-      t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״הודעות שלא קראת״", onclick: function () {
-        (state.reads[state.me] = state.reads[state.me] || {})["t:" + t.id] = p.ts - 1;
-        save(); go(s.id); toast("ההודעה סומנה כלא נקראה. תמצאו אותה ב״הודעות שלא קראת״ שבדף הבית");
+      t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
+        markUnread("t:" + t.id, p.ts - 1);
+        go(s.id); toast("ההודעה סומנה כלא נקראה. היא מחכה לכם ב״לא נקראו״ שבסרגל הצד");
       } }, icon("unread"), "סימון כלא נקרא") : null,
       // one's own message, or any message for the management: editing leaves a quiet "נערך" mark
       (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
@@ -8367,7 +8419,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
         (m.files && m.files.length) || m.poll ? item("forward", "העברת קישור להודעה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); })
           : item("forward", "העברה", function () { openModal({ kind: "forward", spaceId: s.id, msgId: m.id }); }),
         item("unread", "סימון כלא-נקרא מכאן", function () {
-          (state.reads[state.me] = state.reads[state.me] || {})["s:" + s.id] = m.ts - 1; ui.seen["s:" + s.id] = m.ts - 1; save(); render(); toast("ההודעות מכאן והלאה סומנו כלא נקראו");
+          markUnread("s:" + s.id, m.ts - 1); ui.seen["s:" + s.id] = m.ts - 1; render(); toast("ההודעות מכאן והלאה סומנו כלא נקראו");
         }),
         mine || isAdmin() ? item("edit", "עריכה", function () { ui.editing = m.id; renderMain(); }) : null,
         // deleting asks once more inside the menu itself (the quiet two-click delete of the forum), never in the browser's grey window
@@ -11461,8 +11513,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       ui.thMore = null;
       var others = t.posts.filter(function (p) { return p.author !== state.me && !p.deleted; });
       if (!others.length) { toast("אין בשרשור הודעות של אחרים לסמן"); return; }
-      (state.reads[state.me] = state.reads[state.me] || {})["t:" + t.id] = others[others.length - 1].ts - 1;
-      save(); go(s.id); toast("השרשור סומן כלא נקרא");
+      markUnread("t:" + t.id, others[others.length - 1].ts - 1);
+      go(s.id); toast("השרשור סומן כלא נקרא. הוא מחכה לכם ב״לא נקראו״ שבסרגל הצד");
     } }, icon(iconOnly ? "unreadDot" : "unread"), iconOnly ? null : "סימון כלא נקרא");
   }
 

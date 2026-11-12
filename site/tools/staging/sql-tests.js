@@ -451,6 +451,15 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "92") {
+    // update-92: a simcha's text up to 2000 characters; the revert brings back 300
+    const def = async () => { const [r] = await sql(STAGING, "select pg_get_constraintdef(oid) d from pg_constraint where conname = 'simchas_text_check'"); return r ? r.d : ""; };
+    await sql(STAGING, file("update-92.sql"));
+    if (/2000/.test(await def())) console.log("עובר  ברכה עד 2000 תווים"); else { bad++; console.log("נכשל  " + await def()); }
+    await sql(STAGING, file("update-92-revert.sql"));
+    if (/300/.test(await def())) console.log("עובר  קובץ ההחזרה מחזיר 300 תווים"); else { bad++; console.log("נכשל  החזרה " + await def()); }
+    await sql(STAGING, file("update-92.sql")); await sql(STAGING, file("update-92.sql"));
+    if (/2000/.test(await def())) console.log("עובר  update-92 הורץ שוב, פעמיים (בטוח להרצה חוזרת)"); else { bad++; console.log("נכשל  הרצה חוזרת"); }
   } else if (which === "86") {
     // update-86: a summary written in the admin's name ("monthly") stays in the site's total but not in the admin's own share
     const count = `insert into ai_usage (member_id, kind, credits, cost_usd, input_tokens, output_tokens, provider) select '${A}', k, 0, 0, 0, 0, 'gemini' from unnest(array['monthly','monthly','monthly','ask']) k;
