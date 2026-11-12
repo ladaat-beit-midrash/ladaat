@@ -176,7 +176,7 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .bell-empty { padding: 22px; text-align: center; color: var(--muted); }
 /* the bell: an unread notice keeps a small blue dot until it is opened; the foot leads to every notice and to the mail */
 .bell-dot { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-start: auto; }
-.bell-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
+.bell-foot { display: flex; justify-content: center; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
 .notes-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .notes-chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 13px; font: inherit; font-size: .84rem; cursor: pointer; }
 .notes-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background-color: color-mix(in srgb, var(--accent) 8%, var(--surface)); }

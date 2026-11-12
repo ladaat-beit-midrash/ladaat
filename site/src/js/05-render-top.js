@@ -186,11 +186,9 @@
         h("div", { class: "bell-head" }, h("b", { text: "התראות" }),
           n ? h("button", { class: "act", type: "button", onclick: markAllNotesRead }, "סימון הכול כנקרא") : null),
         groups.length ? h("ul", { class: "bell-list" }, groups.map(function (g) { return noteRow(g, function () { ui.bellOpen = false; }); }))
-          : h("div", { class: "bell-empty" }, h("p", { text: "כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." }),
-              h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מה יגיע במייל")),
+          : h("div", { class: "bell-empty" }, h("p", { text: "כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." })),
         h("div", { class: "bell-foot" },
-          h("button", { class: "act", type: "button", onclick: function () { shut(); go("__notes"); } }, "כל העדכונים"),
-          h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים")));
+          h("button", { class: "act", type: "button", onclick: function () { shut(); go("__notes"); } }, "כל העדכונים")));
     }
     // the panel grows from the bell when it opens and leaves a little faster; a redraw while it stays open does not move it
     var was = slot.querySelector(".bell-panel");
@@ -218,27 +216,6 @@
   var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear", newthread: "book", favorite: "star" };
   document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.bellOpen && !ui.modal) { ui.bellOpen = false; renderBell(); var b = document.querySelector(".bell-btn"); if (b) b.focus(); } });
-  // ---------- full screen: the site fills the whole screen, and the same button brings it back ----------
-  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
-  function paintFullBtn() {
-    var b = document.getElementById("fullbtn"), on = isFull();
-    b.replaceChildren(icon(on ? "shrink" : "expand"));
-    b.setAttribute("aria-label", on ? "יציאה ממסך מלא" : "מסך מלא"); b.title = on ? "יציאה ממסך מלא" : "מסך מלא";
-    b.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  document.getElementById("fullbtn").addEventListener("click", function () {
-    var d = document, el = d.documentElement;
-    try {
-      if (isFull()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
-      var req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (!req) throw new Error("no fullscreen");
-      var p = req.call(el);
-      if (p && p.catch) p.catch(function () { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); });
-    } catch (e) { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); }
-  });
-  document.addEventListener("fullscreenchange", paintFullBtn);
-  document.addEventListener("webkitfullscreenchange", paintFullBtn);
-  paintFullBtn();
   // the account menu on the name (Moshe 12.11.2026): the member's own places in one quiet panel, in the bell's manner;
   // Escape or a click outside closes it, and Escape gives the focus back to the name
   (function () { var b = document.getElementById("mebtn"), w = document.createElement("span"); w.id = "meslot"; b.parentNode.insertBefore(w, b); w.appendChild(b); })();
@@ -255,10 +232,6 @@
       return h("button", { class: "me-item", type: "button", role: "menuitem", onclick: function () { close(); act(); } },
         h("span", { class: "bell-ic", "aria-hidden": "true" }, icon(ic)), h("span", { class: "me-l", text: label }), count ? h("span", { class: "me-ct", text: String(count) }) : null);
     }
-    function toMail() {
-      if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me);
-      setTimeout(function () { var f = document.getElementById("pref-freq"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); } }, 120);
-    }
     var nd = draftEntries().n;
     var panel = h("div", { class: "bell-panel me-panel", role: "menu", "aria-label": "החשבון שלי", onclick: function (e) { e.stopPropagation(); },
       onkeydown: function (e) {
@@ -270,8 +243,7 @@
         row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
-        PERSONAL_SETTINGS ? row("gear", "הגדרות אישיות", function () { go("__settings"); }) : null,
-        row("bell", "תדירות המיילים", toMail),
+        row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
     slot.appendChild(panel);

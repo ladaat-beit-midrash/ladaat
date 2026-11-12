@@ -259,9 +259,11 @@
     ]);
   }
 
-  function aiToggle() {
+  // in a chat only the ✦, its words in the tooltip (Moshe 12.11.2026: less on the screen)
+  function aiToggle(iconOnly) {
     return h("button", { class: "ghost ai-toggle", type: "button", "aria-pressed": ui.aiOpen ? "true" : "false",
-      onclick: function () { setAiOpen(!ui.aiOpen); } }, "✦ עוזר AI");
+      title: iconOnly ? "עוזר AI: שאלה על השיחה, סיכום או הסבר" : null, "aria-label": iconOnly ? "עוזר AI" : null,
+      onclick: function () { setAiOpen(!ui.aiOpen); } }, iconOnly ? "✦" : "✦ עוזר AI");
   }
   function setAiOpen(v) {
     ui.aiOpen = v;
@@ -305,7 +307,7 @@
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
           ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
-        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle() : null
+        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null
       )
     );
   }

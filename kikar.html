@@ -378,7 +378,7 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .bell-empty { padding: 22px; text-align: center; color: var(--muted); }
 /* the bell: an unread notice keeps a small blue dot until it is opened; the foot leads to every notice and to the mail */
 .bell-dot { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-start: auto; }
-.bell-foot { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
+.bell-foot { display: flex; justify-content: center; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--line); position: sticky; bottom: 0; background: var(--surface); }
 .notes-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
 .notes-chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 4px 13px; font: inherit; font-size: .84rem; cursor: pointer; }
 .notes-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background-color: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
@@ -3453,7 +3453,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         <div class="motto2"></div>
       </a>
       <div class="top-tools">
-        <button class="icon-btn" id="fullbtn" type="button" aria-label="מסך מלא" title="מסך מלא"></button>
         <span id="bellslot"></span>
         <button class="icon-btn" id="searchbtn" type="button" aria-label="חיפוש" title="חיפוש (Ctrl+K)" aria-keyshortcuts="Control+K"></button>
         <span id="adminslot"></span>
@@ -5580,11 +5579,9 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         h("div", { class: "bell-head" }, h("b", { text: "התראות" }),
           n ? h("button", { class: "act", type: "button", onclick: markAllNotesRead }, "סימון הכול כנקרא") : null),
         groups.length ? h("ul", { class: "bell-list" }, groups.map(function (g) { return noteRow(g, function () { ui.bellOpen = false; }); }))
-          : h("div", { class: "bell-empty" }, h("p", { text: "כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." }),
-              h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מה יגיע במייל")),
+          : h("div", { class: "bell-empty" }, h("p", { text: "כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." })),
         h("div", { class: "bell-foot" },
-          h("button", { class: "act", type: "button", onclick: function () { shut(); go("__notes"); } }, "כל העדכונים"),
-          h("button", { class: "act", type: "button", onclick: function () { shut(); openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים")));
+          h("button", { class: "act", type: "button", onclick: function () { shut(); go("__notes"); } }, "כל העדכונים")));
     }
     // the panel grows from the bell when it opens and leaves a little faster; a redraw while it stays open does not move it
     var was = slot.querySelector(".bell-panel");
@@ -5612,27 +5609,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear", newthread: "book", favorite: "star" };
   document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.bellOpen && !ui.modal) { ui.bellOpen = false; renderBell(); var b = document.querySelector(".bell-btn"); if (b) b.focus(); } });
-  // ---------- full screen: the site fills the whole screen, and the same button brings it back ----------
-  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
-  function paintFullBtn() {
-    var b = document.getElementById("fullbtn"), on = isFull();
-    b.replaceChildren(icon(on ? "shrink" : "expand"));
-    b.setAttribute("aria-label", on ? "יציאה ממסך מלא" : "מסך מלא"); b.title = on ? "יציאה ממסך מלא" : "מסך מלא";
-    b.setAttribute("aria-pressed", on ? "true" : "false");
-  }
-  document.getElementById("fullbtn").addEventListener("click", function () {
-    var d = document, el = d.documentElement;
-    try {
-      if (isFull()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
-      var req = el.requestFullscreen || el.webkitRequestFullscreen;
-      if (!req) throw new Error("no fullscreen");
-      var p = req.call(el);
-      if (p && p.catch) p.catch(function () { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); });
-    } catch (e) { toast("הדפדפן לא אפשר מסך מלא כאן. אפשר ללחוץ F11."); }
-  });
-  document.addEventListener("fullscreenchange", paintFullBtn);
-  document.addEventListener("webkitfullscreenchange", paintFullBtn);
-  paintFullBtn();
   // the account menu on the name (Moshe 12.11.2026): the member's own places in one quiet panel, in the bell's manner;
   // Escape or a click outside closes it, and Escape gives the focus back to the name
   (function () { var b = document.getElementById("mebtn"), w = document.createElement("span"); w.id = "meslot"; b.parentNode.insertBefore(w, b); w.appendChild(b); })();
@@ -5649,10 +5625,6 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       return h("button", { class: "me-item", type: "button", role: "menuitem", onclick: function () { close(); act(); } },
         h("span", { class: "bell-ic", "aria-hidden": "true" }, icon(ic)), h("span", { class: "me-l", text: label }), count ? h("span", { class: "me-ct", text: String(count) }) : null);
     }
-    function toMail() {
-      if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me);
-      setTimeout(function () { var f = document.getElementById("pref-freq"); if (f) { f.scrollIntoView({ block: "center", behavior: "smooth" }); f.focus({ preventScroll: true }); } }, 120);
-    }
     var nd = draftEntries().n;
     var panel = h("div", { class: "bell-panel me-panel", role: "menu", "aria-label": "החשבון שלי", onclick: function (e) { e.stopPropagation(); },
       onkeydown: function (e) {
@@ -5664,8 +5636,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
-        PERSONAL_SETTINGS ? row("gear", "הגדרות אישיות", function () { go("__settings"); }) : null,
-        row("bell", "תדירות המיילים", toMail),
+        row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
     slot.appendChild(panel);
@@ -6191,9 +6162,11 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     ]);
   }
 
-  function aiToggle() {
+  // in a chat only the ✦, its words in the tooltip (Moshe 12.11.2026: less on the screen)
+  function aiToggle(iconOnly) {
     return h("button", { class: "ghost ai-toggle", type: "button", "aria-pressed": ui.aiOpen ? "true" : "false",
-      onclick: function () { setAiOpen(!ui.aiOpen); } }, "✦ עוזר AI");
+      title: iconOnly ? "עוזר AI: שאלה על השיחה, סיכום או הסבר" : null, "aria-label": iconOnly ? "עוזר AI" : null,
+      onclick: function () { setAiOpen(!ui.aiOpen); } }, iconOnly ? "✦" : "✦ עוזר AI");
   }
   function setAiOpen(v) {
     ui.aiOpen = v;
@@ -6237,7 +6210,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
           onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
           ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
-        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle() : null
+        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null
       )
     );
   }
