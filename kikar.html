@@ -3263,30 +3263,16 @@ html.sw-quiet #main .unread-b, html.sw-quiet #side .unread-b, html.sw-quiet .fab
   border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; color: var(--accent) !important; }
 /* motion: only the shortest fades; nothing that rises, springs or glows */
 html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; }
-/* Moshe 12.11.2026, a calmer site: the loftiness stays, but nothing that shouts or blooms.
-   1. The pictures of the pages (the scenes and the month's themes) as an old print: faded, a little translucent, never loud */
-.sw-scene img { filter: saturate(.55) contrast(.9) brightness(1.04) sepia(.06); }
-.sw-scene img.on { opacity: .62; }
-.sw-scene.sw-end img.on { opacity: .45; }
-.sw-scene.sw-veil img.on { opacity: .09; }
-html.sw-glass .dock-panel { background-blend-mode: luminosity; }
-/* 2. Gold in measure (Moshe 12.11.2026, "not too much"): the top bar and the right sidebar stay gold; everywhere else gold and blue
-   go together, about half and half: blue lines with a small gold ornament, a fine gold ring around a blue figure, the seal's line in blue */
-.orn-rule span { color: var(--gold); }
-.post.ch-seal::after, .article.ch-seal::after { background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent) 22%, color-mix(in srgb, var(--accent) 55%, transparent) 78%, transparent); }
-#main .unread-b, .dock-panel .unread-b, .fab-badge, .panel h4 .aw-n { border-color: rgb(176 141 69 / .8) !important; color: var(--accent) !important; box-shadow: none !important; }
-html.sw-member-card .av:not(.ai), .mcard .mcard-face .mcard-main .av.av:not(.ai) {
-  background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, linear-gradient(color-mix(in srgb, var(--accent) 40%, var(--surface)), color-mix(in srgb, var(--accent) 40%, var(--surface))) border-box !important;
-  box-shadow: 0 1px 2px rgb(29 47 67 / .14) !important; }
-html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 1px 3px rgb(29 47 67 / .2) !important; }
-/* 3. Motion: light, short and smooth. The entry photo no longer drifts, a page of the daf no longer wipes across,
+/* Moshe 12.11.2026, a calmer site: the loftiness stays, but nothing that shouts or blooms. The pictures keep their own colours,
+   and the gold is as before (the top bar and the right sidebar in full gold); the signature divider's ❦ in gold between its blue lines.
+   Motion: light, short and smooth. The entry photo no longer drifts, a page of the daf no longer wipes across,
    the highlight of a message is brief, and nothing takes half a second to arrive */
+.orn-rule span { color: var(--gold); }
 .photo-bg .slide:only-child.on { animation: none; transform: none; }
 .post.flash::after, .bubble.flash::after, .article.flash::after { animation-duration: .6s; }
 .panel.daf-card.turning::after { animation: daf-fade .3s ease both; }
 html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
 .mcard-face { transition: transform .3s var(--m-out); }
-@media (prefers-reduced-motion: no-preference) { html:not(.sw-still) .sw-scene img { transition: opacity .3s ease; } }
 /* Moshe 12.11.2026, the postmodern ideas (2): less symmetry and more air, on the home page, the forum and a discussion (#main[data-air], airView).
    Fewer boxes and frames, text that breathes, small headings that do not shout; nothing straining to impress */
 #main[data-air] .thread-row, #main[data-air] .post, #main[data-air] .panel, #main[data-air] article.article, #main[data-air] [class*=card] { box-shadow: none !important; border-color: transparent !important; }
