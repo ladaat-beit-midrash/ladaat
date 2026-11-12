@@ -363,6 +363,9 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
   box-shadow: var(--sh-2); scrollbar-width: thin; }
 .bell-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px 10px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
 .bell-head b { font-family: var(--f-display); color: var(--accent); font-size: 1.1rem; }
+/* while the bell's or the account's panel is open, the header stands above the page's own sticky layers (the reading bar, z 9 and 10),
+   which otherwise slid over the panel's top and hid "סימון הכול כנקרא" (Moshe 12.11.2026); a window (z 20) still comes above it */
+.top:has(#bellslot .bell-panel), .top:has(#meslot .me-panel) { z-index: 19; }
 .bell-list { list-style: none; margin: 0; padding: 6px; }
 .bell-item { display: flex; gap: 10px; align-items: flex-start; width: 100%; border: none; background: none; padding: 9px 10px; border-radius: var(--r-m); text-align: start; color: var(--ink); }
 .bell-item:hover { background: var(--sunk); }
