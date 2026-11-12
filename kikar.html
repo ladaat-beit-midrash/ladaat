@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#23405e">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=David+Libre:wght@500&display=swap">
 <style>
 /* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
    Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
@@ -3024,27 +3024,56 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
    (a fine gold line, clear inside, the figure in gold), in the top bar, the sidebar, the bell, the chat button and the chat lists */
 .topnav .nav-ct, .unread-b, .navitem .unread-b, .bell-badge, .top .bell-badge, .fab-badge, .panel h4 .aw-n {
   position: static; display: inline-flex !important; align-items: center; justify-content: center; align-self: flex-start; flex: none;
-  min-width: 13px !important; height: 13px !important; padding: 0 3px !important; box-sizing: border-box; margin: -.15em 1px 0 0;
-  border: .8px solid rgb(176 141 69 / .85) !important; border-radius: var(--r-pill) !important; background: transparent !important; color: #9a7633 !important;
-  font-family: "Heebo", var(--f-body) !important; font-size: .54rem !important; font-weight: 600 !important; line-height: 1 !important; letter-spacing: 0;
-  font-variant-numeric: tabular-nums; box-shadow: none !important; vertical-align: super; }
-.topnav .nav-ct, .top .bell-badge { border-color: rgb(222 196 138 / .85) !important; color: #e2c68c !important; }
-.topnav button { align-items: flex-start; }
-.topnav .nav-ct { margin-top: -.1em; }
+  min-width: 14px !important; height: 14px !important; padding: 0 3.5px !important; box-sizing: border-box; margin: -.2em 2px 0 0;
+  border: .75px solid rgb(176 141 69 / .8) !important; border-radius: 7px !important; background: transparent !important; color: #94702f !important;
+  font-family: "Heebo", var(--f-body) !important; font-size: 8.5px !important; font-weight: 500 !important; line-height: 1 !important; letter-spacing: 0;
+  font-variant-numeric: tabular-nums lining-nums; text-box: trim-both cap alphabetic; text-align: center;
+  box-shadow: 0 0 5px rgb(176 141 69 / .14) !important; vertical-align: super; }
+.topnav .nav-ct, .top .bell-badge { border-color: rgb(230 205 150 / .85) !important; color: #ecd39c !important; box-shadow: 0 0 6px rgb(236 211 156 / .22), inset 0 0 3px rgb(236 211 156 / .12) !important; }
 /* Moshe 12.11.2026, the top bar: no capsule and no gold line under the header; the three places sit on the header's bottom edge,
    and the current one has a tab of milky frosted glass behind it that slides to the next place (.nav-tab, placed by placeNavTab) */
 html body .top { box-shadow: none !important; }
 html body .top .wrap { padding-bottom: 0 !important; }
 html body .head-grid .top-tools { align-self: end; margin-bottom: 8px; }
 html body .head-grid .topnav { position: relative; align-self: end; gap: 2px !important; padding: 0 !important; border: none !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; }
-html body .top .topnav button { position: relative; z-index: 1; padding: 9px 22px 11px !important; border-radius: 12px 12px 0 0 !important; background: none !important; box-shadow: none !important;
-  color: rgb(246 236 210 / .86) !important; font-weight: 600 !important; transition: color .25s ease, background-color .25s ease !important; }
+html body .top .topnav button { position: relative; z-index: 1; padding: 11px 24px 12px !important; border-radius: 16px 16px 0 0 !important; background: none !important; box-shadow: none !important;
+  font-family: "David Libre", var(--f-display) !important; font-size: 1.3rem !important; font-weight: 500 !important; letter-spacing: .025em !important; line-height: 1.15;
+  color: rgb(246 236 210 / .8) !important; transition: color .25s ease, background-color .25s ease !important; }
 html body .top .topnav button::after, html body .top .topnav button + button::before { display: none !important; }
-html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb(255 255 255 / .045) !important; color: #fffaf0 !important; }
-html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; font-weight: 700 !important; }
-.topnav .nav-tab { position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: 100%; border-radius: 12px 12px 0 0; pointer-events: none; opacity: 0;
-  background: linear-gradient(180deg, rgb(255 255 255 / .2), rgb(255 255 255 / .1)); -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), inset 1px 0 0 rgb(255 255 255 / .22), inset -1px 0 0 rgb(255 255 255 / .22); }
+html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb(255 255 255 / .04) !important; color: #fffaf0 !important; }
+html body .top .topnav button[aria-current="true"] { color: #fffdf6 !important; font-weight: 500 !important; text-shadow: 0 1px 2px rgb(10 20 35 / .45), 0 0 10px rgb(10 20 35 / .2); }
+/* the word is what the glass is measured on; its count rides above its end like a superscript and does not move the glass */
+.topnav .nav-w { position: relative; display: inline-block; }
+html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-inline-start: calc(100% + 2px); margin: 0; vertical-align: baseline; }
+/* the tab: a window of frosted glass that rises from the header's bottom edge, rounded above, and at its foot it flares out
+   to both sides with inward curves, so the page below seems to come out of the glass. One element, cut by a mask:
+   the body with its two rounded top corners, and the two flares (each a square with a quarter circle taken out) */
+.topnav .nav-tab { --fl: 14px; --rt: 16px; position: absolute; z-index: 0; bottom: 0; left: 0; width: 0; height: calc(100% + 6px); pointer-events: none; opacity: 0;
+  -webkit-backdrop-filter: blur(16px) saturate(1.1) brightness(1.15); backdrop-filter: blur(16px) saturate(1.1) brightness(1.15);
+  --m: linear-gradient(#000, #000);
+  -webkit-mask: var(--m) center bottom / calc(100% - 2 * var(--fl)) calc(100% - var(--rt)) no-repeat,
+    var(--m) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt)) var(--rt) no-repeat,
+    radial-gradient(circle at 100% 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    radial-gradient(circle at 0 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) left bottom / var(--fl) var(--fl) no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) right bottom / var(--fl) var(--fl) no-repeat;
+          mask: var(--m) center bottom / calc(100% - 2 * var(--fl)) calc(100% - var(--rt)) no-repeat,
+    var(--m) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt)) var(--rt) no-repeat,
+    radial-gradient(circle at 100% 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    radial-gradient(circle at 0 100%, #000 calc(var(--rt) - .3px), transparent var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    radial-gradient(circle at 0 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) left bottom / var(--fl) var(--fl) no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--fl), #000 calc(var(--fl) + .4px)) right bottom / var(--fl) var(--fl) no-repeat;
+  /* the glass line: along the top, around the two top corners, faintly down the sides and along the two flares; then a soft inner light, then the milky tint */
+  background:
+    linear-gradient(90deg, transparent, rgb(255 255 255 / .75) 18%, rgb(255 255 255 / .75) 82%, transparent) center top / calc(100% - 2 * var(--fl) - 2 * var(--rt) + 6px) 1px no-repeat,
+    radial-gradient(circle at 100% 100%, transparent calc(var(--rt) - 1.3px), rgb(255 255 255 / .6) calc(var(--rt) - .7px), rgb(255 255 255 / .6) var(--rt)) left var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    radial-gradient(circle at 0 100%, transparent calc(var(--rt) - 1.3px), rgb(255 255 255 / .6) calc(var(--rt) - .7px), rgb(255 255 255 / .6) var(--rt)) right var(--fl) top 0 / var(--rt) var(--rt) no-repeat,
+    linear-gradient(rgb(255 255 255 / .38), rgb(255 255 255 / .14)) left var(--fl) bottom var(--fl) / 1px calc(100% - var(--rt) - var(--fl)) no-repeat,
+    linear-gradient(rgb(255 255 255 / .38), rgb(255 255 255 / .14)) right var(--fl) bottom var(--fl) / 1px calc(100% - var(--rt) - var(--fl)) no-repeat,
+    radial-gradient(circle at 0 0, transparent var(--fl), rgb(255 255 255 / .22) calc(var(--fl) + .5px), transparent calc(var(--fl) + 1.5px)) left bottom / var(--fl) var(--fl) no-repeat,
+    radial-gradient(circle at 100% 0, transparent var(--fl), rgb(255 255 255 / .22) calc(var(--fl) + .5px), transparent calc(var(--fl) + 1.5px)) right bottom / var(--fl) var(--fl) no-repeat,
+    radial-gradient(70% 90% at 50% 0, rgb(255 255 255 / .16), transparent 75%),
+    linear-gradient(180deg, rgb(222 234 250 / .27), rgb(228 238 250 / .21) 55%, rgb(238 243 250 / .36)); }
 .topnav .nav-tab.on { opacity: 1; }
 .topnav .nav-tab.glide { transition: left .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .topnav .nav-tab.glide { transition: none; } }
@@ -5056,7 +5085,10 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
     if (!NAV_TAB) return;
     if (!cur) { NAV_TAB.classList.remove("on"); return; }
     if (!cur.offsetWidth) return;
-    NAV_TAB.style.left = cur.offsetLeft + "px"; NAV_TAB.style.width = cur.offsetWidth + "px";
+    // measured on the word alone (not its count): the word, the button's own side air, and the two flares
+    var w = cur.querySelector(".nav-w") || cur, pad = parseFloat(getComputedStyle(cur).paddingLeft) || 0, fl = 14;
+    var x = w === cur ? cur.offsetLeft : cur.offsetLeft + w.offsetLeft - pad, wd = w === cur ? cur.offsetWidth : w.offsetWidth + 2 * pad;
+    NAV_TAB.style.left = (x - fl) + "px"; NAV_TAB.style.width = (wd + 2 * fl) + "px";
     if (!NAV_TAB.classList.contains("on")) { NAV_TAB.classList.add("on"); setTimeout(function () { NAV_TAB.classList.add("glide"); }, 60); }
   }
   window.addEventListener("resize", placeNavTab);
@@ -5078,8 +5110,9 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
     var counts = { __home: Math.max(allN - genN, homeBadge()), general: genN, __events: newEventsCount() };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
-      return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } }, x[1],
-        n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null);
+      return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
+        h("span", { class: "nav-w" }, x[1],
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
