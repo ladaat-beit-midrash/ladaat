@@ -333,19 +333,34 @@
   }
   // a whole discussion: its messages from before the recent days, or a discussion not read at all (a link, a notification, a bookmark).
   // true while it is on its way; false when there is nothing to read or it does not exist for this member
-  function loadThread(id) {
+  // A read that fails, or hangs past 25 seconds, leaves the discussion marked failed (threadFailed) and redraws the page, so its
+  // "טוען…" line becomes a quiet "לא נטען. לנסות שוב" instead of staying for ever; retry starts it again (Moshe 12.11.2026)
+  var threadFailed = {};
+  function loadThread(id, retry) {
     if (!RECENT_DAYS || !raw || missing[id] || complete.threads[id]) return false;
-    return onDemand("thread " + id, async function () {
-      if (!raw.threads.get(String(id))) {
-        var th = await one(sb.from("threads").select("*").eq("id", id));
-        if (!th.length) { missing[id] = true; return; }
-        patch("threads", th[0]);
-      }
-      var posts = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", id); }, ["created_at", "id"]);
-      posts.forEach(function (p) { patch("posts", p); });
-      await reactionsOf(posts.map(function (p) { return p.id; }));
-      complete.threads[id] = true;
+    if (threadFailed[id] && !retry) return false;
+    delete threadFailed[id];
+    var name = "thread " + id;
+    onDemand(name, async function () {
+      var slow = new Promise(function (_, no) { setTimeout(function () { no(new Error("timeout")); }, 25000); });
+      await Promise.race([slow, (async function () {
+        if (!raw.threads.get(String(id))) {
+          var th = await one(sb.from("threads").select("*").eq("id", id));
+          // nothing to read (gone, or not open to this member): the discussion is as whole as it will be, and its line goes
+          if (!th.length) { missing[id] = true; complete.threads[id] = true; return; }
+          patch("threads", th[0]);
+        }
+        var posts = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", id); }, ["created_at", "id"]);
+        posts.forEach(function (p) { patch("posts", p); });
+        await reactionsOf(posts.map(function (p) { return p.id; }));
+        complete.threads[id] = true;
+      })()]);
     });
+    Promise.resolve(pending[name]).then(function () {
+      if (complete.threads[id] || missing[id]) return;
+      threadFailed[id] = true; if (onLive) onLive(false);
+    });
+    return true;
   }
   // the next two hundred older messages of a chat
   // a chat back to a given moment (a search hit older than what the page holds): everything between it and what the page holds, in one
@@ -850,7 +865,10 @@
       if (n.to === me) add("notifications", n.id, { popped: !!n.popped }, "update");
       else add("notifications", n.id, { id: n.id, to_member: n.to, kind: n.kind, text: n.text, target: target, created_at: ISO(n.ts) }, "insertOnly");
     });
+    // a read mark of a chat this member no longer sees (left, removed, deleted) is not sent: the database refuses it (42501, "reads of unseen chats are hidden")
+    var seenSpaces = {}; (st.spaces || []).forEach(function (s) { seenSpaces[s.id] = true; });
     Object.keys(st.reads[me] || {}).forEach(function (k) {
+      if (/^s:/.test(k) && !seenSpaces[k.slice(2)]) return;
       var dbk = k.replace(/^s:(.+)$/, function (_, id) { return "s:" + spaceDbId(id); });
       add("reads", me + "|" + dbk, { member_id: me, key: dbk, read_at: ISO(st.reads[me][k]) });
     });
@@ -1718,7 +1736,7 @@
     }, function (e) { corpusP = null; throw e; });
     return corpusP;
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

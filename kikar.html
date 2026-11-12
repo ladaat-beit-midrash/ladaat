@@ -5602,7 +5602,15 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         var openInvite = function (email) { ui.liveInvite = { id: iv[1], email: email || "" }; ui.gateView = "join"; render(); };
         window.LADAAT_DB.client.rpc("invitation_email", { invitation: iv[1] }).then(function (r) {
           if (r.error) { joinLog("invitation_email · " + (r.error.code || "") + " " + r.error.message); openInvite(""); return; }
-          if (!r.data) { joinLog("invitation link not open"); toast("ההזמנה הזו כבר שומשה או בוטלה. אפשר להיכנס עם המייל והסיסמה, או לכתוב להנהלה."); return; }
+          // an invitation already used (often an old link, merged into one that was used): most likely the member already joined, so the
+          // sign-in form waits, said kindly, and the link leaves the address so a reload does not ask again (Moshe 12.11.2026)
+          if (!r.data) {
+            joinLog("invitation link not open");
+            try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+            ui.inviteUsed = true; ui.gateView = null; render(); toTop();
+            var le = document.getElementById("l-email"); if (le) le.focus();
+            return;
+          }
           openInvite(r.data);
         }, function (e) { joinLog("invitation_email · " + (e && e.message || e)); openInvite(""); });
         return;
@@ -6988,7 +6996,11 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     }
     if (s.kind === "chat") { main.replaceChildren(headFor(s), renderChat(s)); return; }
     if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
-    main.replaceChildren.apply(main, [headFor(s), t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
+    // the older messages failed or took too long: a quiet line with a way to try again, instead of "טוען…" for ever
+    var olderFailed = t && t.older && LIVE && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(t.id);
+    main.replaceChildren.apply(main, [headFor(s), olderFailed ? h("p", { class: "older-line" }, "ההודעות הקודמות בדיון לא נטענו. ",
+        h("button", { class: "act", type: "button", onclick: function () { window.LADAAT_DB.loadThread(t.id, true); renderMain(); } }, "לנסות שוב"))
+      : t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
       !t ? trackPanel(s) : null, t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
   }
 
@@ -15941,7 +15953,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
             h("button", { class: "btn wide", type: "submit" }, "שמירת הסיסמה וכניסה"),
             h("button", { class: "act", type: "button", onclick: function () { ui.setPw = null; render(); } }, "חזרה"))
           : h("form", { class: "gate-card login-card", method: "post", action: "#", autocomplete: "on", onsubmit: login },
-            h("h2", { text: "כניסה לחברים" }),
+            h("h2", { text: ui.inviteUsed ? "כבר הצטרפת. לכניסה" : "כניסה לחברים" }),
+            ui.inviteUsed ? h("p", { class: "small-note", style: "text-align:center", text: "קישור ההזמנה הזה כבר שימש להצטרפות. נכנסים כאן עם המייל והסיסמה." }) : null,
             h("label", { class: "field", for: "l-email" }, "כתובת מייל", loginIn),
             h("label", { class: "field", for: "l-pw" }, "סיסמה", pwIn),
             lerr,
