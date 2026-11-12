@@ -111,13 +111,15 @@
     bug_marks: { key: ["signature"], read: "admin", optional: true },
     // members who stopped writing, and what the management decided (update-66.sql)
     inactive_notes: { key: ["id"], read: "admin", optional: true },
+    // a short note beside one sentence, like Rashi and Tosafot around the page (update-98.sql)
+    margin_notes: { key: ["id"], read: "member", optional: true, live: true, deletable: true },
   };
   var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
   var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
   var TABLES = defNames(function (d) { return d.read === "member"; }), ADMIN_TABLES = defNames(function (d) { return d.read === "admin"; });
   var OPTIONAL_TABLES = defSet(function (d) { return d.optional; }), DELETABLE = defSet(function (d) { return d.deletable; }), LIVE_TABLES = defNames(function (d) { return d.live; });
   var KEYS = {}; Object.keys(TABLE_DEFS).forEach(function (t) { KEYS[t] = TABLE_DEFS[t].key; });
-  var hasV28 = false, hasV44 = false;
+  var hasV28 = false, hasV44 = false, hasV98 = false;
   var raw = null, meNow = null, loading = 0, queued = [], pollTally = null;
 
   async function one(q) { var r = await q; if (r.error) throw r.error; return r.data || []; }
@@ -431,6 +433,9 @@
     if (r.via_mail) p.viaMail = true;   // came by the mail bridge (update-40)
     if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
     if (r.asked_by) p.askedBy = r.asked_by;
+    if ("mood" in r) hasV98 = true;   // "מחשבה בתהליך" and "איך זה נוגע בי" (update-98.sql): written back only once the columns exist
+    if (r.mood === "open" || r.mood === "unsure") p.mood = r.mood;
+    if (r.heart) p.heart = r.heart;
     if (reportsOf) p.reports = reportsOf;
     return p;
   }
@@ -542,7 +547,8 @@
       if ("flavor" in t) st.v43 = true;   // thread kinds (update-43.sql): written back only once the column exists
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
-      st.threads.push({ tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
+      if ("teiku" in t) st.v98 = true;   // "שבעים פנים" and "תיקו" (update-98.sql), the same way
+      st.threads.push({ faces: t.faces || undefined, teiku: t.teiku && typeof t.teiku === "object" ? t.teiku : undefined, tagSuggest: t.tag_suggest || undefined, id: t.id, spaceId: key(t.space_id), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, title: t.title,
         abstract: t.abstract || undefined, flavor: t.flavor || undefined, flavors: t.flavors && t.flavors.length ? t.flavors : undefined, author: t.author, ts: T(t.created_at), pinned: t.pinned, tags: t.tags || [], views: t.views,
         posts: postsOf(threadPosts[t.id] || []), older: !!(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id]) || undefined });
     });
@@ -600,6 +606,9 @@
           status: b.status, resolvedAt: T(b.resolved_at), resolvedBy: b.resolved_by || null };
       });
     }
+    // the margin notes (update-98.sql), oldest first
+    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at) }; })
+      .sort(function (a, b) { return a.ts - b.ts; });
     // simchas, newest first, each with the members who wished mazal tov
     var wishes = groupBy(L("simcha_wishes"), "simcha_id");
     st.simchas = L("simchas").sort(function (a, b) { return T(b.created_at) - T(a.created_at); }).map(function (x) {
@@ -744,7 +753,8 @@
     return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
       asked_by: p.askedBy || null, text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
       poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,
-      edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts) };
+      edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts),
+      ...(hasV98 ? { mood: p.mood || null, heart: p.heart ? String(p.heart).slice(0, 240) : null } : {}) };
   }
   function rowsOf(st) {
     var me = st.me, isAdmin = !!(st.users.find(function (u) { return u.id === me; }) || {}).admin;
@@ -802,6 +812,7 @@
       if (st.v43) row.flavor = t.flavor || null;
       if (st.v47) row.flavors = t.flavors && t.flavors.length ? t.flavors : (t.flavor ? [t.flavor] : []);
       if (st.v61 && isAdmin) row.tag_suggest = t.tagSuggest || null;   // only the management keeps or clears a suggestion
+      if (st.v98) { row.faces = !!t.faces; row.teiku = t.teiku ? { q: String(t.teiku.q || "").slice(0, 400), by: t.teiku.by || null, at: ISO(t.teiku.at) } : null; }
       add("threads", t.id, row, t.author === me ? "upsert" : "update");
       t.posts.forEach(function (p) { postSide(p, t.spaceId, t.id); });
     });
@@ -856,6 +867,11 @@
     // each member writes only his own wish
     // the bug helper: the management marks a group as handled (or opens it again)
     if (isAdmin) (st.bugs || []).forEach(function (b) { add("bug_marks", b.sig, { status: b.status, resolved_at: ISO(b.resolvedAt), resolved_by: b.resolvedBy || null }, "update"); });
+    // a margin note is written once by its writer; the management may remove any (remembered unwritten, so a removal is sent)
+    (st.margins || []).forEach(function (n) {
+      if (n.by === me) add("margin_notes", n.id, { id: n.id, post_id: n.post, author: me, quote: String(n.quote || "").slice(0, 600), text: String(n.text || "").slice(0, 280), created_at: ISO(n.ts) }, "insertOnly");
+      else if (isAdmin) add("margin_notes", n.id, { id: n.id }, "skip");
+    });
     if (st.v28) (st.simchas || []).forEach(function (s) {
       if (s.by === me) add("simchas", s.id, { id: s.id, member_id: s.member, kind: s.kind, text: s.text || "", created_by: me, created_at: ISO(s.ts) }, "insertOnly");
       else if (isAdmin) add("simchas", s.id, { id: s.id }, "skip");
@@ -1685,7 +1701,17 @@
   window.addEventListener("online", function () { retryN = 0; clearTimeout(retryT); retryT = null; flushQueue(); });
   window.addEventListener("storage", function (e) { if (meNow && e.key === queueName()) announce(); });
 
-  window.LADAAT_DB = { client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  // every discussion this member may read, light (update-98.sql): for "מה זה מזכיר" and "נדודים"; read once, again after ten minutes
+  var corpusAt = 0, corpusP = null;
+  function corpus() {
+    if (corpusP && Date.now() - corpusAt < 600000) return corpusP;
+    corpusAt = Date.now();
+    corpusP = one(sb.rpc("thread_corpus")).then(function (rows) {
+      return rows.map(function (r) { return { id: r.id, spaceId: idToSlug[r.space_id] || r.space_id, title: r.title || "", tags: r.tags || [], refs: r.refs || [], body: r.body || "", ts: T(r.created_at), last: T(r.last_at), n: r.n || 0 }; });
+    }, function (e) { corpusP = null; throw e; });
+    return corpusP;
+  }
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
