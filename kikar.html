@@ -14101,7 +14101,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         m[4].split("\uE000").forEach(function (seg, i) { if (i) sp.appendChild(document.createElement("br")); if (seg) fill(sp, seg, depth + 1); });
         el.appendChild(sp);
       }
-      else if (m[5] != null) el.appendChild(mark("span", "note-m", m[5], { "data-note": m[6].slice(0, 400), title: m[6].slice(0, 400) }));
+      else if (m[5] != null) el.appendChild(mark("span", "note-m", m[5], { "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }));
       else if (m[7] != null) el.appendChild(mark("a", "", m[7], { "data-href": m[8], title: m[8] }));
       else txt(m[0]);
       last = re.lastIndex;
@@ -14266,7 +14266,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         var p = pieces[i], rg = document.createRange(), s2 = getSelection(), n = document.createElement(kind === "link" ? "a" : "span");
         rg.setStart(p.t, p.a); rg.setEnd(p.t, p.b); s2.removeAllRanges(); s2.addRange(rg);
         if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
-        else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("title", val); }
+        else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("aria-label", val); }
         else n.className = "spoil";
         n.appendChild(document.createTextNode(p.t.data.slice(p.a, p.b)));
         n.setAttribute("data-new", "1");
@@ -14298,7 +14298,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       if (kind !== "spoil" && (frag.querySelector("a,.note-m") || closestIn("a,.note-m"))) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
       var n = document.createElement(kind === "link" ? "a" : "span");
       if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
-      else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("title", val); }
+      else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("aria-label", val); }
       else n.className = "spoil";
       if (label && !r.collapsed && kind === "link") n.appendChild(document.createTextNode(label)); else n.appendChild(frag);
       // the zero-width space after it (richSer drops it) keeps Chrome from rewriting a mark at the end of a line, and gives the caret a place outside the mark
@@ -14524,7 +14524,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
         sp.appendChild(spBtn); sp.appendChild(spTx);
         el.appendChild(sp);
       }
-      else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), title: m[6].slice(0, 400) }, m[5]));
+      else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
       else if (m[7] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]));
       else if (m[9] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }));
       else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); el.appendChild(who && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
