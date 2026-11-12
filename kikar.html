@@ -3273,6 +3273,15 @@ html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-dur
 .panel.daf-card.turning::after { animation: daf-fade .3s ease both; }
 html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
 .mcard-face { transition: transform .3s var(--m-out); }
+/* the measure of gold (Moshe 12.11.2026): blue is the house, gold a touch, about a third. The top bar keeps its gold; in the right sidebar
+   the dividers are blue lines with the small ❦ in gold; the small round pictures across the site ring in a fine blue (the business card keeps its gold) */
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before, #side.side-cats > .cat-top::after {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 34%, transparent) 30%, transparent 44%, transparent 56%, color-mix(in srgb, var(--accent) 34%, transparent) 70%, transparent) center / 100% 1px no-repeat; }
+html.sw-member-card .av:not(.ai) {
+  background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, linear-gradient(color-mix(in srgb, var(--accent) 38%, var(--surface)), color-mix(in srgb, var(--accent) 38%, var(--surface))) border-box !important;
+  box-shadow: 0 1px 2px rgb(29 47 67 / .14) !important; }
+html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent), 0 1px 2px rgb(29 47 67 / .14) !important; }
+.mcard .mcard-face .mcard-main .av.av:not(.ai) { background: linear-gradient(#fdfbf6, #fdfbf6) padding-box, conic-gradient(from 210deg, #a87b34, #f4e2ad, #b8883c, #8a6326, #ead193, #a87b34) border-box !important; }
 /* Moshe 12.11.2026, the postmodern ideas (2): less symmetry and more air, on the home page, the forum and a discussion (#main[data-air], airView).
    Fewer boxes and frames, text that breathes, small headings that do not shout; nothing straining to impress */
 #main[data-air] .thread-row, #main[data-air] .post, #main[data-air] .panel, #main[data-air] article.article, #main[data-air] [class*=card] { box-shadow: none !important; border-color: transparent !important; }
