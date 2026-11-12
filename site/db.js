@@ -1528,7 +1528,7 @@
   //   photos:people/<member>/<random>            profile photos, seen by members
   //   photos:join/<random>                       the photo in a join application
   // ---------------------------------------------------------------------------
-  var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm" };
+  var EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm" };
   function randomName(type) { return crypto.randomUUID() + "." + (EXT[type] || "bin"); }
   async function put(bucket, path, blob, type) {
     var r = await sb.storage.from(bucket).upload(path, blob, { contentType: type, upsert: false, cacheControl: "3600" });
@@ -1549,6 +1549,9 @@
   // to show a file the browser gets a signed link that works for an hour; links are asked for together
   var urls = {}, refused = {}, waiting = {}, flushT = null;
   function fileUrlNow(ref) { var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
+  function fileDownloadUrl(ref, name) {
+    return fileUrl(ref).then(function (u) { return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
+  }
   function fileUrl(ref) {
     var now = fileUrlNow(ref);
     if (now) return Promise.resolve(now);
@@ -1740,5 +1743,5 @@
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
-    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();

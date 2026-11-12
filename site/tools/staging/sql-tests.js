@@ -451,6 +451,23 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "100") {
+    // update-100: Word (.docx) in the files bucket and in a message's files; .docm and .doc stay refused
+    const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const check = async () => { const [r] = await sql(STAGING, `select '${DOCX}' = any(allowed_mime_types) bucket,
+        public.post_files_ok('[{"path":"spaces/${FORUM}/a/b.docx","type":"${DOCX}","name":"x.docx"}]'::jsonb, '${FORUM}') docx,
+        public.post_files_ok('[{"path":"spaces/${FORUM}/a/b.docm","type":"application/vnd.ms-word.document.macroEnabled.12","name":"x.docm"}]'::jsonb, '${FORUM}') docm,
+        public.post_files_ok('[{"path":"spaces/${FORUM}/a/b.doc","type":"application/msword","name":"x.doc"}]'::jsonb, '${FORUM}') doc,
+        public.post_files_ok('[{"path":"spaces/${FORUM}/a/b.pdf","type":"application/pdf","name":"x.pdf"}]'::jsonb, '${FORUM}') pdf
+        from storage.buckets where id = 'files'`); return r; };
+    await sql(STAGING, file("update-100.sql"));
+    let r = await check();
+    if (r.bucket && r.docx && !r.docm && !r.doc && r.pdf) console.log("עובר  docx מתקבל, docm ו-doc נדחים, PDF כמו קודם"); else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
+    await sql(STAGING, file("update-100-revert.sql"));
+    r = await check();
+    if (!r.bucket && !r.docx && r.pdf) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(r)); }
+    await sql(STAGING, file("update-100.sql")); await sql(STAGING, file("update-100.sql"));
+    console.log("update-100 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "93") {
     // update-93: a new discussion in the open forum leaves a quiet notice; a followed topic is named; a member who turned the kind off gets none
     await sql(STAGING, file("update-93.sql"));

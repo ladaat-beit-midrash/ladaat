@@ -792,9 +792,15 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .me-l { flex: 1; }
 .me-ct { min-width: 22px; padding: 1px 7px; border-radius: 999px; font-size: .74rem; text-align: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .me-sep { height: 1px; margin: 4px 10px; background: var(--line); }
+/* a Word file in a message: a card as wide as a PDF, a small blue "W", the name and size, and "הורדה" */
+.att-doc { flex-basis: 100%; width: 100%; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-sizing: border-box; }
+.att-doc-ic { flex: none; width: 36px; height: 44px; border-radius: 6px; display: grid; place-items: center; font: 700 1.05rem/1 Georgia, serif; color: #fff; background: color-mix(in srgb, var(--accent) 88%, #000); box-shadow: inset 0 -3px 0 rgb(0 0 0 / .12); }
+.att-doc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.att-doc-t b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#main .posts .post:has(.att-doc) { max-width: none !important; }
 /* a PDF in a message takes the whole width of the discussion column, while the words of the message keep their reading width (Moshe 12.11.2026) */
 #main .posts .post:has(.att-pdf) { max-width: none !important; }
-#main .posts .post:has(.att-pdf) .b > :not(.atts) { max-width: 640px; }
+#main .posts .post:has(.att-pdf) .b > :not(.atts), #main .posts .post:has(.att-doc) .b > :not(.atts) { max-width: 640px; }
 .att-pdf-pages canvas { box-shadow: none !important; border-bottom: 1px solid var(--line); }
 /* small items (12.11.2026): the chat button's soft dot, counts of what is new, an empty place with its action, the keyboard hints */
 .fab-dot { position: absolute; top: 9px; inset-inline-start: 9px; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 55%, #fff); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
@@ -14662,7 +14668,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
   function uploadAtt(key, file) {
     var list = ui.att[key] = ui.att[key] || [];
-    if (!/^(image\/|audio\/|application\/pdf$)/.test(file.type)) { toast("אפשר לצרף תמונה, PDF או הקלטה."); return; }
+    if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
     list.push(a); renderMain();
     var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file);
@@ -14741,14 +14747,24 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
   }, true);
   function attachBtn(key) {
-    var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*", hidden: true, multiple: true, onchange: function (e) {
+    var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
     } });
     return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
   }
+  var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  // Word: only .docx (a .docm or an old .doc may carry macros); a browser that gives no type for it gets it from the name
+  function attType(file) {
+    var n = String(file.name || "").toLowerCase();
+    if (/\.(docm|dotm|doc|dot)$/.test(n)) return null;
+    if (/\.docx$/.test(n) && (!file.type || file.type === DOCX || file.type === "application/octet-stream")) return DOCX;
+    return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
+  }
   function addFile(key, file) {
-    if (!/^(image\/|audio\/|application\/pdf$)/.test(file.type)) { toast("אפשר לצרף תמונה, PDF או הקלטה."); return; }
+    var ft = attType(file);
+    if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
+    if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
     if (LIVE) { uploadAtt(key, file); return; }
     var list = ui.att[key] = ui.att[key] || [];
     if (/^image\//.test(file.type)) {
@@ -14792,12 +14808,28 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
       if (/^image\//.test(a.type)) return h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: "lazy" }), a));
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
+      if (a.type === DOCX) return docxCard(a);
       // a PDF is shown inside the post, in a frame of its own that scrolls
       if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
         h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name })), pdfView(a, p.id));
       return h("button", { class: "att-file", type: "button", onclick: function () { openModal({ kind: "file", file: a }); } }, icon("clip"), h("span", { text: a.name }),
         h("span", { class: "where", text: !a.size ? "" : a.size < 1024 * 1024 ? Math.max(1, Math.round(a.size / 1024)) + " KB" : (a.size / 1024 / 1024).toFixed(1) + " MB" }));
     }));
+  }
+  // a Word file: a quiet card as wide as a PDF, with its name, its size and "הורדה"; it is only downloaded (Content-Disposition: attachment), never opened here
+  function fileSize(n) { return !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB"; }
+  function docxCard(a) {
+    var btn = h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+      if (a.data && !LIVE) { var x = h("a", { href: dataToBlobUrl(a.data), download: a.name }); document.body.appendChild(x); x.click(); x.remove(); return; }
+      if (!a.path || !LIVE) return;
+      btn.disabled = true;
+      window.LADAAT_DB.fileDownloadUrl("files:" + a.path, a.name).then(function (u) { btn.disabled = false; var x = h("a", { href: u, download: a.name, rel: "noopener" }); document.body.appendChild(x); x.click(); x.remove(); },
+        function () { btn.disabled = false; toast("הקובץ לא זמין כרגע."); });
+    } }, icon("download"), "הורדה");
+    return h("div", { class: "att-doc" },
+      h("span", { class: "att-doc-ic", "aria-hidden": "true" }, "W"),
+      h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: ["מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
+      btn);
   }
   // PDF pages are drawn by PDF.js (loaded on first use), so they show the same way on a computer and a phone.
   // The frame is kept between redraws, so it does not reload or jump back to the first page.
