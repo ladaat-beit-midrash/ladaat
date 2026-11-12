@@ -352,6 +352,21 @@ end $$;
 revoke all on function public.guard_put(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.guard_put(text, text, jsonb) to service_role;
 
+-- ״ציטוט נבחר״ for the weekly mail (Moshe 12.11.2026: the same name everywhere): the latest one the committee approved in the last
+-- 8 days, from an open space only (a private forum never leaves it), on a message still in place. For the mail function (service key).
+create or replace function public.week_quote() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('t', p.thread_id, 'p', p.id, 'title', coalesce(t.title, ''), 'author', coalesce(pr.name, ''), 'text', left(p.text, 1200))
+  from moderation_queue q join posts p on p.id = q.post_id join spaces s on s.id = p.space_id
+  left join threads t on t.id = p.thread_id left join profiles pr on pr.id = p.author
+  where q.kind = 'gem' and q.status = 'approved' and q.decided_at > now() - interval '8 days'
+    and s.is_public and s.deleted_at is null and not coalesce(s.married_only, false)
+    and p.hidden_at is null and not coalesce(p.deleted, false) and (t.id is null or t.deleted_at is null)
+  order by q.decided_at desc limit 1;
+$$;
+revoke all on function public.week_quote() from public, anon, authenticated;
+grant execute on function public.week_quote() to service_role;
+
 -- 7 ----------------------------------------------------------------------------------------------------------------
 create or replace function public.guard_call(p_mode text) returns void
 language plpgsql security definer set search_path = public as $$
