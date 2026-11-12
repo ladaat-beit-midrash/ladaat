@@ -3377,6 +3377,8 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 #main[data-air=thread] .posts:not(.faces-wrap) > .post:nth-child(even) { margin-right: 56px !important; }
 /* (3): old and new together: the passage of a source, small, in Rashi script, clean and simple */
 .src .txt { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .88rem; line-height: 1.85; color: color-mix(in srgb, var(--ink) 80%, transparent); text-align: justify; margin-top: 4px; }
+/* Moshe 12.11.2026: the reading column centred in the space beside the right sidebar, the same small gap on both of its sides */
+#scroller .app:not(.with-ai) { column-gap: 24px; padding-left: max(34px, env(safe-area-inset-left, 0px)); }   /* 24px past the 10px scrollbar on the left */
 </style>
 
 <div dir="rtl" lang="he">
