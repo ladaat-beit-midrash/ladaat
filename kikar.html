@@ -2285,7 +2285,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .cw-quote { margin: 0; padding: 10px 16px; border-inline-start: 3px solid var(--accent); border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   font-family: var(--f-display); font-size: 1.04rem; line-height: 1.75; color: var(--ink); }
 .cw-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .86rem; color: var(--muted); }
-.cw-n { color: var(--gilt); font-weight: 600; }
+.cw-n { color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-weight: 600; }
 /* TRACKS (off by default): a group's study track at the top of its forum; the bar in blue, where the pace would have the group as a fine gold mark */
 .trk-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
 .trk { display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: var(--r-m);
@@ -2300,7 +2300,7 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .trk-line { font-size: .9rem; color: var(--ink); }
 .trk-line b { font-weight: 600; }
 .trk-turn { display: inline-flex; align-items: center; gap: 8px; }
-.trk-done { color: var(--gilt); font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; }
+.trk-done { color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; }
 .trk-empty { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--muted); }
 .trk-go { cursor: pointer; border-radius: var(--r-m); outline: none; }
 .trk-go:hover .trk, .trk-go:focus-visible .trk { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
@@ -2313,6 +2313,22 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .trk-side-bar { position: relative; display: block; height: 3px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 12%, transparent); overflow: hidden; }
 .trk-side-bar > span { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; border-radius: 99px; background: var(--accent); }
 .trk-side-sub { font-size: .76rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* CHIDDUSH_SEAL: a fine gold line at the message's side, fullest in the middle and fading to its ends, and a small quiet "חידוש" at its head */
+.post.ch-seal, .article.ch-seal { position: relative; }
+.post.ch-seal::after, .article.ch-seal::after { content: ""; position: absolute; top: 10px; bottom: 10px; inset-inline-start: 0; width: 2px; pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--pres-gold) 22%, var(--pres-gold) 78%, transparent); }
+.ch-tag { display: inline-flex; align-items: center; padding: 0 8px; border: 1px solid color-mix(in srgb, var(--pres-gold) 50%, transparent); border-radius: 99px;
+  font-family: var(--f-display); font-size: .72rem; font-weight: 600; line-height: 1.55; color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); background: color-mix(in srgb, var(--pres-gold) 7%, transparent); letter-spacing: .02em; }
+.byline .ch-tag { align-self: center; margin-inline-start: auto; }
+/* "סגירת דף": a deep blue sheet passes over the learning card, from one side to the other, and leaves it as it was */
+.panel.daf-card { position: relative; overflow: hidden; }
+.panel.daf-card.turning::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(90deg, #102a4c, #17325c 55%, #1d3d6c);
+  animation: daf-turn 1.1s cubic-bezier(.65, 0, .35, 1) both; }
+@keyframes daf-turn { 0% { clip-path: inset(0 0 0 100%); } 42%, 58% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 100% 0 0); } }
+html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both; }
+@media (prefers-reduced-motion: reduce) { .panel.daf-card.turning::after { animation: daf-fade .6s ease both; } }
+@keyframes daf-fade { 0%, 100% { opacity: 0; } 50% { opacity: .9; } }
+.daf-done { font-size: .86rem; color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-family: var(--f-display); font-weight: 600; }
 .trk-rot { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 14px; }
 .trk-rot label { display: flex; align-items: center; gap: 8px; font-size: .9rem; cursor: pointer; }
 /* "מקורות הדיון": the sources of a thread, each with the messages that cited it */
@@ -3159,6 +3175,11 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
   var CHIDDUSH_WEEK = true;
   // THREAD_SOURCES: "מקורות הדיון" in a thread's ⋯ menu: every source the discussion mentioned, each with the messages that cited it
   var THREAD_SOURCES = true;
+  // CHIDDUSH_SEAL (Moshe 12.11.2026): a message or an article with three "חידוש" marks or more carries a fine gold line at its side and a small "חידוש" at its head
+  var CHIDDUSH_SEAL = true, CHIDDUSH_SEAL_MIN = 3;
+  // "סגירת דף" (Moshe 12.11.2026): "סיימתי את הלימוד היום" on the daily learning card covers it for a moment in deep blue, like a page turned, and it comes back.
+  // A switch in ניהול › האתר עצמו (state.dafCloseOn, the setting "daf_close"), off until Moshe opens it. The card itself shows only while the daily learning is on (STUDY_ON)
+  function dafCloseOn() { return !!state && state.dafCloseOn === true; }
   // reading and writing aids; each member can turn any of them off in "הגדרות אישיות" (prefs.off), on top of these site switches
   var FLOAT_QUOTE = true;    // a small "ציטוט" pill over text one selects in a message
   var JUMP_UNREAD = true;    // a thread opens at its first unread message
@@ -6974,6 +6995,8 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
     return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
       .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; })[0] || null;
   }
+  function chiddushSeal(p) { return CHIDDUSH_SEAL && !!p && !p.deleted && !p.pending && p.author !== AI && chiddushCount(p) >= CHIDDUSH_SEAL_MIN; }
+  function sealTag(p) { return h("span", { class: "ch-tag", title: chiddushWord(chiddushCount(p)), text: "חידוש" }); }
   function chiddushWord(n) { return n === 1 ? "סימון ״חידוש״ אחד" : n + " סימוני ״חידוש״"; }
   function chiddushCard() {
     var x = weekChiddush(glItems(glSince("week")));
@@ -8445,10 +8468,10 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
-      lead ? h("article", { class: "article" + (isNew(lead, key, seen) ? " unread" : ""), id: "post-" + lead.id, "data-post": lead.id },
+      lead ? h("article", { class: "article" + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
           h("div", null, nameBtn(lead.author), h("div", { class: "where", text: (user(lead.author).title || "") + " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(lead.ts)
-            + (READ_TIME && isArticle && myPref("readTime") ? " · " + readTime(lead.text) : "") }))),
+            + (READ_TIME && isArticle && myPref("readTime") ? " · " + readTime(lead.text) : "") })), chiddushSeal(lead) ? sealTag(lead) : null),
         t.abstract ? h("p", { class: "abstract", text: t.abstract }) : null,
         contentEl(s, t, lead),
         lead.author === AI ? aiNote() : null,
@@ -8515,10 +8538,12 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
     var unread = isNew(p, keyOf(s, t), opt.seen);
     var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "↩ ")
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "↩ בתגובה ל") : null;
-    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
+    var seal = chiddushSeal(p);
+    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
+          seal ? sealTag(p) : null,
           nameBtn(p.author),
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
@@ -10219,9 +10244,21 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
     var ai = aiOn(null);
     var ch = ai && ui.chazara && ui.chazara.key === learn.key ? ui.chazara : null;
     if (ai && !ch && aiAuto("chazara")) setTimeout(function () { loadChazara(learn, true); }, 0);
-    return h("div", { class: "panel" }, h("h4", null, "הלימוד היום"),
+    var closed = dafCloseOn() && prefsOf(state.me).dafDone === learn.key;
+    function closeDaf(e) {
+      var card = e.currentTarget.closest(".daf-card");
+      prefsOf(state.me).dafDone = learn.key; save();
+      if (!card) { renderMain(); return; }
+      card.classList.remove("turning"); void card.offsetWidth; card.classList.add("turning");
+      // the page is drawn anew under the blue sheet, at its fullest, so the card comes back already closed
+      setTimeout(function () { var c = document.querySelector(".daf-card"); if (c) { var line = c.querySelector(".daf-close-row"); if (line) line.replaceChildren(h("span", { class: "daf-done", text: "סגרת את הדף של היום. יישר כח!" })); } }, STILL ? 300 : 520);
+      setTimeout(function () { card.classList.remove("turning"); }, STILL ? 700 : 1200);
+    }
+    return h("div", { class: "panel daf-card" }, h("h4", null, "הלימוד היום"),
       h("div", { class: "main", style: "gap:10px;padding:0 16px 16px" },
         h("b", { text: learn.label }),
+        dafCloseOn() ? h("div", { class: "row daf-close-row", style: "gap:8px" }, closed ? h("span", { class: "daf-done", text: "סגרת את הדף של היום. יישר כח!" })
+          : h("button", { class: "btn quiet sm", type: "button", onclick: closeDaf }, "סיימתי את הלימוד היום")) : null,
         ch && ch.text ? h("div", { class: "sum-out ai-made", text: ch.text }) : null,
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
           h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "dafim", learn: learn }); } }, "פתיחת הדפים"),
@@ -11646,6 +11683,13 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
             save(); render();
           } }),
           h("span", null, "הצגת ״בית המדרש במבט״ לחברים (כל עוד כבוי, רק ההנהלה רואה אותו)")) : null,
+        h("label", { class: "pref", for: "set-daf-close" },
+          h("input", { type: "checkbox", id: "set-daf-close", checked: state.dafCloseOn === true, onchange: function (e) {
+            state.dafCloseOn = e.target.checked;
+            adminLog(e.target.checked ? "הפעיל את ״סגירת דף״ בכרטיס הלימוד" : "כיבה את ״סגירת דף״ בכרטיס הלימוד");
+            save(); render();
+          } }),
+          h("span", null, "סגירת דף: ״סיימתי את הלימוד היום״ בכרטיס הלימוד, והכרטיס מתכסה לרגע בכחול עמוק וחוזר, כמו דף שמתהפך (מופיע רק כשהלימוד היומי פעיל)")),
         h("label", { class: "pref", for: "set-tracks-on" },
           h("input", { type: "checkbox", id: "set-tracks-on", checked: state.tracksOn === true, onchange: function (e) {
             state.tracksOn = e.target.checked;
