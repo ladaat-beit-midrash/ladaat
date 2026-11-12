@@ -10058,12 +10058,12 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     RX_SEEN[p.id] = 1;
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
-    // Moshe 12.11.2026: only "השב" stands at rest; liking, quoting and keeping (.sec) come up with the message under the pointer or in focus
+    // Moshe 12.11.2026: "השב" and the like stand at rest; quoting and keeping (.sec) come up with the message under the pointer or in focus
     return h("div", { class: "acts" },
       chips,
       h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
-      h("span", { class: "sec" },
       p.author === state.me ? null : likeButton(p, likedMe),
+      h("span", { class: "sec" },
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
