@@ -3191,6 +3191,27 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 .remind-t { font: 1rem/1.5 var(--f-display); color: var(--ink); transition: color .2s; }
 .remind-why { font: .72rem var(--f-body); color: var(--accent); margin-top: 7px; opacity: .85; }
 .remind-d { font: .7rem var(--f-body); color: var(--muted); margin-top: 3px; }
+/* "תצוגה שקטה" (Moshe 12.11.2026, a member's own choice in the personal settings, class sw-quiet on <html>): the site without its pictures,
+   save three (the entry page, the home picture and the top bar), with almost no gold or ornaments, and motion kept to the least.
+   Off, nothing changes */
+html.sw-quiet .sw-scene, html.sw-quiet .mail-scene::before { display: none !important; }
+html.sw-quiet #scroller, html.sw-quiet #main:has(.members-cards), html.sw-quiet .dock-panel, html.sw-quiet .mail-scene { background-image: none !important; }
+html.sw-quiet #main:has(.members-cards) { background: none !important; padding: 0; }
+html.sw-quiet #main:has(.members-cards) .head { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 0; }
+html.sw-quiet .profile-head::before { background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important; }
+html.sw-quiet .mcard-face { background-image: none !important; }
+/* the gold becomes the site's quiet blue, and the ❦ leave the lines (a plain fading hairline stays) */
+html.sw-quiet { --gold: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+html.sw-quiet #side.side-cats > .side-cat:not(.cat-top) + .side-cat::before, html.sw-quiet #side.side-cats > .cat-top::after { content: "";
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 24%, transparent), transparent 70%) center / 100% 1px no-repeat !important; }
+html.sw-quiet .orn-rule span, html.sw-quiet .mcard-orn { visibility: hidden; }
+html.sw-quiet .mcard-mark { background: none; -webkit-text-fill-color: currentColor; color: var(--accent); }
+html.sw-quiet .mcard .mcard-face .mcard-main .av.av:not(.ai), html.sw-quiet.sw-member-card .av:not(.ai) {
+  background: var(--av-bg) !important; border-color: color-mix(in srgb, var(--accent) 22%, var(--line)) !important; box-shadow: none !important; }
+html.sw-quiet #main .unread-b, html.sw-quiet #side .unread-b, html.sw-quiet .fab-badge, html.sw-quiet .panel h4 .aw-n {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; color: var(--accent) !important; }
+/* motion: only the shortest fades; nothing that rises, springs or glows */
+html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -4826,7 +4847,10 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
   function applyPersonal() {
     var p = (PERSONAL_SETTINGS && state && state.me && state.prefs && state.prefs[state.me]) || {}, f = p.font || "m", root = document.documentElement;
     ["s", "l", "xl"].forEach(function (k) { root.classList.toggle("sw-fs-" + k, f === k); });
-    var calm = !myPref("motion");
+    // "תצוגה שקטה" (Moshe 12.11.2026): no pictures but the three, almost no gold, and the least motion
+    var quiet = !!(PERSONAL_SETTINGS && p.quiet);
+    root.classList.toggle("sw-quiet", quiet);
+    var calm = !myPref("motion") || quiet;
     root.classList.toggle("sw-still", calm);
     STILL = STILL_MQ || calm;
   }
@@ -8249,6 +8273,9 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
         KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש (בתיבת כתיבה: קישור) · Alt+חצים אחורה וקדימה") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
+        h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
+          h("span", null, "תצוגה שקטה", h("small", { text: "בלי תמונות, כמעט בלי זהב וקישוטים, ומעט תנועה. נשארות רק התמונה בכניסה, התמונה בדף הבית והסרגל העליון." }))),
         sw("motion", "הנפשות ותנועה במעברים"),
         LX_OUTLINE ? sw("shimmer", "הבזק האור על ״לדעת״ בפתיחת האתר") : null),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
