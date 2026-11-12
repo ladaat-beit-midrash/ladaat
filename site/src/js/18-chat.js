@@ -15,6 +15,36 @@
         icon(info.icon), r[e].length > 1 ? h("span", { class: "rx-n", text: String(r[e].length) }) : null);
     }));
   }
+  // one bubble's pills, put anew in place (after its words, before the quick marks), without drawing the talk again
+  function patchChatPills(s, m, bub) {
+    var col = bub.querySelector(":scope > .col"); if (!col) return;
+    var old = col.querySelector(":scope > .react-pills"), fresh = chatReactions(s, m);
+    if (old && fresh) old.replaceWith(fresh); else if (old) old.remove();
+    else if (fresh) { var bx = col.querySelector(":scope > .bx"); if (bx && bx.nextSibling) col.insertBefore(fresh, bx.nextSibling); else col.appendChild(fresh); }
+  }
+  // the list of a talk drawn anew alone (a message just sent): the writing box, the head and the page stay; the place in the talk is kept,
+  // and only a member who was already at its end glides to the new end. Pictures that load after it keep an end-held list at its end
+  var toEndAt = {};   // when the list last glided to its end: a second message sent mid-glide still follows it
+  function swapBubbles(s, inDock) {
+    var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
+    var sc = inDock ? list : scrollerOf(list);
+    var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
+    var fresh = renderChat(s, inDock).querySelector("#" + list.id); if (!fresh) return false;
+    list.replaceWith(fresh);
+    if (inDock) { sc = fresh; fresh.scrollTop = y; } else sc.scrollTo({ top: y, behavior: "instant" });   // in the side panel the list is its own scroller: the new one
+    if (atEnd) {
+      toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
+      sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
+      keepAtEnd(fresh, sc);
+    }
+    return true;
+  }
+  function keepAtEnd(list, sc) {
+    [].forEach.call(list.querySelectorAll("img"), function (im) {
+      if (im.complete) return;
+      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
+    });
+  }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
   // MOTION 2: where the last press was (a window or menu grows from that point), springing a surface in and out,
   // counts that roll up to their new value, and posts that glide into place after the member removes one.
@@ -327,9 +357,11 @@
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
       var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
-      if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
+      // in a chat only the list is drawn anew, and the place in it is kept (a full redraw made the talk jump); a discussion draws as before
+      if (!t && swapBubbles(s, inDock)) { saveDirect(mine); renderSide(); }
+      else if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
       aiCheckPost(s, t, msg);
-      var b = document.getElementById("post-" + msg.id); if (b) b.scrollIntoView({ block: "nearest" });
+      var b = document.getElementById("post-" + msg.id); if (b && t) b.scrollIntoView({ block: "nearest" });
       // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
       // so it is clear it went out (LX_NEWPOST); when the box is far away it simply eases in where it is
       if (b && LX_NEWPOST && !STILL) {

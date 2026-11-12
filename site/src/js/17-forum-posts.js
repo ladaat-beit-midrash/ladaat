@@ -289,6 +289,16 @@
       var x = allItems().find(function (y) { return y.p === p; });
       if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + (x.t ? " " + W("בדיון", "בחידוש") + " \"" + x.t.title + "\"" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
+    // a mark on a chat message changes only that message's pills, wherever it is shown (the chat page, the side panel): nothing else is
+    // drawn again, so the talk does not move under the member's hand (Moshe 12.11.2026)
+    var chatS = state.spaces.find(function (x) { return x.kind === "chat" && (x.messages || []).indexOf(p) !== -1; });
+    var shown = chatS ? document.querySelectorAll('.bubble[data-post="' + p.id + '"]') : [];
+    if (chatS && shown.length) {
+      saveDirect(function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; });
+      shown.forEach(function (bub) { patchChatPills(chatS, p, bub); });
+      popMark(p.id, e, i === -1);
+      return;
+    }
     // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
     var ds = ui.dockOpen && dockSpaceObj();
     var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };

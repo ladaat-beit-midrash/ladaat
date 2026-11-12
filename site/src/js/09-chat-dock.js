@@ -102,7 +102,7 @@
       var a = document.activeElement, at = a && was.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
       was.setAttribute("aria-label", title);
       was.replaceChildren(head, renderChat(s, true));
-      var nb = was.querySelector(".bubbles"); if (nb) nb.scrollTop = stick ? nb.scrollHeight : oy;
+      var nb = was.querySelector(".bubbles"); if (nb) { nb.scrollTop = stick ? nb.scrollHeight : oy; if (stick) keepAtEnd(nb, nb); }
       if (at) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
       var oldFab = dock.querySelector(".fab"); if (oldFab) oldFab.replaceWith(fab); else dock.appendChild(fab);
       return;
@@ -124,7 +124,7 @@
     try {
       var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40, y = list.scrollTop;
       var fresh = renderChat(s, true).querySelector("#bubbles-dock"); list.replaceWith(fresh);
-      fresh.scrollTop = stick ? fresh.scrollHeight : y;
+      fresh.scrollTop = stick ? fresh.scrollHeight : y; if (stick) keepAtEnd(fresh, fresh);
       paintTyping(s.id);
       // the panel is on the screen, so what arrives in it is read
       var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
