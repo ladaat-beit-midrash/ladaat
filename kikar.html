@@ -1272,6 +1272,15 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .home-hero .ml-src { font-style: normal; font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .78rem; color: rgb(244 236 218); opacity: 1; white-space: nowrap; text-decoration: none; }
 .home-hero a.ml-src:hover, .home-hero a.ml-src:focus-visible { opacity: 1; text-decoration: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 /* "הוספת משפט" lives in the forum's "השראות" tab */
+/* "הוספת משפט לסבב" on "השראות": the line, and under it a quiet pill of its own in the site's blue */
+.ml-add-row { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0 0 6px; }
+.ml-add-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.ml-add-text { margin: 0; font-size: .84rem; color: var(--muted); }
+.ml-add-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 16px 6px 14px; border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); color: var(--accent); font: inherit; font-size: .86rem; font-weight: 500; cursor: pointer;
+  transition: background-color .2s ease, border-color .2s ease; }
+.ml-add-btn:hover, .ml-add-btn:focus-visible { background: color-mix(in srgb, var(--accent) 9%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ml-add-plus { font-size: .95rem; line-height: 1; opacity: .8; }
 .ml-add-line { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: .86rem; color: var(--muted); }
 .ml-admin-text { font-family: "Noto Rashi Hebrew", var(--f-display); font-weight: 400; font-size: 1.02rem; }
 .home-hero p { margin: 2px 0 0; color: var(--head-muted); }
@@ -6178,88 +6187,91 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   // the month's own line (MONTH_LINES, by the Hebrew month, as THEMES and themeNow), and lines the members suggested once the management
   // added (update-94/95.sql, inspire_lines: in the rotation at once, Moshe "אני סומך על החברים"; the management may hide or delete one afterwards). One line is picked at each visit, never the same as the last visit's, and comes in softly
   var MONTH_LINE = true;
+  // each line: [the words, the source, its place in Otzaria]. The place was checked once against the catalog (otzaria-catalog.json):
+  // "book/<id>?index=<n>" is the exact place, or the nearest part of the book (ליקוטי מוהר״ן תנינא is one part in the catalog);
+  // "search" means the book is not in the catalog, and the link opens Otzaria's own search for the source
   var LINES_GENERAL = [
-    ["על שלשה דברים העולם עומד: על התורה, ועל העבודה, ועל גמילות חסדים", "אבות א, ב"],
-    ["עשה לך רב, וקנה לך חבר, והוי דן את כל האדם לכף זכות", "אבות א, ו"],
-    ["הוי מתלמידיו של אהרן: אוהב שלום ורודף שלום, אוהב את הבריות ומקרבן לתורה", "אבות א, יב"],
-    ["אמור מעט ועשה הרבה, והוי מקבל את כל האדם בסבר פנים יפות", "אבות א, טו"],
-    ["לא המדרש הוא העיקר, אלא המעשה", "אבות א, יז"],
-    ["דע מה למעלה ממך: עין רואה, ואוזן שומעת, וכל מעשיך בספר נכתבים", "אבות ב, א"],
-    ["עשה רצונו כרצונך, כדי שיעשה רצונך כרצונו", "אבות ב, ד"],
-    ["אל תאמר לכשאפנה אשנה, שמא לא תפנה", "אבות ב, ד"],
-    ["במקום שאין אנשים, השתדל להיות איש", "אבות ב, ה"],
-    ["וכל מעשיך יהיו לשם שמים", "אבות ב, יב"],
-    ["היום קצר והמלאכה מרובה", "אבות ב, טו"],
-    ["שנים שיושבין ויש ביניהן דברי תורה, שכינה שרויה ביניהם", "אבות ג, ב"],
-    ["סייג לחכמה שתיקה", "אבות ג, יג"],
-    ["חביב אדם שנברא בצלם", "אבות ג, יד"],
-    ["איזהו חכם? הלומד מכל אדם", "אבות ד, א"],
-    ["איזהו גבור? הכובש את יצרו", "אבות ד, א"],
-    ["איזהו עשיר? השמח בחלקו", "אבות ד, א"],
-    ["הוי רץ למצוה קלה ובורח מן העבירה, שמצוה גוררת מצוה", "אבות ד, ב"],
-    ["אל תהי בז לכל אדם... שאין לך אדם שאין לו שעה, ואין לך דבר שאין לו מקום", "אבות ד, ג"],
-    ["יפה שעה אחת בתשובה ומעשים טובים בעולם הזה, מכל חיי העולם הבא", "אבות ד, יז"],
-    ["אל תסתכל בקנקן, אלא במה שיש בו", "אבות ד, כ"],
-    ["הוי עז כנמר, וקל כנשר, רץ כצבי, וגבור כארי, לעשות רצון אביך שבשמים", "אבות ה, כ"],
-    ["הפך בה והפך בה, דכלא בה", "אבות ה, כב"],
-    ["לפום צערא אגרא", "אבות ה, כג"],
-    ["אין לך בן חורין אלא מי שעוסק בתלמוד תורה", "אבות ו, ב"],
-    ["כל מה שברא הקדוש ברוך הוא בעולמו, לא בראו אלא לכבודו", "אבות ו, יא"],
-    ["רחמנא ליבא בעי", "סנהדרין קו ע״ב"],
-    ["כל ישראל ערבים זה בזה", "שבועות לט ע״א"],
-    ["גדול תלמוד, שהתלמוד מביא לידי מעשה", "קידושין מ ע״ב"],
-    ["אין דברי תורה מתקיימין אלא במי שממית עצמו עליה", "ברכות סג ע״ב"],
-    ["הכל בידי שמים, חוץ מיראת שמים", "ברכות לג ע״ב"],
-    ["אחד המרבה ואחד הממעיט, ובלבד שיכוין לבו לשמים", "מנחות קי ע״א"],
-    ["תלמידי חכמים מרבים שלום בעולם", "ברכות סד ע״א"],
-    ["הרבה למדתי מרבותי, ומחברי יותר מרבותי, ומתלמידי יותר מכולן", "תענית ז ע״א"],
-    ["או חברותא או מיתותא", "תענית כג ע״א"],
-    ["יגעתי ומצאתי, תאמין", "מגילה ו ע״ב"],
-    ["אין אדם עומד על דברי תורה אלא אם כן נכשל בהן", "גיטין מג ע״א"],
-    ["מה הוא חנון ורחום, אף אתה היה חנון ורחום", "שבת קלג ע״ב"],
-    ["גדולה הכנסת אורחים מהקבלת פני שכינה", "שבת קכז ע״א"],
-    ["כל המקיים נפש אחת מישראל, כאילו קיים עולם מלא", "סנהדרין לז ע״א"],
-    ["דרך ארץ קדמה לתורה", "ויקרא רבה ט, ג"],
-    ["שויתי ה׳ לנגדי תמיד", "תהלים טז, ח"],
-    ["טעמו וראו כי טוב ה׳", "תהלים לד, ט"],
-    ["אור זרע לצדיק, ולישרי לב שמחה", "תהלים צז, יא"],
-    ["קרוב ה׳ לכל קראיו, לכל אשר יקראהו באמת", "תהלים קמה, יח"],
-    ["בכל דרכיך דעהו, והוא יישר ארחתיך", "משלי ג, ו"],
-    ["עץ חיים היא למחזיקים בה, ותמכיה מאשר", "משלי ג, יח"],
-    ["כי שבע יפול צדיק וקם", "משלי כד, טז"],
-    ["כמים הפנים לפנים, כן לב האדם לאדם", "משלי כז, יט"],
-    ["ועשו לי מקדש, ושכנתי בתוכם", "שמות כה, ח"],
-    ["כי קרוב אליך הדבר מאד, בפיך ובלבבך לעשותו", "דברים ל, יד"],
-    ["מלא כל הארץ כבודו", "ישעיהו ו, ג"],
-    ["אסתכל באורייתא וברא עלמא", "זוהר, פרשת תרומה"],
-    ["לית אתר פנוי מניה", "תיקוני זוהר, תיקון נז"],
-    ["נפש השנית בישראל היא חלק אלוה ממעל ממש", "תניא, פרק ב"],
-    ["מצוה גדולה להיות בשמחה תמיד", "ליקוטי מוהר״ן תנינא, כד"],
-    ["אם אתה מאמין שיכולין לקלקל, תאמין שיכולין לתקן", "ליקוטי מוהר״ן תנינא, קיב"],
-    ["אין שום יאוש בעולם כלל", "ליקוטי מוהר״ן תנינא, עח"],
-    ["האדם צריך לעבור על גשר צר מאד מאד, והכלל והעיקר שלא יתפחד כלל", "ליקוטי מוהר״ן תנינא, מח"],
-    ["דע, כי צריך לדון את כל אדם לכף זכות", "ליקוטי מוהר״ן א, רפב"],
-    ["האדם לא נברא אלא להתענג על ה׳ ולהנות מזיו שכינתו", "מסילת ישרים, פרק א"],
-    ["יסוד החסידות ושורש העבודה התמימה, הוא שיתברר ויתאמת אצל האדם מה חובתו בעולמו", "מסילת ישרים, פרק א"],
-    ["עושה האמת מפני שהוא אמת", "רמב״ם, הלכות תשובה י, ב"],
-    ["אחרי הפעולות נמשכים הלבבות", "ספר החינוך, מצוה טז"],
-    ["תתנהג תמיד לדבר בנחת לכל אדם ובכל עת", "אגרת הרמב״ן"]
+    ["על שלשה דברים העולם עומד: על התורה, ועל העבודה, ועל גמילות חסדים", "אבות א, ב", "book/78?index=3&mark"],
+    ["עשה לך רב, וקנה לך חבר, והוי דן את כל האדם לכף זכות", "אבות א, ו", "book/78?index=7&mark"],
+    ["הוי מתלמידיו של אהרן: אוהב שלום ורודף שלום, אוהב את הבריות ומקרבן לתורה", "אבות א, יב", "book/78?index=13&mark"],
+    ["אמור מעט ועשה הרבה, והוי מקבל את כל האדם בסבר פנים יפות", "אבות א, טו", "book/78?index=16&mark"],
+    ["לא המדרש הוא העיקר, אלא המעשה", "אבות א, יז", "book/78?index=18&mark"],
+    ["דע מה למעלה ממך: עין רואה, ואוזן שומעת, וכל מעשיך בספר נכתבים", "אבות ב, א", "book/78?index=21&mark"],
+    ["עשה רצונו כרצונך, כדי שיעשה רצונך כרצונו", "אבות ב, ד", "book/78?index=24&mark"],
+    ["אל תאמר לכשאפנה אשנה, שמא לא תפנה", "אבות ב, ד", "book/78?index=24&mark"],
+    ["במקום שאין אנשים, השתדל להיות איש", "אבות ב, ה", "book/78?index=25&mark"],
+    ["וכל מעשיך יהיו לשם שמים", "אבות ב, יב", "book/78?index=32&mark"],
+    ["היום קצר והמלאכה מרובה", "אבות ב, טו", "book/78?index=35&mark"],
+    ["שנים שיושבין ויש ביניהן דברי תורה, שכינה שרויה ביניהם", "אבות ג, ב", "book/78?index=39&mark"],
+    ["סייג לחכמה שתיקה", "אבות ג, יג", "book/78?index=50&mark"],
+    ["חביב אדם שנברא בצלם", "אבות ג, יד", "book/78?index=51&mark"],
+    ["איזהו חכם? הלומד מכל אדם", "אבות ד, א", "book/78?index=57&mark"],
+    ["איזהו גבור? הכובש את יצרו", "אבות ד, א", "book/78?index=57&mark"],
+    ["איזהו עשיר? השמח בחלקו", "אבות ד, א", "book/78?index=57&mark"],
+    ["הוי רץ למצוה קלה ובורח מן העבירה, שמצוה גוררת מצוה", "אבות ד, ב", "book/78?index=58&mark"],
+    ["אל תהי בז לכל אדם... שאין לך אדם שאין לו שעה, ואין לך דבר שאין לו מקום", "אבות ד, ג", "book/78?index=59&mark"],
+    ["יפה שעה אחת בתשובה ומעשים טובים בעולם הזה, מכל חיי העולם הבא", "אבות ד, יז", "book/78?index=73&mark"],
+    ["אל תסתכל בקנקן, אלא במה שיש בו", "אבות ד, כ", "book/78?index=76&mark"],
+    ["הוי עז כנמר, וקל כנשר, רץ כצבי, וגבור כארי, לעשות רצון אביך שבשמים", "אבות ה, כ", "book/78?index=99&mark"],
+    ["הפך בה והפך בה, דכלא בה", "אבות ה, כב", "book/78?index=101&mark"],
+    ["לפום צערא אגרא", "אבות ה, כג", "book/78?index=102&mark"],
+    ["אין לך בן חורין אלא מי שעוסק בתלמוד תורה", "אבות ו, ב", "book/78?index=105&mark"],
+    ["כל מה שברא הקדוש ברוך הוא בעולמו, לא בראו אלא לכבודו", "אבות ו, יא", "book/78?index=114&mark"],
+    ["רחמנא ליבא בעי", "סנהדרין קו ע״ב", "book/125?index=4128"],
+    ["כל ישראל ערבים זה בזה", "שבועות לט ע״א", "book/127?index=1288"],
+    ["גדול תלמוד, שהתלמוד מביא לידי מעשה", "קידושין מ ע״ב", "book/121?index=1261"],
+    ["אין דברי תורה מתקיימין אלא במי שממית עצמו עליה", "ברכות סג ע״ב", "book/103?index=2834"],
+    ["הכל בידי שמים, חוץ מיראת שמים", "ברכות לג ע״ב", "book/103?index=1597"],
+    ["אחד המרבה ואחד הממעיט, ובלבד שיכוין לבו לשמים", "מנחות קי ע״א", "book/131?index=3976"],
+    ["תלמידי חכמים מרבים שלום בעולם", "ברכות סד ע״א", "book/103?index=2859"],
+    ["הרבה למדתי מרבותי, ומחברי יותר מרבותי, ומתלמידי יותר מכולן", "תענית ז ע״א", "book/111?index=158"],
+    ["או חברותא או מיתותא", "תענית כג ע״א", "book/111?index=676"],
+    ["יגעתי ומצאתי, תאמין", "מגילה ו ע״ב", "book/112?index=187"],
+    ["אין אדם עומד על דברי תורה אלא אם כן נכשל בהן", "גיטין מג ע״א", "book/120?index=1284"],
+    ["מה הוא חנון ורחום, אף אתה היה חנון ורחום", "שבת קלג ע״ב", "book/104?index=3280"],
+    ["גדולה הכנסת אורחים מהקבלת פני שכינה", "שבת קכז ע״א", "book/104?index=3029"],
+    ["כל המקיים נפש אחת מישראל, כאילו קיים עולם מלא", "סנהדרין לז ע״א", "book/125?index=1338"],
+    ["דרך ארץ קדמה לתורה", "ויקרא רבה ט, ג", "book/258?index=75"],
+    ["שויתי ה׳ לנגדי תמיד", "תהלים טז, ח", "book/28?index=185&mark"],
+    ["טעמו וראו כי טוב ה׳", "תהלים לד, ט", "book/28?index=507&mark"],
+    ["אור זרע לצדיק, ולישרי לב שמחה", "תהלים צז, יא", "book/28?index=1709&mark"],
+    ["קרוב ה׳ לכל קראיו, לכל אשר יקראהו באמת", "תהלים קמה, יח", "book/28?index=2610&mark"],
+    ["בכל דרכיך דעהו, והוא יישר ארחתיך", "משלי ג, ו", "book/30?index=64&mark"],
+    ["עץ חיים היא למחזיקים בה, ותמכיה מאשר", "משלי ג, יח", "book/30?index=76&mark"],
+    ["כי שבע יפול צדיק וקם", "משלי כד, טז", "book/30?index=719&mark"],
+    ["כמים הפנים לפנים, כן לב האדם לאדם", "משלי כז, יט", "book/30?index=815&mark"],
+    ["ועשו לי מקדש, ושכנתי בתוכם", "שמות כה, ח", "book/2?index=693&mark"],
+    ["כי קרוב אליך הדבר מאד, בפיך ובלבבך לעשותו", "דברים ל, יד", "book/5?index=857&mark"],
+    ["מלא כל הארץ כבודו", "ישעיהו ו, ג", "book/12?index=124&mark"],
+    ["אסתכל באורייתא וברא עלמא", "זוהר, פרשת תרומה", "search"],
+    ["לית אתר פנוי מניה", "תיקוני זוהר, תיקון נז", "search"],
+    ["נפש השנית בישראל היא חלק אלוה ממעל ממש", "תניא, פרק ב", "search"],
+    ["מצוה גדולה להיות בשמחה תמיד", "ליקוטי מוהר״ן תנינא, כד", "book/394?index=6731"],
+    ["אם אתה מאמין שיכולין לקלקל, תאמין שיכולין לתקן", "ליקוטי מוהר״ן תנינא, קיב", "book/394?index=6731"],
+    ["אין שום יאוש בעולם כלל", "ליקוטי מוהר״ן תנינא, עח", "book/394?index=6731"],
+    ["האדם צריך לעבור על גשר צר מאד מאד, והכלל והעיקר שלא יתפחד כלל", "ליקוטי מוהר״ן תנינא, מח", "book/394?index=6731"],
+    ["דע, כי צריך לדון את כל אדם לכף זכות", "ליקוטי מוהר״ן א, רפב", "book/394?index=6662"],
+    ["האדם לא נברא אלא להתענג על ה׳ ולהנות מזיו שכינתו", "מסילת ישרים, פרק א", "search"],
+    ["יסוד החסידות ושורש העבודה התמימה, הוא שיתברר ויתאמת אצל האדם מה חובתו בעולמו", "מסילת ישרים, פרק א", "search"],
+    ["עושה האמת מפני שהוא אמת", "רמב״ם, הלכות תשובה י, ב", "book/300?index=76&mark"],
+    ["אחרי הפעולות נמשכים הלבבות", "ספר החינוך, מצוה טז", "search"],
+    ["תתנהג תמיד לדבר בנחת לכל אדם ובכל עת", "אגרת הרמב״ן", "search"]
   ];
   // the month's own line; Adar of a leap year: Adar I takes "משנכנס אדר" and Adar II "עבדו את ה׳ בשמחה"
   var MONTH_LINES = {
-    tishrei: ["פִּתְחוּ לִי פֶּתַח כְּחֻדּוֹ שֶׁל מַחַט, וַאֲנִי פּוֹתֵחַ לָכֶם פְּתָחִים שֶׁיִּהְיוּ עֲגָלוֹת וּקְרוֹנוֹת נִכְנָסוֹת בּוֹ", "שיר השירים רבה ה, ב"],
-    cheshvan: ["לֹא עָלֶיךָ הַמְּלָאכָה לִגְמוֹר, וְלֹא אַתָּה בֶן חוֹרִין לִבָּטֵל מִמֶּנָּה", "אבות ב, טז"],
-    kislev: ["נֵר ה׳ נִשְׁמַת אָדָם", "משלי כ, כז"],
-    tevet: ["הַבָּא לִטָּהֵר מְסַיְּעִין אוֹתוֹ", "שבת קד ע״א"],
-    shevat: ["כִּי הָאָדָם עֵץ הַשָּׂדֶה", "דברים כ, יט"],
-    adar: ["מִשֶּׁנִּכְנַס אֲדָר מַרְבִּין בְּשִׂמְחָה", "תענית כט ע״א"],
-    adar2: ["עִבְדוּ אֶת ה׳ בְּשִׂמְחָה", "תהלים ק, ב"],
-    nisan: ["בְּכָל דּוֹר וָדוֹר חַיָּב אָדָם לִרְאוֹת אֶת עַצְמוֹ כְּאִלּוּ הוּא יָצָא מִמִּצְרַיִם", "פסחים קטז ע״ב"],
-    iyar: ["אֲנִי ה׳ רֹפְאֶךָ", "שמות טו, כו"],
-    sivan: ["בְּכָל יוֹם יִהְיוּ בְעֵינֶיךָ כַּחֲדָשִׁים", "רש״י דברים כו, טז"],
-    tamuz: ["אִם אֵין אֲנִי לִי, מִי לִי... וְאִם לֹא עַכְשָׁיו, אֵימָתַי", "אבות א, יד"],
-    av: ["כָּל הַמִּתְאַבֵּל עַל יְרוּשָׁלַיִם זוֹכֶה וְרוֹאֶה בְּשִׂמְחָתָהּ", "תענית ל ע״ב"],
-    elul: ["אֲנִי לְדוֹדִי וְדוֹדִי לִי", "שיר השירים ו, ג"]
+    tishrei: ["פִּתְחוּ לִי פֶּתַח כְּחֻדּוֹ שֶׁל מַחַט, וַאֲנִי פּוֹתֵחַ לָכֶם פְּתָחִים שֶׁיִּהְיוּ עֲגָלוֹת וּקְרוֹנוֹת נִכְנָסוֹת בּוֹ", "שיר השירים רבה ה, ב", "book/262?index=236"],
+    cheshvan: ["לֹא עָלֶיךָ הַמְּלָאכָה לִגְמוֹר, וְלֹא אַתָּה בֶן חוֹרִין לִבָּטֵל מִמֶּנָּה", "אבות ב, טז", "book/78?index=36&mark"],
+    kislev: ["נֵר ה׳ נִשְׁמַת אָדָם", "משלי כ, כז", "book/30?index=601&mark"],
+    tevet: ["הַבָּא לִטָּהֵר מְסַיְּעִין אוֹתוֹ", "שבת קד ע״א", "book/104?index=2445"],
+    shevat: ["כִּי הָאָדָם עֵץ הַשָּׂדֶה", "דברים כ, יט", "book/5?index=571&mark"],
+    adar: ["מִשֶּׁנִּכְנַס אֲדָר מַרְבִּין בְּשִׂמְחָה", "תענית כט ע״א", "book/111?index=881"],
+    adar2: ["עִבְדוּ אֶת ה׳ בְּשִׂמְחָה", "תהלים ק, ב", "book/28?index=1733&mark"],
+    nisan: ["בְּכָל דּוֹר וָדוֹר חַיָּב אָדָם לִרְאוֹת אֶת עַצְמוֹ כְּאִלּוּ הוּא יָצָא מִמִּצְרַיִם", "פסחים קטז ע״ב", "book/106?index=3583"],
+    iyar: ["אֲנִי ה׳ רֹפְאֶךָ", "שמות טו, כו", "book/2?index=429&mark"],
+    sivan: ["בְּכָל יוֹם יִהְיוּ בְעֵינֶיךָ כַּחֲדָשִׁים", "רש״י דברים כו, טז", "book/5?index=713&mark"],
+    tamuz: ["אִם אֵין אֲנִי לִי, מִי לִי... וְאִם לֹא עַכְשָׁיו, אֵימָתַי", "אבות א, יד", "book/78?index=15&mark"],
+    av: ["כָּל הַמִּתְאַבֵּל עַל יְרוּשָׁלַיִם זוֹכֶה וְרוֹאֶה בְּשִׂמְחָתָהּ", "תענית ל ע״ב", "book/111?index=930"],
+    elul: ["אֲנִי לְדוֹדִי וְדוֹדִי לִי", "שיר השירים ו, ג", "book/31?index=86&mark"]
   };
   function monthKey() {
     try {
@@ -6302,10 +6314,17 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     if (!MONTH_LINE) return null;
     var l = pickLine(), fresh = !lineShown; lineShown = true;
     return h("p", { class: "month-line" + (fresh && !STILL ? " ml-in" : "") },
-      h("span", { class: "ml-text", text: l[0] }), lineSource(l[1]));
+      h("span", { class: "ml-text", text: l[0] }), lineSource(l[1], l[2]));
   }
-  // the source as quiet text; when the Otzaria catalog has the exact place (and the address setting is the default), it opens there
-  function lineSource(ref) {
+  // the source of a line from the pool is always a link to Otzaria (its place is in the line itself); a member's line is a link only when
+  // the catalog has its exact place (and the address setting is the default), and otherwise stays quiet text
+  function lineSource(ref, otz) {
+    var title = "פתיחה באוצריא שבמחשב (רק אם התוכנה מותקנת)";
+    if (otz) {
+      var href = otz === "search" ? (T("otzaria.link") || "otzaria://open/detection?q={ref}").split("{ref}").join(encodeURIComponent(String(ref).replace(/["״“”]/g, "").trim()))
+        : "otzaria://open/" + otz;
+      return h("a", { class: "ml-src", href: href, title: title, text: ref });
+    }
     var c = h("cite", { class: "ml-src", text: ref });
     if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (cat) {
       var u = cat && otzUrl(cat, ref); if (!u || !c.parentNode) return;
@@ -6393,12 +6412,11 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
     var general = space("general");
     var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public && !t.serial && !(state.slowRead && state.slowRead.t === t.id); }).sort(function (a, b) { return b.ts - a.ts; });
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("h2", { text: "השראות" }), h("span", { class: "spacer" }),
-        general ? h("button", { class: "btn sm", type: "button", onclick: function () { openPublish("general", "inspiration"); } }, "כתיבת השראה") : null),
+      h("div", { class: "head" }, h("h2", { text: "השראות" })),
       inspHero(),
+      lineAddLine(),
       h("p", { class: "insp-page-intro", text: "מקום לקריאות קצרות ולמשפטים שנגעו בלב: משפט ומקורו, קטע ללמוד לאט, ודברים שמרוממים." }),
       slowReading(),
-      lineAddLine(),
       serialSection(),
       inspirationList(list));
   }
@@ -6599,8 +6617,13 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   }
   function lineAddLine() {
     if (!MONTH_LINE) return null;
-    return h("p", { class: "ml-add-line" }, "משפט שדיבר אליך, עם המקור שלו, יכול להופיע גם בראש דף הבית.",
-      h("button", { class: "side-empty-link", type: "button", onclick: function () { openModal({ kind: "lineAdd" }); } }, "הוספת משפט לסבב"));
+    // under the picture, two twin buttons: writing an inspiration, and adding a line to the changing line at the head of the page
+    function pill(label, fn) { return h("button", { class: "ml-add-btn", type: "button", onclick: fn }, h("span", { class: "ml-add-plus", "aria-hidden": "true", text: "＋" }), label); }
+    return h("div", { class: "ml-add-row" },
+      h("div", { class: "ml-add-btns" },
+        space("general") ? pill("כתיבת השראה", function () { openPublish("general", "inspiration"); }) : null,
+        pill("הוספת משפט לסבב", function () { openModal({ kind: "lineAdd" }); })),
+      h("p", { class: "ml-add-text", text: "משפט שדיבר אליך, עם המקור שלו, יכול להופיע כאן בראש הדף." }));
   }
   function lineAddModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
