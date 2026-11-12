@@ -3105,7 +3105,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
    (a fine gold line, clear inside, the figure in gold), in the top bar, the sidebar, the bell, the chat button and the chat lists */
 .topnav .nav-ct, .unread-b, .navitem .unread-b, .bell-badge, .top .bell-badge, .fab-badge, .panel h4 .aw-n {
   position: static; display: inline-flex !important; align-items: center; justify-content: center; align-self: flex-start; flex: none;
-  min-width: 12px !important; height: 12px !important; padding: 0 2.5px !important; box-sizing: border-box; margin: -.3em 0 0 4px;
+  min-width: 12px !important; height: 12px !important; padding: 0 2.5px !important; box-sizing: border-box; margin: -.3em 4px 0 0;
   border: .7px solid rgb(176 141 69 / .78) !important; border-radius: 6px !important; background: transparent !important; color: #94702f !important;
   font-family: "Heebo", var(--f-body) !important; font-size: 7.5px !important; font-weight: 500 !important; line-height: 1 !important; letter-spacing: 0;
   font-variant-numeric: tabular-nums lining-nums; text-box: trim-both cap alphabetic; text-align: center;
@@ -3125,7 +3125,7 @@ html body .top .topnav button:hover:not([aria-current="true"]) { background: rgb
 html body .top .topnav button[aria-current="true"] { color: #fbf4e3 !important; font-weight: 700 !important; text-shadow: none; }
 /* the word is what the glass is measured on; its count rides above its end like a superscript and does not move the glass */
 .topnav .nav-w { position: relative; display: inline-block; }
-html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-inline-end: calc(100% + 3px); margin: 0; vertical-align: baseline; }
+html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-inline-start: calc(100% + 3px); margin: 0; vertical-align: baseline; }
 /* the tab (Moshe, rounds 4-5): plain and really transparent, the way Apple does it: a touch of frosted glass behind the current place,
    rounded above, rising from the header's bottom edge. The page comes out of it: its last few pixels pass softly into the page's own colour,
    and at its foot a tiny inward curve (5px) on each side in exactly that colour. One crisp 1px hairline on the top and sides, fading out downward */
@@ -3142,12 +3142,10 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .topnav .nav-tab.glide { transition: left .35s cubic-bezier(.3, .7, .2, 1), width .35s cubic-bezier(.3, .7, .2, 1), opacity .2s ease; }
 @media (prefers-reduced-motion: reduce) { .topnav .nav-tab.glide { transition: none; } }
 #side .navitem.has-new .nm { flex: 0 1 auto; }
-/* Moshe 12.11.2026: the ring stands before the word (on its right): after the icon, before the name */
-.unread-b { order: -1; }
-:is(.navitem, .sp-top, .fold-btn, .dock-sw-row) > :first-child:not(.nm):not(.sp-name):not(.unread-b) { order: -2; }
-#side .navitem .unread-b { margin-inline-end: -3px; }
+/* Moshe 12.11.2026: the ring rides just after the word (on its left), like a superscript */
+#side .navitem .unread-b { margin-inline-end: auto; }
 /* the bell and the chat button: the ring rides on the icon's upper corner */
-.bell-badge, .top .bell-badge { position: absolute; top: -3px; inset-inline-end: -5px; margin: 0; }
+.bell-badge, .top .bell-badge { position: absolute; top: -3px; inset-inline-start: -5px; inset-inline-end: auto; margin: 0; }
 .fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .fab-badge { color: #d2b077 !important; border-color: rgb(210 176 119 / .8) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .fab-badge { color: #d2b077 !important; border-color: rgb(210 176 119 / .8) !important; }
