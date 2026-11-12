@@ -456,6 +456,7 @@
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
+    if (flash.stop) flash.stop();   // a page change ends a landing that is still holding its place (going back must not be pulled forward again)
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") recentY(leftThread, Math.round(lsc.scrollTop)); }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
@@ -503,7 +504,17 @@
     }
     setTimeout(function () {
       // a link to one message: once the new page is drawn (the animated change draws it a moment later), it lands on the message
-      if (pid) { (function land(n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); })(0); return; }
+      if (pid) {
+        var land = function (n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); };
+        var held = allItems().some(function (y) { return y.p.id === pid; });
+        if (held || !LIVE || !window.LADAAT_DB.loadPost) { land(0); return; }
+        // a message older than what the page holds: it is read (with its whole discussion, or the chat back to it), then the page lands on it
+        window.LADAAT_DB.loadPost(pid).then(function (ok) {
+          if (!ok) { toast("ההודעה כבר לא זמינה"); return; }
+          if (ui.space === sid) setTimeout(function () { land(0); }, 120);
+        }, function () { toast("ההודעה לא נטענה. אפשר לנסות שוב"); });
+        return;
+      }
       var s = space(sid);
       if (s && s.kind === "chat") {
         var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
@@ -514,7 +525,8 @@
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
-          first.scrollIntoView({ block: "center" }); first.classList.add("flash"); setTimeout(function () { first.classList.remove("flash"); }, 1400);
+          // the same steady landing as a link: held in place while pictures and older messages above it still load
+          flash(first.id.replace(/^post-/, ""), true);
           showTopPill();
         }
       }

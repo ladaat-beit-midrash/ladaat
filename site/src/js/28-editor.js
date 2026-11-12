@@ -520,6 +520,19 @@
   // every mark below becomes a DOM node made with textContent or a checked attribute: members' text is never taken as HTML,
   // and a link only opens when it is http or https
   var URL_OK = /^https?:\/\/[^\s<>"']+$/i;
+  // the site's own address with a place in it: opened in this page, through the same path as a link from a mail (openFromHash)
+  function siteHash(url) {
+    try {
+      var u = new URL(url, location.href);
+      if (!/^#(m|t|n)-[A-Za-z0-9._~-]+$/.test(u.hash)) return null;
+      var here = new URL(PAGE_URL, location.href);
+      return u.host === location.host || (u.host === here.host && u.pathname === here.pathname) ? u.hash : null;
+    } catch (e) { return null; }
+  }
+  function openSiteHash(hash, e) {
+    if (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); }
+    if (location.hash === hash) openFromHash(); else location.hash = hash;
+  }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
     var re = new RegExp("\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
@@ -549,8 +562,8 @@
         el.appendChild(sp);
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]));
-      else if (m[9] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }));
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }
+      else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] })); }
       else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, who.id); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, who.id); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(who.id); },

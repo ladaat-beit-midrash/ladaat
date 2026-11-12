@@ -138,24 +138,39 @@
     if (fold) { (ui.unfold = ui.unfold || {})[id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
     el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
     var sc = scrollerOf(el);
-    if (!sc || sc === document.scrollingElement || el.classList.contains("bubble")) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    if (!sc || sc === document.scrollingElement) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    if (flash.stop) flash.stop();   // one hold at a time: a newer jump replaces an older one
+    var bubble = el.classList.contains("bubble");
     function off() {
       var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
-      var nav = sc.querySelector(".thread-nav"), top = sc.getBoundingClientRect().top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
-      return el.getBoundingClientRect().top - top;
+      var sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
+      // a chat bubble sits in the middle of its talk; a message stands just under the discussion's sticky bar
+      if (bubble) return er.top + er.height / 2 - (sr.top + sc.clientHeight / 2);
+      var nav = sc.querySelector(".thread-nav"), top = sr.top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
+      return er.top - top;
     }
-    var stop = false, until = Date.now() + (instant ? 4000 : 2500), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
+    // still arriving above the message: older messages of the discussion, or pictures not loaded yet
+    function settling() {
+      var t = space(ui.space) && ui.thread ? thread(ui.thread) : null;
+      if (t && t.older && LIVE) return true;
+      var top = el.getBoundingClientRect().top;
+      return [].some.call(sc.querySelectorAll("img"), function (im) { return !im.complete && im.getBoundingClientRect().top < top; });
+    }
+    var stop = false, start = Date.now(), quiet = Date.now(), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
     function quit() { stop = true; }
-    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); }
+    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
+    flash.stop = quit;
     EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
     var glide = !instant && !STILL;
     // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
     sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
-    // after the glide (if any), the place is held: whatever grows above the message, it stays just under the bar
+    // after the glide (if any), the place is held for at least 3 seconds, and on while anything above it still loads (12 at most):
+    // whatever grows above the message, it stays where it landed
     setTimeout(function hold() {
       if (stop || (!el.isConnected && !document.getElementById("post-" + id))) { done(); return; }
-      var d = off(); if (Math.abs(d) > 2) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
-      if (Date.now() < until) setTimeout(hold, 50); else done();
+      var d = off(); if (Math.abs(d) > 2) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); quiet = Date.now(); }
+      var now = Date.now();
+      if (now - start < 12000 && (now - start < 3000 || settling() || now - quiet < 1500)) setTimeout(hold, 50); else done();
     }, glide ? 650 : 50);
   }
 

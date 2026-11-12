@@ -5866,6 +5866,7 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
+    if (flash.stop) flash.stop();   // a page change ends a landing that is still holding its place (going back must not be pulled forward again)
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") recentY(leftThread, Math.round(lsc.scrollTop)); }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
@@ -5913,7 +5914,17 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     }
     setTimeout(function () {
       // a link to one message: once the new page is drawn (the animated change draws it a moment later), it lands on the message
-      if (pid) { (function land(n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); })(0); return; }
+      if (pid) {
+        var land = function (n) { if (go.drawing && n < 12) { setTimeout(function () { land(n + 1); }, 30); return; } flash(pid, true); };
+        var held = allItems().some(function (y) { return y.p.id === pid; });
+        if (held || !LIVE || !window.LADAAT_DB.loadPost) { land(0); return; }
+        // a message older than what the page holds: it is read (with its whole discussion, or the chat back to it), then the page lands on it
+        window.LADAAT_DB.loadPost(pid).then(function (ok) {
+          if (!ok) { toast("ההודעה כבר לא זמינה"); return; }
+          if (ui.space === sid) setTimeout(function () { land(0); }, 120);
+        }, function () { toast("ההודעה לא נטענה. אפשר לנסות שוב"); });
+        return;
+      }
       var s = space(sid);
       if (s && s.kind === "chat") {
         var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
@@ -5924,7 +5935,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
-          first.scrollIntoView({ block: "center" }); first.classList.add("flash"); setTimeout(function () { first.classList.remove("flash"); }, 1400);
+          // the same steady landing as a link: held in place while pictures and older messages above it still load
+          flash(first.id.replace(/^post-/, ""), true);
           showTopPill();
         }
       }
@@ -10213,24 +10225,39 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
     if (fold) { (ui.unfold = ui.unfold || {})[id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
     el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
     var sc = scrollerOf(el);
-    if (!sc || sc === document.scrollingElement || el.classList.contains("bubble")) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    if (!sc || sc === document.scrollingElement) { el.scrollIntoView({ block: "center", behavior: instant ? "instant" : "smooth" }); return; }
+    if (flash.stop) flash.stop();   // one hold at a time: a newer jump replaces an older one
+    var bubble = el.classList.contains("bubble");
     function off() {
       var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
-      var nav = sc.querySelector(".thread-nav"), top = sc.getBoundingClientRect().top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
-      return el.getBoundingClientRect().top - top;
+      var sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
+      // a chat bubble sits in the middle of its talk; a message stands just under the discussion's sticky bar
+      if (bubble) return er.top + er.height / 2 - (sr.top + sc.clientHeight / 2);
+      var nav = sc.querySelector(".thread-nav"), top = sr.top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
+      return er.top - top;
     }
-    var stop = false, until = Date.now() + (instant ? 4000 : 2500), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
+    // still arriving above the message: older messages of the discussion, or pictures not loaded yet
+    function settling() {
+      var t = space(ui.space) && ui.thread ? thread(ui.thread) : null;
+      if (t && t.older && LIVE) return true;
+      var top = el.getBoundingClientRect().top;
+      return [].some.call(sc.querySelectorAll("img"), function (im) { return !im.complete && im.getBoundingClientRect().top < top; });
+    }
+    var stop = false, start = Date.now(), quiet = Date.now(), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
     function quit() { stop = true; }
-    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); }
+    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
+    flash.stop = quit;
     EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
     var glide = !instant && !STILL;
     // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
     sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
-    // after the glide (if any), the place is held: whatever grows above the message, it stays just under the bar
+    // after the glide (if any), the place is held for at least 3 seconds, and on while anything above it still loads (12 at most):
+    // whatever grows above the message, it stays where it landed
     setTimeout(function hold() {
       if (stop || (!el.isConnected && !document.getElementById("post-" + id))) { done(); return; }
-      var d = off(); if (Math.abs(d) > 2) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" });
-      if (Date.now() < until) setTimeout(hold, 50); else done();
+      var d = off(); if (Math.abs(d) > 2) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); quiet = Date.now(); }
+      var now = Date.now();
+      if (now - start < 12000 && (now - start < 3000 || settling() || now - quiet < 1500)) setTimeout(hold, 50); else done();
     }, glide ? 650 : 50);
   }
 
@@ -14719,6 +14746,19 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
   // every mark below becomes a DOM node made with textContent or a checked attribute: members' text is never taken as HTML,
   // and a link only opens when it is http or https
   var URL_OK = /^https?:\/\/[^\s<>"']+$/i;
+  // the site's own address with a place in it: opened in this page, through the same path as a link from a mail (openFromHash)
+  function siteHash(url) {
+    try {
+      var u = new URL(url, location.href);
+      if (!/^#(m|t|n)-[A-Za-z0-9._~-]+$/.test(u.hash)) return null;
+      var here = new URL(PAGE_URL, location.href);
+      return u.host === location.host || (u.host === here.host && u.pathname === here.pathname) ? u.hash : null;
+    } catch (e) { return null; }
+  }
+  function openSiteHash(hash, e) {
+    if (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); }
+    if (location.hash === hash) openFromHash(); else location.hash = hash;
+  }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
     var re = new RegExp("\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
@@ -14748,8 +14788,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
         el.appendChild(sp);
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]));
-      else if (m[9] != null) el.appendChild(h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }));
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }
+      else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] })); }
       else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, who.id); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, who.id); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(who.id); },
