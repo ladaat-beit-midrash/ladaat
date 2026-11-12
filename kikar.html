@@ -3212,6 +3212,37 @@ html.sw-quiet #main .unread-b, html.sw-quiet #side .unread-b, html.sw-quiet .fab
   border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; color: var(--accent) !important; }
 /* motion: only the shortest fades; nothing that rises, springs or glows */
 html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .12s !important; }
+/* Moshe 12.11.2026, a calmer site: the loftiness stays, but nothing that shouts or blooms.
+   1. The pictures of the pages (the scenes and the month's themes) as an old print: faded, a little translucent, never loud */
+.sw-scene img { filter: saturate(.55) contrast(.9) brightness(1.04) sepia(.06); }
+.sw-scene img.on { opacity: .62; }
+.sw-scene.sw-end img.on { opacity: .45; }
+.sw-scene.sw-veil img.on { opacity: .09; }
+html.sw-glass .dock-panel { background-blend-mode: luminosity; }
+/* 2. Gold only in the top bar. Everywhere else the ornaments, the fine lines, the rings and the seal turn to the site's blue,
+   through the shared tokens (--gold, --pres-gold); the top bar keeps its gold */
+:root { --gold: #5d82aa; --pres-gold: #4f739b; --pres-gold-hi: #a9c6e3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gold: #8fb3d9; --pres-gold: #8fb3d9; } }
+:root[data-theme="dark"] { --gold: #8fb3d9; --pres-gold: #8fb3d9; }
+.top { --gold: #b08d45; --pres-gold: #c29a52; --pres-gold-hi: #ecd8a2; }
+#side.side-cats > .side-cat:not(.cat-top) + .side-cat::before, #side.side-cats > .cat-top::after {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 60%, transparent) 30%, transparent 44%, transparent 56%, color-mix(in srgb, var(--gold) 60%, transparent) 70%, transparent) center / 100% 1px no-repeat; }
+#main .unread-b, #side .unread-b, .dock-panel .unread-b, .fab-badge, .panel h4 .aw-n {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent) !important; color: var(--accent) !important; box-shadow: none !important; }
+.mcard-mark { background: linear-gradient(180deg, #5d82aa 0%, #23405e 100%); -webkit-background-clip: text; background-clip: text; }
+html.sw-member-card .av:not(.ai), .mcard .mcard-face .mcard-main .av.av:not(.ai) {
+  background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, linear-gradient(color-mix(in srgb, var(--accent) 40%, var(--surface)), color-mix(in srgb, var(--accent) 40%, var(--surface))) border-box !important;
+  box-shadow: 0 1px 2px rgb(29 47 67 / .14) !important; }
+html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 1px 3px rgb(29 47 67 / .2) !important; }
+.members-cards .mcard-link:focus-visible .mcard-face { outline-color: var(--accent); }
+/* 3. Motion: light, short and smooth. The entry photo no longer drifts, a page of the daf no longer wipes across,
+   the highlight of a message is brief, and nothing takes half a second to arrive */
+.photo-bg .slide:only-child.on { animation: none; transform: none; }
+.post.flash::after, .bubble.flash::after, .article.flash::after { animation-duration: .6s; }
+.panel.daf-card.turning::after { animation: daf-fade .3s ease both; }
+html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
+.mcard-face { transition: transform .3s var(--m-out); }
+@media (prefers-reduced-motion: no-preference) { html:not(.sw-still) .sw-scene img { transition: opacity .3s ease; } }
 </style>
 
 <div dir="rtl" lang="he">
