@@ -549,14 +549,17 @@
       aiCheckPost(s, t, p);
     }
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) send(e); });
+    // the simplification scan (12.11.2026): "פרסום" comes only once there are words in the box, and goes again when it is emptied
+    var pubBtn = h("button", { class: "btn sm qs-pub", type: "submit" }, "פרסום");
+    function pubSync() { pubBtn.hidden = !String(ta.value || "").trim(); }
+    pubSync(); ta.addEventListener("input", pubSync); ta.addEventListener("keyup", pubSync);
     return h("form", { class: "qshare", onsubmit: send, "aria-label": "מחשבה קצרה" },
       h("div", { class: "row", style: "gap:6px;align-items:center" }, h("span", { class: "qs-kicker", text: "מחשבה קצרה" }), h("span", { class: "spacer" }),
         ta.rich ? h("button", { class: "act", type: "button", title: "סרגל העיצוב", "aria-label": "סרגל העיצוב", "aria-expanded": ui.qsBar ? "true" : "false", style: "padding:0 8px;font-size:1.05rem;line-height:1.3;color:var(--muted)", onclick: function (ev) {
           ui.qsBar = !ui.qsBar; var f = ev.currentTarget.closest("form"), bar = f && f.querySelector(".fmt-bar");
           if (bar) bar.style.display = ui.qsBar ? "" : "none"; ev.currentTarget.setAttribute("aria-expanded", ui.qsBar ? "true" : "false");
         } }, "⋯") : null), ta.rich ? (function () { var bar = fmtBar("qs-home"); if (!ui.qsBar) bar.style.display = "none"; return bar; })() : null, ta,
-      h("div", { class: "row" }, h("span", { class: "where", text: "תתפרסם בפורום כשרשור של שיח פתוח" }), h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "submit" }, "פרסום")));
+      h("div", { class: "row" }, h("span", { class: "where", text: "תתפרסם בפורום כשרשור של שיח פתוח" }), h("span", { class: "spacer" }), pubBtn));
   }
 
   // "מה חדש מאז ביקורך": what is unread (the same read marks as everywhere else), by place, newest first; nothing at all when nothing is new
@@ -619,12 +622,7 @@
     var waiting = awaitingList(items);
     ui.awaitShown = !!waiting.length;   // the tour skips its step on this panel when it is not drawn
     if (!waiting.length) return null;
-    // the week, from what the page holds and the member may see; married-only and circle places are left out of the figures
-    var mine = items.filter(function (x) { return x.p.ts >= week && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
-    var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length,
-      answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }).length, tagged = mine.filter(function (x) { return mentionsMe(x.p); }).length;
-    function n(k, one, many) { return k === 1 ? one : k + " " + many; }
-    var weekLine = [wrote ? n(wrote, "הודעה אחת שכתבת", "הודעות שכתבת") : null, answered ? n(answered, "תשובה אחת אליך", "תשובות אליך") : null, tagged ? n(tagged, "תיוג אחד", "תיוגים") : null].filter(Boolean);
+    // the line "השבוע שלך" is gone (the simplification scan, 12.11.2026)
     var list = capped("await", waiting, 4);
     function setOff(list) { prefsOf(state.me).awaitOff = list.slice(-300); save(); renderMain(); tabTitle(); }
     function letGo(pid) {
@@ -642,7 +640,6 @@
     }
     return h("div", { class: "panel await" },
       h("h4", null, "ממתין לתשובתך", h("span", { class: "aw-n", text: String(waiting.length) })),
-      weekLine.length ? h("p", { class: "aw-week" }, h("span", { class: "aw-wk", text: "השבוע שלך" }), weekLine.join(" · ")) : null,
       h("ul", { class: "feed aw-list" }, list.shown.map(function (x) {
         var li = feedRow(x, false);
         li.classList.add("aw-li");
@@ -741,7 +738,7 @@
             h("ul", { class: "act-list" }, fl.shown.map(function (t) {
               var n = threadNew(t);
               return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
-                icon("bookmark"), h("span", { class: "nm", text: t.title }), n ? h("span", { class: "new-pill", text: n + " חדשות" }) : h("span", { class: "where", text: "אין חדש" })));
+                icon("bookmark"), h("span", { class: "nm", text: t.title }), n ? h("span", { class: "new-pill", text: n + " חדשות" }) : null));   // no "אין חדש" (the simplification scan): a number only when something is new
             })), fl.more) : null,
           // empty panels are not drawn (Moshe 12.11.2026)
           events.length ? h("div", { class: "panel" }, h("h4", null, S("סיומים קרובים")),

@@ -67,7 +67,7 @@
         lead.author === AI ? aiNote() : null,
         actions(s, t, lead), marginEl(t, lead)) : null,
       lead ? ornRule("art-end") : null,   // the article ends as in a sefer, and the discussion begins
-      lead ? h("h3", { class: "disc-head", text: "הדיון במאמר · " + posts.length + " תגובות" }) : null,
+      lead ? h("h3", { class: "disc-head", text: "הדיון במאמר" }) : null,
       // the bar of tree or continuous reading and "N הודעות חדשות" is gone: the choice is in ⋯, and the discussion already opens at the first unread message
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
