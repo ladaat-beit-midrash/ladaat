@@ -760,6 +760,13 @@ function guardModels(c: any) {
   return { strong: /^[a-z0-9.\-]+$/.test(c.guardModel || "") ? c.guardModel : "gemini-3.6-flash",
     light: /^[a-z0-9.\-]+$/.test(c.guardLight || "") ? c.guardLight : GEMINI_DEFAULT };
 }
+// the strong model leaves a reserve of its day to "מה למדנו" and the other tasks (Moshe 12.11.2026: about 4 calls)
+const GUARD_RESERVE = 4;
+async function guardRoom(admin: any, key: string, c: any): Promise<void> {
+  const { strong } = guardModels(c);
+  const { data: used } = await admin.rpc("guard_model_used", { key, p_model: strong });
+  if (Number(used) >= modelLimits(strong, c).rpd - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
+}
 // one call: models in order; "busy" waits and tries again; the strong model's day being used stops the run (GuardStop)
 async function guardAsk(admin: any, c: any, models: string[], system: string, input: string, maxOut = 6000): Promise<{ out: any; model: string }> {
   const payload = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: input }] }],
@@ -803,6 +810,7 @@ async function guardReview(admin: any, key: string, c: any, rows: any[], example
   const history: Record<string, string> = {};
   (hist || []).forEach((h: any) => { if (h.summary && m.byId[h.author]) history[m.byId[h.author]] = m.mask(h.summary); });
   const { strong } = guardModels(c);
+  await guardRoom(admin, key, c);
   const { out, model } = await guardAsk(admin, c, [strong, strong], GUARD_PROMPT, JSON.stringify({ posts: m.posts, history, examples }));
   const ids = new Set(rows.map((r: any) => r.id));
   const keep = (a: any) => Array.isArray(a) ? a.filter((x: any) => x && ids.has(x.id)) : [];
@@ -855,6 +863,7 @@ async function guardRun(admin: any, key: string, mode: string): Promise<void> {
         const byLen = Object.keys(label).sort((x, y) => y.length - x.length);
         const mask = (s: string) => byLen.reduce((a, n) => a.split(n).join(label[n]), String(s || ""));
         const unmask = (s: string) => Object.keys(who).sort((x, y) => y.length - x.length).reduce((a, l) => a.split(l).join(who[l].name), String(s || ""));
+        await guardRoom(admin, key, c);
         const { out, model } = await guardAsk(admin, c, [strong, strong], GUARD_WEEK,
           JSON.stringify({ title: mask(t.title), posts: posts.map((p: any) => ({ author: label[p.author], text: mask(p.text) })) }), 2000);
         const authors = (Array.isArray(out?.authors) ? out.authors : []).filter((a: any) => who[a?.author])
@@ -884,7 +893,7 @@ async function guardDry(admin: any, key: string, run: string, offset: number, ba
     const m = guardMask(rows), names: Record<string, string> = {};
     Object.keys(m.label).forEach((n) => { names[m.label[n]] = n; });
     let used = strong, out: any = null, err = "";
-    try { const r = await guardAsk(admin, c, [strong, strong], GUARD_PROMPT, JSON.stringify({ posts: m.posts, history: {}, examples: GUARD_EXAMPLES })); out = r.out; used = r.model; }
+    try { await guardRoom(admin, key, c); const r = await guardAsk(admin, c, [strong, strong], GUARD_PROMPT, JSON.stringify({ posts: m.posts, history: {}, examples: GUARD_EXAMPLES })); out = r.out; used = r.model; }
     catch (e) { err = String((e as Error).message || e); }
     await admin.rpc("guard_dry_put", { key, p_run: run, p_batch: at, p_model: used, p_names: names, p_posts: rows.map((r: any) => r.id), p_result: out, p_error: err || null });
     if (err || b < batches - 1) { if (err) return; await wait(25000); }

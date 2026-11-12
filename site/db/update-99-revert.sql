@@ -8,6 +8,7 @@ drop function if exists public.guard_call(text);
 drop function if exists public.guard_put(text, text, jsonb);
 drop function if exists public.guard_threads(text, int);
 drop function if exists public.guard_examples(text, int);
+drop function if exists public.guard_model_used(text, text);
 drop function if exists public.guard_history(text, uuid[]);
 drop function if exists public.guard_pending(text, text, int);
 drop function if exists public.guard_key_ok(text);

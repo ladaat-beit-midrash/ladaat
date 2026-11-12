@@ -246,6 +246,17 @@ end $$;
 revoke all on function public.guard_history(text, uuid[]) from public, anon, authenticated;
 grant execute on function public.guard_history(text, uuid[]) to service_role;
 
+-- how many calls a model has taken in Google's day (midnight in California), so the watcher leaves its reserve to the other tasks
+create or replace function public.guard_model_used(key text, p_model text) returns int
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.guard_key_ok(key) then raise exception 'bad key'; end if;
+  return (select count(*)::int from ai_gemini_calls where model = p_model
+    and at >= (date_trunc('day', now() at time zone 'America/Los_Angeles') at time zone 'America/Los_Angeles'));
+end $$;
+revoke all on function public.guard_model_used(text, text) from public, anon, authenticated;
+grant execute on function public.guard_model_used(text, text) to service_role;
+
 -- the committee's decisions, as examples for the watcher: the short quote and the reason only, never the message itself
 create or replace function public.guard_examples(key text, p_lim int) returns table (text text, decision text, why text)
 language plpgsql stable security definer set search_path = public as $$
@@ -317,7 +328,7 @@ begin
       -- an urgent one is told to the guards at once (the others wait in the queue)
       if new_id is not null and lv = 3 then
         insert into notifications (to_member, kind, text, target, from_member)
-        select g2.id, 'admin', 'ועדת הפיקוח: המשגיח מציע לבדוק הודעה בדחיפות', jsonb_build_object('admin', 'guard'), null
+        select g2.id, 'admin', 'בדיקה דחופה: הודעה שמחכה להחלטה', jsonb_build_object('admin', 'guard'), null
         from (select id from profiles where is_admin and removed_at is null union select member_id from guard_committee) g2(id);
       end if;
     end loop;
@@ -359,10 +370,11 @@ revoke all on function public.guard_call(text) from public, anon, authenticated;
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     -- in UTC: the sweep every two hours from 08:15 to 22:15 Israel time (winter; one hour earlier in summer);
-    -- the night run every 10 minutes from 02:00 to 04:50 (it stops by itself when nothing waits or the strong model's day is used);
-    -- the weekly look on Motzei Shabbat at 23:30
+    -- the strong model's run every 10 minutes from 10:00 to 12:50 Israel time, right after Google renews its day (midnight in California),
+    -- so it never shares a day already used (Moshe 12.11.2026). It stops by itself when nothing waits or its share of the day is used.
+    -- (the job keeps its first name, ladaat-guard-night)
     perform cron.schedule('ladaat-guard-sweep', '15 6-20/2 * * *', $c$select public.guard_call('sweep')$c$);
-    perform cron.schedule('ladaat-guard-night', '*/10 0-2 * * *', $c$select public.guard_call('night') where exists (
+    perform cron.schedule('ladaat-guard-night', '*/10 8-10 * * *', $c$select public.guard_call('night') where exists (
       select 1 from public.posts p left join public.guard_seen s on s.post_id = p.id where p.created_at > now() - interval '3 days' and s.reviewed_at is null and p.author is not null)$c$);
     -- the weekly look: every 10 minutes on Motzei Shabbat from 23:00 to 00:50, three threads at a time, until none is left
     perform cron.schedule('ladaat-guard-week', '*/10 21-22 * * 6', $c$select public.guard_call('week')$c$);
