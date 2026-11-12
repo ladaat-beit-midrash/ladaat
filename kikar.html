@@ -3174,6 +3174,23 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 .teiku-form { max-width: 540px; margin: 30px auto; text-align: center; }
 .teiku-form input { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 7px 0; font: .95rem var(--f-display); color: var(--ink); text-align: center; outline: none; margin-top: 12px; }
 .teiku-chip { font: .78rem var(--f-display); color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--gilt) 70%, transparent); padding-bottom: 1px; }
+/* Moshe 12.11.2026, the postmodern ideas (8): "נדודים", a quiet way to a random old discussion */
+.wander-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 5px 4px; font: .84rem var(--f-body); color: var(--accent); cursor: pointer; }
+.wander-btn .ic { width: 16px; height: 16px; }
+.wander-btn:hover { text-decoration: underline; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.wander-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 8px 0; font: .78rem var(--f-body); color: var(--muted); border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, transparent); }
+.wander-bar b { font-weight: 500; color: var(--accent); } .wander-bar .spacer { flex: 1; }
+.wander-bar .ic { width: 15px; height: 15px; color: var(--accent); }
+.wander-bar button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); cursor: pointer; }
+/* (9): "מה זה מזכיר", three discussions that are truly near, by sources, tags and words */
+.remind { margin: 34px 0 28px; }
+.remind-h { font: 1.02rem var(--f-display); color: var(--accent); margin: 12px 0 16px; text-align: center; }
+.remind-g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 34px; }
+.remind-i { display: block; text-align: right; border: 0; border-top: 1px solid color-mix(in srgb, var(--accent) 12%, transparent); background: none; padding: 12px 0 4px; cursor: pointer; color: inherit; font: inherit; }
+.remind-i:hover .remind-t { color: var(--accent); }
+.remind-t { font: 1rem/1.5 var(--f-display); color: var(--ink); transition: color .2s; }
+.remind-why { font: .72rem var(--f-body); color: var(--accent); margin-top: 7px; opacity: .85; }
+.remind-d { font: .7rem var(--f-body); color: var(--muted); margin-top: 3px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -3634,6 +3651,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
   function reactInfo(e) { return CHAT_REACT[e] || REACT[e] || { icon: "like", label: "סימון" }; }
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
+    wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
     textlines: "M5 7h14M5 12h14M5 17h9",
     like: "M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zm0 0l3.6-6.4A1.6 1.6 0 0 1 13.5 4.6L12.8 9H18a2 2 0 0 1 2 2.3l-1.2 6.9A2 2 0 0 1 16.8 20H7",
@@ -5868,6 +5886,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
+        s.kind === "forum" ? wanderBtn() : null,
         // a circle's forum and chat are two doors of one place
         partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
         s.circle && s.owner === state.me ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "circleMembers" }); } }, "חברי הקבוצה") : null,
@@ -8831,6 +8850,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } }, "כל השרשורים ב" + s.name),
       // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
       // with the thread's tools at its far (left) end
+      wanderBar(s, t),
       h("div", { class: "thread-title" },
         h("h2", { text: t.title }),
         h("div", { class: "row th-meta" },
@@ -8876,6 +8896,7 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       teikuEl(s, t),
+      relatedEl(s, t),
       composer(s, t)
     );
   }
@@ -9144,6 +9165,174 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
       h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
       h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
         can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
+  }
+
+  // ----- the discussions this member may read, light: for "מה זה מזכיר" and "נדודים" (thread_corpus, update-98.sql; the sample site: its own) -----
+  function corpusNow() {
+    if (LIVE && window.LADAAT_DB.corpus) return window.LADAAT_DB.corpus().catch(function () { return corpusLocal(); });
+    return Promise.resolve(corpusLocal());
+  }
+  function corpusLocal() {
+    return visibleThreads().filter(function (t) { return t.kind !== "inspiration"; }).map(function (t) {
+      var ps = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), refs = [];
+      ps.forEach(function (p) { (p.sources || []).forEach(function (x) { if (x && x.ref && refs.indexOf(x.ref) === -1) refs.push(x.ref); }); });
+      return { id: t.id, spaceId: t.spaceId, title: t.title, tags: t.tags || [], refs: refs,
+        body: ((t.abstract || "") + " " + ps.filter(function (p) { return p.author !== AI; }).map(function (p) { return String(p.text || "").slice(0, 1200); }).join(" ")).slice(0, 4000),
+        ts: t.ts, last: ps.reduce(function (m, p) { return Math.max(m, p.ts || 0); }, t.ts), n: ps.length };
+    });
+  }
+  function openCorpusThread(c) {
+    var x = thread(c.id);
+    if (x && space(x.spaceId)) { go(x.spaceId, x.id); return; }
+    location.hash = "#t-" + c.id;   // an older discussion is read first (openFromHash)
+  }
+
+  // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
+  function wanderBtn() {
+    return h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+  }
+  function wander() {
+    corpusNow().then(function (all) {
+      var cur = ui.thread, seen = ui.wanderSeen = ui.wanderSeen || [];
+      var ok = function (c, days) { return c.id !== cur && c.n >= 2 && Date.now() - (c.last || c.ts) > days * DAY && seen.indexOf(c.id) === -1; };
+      var pool = all.filter(function (c) { return ok(c, 30); });
+      if (pool.length < 3) pool = all.filter(function (c) { return ok(c, 7); });
+      if (!pool.length) { ui.wanderSeen = []; pool = all.filter(function (c) { return c.id !== cur && c.n >= 2; }); }
+      if (!pool.length) { toast("עוד אין כאן דיונים ישנים לנדוד אליהם"); return; }
+      var c = pool[Math.floor(Math.random() * pool.length)];
+      seen.push(c.id); if (seen.length > 40) seen.shift();
+      ui.wandered = c.id;
+      openCorpusThread(c);
+    }, function () { toast("הנדודים לא נפתחו הפעם. אפשר לנסות שוב"); });
+  }
+  function wanderBar(s, t) {
+    if (ui.wandered !== t.id) return null;
+    var who = {}; t.posts.forEach(function (p) { if (!p.deleted && p.author && p.author !== AI) who[p.author] = 1; });
+    var n = Object.keys(who).length;
+    return h("div", { class: "wander-bar" }, icon("wander"),
+      h("span", null, "הגעת לכאן ", h("b", { text: "בנדודים" }), " · דיון מ" + hebFmt({ month: "long", year: "numeric" }).format(t.ts) + (n > 1 ? ", שהשתתפו בו " + n + " חברים" : "")),
+      h("span", { class: "spacer" }),
+      h("button", { type: "button", onclick: wander }, "עוד נדודים"));
+  }
+
+  // ----- "מה זה מזכיר" (Moshe 12.11.2026): at the end of a discussion, up to three that are truly near it -----
+  // No AI and no cost: shared sources (the same daf counts most, the same masechet a little), shared tags, and the words themselves
+  // (TF-IDF over titles and texts, Hebrew prefixes and final letters folded). Below a real connection, nothing is shown.
+  var REL_STOP = ("את של על זה זו זאת הוא היא הם הן לא אם כי אבל גם יש אין מה כל עם אני אתה אנחנו רק כך כמו אלא או היה היתה היו אחד אחת " +
+    "יותר מאוד כאן שם עוד כבר אז לו לה להם אצל אותו אותה אותם שלו שלה שלי שלך שלנו מי איך למה כדי אחר אחרי לפני בין תחת מתוך עצמו " +
+    "דבר דברים הזה הזאת האלה אלה כאשר כשם ולא שלא שהוא שהיא שזה ואם ואין ויש וכן כן אפשר צריך נראה לומר אומר אמר אמרו כתב כתבו " +
+    "ממש פשוט נכון בעצם בדיוק הרבה קצת טוב שאלה תשובה דיון שני שתי שנים אינה אינו אינם כמה כלל במה מהו להיות רוצה רוצים עולם בעולם " +
+    "כוח פעם פעמים יום ימים אדם אנשים חושב חושבים יודע לדעת הכל כולם עכשיו תמיד באמת דווקא ממנו ממנה אותי אותך אליו אליה עליו עליה " +
+    "כאילו כלומר אולי ודאי מצד יכול יכולים צריכים אפילו בלי רבה רבים מעט גדול קטן קטנה חדש ראשון שני שלישי עצמי בשביל מאד הייתי " +
+    "חבר חברים כתבת שאלת כתוב תודה שלום נא לכם לנו אצלנו אצלי לגבי בנוגע שאני שאתה שאנחנו שיש שאין שהם וזה וגם ואני").split(" ");
+  var REL_STOPSET = {}; REL_STOP.forEach(function (w) { REL_STOPSET[w] = 1; });
+  function relStem(w) {
+    w = w.replace(/[ךםןףץ]/g, function (c) { return { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" }[c]; });
+    for (var i = 0; i < 2 && w.length >= 4 && "והבלשכמ".indexOf(w[0]) !== -1; i++) w = w.slice(1);
+    return w;
+  }
+  function relWords(text) {
+    var out = {}, shown = {};
+    String(text || "").replace(/[\u0591-\u05C7"'״׳]/g, "").split(/[^\u05D0-\u05EAa-z0-9]+/i).forEach(function (raw) {
+      if (raw.length < 3 || REL_STOPSET[raw]) return;
+      var w = relStem(raw.toLowerCase());
+      if (w.length < 3 || REL_STOPSET[w]) return;
+      out[w] = (out[w] || 0) + 1; if (!shown[w] || raw.length < shown[w].length) shown[w] = raw;
+    });
+    return { tf: out, shown: shown };
+  }
+  // a source as "masechet daf" and as "masechet" alone: from the sources, and from the text (REF_RE, the Bavli)
+  function relRefs(c) {
+    var full = {}, book = {}, label = {};
+    function add(b, daf, lab) { b = b.trim(); if (!b) return; book[b] = 1; if (daf) { var k = b + " " + daf; full[k] = 1; label[k] = lab || k; } label[b] = label[b] || b; }
+    (c.refs || []).forEach(function (r) {
+      var m = /^(.*?)\s+(?:דף\s+)?([א-ת]{1,3})["״׳']?\s*[,.:]?\s*(?:ע["״']?)?([אב])?["״׳']?$/.exec(String(r).replace(/[\u0591-\u05C7]/g, "").trim());
+      if (m) add(m[1], m[2], m[1] + " " + m[2]); else add(String(r), null);
+    });
+    var re = new RegExp(REF_RE.source, "g"), mm;
+    while ((mm = re.exec(c.body || ""))) add(mm[1], String(mm[2]).replace(/["״׳']/g, ""), mm[1] + " " + String(mm[2]).replace(/["״׳']/g, ""));
+    return { full: full, book: book, label: label };
+  }
+  var relIndex = null;
+  function relBuild(all) {
+    if (relIndex && relIndex.all === all) return relIndex;
+    var df = {}, tagDf = {}, docs = {};
+    all.forEach(function (c) {
+      var t = relWords(c.title), b = relWords(c.body), tf = {};
+      Object.keys(b.tf).forEach(function (w) { tf[w] = (tf[w] || 0) + b.tf[w]; });
+      Object.keys(t.tf).forEach(function (w) { tf[w] = (tf[w] || 0) + 3 * t.tf[w]; });   // the title says what the discussion is about
+      Object.keys(tf).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+      (c.tags || []).forEach(function (g) { tagDf[g] = (tagDf[g] || 0) + 1; });
+      docs[c.id] = { c: c, tf: tf, shown: Object.assign({}, b.shown, t.shown), refs: relRefs(c) };
+    });
+    var N = all.length || 1;
+    Object.keys(docs).forEach(function (id) {
+      var d = docs[id], v = {}, norm = 0;
+      Object.keys(d.tf).forEach(function (w) {
+        if (df[w] < 2 && N > 3) return;   // a word no other discussion has cannot join two of them
+        if (df[w] > N * 0.5 && N > 6) return;   // nor one that almost all of them have
+        var x = (1 + Math.log(d.tf[w])) * Math.log(1 + N / df[w]); v[w] = x; norm += x * x;
+      });
+      d.v = v; d.norm = Math.sqrt(norm) || 1;
+    });
+    relIndex = { all: all, docs: docs, tagDf: tagDf, N: N };
+    return relIndex;
+  }
+  function relFor(id, all) {
+    var ix = relBuild(all), me = ix.docs[id];
+    if (!me) return [];
+    var out = [], cosAll = [];
+    Object.keys(ix.docs).forEach(function (oid) {
+      if (oid === id) return;
+      var o = ix.docs[oid], dot = 0, words = [];
+      Object.keys(me.v).forEach(function (w) { if (o.v[w]) { var x = me.v[w] * o.v[w]; dot += x; words.push([w, x]); } });
+      var cos = dot / (me.norm * o.norm);
+      var dafs = Object.keys(me.refs.full).filter(function (k) { return o.refs.full[k]; });
+      var books = Object.keys(me.refs.book).filter(function (k) { return o.refs.book[k]; });
+      var tags = (me.c.tags || []).filter(function (g) { return (o.c.tags || []).indexOf(g) !== -1; });
+      var tagW = tags.reduce(function (a, g) { return a + Math.log(1 + ix.N / (ix.tagDf[g] || 1)); }, 0) / Math.log(1 + ix.N);
+      var score = cos + (dafs.length ? 0.35 + 0.1 * (dafs.length - 1) : 0) + (books.length ? 0.08 : 0) + 0.06 * Math.min(tagW, 2);
+      // a real connection: the same daf, or words that truly meet (with a tag or a masechet beside them, a little less is enough)
+      cosAll.push(cos);
+      if (!dafs.length && cos < 0.12) return;
+      words.sort(function (a, b) { return b[1] - a[1]; });
+      var why = dafs.length ? me.refs.label[dafs[0]] : books.length ? books[0] : null;
+      var bits = [why, tags[0] || null];
+      // without a shared source, the two words that join them most (only words of weight, of four letters or more)
+      if (!why) bits = [words.filter(function (x) { return x[0].length >= 4 || (me.shown[x[0]] || "").length >= 4; }).slice(0, 2).map(function (x) { return me.shown[x[0]] || o.shown[x[0]] || x[0]; }).join(", ") || null, tags[0] || null];
+      out.push({ c: o.c, score: score, cos: cos, daf: dafs.length > 0, near: books.length > 0 || tags.length > 0, why: bits.filter(Boolean).join(" · ") });
+    });
+    // a real connection stands out from what this discussion shares with all the others: the same daf, or words well above the usual
+    var mean = cosAll.reduce(function (a, x) { return a + x; }, 0) / (cosAll.length || 1);
+    var sd = Math.sqrt(cosAll.reduce(function (a, x) { return a + (x - mean) * (x - mean); }, 0) / (cosAll.length || 1));
+    var bar = Math.max(0.2, mean + 1.6 * sd);
+    out = out.filter(function (r) { return r.daf || r.cos >= bar || (r.near && r.cos >= Math.max(0.16, bar - 0.06)); });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 3);
+  }
+  function relatedEl(s, t) {
+    if (t.kind === "inspiration") return null;
+    ui.relCache = ui.relCache || {};
+    var box = h("div", { class: "remind", hidden: true });
+    function paint(items) {
+      if (!items.length) { box.hidden = true; return; }
+      box.hidden = false;
+      box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "מה זה מזכיר" }),
+        h("div", { class: "remind-g" }, items.map(function (r) {
+          return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
+            h("div", { class: "remind-t", text: r.c.title }),
+            r.why ? h("div", { class: "remind-why", text: "גם כאן: " + r.why }) : null,
+            h("div", { class: "remind-d", text: hebFmt({ month: "long", year: "numeric" }).format(r.c.last || r.c.ts) + " · " + (r.c.n === 1 ? "הודעה אחת" : r.c.n + " הודעות") }));
+        })));
+    }
+    var hit = ui.relCache[t.id];
+    if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
+    corpusNow().then(function (all) {
+      var items = relFor(t.id, all);
+      ui.relCache[t.id] = { at: Date.now(), items: items };
+      if (document.body.contains(box)) paint(items);
+    }, function () {});
+    return box;
   }
 
   // any member can tag a thread from the fixed list; the author and the admin can also remove tags.
