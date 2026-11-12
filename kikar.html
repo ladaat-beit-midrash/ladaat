@@ -5046,8 +5046,8 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
     var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש"; var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
-      h("button", { class: "hist", type: "button", "aria-label": "חזרה לעמוד הקודם", title: "חזרה", disabled: !hist.back.length, onclick: goBack }, icon("next")),
-      h("button", { class: "hist", type: "button", "aria-label": "קדימה", title: "קדימה", disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
+      h("button", { class: "hist", type: "button", "aria-label": histLabel("חזרה", hist.back), title: histLabel("חזרה", hist.back), disabled: !hist.back.length, onclick: goBack }, icon("next")),
+      h("button", { class: "hist", type: "button", "aria-label": histLabel("קדימה", hist.fwd), title: histLabel("קדימה", hist.fwd), disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
     histNode().replaceChildren(arrows);
     // what is still unread in each place, in a small gold ring beside its name (the side bar no longer lists these places)
     var gen = space("general");
@@ -5359,6 +5359,26 @@ html body .top .topnav button[aria-current="true"] { color: #fffaf0 !important; 
   function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go(v.space, v.thread, null, true); if (v.space === "__topics") { ui.tag = v.tag; render(); } }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
+  // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
+  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
+    __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
+    __search: "חיפוש", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
+  function histName(v) {
+    if (!v) return "";
+    var t = v.thread && thread(v.thread), sp = space(v.space);
+    if (t && sp && canSee(sp) && !threadHidden(t)) return t.title;
+    if (sp && canSee(sp)) return spaceTitle(sp);
+    if (v.space === "__profile" && v.profile && state.users.some(function (u) { return u.id === v.profile; })) return v.profile === state.me ? "הפרופיל שלי" : user(v.profile).name;
+    if (v.space === "__topics" && v.tag) return v.tag;
+    if (v.space === "__events") return S("סיומים");
+    if (v.space === "__articles") return W("מאמרים ודיונים", "מאמרים וחידושים");
+    return HIST_PAGES[v.space] || "";
+  }
+  function histLabel(word, list) {
+    var name = list.length ? histName(list[list.length - 1]) : "";
+    if (name.length > 48) name = name.slice(0, 47) + "…";
+    return name ? word + " ל: " + name : word;
+  }
   // a discussion or chat is marked read when it opens; what arrived while it stayed open on the screen was seen too, so leaving it
   // moves the read mark forward, and those messages do not come back as "חדשה" in the lists
   function leaveRead() {
