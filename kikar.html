@@ -177,7 +177,6 @@ img.av { object-fit: cover; }
 .hovercard .hc-learn, .hovercard .hc-bio { font-size: .84rem; line-height: 1.5; }
 .hovercard .hc-bio { color: var(--muted); }
 .hovercard .hc-on { font-size: .8rem; color: var(--gilt); display: flex; align-items: center; }
-.re-root { font-size: .78rem; color: var(--muted); }
 .members { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .member-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .member-card:hover { border-color: var(--accent); }
@@ -196,7 +195,6 @@ img.av { object-fit: cover; }
 .pbio { margin: 4px 0 6px; max-width: 62ch; font-size: 1.02rem; }
 @media (max-width: 760px) { .profile-head { flex-direction: column; align-items: center; text-align: center; } }
 /* academic reading: serif bodies, measured line length */
-.post .body { font-family: var(--f-display); font-size: 1.07rem; line-height: 1.8; max-width: 72ch; }
 .thread-title { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .thread-title h2 { font-size: 1.75rem; font-weight: 700; }
 .thread-title .tags { margin-top: 6px; }
@@ -373,8 +371,9 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
    the side bar and the header buttons in the same face as the main menu */
 .chat-panel .bubble .bx, .chat-panel .bubble .body, .chat-panel .composer textarea { font-family: "Heebo", var(--f-body) !important; }
 .chat-panel .bubble .body { font-size: .95rem; line-height: 1.5; }
-.post .body, .article .body { font-family: "Heebo", var(--f-body) !important; font-weight: 400; font-size: .95rem; line-height: 1.65; letter-spacing: 0; color: color-mix(in srgb, var(--ink) 92%, var(--surface)); }
-.article .body { font-size: 1rem; line-height: 1.75; }
+/* the reading text (Moshe 12.11.2026, "לא מאוד"): a touch larger than before, with a little more air between the lines */
+.post .body, .article .body { font-family: "Heebo", var(--f-body) !important; font-weight: 400; font-size: 1rem; line-height: 1.74; letter-spacing: 0; color: color-mix(in srgb, var(--ink) 92%, var(--surface)); max-width: 72ch; }
+.article .body { font-size: 1.04rem; line-height: 1.8; max-width: 70ch; }
 #side .navitem, #side h3, .top .pub-btn, .top .admin-btn, .top .me-btn { font-family: var(--f-display) !important; }
 #side .navitem .nm { font-size: 1.04rem; font-weight: 500; letter-spacing: .01em; }
 #side .navitem[aria-current="true"] .nm { font-weight: 700; }
@@ -1232,7 +1231,7 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .react-pop[hidden] { display: flex; opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(6px) scale(.94);
   transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
 .react { border-radius: 999px !important; padding: 2px 10px 2px 8px !important; font-size: .82rem !important; font-weight: 600; }
-.act { display: inline-flex !important; align-items: center; gap: 5px; color: var(--accent) !important; font-weight: 600; }
+.act { display: inline-flex; align-items: center; gap: 5px; color: var(--accent) !important; font-weight: 600; }
 .act:hover .ic, .act[aria-pressed="true"] .ic { fill: var(--accent-soft); }
 .react { gap: 5px !important; color: var(--accent) !important; background: var(--surface) !important; border-color: var(--line) !important; }
 .react .ic { width: 16px; height: 16px; }
@@ -1254,7 +1253,6 @@ html.photos #scroller { background: linear-gradient(color-mix(in srgb, var(--bg)
 .article .byline { display: flex; gap: 10px; align-items: center; }
 .article .byline .where { font-size: .84rem; color: var(--muted); }
 .article .abstract { margin: 0; font-family: var(--f-display); font-style: italic; font-size: 1.12rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 12px; }
-.article .body { font-family: var(--f-display); font-size: 1.16rem; line-height: 1.9; max-width: 70ch; }
 .disc-head { margin: 8px 0 0; font-family: var(--f-display); font-size: 1.2rem; display: flex; align-items: center; gap: 12px; }
 .disc-head::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 /* 11.11.2026: an article's abstract as a quiet lead, upright (Hebrew has no true italic) with a soft blue bar, the language of the
@@ -2463,6 +2461,18 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   border: 1px solid var(--line); border-top: none; border-radius: 0 0 12px 12px; box-shadow: 0 6px 18px -10px rgb(15 35 64 / .25);
   opacity: 0; transform: translateY(-8px); transition: opacity .22s ease, transform .28s var(--m-out); }
 #lx-bar.on.stuck .lx-ttl { opacity: 1; transform: none; }
+#lx-bar.has-next .lx-ttl { padding-left: 210px; }
+#lx-bar .lx-next { position: absolute; top: 7px; height: 28px; padding: 0 13px; border: none; border-radius: 999px; pointer-events: auto; cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: .8rem; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--surface) 84%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 45%, transparent), 0 4px 14px -6px rgb(15 35 64 / .28);
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+#lx-bar .lx-next:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 70%, transparent), 0 6px 16px -6px rgb(15 35 64 / .32); }
+#lx-bar .lx-next:active { transform: scale(.97); }
+#lx-bar .lx-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#lx-bar:not(.on) .lx-next { display: none; }
+@media (prefers-reduced-motion: no-preference) { #lx-bar .lx-next:not([hidden]) { animation: lx-next-in .24s var(--m-out) both; } }
+@keyframes lx-next-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media print { #lx-bar { display: none !important; } }
 /* marking a message (LX_REACT) and one's own new message (LX_NEWPOST) */
 @media (prefers-reduced-motion: no-preference) {
@@ -2691,6 +2701,7 @@ html.sw-one-nav .topnav { visibility: hidden; }
 html.sw-fs-s { --fs-k: .92; } html.sw-fs-l { --fs-k: 1.12; } html.sw-fs-xl { --fs-k: 1.26; }
 html.sw-fs-s .post .body, html.sw-fs-l .post .body, html.sw-fs-xl .post .body, html.sw-fs-s .article .body, html.sw-fs-l .article .body, html.sw-fs-xl .article .body,
 html.sw-fs-s .src .txt, html.sw-fs-l .src .txt, html.sw-fs-xl .src .txt, html.sw-fs-s .bubble .bx, html.sw-fs-l .bubble .bx, html.sw-fs-xl .bubble .bx { font-size: calc(.95rem * var(--fs-k)) !important; }
+html.sw-fs-s .post .body, html.sw-fs-l .post .body, html.sw-fs-xl .post .body, html.sw-fs-s .article .body, html.sw-fs-l .article .body, html.sw-fs-xl .article .body { font-size: calc(1rem * var(--fs-k)) !important; }
 /* a member who turned motion off */
 html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 /* the computer's own "reduce motion": every motion ends at once (a near-zero time rather than none, so code that waits for an animation's end still hears it).
@@ -2757,6 +2768,50 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 /* audit 10.11.2026: after the thin line, the keeping actions rest at half voice and come up with the message under the pointer or in focus */
 .post .acts-sep ~ .act, .article .acts-sep ~ .act { transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
 .post:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]), .article:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]) { opacity: .5; }
+/* Moshe 12.11.2026, a quieter page: under each message only "השב" stands at rest, in a calm blue; the rest (.sec) comes up softly with the
+   message under the pointer or in keyboard focus. What the member gave (a saved message) stays in view; an open "⋯" keeps its row open */
+.acts .sec { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.post .acts .act.act-reply, .article .acts .act.act-reply { color: color-mix(in srgb, var(--accent) 86%, var(--ink)) !important; }
+.post .acts .act.act-reply:hover, .article .acts .act.act-reply:hover { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.acts .sec > * { transition: opacity var(--m-fast) var(--m-hover), visibility 0s; }
+.post:not(:hover):not(:focus-within):not(:has(.more-menu)) .acts .sec > :not([aria-pressed="true"]),
+.article:not(:hover):not(:focus-within):not(:has(.more-menu)) .acts .sec > :not([aria-pressed="true"]) { opacity: 0; visibility: hidden; transition: opacity var(--m-fast) var(--m-hover), visibility 0s var(--m-fast); }
+body:has(.tour-spot) .acts .sec > * { opacity: 1 !important; visibility: visible !important; }
+/* the writing box: its format bar comes only while one writes in it (and during the tour, which points at it) */
+#main .composer .fmt-bar { max-height: 90px; transition: opacity .2s ease, max-height .24s var(--m-out), padding .24s var(--m-out), margin .24s var(--m-out), visibility 0s; }
+#main .composer:not(:focus-within) .fmt-bar { max-height: 0; opacity: 0; padding-block: 0; margin-block: -4px; overflow: hidden; visibility: hidden;
+  transition: opacity .16s ease, max-height .22s var(--m-out), padding .22s var(--m-out), margin .22s var(--m-out), visibility 0s .22s; }
+body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; padding-block: 3px; margin-block: 0; visibility: visible; }
+/* the thread's head: the name, then one line of quiet facts with the tools at its far end */
+.thread-title > h2 { margin: 0 0 6px; }
+.thread-title .th-meta { gap: 8px; align-items: center; flex-wrap: wrap; row-gap: 4px; }
+.th-sub { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0; color: var(--muted); font-size: .86rem; }
+.th-sub > * + *::before { content: "·"; margin: 0 7px; color: color-mix(in srgb, var(--gilt) 70%, var(--muted)); }
+.th-sub time { cursor: default; }
+/* a thread row: the faces of who took part, a little overlapped, where the view counter was; "טיוטה שלך" in a soft gold-edged word */
+.tr-people { display: inline-flex; align-items: center; flex-direction: row; padding-inline-start: 6px; }
+.tr-people .av { margin-inline-start: -6px; box-shadow: 0 0 0 2px var(--surface) !important; }
+.tr-people .av:first-child { margin-inline-start: 0; }
+.tr-more { margin-inline-start: 5px; font-size: .74rem; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* the home page (Moshe 12.11.2026): "ממתין לתשובתך" first in the wide column, a discussion's name in the display face, the open questions */
+.panel.await h4 { display: flex; align-items: center; gap: 8px; }
+.aw-n { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; display: inline-grid; place-items: center; font-size: .74rem; font-weight: 700;
+  font-family: var(--f-body); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 40%, transparent); font-variant-numeric: tabular-nums; }
+.aw-week { margin: -2px 16px 6px; font-size: .84rem; color: var(--muted); }
+.aw-wk { margin-inline-end: 8px; padding-inline-end: 8px; font-weight: 600; color: color-mix(in srgb, var(--accent) 75%, var(--ink)); border-inline-end: 1px solid var(--line); }
+.aw-list .aw-li { display: flex; align-items: center; gap: 4px; padding-inline-end: 14px; }
+.aw-list .aw-li .feed-row { flex: 1; min-width: 0; }
+.aw-reply { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: none; border-radius: 999px; font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
+  transition: background-color var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.aw-reply:hover { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
+.aw-reply:active { transform: scale(.97); }
+.aw-reply .ic { width: 14px; height: 14px; stroke-width: 1.7; }
+.feed-row .fr-title { font-family: var(--f-display); font-weight: 700; font-size: 1.06rem; line-height: 1.35; color: var(--accent); text-wrap: pretty; }
+.feed-row.titled .row b { font-weight: 600; font-size: .86rem; }
+.openq .oq-t { font-family: var(--f-display); font-weight: 700; color: var(--ink); }
+.draft-chip { flex: none; padding: 1px 9px; border-radius: 999px; font-size: .74rem; font-weight: 600; color: color-mix(in srgb, var(--accent) 80%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 45%, transparent); }
 /* the inline group that opens from "⋯" (and any confirm like it): a soft capsule, no frame; a round close control at its end */
 .more-menu { align-items: center; gap: 2px; padding: 3px; border: none; border-radius: 11px; background: color-mix(in srgb, var(--ink) 4%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); }
@@ -3217,13 +3272,45 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var sc = document.getElementById("scroller"), mainEl = document.getElementById("main");
     if (!sc || !mainEl) return;
     var bar = document.createElement("div"), prog = document.createElement("div"), ttl = document.createElement("div");
-    bar.id = "lx-bar"; bar.setAttribute("aria-hidden", "true"); prog.className = "lx-prog"; ttl.className = "lx-ttl";
+    bar.id = "lx-bar"; prog.className = "lx-prog"; ttl.className = "lx-ttl"; prog.setAttribute("aria-hidden", "true"); ttl.setAttribute("aria-hidden", "true");
     if (LX_STICKY) bar.appendChild(ttl);
     if (LX_PROGRESS) bar.appendChild(prog);
+    // "הבאה שלא נקראה" (Moshe 12.11.2026): a small pill at the strip's far end, "3 שלא נקראו · הבאה ↓", and the key n. It only moves the reader
+    // down to the next unread message; the messages keep their order, by the time they were written
+    var nx = document.createElement("button"); nx.type = "button"; nx.className = "lx-next"; nx.hidden = true; bar.appendChild(nx);
+    var passed = {}, passedIn = null, ahead = [];
+    function unreadAhead() {
+      if (passedIn !== ui.thread) { passed = {}; passedIn = ui.thread; }
+      var mid = sc.getBoundingClientRect().top + sc.clientHeight * .45;
+      return [].slice.call(mainEl.querySelectorAll(".posts .post.unread, .article.unread")).filter(function (el) { return !passed[el.id] && el.getBoundingClientRect().top > mid; });
+    }
+    function nextUnread() {
+      var el = ahead[0]; if (!el) return;
+      passed[el.id] = true;
+      var fold = el.querySelector(".body.folded"), pid = el.getAttribute("data-post");
+      if (fold) { (ui.unfold = ui.unfold || {})[pid] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
+      sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 58, behavior: STILL ? "auto" : "smooth" });
+      el.classList.add("flash"); setTimeout(function () { el.classList.remove("flash"); }, 1400);
+      update();
+    }
+    nx.addEventListener("click", nextUnread);
+    document.addEventListener("keydown", function (e) {
+      if (e.code !== "KeyN" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || nx.hidden || ui.modal) return;
+      var tg = e.target || {}; if (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || "") || tg.isContentEditable) return;
+      if (state && state.me && !myPref("keys")) return;
+      e.preventDefault(); nextUnread();
+    });
     sc.insertBefore(bar, sc.firstChild);
     function update() {
       var h2 = mainEl.querySelector(".thread-title h2");
       bar.classList.toggle("on", !!h2);
+      ahead = h2 ? unreadAhead() : [];
+      nx.hidden = !ahead.length; bar.classList.toggle("has-next", !!ahead.length);
+      if (ahead.length) {
+        var lbl = (ahead.length === 1 ? "אחת שלא נקראה" : ahead.length + " שלא נקראו") + " · הבאה ↓";
+        if (nx.textContent !== lbl) { nx.textContent = lbl; nx.title = "מעבר להודעה הבאה שלא קראת (מקש n)"; }
+        nx.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10) + "px";
+      }
       if (!h2) { bar.classList.remove("stuck"); return; }
       var max = sc.scrollHeight - sc.clientHeight;
       var sr = sc.getBoundingClientRect(), hr = h2.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), br = bar.getBoundingClientRect();
@@ -3238,6 +3325,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     sc.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     new MutationObserver(update).observe(mainEl, { childList: true });
+    // a message opened or closed in the tree, or one arriving live, changes what is ahead
+    new MutationObserver(function () { if (ui.thread) update(); }).observe(mainEl, { childList: true, subtree: true });
   })();
   // luxury layer: on every page, cards rise in each time they are scrolled to, from below when scrolling down and from above when
   // scrolling up; what is already on screen is left alone, so re-renders never flicker. It is only a transform and an opacity (cheap),
@@ -4607,6 +4696,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     } };
   }
   var dfmt = hebFmt({ day: "numeric", month: "long" });
+  // the full Hebrew date and the hour, shown on resting over a short time ("לפני שעתיים" › "יום שלישי, י״א בחשוון תשפ״ז, 14:05")
+  function fullWhen(ts) { return hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(ts) + " " + hm(ts); }
 
   // ----- choosing a date: always in the Hebrew calendar (day, month, year; and the hour when asked) -----
   // answers like the native date fields did: .value is "YYYY-MM-DD" (or "YYYY-MM-DDTHH:MM" with the hour), "" until a day and a month are chosen;
@@ -5054,7 +5145,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     leaveRead(); ui.unreadHold = null;
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
     if (sid !== "__topics") ui.tag = null;
-    if (tid) ui.threadMode = "flow";   // every thread opens in continuous reading
+    if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
     var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;
     // going back or forward returns to the place on the page where the member was (SCROLL_MEMORY); a new page opens at its top
@@ -5799,16 +5890,19 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
   }
 
   // ---------- what's new ----------
-  function feedRow(x, extra) {
+  // titled: the discussion's name leads the row in the display face (the home page's recent discussions, Moshe 12.11.2026)
+  function feedRow(x, extra, titled) {
     var isNewItem = isNew(x.p, x.key);
-    return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
+    titled = titled && !!x.t;
+    return h("li", null, h("button", { class: "feed-row" + (titled ? " titled" : ""), type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
       avatar(x.p.author),
       h("span", { class: "t" },
+        titled ? h("span", { class: "fr-title", text: x.t.title }) : null,
         h("span", { class: "row", style: "gap:6px" },
           h("b", { text: user(x.p.author).name }),
           isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : null,
           extra && awaitingMe(x) ? h("span", { class: "wait-chip", text: "ממתין לתשובה שלך" }) : null),
-        h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
+        h("span", { class: "where", text: (x.t && !titled ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
         isBlocked(x.p.author) ? h("span", { class: "where", text: "הודעה מחבר שחסמת" }) : bodyEl(snippet(x.p.text, 220)))));
   }
 
@@ -5819,7 +5913,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     { sel: null, at: "home", title: "ברוך הבא ל״לדעת״", text: function () { return T("home.about") + " נעבור יחד על האתר בכמה צעדים קצרים. בכל רגע אפשר ללחוץ ״דילוג״, ולחזור לסיור דרך ״מדריך לאתר״ בסרגל הימני."; } },
     { sel: "#topnav", title: "שלושת החלקים של האתר", text: function () { return navOn() ? S("״בית המדרש״: דף הבית, מה חדש ומה קורה. ״הפורום״: כל הכתיבה במקום אחד, בלשוניות: הכול, דיונים, מאמרים והשראות. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה.") : S("״פורום״: דיונים פתוחים לכל החברים. ״מאמרים ודיונים״: מאמרים ארוכים שחברי בית המדרש דנים בהם. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה."); } },
     { sel: ".brand-box", title: "חזרה לדף הבית", text: S("לחיצה על השם ״לדעת״ מחזירה תמיד לדף הבית. שם רואים מה חדש: מי תייג אותך, מי ענה לך ואילו סיומים קרובים.") },
-    { sel: ".panel.wk", at: "home", when: function () { return ui.weekShown !== false; }, title: "השבוע שלך", text: "כרטיס קטן בדף הבית: כמה כתבת בשבוע האחרון, מי השיב לך ומי תייג אותך, ואילו דיונים בפורומים הפתוחים הכי ערים." },
+    { sel: ".panel.await", at: "home", when: function () { return !!ui.awaitShown; }, title: "ממתין לתשובתך", text: "בראש דף הבית: מי שתייג אותך או ענה לך, ועוד לא השבת לו. ״השב״ פותח את התגובה ישר בדיון. מעל הרשימה, שורה קצרה על השבוע שלך." },
     { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלכם, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
     { sel: "#bellslot", title: "התראות", text: "המספר על הפעמון מראה כמה דברים חדשים נוגעים אליך: מישהו תייג אותך, ענה לך, סימן לייק או הזמין אותך. לחיצה על התראה מובילה ישר למקום." },
     { sel: "#searchbtn", title: "חיפוש", text: "לחיצה כאן פותחת חיפוש. אפשר לחפש מילה, שם של ספר או נושא, בכל הדיונים שאתה רשאי לראות." },
@@ -6768,7 +6862,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
             h("span", { class: "where", style: "font-size:.82rem;color:var(--muted)", text: (g.t ? spaceTitle(g.s) + " · " : "") + user(g.last.author).name + " · " + ago(g.last.ts) })),
           h("span", { class: "new-pill", text: g.n + (g.n === 1 ? " חדשה" : " חדשות") })));
       })),
-      h("div", { style: "padding:6px 16px 12px" },h("button", { class: "act", type: "button", onclick: function () { go("__unread"); } }, "לכל ההודעות שלא קראת (" + total + ")")));
+      h("div", { style: "padding:6px 16px 12px" },h("button", { class: "act", type: "button", onclick: function () { go("__unread"); } }, "לרשימה המלאה")));
   }
 
   // the home page's cards come in one after another, only the first time it is reached in a visit (never on a return or a live redraw)
@@ -6779,45 +6873,65 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     setTimeout(function () { document.querySelectorAll(".home-grid.home-in").forEach(function (g) { g.classList.remove("home-in"); }); }, 1400);
     return " home-in";
   }
-  // the member's own week, a small quiet card on the home page: what they wrote, who answered or tagged them, and the busiest open discussions.
-  // All from what the page already holds and the member may see; married-only and circle places are left out, and open discussions come through publicItems()
-  function myWeekPanel() {
-    var since = Date.now() - 7 * DAY;
-    var mine = allItems().filter(function (x) { return x.p.ts >= since && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
-    var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length;
-    function people(list) {
-      var seen = {}, ids = [];
-      list.forEach(function (x) { if (!seen[x.p.author]) { seen[x.p.author] = 1; ids.push(x.p.author); } });
-      return ids;
+  // "ממתין לתשובתך" (Moshe 12.11.2026), first in the home page's wide column: who tagged the member or answered them in the last month and
+  // has not been answered since, one row per discussion, each with its own "השב". Above the list, the member's week in one quiet line
+  // (what took the place of the "השבוע שלך" card and of the "תייגו אותך" and "הגיבו לך" lists). Nothing at all when nobody is waiting
+  function awaitPanel(capped) {
+    var now = Date.now(), since = now - 30 * DAY, week = now - 7 * DAY, items = allItems();
+    var seenKey = {}, waiting = items.filter(function (x) {
+      return x.p.ts >= since && !x.p.deleted && !x.p.pending && !isBlocked(x.p.author) && (mentionsMe(x.p) || repliesToMe(x)) && awaitingMe(x);
+    }).sort(function (a, b) { return b.p.ts - a.p.ts; }).filter(function (x) { if (seenKey[x.key]) return false; seenKey[x.key] = 1; return true; });
+    ui.awaitShown = !!waiting.length;   // the tour skips its step on this panel when it is not drawn
+    if (!waiting.length) return null;
+    // the week, from what the page holds and the member may see; married-only and circle places are left out of the figures
+    var mine = items.filter(function (x) { return x.p.ts >= week && !x.p.deleted && !x.p.pending && !x.s.circle && !x.s.married && !x.s.married_only; });
+    var wrote = mine.filter(function (x) { return x.p.author === state.me; }).length,
+      answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }).length, tagged = mine.filter(function (x) { return mentionsMe(x.p); }).length;
+    function n(k, one, many) { return k === 1 ? one : k + " " + many; }
+    var weekLine = [wrote ? n(wrote, "הודעה אחת שכתבת", "הודעות שכתבת") : null, answered ? n(answered, "תשובה אחת אליך", "תשובות אליך") : null, tagged ? n(tagged, "תיוג אחד", "תיוגים") : null].filter(Boolean);
+    var list = capped("await", waiting, 4);
+    function reply(x) {
+      var key = x.t ? x.t.id : x.s.id;
+      go(x.s.id, x.t ? x.t.id : null);
+      setTimeout(function () { startReply(key, x.p, false); }, 0);
     }
-    var answered = mine.filter(function (x) { return repliesToMe(x) && !mentionsMe(x.p); }), tagged = mine.filter(function (x) { return mentionsMe(x.p); });
-    var by = {};
-    publicItems().forEach(function (x) { if (x.t && x.p.ts >= since) { var k = by[x.t.id] = by[x.t.id] || { t: x.t, s: x.s, n: 0 }; k.n++; } });
-    var busy = Object.keys(by).map(function (k) { return by[k]; }).filter(function (k) { return k.n >= 2; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
-    ui.weekShown = !!(wrote || answered.length || tagged.length || busy.length);   // the tour skips its step on this card when it is not drawn
-    if (!ui.weekShown) return null;
-    // three quiet figures in one slim row, the people as small chips (their picture with its presence ring), and the busy discussions as a hairline list
-    function stat(n, one, many) { return h("div", { class: "wk-stat" }, h("b", { text: String(n) }), h("span", { text: n === 1 ? one : many })); }
-    function chips(label, ids) {
-      if (!ids.length) return null;
-      return h("div", { class: "wk-people" }, h("span", { class: "wk-lbl", text: label }),
-        h("span", { class: "wk-chips" }, ids.slice(0, 4).map(function (id) {
-          return h("button", { class: "wk-chip", type: "button", title: user(id).name, onclick: function () { openProfile(id); } }, avatar(id, "sm"), h("span", { text: first(id) }));
-        }), ids.length > 4 ? h("span", { class: "wk-more", text: "ועוד " + (ids.length - 4) }) : null));
-    }
-    return h("div", { class: "panel wk" }, h("h4", null, "השבוע שלך"),
-      h("div", { class: "wk-stats" }, stat(wrote, "הודעה שכתבת", "הודעות שכתבת"), stat(answered.length, "תשובה אליך", "תשובות אליך"), stat(tagged.length, "תיוג", "תיוגים")),
-      chips("השיבו לך", people(answered)), chips("תייגו אותך", people(tagged)),
-      busy.length ? h("div", { class: "wk-busy" }, h("div", { class: "wk-sub", text: "הדיונים הערים השבוע" }), h("ul", null, busy.map(function (k) {
-        return h("li", null, h("button", { type: "button", onclick: function () { go(k.s.id, k.t.id); } }, h("span", { class: "nm", text: k.t.title }), h("span", { class: "n", text: k.n + " הודעות" })));
-      }))) : null);
+    return h("div", { class: "panel await" },
+      h("h4", null, "ממתין לתשובתך", h("span", { class: "aw-n", text: String(waiting.length) })),
+      weekLine.length ? h("p", { class: "aw-week" }, h("span", { class: "aw-wk", text: "השבוע שלך" }), weekLine.join(" · ")) : null,
+      h("ul", { class: "feed aw-list" }, list.shown.map(function (x) {
+        var li = feedRow(x, false);
+        li.classList.add("aw-li");
+        li.appendChild(h("button", { class: "aw-reply", type: "button", title: "תגובה ל" + user(x.p.author).name + ", ישר בדיון", onclick: function () { reply(x); } }, icon("reply"), "השב"));
+        return li;
+      })), list.more);
+  }
+  // "שאלות שטרם נענו": questions in the open forums of the last two months that nobody but their writer has answered yet; the member's own are left out
+  function openQuestionsPanel(capped) {
+    var since = Date.now() - 60 * DAY;
+    var qs = visibleThreads().filter(function (t) {
+      var sp = space(t.spaceId);
+      if (!sp || !sp.public || sp.kind !== "forum" || t.kind === "article" || t.kind === "inspiration" || t.ts < since || t.author === state.me) return false;
+      if (flavorsOf(t).indexOf("question") === -1 && !/[?？]\s*$/.test(t.title || "")) return false;
+      return !t.posts.some(function (p, i) { return i > 0 && !p.deleted && !p.pending && p.author !== t.author; });
+    }).sort(function (a, b) { return b.ts - a.ts; });
+    if (!qs.length) return null;
+    var list = capped("openq", qs, 4);
+    return h("div", { class: "panel openq" }, h("h4", null, "שאלות שטרם נענו"),
+      h("ul", { class: "act-list" }, list.shown.map(function (t) {
+        return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
+          icon("msgs"), h("span", { class: "nm" }, h("b", { class: "oq-t", text: t.title }), h("br"),
+            h("span", { class: "where", style: "font-size:.82rem;color:var(--muted)", text: user(t.author).name + " · " + ago(t.ts) }))));
+      })), list.more);
+  }
+  // one notice at a time at the top of the home page (Moshe 12.11.2026), instead of a stack: the most needed one, by this order
+  function homeNotice() {
+    var about = !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
+      h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
+      h("p", { text: T("home.about") })) : null;
+    return phoneNotice() || about || favNudgeCard() || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
   }
   function renderHome() {
-    var items = allItems();
-    var since = Date.now() - 30 * DAY;
-    var byTime = function (a, b) { return b.p.ts - a.p.ts; };
-    var tagged = items.filter(function (x) { return x.p.ts >= since && mentionsMe(x.p); }).sort(byTime).slice(0, 6);
-    var replies = items.filter(function (x) { return x.p.ts >= since && repliesToMe(x) && !mentionsMe(x.p); }).sort(byTime).slice(0, 6);
     // recent public discussions with the words of their latest message (public forums only; closed tags and removed items never get here:
     // visibleThreads leaves them out, and a deleted message is skipped)
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
@@ -6832,7 +6946,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       return { shown: items.slice(0, n), more: h("button", { class: "home-more", type: "button", onclick: function () { (ui.homeMore = ui.homeMore || {})[key] = true; renderMain(); } },
         "עוד " + (items.length - n), h("span", { class: "home-more-chev", "aria-hidden": "true" })) };
     }
-    var fl = capped("follows", follows().map(thread).filter(function (t) { return t && canSee(space(t.spaceId)); }), 4), tg = capped("tagged", tagged, 3), rp = capped("replies", replies, 3);
+    var fl = capped("follows", follows().map(thread).filter(function (t) { return t && canSee(space(t.spaceId)); }), 4);
     var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
@@ -6849,32 +6963,26 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });
           save(); render(); toast("הכול סומן כנקרא");
         } }, "סימון הכול כנקרא") : null),
-      phoneNotice(),
-      // a few words on what this place is, until the member closes them
-      !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
-        h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
-          h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
-        h("p", { text: T("home.about") })) : null,
-      FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null,
-      favNudgeCard(),
+      homeNotice(),
       issueCard(),
       inspirationStrip(),
       monthlyCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
+          awaitPanel(capped),
           sinceVisitPanel(),
           h("div", { class: "panel" },
             h("h4", null, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים")),
             recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
-              var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
+              var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
             }); })()) : h("div", { class: "empty", text: W("עוד אין דיונים.", "עוד אין חידושים.") }),
             h("div", { style: "padding:10px 16px" }, h("button", { class: "act", type: "button", onclick: function () { go("general"); } }, W(H("לכל הדיונים בפורום", "לכל הדיונים בבית המדרש"), "לכל החידושים בבית המדרש")))),
           ),
         h("div", { class: "main" },
           learnPanel(),
           trackHomePanel(),
-          myWeekPanel(),
           quickShare(),
+          openQuestionsPanel(capped),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
           h("div", { class: "panel" }, h("h4", null, "הרשימות שלך"),
             h("ul", { class: "act-list" },
@@ -6887,15 +6995,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
               return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } },
                 icon("bookmark"), h("span", { class: "nm", text: t.title }), n ? h("span", { class: "new-pill", text: n + " חדשות" }) : h("span", { class: "where", style: "font-size:.8rem;color:var(--muted)", text: "אין חדש" })));
             })), fl.more) : null,
-          h("div", { class: "panel" }, h("h4", null, "תייגו אותך"),
-            tg.shown.length ? h("ul", { class: "feed" }, tg.shown.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אף אחד לא תייג אותך לאחרונה." }), tg.more),
-          h("div", { class: "panel" }, h("h4", null, "הגיבו לך"),
-            rp.shown.length ? h("ul", { class: "feed" }, rp.shown.map(function (x) { return feedRow(x, true); })) : h("div", { class: "empty", text: "אין תגובות חדשות להודעות שלך." }), rp.more),
-          h("div", { class: "panel" }, h("h4", null, S("סיומים קרובים")),
-            events.length ? h("ul", { class: "act-list" }, events.map(function (e) {
+          // empty panels are not drawn (Moshe 12.11.2026)
+          events.length ? h("div", { class: "panel" }, h("h4", null, S("סיומים קרובים")),
+            h("ul", { class: "act-list" }, events.map(function (e) {
               return h("li", null, h("button", { type: "button", onclick: function () { go("__events"); } },
                 icon("cal"), h("span", { class: "nm" }, h("b", { text: e.title }), h("br"), h("span", { class: "where", style: "font-size:.82rem;color:var(--muted)", text: heDate(e.ts) + " · " + hm(e.ts) + " · " + e.place }))));
-            })) : h("div", { class: "empty", text: S("אין סיומים קרובים.") }))
+            }))) : null
         )
       )
     );
@@ -8056,11 +8161,17 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     var mineT = t.author === state.me;
     return h("div", { class: "main" },
       h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } }, "כל השרשורים ב" + s.name),
+      // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
+      // with the thread's tools at its far (left) end
       h("div", { class: "thread-title" },
-        h("div", { class: "row" },
+        h("h2", { text: t.title }),
+        h("div", { class: "row th-meta" },
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
           flavorsOf(t).map(function (k) { return h("span", { class: "chip flavor-chip", text: FLAVORS[k] }); }),
+          h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
+            h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
+            h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
           h("span", { class: "spacer" }),
           // light and airy (Moshe): following, saving and search stay in view, "סימון כלא נקרא" as a small envelope;
           // the rest wait in "אפשרויות" under ⋯, deleting last and in calm red
@@ -8068,7 +8179,6 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); } }, icon("search"), "חיפוש בשרשור"),
           unreadBtn(s, t, true),
           threadMore(s, t, canPin)),
-        h("h2", { text: t.title }),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
@@ -8085,13 +8195,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "thread-bar" },
         h("div", { class: "seg", role: "group", "aria-label": "אופן התצוגה" },
           [["tree", "עץ הדיון"], ["flow", "קריאה רציפה"]].map(function (x) {
-            return h("button", { type: "button", "aria-pressed": ui.threadMode === x[0] ? "true" : "false", onclick: function () { ui.threadMode = x[0]; renderMain(); } }, x[1]);
+            // the member's choice is kept with their settings (Moshe 12.11.2026), and every discussion opens the way they last read
+            return h("button", { type: "button", "aria-pressed": ui.threadMode === x[0] ? "true" : "false", title: x[0] === "flow" ? "כל ההודעות לפי סדר הכתיבה" : "כל תגובה מתחת להודעה שהיא עונה לה",
+              onclick: function () { ui.threadMode = x[0]; if (state.me) { prefsOf(state.me).threadMode = x[0]; save(); } renderMain(); } }, x[1]);
           })),
         newOnes.length ? h("button", { class: "new-chip", type: "button", style: "border:none;padding:3px 10px;font-size:.8rem", onclick: function () { flash(newOnes[0].id); } },
-          newOnes.length + " הודעות חדשות · מעבר לראשונה") : null,
-        h("p", { class: "legend", text: flow
-          ? "כל ההודעות לפי סדר הזמן. לכל תגובה מצורף ציטוט של ההודעה שהיא עונה לה; לחיצה על הציטוט מובילה אליה."
-          : "הודעות לשרשור הראשי מופיעות בשוליים; תגובה להודעה מסוימת מוזחת מתחתיה, עם קו מחבר. אפשר לקפל שרשורי ביניים." })),
+          newOnes.length + " הודעות חדשות · מעבר לראשונה") : null),
       threadNav(t),
       h("div", { class: "posts" }, list),
       composer(s, t)
@@ -8148,8 +8257,8 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       h("div", { class: "b" },
         h("div", { class: "meta" },
           nameBtn(p.author),
-          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : h("span", { class: "re-root", text: target ? "" : "בשרשור הראשי" }),
-          h("time", { text: ago(p.ts) }),
+          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
+          h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           sendMark(p),
           unread ? h("span", { class: "new-chip", text: "חדש" }) : null,
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
@@ -8274,10 +8383,12 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     RX_SEEN[p.id] = 1;
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
+    // Moshe 12.11.2026: only "השב" stands at rest; liking, quoting and keeping (.sec) come up with the message under the pointer or in focus
     return h("div", { class: "acts" },
       chips,
+      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
+      h("span", { class: "sec" },
       p.author === state.me ? null : likeButton(p, likedMe),
-      h("button", { class: "act", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
@@ -8292,7 +8403,7 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
       } }, icon("unread"), "סימון כלא נקרא") : null,
       // one's own message, or any message for the management: editing leaves a quiet "נערך" mark
       (p.author === state.me || isAdmin()) && !p.pending && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
-      moreMenu(p)
+      moreMenu(p))
     );
   }
 
@@ -10593,6 +10704,22 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
     });
   }
   function openTopic(g) { ui.tag = g; go("__topics"); }
+  // a reply the member started in this discussion and did not send (the "@name " a reply puts in by itself does not count)
+  function replyDraftOf(t) {
+    var d = String((ui.drafts || {})["reply-" + t.id] || "");
+    if (!d.trim()) return false;
+    state.users.forEach(function (u) { if (u.name) d = d.split("@" + u.name).join(""); });
+    return !!d.replace(/<[^>]*>|&nbsp;/g, " ").trim();
+  }
+  // who took part: the faces of the first few writers, the opener first, overlapping a little; "+N" for the rest
+  function threadPeople(t) {
+    var ids = [];
+    t.posts.forEach(function (p) { if (!p.deleted && !p.pending && ids.indexOf(p.author) === -1 && blockLevel(p.author) !== "full") ids.push(p.author); });
+    if (!ids.length) return null;
+    return h("span", { class: "tr-people", title: ids.slice(0, 12).map(function (id) { return user(id).name; }).join(", ") + (ids.length > 12 ? " ועוד" : "") },
+      ids.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
+      ids.length > 4 ? h("span", { class: "tr-more", text: "+" + (ids.length - 4) }) : null);
+  }
   function threadRow(t, q) {
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
@@ -10605,9 +10732,10 @@ html .toast.toast { color: #1b2a3a !important; background: color-mix(in srgb, va
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
+          replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
+          threadPeople(t),
           h("span", { class: "counts" },
-            h("span", { title: "צפיות" }, icon("eye"), String(t.views || 0)),
             h("span", { title: "תגובות" }, icon("msgs"), String(replies)))),
         h("span", { class: "where", text: (s.public ? "" : spaceTitle(s) + " · ") + "נפתח ע\"י " + user(t.author).name + " · " + ago(t.ts) }),
         lastP && t.posts.length > 1 ? h("span", { class: "last-msg" },
