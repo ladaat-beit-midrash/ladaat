@@ -4352,14 +4352,14 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     if (!ok && el.setRangeText) { el.setRangeText(c, el.selectionStart, el.selectionEnd, "end"); el.dispatchEvent(new Event("input", { bubbles: true })); }
   }, true);
   function bodyEl(text, cls) {
-    // light formatting: "## " heading, "• "/"- " list items, "> " quote, **bold**, @mentions
+    // light formatting: "## " heading, "• " list items (only the list button makes them; a typed "- " stays a hyphen, Moshe 12.11.2026), "> " quote, **bold**, @mentions
     var el = h("div", { class: cls || "body" });
     // a ||hidden|| passage may run over several lines: its line breaks wait as U+2028 until each line is drawn (inlineInto puts them back)
     text = String(text).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, function (m) { return m.indexOf("\n") === -1 ? m : m.replace(/\n/g, "\uE000"); });
     var lines = text.split("\n"), list = null;
     lines.forEach(function (line, i) {
       var last = i === lines.length - 1;
-      var li = /^(•|-)\s+/.exec(line);
+      var li = /^•\s+/.exec(line);
       if (li) {
         if (!list) { list = h("ul", { class: "md-list" }); el.appendChild(list); }
         var item = h("li"); inlineInto(item, line.slice(li[0].length)); list.appendChild(item); return;
@@ -13051,7 +13051,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
   // Security: nothing a member types or pastes is kept as HTML. Paste and drop become plain text; richSer() reads only a whitelist of tags (it never copies
   // an attribute except a checked http/https address and the note text, written back as markup); the page still draws the markup through inlineInto.
   var RICH_BLOCK = /^(DIV|P|H[1-6]|BLOCKQUOTE|UL|OL|LI|PRE|SECTION|ARTICLE)$/;
-  var RICH_PFX = { H: /^##\s+$/, LI: /^(•|-)\s+$/, Q: /^>\s?$/ };
+  var RICH_PFX = { H: /^##\s+$/, LI: /^•\s+$/, Q: /^>\s?$/ };
   var RICH_JUNK = new RegExp("[\\r\\n" + String.fromCharCode(0x2028, 0xE000) + "]", "g"), RICH_NBSP = new RegExp(String.fromCharCode(0xA0), "g"), RICH_ZW = new RegExp("[" + String.fromCharCode(0x200B, 0xFEFF) + "]", "g");
   var RICH_BAD = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f" + String.fromCharCode(0x2028, 0x2029, 0xE000) + "]", "g");
   var RICH_RE = /\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])/g;
@@ -13185,7 +13185,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.32em; inset-i
     text = String(text == null ? "" : text).replace(/\r\n?/g, "\n").replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, function (m) { return m.indexOf("\n") === -1 ? m : m.replace(/\n/g, "\uE000"); });
     text.split("\n").forEach(function (line) {
       var m, el, rest = line;
-      if ((m = /^(•|-)\s+/.exec(line))) {
+      if ((m = /^•\s+/.exec(line))) {
         if (!ul) { ul = document.createElement("ul"); frag.appendChild(ul); }
         el = document.createElement("li"); el.setAttribute("data-p", m[0]); rest = line.slice(m[0].length);
         richInline(el, rest, 0); if (!el.firstChild) el.appendChild(document.createElement("br"));
