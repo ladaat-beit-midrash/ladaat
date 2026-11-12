@@ -306,6 +306,9 @@ h1.brand, .top h1.brand { font-size: 2.2rem !important; line-height: 1.05 !impor
 .topnav button[aria-current="true"] .nav-ct { border-color: #ecd6a4; color: #ecd6a4; }
 @keyframes navCtIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .topnav .nav-ct { animation: none; } }
+/* something new in a place of the top bar: a small quiet dot just left of the word, no number (the number is in the tooltip) */
+html body .top .topnav .nav-w .nav-ct.nav-dot { min-width: 0 !important; width: 5px !important; height: 5px !important; padding: 0 !important; border: none !important;
+  border-radius: 50% !important; background: rgb(238 228 204 / .9) !important; box-shadow: none !important; top: .2em; inset-inline-start: calc(100% + 5px); pointer-events: auto; }
 /* a lower header: the menu and the buttons rise beside the motto, and the name grows a little */
 .top .wrap { padding-block: 4px 5px !important; }
 .head-grid { row-gap: 0 !important; }
@@ -5523,7 +5526,8 @@ html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h) {
       var n = counts[x[0]] || 0;
       return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
-          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
+          // something new: only a small quiet dot, no number; the exact number lives in the tooltip (Moshe, simplification item 4)
+          n ? h("span", { class: "nav-ct nav-dot", role: "img", title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), "aria-label": n + (x[0] === "__events" ? " חדשים" : " שלא נקראו") }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();

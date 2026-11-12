@@ -109,7 +109,8 @@
       var n = counts[x[0]] || 0;
       return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
-          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
+          // something new: only a small quiet dot, no number; the exact number lives in the tooltip (Moshe, simplification item 4)
+          n ? h("span", { class: "nav-ct nav-dot", role: "img", title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), "aria-label": n + (x[0] === "__events" ? " חדשים" : " שלא נקראו") }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
