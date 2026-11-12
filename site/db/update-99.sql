@@ -88,8 +88,27 @@ create unique index if not exists moderation_queue_one on public.moderation_queu
 alter table public.moderation_queue enable row level security;
 revoke all on public.moderation_queue from public, anon, authenticated;
 grant select on public.moderation_queue to authenticated;
+
+-- is this item married-only content (a married-only space, or a thread with a married-only tag)?
+create or replace function public.guard_married(p_post uuid, p_thread uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from threads t left join spaces s on s.id = t.space_id
+    where t.id = coalesce(p_thread, (select thread_id from posts where id = p_post))
+      and (coalesce(s.married_only, false) or exists (select 1 from categories c where c.married_only and c.name = any(coalesce(t.tags, '{}')))))
+  or exists (select 1 from posts p join spaces s on s.id = p.space_id where p.id = p_post and coalesce(s.married_only, false));
+$$;
+revoke all on function public.guard_married(uuid, uuid) from public, anon, authenticated;
+-- may the caller see this item? A guard; and for married-only content, a married one (the management counts as married, married_ok)
+create or replace function public.guard_sees(p_post uuid, p_thread uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_guard() and (not public.guard_married(p_post, p_thread) or public.married_ok(auth.uid()));
+$$;
+revoke all on function public.guard_sees(uuid, uuid) from public, anon;
+grant execute on function public.guard_sees(uuid, uuid) to authenticated;
+
 drop policy if exists "guards read the queue" on public.moderation_queue;
-create policy "guards read the queue" on public.moderation_queue for select to authenticated using (public.is_guard());
+create policy "guards read the queue" on public.moderation_queue for select to authenticated using (public.guard_sees(post_id, thread_id));
 
 -- the queue for the screen: the item with its message, its writer and where it is (the guards only)
 create or replace function public.guard_queue(p_status text default 'open', p_lim int default 100)
@@ -111,6 +130,7 @@ begin
   left join profiles dp on dp.id = q.decided_by
   left join profiles rp on rp.id = q.reported_by
   where (p_status = 'all' or (p_status = 'open' and q.status = 'open') or (p_status = 'done' and q.status <> 'open'))
+    and public.guard_sees(q.post_id, q.thread_id)
   order by (q.status = 'open') desc, q.level desc, q.created_at desc
   limit least(greatest(1, p_lim), 300);
 end $$;
@@ -119,7 +139,8 @@ grant execute on function public.guard_queue(text, int) to authenticated;
 
 create or replace function public.guard_open_count() returns int
 language sql stable security definer set search_path = public as $$
-  select case when public.is_guard() then (select count(*)::int from moderation_queue where status = 'open' and (level >= 2 or kind in ('gem', 'self', 'thread'))) else 0 end;
+  select case when public.is_guard() then (select count(*)::int from moderation_queue where status = 'open' and (level >= 2 or kind in ('gem', 'self', 'thread'))
+    and public.guard_sees(post_id, thread_id)) else 0 end;
 $$;
 revoke all on function public.guard_open_count() from public, anon;
 grant execute on function public.guard_open_count() to authenticated;
@@ -134,6 +155,7 @@ begin
   select * into q from moderation_queue where id = p_id for update;
   if q.id is null then raise exception 'הפריט לא נמצא'; end if;
   if q.status <> 'open' then raise exception 'כבר הוחלט על הפריט הזה'; end if;
+  if not public.guard_sees(q.post_id, q.thread_id) then raise exception 'הפריט לא נמצא'; end if;
   select * into p from posts where id = q.post_id;
   if p_action = 'delete' then
     if p.id is null then raise exception 'אין הודעה למחוק'; end if;
@@ -200,10 +222,10 @@ begin
     left join guard_seen gs on gs.post_id = p.id
     where p.hidden_at is null and not coalesce(p.deleted, false) and not coalesce(p.by_ai, false) and p.author is not null
       and p.author <> '50d832e4-4cbe-47dd-9482-544e40d8c7e4'::uuid
-      and s.deleted_at is null and not coalesce(s.married_only, false)
+      -- married-only content is read too (Moshe 12.11.2026), in the same way; only the married guards see what comes of it (guard_married)
+      and s.deleted_at is null
       and (s.is_public or s.kind = 'forum')
-      and (t.id is null or (t.deleted_at is null and not exists (
-            select 1 from categories c where c.married_only and c.name = any(coalesce(t.tags, '{}')))))
+      and (t.id is null or t.deleted_at is null)
       and length(btrim(coalesce(p.text, ''))) >= 25
       and p.created_at > now() - case when p_mode = 'sweep' then interval '1 day' else interval '3 days' end
       and case p_mode when 'sweep' then gs.swept_at is null and gs.reviewed_at is null
@@ -335,8 +357,7 @@ begin
       where p.thread_id = t.id and p.hidden_at is null and not coalesce(p.deleted, false) and not coalesce(p.by_ai, false)
         and p.author is distinct from '50d832e4-4cbe-47dd-9482-544e40d8c7e4'::uuid and p.created_at > now() - interval '14 days')
   from threads t join spaces s on s.id = t.space_id
-  where t.deleted_at is null and s.deleted_at is null and not coalesce(s.married_only, false) and (s.is_public or s.kind = 'forum')
-    and not exists (select 1 from categories c where c.married_only and c.name = any(coalesce(t.tags, '{}')))
+  where t.deleted_at is null and s.deleted_at is null and (s.is_public or s.kind = 'forum')
     and (select count(*) from posts p where p.thread_id = t.id and p.hidden_at is null and p.created_at > now() - interval '7 days') >= 5
     and not exists (select 1 from moderation_queue q where q.thread_id = t.id and q.kind = 'thread' and q.created_at > now() - interval '6 days')
   order by (select max(p.created_at) from posts p where p.thread_id = t.id) desc
@@ -375,7 +396,8 @@ begin
       if new_id is not null and lv = 3 then
         insert into notifications (to_member, kind, text, target, from_member)
         select g2.id, 'admin', 'בדיקה דחופה: הודעה שמחכה להחלטה', jsonb_build_object('admin', 'guard'), null
-        from (select id from profiles where is_admin and removed_at is null union select member_id from guard_committee) g2(id);
+        from (select id from profiles where is_admin and removed_at is null union select member_id from guard_committee) g2(id)
+        where not public.guard_married((f->>'id')::uuid, null) or public.married_ok(g2.id);   -- married-only content: married guards only
       end if;
     end loop;
     insert into moderation_queue (kind, post_id, level, why, truth, model)

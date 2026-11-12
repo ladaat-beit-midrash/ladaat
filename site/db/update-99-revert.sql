@@ -20,6 +20,8 @@ drop function if exists public.guard_decide(bigint, text, text);
 drop function if exists public.guard_open_count();
 drop function if exists public.guard_queue(text, int);
 drop table if exists public.moderation_queue;
+drop function if exists public.guard_sees(uuid, uuid);
+drop function if exists public.guard_married(uuid, uuid);
 drop table if exists public.guard_seen;
 drop function if exists public.guard_committee_set(uuid, boolean);
 drop function if exists public.guard_committee_list();
