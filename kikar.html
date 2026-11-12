@@ -9321,7 +9321,7 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
           flavorsOf(t).map(function (k) { return h("span", { class: "chip flavor-chip", text: FLAVORS[k] }); }),
           t.faces && !isArticle ? h("span", { class: "chip flavor-chip", text: "שבעים פנים" }) : null,
-          t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
+          TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
             h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
@@ -9610,7 +9610,10 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
   }
 
   // ----- "תיקו" (Moshe 12.11.2026; threads.teiku, update-98.sql): the opener may seal the discussion as a question left open -----
+  // off for now (Moshe 12.11.2026, "להוריד לבינתיים"): nothing of it shows, not in the ⋯ menu, not at the end, not in the list; true brings it back
+  var TEIKU = false;
   function teikuEl(s, t) {
+    if (!TEIKU) return null;
     var can = t.author === state.me || isAdmin();
     if (!t.teiku && ui.teikuDraft === t.id && can) {
       var inp = h("input", { type: "text", maxlength: "400", "aria-label": "מה נשאר פתוח", placeholder: "מה נשאר פתוח? שורה אחת (לא חובה)" });
@@ -12348,7 +12351,7 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
-          t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
+          TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
@@ -13692,7 +13695,7 @@ html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out)
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
           onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
-        (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
+        TEIKU && (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
           onclick: function () { ui.thMore = null; if (t.teiku) { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } else { ui.teikuDraft = t.id; renderMain(); var f = document.querySelector(".teiku-form input"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } } } },
           icon("check"), t.teiku ? "פתיחת התיקו" : "חתימה בתיקו") : null,
         canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
