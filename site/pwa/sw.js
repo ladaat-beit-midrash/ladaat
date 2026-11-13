@@ -23,10 +23,19 @@ self.addEventListener("install", function (e) {
     });
   }).then(function () { return self.skipWaiting(); }));
 });
+// a new version takes over the open pages at once, and tells them (the page reloads itself at a quiet moment: 01-core-switches);
+// a page in the background (or not in focus) is simply loaded again, so even a page from before this code learned to listen gets the new version
 self.addEventListener("activate", function (e) {
   var keep = [SHELL, STATIC, MEDIA];
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return keep.indexOf(k) === -1; }).map(function (k) { return caches.delete(k); })); })
-    .then(function () { return self.clients.claim(); }));
+    .then(function () { return self.clients.claim(); })
+    .then(function () { return self.clients.matchAll({ type: "window" }); })
+    .then(function (list) {
+      list.forEach(function (c) {
+        try { c.postMessage({ type: "ladaat-version", v: VERSION }); } catch (x) {}
+        if ((c.visibilityState === "hidden" || !c.focused) && c.navigate) c.navigate(c.url).catch(function () {});
+      });
+    }));
 });
 
 var OFFLINE = '<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>לדעת</title>' +
@@ -47,9 +56,12 @@ function put(cacheName, key, res) {
   var copy = res.clone();
   caches.open(cacheName).then(function (c) { return c.put(key, copy); }).catch(function () {});
 }
+// network first, always asking the server whether the page changed (no-cache); the kept copy ONLY when the network fails. A slow
+// answer (a filter scanning the page) is waited for: falling back on time showed an old version to a member who was online (13.11.2026).
 // network first; the kept copy when the network fails, under the key the page is kept by (no address extras such as ?li= or #t-…)
 function networkFirst(e, key, fallback) {
-  e.respondWith(timed(e.request, 8000).then(function (r) {
+  var fresh = e.request.mode === "navigate" ? new Request(e.request.url, { cache: "no-cache", credentials: "same-origin", redirect: "follow" }) : new Request(e.request, { cache: "no-cache" });
+  e.respondWith(timed(fresh, 60000).then(function (r) {
     // a filter's page (NetFree, Etrog) answers a page with its own: kept only when it is the site's own answer
     if (r.ok && !r.redirected) put(SHELL, key, r);
     return r;

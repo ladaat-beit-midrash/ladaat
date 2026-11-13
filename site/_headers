@@ -18,3 +18,15 @@
 # the site's photos: the browser keeps them for a week, so they show at once on every visit
 /media/*
   Cache-Control: public, max-age=604800
+
+# the page, its scripts and the service worker: the browser always asks the server whether they changed (13.11.2026), so an upload is seen at once
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/db.js
+  Cache-Control: no-cache
+/config.js
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache

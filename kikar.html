@@ -4110,8 +4110,30 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     }).observe(mainEl, { childList: true, subtree: true });
   })();
   function brandName() { return FEATURES.kollelBrand ? T("site.brand") : "לדעת"; }
-  // the site can be installed as an app (manifest.webmanifest); sw.js stores nothing, it only makes the browser offer the install
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) window.addEventListener("load", function () { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} });
+  // the site can be installed as an app (manifest.webmanifest); sw.js keeps the app's shell for use without a connection.
+  // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, the page
+  // reloads itself at a quiet moment: nobody typing, nothing on its way to the database, no button pressed; at once if it is in the background.
+  // Drafts are kept as they are typed, so a reload loses nothing (13.11.2026)
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    var swHad = !!navigator.serviceWorker.controller, swReload = false;
+    var swQuiet = function () {
+      var a = document.activeElement, typing = a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable) && String(a.value != null ? a.value : a.textContent || "").trim();   // an empty box in focus is not typing
+      var busy = window.LADAAT_DB && window.LADAAT_DB.busy && window.LADAAT_DB.busy();
+      if (document.hidden || (!typing && !busy && !pointerDown && !save.waiting)) { location.reload(); return; }
+      setTimeout(swQuiet, 3000);
+    };
+    var swNew = function () { if (swReload || !swHad) return; swReload = true; setTimeout(swQuiet, 1500); };
+    navigator.serviceWorker.addEventListener("controllerchange", function () { if (swHad) swNew(); swHad = true; });
+    window.addEventListener("load", function () {
+      try {
+        navigator.serviceWorker.register("sw.js").then(function (reg) {
+          var look = function () { reg.update().catch(function () {}); };
+          document.addEventListener("visibilitychange", function () { if (!document.hidden) look(); });
+          setInterval(look, 30 * 60000);
+        }).catch(function () {});
+      } catch (e) {}
+    });
+  }
 
   var AI = "ai";
   // reaction keys stay as stored; each is drawn as a quiet outline icon with a name
