@@ -327,6 +327,8 @@
   }
   async function loadDelta() {
     if (SMALL_DAYS) await serverUnread();
+    // a full read or a sign-out during the wait above clears the sync point: read everything, never send "null" as a time
+    if (!syncPoint || !raw) return MUST_READ_ALL;
     var from = syncPoint, me = raw.profiles.get(String(meNow));
     // a change in what this member may see (a membership, a status, a closed or married tag, a removal) cannot be read as "what changed"
     if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) return MUST_READ_ALL;
@@ -1341,7 +1343,8 @@
         // the place is no longer open to this member, or the discussion was deleted, while this waited: a new message goes back to
         // the drafts, whole; a mark or a read note on something that is gone is let go quietly
         // (a fresh refusal by a rule stays as before: marked, with "try again"; only one that waited, or a deleted discussion, goes back)
-        if (placeGone(r) && (String(r.error.code || "") === "23503" || /foreign key/i.test(String(r.error.message || "")) || Date.now() - e.since > 10000)) {
+        // a read note is never worth a "try again": a chat closed to this member refuses it at once, and it is let go quietly too
+        if (placeGone(r) && (e.table === "reads" || String(r.error.code || "") === "23503" || /foreign key/i.test(String(r.error.message || "")) || Date.now() - e.since > 10000)) {
           logFail("save " + e.table + " place gone", r.error);
           if (e.table === "posts" && !e.had && e.row && e.row.text) { giveBack(e, "gone"); continue; }
           if (e.table === "reactions" || e.table === "reads" || e.table === "poll_votes" || e.table === "follows" || e.table === "saved_items") {
