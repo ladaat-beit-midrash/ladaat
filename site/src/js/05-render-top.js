@@ -133,7 +133,13 @@
   // Everything before notesSeen is read; after it, the notices opened one by one are kept in the member's own prefs (notesRead), pruned to what is still there.
   function notesSeen() { return (state.notesSeen || {})[state.me] || Date.now() - 7 * DAY; }
   function notesRead() { var p = prefsOf(state.me); return p.notesRead = p.notesRead || []; }
-  function noteUnread(n) { return n.ts > notesSeen() && notesRead().indexOf(n.id) === -1; }
+  // a notice is also read once the member read its discussion or chat past it (a member, 13.11.2026: the bell kept showing new things on a site
+  // already read): the read mark of the place it points to is later than the notice. A meeting has no such mark, and stays until opened
+  function noteUnread(n) {
+    if (n.ts <= notesSeen() || notesRead().indexOf(n.id) !== -1) return false;
+    var tg = n.target || {}, key = tg.t ? "t:" + tg.t : tg.s && !tg.ev ? "s:" + tg.s : null;
+    return !(key && readTs(key) >= n.ts);
+  }
   function markNotesRead(ids) {
     var r = notesRead(), add = ids.filter(function (id) { return r.indexOf(id) === -1; });
     if (!add.length) return;
