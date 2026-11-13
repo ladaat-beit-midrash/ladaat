@@ -29,4 +29,28 @@ union all select 'mail', 'failed', to_char(max(created_at) at time zone 'Asia/Je
 union all select 'errors', 'day', to_char(now() at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), count(*) || ' תקלות בדפדפנים ביממה האחרונה, מ-' || count(distinct member_id) || ' חברים', ''
   from public.client_errors where created_at > now() - interval '1 day'
     and not (message like '[live connection]%' or message like '[sign-in]%' or message like '[info]%') having count(*) > 50
+-- a member said an Otzaria link opened the wrong place: rebuild the catalog (node site\tools\otzaria\auto-update.mjs --force)
+union all select 'otzaria', 'mismatch', to_char(max(created_at) at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), count(*) || ' דיווחים: ' || left(string_agg(distinct message, ' | '), 200), ''
+  from public.client_errors where created_at > now() - interval '3 hours' and message like '[otzaria] mismatch%' having count(*) > 0
+-- Gemini's free quota (update-89, update-108; Moshe 13.11: to know in time, and add keys): a row per model when today's calls pass 80% of
+-- its day, or when calls were refused today for the quota (not a member's own cap); and one for the site's whole day. Google's day starts
+-- at midnight in California; the row says when it renews in Israel time. The model's day is the gate's own number (ai/index.ts MODEL_LIMITS,
+-- or settings.ai.modelLimits), less the gate's 10% margin
+union all select 'limit', 'gemini', to_char(now() at time zone 'Asia/Jerusalem','MM-DD HH24:MI'),
+  'Gemini ' || g.model || ': ' || g.used || ' מתוך ' || g.cap || ' קריאות היום (' || round(100.0 * g.used / g.cap) || '%)'
+    || case when g.refused > 0 then ', ' || g.refused || ' קריאות נדחו בגלל המכסה' else '' end
+    || '. מתחדש ב-' || to_char((g.d + interval '1 day') at time zone 'Asia/Jerusalem', 'HH24:MI'), ''
+  from (select x.model, x.used, x.refused, x.d,
+          greatest(1, floor(0.9 * coalesce((select (value->'modelLimits'->x.model->>'rpd')::numeric from public.settings where key = 'ai'),
+            case x.model when 'gemini-3.5-flash-lite' then 500 else 20 end)))::int as cap
+        from (select z.model, count(*) filter (where z.src = 'c') as used, count(*) filter (where z.src = 'r') as refused, max(z.d) as d
+              from (select model, 'c' as src, dd.d from public.ai_gemini_calls, (select date_trunc('day', now() at time zone 'America/Los_Angeles') at time zone 'America/Los_Angeles' as d) dd where at >= dd.d
+                    union all select model, 'r', dd.d from public.ai_gemini_refused, (select date_trunc('day', now() at time zone 'America/Los_Angeles') at time zone 'America/Los_Angeles' as d) dd where at >= dd.d and why <> 'member') z
+              group by z.model) x) g
+  where g.used >= 0.8 * g.cap or g.refused > 0
+union all select 'limit', 'gemini', to_char(now() at time zone 'Asia/Jerusalem','MM-DD HH24:MI'),
+  'Gemini, כל האתר: ' || s.used || ' מתוך ' || s.cap || ' קריאות היום (' || round(100.0 * s.used / s.cap) || '%)', ''
+  from (select count(*) as used, coalesce((select (value->'limits'->>'daily')::int from public.settings where key = 'ai'), 450) as cap
+        from public.ai_gemini_calls where at >= date_trunc('day', now() at time zone 'America/Los_Angeles') at time zone 'America/Los_Angeles') s
+  where s.used >= 0.8 * s.cap
 order by 1,3 desc;
