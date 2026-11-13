@@ -1314,6 +1314,22 @@ html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m
 /* Moshe 12.11.2026, design unity: the small grey line under a title ("where") and quiet text, as classes and not written into the code */
 .where { font-size: .82rem; color: var(--muted); }
 .muted { color: var(--muted); }
+
+/* Moshe 13.11.2026, "החבר'ה שלי": the group's name opens its forum; a small quiet speech bubble at the row's end opens its chat.
+   At rest the bubble is a faint outline; it wakes to blue on hover, when the chat is the open page, and when the chat has something new
+   (then a small blue count stands beside it, quieter than the row's own) */
+#side .circle-li { display: flex; align-items: center; gap: 2px; }
+#side .circle-li > .navitem { flex: 1; min-width: 0; }
+#side .circle-chat { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 28px; min-width: 28px; padding: 0 6px; margin-inline-end: 2px;
+  border: 0; border-radius: var(--r-pill); background: transparent; color: color-mix(in srgb, var(--muted) 70%, transparent); cursor: pointer;
+  transition: color .2s var(--m-out), background-color .2s var(--m-out); }
+#side .circle-chat svg { width: 15px; height: 15px; }
+#side .circle-chat:hover, #side .circle-chat:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#side .circle-chat[aria-current="true"], #side .circle-chat.has-new { color: var(--accent); }
+#side .circle-chat .cc-n { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+/* on the group's page the other door stands beside the name, as a main button with its small icon */
+.head .circle-door { display: inline-flex; align-items: center; gap: 6px; }
+.head .circle-door svg { width: 15px; height: 15px; }
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: var(--r-m); color: var(--head-ink);
@@ -3546,6 +3562,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 #main[data-air=page] .stat { padding: 6px 2px !important; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 12%, transparent) !important; }
 #main[data-air=page] .panel li, #main[data-air=page] .feed li { background: transparent !important; box-shadow: none !important; }
 #main[data-air=page] .panel.empty { padding-top: 26px !important; padding-bottom: 26px !important; }
+/* the empty state of a forum's list ("אין עדיין שרשורים כאן"): no white box and no frame, only the quiet words on the paper (Moshe 13.11.2026) */
+#main[data-air] .panel:has(> .empty:only-child) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -6375,6 +6393,18 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       }, glyph, h("span", { class: "nm", text: label }), unread ? h("span", { class: "unread-b", "data-ck": "nav:" + id, title: unread + " הודעות שלא נקראו", text: String(unread) }) : null));
     }
     function mark(t) { return h("span", { class: "glyph", "aria-hidden": "true", text: t }); }
+    // Moshe 13.11.2026: a group of "החבר'ה שלי" is one row; its name opens the forum (with the forum's own count), and a small quiet
+    // speech bubble at the row's end opens the group's chat at once, with the chat's count beside it
+    function circleRow(s) {
+      var c = circleChat(s), li = item(s.id, icon("ring"), s.name, spaceNew(s));
+      if (!c || !canSee(c)) return li;
+      var n = spaceNew(c);
+      li.classList.add("circle-li");
+      li.appendChild(h("button", { class: "circle-chat" + (n ? " has-new" : ""), type: "button", "aria-current": ui.space === c.id ? "true" : "false",
+        title: "הצ'אט של " + s.name + (n ? " · " + n + " הודעות שלא נקראו" : ""), "aria-label": "הצ'אט של " + s.name, onclick: function () { go(c.id); } },
+        icon("chat"), n ? h("span", { class: "cc-n", "data-ck": "nav:" + c.id, text: String(n) }) : null));
+      return li;
+    }
     var hb = homeBadge();
 
     var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
@@ -6411,7 +6441,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       circlesOn() ? h("section", { class: "side-circles" },
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
-          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, icon("ring"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { return circleRow(s); }))
           : sideEmpty("people", "בחר חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
       // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
       // and the page of all of them is the last line inside
@@ -6492,14 +6522,15 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
       h("h2", { text: spaceTitle(s) }),
+      // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
+      partner && canSee(partner) ? h("button", { class: "btn sm circle-door", type: "button", onclick: function () { go(partner.id); } },
+        icon(partner.kind === "chat" ? "chat" : "msgs"), partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         s.kind === "forum" ? wanderBtn() : null,
-        // a circle's forum and chat are two doors of one place
-        partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
         // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
         spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)

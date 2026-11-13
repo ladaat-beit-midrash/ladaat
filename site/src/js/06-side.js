@@ -176,6 +176,18 @@
       }, glyph, h("span", { class: "nm", text: label }), unread ? h("span", { class: "unread-b", "data-ck": "nav:" + id, title: unread + " הודעות שלא נקראו", text: String(unread) }) : null));
     }
     function mark(t) { return h("span", { class: "glyph", "aria-hidden": "true", text: t }); }
+    // Moshe 13.11.2026: a group of "החבר'ה שלי" is one row; its name opens the forum (with the forum's own count), and a small quiet
+    // speech bubble at the row's end opens the group's chat at once, with the chat's count beside it
+    function circleRow(s) {
+      var c = circleChat(s), li = item(s.id, icon("ring"), s.name, spaceNew(s));
+      if (!c || !canSee(c)) return li;
+      var n = spaceNew(c);
+      li.classList.add("circle-li");
+      li.appendChild(h("button", { class: "circle-chat" + (n ? " has-new" : ""), type: "button", "aria-current": ui.space === c.id ? "true" : "false",
+        title: "הצ'אט של " + s.name + (n ? " · " + n + " הודעות שלא נקראו" : ""), "aria-label": "הצ'אט של " + s.name, onclick: function () { go(c.id); } },
+        icon("chat"), n ? h("span", { class: "cc-n", "data-ck": "nav:" + c.id, text: String(n) }) : null));
+      return li;
+    }
     var hb = homeBadge();
 
     var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
@@ -212,7 +224,7 @@
       circlesOn() ? h("section", { class: "side-circles" },
         h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
         myCircles().length
-          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { var c = circleChat(s); return item(s.id, icon("ring"), s.name, spaceNew(s) + (c && canSee(c) ? spaceNew(c) : 0)); }))
+          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { return circleRow(s); }))
           : sideEmpty("people", "בחר חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
       // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
       // and the page of all of them is the last line inside
@@ -293,14 +305,15 @@
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
       h("h2", { text: spaceTitle(s) }),
+      // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
+      partner && canSee(partner) ? h("button", { class: "btn sm circle-door", type: "button", onclick: function () { go(partner.id); } },
+        icon(partner.kind === "chat" ? "chat" : "msgs"), partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         s.kind === "forum" ? wanderBtn() : null,
-        // a circle's forum and chat are two doors of one place
-        partner && canSee(partner) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(partner.id); } }, partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
         // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
         spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)

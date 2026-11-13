@@ -246,3 +246,5 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 #main[data-air=page] .stat { padding: 6px 2px !important; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 12%, transparent) !important; }
 #main[data-air=page] .panel li, #main[data-air=page] .feed li { background: transparent !important; box-shadow: none !important; }
 #main[data-air=page] .panel.empty { padding-top: 26px !important; padding-bottom: 26px !important; }
+/* the empty state of a forum's list ("אין עדיין שרשורים כאן"): no white box and no frame, only the quiet words on the paper (Moshe 13.11.2026) */
+#main[data-air] .panel:has(> .empty:only-child) { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }

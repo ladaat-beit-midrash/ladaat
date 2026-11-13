@@ -144,3 +144,19 @@ html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m
 /* Moshe 12.11.2026, design unity: the small grey line under a title ("where") and quiet text, as classes and not written into the code */
 .where { font-size: .82rem; color: var(--muted); }
 .muted { color: var(--muted); }
+
+/* Moshe 13.11.2026, "החבר'ה שלי": the group's name opens its forum; a small quiet speech bubble at the row's end opens its chat.
+   At rest the bubble is a faint outline; it wakes to blue on hover, when the chat is the open page, and when the chat has something new
+   (then a small blue count stands beside it, quieter than the row's own) */
+#side .circle-li { display: flex; align-items: center; gap: 2px; }
+#side .circle-li > .navitem { flex: 1; min-width: 0; }
+#side .circle-chat { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 28px; min-width: 28px; padding: 0 6px; margin-inline-end: 2px;
+  border: 0; border-radius: var(--r-pill); background: transparent; color: color-mix(in srgb, var(--muted) 70%, transparent); cursor: pointer;
+  transition: color .2s var(--m-out), background-color .2s var(--m-out); }
+#side .circle-chat svg { width: 15px; height: 15px; }
+#side .circle-chat:hover, #side .circle-chat:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#side .circle-chat[aria-current="true"], #side .circle-chat.has-new { color: var(--accent); }
+#side .circle-chat .cc-n { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+/* on the group's page the other door stands beside the name, as a main button with its small icon */
+.head .circle-door { display: inline-flex; align-items: center; gap: 6px; }
+.head .circle-door svg { width: 15px; height: 15px; }
