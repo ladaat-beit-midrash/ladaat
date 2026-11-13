@@ -35,7 +35,7 @@
         if (i === -1) { list.push(t.id); var j = off.indexOf(t.id); if (j !== -1) off.splice(j, 1); }
         else { list.splice(i, 1); if (off.indexOf(t.id) === -1) off.push(t.id); }
         save(); render(); renderBell(); toast(i === -1 ? "נעדכן אותך על הודעות חדשות בדיון" : "לא נעדכן אותך על הדיון הזה");
-      } }, icon("bell"), on ? "אל תעדכנו אותי" : "עדכנו אותי");
+      } }, icon("bell"), on ? "במעקב" : "מעקב");
   }
 
   // ---------- שמורים: a message or a whole thread a member keeps for later (kept in the member's own prefs) ----------

@@ -62,7 +62,7 @@
         pref.tagFollow = on ? list.filter(function (x) { return x !== g; }) : list.concat([g]);
         if (!pref.tagFollow.length) delete pref.tagFollow;
         save(); renderMain(); toast(on ? "לא נעדכן אותך על דיונים בנושא ״" + g + "״" : "נעדכן אותך על כל דיון חדש בנושא ״" + g + "״");
-      } }, icon("bell"), on ? "מעדכנים אותי על הנושא" : "עדכנו אותי על דיונים בנושא הזה");
+      } }, icon("bell"), on ? "במעקב אחר הנושא" : "מעקב אחר הנושא");
   }
   function renderTopic() {
     var g = ui.tag;
