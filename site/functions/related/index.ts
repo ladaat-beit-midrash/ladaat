@@ -6,6 +6,10 @@
 // 3. For a new pair, the light model writes once a short line on the idea they share (4 to 8 words), shown as AI content on the page.
 // Every request to Google takes its place first in the one gate of update-89 (ai_gemini_take), as an automatic background task,
 // so it never eats the members' share or the reserve. Called by related_call() (pg_cron, every three hours) with the key in the vault.
+// 4. ״עיון ולב״ (Moshe 13.11.2026, update-119): each discussion gets a side once, kept beside its vector: 'mind' (learning), 'heart' (the heart,
+//    the personal) or 'both'. From its writing type when it has one (חידוש, עיון / גילוי לב, הגיג, שיר, סיפור), otherwise from the light model,
+//    through the gate. Among the neighbours that already passed the bar, a learning discussion beside a heart one counts a little higher,
+//    and the short line of such a pair says the bridge: "שניהם על ענווה: אחד בסוגיה, אחד מהחיים".
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
@@ -80,7 +84,7 @@ async function run(admin: any) {
   const closed = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
   const spaceIds = (sps || []).map((s: any) => s.id);
   if (!spaceIds.length) return { ...out, threads: 0 };
-  const { data: ths } = await admin.from("threads").select("id, title, abstract, tags, kind").in("space_id", spaceIds).is("deleted_at", null).neq("kind", "inspiration").limit(5000);
+  const { data: ths } = await admin.from("threads").select("id, title, abstract, tags, kind, flavors").in("space_id", spaceIds).is("deleted_at", null).neq("kind", "inspiration").limit(5000);
   const threads = (ths || []).filter((t: any) => !(t.tags || []).some((g: string) => closed.has(g)));
   const ids = threads.map((t: any) => t.id);
   out.threads = ids.length;
@@ -91,7 +95,7 @@ async function run(admin: any) {
       .eq("deleted", false).is("hidden_at", null).eq("by_ai", false).order("created_at").limit(20000);
     (ps || []).forEach((p: any) => { (posts[p.thread_id] = posts[p.thread_id] || []).push(p); });
   }
-  const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, n_posts, model").in("thread_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+  const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, n_posts, model, side").in("thread_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
   const vec: Record<string, number[]> = {}, old: Record<string, any> = {};
   (vs || []).forEach((v: any) => { old[v.thread_id] = v; if (v.model === embedModel) vec[v.thread_id] = v.vec; });
 
@@ -127,6 +131,41 @@ async function run(admin: any) {
   } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = e.message; }
   out.embedded = embedded;
 
+  // 4a. the side of each discussion: from its writing type, else the light model (30 in a request, at most 60 a run); kept once found
+  const MIND = ["chiddush", "article"], HEART = ["heart", "musing", "poem", "story"];
+  const sideOf: Record<string, string> = {};
+  (vs || []).forEach((v: any) => { if (v.side) sideOf[v.thread_id] = v.side; });
+  const byT: Record<string, any> = {}; threads.forEach((t: any) => { byT[t.id] = t; });
+  const unsided = ids.filter((id: string) => vec[id] && !sideOf[id]);
+  const fromType: { id: string; side: string }[] = [], ask: string[] = [];
+  unsided.forEach((id: string) => {
+    const f: string[] = byT[id]?.flavors || [], m = f.some((x) => MIND.includes(x)), h = f.some((x) => HEART.includes(x));
+    if (m || h) fromType.push({ id, side: m && h ? "both" : m ? "mind" : "heart" }); else ask.push(id);
+  });
+  for (const x of fromType) { await admin.from("thread_vectors").update({ side: x.side, side_from: "flavor" }).eq("thread_id", x.id); sideOf[x.id] = x.side; }
+  let sided = fromType.length;
+  try {
+    for (let i = 0; i < ask.length && i < 60; i += 30) {
+      const part = ask.slice(i, i + 30);
+      const prompt = part.map((id, n) => (n + 1) + ". " + clean(byT[id].title + " · " + (byT[id].abstract || (posts[id]?.[0]?.text || "")).slice(0, 300))).join("\n");
+      const system = "לפניך דיונים מבית מדרש. סווג כל אחד: \"עיון\" (תורה ולימוד: סוגיה, פסוק, הלכה, חידוש, פרשנות), " +
+        "\"לב\" (אישי ונפשי: חוויה, רגש, תפילה, גילוי לב, הגיג, שאלה מהחיים) או \"שניהם\". החזר JSON בלבד: מערך של מחרוזות, לפי סדר הדיונים.";
+      const j = await google(admin, c, noteModel, noteModel + ":generateContent", { systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 600, responseMimeType: "application/json" } },
+        (system.length + prompt.length) / 3 + 200);
+      const raw = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
+      let arr: unknown[] | null = null; try { arr = JSON.parse(raw); } catch { arr = null; }
+      if (!Array.isArray(arr)) { out.sideRaw = raw.slice(0, 200); continue; }
+      for (let n = 0; n < part.length; n++) {
+        const v = String(arr[n] || "").trim(), side = v === "עיון" ? "mind" : v === "לב" ? "heart" : v === "שניהם" ? "both" : "";
+        if (!side) continue;
+        await admin.from("thread_vectors").update({ side, side_from: "model" }).eq("thread_id", part[n]); sideOf[part[n]] = side; sided++;
+      }
+    }
+  } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = (out.stopped ? out.stopped + " · " : "") + e.message; }
+  out.sided = sided;
+  const cross = (a: string, b: string) => (sideOf[a] === "mind" && sideOf[b] === "heart") || (sideOf[a] === "heart" && sideOf[b] === "mind");
+
   // 2. pairs: the nearest three of each discussion, above the threshold
   const have = ids.filter((id: string) => vec[id]);
   const best: Record<string, [string, number][]> = {};
@@ -150,7 +189,10 @@ async function run(admin: any) {
   const { data: qt } = await admin.rpc("quote_thread_ids");
   const quoted = new Set((qt || []).map((x: any) => String(typeof x === "string" ? x : x?.quote_thread_ids || x)));
   const qb = (id: string) => quoted.has(id) ? 0.01 : 0;
-  Object.keys(best).forEach((id) => best[id].sort((p, q) => (q[1] + qb(q[0])) - (p[1] + qb(p[0]))).slice(0, 3).forEach(([o, s]) => { keep[id < o ? id + "|" + o : o + "|" + id] = s; }));
+  // ״עיון ולב״ (update-119): a learning discussion beside a heart one counts a little higher, again only among those already above the bar
+  const xb = (id: string, o: string) => cross(id, o) ? 0.015 : 0;
+  Object.keys(best).forEach((id) => best[id].sort((p, q) => (q[1] + qb(q[0]) + xb(id, q[0])) - (p[1] + qb(p[0]) + xb(id, p[0]))).slice(0, 3).forEach(([o, s]) => { keep[id < o ? id + "|" + o : o + "|" + id] = s; }));
+  out.crossPairs = Object.keys(keep).filter((k) => { const [a, b] = k.split("|"); return cross(a, b); }).length;
   all.sort((p, q) => q - p);
   out.pairsSeen = all.length;
   out.scoreTop = all.slice(0, 5).map((s) => Math.round(s * 1000) / 1000);
@@ -171,9 +213,10 @@ async function run(admin: any) {
     for (let i = 0; i < need.length; i += 15) {
       const part = need.slice(i, i + 15);
       const brief = (id: string) => { const t = byId[id]; return clean(t.title + " · " + (t.abstract || (posts[id]?.[0]?.text || "")).slice(0, 300)); };
-      const prompt = part.map((k, n) => { const [a, b] = k.split("|"); return "זוג " + (n + 1) + ":\nא. " + brief(a) + "\nב. " + brief(b); }).join("\n\n");
+      const prompt = part.map((k, n) => { const [a, b] = k.split("|"); return "זוג " + (n + 1) + (cross(a, b) ? " (אחד עיון, אחד מהלב)" : "") + ":\nא. " + brief(a) + "\nב. " + brief(b); }).join("\n\n");
       const system = "לפניך זוגות של דיונים מבית מדרש. לכל זוג כתוב שורה אחת של 4 עד 8 מילים בעברית, שאומרת מה הרעיון המשותף לשניהם, " +
-        "למשל: ״שניהם על ספק ואמונה״. בגובה העיניים, פשוט ומדויק, בלי מליצות, בלי שמות של אנשים ובלי סימני הדגשה. " +
+        "למשל: ״שניהם על ספק ואמונה״. בזוג שמסומן ״אחד עיון, אחד מהלב״ כתוב את הגשר ביניהם, עד 12 מילים, למשל: ״שניהם על ענווה: אחד בסוגיה, אחד מהחיים״. " +
+        "בגובה העיניים, פשוט ומדויק, בלי מליצות, בלי שמות של אנשים ובלי סימני הדגשה. " +
         "אם אין ביניהם רעיון משותף ממשי, החזר null לאותו זוג. החזר JSON בלבד: מערך של מחרוזות או null, לפי סדר הזוגות.";
       const j = await google(admin, c, noteModel, noteModel + ":generateContent", { systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1200, responseMimeType: "application/json" } },
@@ -184,10 +227,10 @@ async function run(admin: any) {
       for (let n = 0; n < part.length; n++) {
         const v = arr[n];
         const note = typeof v === "string" ? v.replace(/[*_#`״"]/g, (ch) => (ch === "״" || ch === "\"" ? "״" : "")).replace(/\s+/g, " ").trim().slice(0, 80) : "";
-        const words = note.split(" ").filter(Boolean).length;
         const [a, b] = part[n].split("|");
+        const words = note.split(" ").filter(Boolean).length;
         // a pair the model found no shared idea for is kept with an empty line: never shown, and never asked about again
-        if (!note || words < 3 || words > 10) { await admin.from("thread_links").update({ note: "", note_at: new Date().toISOString() }).eq("a", a).eq("b", b); out.noShared = (Number(out.noShared) || 0) + 1; continue; }
+        if (!note || words < 3 || words > (cross(a, b) ? 14 : 10)) { await admin.from("thread_links").update({ note: "", note_at: new Date().toISOString() }).eq("a", a).eq("b", b); out.noShared = (Number(out.noShared) || 0) + 1; continue; }
         await admin.from("thread_links").update({ note, note_at: new Date().toISOString() }).eq("a", a).eq("b", b);
         noted++;
       }

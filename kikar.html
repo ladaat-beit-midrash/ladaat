@@ -2576,6 +2576,15 @@ html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both
 /* "מה נאמר החודש" (was "קולות החודש"): several voices of the month side by side, each a short quote, a name and a way to the message */
 .mo-voices-note { margin: -4px 0 2px; font-size: .84rem; color: var(--muted); }
 .mo-voices { display: flex; flex-direction: column; gap: 8px; }
+/* ״עיון ולב״: a learning message beside one from the heart, a hairline between them, and the sentence that ties them (update-119) */
+.mh-pairs { display: flex; flex-direction: column; gap: 10px; }
+.mh-pair { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--accent) 3%, var(--surface)); }
+.mh-side { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.mh-lbl { min-width: 3em; font-size: .76rem; font-weight: 600; color: var(--muted); }
+.mh-quote { font-family: var(--f-display); font-size: 1rem; line-height: 1.6; color: var(--ink); text-decoration: none; }
+.mh-quote:hover, .mh-quote:focus-visible { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mh-who { font-size: .78rem; color: var(--muted); }
+.mh-bridge { margin: 4px 0 0; font-size: .9rem; line-height: 1.6; color: var(--muted); }
 .mo-voice-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
 .mo-voice { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border: none; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-radius: 8px 0 0 8px; background: color-mix(in srgb, var(--accent) 4%, var(--surface)); cursor: pointer; font: inherit; text-align: start; color: var(--ink); }
@@ -8979,6 +8988,22 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   }
   // "הפורומים שלך" in the monthly card: hidden at Moshe's word (12.11.2026). The summaries are still written and kept (forum_digests); true shows them again
   var MONTH_FORUMS = false;
+  // ״עיון ולב״ (Moshe 13.11.2026, update-119): in the month's summary, pairs of a learning message beside a message from the heart, with
+  // one sentence that ties them. Written once with the summary, from the public forums only, and checked on the server (every link a real
+  // message, every quote written in it). Each quote opens its message; the closed card shows the first pair, the open one all of them
+  function mindHeartEl(row) {
+    var pairs = row && row.data && Array.isArray(row.data.pairs) ? row.data.pairs : [];
+    if (!pairs.length) return null;
+    var show = MONTHLY.open ? pairs : pairs.slice(0, 1);
+    function side(lbl, x) {
+      return h("div", { class: "mh-side" }, h("span", { class: "mh-lbl", text: lbl }),
+        h("a", { class: "mh-quote", href: "#m-" + x.id, title: "למעבר להודעה" + (x.title ? " · " + x.title : "") }, "״" + x.quote + "״"),
+        h("span", { class: "mh-who", text: x.author }));
+    }
+    return h("div", { class: "mh-pairs" },
+      h("span", { class: "mo-sub", text: "עיון ולב" }),
+      show.map(function (p) { return h("div", { class: "mh-pair" }, side("בעיון", p.mind), side("בלב", p.heart), h("p", { class: "mh-bridge", text: p.bridge })); }));
+  }
   function monthlyCard() {
     monthlyLoad();
     var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
@@ -9007,6 +9032,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       edit ? field("intro", d.intro, 2) : d.intro ? h("p", { class: "issue-note", text: d.intro }) : null,
       monthlyTopics(d.topics),
       monthVoices(row),
+      mindHeartEl(row),
       MONTHLY.open && (d.links || edit) ? h("div", { class: "mo-links" },
         h("span", { class: "mo-sub", text: "הקווים המחברים" }),
         edit ? field("links", d.links, 4) : h("p", { text: d.links })) : null,

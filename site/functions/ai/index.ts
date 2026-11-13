@@ -316,6 +316,23 @@ Deno.serve(async (req) => {
         (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
         return reply({ started: true });
       }
+      // ״עיון ולב״ preview (update-119): asked from the database with the vault key, for a check. It reads the same public messages
+      // (digest_source) over the last days, looks for the pairs and answers with them. Nothing is stored and nothing reaches the site
+      if (peek?.kind === "mind_heart_preview" && typeof peek.key === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const days = Math.min(40, Math.max(3, Number(peek.days) || 7)), to = new Date(), from = new Date(to.getTime() - days * 86400000);
+        const { data: rows, error: re } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
+        if (re) return reply({ error: re.message }, 500);
+        const [{ data: sb3 }, { data: sa3 }, { data: ad3 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
+          admin.from("settings").select("value").eq("key", "ai").maybeSingle(), admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle()]);
+        const b3 = sb3?.value || {}, c3 = sa3?.value || {};
+        const gate3 = gateOf(admin, ad3?.id || null, "weekly", c3, { bg: true });
+        const strong3 = /^[a-z0-9.-]+$/.test(c3.monthlyModel || "") ? c3.monthlyModel : "gemini-3.6-flash";
+        const pairs = await mindHeart(rows || [], await quoteThreads(admin), (system, user) => PROVIDERS.gemini([{ role: "user", content: user }], system, true, { ...b3, geminiModel: strong3, gate: gate3 }),
+          (x) => ad3?.id ? admin.rpc("ai_charge", { member: ad3.id, kind: "weekly", credits: 0, usd: 0, tin: x.tin, tout: x.tout, provider: "gemini" }) : Promise.resolve());
+        return reply({ days, messages: (rows || []).length, pairs });
+      }
       // the watcher's runs (update-99, guard_call): sweep, night, week
       if (peek?.kind === "guard_run" && typeof peek.key === "string" && ["sweep", "night", "week"].includes(peek.mode)) {
         const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
@@ -533,6 +550,63 @@ async function quoteThreads(admin: any): Promise<Set<string>> {
   return new Set((data || []).map((x: any) => String(typeof x === "string" ? x : x?.quote_thread_ids || x)));
 }
 const QUOTE_NOTE = " · [בדיון הזה יש הודעה שוועדת רוח האתר בחרה כ״ציטוט נבחר״]";
+// ---------- ״עיון ולב״ (Moshe 13.11.2026, update-119): "to link the mind and the heart" ----------
+// From the same public messages the summary reads (digest_source: open forums only, never a chat, a circle, married-only content or a closed tag),
+// the model looks for zero to three pairs: a message of learning (עיון) beside a message from the heart (לב) of the same days, and one plain
+// sentence that ties them. One more call on the free model, once a week and once a month, through the same gate. The model sees numbered
+// messages only. Every pair it returns is checked here: both numbers are messages of the list, two different messages, and each quote is
+// written word for word in its message. Anything else is dropped, so a link is always to a real message and a quote is never invented.
+const MH_FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+const MH_SYSTEM = "לפניך הודעות ממוספרות מהדיונים הפתוחים בבית מדרש, מתקופה אחת. חפש בין אפס לשלושה זוגות שמחברים בין המוח ללב: " +
+  "הודעה אחת של עיון (סוגיה, פסוק, הלכה, חידוש, סברה) והודעה אחרת מן הלב (חוויה אישית, רגש, תפילה, גילוי לב, הגיג), " +
+  "שיש ביניהן קו מחבר אמיתי ועמוק, ולא מקרי. לכל זוג החזר mind ו-heart, כל אחד עם n (מספר ההודעה) ו-quote (ציטוט קצר מההודעה, " +
+  "מילה במילה כפי שהוא כתוב בה, עד 20 מילים), ו-bridge: משפט אחד בעברית פשוטה וחמה, בגובה העיניים, שאומר מה מחבר ביניהן " +
+  "(עד 25 מילים, בלי מליצות ובלי שמות של אנשים). אל תמציא קשר: אם אין זוג אמיתי, החזר רשימה ריקה. כשהקשר שקול, העדף מעט הודעה " +
+  "מדיון שמסומן [ציטוט נבחר]. החזר JSON בלבד, בצורה הזו: " +
+  "{\"pairs\":[{\"mind\":{\"n\":3,\"quote\":\"...\"},\"heart\":{\"n\":17,\"quote\":\"...\"},\"bridge\":\"...\"}]}";
+const mhNorm = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/[^א-תa-zA-Z0-9]+/g, " ").trim();
+// deno-lint-ignore no-explicit-any
+async function mindHeart(rows: any[], quoted: Set<string>, call: (system: string, user: string) => Promise<Answer>, charge: (a: Answer) => Promise<unknown>): Promise<any[]> {
+  // deno-lint-ignore no-explicit-any
+  const msgs = (rows || []).filter((r: any) => !r.by_ai && r.post_id && String(r.body || "").trim().length >= 40)
+    // deno-lint-ignore no-explicit-any
+    .sort((a: any, z: any) => String(z.at).localeCompare(String(a.at)));   // the newest first, so a full list keeps the latest days
+  if (msgs.length < 4) return [];
+  // deno-lint-ignore no-explicit-any
+  const list: any[] = []; let text = "";
+  for (const r of msgs) {
+    const body = String(r.body).replace(/\s+/g, " ").slice(0, 700);
+    const line = "#" + (list.length + 1) + " · " + r.title + (quoted.has(String(r.thread_id)) ? " [ציטוט נבחר]" : "") + " · " + (r.author || "חבר") + ": " + body + "\n";
+    if (text.length + line.length > 60000) break;
+    text += line; list.push({ ...r, body });
+  }
+  let a: Answer;
+  try { a = await call(MH_SYSTEM, text); } catch { return []; }   // no room in the gate, or the model failed: the summary goes without pairs
+  try { await charge(a); } catch { /* the record only */ }
+  // deno-lint-ignore no-explicit-any
+  let d: any = null; try { d = parseJSON(a.text); } catch { return []; }
+  // deno-lint-ignore no-explicit-any
+  const arr: any[] = Array.isArray(d?.pairs) ? d.pairs : Array.isArray(d) ? d : [];
+  // deno-lint-ignore no-explicit-any
+  const side = (x: any) => {
+    const r = list[Number(String(x?.n ?? "").replace(/[^\d]/g, "")) - 1];
+    const q = String(x?.quote || "").replace(/\s+/g, " ").trim().replace(/^["״“”']+|["״“”']+$/g, "").trim();
+    const nq = mhNorm(q);
+    if (!r || q.length < 6 || q.length > 220 || nq.length < 4 || !mhNorm(r.body).includes(nq)) return null;
+    return { id: String(r.post_id), t: String(r.thread_id), title: String(r.title || "").slice(0, 120), author: String(r.author || ""), quote: q };
+  };
+  // deno-lint-ignore no-explicit-any
+  const out: any[] = [], used = new Set<string>();
+  for (const p of arr.slice(0, 5)) {
+    if (out.length >= 3) break;
+    const m = side(p?.mind), h = side(p?.heart);
+    const bridge = String(p?.bridge || "").replace(/[*#_\u0060>]/g, "").replace(/\s+/g, " ").trim();
+    if (!m || !h || m.id === h.id || used.has(m.id) || used.has(h.id) || bridge.length < 8 || bridge.length > 260 || MH_FOREIGN.test(bridge + m.quote + h.quote)) continue;
+    used.add(m.id); used.add(h.id);
+    out.push({ mind: m, heart: h, bridge });
+  }
+  return out;
+}
 async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const { data: have } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
@@ -572,7 +646,9 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   if (ad?.id) await admin.rpc("ai_charge", { member: ad.id, kind: "weekly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
   const para = a.text.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 1200);
   if (para.length < 40) throw new AIError("bad_answer", "הפסקה השבועית לא נכתבה כראוי.");
-  const data = { text: para, from: from.getTime(), to: to.getTime(), threads: list.length, posts };
+  const pairs = await mindHeart(rows || [], quoted, (system, user) => PROVIDERS.gemini([{ role: "user", content: user }], system, true, { ...b, geminiModel: strong, gate }),
+    (x) => ad?.id ? admin.rpc("ai_charge", { member: ad.id, kind: "weekly", credits: 0, usd: 0, tin: x.tin, tout: x.tout, provider: "gemini" }) : Promise.resolve());
+  const data = { text: para, from: from.getTime(), to: to.getTime(), threads: list.length, posts, ...(pairs.length ? { pairs } : {}) };
   // two runs at once: the first one stored wins
   await admin.from("weekly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });
   const { data: row } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
@@ -704,8 +780,10 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
     people: (Array.isArray(x?.people) ? x.people : []).map(String).filter((p: string) => real.has(p)).slice(0, 8),
     threads: (Array.isArray(x?.threads) ? x.threads : []).map((k: any) => ids[Number(String(k).replace(/[^\d]/g, "")) - 1]).filter(Boolean).slice(0, 6),
   })).filter((x: any) => x.title && x.summary);
+  const pairs = await mindHeart(rows || [], quoted, (system, user) => PROVIDERS.gemini([{ role: "user", content: user }], system, true, { ...b, geminiModel: strong, gate }),
+    (x) => admin.rpc("ai_charge", { member: me, kind: "monthly", credits: 0, usd: 0, tin: x.tin, tout: x.tout, provider: "gemini" }));
   const data = { name, from: from.getTime(), to: to.getTime(), intro: String(d.intro || "").slice(0, 600), topics: clean(d.topics), links: String(d.links || "").slice(0, 1500),
-    faith: clean(d.faith).slice(0, 3), threads: n, posts };
+    faith: clean(d.faith).slice(0, 3), threads: n, posts, ...(pairs.length ? { pairs } : {}) };
   if (!data.topics.length) throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
   // two members at once: the first one stored wins, and both get it
   await admin.from("monthly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });

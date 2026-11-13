@@ -96,6 +96,20 @@ async function weekChiddush(sb: any): Promise<Best | null> {
 
 // "ציטוט נבחר" is not an item of the weekly mail (Moshe 13.11.2026): a discussion holding one counts a little more in "הדיונים שהיו פעילים
 // השבוע" instead (mail_claim, update-114)
+// ״עיון ולב״ (update-119): the week's pairs of a learning message beside a message from the heart, from the shared weekly row (weekly_digests,
+// written by the AI function from the public forums only and checked there: every link is a real message, every quote is written in it).
+// Each quote is a full link to its message; under the pair, the sentence that ties them; the AI note under the whole
+type Side = { id: string; t: string; title: string; author: string; quote: string };
+type Pair = { mind: Side; heart: Side; bridge: string };
+let WEEK_PAIRS: Pair[] = [];
+function pairsBlock(pairs: Pair[]) {
+  if (!pairs || !pairs.length) return "";
+  const row = (lbl: string, x: Side) => `<tr><td style="padding:3px 0;vertical-align:top;white-space:nowrap;font-family:${SANS};font-size:13px;color:${C.muted};width:52px;">${lbl}</td>`
+    + `<td style="padding:3px 0;font-family:${SERIF};font-size:16px;line-height:1.6;"><a href="${esc(SITE + "#m-" + x.id)}" style="color:${C.accent};text-decoration:none;">״${esc(x.quote)}״</a>`
+    + ` <span style="font-family:${SANS};font-size:13px;color:${C.muted};">· ${esc(x.author)}</span></td></tr>`;
+  return label("עיון ולב") + pairs.map((p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 6px;">`
+    + row("בעיון:", p.mind) + row("בלב:", p.heart) + `</table>` + para(esc(p.bridge), C.muted).replace("margin:0 0 16px", "margin:0 0 14px")).join("") + AI_NOTE;
+}
 function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   const hello = "שלום " + (/^הרב/.test(m.title || "") ? "הרב " : "") + m.name + ",";
   let body = "", count = 0;
@@ -103,6 +117,8 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   const weekly = week && parts.some((p) => p.kind === "weekly") ? week : "";
   // Moshe 11.11.2026: whatever the AI wrote carries a small quiet note under it, as on the site
   if (weekly) body += label("השבוע בבית המדרש") + para(esc(weekly), C.ink, "justify").replace("margin:0 0 16px", "margin:0 0 4px") + AI_NOTE;
+  const pairs = parts.some((p) => p.kind === "weekly") ? WEEK_PAIRS : [];
+  body += pairsBlock(pairs);
   for (const p of parts) {
     if (p.kind === "weekly") {
       body += chiddushBlock(best);
@@ -124,6 +140,8 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
   const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
   const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, "(התוכן נוצר על ידי AI)", ""] : []),
+    ...(pairs.length ? ["עיון ולב", ...pairs.flatMap((p) => ["בעיון: ״" + p.mind.quote + "״ · " + p.mind.author + ": " + SITE + "#m-" + p.mind.id,
+      "בלב: ״" + p.heart.quote + "״ · " + p.heart.author + ": " + SITE + "#m-" + p.heart.id, p.bridge, ""]), "(התוכן נוצר על ידי AI)", ""] : []),
     ...(best && best.t && parts.some((p) => p.kind === "weekly") ? ["חידוש השבוע: " + best.title + " · " + best.author + ": " + SITE + "#t-" + best.t, ""] : []),
 ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
     : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
@@ -371,9 +389,11 @@ async function weekParagraph(sb: any): Promise<string> {
   const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const { data: have, error } = await sb.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
   if (error) return "";   // no table yet (update-76 not run)
-  if (have) return have.hidden ? "" : String(have.data?.text || "");
+  if (have) { WEEK_PAIRS = have.hidden ? [] : (Array.isArray(have.data?.pairs) ? have.data.pairs : []); return have.hidden ? "" : String(have.data?.text || ""); }
   const j = await askAI({ kind: "weekly" });
-  return String((j?.data as { text?: string } | undefined)?.text || "");
+  const dj = j?.data as { text?: string; pairs?: Pair[] } | undefined;
+  WEEK_PAIRS = Array.isArray(dj?.pairs) ? dj.pairs : [];
+  return String(dj?.text || "");
 }
 // each member's own paragraph for this week (update-77), written ahead in their time slot; a missing table or row only means none
 // deno-lint-ignore no-explicit-any
@@ -571,7 +591,10 @@ Deno.serve(async (req) => {
   // the top of the weekly summary: the member's own paragraph, else the shared one of the week (asked for only when someone needs it)
   const weeklyIds = groups.filter((g) => g.some((r) => r.kind === "weekly")).map((g) => g[0].member_id);
   const own = await personalParagraphs(sb, weeklyIds);
-  const shared = weeklyIds.some((id) => !own.has(id)) ? await weekParagraph(sb) : "";
+  // the shared row is read whenever weekly mails go out: it holds ״עיון ולב״ for everyone, beside the paragraph for those without their own
+  WEEK_PAIRS = [];
+  const sharedText = weeklyIds.length ? await weekParagraph(sb) : "";
+  const shared = weeklyIds.some((id) => !own.has(id)) ? sharedText : "";
   const best = weeklyIds.length ? await weekChiddush(sb) : null;
   const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, own.get(g[0].member_id) || shared, best), g[0].member_id)));
 

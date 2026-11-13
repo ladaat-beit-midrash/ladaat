@@ -85,6 +85,22 @@
   }
   // "הפורומים שלך" in the monthly card: hidden at Moshe's word (12.11.2026). The summaries are still written and kept (forum_digests); true shows them again
   var MONTH_FORUMS = false;
+  // ״עיון ולב״ (Moshe 13.11.2026, update-119): in the month's summary, pairs of a learning message beside a message from the heart, with
+  // one sentence that ties them. Written once with the summary, from the public forums only, and checked on the server (every link a real
+  // message, every quote written in it). Each quote opens its message; the closed card shows the first pair, the open one all of them
+  function mindHeartEl(row) {
+    var pairs = row && row.data && Array.isArray(row.data.pairs) ? row.data.pairs : [];
+    if (!pairs.length) return null;
+    var show = MONTHLY.open ? pairs : pairs.slice(0, 1);
+    function side(lbl, x) {
+      return h("div", { class: "mh-side" }, h("span", { class: "mh-lbl", text: lbl }),
+        h("a", { class: "mh-quote", href: "#m-" + x.id, title: "למעבר להודעה" + (x.title ? " · " + x.title : "") }, "״" + x.quote + "״"),
+        h("span", { class: "mh-who", text: x.author }));
+    }
+    return h("div", { class: "mh-pairs" },
+      h("span", { class: "mo-sub", text: "עיון ולב" }),
+      show.map(function (p) { return h("div", { class: "mh-pair" }, side("בעיון", p.mind), side("בלב", p.heart), h("p", { class: "mh-bridge", text: p.bridge })); }));
+  }
   function monthlyCard() {
     monthlyLoad();
     var list = (MONTHLY.list || []).filter(function (x) { return x.data && (!x.hidden || isAdmin()); });
@@ -113,6 +129,7 @@
       edit ? field("intro", d.intro, 2) : d.intro ? h("p", { class: "issue-note", text: d.intro }) : null,
       monthlyTopics(d.topics),
       monthVoices(row),
+      mindHeartEl(row),
       MONTHLY.open && (d.links || edit) ? h("div", { class: "mo-links" },
         h("span", { class: "mo-sub", text: "הקווים המחברים" }),
         edit ? field("links", d.links, 4) : h("p", { text: d.links })) : null,
