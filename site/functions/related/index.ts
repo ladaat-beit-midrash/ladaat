@@ -23,25 +23,43 @@ const DIM = 768;
 
 class Stop extends Error {}
 
+// several Gemini keys (update-110): GEMINI_API_KEY, GEMINI_API_KEY_2 ... the same rule as site/functions/ai. Google's free quota belongs to
+// the Google Cloud project, not the key: a key helps only from a different project or account.
+function geminiKeys(): { n: number; key: string }[] {
+  const out: { n: number; key: string }[] = [];
+  for (let n = 1; n <= 9; n++) { const v = Deno.env.get(n === 1 ? "GEMINI_API_KEY" : "GEMINI_API_KEY_" + n); if (v && v.trim()) out.push({ n, key: v.trim() }); }
+  return out;
+}
+// a place in the gate for one key; false when that key's day (for this model) is used or the minute is full, so the next key may try
 // deno-lint-ignore no-explicit-any
-async function take(admin: any, c: any, model: string, tokens: number) {
+async function take(admin: any, c: any, model: string, tokens: number, keyN: number, nKeys: number): Promise<boolean> {
   const own = c?.modelLimits?.[model];
   const m = { ...(MODEL_LIMITS[model] || { rpm: 5, rpd: 20, tpm: 125000 }), ...(own && typeof own === "object" ? own : {}) };
-  const L = { ...LIMITS, ...(c?.limits || {}) };
+  const L = { ...LIMITS, ...(c?.limits || {}) }, k = Math.max(1, nKeys);
   const { data, error } = await admin.rpc("ai_gemini_take", { p_member: null, p_kind: "related", p_model: model, p_auto: true, p_bg: true,
-    p_tokens: Math.ceil(tokens), p_member_cap: 0,
+    p_tokens: Math.ceil(tokens), p_member_cap: 0, p_key: keyN,
     p_lim: { rpm: Math.max(1, Math.floor(m.rpm * 0.9)), rpd: Math.max(1, Math.floor(m.rpd * 0.9)), tpm: Math.max(1000, Math.floor(m.tpm * 0.9)),
-      daily: L.daily, reserve: L.reserve, perMinute: L.perMinute, autoDaily: L.autoDaily } });
-  if (error || !data?.ok) throw new Stop("gate: " + (error?.message || data?.why || "closed"));   // no place: stop now, go on in the next run
+      daily: L.daily * k, reserve: L.reserve * k, perMinute: L.perMinute * k, autoDaily: L.autoDaily * k, keys: k } });
+  if (error) throw new Stop("gate: " + error.message);
+  if (data?.ok) return true;
+  if (data?.why === "model_day" || data?.why === "busy") return false;
+  throw new Stop("gate: " + (data?.why || "closed"));   // the site's day: stop now, go on in the next run
 }
-async function google(path: string, body: unknown) {
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) throw new Stop("no GEMINI_API_KEY");
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + path, {
-    method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Stop("google " + r.status + ": " + (j?.error?.message || ""));
-  return j;
+// one request: the keys in turn, each with its own place in the gate
+// deno-lint-ignore no-explicit-any
+async function google(admin: any, c: any, model: string, path: string, body: unknown, tokens: number) {
+  const keys = geminiKeys();
+  if (!keys.length) throw new Stop("no GEMINI_API_KEY");
+  for (const k of keys) {
+    if (!(await take(admin, c, model, tokens, k.n, keys.length))) continue;
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + path, {
+      method: "POST", headers: { "x-goog-api-key": k.key, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429) continue;
+    if (!r.ok) throw new Stop("google " + r.status + ": " + (j?.error?.message || ""));
+    return j;
+  }
+  throw new Stop("gate: no key has room now");   // no place on any key: stop now, go on in the next run
 }
 // names and @mentions stay out of what is sent
 const clean = (s: string) => String(s || "").replace(/@[^\s@]{1,30}(\s[^\s@]{1,30})?/g, "").replace(/\s+/g, " ").trim();
@@ -93,9 +111,8 @@ async function run(admin: any) {
       // a batch within the model's tokens a minute (about one token for three letters of Hebrew, counted high)
       const batch: any[] = []; let tok = 0;
       while (i < due.length && batch.length < 50) { const t = due[i], k = text(t).length / 3 + 20; if (batch.length && tok + k > 24000) break; batch.push(t); tok += k; i++; }
-      await take(admin, c, embedModel, tok);
-      const j = await google(embedModel + ":batchEmbedContents", { requests: batch.map((t) => ({ model: "models/" + embedModel,
-        content: { parts: [{ text: text(t) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM })) });
+      const j = await google(admin, c, embedModel, embedModel + ":batchEmbedContents", { requests: batch.map((t) => ({ model: "models/" + embedModel,
+        content: { parts: [{ text: text(t) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM })) }, tok);
       const es = j.embeddings || [];
       const rows = batch.map((t, k) => {
         const v: number[] = es[k]?.values || [];
@@ -154,9 +171,9 @@ async function run(admin: any) {
       const system = "לפניך זוגות של דיונים מבית מדרש. לכל זוג כתוב שורה אחת של 4 עד 8 מילים בעברית, שאומרת מה הרעיון המשותף לשניהם, " +
         "למשל: ״שניהם על ספק ואמונה״. בגובה העיניים, פשוט ומדויק, בלי מליצות, בלי שמות של אנשים ובלי סימני הדגשה. " +
         "אם אין ביניהם רעיון משותף ממשי, החזר null לאותו זוג. החזר JSON בלבד: מערך של מחרוזות או null, לפי סדר הזוגות.";
-      await take(admin, c, noteModel, (system.length + prompt.length) / 3 + 400);
-      const j = await google(noteModel + ":generateContent", { systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1200, responseMimeType: "application/json" } });
+      const j = await google(admin, c, noteModel, noteModel + ":generateContent", { systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 1200, responseMimeType: "application/json" } },
+        (system.length + prompt.length) / 3 + 400);
       const raw = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
       let arr: unknown[] | null = null; try { arr = JSON.parse(raw); } catch { arr = null; }
       if (!Array.isArray(arr)) { out.noteRaw = raw.slice(0, 300); continue; }   // an answer that cannot be read: the pairs wait for the next run

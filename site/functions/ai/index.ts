@@ -6,7 +6,8 @@
 // Privacy: only the open spaces are sent, unless the member approved sending a private one this time (consent).
 // A post in the AI's name is written here, never by the browser (update-14.sql).
 // Another provider is added by writing one more entry in PROVIDERS.
-// Secrets (set by the owner in Supabase › Edge Functions › Secrets): ANTHROPIC_API_KEY, GEMINI_API_KEY.
+// Secrets (set by the owner in Supabase › Edge Functions › Secrets): ANTHROPIC_API_KEY, GEMINI_API_KEY, and more Gemini keys as
+// GEMINI_API_KEY_2, _3 ... (site\set-gemini.ps1; a key helps only from a different Google Cloud project, see geminiKeys).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const cors = {
@@ -64,10 +65,23 @@ function modelLimits(model: string, c: any) {
   const m = { ...(MODEL_LIMITS[model] || MODEL_UNKNOWN), ...(own && typeof own === "object" ? own : {}) };
   return { rpm: Math.max(1, Math.floor(Number(m.rpm) * 0.9)), rpd: Math.max(1, Math.floor(Number(m.rpd) * 0.9)), tpm: Math.max(1000, Math.floor(Number(m.tpm) * 0.9)) };
 }
-async function takeGemini(g: Gate, model: string, tokens: number, again = true): Promise<void> {
-  const L = { ...LIMITS, ...(g.c?.limits || {}) };
+// ---------- several Gemini keys (update-110; Moshe 13.11.2026) ----------
+// GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3 ... (site\set-gemini.ps1 adds one). A call takes the first key that still has room for
+// its model; when the gate says that key's day is used, or Google answers 429, it moves to the next key.
+// IMPORTANT: Google's free quota belongs to the Google Cloud project, not to the key. Two keys of one project share one quota, so a new key
+// helps only when it comes from a different project (AI Studio: "Create API key in new project") or from another Google account.
+// The gate counts each model's limits per key; the site's own day, reserve and minute are multiplied by the number of keys.
+type GKey = { n: number; key: string };
+function geminiKeys(): GKey[] {
+  const out: GKey[] = [];
+  for (let n = 1; n <= 9; n++) { const v = Deno.env.get(n === 1 ? "GEMINI_API_KEY" : "GEMINI_API_KEY_" + n); if (v && v.trim()) out.push({ n, key: v.trim() }); }
+  return out;
+}
+async function takeGemini(g: Gate, model: string, tokens: number, again = true, keyN = 1, nKeys = 1): Promise<void> {
+  const L = { ...LIMITS, ...(g.c?.limits || {}) }, k = Math.max(1, nKeys);
   const { data, error } = await g.admin.rpc("ai_gemini_take", { p_member: g.member, p_kind: g.kind, p_model: model, p_auto: g.auto, p_bg: g.bg,
-    p_tokens: Math.ceil(tokens), p_member_cap: g.cap, p_lim: { ...modelLimits(model, g.c), daily: L.daily, reserve: L.reserve, perMinute: L.perMinute, autoDaily: L.autoDaily } });
+    p_tokens: Math.ceil(tokens), p_member_cap: g.cap, p_key: keyN,
+    p_lim: { ...modelLimits(model, g.c), daily: L.daily * k, reserve: L.reserve * k, perMinute: L.perMinute * k, autoDaily: L.autoDaily * k, keys: k } });
   if (error) {
     // before update-89 runs: the old count (ai_gemini_today), checked once, as before
     if (error.code === "PGRST202" || /ai_gemini_take/.test(error.message || "")) {
@@ -82,28 +96,33 @@ async function takeGemini(g: Gate, model: string, tokens: number, again = true):
   if (data?.ok) return;
   const why = data?.why;
   // a member waiting gets one calm second try after a short pause; a job in the background just stops and goes on in its next run
-  if (why === "busy" && again && !g.bg) { await wait(6000); return takeGemini(g, model, tokens, false); }
+  if (why === "busy" && again && !g.bg) { await wait(6000); return takeGemini(g, model, tokens, false, keyN, nKeys); }
   if (why === "member") throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + g.cap + " פניות). היא מתחדשת מחר בבוקר.");
   if (why === "busy") throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
   if (why === "too_big") throw new AIError("too_big", "הטקסט ארוך מדי לבקשה הזו.");
   if (why === "model_day") throw new AIError("model_day", "המכסה החינמית של הדגם הזה הסתיימה להיום.");
   throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
 }
-// one request to Gemini, through the gate; one more try after a short pause when Google says it is busy (that try takes its own place)
+// one request to Gemini, through the gate. The keys in turn: a key whose day (for this model) is used, or that Google answers with 429,
+// passes the turn to the next one; on the last key, one more try after a short pause (that try takes its own place)
 async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number): Promise<{ r: Response; j: any }> {
-  const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
-  const call = async () => {
-    await takeGemini(g, model, tokens);
-    return fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
-  };
-  let r = await call();
-  if (r.status === 429 || r.status === 503) { await wait(5000); r = await call(); }
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
-  if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
-  return { r, j };
+  const keys = geminiKeys();
+  if (!keys.length) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
+  const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+    method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
+  for (let i = 0; i < keys.length; i++) {
+    const last = i === keys.length - 1, k = keys[i];
+    try { await takeGemini(g, model, tokens, last, k.n, keys.length); }
+    catch (e) { if (!last && e instanceof AIError && (e.code === "model_day" || e.code === "rate_limited")) continue; throw e; }
+    let r = await send(k.key);
+    if ((r.status === 429 || r.status === 503) && !last) { await r.body?.cancel(); continue; }
+    if (r.status === 429 || r.status === 503) { await r.body?.cancel(); await wait(5000); await takeGemini(g, model, tokens, true, k.n, keys.length); r = await send(k.key); }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+    if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
+    return { r, j };
+  }
+  throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
 }
 
 // How the assistant answers: a voice shared by every task, then each task's own role, length and structure, and a
@@ -765,7 +784,9 @@ const GUARD_RESERVE = 4;
 async function guardRoom(admin: any, key: string, c: any): Promise<void> {
   const { strong } = guardModels(c);
   const { data: used } = await admin.rpc("guard_model_used", { key, p_model: strong });
-  if (Number(used) >= modelLimits(strong, c).rpd - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
+  // the strong model's day on all keys together (update-110), less the reserve
+  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
+  if (Number(used) >= day - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
 }
 // one call: models in order; "busy" waits and tries again; the strong model's day being used stops the run (GuardStop)
 async function guardAsk(admin: any, c: any, models: string[], system: string, input: string, maxOut = 6000): Promise<{ out: any; model: string }> {

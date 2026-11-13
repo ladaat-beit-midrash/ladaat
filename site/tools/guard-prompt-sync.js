@@ -35,7 +35,9 @@ const GUARD_RESERVE = 4;
 async function guardRoom(admin: any, key: string, c: any): Promise<void> {
   const { strong } = guardModels(c);
   const { data: used } = await admin.rpc("guard_model_used", { key, p_model: strong });
-  if (Number(used) >= modelLimits(strong, c).rpd - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
+  // the strong model's day on all keys together (update-110), less the reserve
+  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
+  if (Number(used) >= day - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
 }
 // one call: models in order; "busy" waits and tries again; the strong model's day being used stops the run (GuardStop)
 async function guardAsk(admin: any, c: any, models: string[], system: string, input: string, maxOut = 6000): Promise<{ out: any; model: string }> {
