@@ -25,6 +25,9 @@
 .gl-quote-t { font-family: var(--f-display); font-size: 1.02rem; line-height: 1.6; }
 .gl-quote-w { font-size: .82rem; color: var(--muted); }
 .gl-quote:hover .gl-quote-t { color: var(--accent); }
+/* the number in the ranking opens the member's chosen messages: a button that looks like the number, with a faint underline on hover */
+.gl-fig-open { background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; cursor: pointer; }
+.gl-fig-open:hover, .gl-fig-open:focus-visible { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent); text-underline-offset: 3px; }
 
 /* Moshe 12.11.2026, the management's pages (.main.adm: ניהול, its folders, mail, the ledger, the log, tags, the committee) in the beit midrash's own look:
    the same type, blue headings with the shared thin line, blue with a touch of gold. Unlike the reading pages, here every category keeps a delicate frame,

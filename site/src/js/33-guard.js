@@ -166,10 +166,12 @@
         return h("li", null, h("button", { type: "button", class: "gl-quote", onclick: function () { guardGo(x); } },
           h("span", { class: "gl-quote-t", text: t }), x.title ? h("span", { class: "gl-quote-w", text: x.title }) : null));
       })));
+    // the name opens the profile, as everywhere on the site; the number opens the member's chosen messages (Moshe 13.11.2026)
     return h("ol", { class: "gl-list" }, who.slice(0, 10).map(function (id) {
       return h("li", null,
-        h("button", { class: "gl-who", type: "button", title: "הציטוטים הנבחרים של " + user(id).name, onclick: function () { ui.quotesOf = id; renderMain(); } }, avatar(id, "sm"),
+        h("button", { class: "gl-who", type: "button", onclick: function () { openProfile(id); } }, avatar(id, "sm"),
           h("span", { class: "gl-name" }, h("b", { text: user(id).name }))),
-        h("span", { class: "gl-fig", text: String(by[id].length) }));
+        h("button", { class: "gl-fig gl-fig-open", type: "button", title: "הצגה", "aria-label": "הציטוטים הנבחרים של " + user(id).name + ": " + by[id].length,
+          onclick: function () { ui.quotesOf = id; renderMain(); } }, String(by[id].length)));
     }));
   }
