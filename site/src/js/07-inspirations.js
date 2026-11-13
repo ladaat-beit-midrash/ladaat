@@ -134,19 +134,11 @@
   }
   // the source of a line from the pool is always a link to Otzaria (its place is in the line itself); a member's line is a link only when
   // the catalog has its exact place (and the address setting is the default), and otherwise stays quiet text
+  // Moshe 13.11.2026: a click on the source opens it in a small window, with its text from the Otzaria library when the site's library has it,
+  // and "פתיחה באוצריא במחשב" inside (the line's own exact place; a member's line: the catalog's, or Otzaria's search)
   function lineSource(ref, otz) {
-    var title = "פתיחה באוצריא שבמחשב (רק אם התוכנה מותקנת)";
-    if (otz) {
-      var href = otz === "search" ? (T("otzaria.link") || "otzaria://open/detection?q={ref}").split("{ref}").join(encodeURIComponent(String(ref).replace(/["״“”]/g, "").trim()))
-        : "otzaria://open/" + otz;
-      return h("a", { class: "ml-src", href: href, title: title, text: ref });
-    }
-    var c = h("cite", { class: "ml-src", text: ref });
-    if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (cat) {
-      var u = cat && otzUrl(cat, ref); if (!u || !c.parentNode) return;
-      c.replaceWith(h("a", { class: "ml-src", href: u, title: "פתיחה באוצריא שבמחשב (רק אם התוכנה מותקנת)", text: ref }));
-    });
-    return c;
+    var exact = otz && otz !== "search" ? "otzaria://open/" + otz : null;
+    return h("button", { class: "ml-src", type: "button", title: "המקור", onclick: function () { openModal({ kind: "source", src: { ref: ref }, otz: exact }); } }, ref);
   }
   // "הוספת משפט": a quiet line at the top of the forum's "השראות" tab
   // one quiet "עוד" for the less common choices of a writing box (Moshe: a simple member feels simple, one who knows finds the rest).

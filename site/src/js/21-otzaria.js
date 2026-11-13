@@ -181,6 +181,8 @@
     var NUM = "([א-ת]{1,3}|\\d{1,3})";
     if ((m = r.match(new RegExp("^(?:רמבם|משנה תורה) (?:הלכות )?(.+?) (?:פרק )?" + NUM + "(?: (?:הלכה )?" + NUM + ")?$"))))
       return { cat: "rambam", name: "הלכות " + m[1], at: "p" + libNum(m[2]), n: m[3] ? libNum(m[3]) : 0 };
+    if ((m = r.match(new RegExp("^(?:פרקי )?אבות (?:פרק )?" + NUM + "(?: (?:משנה )?" + NUM + ")?$"))))
+      return { cat: "mishna", name: "אבות", at: "p" + libNum(m[1]), n: m[2] ? libNum(m[2]) : 0 };
     if ((m = r.match(new RegExp("^משנה (?:מסכת )?(.+?) (?:פרק )?" + NUM + "(?: (?:משנה )?" + NUM + ")?$"))))
       return { cat: "mishna", name: m[1], at: "p" + libNum(m[2]), n: m[3] ? libNum(m[3]) : 0 };
     if ((m = r.match(new RegExp("^(?:גמרא |בבלי |מסכת )?(.+?) (?:דף )?" + NUM + "(?: ?(עא|עב|\\.|:))?$"))))
@@ -198,6 +200,12 @@
     });
   }
   // the source inside the site: the whole daf side (with Rashi) or chapter, the quoted halacha or mishna marked
+  // the book of a written source, for a source the library has no passage of: "אבות ד, יז" › אבות, "שבת קלג ע״ב" › שבת
+  function srcBook(ref) {
+    var r = String(ref || "").split(",")[0].trim();
+    for (var i = 0; i < 3; i++) r = r.replace(/\s+(?:ע["״']?[אב]|[א-ת]{1,3}["״']?[א-ת]?|\d{1,3}[ab]?)$/, "").trim();
+    return r || String(ref || "");
+  }
   function sourceModal(m) {
     var x = m.src;
     if (!m.loaded && !m.loading) {
@@ -214,9 +222,11 @@
     }
     var body;
     if (m.loading) body = h("p", { class: "legend", text: "מביא את המקור מהספרייה…" });
-    else if (m.err || m.none) body = h("div", { class: "main", style: "gap:10px" },
-      h("p", { text: m.err || "המקור הזה לא נמצא בספריית אוצריא. אפשר לחפש אותו בספריא." }),
-      h("a", { class: "btn quiet sm", href: sourceUrl(x.ref), target: "_blank", rel: "noopener" }, "חיפוש בספריא"));
+    else if (m.err) body = h("p", { class: "legend", text: m.err });
+    // no passage of it in the site's library: the source and its book only (Moshe 13.11.2026), and Otzaria below
+    else if (m.none) body = h("div", { class: "src-none" },
+      h("p", { class: "src-book", text: "מתוך " + srcBook(x.ref) }),
+      h("p", { class: "legend", text: "הנוסח של המקור הזה עוד לא נמצא בספרייה שבאתר. אפשר לפתוח אותו באוצריא במחשב." }));
     else {
       var lines = String(m.text || "").split("\n"), mark = m.loc.n ? "(" + libLetters(m.loc.n) + ")" : null;
       var main = h("div", { class: "lib-gemara" }, h("span", { class: "lib-col-h", text: m.loc.cat === "bavli" ? "גמרא" : "הנוסח" }),
@@ -225,8 +235,11 @@
         : h("div", { class: "lib-daf lib-one" }, main);
       if (mark) setTimeout(function () { var hit = document.querySelector(".lib-hit"); if (hit) hit.scrollIntoView({ block: "center" }); }, 30);
     }
-    return h("div", { class: "modal wide lib-modal", role: "dialog", "aria-modal": "true", "aria-label": x.ref },
-      h("h3", { text: x.ref }), body, h("div", { class: "src-foot" }, m.loc ? libCreditEl() : null, otzariaLink(x.ref)));
+    var box = h("div", { class: "modal wide lib-modal", role: "dialog", "aria-modal": "true", "aria-label": x.ref });
+    var foot = h("div", { class: "src-foot" });
+    foot.append(m.loc ? libCreditEl() : "", h("span", { class: "spacer" }), otzButton(x.ref, m.otz || null, function () { return foot; }));
+    box.append(h("h3", { text: x.ref }), body, foot);
+    return box;
   }
 
   // what is learned each day: set by the management, shown on the home page to everyone

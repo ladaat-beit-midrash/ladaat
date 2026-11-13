@@ -83,6 +83,40 @@
   }
   function otzUrl(cat, ref) { var r = otzResolve(cat, ref); return r ? "otzaria://open/book/" + r.id + "?index=" + r.index + (r.mark ? "&mark" : "") : null; }
   // ===== end of exact links =====
+  // ---------- opening the member's Otzaria (Moshe 13.11.2026). A browser cannot ask whether a program is installed, so the page tries the
+  // otzaria:// address: when the program is there, the browser hands it over and the page loses its focus (its question, or the program itself).
+  // No focus lost within 1.8 seconds means nothing answered, and a quiet note says so where the member clicked, with the way to download it
+  var OTZ_HOME = "https://github.com/Sivan22/otzaria/releases";
+  function otzSearchHref(ref) {
+    return (T("otzaria.link") || "otzaria://open/detection?q={ref}").split("{ref}").join(encodeURIComponent(String(ref || "").replace(/["״“”]/g, "").replace(/\s+/g, " ").trim()));
+  }
+  function otzNoneNote() {
+    return h("div", { class: "otz-none", role: "status" },
+      h("b", { text: "לא נמצאה תוכנת אוצריא במחשב" }),
+      h("p", { text: "אוצריא היא ספרייה תורנית חינמית שמותקנת במחשב. אחרי שתתקין אותה, הכפתור הזה יפתח את המקור ישר במקומו." }),
+      h("a", { class: "otz-get", href: OTZ_HOME, target: "_blank", rel: "noopener" }, "להורדת אוצריא מהאתר הרשמי"));
+  }
+  function openOtzaria(url, place) {
+    if (!url) return;
+    var lost = false, hadFocus = document.hasFocus();
+    function onBlur() { lost = true; }
+    function onHide() { if (document.hidden) lost = true; }
+    window.addEventListener("blur", onBlur); document.addEventListener("visibilitychange", onHide);
+    var old = place && place.querySelector(".otz-none"); if (old) old.remove();
+    try { window.location.href = url; } catch (e) { }
+    setTimeout(function () {
+      window.removeEventListener("blur", onBlur); document.removeEventListener("visibilitychange", onHide);
+      if (lost || (hadFocus && !document.hasFocus()) || !place || !place.isConnected) return;
+      var note = otzNoneNote(); place.appendChild(note);
+      try { note.scrollIntoView({ block: "nearest", behavior: STILL ? "auto" : "smooth" }); } catch (e) { }
+    }, 1800);
+  }
+  // the button inside the source window: the exact place when it is known (the line's own place, or the catalog's), otherwise Otzaria's search
+  function otzButton(ref, exact, place) {
+    var href = exact || otzSearchHref(ref);
+    if (!exact && (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}")) otzCatalog().then(function (c) { var u = c && otzUrl(c, ref); if (u) href = u; });
+    return h("button", { class: "btn quiet sm otz-btn", type: "button", title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: function () { openOtzaria(href, place()); } }, icon("book"), "פתיחה באוצריא במחשב");
+  }
   // opens the member's own Otzaria program (if it is installed) on a search for the source; the search route is used because the program's book numbers
   // differ between library versions (Otzaria wiki, "User Deep Links"). A plain link: the site does not check whether the program is there.
   function otzariaLink(ref) {
@@ -95,6 +129,7 @@
     var a = h("a", { class: "otz-link", href: otzTpl.split("{ref}").join(encodeURIComponent(q)), title: "נפתח רק אם התוכנה אוצריא מותקנת במחשב", text: "פתיחה באוצריא שבמחשב" });
     // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays
     var wrap = h("span", { class: "otz-wrap" }, a);
+    a.addEventListener("click", function (e) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openOtzaria(a.getAttribute("href"), wrap); });
     // the exact place (book and line), when the catalog has it and the address setting is still the default; otherwise the search link above stays.
     // Next to an exact link, a quiet report for a link that opened in the wrong place: it goes to client_errors ("[otzaria] mismatch <ref>"), and the management's check rebuilds the catalog
     if (!T("otzaria.link") || T("otzaria.link") === "otzaria://open/detection?q={ref}") otzCatalog().then(function (c) {
