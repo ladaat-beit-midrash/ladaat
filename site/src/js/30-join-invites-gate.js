@@ -283,7 +283,7 @@
     var order = { pending: 0, paused: 1, declined: 2, approved: 3 };
     var list = (state.applications || []).slice().sort(function (a, b) { return order[a.status] - order[b.status] || b.ts - a.ts; });
     var label = { pending: "ממתינה להחלטה", paused: "מושהית", declined: "נדחתה", approved: "אושרה" };
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "בקשות הצטרפות" })),

@@ -3621,6 +3621,11 @@ h3.disc-head::after { display: none !important; }
 .kind-chip, .pin-chip { padding: 0 8px; box-shadow: none; }
 .tag-btn:hover, .ml-add-btn:hover { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
 .tag-btn[aria-pressed="true"] { background: var(--accent); color: #fff; box-shadow: none; }
+/* Moshe 13.11.2026, the audit (9, 11, 12): the glyphs at the start of a label (＋ ▸ ▾ ↩) are the site's thin-line icons, sized to the words;
+   the buttons in the windows take the small corner of every other button */
+svg.ic.glyph-ic { display: inline-block; width: .95em; height: .95em; flex: none; vertical-align: -.14em; margin-inline-end: .3em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ml-add-plus svg.ic.glyph-ic { margin-inline-end: 0; }
+html body .modal .btn { border-radius: var(--r-s); }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -5736,7 +5741,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       var v = attrs[k];
       if (v == null || v === false) continue;
       if (k === "class") el.className = v;
-      else if (k === "text") el.textContent = v;
+      else if (k === "text") { var gt = typeof v === "string" && glyphIcon(v); if (gt) { el.appendChild(gt[0]); if (gt[1]) el.appendChild(document.createTextNode(gt[1])); } else el.textContent = v; }
       else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
       else el.setAttribute(k, v === true ? "" : v);
     }
@@ -5748,7 +5753,14 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
     // a number is text; anything that is not a node (an object, a function) is skipped, so one odd child cannot stop a whole page from drawing
     if (typeof c === "number") c = String(c);
-    if (typeof c === "string") el.appendChild(document.createTextNode(c)); else if (c && c.nodeType) el.appendChild(c);
+    if (typeof c === "string") { var gi = glyphIcon(c); if (gi) { el.appendChild(gi[0]); c = gi[1]; if (!c) return; } el.appendChild(document.createTextNode(c)); } else if (c && c.nodeType) el.appendChild(c);
+  }
+  // Moshe 13.11.2026, one family of icons: a text glyph at the start of a label (＋ ▸ ▾ ↩) is drawn as the site's own thin-line icon
+  var GLYPH_ICONS = { "＋": "plus", "▸": "prev", "▾": "down", "↩": "reply" };
+  function glyphIcon(s) {
+    var g = s.charAt(0), name = GLYPH_ICONS[g];
+    if (!name || (s.length > 1 && s.charAt(1) !== " " && g !== "＋")) return null;
+    return [icon(name, "glyph-ic"), s.slice(1).replace(/^ /, "")];
   }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
@@ -5892,7 +5904,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     var nav = document.getElementById("topnav");
     var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
-    var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.textContent = navOn() ? "＋ כתיבה חדשה" : "＋ מאמר חדש"; var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
+    var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.replaceChildren(icon("plus", "glyph-ic"), navOn() ? "כתיבה חדשה" : "מאמר חדש"); var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
       h("button", { class: "hist", type: "button", "aria-label": histLabel("חזרה", hist.back), title: histLabel("חזרה", hist.back), disabled: !hist.back.length, onclick: goBack }, icon("next")),
       h("button", { class: "hist", type: "button", "aria-label": histLabel("קדימה", hist.fwd), title: histLabel("קדימה", hist.fwd), disabled: !hist.fwd.length, onclick: goFwd }, icon("prev")));
@@ -16410,7 +16422,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     var order = { pending: 0, paused: 1, declined: 2, approved: 3 };
     var list = (state.applications || []).slice().sort(function (a, b) { return order[a.status] - order[b.status] || b.ts - a.ts; });
     var label = { pending: "ממתינה להחלטה", paused: "מושהית", declined: "נדחתה", approved: "אושרה" };
-    return h("div", { class: "main" },
+    return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "בקשות הצטרפות" })),

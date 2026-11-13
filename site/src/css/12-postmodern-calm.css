@@ -285,3 +285,8 @@ h3.disc-head::after { display: none !important; }
 .kind-chip, .pin-chip { padding: 0 8px; box-shadow: none; }
 .tag-btn:hover, .ml-add-btn:hover { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent); }
 .tag-btn[aria-pressed="true"] { background: var(--accent); color: #fff; box-shadow: none; }
+/* Moshe 13.11.2026, the audit (9, 11, 12): the glyphs at the start of a label (＋ ▸ ▾ ↩) are the site's thin-line icons, sized to the words;
+   the buttons in the windows take the small corner of every other button */
+svg.ic.glyph-ic { display: inline-block; width: .95em; height: .95em; flex: none; vertical-align: -.14em; margin-inline-end: .3em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ml-add-plus svg.ic.glyph-ic { margin-inline-end: 0; }
+html body .modal .btn { border-radius: var(--r-s); }

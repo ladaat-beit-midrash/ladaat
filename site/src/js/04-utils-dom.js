@@ -5,7 +5,7 @@
       var v = attrs[k];
       if (v == null || v === false) continue;
       if (k === "class") el.className = v;
-      else if (k === "text") el.textContent = v;
+      else if (k === "text") { var gt = typeof v === "string" && glyphIcon(v); if (gt) { el.appendChild(gt[0]); if (gt[1]) el.appendChild(document.createTextNode(gt[1])); } else el.textContent = v; }
       else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
       else el.setAttribute(k, v === true ? "" : v);
     }
@@ -17,7 +17,14 @@
     if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
     // a number is text; anything that is not a node (an object, a function) is skipped, so one odd child cannot stop a whole page from drawing
     if (typeof c === "number") c = String(c);
-    if (typeof c === "string") el.appendChild(document.createTextNode(c)); else if (c && c.nodeType) el.appendChild(c);
+    if (typeof c === "string") { var gi = glyphIcon(c); if (gi) { el.appendChild(gi[0]); c = gi[1]; if (!c) return; } el.appendChild(document.createTextNode(c)); } else if (c && c.nodeType) el.appendChild(c);
+  }
+  // Moshe 13.11.2026, one family of icons: a text glyph at the start of a label (＋ ▸ ▾ ↩) is drawn as the site's own thin-line icon
+  var GLYPH_ICONS = { "＋": "plus", "▸": "prev", "▾": "down", "↩": "reply" };
+  function glyphIcon(s) {
+    var g = s.charAt(0), name = GLYPH_ICONS[g];
+    if (!name || (s.length > 1 && s.charAt(1) !== " " && g !== "＋")) return null;
+    return [icon(name, "glyph-ic"), s.slice(1).replace(/^ /, "")];
   }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
