@@ -388,7 +388,40 @@
     var ok = false; try { ok = document.execCommand("insertText", false, c); } catch (x) { }
     if (!ok && el.setRangeText) { el.setRangeText(c, el.selectionStart, el.selectionEnd, "end"); el.dispatchEvent(new Event("input", { bubbles: true })); }
   }, true);
+  // A spoiler over whole lines (Moshe 13.11.2026): "||" at the start of a line and "||" at the end of the same or a later line, with
+  // nothing else hidden between, is a block that holds lines of every kind (a list, a quote, a heading, bold, a link, a note).
+  // One line with no block mark stays the short spoiler inside the text, as before; old messages read the same way.
+  // Returns the text in parts: { block: false, text } and { block: true, text: what is inside }.
+  function spoilParts(text) {
+    var lines = String(text).split("\n"), out = [], plain = [], i = 0;
+    function keep() { if (plain.length) { out.push({ block: false, text: plain.join("\n") }); plain = []; } }
+    while (i < lines.length) {
+      var line = lines[i], end = -1;
+      if (/^\|\|/.test(line)) {
+        var rest = line.slice(2), at = rest.indexOf("||");
+        if (at === -1) { for (var j = i + 1; j < lines.length; j++) { var k = lines[j].indexOf("||"); if (k !== -1) { if (k === lines[j].replace(/\s+$/, "").length - 2) end = j; break; } } }
+        else if (at === rest.replace(/\s+$/, "").length - 2 && /^(•|>|##)\s?/.test(rest)) end = i;
+      }
+      if (end === -1) { plain.push(line); i++; continue; }
+      keep();
+      var inner = lines.slice(i, end + 1).join("\n").replace(/^\|\|/, "").replace(/\|\|\s*$/, "");
+      out.push({ block: true, text: inner });
+      i = end + 1;
+    }
+    keep();
+    return out;
+  }
   function bodyEl(text, cls) {
+    var parts = spoilParts(text);
+    if (parts.some(function (x) { return x.block; })) {
+      var box = h("div", { class: cls || "body" });
+      parts.forEach(function (x, i) {
+        if (x.block) { box.appendChild(spoilerEl(bodyEl(x.text, "spoil-txt spoil-blk-txt"), true)); return; }
+        var b = bodyEl(x.text, "spoil-run"); while (b.firstChild) box.appendChild(b.firstChild);
+        if (i < parts.length - 1) box.appendChild(document.createTextNode("\n"));
+      });
+      return box;
+    }
     // light formatting: "## " heading, "• " list items (only the list button makes them; a typed "- " stays a hyphen, Moshe 12.11.2026), "> " quote, **bold**, @mentions
     var el = h("div", { class: cls || "body" });
     // a ||hidden|| passage may run over several lines: its line breaks wait as U+2028 until each line is drawn (inlineInto puts them back)

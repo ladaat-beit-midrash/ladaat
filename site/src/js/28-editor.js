@@ -65,7 +65,7 @@
       if (tg === "EM" || tg === "I") return mk("*", "*", k);
       if (tg === "U") return mk("__", "__", k);
       if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^https?:\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }
-      if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" ? k : "||" + k.replace(/\|\|/g, "| |").replace(/\n+$/, "") + "||";
+      if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" || (n.closest && n.closest(".spoil-b")) ? k : "||" + k.replace(/\|\|/g, "| |").replace(/\n+$/, "") + "||";
       if (tg === "SPAN" && n.classList.contains("note-m")) {
         var ex = (n.getAttribute("data-note") || "").replace(/[{}\n]/g, " ").slice(0, 400), w = k.replace(/[|{}\n]/g, " ");
         return ex.trim() && w.trim() ? "{{" + w + "|" + ex + "}}" : k;
@@ -76,6 +76,13 @@
       var cn = par.childNodes, i, j;
       for (i = 0; i < cn.length; i++) {
         var n = cn[i];
+        if (n.nodeType === 1 && n.classList && n.classList.contains("spoil-b") && !plain) {
+          // a block spoiler: its own lines, with "||" before the first and after the last (spoilParts reads them back)
+          if (cur !== "" || open) flush(pfx);
+          var inner = richSer(n).replace(/\|\|/g, "| |").replace(/^\n+|\n+$/g, "");
+          if (inner.trim()) { var il = inner.split("\n"); il[0] = "||" + il[0]; il[il.length - 1] += "||"; il.forEach(function (x) { lines.push(x); }); }
+          continue;
+        }
         if (n.nodeType === 1 && RICH_BLOCK.test(n.tagName)) {
           if (cur !== "" || open) flush(pfx);
           var tg = n.tagName, p = pfx;
@@ -134,6 +141,16 @@
   }
   var richNames = null;
   function richParse(text) {
+    // a block spoiler comes back into the box as a block holding its own lines (spoilParts); the rest as before
+    var sparts = spoilParts(String(text == null ? "" : text).replace(/\r\n?/g, "\n"));
+    if (sparts.some(function (x) { return x.block; })) {
+      var whole = document.createDocumentFragment();
+      sparts.forEach(function (x) {
+        if (!x.block) { whole.appendChild(richParse(x.text)); return; }
+        var b = document.createElement("div"); b.className = "spoil-b"; b.appendChild(richParse(x.text)); whole.appendChild(b);
+      });
+      return whole;
+    }
     var frag = document.createDocumentFragment(), ul = null;
     richNames = state && state.users && state.users.some(function (u) { return nameNorm(u.name); }) ? mentionRe() : null;
     text = String(text == null ? "" : text).replace(/\r\n?/g, "\n").replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, function (m) { return m.indexOf("\n") === -1 ? m : m.replace(/\n/g, "\uE000"); });
@@ -239,6 +256,27 @@
     });
     // a new line inside a spoiler stays inside it (a member's report, 11.11.2026): the browser would split the hidden passage into a second spoiler,
     // so the line break goes into the same mark, with an invisible space after it (richSer drops it) to hold the caret on the new line
+    // Enter on an empty last line of a block spoiler: that line leaves the spoiler and the writing goes on under it, in the open
+    function spoilOut() {
+      var b = closestIn(".spoil-b"), s = sel0(); if (!b || !s) return false;
+      var line = s.anchorNode; while (line && line.parentNode !== b) line = line.parentNode;
+      if (!line || line !== b.lastChild || (line.textContent || "").replace(/[\s\u200B]/g, "") !== "") return false;
+      var out = document.createElement("div"); out.appendChild(document.createElement("br"));
+      if (b.childNodes.length > 1) line.remove();
+      b.parentNode.insertBefore(out, b.nextSibling);
+      var r = document.createRange(); r.setStart(out, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+      fire(); return true;
+    }
+    // the spoiler button over whole lines (or on an empty line): a block spoiler around those lines, which holds anything a line can hold
+    function blockSpoil(r) {
+      var tops = [], k;
+      for (k = el.firstChild; k; k = k.nextSibling) if (r.intersectsNode(k) || (r.collapsed && k.contains(r.startContainer))) tops.push(k);
+      if (!tops.length) { var d0 = document.createElement("div"); d0.appendChild(document.createElement("br")); el.appendChild(d0); tops.push(d0); }
+      var b = document.createElement("div"); b.className = "spoil-b";
+      el.insertBefore(b, tops[0]); tops.forEach(function (t) { if (t.nodeType === 3) { var d = document.createElement("div"); d.appendChild(t); b.appendChild(d); } else b.appendChild(t); });
+      var s = getSelection(), rr = document.createRange(); rr.selectNodeContents(b.lastChild); rr.collapse(false); s.removeAllRanges(); s.addRange(rr);
+      fire();
+    }
     function spoilBreak() {
       var sp = closestIn(".spoil"), s = sel0(); if (!sp || !s) return false;
       var r = s.getRangeAt(0); r.deleteContents();
@@ -250,11 +288,12 @@
     el.addEventListener("beforeinput", function (e) {
       if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || "")) e.preventDefault();
       else if (e.inputType === "insertParagraph" && closestIn(".spoil")) { e.preventDefault(); spoilBreak(); }
+      else if (e.inputType === "insertParagraph" && spoilOut()) e.preventDefault();
     });
     el.addEventListener("input", empty);
     el.addEventListener("keydown", function (e) {
       if (e.defaultPrevented) return;
-      if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); if (!spoilBreak()) exec("insertParagraph"); }
+      if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); if (!spoilBreak() && !spoilOut()) exec("insertParagraph"); }
     });
     // a small line under the toolbar for the address of a link or the words of a hover note
     function ask(label, init, ltr, check, apply) {
@@ -354,7 +393,16 @@
       } else if (kind === "list") {
         if (closestIn("h1,h2,h3,h4,h5,h6,blockquote")) toast("רשימה אי אפשר לשים בתוך כותרת או ציטוט.");
         else exec("insertUnorderedList");
-      } else if (kind === "spoiler") { if (!unmark(".spoil")) wrapSel("spoil"); }
+      } else if (kind === "spoiler") {
+        // a second click takes the spoiler off (a block one too); over whole lines, or on an empty line, the spoiler is a block that holds them
+        if (unmark(".spoil") || unmark(".spoil-b")) { /* taken off */ }
+        else {
+          var rs = sel0() && sel0().getRangeAt(0), lineTxt = "";
+          if (rs) { var ln = rs.startContainer; while (ln && ln.parentNode !== el) ln = ln.parentNode; lineTxt = ln ? (ln.textContent || "").replace(/[\s\u200B]/g, "") : ""; }
+          var many = rs && !rs.collapsed && rs.cloneContents().querySelector("div,p,li,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,br");
+          if (rs && (many || (rs.collapsed && !lineTxt))) blockSpoil(rs); else wrapSel("spoil");
+        }
+      }
       else if (kind === "link") {
         var st = (getSelection().toString() || "").trim();
         if (unmark("a")) { /* the second click takes the link off */ }
@@ -425,7 +473,7 @@
       sep(), b("link", "קישור", "מסמנים מילה ולוחצים · Ctrl+K", icon("link")), b("note", "הערה על מילה", "הסבר שמופיע כשעומדים על המילה", icon("fmtNote")), b("spoiler", "הסתרה", "טקסט מוסתר שנחשף בלחיצה", icon("eye")));
   }
   // lights the toolbar buttons whose format is under the caret, in the writing box that toolbar belongs to (one listener for the whole page)
-  var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil" };
+  var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil, .spoil-b" };
   // also run after a format is applied, a key (Ctrl+B and the rest change the format without moving the caret) and any typing
   function fmtSync() {
     var bars = document.querySelectorAll(".fmt-bar[data-ta]"); if (!bars.length) return;
@@ -533,6 +581,23 @@
     if (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); }
     if (location.hash === hash) openFromHash(); else location.hash = hash;
   }
+  // the spoiler itself, around words (inline) or around lines (block: spoilParts, Moshe 13.11.2026)
+  function spoilerEl(txt, block) {
+    var sp = h(block ? "div" : "span", { class: "spoiler" + (block ? " blk" : "") });
+    var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "טקסט מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
+    var flip = function (ev) {
+      ev.stopPropagation();
+      var s = this.parentNode, open = !s.classList.contains("open");
+      clearTimeout(s._t); s.classList.remove("closing");
+      if (!open && !STILL) { s.classList.add("closing"); s._t = setTimeout(function () { s.classList.remove("closing"); }, 170); }
+      s.classList.toggle("open", open);
+      this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "טקסט מוסתר. לחיצה חושפת";
+      this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
+    };
+    spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
+    sp.appendChild(spBtn); sp.appendChild(txt);
+    return sp;
+  }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
     var re = new RegExp("\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
@@ -545,21 +610,7 @@
       else if (m[3] != null) el.appendChild(inner("em", null, m[3]));
       else if (m[4] != null) {
         // a hidden passage: a quiet "ספוילר" button with an eye; a click reveals the words softly, and another hides them again
-        var spTx = inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n"));
-        var sp = h("span", { class: "spoiler" });
-        var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "טקסט מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
-        var flip = function (ev) {
-          ev.stopPropagation();
-          var s = this.parentNode, open = !s.classList.contains("open");
-          clearTimeout(s._t); s.classList.remove("closing");
-          if (!open && !STILL) { s.classList.add("closing"); s._t = setTimeout(function () { s.classList.remove("closing"); }, 170); }
-          s.classList.toggle("open", open);
-          this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "טקסט מוסתר. לחיצה חושפת";
-          this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
-        };
-        spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
-        sp.appendChild(spBtn); sp.appendChild(spTx);
-        el.appendChild(sp);
+        el.appendChild(spoilerEl(inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n")), false));
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
       else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }

@@ -51,6 +51,11 @@ body.reading .acts { opacity: .5; }
 .spoil-btn:active { transform: scale(.95); transition-duration: var(--m-press); }
 .spoil-btn .ic { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .spoiler .spoil-txt { display: none; }
+/* a block spoiler (Moshe 13.11.2026): the button on its own line, and the lines under it once it opens */
+div.spoiler.blk { display: block; margin: 6px 0; }
+div.spoiler.blk.open > .spoil-txt, div.spoiler.blk.closing > .spoil-txt { display: block; margin-top: 6px; padding: 8px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: var(--r-s); white-space: pre-wrap; }
+.rich-ta .spoil-b { position: relative; margin: 10px 0 4px; padding: 8px 10px 6px; border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.rich-ta .spoil-b::before { content: "ספוילר"; position: absolute; top: -.75em; inset-inline-start: 8px; padding: 0 5px; font-size: .7rem; line-height: 1.4; color: var(--accent); background: var(--surface); border-radius: 4px; pointer-events: none; }
 .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { display: inline; border-radius: var(--r-s); padding: 0 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone;
   background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .spoiler.open .spoil-btn, .spoiler.closing .spoil-btn { margin-inline-end: 5px; color: var(--muted); background: transparent; border-color: var(--line); }
