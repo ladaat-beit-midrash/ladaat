@@ -237,11 +237,19 @@
   // every half minute and whenever the browser says the network is back
   async function load(meId) {
     var st;
+    // the first opening, and the server does not answer the knock: straight to the copy, without the library's long renewal attempts
+    // (only when the browser says it is offline or the sign-in has expired: otherwise the first request fails fast by itself)
+    if (!raw && offOn() && (navigator.onLine === false || (storedUser() || {}).expired) && !(await reachable())) {
+      var quick = await offRead(meId).catch(function () { return null; });
+      if (quick) { fromCopy(quick, meId); st = build(); shownSig = sigOfRaw(); lastLoadChanged = true; setOffline(true); announce(); return st; }
+    }
     try { st = await loadServer(meId); }
     catch (e) {
       if (!netErr(e)) throw e;
       // already inside the site: what the page holds stays (it is newer than the copy), only marked as without a connection
-      if (raw && meNow === meId) { setOffline(true); return build(); }
+      // the very same state object, unchanged: a new one would leave behind whatever the page holds on the old one, such as an edit
+      // open on the screen, which was then saved into nothing (Yossi, 13.11.2026). Nothing new arrived, so nothing is drawn again
+      if (raw && meNow === meId) { setOffline(true); if (cur) { lastLoadChanged = false; return cur; } return build(); }
       var copy = await offRead(meId).catch(function () { return null; });
       if (!copy) throw e;
       fromCopy(copy, meId);
@@ -1102,6 +1110,28 @@
     needFull = true; syncPoint = null; fullAt = 0;
     if (RECENT_DAYS) { complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
   }
+  // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
+  function storedUser() {
+    try {
+      var j = JSON.parse(localStorage.getItem(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);
+      if (!sess || !sess.user || !sess.user.id) return null;
+      return { id: sess.user.id, expired: !sess.expires_at || sess.expires_at * 1000 < Date.now() + 10000 };
+    } catch (e) { return null; }
+  }
+  // does the server answer at all? any answer counts (even a refusal); no answer within 3 seconds, or none possible, is "no".
+  // Remembered for 10 seconds, so the sign-in and the first read knock only once
+  var knockAt = 0, knockP = null;
+  function reachable() {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
+    if (knockP && Date.now() - knockAt < 10000) return knockP;
+    knockAt = Date.now();
+    knockP = new Promise(function (ok) {
+      var t = setTimeout(function () { ok(false); }, 3000);
+      fetch(cfg.supabaseUrl + "/auth/v1/health", { headers: { apikey: cfg.supabaseKey }, cache: "no-store" })
+        .then(function () { clearTimeout(t); ok(true); }, function () { clearTimeout(t); ok(false); });
+    });
+    return knockP;
+  }
   // no connection: the browser says so, or the request never reached the database (a filter's page, a hang, a gateway error)
   function netErr(e) {
     if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
@@ -1429,7 +1459,16 @@
   // with no connection, a sign-in that has expired cannot be renewed, and the library answers "no session" while it still keeps it:
   // the member last signed in on this browser (SEEN) opens from the offline copy, if there is one (signing out deletes it), and the
   // sign-in is renewed when the network is back. The copy is only what this member already read here.
+  // Opening with no network after the sign-in expired (more than an hour away) used to wait 17 seconds on the sign-in page: the library
+  // tries to renew the sign-in again and again before every request (Yossi, 13.11.2026). Now a short knock on the server first (3
+  // seconds); when nobody answers and this browser keeps a copy for the member whose sign-in it holds, the site opens from the copy at
+  // once, and the renewal happens when the network is back (tryBack).
   async function session() {
+    var held = storedUser();
+    if (held && held.expired && offOn() && !(await reachable())) {
+      var cp = await offRead(held.id).catch(function () { return null; });
+      if (cp) return { user: { id: held.id }, offline: true };
+    }
     var r; try { r = await sb.auth.getSession(); } catch (e) { r = { error: e, data: {} }; }
     var s = r.data && r.data.session;
     if (s || (!r.error && navigator.onLine !== false)) return s;

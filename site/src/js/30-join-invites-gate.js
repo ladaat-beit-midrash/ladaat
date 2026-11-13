@@ -368,8 +368,9 @@
   // ---------- the real site: a session with the database ----------
   // after signing in, everything the member may see is read; changes by others arrive live
   function startSession(id) {
-    // the Shabbat times first, so the AI's automatic tasks know whether to wait
-    return loadQuiet().then(function () { return window.LADAAT_DB.load(id); }).then(function (st) {
+    // the Shabbat times first, so the AI's automatic tasks know whether to wait; at most two seconds, because with no network the
+    // library holds every request while it tries to renew an expired sign-in, and the site must open from its copy at once (13.11.2026)
+    return Promise.race([loadQuiet(), new Promise(function (ok) { setTimeout(ok, 2000); })]).then(function () { return window.LADAAT_DB.load(id); }).then(function (st) {
       if (!st) { window.LADAAT_DB.signOut(); toast("החשבון הזה עוד לא פעיל. פנה להנהלת בית המדרש."); return; }
       state = st; window.LADAAT_DB.remember(state); loadLocal(); enterAs(id);
       // the members this member blocked (private table, update-63.sql); the page is drawn again once they are known
