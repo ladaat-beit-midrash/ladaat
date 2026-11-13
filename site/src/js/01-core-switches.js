@@ -522,7 +522,7 @@
     shrink: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
     print: "M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z",
     // the management (Moshe 12.11.2026): three fine sliders with their knobs, in place of the gear
-    gear: "M4 7h9M17 7h3M15 5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4 12h3M11 12h9M9 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM4 17h11M19 17h1M17 15a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
+    gear: "M4 8h10M18 8h2M16 6.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM4 16h2M10 16h10M8 14.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z",
     // the guide: a question mark in a ring, so it is not the book of "חברותא"
     guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6M12 16.8v.2",
     // the sidebar's places (Moshe 12.11.2026, one family of thin line icons in place of the mixed signs)
