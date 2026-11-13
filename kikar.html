@@ -3581,6 +3581,9 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 2px rgb(15 35 64 / .2); }
 .chat-panel .composer .send-round .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; transform: scaleX(-1); }
 .chat-panel .composer .send-round:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+/* every chat writing box takes the bar, whatever wraps it (the page, the floating window, a circle's chat), with no resize grip and no thick focus frame */
+:is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta) { resize: none !important; border-radius: 22px !important; }
+:is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta):is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent) !important; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -10669,16 +10672,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
     var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
-    var freshPanel = renderChat(s, inDock), fresh = freshPanel.querySelector("#" + list.id); if (!fresh) return false;
-    var oldPanel = list.closest(".chat-panel");
+    var fresh = renderChat(s, inDock).querySelector("#" + list.id); if (!fresh) return false;
     list.replaceWith(fresh);
-    // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
-    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
-    var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
-    if (oldBar && newBar && oldBar !== fresh && oldBar.querySelector("textarea, [contenteditable]")) {
-      oldBar.replaceWith(newBar);
-      var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
-    }
     if (inDock) { sc = fresh; fresh.scrollTop = y; } else sc.scrollTo({ top: y, behavior: "instant" });   // in the side panel the list is its own scroller: the new one
     if (atEnd) {
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
