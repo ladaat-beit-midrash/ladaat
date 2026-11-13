@@ -451,6 +451,28 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "107") {
+    // update-107: a handled report tells its writer once, in the bell only (target.ct, no place), with its first words
+    const CT = "00000000-0000-4000-8000-00000000f107";
+    const run = () => as(null, `insert into contacts (id, created_by, type, subject, text) values ('${CT}', '${B}', 'bug', '', 'הכפתור לא מגיב בלחיצה הראשונה כשעוברים בין דפים מהר מאוד בסרגל הצד של האתר');
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
+        update contacts set status = 'done' where id = '${CT}';
+        update contacts set status = 'done' where id = '${CT}';
+        reset role`,
+      `select (select count(*)::int from notifications where target->>'ct' = '${CT}' and to_member = '${B}') told,
+              (select text from notifications where target->>'ct' = '${CT}' limit 1) words,
+              (select handled_at is not null and handled_by = '${A}' from contacts where id = '${CT}') stamped,
+              (select public.note_visible_to('${B}', target) from notifications where target->>'ct' = '${CT}' limit 1) mailed`);
+    await sql(STAGING, file("update-107.sql"));
+    const raw = await run(); if (raw.error) console.log("שגיאה  " + raw.error); const r = one(raw);
+    if (r.told === 1 && /^הדיווח שלך טופל: הכפתור/.test(r.words || "") && /…$/.test(r.words || "") && r.stamped === true && r.mailed === false)
+      console.log("עובר  התראה אחת לכותב, עם המילים הראשונות, בלי מייל; handled_at ו-handled_by נרשמו " + JSON.stringify(r));
+    else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
+    await sql(STAGING, file("update-107-revert.sql"));
+    const back = one(await run());
+    if (back.told === 0) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(back)); }
+    await sql(STAGING, file("update-107.sql")); await sql(STAGING, file("update-107.sql"));
+    console.log("update-107 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "100") {
     // update-100: Word (.docx) in the files bucket and in a message's files; .docm and .doc stay refused
     const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

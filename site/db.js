@@ -458,7 +458,7 @@
   // a notification as the page holds it; build and the in-place change both use it
   function makeNote(n) {
     var t = n.target || {};
-    return { id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? idToSlug[t.s] || t.s : undefined, t: t.t, p: t.p, ev: t.ev, sd: t.sd || undefined, g: t.g || undefined }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined };
+    return { id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? idToSlug[t.s] || t.s : undefined, t: t.t, p: t.p, ev: t.ev, sd: t.sd || undefined, g: t.g || undefined, ct: t.ct || undefined }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined };
   }
   function build() {
     if (!raw || !meNow) return null;

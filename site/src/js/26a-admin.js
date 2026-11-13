@@ -159,6 +159,18 @@
   var CONTACT_TYPES = [["bug", "דיווח על תקלה"], ["request", "בקשה מההנהלה"], ["idea", "המלצה או הצעה"], ["other", "אחר"]];
   function contactLabel(k) { var x = CONTACT_TYPES.find(function (c) { return c[0] === k; }); return x ? x[1] : "פנייה"; }
   function contactsNew() { return (state.contacts || []).filter(function (c) { return c.status === "new"; }).length; }
+  // "הפניות שלי" (Moshe 13.11.2026): the member's last reports, quietly, with "טופל ✓" next to each one the management handled
+  function myContacts() {
+    var mine = (state.contacts || []).filter(function (c) { return c.by === state.me; }).sort(function (x, y) { return y.ts - x.ts; }).slice(0, 5);
+    if (!mine.length) return null;
+    return h("div", { class: "my-contacts", style: "margin-top:14px;padding-top:10px;border-top:1px solid var(--line)" }, h("div", { class: "where", text: "הפניות שלי" }),
+      h("ul", { style: "list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:6px" }, mine.map(function (c) {
+        var words = cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim();
+        return h("li", { style: "display:flex;align-items:baseline;gap:10px;font-size:.92rem" }, h("span", { class: "mc-t", style: "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap", text: words.length > 60 ? words.slice(0, 60) + "…" : words }),
+          h("span", { class: "where", text: ago(c.ts) }),
+          c.status === "done" ? h("span", { class: "mc-done", style: "color:var(--accent);font-size:.82rem;white-space:nowrap", title: c.handledAt ? "טופל " + ago(c.handledAt) : "טופל", text: "טופל ✓" }) : null);
+      })));
+  }
   function contactModal(m) {
     m.type = m.type || "request";
     var err = h("div", { class: "err", "aria-live": "polite" });
@@ -181,6 +193,7 @@
       h("label", { class: "field", for: "ct-subj" }, "נושא", subj),
       h("label", { class: "field", for: "ct-body" }, "הפנייה", body),
       err,
+      myContacts(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "submit" }, "שליחה להנהלה")));
@@ -205,7 +218,7 @@
             c.status === "new"
               ? h("button", { class: "btn sm", type: "button", onclick: function () {
                   c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
-                  notify(state, c.by, "admin", "הנהלת בית המדרש טיפלה בפנייתך" + (c.subject ? " ״" + c.subject + "״" : ""), { s: "general" });
+                  if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
                   adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
                 } }, "סימון כטופלה")
               : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, "החזרה לפתוחות")));
