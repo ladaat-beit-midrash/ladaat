@@ -451,6 +451,27 @@ async function runAll(tests) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+  } else if (which === "109") {
+    // update-109: a recording's saved text goes when the recording leaves the message (an edit) or the message is deleted; others stay
+    const P1 = "00000000-0000-4000-8000-00000000f109", P2 = "00000000-0000-4000-8000-00000000f110";
+    const fa = `spaces/${FORUM}/${A}/a.webm`, fb = `spaces/${FORUM}/${A}/b.webm`;
+    const files = (list) => "'" + JSON.stringify(list.map((p) => ({ path: p, type: "audio/webm", name: "הקלטה" }))) + "'::jsonb";
+    const run = () => as(null, `insert into posts (id, space_id, author, text, files) values ('${P1}', '${FORUM}', '${A}', 'הקלטות', ${files([fa, fb])}),
+          ('${P2}', '${FORUM}', '${A}', 'הקלטה', ${files([fa])});
+        insert into voice_transcripts (post_id, file, text, by_member) values ('${P1}', '${fa}', 'טקסט א', '${B}'), ('${P1}', '${fb}', 'טקסט ב', '${B}'), ('${P2}', '${fa}', 'טקסט ג', '${C}');
+        update posts set files = ${files([fb])} where id = '${P1}';
+        update posts set deleted = true, files = '[]'::jsonb where id = '${P2}'`,
+      `select (select string_agg(file || '=' || text, ',' order by file) from voice_transcripts where post_id = '${P1}') p1,
+              (select count(*)::int from voice_transcripts where post_id = '${P2}') p2`);
+    await sql(STAGING, file("update-109.sql"));
+    const raw = await run(); if (raw.error) console.log("שגיאה  " + raw.error); const r = one(raw);
+    if (r.p1 === fb + "=טקסט ב" && r.p2 === 0) console.log("עובר  הטקסט של הקלטה שהוסרה נמחק, של הקלטה שנשארה נשמר, ושל הודעה שנמחקה נמחק");
+    else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
+    await sql(STAGING, file("update-109-revert.sql"));
+    const back = one(await run());
+    if (back.p2 === 1 && /a\.webm=טקסט א/.test(back.p1 || "")) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(back)); }
+    await sql(STAGING, file("update-109.sql")); await sql(STAGING, file("update-109.sql"));
+    console.log("update-109 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "107") {
     // update-107: a handled report tells its writer once, in the bell only (target.ct, no place), with its first words
     const CT = "00000000-0000-4000-8000-00000000f107";

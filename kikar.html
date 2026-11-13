@@ -15715,6 +15715,22 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   // mail and deletion are the ones files already have. The post's text is "הקלטה קולית (0:42)" unless the member wrote something.
   var VOICE_MAX = 300, VOICE_BARS = 40, VOICE_MARK = /^הקלטה קולית \(\d+:\d\d\)$/;
   var rec = null, voiceAud = {}, voiceTx = {};
+  // the texts already made for recordings on the page (by anyone who may read them): asked for once per message, in small batches,
+  // so a recording that has its text shows it and opens it at once, with no request to Gemini (Moshe 13.11.2026)
+  var voiceSaved = {}, voiceAsked = {}, voiceQueue = [];
+  function voiceLookup(pid) {
+    if (!LIVE || !window.LADAAT_DB.voiceTexts || voiceAsked[pid]) return;
+    voiceAsked[pid] = 1; voiceQueue.push(pid);
+    clearTimeout(voiceLookup.t);
+    voiceLookup.t = setTimeout(function () {
+      var ids = voiceQueue.splice(0, voiceQueue.length);
+      window.LADAAT_DB.voiceTexts(ids).then(function (rows) {
+        rows.forEach(function (r) { voiceSaved[r.file] = r.text; });
+        // only the buttons change: a recording with a text gets a small mark, nothing else is drawn again
+        rows.forEach(function (r) { document.querySelectorAll('.vp-txbtn[data-file="' + CSS.escape(r.file) + '"]').forEach(function (b) { b.classList.add("has-tx"); b.style.color = "var(--accent)"; b.title = "טקסט ההקלטה (כבר נכתב)"; }); });
+      }, function () {});
+    }, 120);
+  }
   function fmtDur(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
   function micMsg(err) {
     var n = err && err.name;
@@ -15845,17 +15861,20 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       if (e.key === "ArrowRight") { aud.currentTime = Math.max(0, aud.currentTime - 5); e.preventDefault(); }
     });
     paint();
+    if (a.path) voiceLookup(p.id);
     var tx = voiceTx[id], box = null;
     if (tx && (tx.text || tx.err || tx.busy)) box = h("div", { class: "vp-tx" },
       h("div", { class: "vp-tx-top" }, h("span", { class: "vp-tx-h", text: "טקסט ההקלטה" }),
         tx.busy ? null : h("button", { class: "act vp-tx-x", type: "button", onclick: function () { delete voiceTx[id]; renderMain(); } }, "סגירה")),
       tx.busy ? h("div", { class: "where", text: "מתמלל…" }) : tx.err ? h("div", { class: "err", text: tx.err }) : h("div", { class: "vp-tx-t", text: tx.text }),
-      tx.text ? h("span", { class: "where", text: "נכתב אוטומטית ועבר ליטוש קל, ייתכנו טעויות." }) : null);
-    var txBtn = !a.path && LIVE ? null : h("button", { class: "act vp-txbtn", type: "button", title: tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", "aria-label": tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", disabled: !!(tx && tx.busy), onclick: function () {
+      tx.text ? aiNote() : null);
+    var txBtn = !a.path && LIVE ? null : h("button", { class: "act vp-txbtn" + (a.path && voiceSaved[a.path] ? " has-tx" : ""), "data-file": a.path || null, style: a.path && voiceSaved[a.path] ? "color:var(--accent)" : null, type: "button", title: tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", "aria-label": tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", disabled: !!(tx && tx.busy), onclick: function () {
       if (tx && tx.text) { delete voiceTx[id]; renderMain(); return; }
+      // already written (by this member or another): shown at once, from the saved text
+      if (a.path && voiceSaved[a.path]) { voiceTx[id] = { text: voiceSaved[a.path] }; renderMain(); return; }
       if (!LIVE) { voiceTx[id] = { err: "התמלול פועל באתר עצמו, לא בגרסת ההדגמה." }; renderMain(); return; }
       voiceTx[id] = { busy: true }; renderMain();
-      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: a.path }).then(function (r) { voiceTx[id] = { text: r.text }; renderMain(); },
+      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: a.path }).then(function (r) { voiceTx[id] = { text: r.text }; if (a.path) voiceSaved[a.path] = r.text; renderMain(); },
         function (e) { voiceTx[id] = { err: calmErr(e, "voice text", "לא הצלחנו לכתוב את ההקלטה כרגע. נסה שוב בעוד רגע.") }; renderMain(); });
     } }, icon("textlines"));
     return h("div", { class: "vp" }, h("div", { class: "vp-row" }, btn, wave, time, speed, txBtn), box);
