@@ -179,7 +179,7 @@
     // Moshe 13.11.2026: a group of "החבר'ה שלי" is one row; its name opens the forum (with the forum's own count), and a small quiet
     // speech bubble at the row's end opens the group's chat at once, with the chat's count beside it
     function circleRow(s) {
-      var c = circleChat(s), li = item(s.id, icon("ring"), s.name, spaceNew(s));
+      var c = circleChat(s), li = item(s.id, icon("people"), s.name, spaceNew(s));
       if (!c || !canSee(c)) return li;
       var n = spaceNew(c);
       li.classList.add("circle-li");

@@ -1,7 +1,7 @@
   // ----- margin notes: a short word beside one sentence, like Rashi and Tosafot around the Gemara (Moshe 12.11.2026; update-98.sql) -----
   // An article, or a message of 500 letters or more: select a sentence, "הערה בשוליים", and a note of up to 280 letters stands beside it,
   // joined to the sentence by a hairline. Several voices on one page, none of them "winning".
-  var MN_MIN = 500, MN_MAX = 280;
+  var MN_MIN = 120, MN_MAX = 280;   // a margin note on any message of a few lines (Moshe 13.11.2026; was 500)
   function mnOk(t, p) {
     if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
     // a "פן" in a "שבעים פנים" discussion is a narrow card beside the others, with no margin of its own (facesEl), so the offer would lead nowhere
