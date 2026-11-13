@@ -210,11 +210,18 @@
   }
   appBadge(0);
   function tabTitle() {
-    var n = 0; try { n = state && state.me ? bellCount() + awaitingList().length : 0; } catch (e) {}
+    // only what is new and not yet read: the bell already carries every mention and reply as a notice until it is read. The messages that
+    // still wait for an answer (awaitingList) stayed in the count after reading, so the number looked stuck on the taskbar (Yossi 13.11.2026)
+    var n = 0; try { n = state && state.me ? bellCount() : 0; } catch (e) {}
     var t = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + (tabTitle.base || document.title.replace(/^\(\d+\+?\) /, ""));
     if (document.title !== t) document.title = t;
     if (n !== tabTitle.n) { tabTitle.n = n; appBadge(n); }
   }
+  // back to the window (or the installed app): count again and set the icon again, even when the number did not change,
+  // as the system may have kept an older number while the window slept
+  function tabTitleAgain() { if (document.visibilityState === "hidden") return; tabTitle.n = -1; tabTitle(); }
+  window.addEventListener("focus", tabTitleAgain);
+  document.addEventListener("visibilitychange", tabTitleAgain);
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
     new MutationObserver(function () {

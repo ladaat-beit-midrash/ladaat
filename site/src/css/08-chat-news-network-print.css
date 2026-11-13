@@ -44,6 +44,15 @@
 .day-line { display: flex; justify-content: center; margin: 10px 0 4px; }
 .day-line span { background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: .72rem; padding: 2px 10px; border-radius: var(--r-pill); }
 .poll-form .poll-opt { padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); font: inherit; }
+/* editing a poll nobody voted in yet: one column, the answers one under the other; taken off, it fades */
+.poll-form.poll-edit { grid-template-columns: minmax(0, 1fr); }
+.poll-edit .poll-fields { display: grid; gap: 6px; }
+.poll-edit.poll-off input { opacity: .45; }
+/* a picture behind a spoiler: the chip's eye button, and the picture opened under its button */
+.src-chip .chip-spoil { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--muted); }
+.src-chip .chip-spoil[aria-pressed="true"] { color: var(--accent); }
+.src-chip .chip-spoil svg { width: 14px; height: 14px; }
+div.spoiler.blk.open > .att-spoil { white-space: normal; }
 blockquote.q.jump { cursor: pointer; }
 blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .subtoggle { align-self: flex-start; border: none; background: none; color: var(--accent); font-size: .84rem; font-weight: 700; padding: 0 4px; margin-inline-start: 44px; }

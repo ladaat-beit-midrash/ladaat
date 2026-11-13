@@ -158,6 +158,9 @@
     if (!list.length) return null;
     return h("div", { class: "src-chips" }, list.map(function (a, i) {
       return h("span", { class: "src-chip" }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : "")) : (/^image/.test(a.type) ? "תמונה: " : /pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+        // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
+        /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
+          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
         h("button", { type: "button", "aria-label": "הסרה", onclick: function () { list.splice(i, 1); renderMain(); } }, "✕"));
     }));
   }
@@ -170,7 +173,10 @@
   function attachmentsEl(p) {
     if (!p.files || !p.files.length) return null;
     return h("div", { class: "atts" }, p.files.map(function (a) {
-      if (/^image\//.test(a.type)) return h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: "lazy" }), a));
+      if (/^image\//.test(a.type)) {
+        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy" }), a));
+        return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
+      }
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
@@ -342,6 +348,35 @@
     return h("div", { class: "src-chips" }, h("span", { class: "src-chip" }, "סקר: " + pl.q,
       h("button", { type: "button", "aria-label": "הסרת הסקר", onclick: function () { delete ui.poll[key]; renderMain(); } }, "✕")));
   }
+  // editing a message with a poll (Yossi 13.11.2026): as long as nobody voted, the writer may change the question and the answers, add an
+  // answer or take the poll off. Once someone voted it stays as it is: the votes are kept by the answer's place, so a change would move them.
+  // read() gives the new poll, null to take it off, or false when it is not complete (a question and two answers)
+  function pollEditor(p) {
+    var LETTERS = "אבגדהוזח", off = false;
+    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה" }); q.value = p.poll.q;
+    function optIn(v, i) { var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳" }); f.value = v || ""; return f; }
+    var fields = p.poll.opts.map(function (o, i) { return optIn(o.t, i); });
+    var list = h("div", { class: "poll-fields" }, fields);
+    var more = h("button", { class: "act", type: "button", onclick: function () {
+      if (fields.length >= LETTERS.length) return;
+      var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
+      if (fields.length >= LETTERS.length) more.remove();
+    } }, "＋ תשובה נוספת");
+    var box = h("div", { class: "src-form poll-form poll-edit" }, h("b", { class: "poll-q", text: "הסקר (עוד לא הצביעו בו, אז אפשר לשנות)" }), q, list,
+      h("div", { class: "row" }, fields.length < LETTERS.length ? more : null, h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function (e) {
+          off = !off; box.classList.toggle("poll-off", off);
+          [q].concat(fields).forEach(function (f) { f.disabled = off; });
+          e.currentTarget.textContent = off ? "החזרת הסקר" : "הסרת הסקר";
+        } }, "הסרת הסקר")));
+    return { el: box, read: function () {
+      if (off) return null;
+      var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
+      if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return false; }
+      return { q: q.value.trim(), opts: opts };
+    } };
+  }
+  function pollVoted(p) { return !!(p.poll && pollStats(p).total); }
   function attachPoll(msg, key) {
     var pl = ui.poll[key]; if (!pl) return;
     msg.poll = { q: pl.q, opts: pl.opts.map(function (x) { return { t: x, votes: [] }; }) };

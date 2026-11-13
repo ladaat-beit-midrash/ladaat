@@ -609,7 +609,7 @@
   // "ממתין לתשובתך" (Moshe 12.11.2026), first in the home page's wide column: who tagged the member or answered them in the last month and
   // has not been answered since, one row per discussion, each with its own "השב". Above the list, the member's week in one quiet line
   // (what took the place of the "השבוע שלך" card and of the "תייגו אותך" and "הגיבו לך" lists). Nothing at all when nobody is waiting
-  // the list itself, also counted on the app's icon (tabTitle): one row per discussion, without what the member let go
+  // the list itself: one row per discussion, without what the member let go
   function awaitingList(items) {
     var since = Date.now() - 30 * DAY;
     // "אין צורך לענות" (Moshe 12.11.2026): messages the member let go, by message, in the member's prefs (kept across devices);

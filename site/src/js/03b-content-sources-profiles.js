@@ -263,8 +263,20 @@
         return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
           h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
       }))) : null;
+      var pollEd = p.poll && !pollVoted(p) ? pollEditor(p) : null;
+      var pollNote = p.poll && !pollEd ? h("p", { class: "hint", text: "כבר הצביעו בסקר, אז הוא נשאר כמו שהוא." }) : null;
       function done() {
-        var v = ta.value.trim(); if (!v) return;
+        var v = ta.value.trim(); if (!v && !p.poll) return;
+        if (pollEd) {
+          var np = pollEd.read(); if (np === false) return;
+          // a vote that came while the poll was being edited keeps it as it was
+          if (pollVoted(p)) toast("בינתיים הצביעו בסקר, אז הוא נשאר כמו שהיה.");
+          else if (!np) { if (!v) { toast("הודעה בלי סקר צריכה טקסט."); return; } delete p.poll; p.edited = Date.now(); }
+          else if (np.q !== p.poll.q || np.opts.join("\n") !== p.poll.opts.map(function (o) { return o.t; }).join("\n")) {
+            p.poll = { q: np.q, voters: p.poll.voters, opts: np.opts.map(function (t) { return { t: t, votes: [], n: p.poll.voters != null ? 0 : undefined }; }) };
+            p.edited = Date.now();
+          }
+        }
         if (opener) {
           var nt = titleIn.value.trim();
           if (!nt) { toast("צריך כותרת לשרשור."); titleIn.focus(); return; }
@@ -290,7 +302,7 @@
       });
       setTimeout(function () { ta.focus(); }, 0);
       var pv = ta.rich ? null : previewBox(ta);
-      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, tagBox, h("div", { class: "row" },
+      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
         h("button", { class: "btn sm", type: "button", onclick: done }, "שמירה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.editing = null; renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),

@@ -256,13 +256,15 @@
     });
     // a new line inside a spoiler stays inside it (a member's report, 11.11.2026): the browser would split the hidden passage into a second spoiler,
     // so the line break goes into the same mark, with an invisible space after it (richSer drops it) to hold the caret on the new line
-    // Enter on an empty last line of a block spoiler: that line leaves the spoiler and the writing goes on under it, in the open
+    // Enter on the second empty line in a row at the end of a block spoiler: the writing goes on under it, in the open. One empty line stays
+    // inside, so a hidden passage can have a blank line between its paragraphs, like any message (Yossi 13.11.2026: "\u05D0\u05D9 \u05D0\u05E4\u05E9\u05E8 \u05DC\u05E8\u05D3\u05EA \u05E9\u05EA\u05D9 \u05E9\u05D5\u05E8\u05D5\u05EA")
     function spoilOut() {
       var b = closestIn(".spoil-b"), s = sel0(); if (!b || !s) return false;
       var line = s.anchorNode; while (line && line.parentNode !== b) line = line.parentNode;
-      if (!line || line !== b.lastChild || (line.textContent || "").replace(/[\s\u200B]/g, "") !== "") return false;
+      function blank(n) { return !!n && n.nodeType === 1 && !n.querySelector("img") && (n.textContent || "").replace(/[\s\u200B]/g, "") === ""; }
+      if (!line || line !== b.lastChild || !blank(line) || (b.childNodes.length > 1 && !blank(line.previousSibling))) return false;
       var out = document.createElement("div"); out.appendChild(document.createElement("br"));
-      if (b.childNodes.length > 1) line.remove();
+      if (b.childNodes.length > 2) { line.previousSibling.remove(); line.remove(); } else if (b.childNodes.length > 1) line.remove();
       b.parentNode.insertBefore(out, b.nextSibling);
       var r = document.createRange(); r.setStart(out, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
       fire(); return true;
@@ -584,14 +586,14 @@
   // the spoiler itself, around words (inline) or around lines (block: spoilParts, Moshe 13.11.2026)
   function spoilerEl(txt, block) {
     var sp = h(block ? "div" : "span", { class: "spoiler" + (block ? " blk" : "") });
-    var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "טקסט מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
+    var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "תוכן מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
     var flip = function (ev) {
       ev.stopPropagation();
       var s = this.parentNode, open = !s.classList.contains("open");
       clearTimeout(s._t); s.classList.remove("closing");
       if (!open && !STILL) { s.classList.add("closing"); s._t = setTimeout(function () { s.classList.remove("closing"); }, 170); }
       s.classList.toggle("open", open);
-      this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "טקסט מוסתר. לחיצה חושפת";
+      this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "תוכן מוסתר. לחיצה חושפת";
       this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
     };
     spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });

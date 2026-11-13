@@ -1947,6 +1947,15 @@ td.num { font-variant-numeric: tabular-nums; }
 .day-line { display: flex; justify-content: center; margin: 10px 0 4px; }
 .day-line span { background: var(--surface); border: 1px solid var(--line); color: var(--muted); font-size: .72rem; padding: 2px 10px; border-radius: var(--r-pill); }
 .poll-form .poll-opt { padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); font: inherit; }
+/* editing a poll nobody voted in yet: one column, the answers one under the other; taken off, it fades */
+.poll-form.poll-edit { grid-template-columns: minmax(0, 1fr); }
+.poll-edit .poll-fields { display: grid; gap: 6px; }
+.poll-edit.poll-off input { opacity: .45; }
+/* a picture behind a spoiler: the chip's eye button, and the picture opened under its button */
+.src-chip .chip-spoil { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--muted); }
+.src-chip .chip-spoil[aria-pressed="true"] { color: var(--accent); }
+.src-chip .chip-spoil svg { width: 14px; height: 14px; }
+div.spoiler.blk.open > .att-spoil { white-space: normal; }
 blockquote.q.jump { cursor: pointer; }
 blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .subtoggle { align-self: flex-start; border: none; background: none; color: var(--accent); font-size: .84rem; font-weight: 700; padding: 0 4px; margin-inline-start: 44px; }
@@ -3733,7 +3742,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   <header class="top">
     <div class="wrap head-grid">
       <nav class="topnav" id="topnav" aria-label="תפריט ראשי"></nav>
-      <a class="brand-box" href="./" aria-label="לדעת, לעמוד הבית">
+      <a class="brand-box" href="./" aria-label="לדעת, לעמוד הבית" title="דף הבית, ורענון של הכול">
         <h1 class="brand">לדעת</h1>
         <div class="motto">ולא יהיה עסק כל העולם אלא לדעת את ה׳</div>
         <div class="motto2"></div>
@@ -3980,11 +3989,18 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   }
   appBadge(0);
   function tabTitle() {
-    var n = 0; try { n = state && state.me ? bellCount() + awaitingList().length : 0; } catch (e) {}
+    // only what is new and not yet read: the bell already carries every mention and reply as a notice until it is read. The messages that
+    // still wait for an answer (awaitingList) stayed in the count after reading, so the number looked stuck on the taskbar (Yossi 13.11.2026)
+    var n = 0; try { n = state && state.me ? bellCount() : 0; } catch (e) {}
     var t = (n ? "(" + (n > 99 ? "99+" : n) + ") " : "") + (tabTitle.base || document.title.replace(/^\(\d+\+?\) /, ""));
     if (document.title !== t) document.title = t;
     if (n !== tabTitle.n) { tabTitle.n = n; appBadge(n); }
   }
+  // back to the window (or the installed app): count again and set the icon again, even when the number did not change,
+  // as the system may have kept an older number while the window slept
+  function tabTitleAgain() { if (document.visibilityState === "hidden") return; tabTitle.n = -1; tabTitle(); }
+  window.addEventListener("focus", tabTitleAgain);
+  document.addEventListener("visibilitychange", tabTitleAgain);
   if (TAB_TITLE) (function () {
     var mainEl = document.getElementById("main"); if (!mainEl) return;
     new MutationObserver(function () {
@@ -5340,8 +5356,20 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
           h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
       }))) : null;
+      var pollEd = p.poll && !pollVoted(p) ? pollEditor(p) : null;
+      var pollNote = p.poll && !pollEd ? h("p", { class: "hint", text: "כבר הצביעו בסקר, אז הוא נשאר כמו שהוא." }) : null;
       function done() {
-        var v = ta.value.trim(); if (!v) return;
+        var v = ta.value.trim(); if (!v && !p.poll) return;
+        if (pollEd) {
+          var np = pollEd.read(); if (np === false) return;
+          // a vote that came while the poll was being edited keeps it as it was
+          if (pollVoted(p)) toast("בינתיים הצביעו בסקר, אז הוא נשאר כמו שהיה.");
+          else if (!np) { if (!v) { toast("הודעה בלי סקר צריכה טקסט."); return; } delete p.poll; p.edited = Date.now(); }
+          else if (np.q !== p.poll.q || np.opts.join("\n") !== p.poll.opts.map(function (o) { return o.t; }).join("\n")) {
+            p.poll = { q: np.q, voters: p.poll.voters, opts: np.opts.map(function (t) { return { t: t, votes: [], n: p.poll.voters != null ? 0 : undefined }; }) };
+            p.edited = Date.now();
+          }
+        }
         if (opener) {
           var nt = titleIn.value.trim();
           if (!nt) { toast("צריך כותרת לשרשור."); titleIn.focus(); return; }
@@ -5367,7 +5395,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       });
       setTimeout(function () { ta.focus(); }, 0);
       var pv = ta.rich ? null : previewBox(ta);
-      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, tagBox, h("div", { class: "row" },
+      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
         h("button", { class: "btn sm", type: "button", onclick: done }, "שמירה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.editing = null; renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),
@@ -8721,7 +8749,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   // "ממתין לתשובתך" (Moshe 12.11.2026), first in the home page's wide column: who tagged the member or answered them in the last month and
   // has not been answered since, one row per discussion, each with its own "השב". Above the list, the member's week in one quiet line
   // (what took the place of the "השבוע שלך" card and of the "תייגו אותך" and "הגיבו לך" lists). Nothing at all when nobody is waiting
-  // the list itself, also counted on the app's icon (tabTitle): one row per discussion, without what the member let go
+  // the list itself: one row per discussion, without what the member let go
   function awaitingList(items) {
     var since = Date.now() - 30 * DAY;
     // "אין צורך לענות" (Moshe 12.11.2026): messages the member let go, by message, in the member's prefs (kept across devices);
@@ -14529,7 +14557,8 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       if (!s.public && s.members.indexOf(uid) === -1) return;
       if (parent && parent.author === uid) return;
       var u = user(uid); if (String(p.text).indexOf("@" + u.name) !== -1) return;
-      notify(state, uid, "follow", me().name + " כתב " + W("בדיון", "בחידוש") + " שאתה עוקב אחריו: \"" + t.title + "\"", { s: s.id, t: t.id, p: p.id });
+      // the one who opened it reads "שלך" (Yossi 13.11.2026; on the real site update-118.sql writes the same)
+      notify(state, uid, "follow", me().name + " כתב " + W("בדיון", "בחידוש") + (uid === t.author ? " שלך: \"" : " שאתה עוקב אחריו: \"") + t.title + "\"", { s: s.id, t: t.id, p: p.id });
     });
   }
   // "עדכנו אותי" / "אל תעדכנו אותי": following a thread is the follows list; stopping adds it to the muted list (state.unfollowed),
@@ -15127,13 +15156,15 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     });
     // a new line inside a spoiler stays inside it (a member's report, 11.11.2026): the browser would split the hidden passage into a second spoiler,
     // so the line break goes into the same mark, with an invisible space after it (richSer drops it) to hold the caret on the new line
-    // Enter on an empty last line of a block spoiler: that line leaves the spoiler and the writing goes on under it, in the open
+    // Enter on the second empty line in a row at the end of a block spoiler: the writing goes on under it, in the open. One empty line stays
+    // inside, so a hidden passage can have a blank line between its paragraphs, like any message (Yossi 13.11.2026: "\u05D0\u05D9 \u05D0\u05E4\u05E9\u05E8 \u05DC\u05E8\u05D3\u05EA \u05E9\u05EA\u05D9 \u05E9\u05D5\u05E8\u05D5\u05EA")
     function spoilOut() {
       var b = closestIn(".spoil-b"), s = sel0(); if (!b || !s) return false;
       var line = s.anchorNode; while (line && line.parentNode !== b) line = line.parentNode;
-      if (!line || line !== b.lastChild || (line.textContent || "").replace(/[\s\u200B]/g, "") !== "") return false;
+      function blank(n) { return !!n && n.nodeType === 1 && !n.querySelector("img") && (n.textContent || "").replace(/[\s\u200B]/g, "") === ""; }
+      if (!line || line !== b.lastChild || !blank(line) || (b.childNodes.length > 1 && !blank(line.previousSibling))) return false;
       var out = document.createElement("div"); out.appendChild(document.createElement("br"));
-      if (b.childNodes.length > 1) line.remove();
+      if (b.childNodes.length > 2) { line.previousSibling.remove(); line.remove(); } else if (b.childNodes.length > 1) line.remove();
       b.parentNode.insertBefore(out, b.nextSibling);
       var r = document.createRange(); r.setStart(out, 0); r.collapse(true); s.removeAllRanges(); s.addRange(r);
       fire(); return true;
@@ -15455,14 +15486,14 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   // the spoiler itself, around words (inline) or around lines (block: spoilParts, Moshe 13.11.2026)
   function spoilerEl(txt, block) {
     var sp = h(block ? "div" : "span", { class: "spoiler" + (block ? " blk" : "") });
-    var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "טקסט מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
+    var spBtn = h("span", { class: "spoil-btn", tabindex: "0", role: "button", "aria-expanded": "false", title: "תוכן מוסתר. לחיצה חושפת" }, icon("eye"), h("span", { text: "ספוילר" }));
     var flip = function (ev) {
       ev.stopPropagation();
       var s = this.parentNode, open = !s.classList.contains("open");
       clearTimeout(s._t); s.classList.remove("closing");
       if (!open && !STILL) { s.classList.add("closing"); s._t = setTimeout(function () { s.classList.remove("closing"); }, 170); }
       s.classList.toggle("open", open);
-      this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "טקסט מוסתר. לחיצה חושפת";
+      this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "תוכן מוסתר. לחיצה חושפת";
       this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
     };
     spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
@@ -15664,6 +15695,9 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (!list.length) return null;
     return h("div", { class: "src-chips" }, list.map(function (a, i) {
       return h("span", { class: "src-chip" }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : "")) : (/^image/.test(a.type) ? "תמונה: " : /pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+        // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
+        /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
+          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
         h("button", { type: "button", "aria-label": "הסרה", onclick: function () { list.splice(i, 1); renderMain(); } }, "✕"));
     }));
   }
@@ -15676,7 +15710,10 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   function attachmentsEl(p) {
     if (!p.files || !p.files.length) return null;
     return h("div", { class: "atts" }, p.files.map(function (a) {
-      if (/^image\//.test(a.type)) return h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: "lazy" }), a));
+      if (/^image\//.test(a.type)) {
+        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy" }), a));
+        return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
+      }
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
@@ -15848,6 +15885,35 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     return h("div", { class: "src-chips" }, h("span", { class: "src-chip" }, "סקר: " + pl.q,
       h("button", { type: "button", "aria-label": "הסרת הסקר", onclick: function () { delete ui.poll[key]; renderMain(); } }, "✕")));
   }
+  // editing a message with a poll (Yossi 13.11.2026): as long as nobody voted, the writer may change the question and the answers, add an
+  // answer or take the poll off. Once someone voted it stays as it is: the votes are kept by the answer's place, so a change would move them.
+  // read() gives the new poll, null to take it off, or false when it is not complete (a question and two answers)
+  function pollEditor(p) {
+    var LETTERS = "אבגדהוזח", off = false;
+    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה" }); q.value = p.poll.q;
+    function optIn(v, i) { var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳" }); f.value = v || ""; return f; }
+    var fields = p.poll.opts.map(function (o, i) { return optIn(o.t, i); });
+    var list = h("div", { class: "poll-fields" }, fields);
+    var more = h("button", { class: "act", type: "button", onclick: function () {
+      if (fields.length >= LETTERS.length) return;
+      var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
+      if (fields.length >= LETTERS.length) more.remove();
+    } }, "＋ תשובה נוספת");
+    var box = h("div", { class: "src-form poll-form poll-edit" }, h("b", { class: "poll-q", text: "הסקר (עוד לא הצביעו בו, אז אפשר לשנות)" }), q, list,
+      h("div", { class: "row" }, fields.length < LETTERS.length ? more : null, h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function (e) {
+          off = !off; box.classList.toggle("poll-off", off);
+          [q].concat(fields).forEach(function (f) { f.disabled = off; });
+          e.currentTarget.textContent = off ? "החזרת הסקר" : "הסרת הסקר";
+        } }, "הסרת הסקר")));
+    return { el: box, read: function () {
+      if (off) return null;
+      var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
+      if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return false; }
+      return { q: q.value.trim(), opts: opts };
+    } };
+  }
+  function pollVoted(p) { return !!(p.poll && pollStats(p).total); }
   function attachPoll(msg, key) {
     var pl = ui.poll[key]; if (!pl) return;
     msg.poll = { q: pl.q, opts: pl.opts.map(function (x) { return { t: x, votes: [] }; }) };
@@ -18230,7 +18296,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
     Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
       .then(function () { return window.LADAAT_DB.session(); })
-      .then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
+      .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
@@ -18240,7 +18306,38 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       document.querySelector(".demo-note .demo-bar span").textContent = "אתר הדגמה · התוכן לדוגמה בלבד";
     }
     render();
-    openFromHash();
+    openFromHash(); placeBack();
+  }
+  // a reload (F5, Ctrl+R) comes back to the page the member was on and to the same place in it, like any site (Yossi 13.11.2026: "ברענון
+  // זה לא חוזר למקום"). Only a reload of this same window: a new window, a link or a mail opens as before (home, or the link's place).
+  // Kept for this window alone (sessionStorage); the name "לדעת" stays the way to go home and read everything again
+  var HERE_SKIP = { __publish: 1, __search: 1, __issue: 1 };
+  window.addEventListener("pagehide", function () {
+    try {
+      var sc = document.getElementById("scroller");
+      if (state.me && !(ui.space in HERE_SKIP)) sessionStorage.setItem("ladaat-here", JSON.stringify({ me: state.me, space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, y: sc ? Math.round(sc.scrollTop) : 0, at: Date.now() }));
+    } catch (e) {}
+  });
+  function placeBack() {
+    var p = null;
+    try {
+      var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      if (nav && nav.type === "reload") p = JSON.parse(sessionStorage.getItem("ladaat-here") || "null");
+      sessionStorage.removeItem("ladaat-here");
+    } catch (e) { p = null; }
+    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "__home" || ui.thread) return;
+    if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp)) return; if (p.thread && !thread(p.thread)) p.thread = null; }
+    if (p.space === "__home" && !p.y) return;
+    if (p.profile) ui.profile = p.profile;
+    if (p.tag) ui.tag = p.tag;
+    if (p.space !== "__home") go(p.space, p.thread || null);
+    // the page fills in a moment (a discussion is read from the server when it opens): the place is set once it is there, for up to 3 seconds
+    var tries = 0;
+    (function at() {
+      var sc = document.getElementById("scroller"); if (!sc || ui.space !== p.space) return;
+      if (sc.scrollHeight - sc.clientHeight >= p.y || ++tries > 30) { sc.scrollTo({ top: p.y, behavior: "instant" }); return; }
+      setTimeout(at, 100);
+    })();
   }
   window.addEventListener("hashchange", openFromHash);
 

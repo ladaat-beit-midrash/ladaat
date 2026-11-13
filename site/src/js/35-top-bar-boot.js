@@ -132,7 +132,7 @@
     // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
     Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
       .then(function () { return window.LADAAT_DB.session(); })
-      .then(function (s) { if (s && !state.me && !ui.recovery) startSession(s.user.id); }, function () {});
+      .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
@@ -142,7 +142,38 @@
       document.querySelector(".demo-note .demo-bar span").textContent = "אתר הדגמה · התוכן לדוגמה בלבד";
     }
     render();
-    openFromHash();
+    openFromHash(); placeBack();
+  }
+  // a reload (F5, Ctrl+R) comes back to the page the member was on and to the same place in it, like any site (Yossi 13.11.2026: "ברענון
+  // זה לא חוזר למקום"). Only a reload of this same window: a new window, a link or a mail opens as before (home, or the link's place).
+  // Kept for this window alone (sessionStorage); the name "לדעת" stays the way to go home and read everything again
+  var HERE_SKIP = { __publish: 1, __search: 1, __issue: 1 };
+  window.addEventListener("pagehide", function () {
+    try {
+      var sc = document.getElementById("scroller");
+      if (state.me && !(ui.space in HERE_SKIP)) sessionStorage.setItem("ladaat-here", JSON.stringify({ me: state.me, space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, y: sc ? Math.round(sc.scrollTop) : 0, at: Date.now() }));
+    } catch (e) {}
+  });
+  function placeBack() {
+    var p = null;
+    try {
+      var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      if (nav && nav.type === "reload") p = JSON.parse(sessionStorage.getItem("ladaat-here") || "null");
+      sessionStorage.removeItem("ladaat-here");
+    } catch (e) { p = null; }
+    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "__home" || ui.thread) return;
+    if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp)) return; if (p.thread && !thread(p.thread)) p.thread = null; }
+    if (p.space === "__home" && !p.y) return;
+    if (p.profile) ui.profile = p.profile;
+    if (p.tag) ui.tag = p.tag;
+    if (p.space !== "__home") go(p.space, p.thread || null);
+    // the page fills in a moment (a discussion is read from the server when it opens): the place is set once it is there, for up to 3 seconds
+    var tries = 0;
+    (function at() {
+      var sc = document.getElementById("scroller"); if (!sc || ui.space !== p.space) return;
+      if (sc.scrollHeight - sc.clientHeight >= p.y || ++tries > 30) { sc.scrollTo({ top: p.y, behavior: "instant" }); return; }
+      setTimeout(at, 100);
+    })();
   }
   window.addEventListener("hashchange", openFromHash);
 

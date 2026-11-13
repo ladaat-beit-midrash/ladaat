@@ -20,7 +20,8 @@
       if (!s.public && s.members.indexOf(uid) === -1) return;
       if (parent && parent.author === uid) return;
       var u = user(uid); if (String(p.text).indexOf("@" + u.name) !== -1) return;
-      notify(state, uid, "follow", me().name + " כתב " + W("בדיון", "בחידוש") + " שאתה עוקב אחריו: \"" + t.title + "\"", { s: s.id, t: t.id, p: p.id });
+      // the one who opened it reads "שלך" (Yossi 13.11.2026; on the real site update-118.sql writes the same)
+      notify(state, uid, "follow", me().name + " כתב " + W("בדיון", "בחידוש") + (uid === t.author ? " שלך: \"" : " שאתה עוקב אחריו: \"") + t.title + "\"", { s: s.id, t: t.id, p: p.id });
     });
   }
   // "עדכנו אותי" / "אל תעדכנו אותי": following a thread is the follows list; stopping adds it to the muted list (state.unfollowed),
