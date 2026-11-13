@@ -3579,11 +3579,24 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 .chat-panel .composer .hint { display: none; }
 .chat-panel .composer .send-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0 !important; border-radius: 50% !important; flex: none;
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 2px rgb(15 35 64 / .2); }
-.chat-panel .composer .send-round .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; transform: scaleX(-1); }
+.chat-panel .composer .send-round .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .chat-panel .composer .send-round:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
 /* every chat writing box takes the bar, whatever wraps it (the page, the floating window, a circle's chat), with no resize grip and no thick focus frame */
 :is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta) { resize: none !important; border-radius: 22px !important; }
 :is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta):is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+/* Moshe 13.11.2026: the send key a little smaller and lighter, its plane set at the optical centre of the circle; the recording key out of the
+   cluster by the send key, at the start of the bar (its right side), small and quiet: a line microphone with no fill that takes the blue under the
+   pointer; while recording, a clear red dot that breathes */
+.chat-panel .composer .send-round { width: 36px !important; height: 36px !important; background: color-mix(in srgb, var(--accent) 92%, var(--surface)) !important; box-shadow: 0 1px 2px rgb(15 35 64 / .16) !important; }
+.chat-panel .composer .send-round .ic { width: 17px !important; height: 17px !important; transform: translateX(-1px); }
+.chat-panel .composer > .row { display: contents; }
+.chat-panel .composer .tool-voice { order: -1; align-self: center; display: grid; place-items: center; width: 34px; height: 34px; padding: 0 !important; border: 0 !important; border-radius: 50%;
+  background: none !important; box-shadow: none !important; color: color-mix(in srgb, var(--muted) 85%, var(--accent)) !important; }
+.chat-panel .composer .tool-voice .ic { width: 18px; height: 18px; fill: none !important; stroke: currentColor; }
+.chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent) !important; }
+.chat-panel .composer .ta-wrap { order: 0; } .chat-panel .composer .send-round { order: 2; } .chat-panel .composer .vrec { order: -1; flex: 1 1 100%; }
+.chat-panel .composer .vrec { border-color: rgb(192 57 43 / .35); }
+.chat-panel .composer .vrec-dot { background: #c0392b !important; box-shadow: 0 0 0 3px rgb(192 57 43 / .16); }
 </style>
 
 <div dir="rtl" lang="he">
@@ -4073,8 +4086,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     totop: "M6 4h12M12 20V8M7 13l5-5 5 5",
     tobottom: "M6 20h12M12 4v12M7 11l5 5 5-5",
     tick: "M5 12.5l4.5 4.5L19 7.5",
-    // the chat's send key: a paper plane
-    send: "M21.5 2.5L10.6 13.4M21.5 2.5l-6.9 19-4-8.1-8.1-4z",
+    // the chat's send key (Moshe 13.11.2026): a light paper plane pointing left, the way a message goes in Hebrew (lucide send-horizontal, ISC, mirrored)
+    send: "M20.29 3.05a.5.5 0 0 1 .68.63l-2.84 7.62a2 2 0 0 0 0 1.4l2.84 7.62a.5.5 0 0 1-.68.63l-18-8.5a.5.5 0 0 1 0-.9zM18 12H3",
     tick2: "M1.5 12.5l4.5 4.5L15.5 7.5M9.5 14.5l2.5 2.5L22 7.5",
     download: "M12 4v11M7 11l5 5 5-5M5 20h14",
     forward: "M14.5 4.5l5 5-5 5M19.5 9.5H10a6 6 0 0 0-6 6v4",

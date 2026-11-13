@@ -446,8 +446,8 @@
     totop: "M6 4h12M12 20V8M7 13l5-5 5 5",
     tobottom: "M6 20h12M12 4v12M7 11l5 5 5-5",
     tick: "M5 12.5l4.5 4.5L19 7.5",
-    // the chat's send key: a paper plane
-    send: "M21.5 2.5L10.6 13.4M21.5 2.5l-6.9 19-4-8.1-8.1-4z",
+    // the chat's send key (Moshe 13.11.2026): a light paper plane pointing left, the way a message goes in Hebrew (lucide send-horizontal, ISC, mirrored)
+    send: "M20.29 3.05a.5.5 0 0 1 .68.63l-2.84 7.62a2 2 0 0 0 0 1.4l2.84 7.62a.5.5 0 0 1-.68.63l-18-8.5a.5.5 0 0 1 0-.9zM18 12H3",
     tick2: "M1.5 12.5l4.5 4.5L15.5 7.5M9.5 14.5l2.5 2.5L22 7.5",
     download: "M12 4v11M7 11l5 5 5-5M5 20h14",
     forward: "M14.5 4.5l5 5-5 5M19.5 9.5H10a6 6 0 0 0-6 6v4",
