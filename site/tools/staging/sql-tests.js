@@ -472,6 +472,26 @@ async function runAll(tests) {
     if (back.p2 === 1 && /a\.webm=טקסט א/.test(back.p1 || "")) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(back)); }
     await sql(STAGING, file("update-109.sql")); await sql(STAGING, file("update-109.sql"));
     console.log("update-109 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+  } else if (which === "118") {
+    // update-118: a follow notice to the discussion's opener says "כתב בדיון שלך"; any other follower reads the old words
+    const TH = "00000000-0000-4000-8000-00000000f118", P1 = "00000000-0000-4000-8000-00000000f119", P2 = "00000000-0000-4000-8000-00000000f11a";
+    const run = () => as(null, `insert into threads (id, space_id, kind, title, author) values ('${TH}', '${FORUM}', 'thread', 'דיון בדיקה 118', '${C}');
+        insert into posts (id, space_id, thread_id, author, text) values ('${P1}', '${FORUM}', '${TH}', '${C}', 'פתיחה');
+        insert into follows (member_id, thread_id, following) values ('${C}', '${TH}', true), ('${B}', '${TH}', true) on conflict do nothing;
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
+        insert into posts (id, space_id, thread_id, author, text) values ('${P2}', '${FORUM}', '${TH}', '${A}', 'תשובה')`,
+      `select (select text from notifications where kind = 'follow' and target->>'p' = '${P2}' and to_member = '${C}') opener,
+              (select text from notifications where kind = 'follow' and target->>'p' = '${P2}' and to_member = '${B}') other`);
+    await sql(STAGING, file("update-118.sql"));
+    const raw = await run(); if (raw.error) console.log("שגיאה  " + raw.error); const r = one(raw);
+    if (/ כתב בדיון שלך: "דיון בדיקה 118"$/.test(r.opener || "") && / כתב בדיון שאתה עוקב אחריו: "דיון בדיקה 118"$/.test(r.other || ""))
+      console.log("עובר  לפותח: בדיון שלך; לעוקב אחר: בדיון שאתה עוקב אחריו " + JSON.stringify(r));
+    else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
+    await sql(STAGING, file("update-118-revert.sql"));
+    const back = one(await run());
+    if (/שאתה עוקב אחריו/.test(back.opener || "")) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(back)); }
+    await sql(STAGING, file("update-118.sql")); await sql(STAGING, file("update-118.sql"));
+    console.log("update-118 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   } else if (which === "107") {
     // update-107: a handled report tells its writer once, in the bell only (target.ct, no place), with its first words
     const CT = "00000000-0000-4000-8000-00000000f107";
