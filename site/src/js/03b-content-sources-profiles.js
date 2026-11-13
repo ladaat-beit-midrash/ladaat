@@ -348,7 +348,10 @@
     // deleting one's own message waits in the menu too (the simplification scan: only "השב", the like and the quote come up on hover)
     if (ui.more !== p.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", title: "עוד", onclick: function () { ui.more = p.id; ui.confirmDel = null; renderMain(); } }, icon("more"));
     var at = findPost(p.id), canBranch = !!at && !!at.t && at.t.posts[0] !== p && !p.pending && !p.deleted && p.author !== AI;
+    // "איך זה נוגע בי": the writer adds it to any message of his in a discussion, or changes it, from here (a member's request, 13.11.2026)
+    var canHeart = !!at && !!at.t && mine && !p.pending && !p.deleted && p.author !== AI;
     return h("span", { class: "more-menu" }, ext,
+      canHeart ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; ui.heartEdit = p.id; renderMain(); } }, p.heart ? "עריכת ״איך זה נוגע בי״" : "איך זה נוגע בי") : null,
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id

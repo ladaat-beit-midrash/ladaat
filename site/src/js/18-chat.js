@@ -357,6 +357,10 @@
       if ((ui.att[key] || []).length) { msg.files = ui.att[key]; delete ui.att[key]; }
       attachPoll(msg, key);
       if (t && ui.mood && ui.mood[key]) { msg.mood = ui.mood[key]; delete ui.mood[key]; }
+      // "איך זה נוגע בי" on a reply too (a member's request, 13.11.2026: the writer may add it everywhere he writes)
+      var hv = t && ui.heartDraft ? String(ui.heartDraft[key] || "").trim() : "";
+      if (hv) msg.heart = hv.slice(0, 240);
+      if (t && ui.heartDraft) delete ui.heartDraft[key]; if (t && ui.heartOpen) delete ui.heartOpen[key];
       var tagged = mentionedIds(text, s);
       if (tagged.length) msg.mentions = tagged;
       (t ? t.posts : s.messages).push(msg);
@@ -475,7 +479,7 @@
       t ? fmtBar(id) : null,
       h("div", { class: "ta-wrap" }, pop, ta),
       pv ? pv.box : null,
-      t ? extrasMenu("r-" + key, [moodPick(key)], ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null) : null,
+      t ? extrasMenu("r-" + key, [heartField(key), moodPick(key)], [ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null, ui.heartDraft && String(ui.heartDraft[key] || "").trim() ? "איך זה נוגע בי" : null].filter(Boolean).join(" · ") || null) : null,
       h("div", { class: "row" },
         t ? composerExtras(key, true) : voiceBtn(key),
         pv ? pv.btn : null,
