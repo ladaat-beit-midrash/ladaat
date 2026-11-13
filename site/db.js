@@ -1401,28 +1401,6 @@
     lastTrack = Date.now(); tracked = on;
     try { if (on) channel.track({ at: Date.now() }); else channel.untrack(); } catch (e) {}
   }
-  // The heartbeat (update-106, Moshe 13.11.2026): presence on the live channel alone left out every member whose page reads by the beat
-  // (the connection blocked or full), and they in turn saw no one. So a page in front also says "I am here" every two minutes
-  // (presence_beat: the server's clock, one row per member), and gets back who said so in the last 150 seconds. The dot shows whoever
-  // either list has. A page in the background stops beating, so a member who left disappears within about two and a half minutes.
-  // Before update-106 runs, the first call fails and the page stops trying (the channel alone, as before).
-  var BEAT_MS = 120000, beatT = null, beatAt = 0, beatOff = false, beatIds = [], chanIds = [];
-  function presenceOut() {
-    var all = {}; chanIds.concat(beatIds).forEach(function (i) { all[String(i)] = true; });
-    try { if (window.LADAAT_DB.onPresence) window.LADAAT_DB.onPresence(Object.keys(all)); } catch (e) {}
-  }
-  function beat() {
-    clearTimeout(beatT);
-    if (beatOff || !meNow) return;
-    beatT = setTimeout(beat, BEAT_MS * (0.9 + Math.random() * 0.2));
-    if (document.hidden) return;
-    beatAt = Date.now();
-    sb.rpc("presence_beat").then(function (r) {
-      if (r.error) { if (/presence_beat|PGRST202|42883|schema cache/i.test(String(r.error.code) + " " + r.error.message)) { beatOff = true; clearTimeout(beatT); } return; }
-      beatIds = (r.data || []).map(function (x) { return String(x && typeof x === "object" ? x.presence_beat || x.member_id : x); });
-      presenceOut();
-    }, function () {});
-  }
   // one row in client_errors per real outage, written when it ends: how long it lasted, how much of that the page was in front, and why it fell.
   // A page that slept in the background and woke up is not an outage. At most 5 a visit (the database also keeps a limit of 20 an hour per member).
   var outage = null, outageLogs = 0, stillT = null, OUTAGE_FRONT = 20000, OUTAGE_TRIES = 10;
@@ -1458,12 +1436,9 @@
     // a private channel: only signed-in members may listen or send on it (update-80, rules on realtime.messages)
     var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } });
     channel.on("presence", { event: "sync" }, function () {
-      if (mine !== channel) return;
       try { onlineNow = Object.keys(mine.presenceState()).length; } catch (e) {}
-      try { chanIds = Object.keys(mine.presenceState()); } catch (e) {}
-      presenceOut();
+      try { if (window.LADAAT_DB.onPresence) window.LADAAT_DB.onPresence(Object.keys(mine.presenceState())); } catch (e) {}
     });
-    beat();
     LIVE_TABLES.filter(function (table) { return !OPTIONAL_TABLES[table] || hasV28; }).forEach(function (table) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: table }, function (m) {
         var row = m.new && Object.keys(m.new).length ? m.new : null, old = m.old || {};
@@ -1518,8 +1493,6 @@
       if (status === "SUBSCRIBED") { netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
-        // the channel's list of who is here is stale once it fell: the heartbeat's list stands alone until it is back
-        chanIds = []; presenceOut();
         liveDown = true; outageBegin(status, err);
         if (err && FULL_RE.test(String(err.message || err))) {
           rtFull = true; if (outage) outage.why = ("full · " + String(err.message || err)).slice(0, 80);
@@ -1540,7 +1513,6 @@
       return;
     }
     clearTimeout(parkT);
-    if (Date.now() - beatAt > 30000) beat();   // back in front: say so at once, also when the page reads by the beat
     if (unpark()) { hiddenAt = 0; return; }
     setPresent(true);
     if (document.hidden) { hiddenAt = Date.now(); return; }

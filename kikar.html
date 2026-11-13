@@ -3597,6 +3597,14 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 .chat-panel .composer .ta-wrap { order: 0; } .chat-panel .composer .send-round { order: 2; } .chat-panel .composer .vrec { order: -1; flex: 1 1 100%; }
 .chat-panel .composer .vrec { border-color: rgb(192 57 43 / .35); }
 .chat-panel .composer .vrec-dot { background: #c0392b !important; box-shadow: 0 0 0 3px rgb(192 57 43 / .16); }
+/* Moshe 13.11.2026: the microphone clearly there but quiet: the blue-grey of the text at full strength, 19px, in a light circle with a hairline,
+   as tall as the send key and level with it at the foot of the field (no fading, no floating in a corner) */
+.chat-panel .composer .tool-voice { position: static !important; opacity: 1 !important; visibility: visible !important; align-self: flex-end !important; margin: 0 0 2px !important;
+  width: 36px !important; height: 36px !important; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)) !important; background: var(--surface) !important;
+  color: color-mix(in srgb, var(--accent) 70%, var(--muted)) !important; }
+.chat-panel .composer .tool-voice .ic { width: 19px !important; height: 19px !important; opacity: 1 !important; stroke-width: 1.5; }
+.chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; }
+.chat-panel .composer .send-round { align-self: flex-end !important; margin-bottom: 2px !important; }
 </style>
 
 <div dir="rtl" lang="he">
