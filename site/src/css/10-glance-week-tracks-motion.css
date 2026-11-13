@@ -10,6 +10,8 @@
 .wk-sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 /* every row's cards share one height and dense flow fills any gap, so the three columns never show a hole */
 .gl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; grid-auto-flow: row dense; }
+/* "בית המדרש במבט" without frames: more air between the categories, so each stands on its own (Moshe 13.11.2026) */
+.gl-grid { column-gap: 64px !important; row-gap: 44px !important; }
 .gl-card.wide3 { grid-column: 1 / -1; }
 .sim-card .sim-list li { flex-wrap: wrap; }
 .gl-card-head .btn { flex: none; white-space: nowrap; }
