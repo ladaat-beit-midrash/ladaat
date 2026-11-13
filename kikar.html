@@ -1327,9 +1327,14 @@ html.sw-glass-members #main:has(.members-cards) .head { border-radius: var(--r-m
 #side .circle-chat:hover, #side .circle-chat:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
 #side .circle-chat[aria-current="true"], #side .circle-chat.has-new { color: var(--accent); }
 #side .circle-chat .cc-n { font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
-/* on the group's page the other door stands beside the name, as a main button with its small icon */
-.head .circle-door { display: inline-flex; align-items: center; gap: 6px; }
-.head .circle-door svg { width: 15px; height: 15px; }
+/* on the group's page the other door stands beside the name, part of the line and not louder than it: quiet blue words, a small icon,
+   a fine underline that comes on hover, and the unread count as a small blue number (Moshe 13.11.2026, "נוכח יותר, לא בולט יותר") */
+.head .circle-door { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: .92rem; color: color-mix(in srgb, var(--accent) 80%, var(--muted)); text-underline-offset: 4px; text-decoration-thickness: 1px;
+  transition: color .2s var(--m-out); }
+.head .circle-door svg { width: 15px; height: 15px; opacity: .85; }
+.head .circle-door:hover, .head .circle-door:focus-visible { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.head .circle-door .cd-n { font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
 /* home */
 /* the home photo (Moshe, 10.11.2026): more of the picture shows (a taller, wider frame, less crop), and only a soft shade at the bottom keeps the white title clear */
 .home-hero { display: flex; align-items: flex-end; gap: 12px; padding: 22px 26px; border-radius: var(--r-m); color: var(--head-ink);
@@ -6523,8 +6528,11 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
       h("h2", { text: spaceTitle(s) }),
       // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
-      partner && canSee(partner) ? h("button", { class: "btn sm circle-door", type: "button", onclick: function () { go(partner.id); } },
-        icon(partner.kind === "chat" ? "chat" : "msgs"), partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
+      // present, not loud (Moshe 13.11.2026): quiet blue words with a small icon, and the other door's unread count when there is one
+      partner && canSee(partner) ? (function (n) { return h("button", { class: "circle-door" + (n ? " has-new" : ""), type: "button", onclick: function () { go(partner.id); },
+        title: (partner.kind === "chat" ? "הצ'אט של הקבוצה" : "הפורום של הקבוצה") + (n ? " · " + n + " שלא נקראו" : "") },
+        icon(partner.kind === "chat" ? "chat" : "msgs"), h("span", { text: partner.kind === "chat" ? "הצ'אט של הקבוצה" : "הפורום של הקבוצה" }),
+        n ? h("span", { class: "cd-n", text: String(n) }) : null); })(spaceNew(partner)) : null,
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,

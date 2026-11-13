@@ -306,8 +306,11 @@
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
       h("h2", { text: spaceTitle(s) }),
       // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
-      partner && canSee(partner) ? h("button", { class: "btn sm circle-door", type: "button", onclick: function () { go(partner.id); } },
-        icon(partner.kind === "chat" ? "chat" : "msgs"), partner.kind === "chat" ? "לצ'אט של הקבוצה" : "לפורום של הקבוצה") : null,
+      // present, not loud (Moshe 13.11.2026): quiet blue words with a small icon, and the other door's unread count when there is one
+      partner && canSee(partner) ? (function (n) { return h("button", { class: "circle-door" + (n ? " has-new" : ""), type: "button", onclick: function () { go(partner.id); },
+        title: (partner.kind === "chat" ? "הצ'אט של הקבוצה" : "הפורום של הקבוצה") + (n ? " · " + n + " שלא נקראו" : "") },
+        icon(partner.kind === "chat" ? "chat" : "msgs"), h("span", { text: partner.kind === "chat" ? "הצ'אט של הקבוצה" : "הפורום של הקבוצה" }),
+        n ? h("span", { class: "cd-n", text: String(n) }) : null); })(spaceNew(partner)) : null,
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
