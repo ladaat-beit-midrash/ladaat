@@ -15,7 +15,12 @@ self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(SHELL).then(function (c) {
     return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }));
   }).then(function () {
-    return caches.open(STATIC).then(function (c) { return c.match(SUPA).then(function (hit) { return hit || c.add(new Request(SUPA, { mode: "no-cors" })).catch(function () {}); }); });
+    // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
+    return caches.open(STATIC).then(function (c) {
+      return c.match(SUPA).then(function (hit) {
+        return hit || fetch(SUPA, { mode: "cors", credentials: "omit" }).then(function (r) { if (r.ok) return c.put(SUPA, r); }).catch(function () {});
+      });
+    });
   }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener("activate", function (e) {
