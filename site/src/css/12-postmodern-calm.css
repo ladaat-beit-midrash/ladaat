@@ -9,6 +9,15 @@
 .mn-who .name-link { font-size: inherit; color: inherit; font-weight: 500; }
 .mn-who time { color: var(--muted); font-size: .7rem; }
 .mn-del { margin-inline-start: auto; border: 0; background: none; color: var(--muted); font: .68rem var(--f-body); opacity: 0; cursor: pointer; padding: 0; transition: opacity .2s; }
+/* a like on a margin note: the chat's small like, quiet until the note is under the pointer or it has likes */
+.mn-like { margin-inline-start: auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid transparent; border-radius: 999px; background: none;
+  color: var(--muted); font: .68rem var(--f-body); cursor: pointer; opacity: 0; transition: opacity .2s, background-color .2s, color .2s; }
+.mn-like .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.mn-like.has, .mn-like.own, .mn-note:hover .mn-like, .mn-like:focus-visible { opacity: 1; }
+.mn-like:hover, .mn-like:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mn-like.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: var(--accent-soft); }
+.mn-like.own { cursor: default; }
+.mn-like + .mn-del { margin-inline-start: 4px; }
 .mn-note:hover .mn-del, .mn-del:focus-visible, .mn-del.sure { opacity: 1; } .mn-del.sure { color: var(--danger); }
 .mn-line { position: absolute; height: 1px; background: color-mix(in srgb, var(--accent) 30%, transparent); transform-origin: 0 50%; pointer-events: none; }
 .mn-line::after { content: ""; position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, transparent); }

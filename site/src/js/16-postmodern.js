@@ -8,6 +8,19 @@
     if (t.faces && t.kind !== "article" && t.kind !== "inspiration" && p !== t.posts[0] && (!p.replyTo || p.replyTo === t.posts[0].id)) return false;
     return (t.kind === "article" && t.posts[0] === p) || String(p.text || "").length >= MN_MIN;
   }
+  // a like on a margin note (Yossi 13.11.2026, update-117): the chat's small like. On another's note it is a quiet button; on one's own, only the count
+  function mnLike(n) {
+    var likes = (n.likes || []).filter(function (id) { return id !== n.by; }), mine = likes.indexOf(state.me) !== -1, info = CHAT_REACT["👍"];
+    var who = likes.length ? likes.map(function (id) { return user(id).name; }).join(", ") : "";
+    if (n.by === state.me) return likes.length ? h("span", { class: "mn-like own", title: "סימנו לייק: " + who }, icon(info.icon), h("span", { text: String(likes.length) })) : null;
+    return h("button", { class: "mn-like" + (mine ? " on" : "") + (likes.length ? " has" : ""), type: "button", "aria-pressed": mine ? "true" : "false",
+      title: mine ? "ביטול הלייק" + (who ? " · " + who : "") : "לייק" + (who ? " · " + who : ""), "aria-label": info.label,
+      onclick: function (e) {
+        e.stopPropagation();
+        n.likes = mine ? (n.likes || []).filter(function (id) { return id !== state.me; }) : (n.likes || []).concat([state.me]);
+        save(); renderMain();
+      } }, icon(info.icon), likes.length ? h("span", { text: String(likes.length) }) : null);
+  }
   function marginEl(t, p) {
     if (!mnOk(t, p)) return null;
     var notes = (state.margins || []).filter(function (n) { return n.post === p.id; });
@@ -25,7 +38,7 @@
             state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); renderMain(); toast("ההערה נמחקה");
           } }, "מחיקה") : null;
           return h("div", { class: "mn-note" },
-            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), del),
+            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), mnLike(n), del),
             h("div", { class: "mn-text", text: n.text }));
         }));
       }),
