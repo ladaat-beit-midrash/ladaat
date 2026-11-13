@@ -478,7 +478,7 @@
       document.documentElement.setAttribute("data-lx-nav", tap ? "zoom" : dir);
       if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
       var drawn = false, shrinkRow = null; go.drawing = true;
-      var vt = document.startViewTransition(function () {
+      var vt = vtTrack(document.startViewTransition(function () {
         drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place();
         // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
         if (!tap && leftThread && !tid) {
@@ -488,7 +488,7 @@
             document.documentElement.setAttribute("data-lx-nav", "zoom");
           }
         }
-      });
+      }));
       // the page always changes, even if the browser drops the animation (a hidden tab, a busy frame)
       setTimeout(function () { if (!drawn) vt.skipTransition(); }, 300);
       vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});

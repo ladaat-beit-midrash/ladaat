@@ -2156,7 +2156,8 @@ html.sw-still [data-lx] { transition: none !important; }
 /* moving through the site, like a Mac: going in, the page slides right and the new one comes in from the left; going back, the reverse.
    Opening a message grows that very message into the next page */
 html.luxe #main { view-transition-name: lx-main; }
-/* a click during a page change's animation goes through the moving picture to the real page under it: it was lost before (Moshe 12.11.2026) */
+/* meant to let a click during a page change's animation through to the page (Moshe 12.11.2026). Chrome still sends it to <html>,
+   so vtTrack in 01-core-switches ends the animation on a press and passes the click on (measured 13.11.2026) */
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
 ::view-transition-group(lx-main) { animation-duration: .45s; animation-timing-function: var(--m-out); }
@@ -3847,6 +3848,25 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   var pointerDown = false;
   document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
   ["pointerup", "pointercancel"].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(function () { pointerDown = false; }, 0); }, true); });
+  // the first click after a page change was lost (Moshe 13.11.2026, measured in a real browser): while a View Transition runs (about 0.6 s),
+  // Chrome sends every press and click to <html>, the moving picture, even with pointer-events: none on ::view-transition.
+  // So a press during the animation ends it at once, and the click is passed on to the real button under the pointer
+  var vtNow = null, vtPress = false;
+  function vtTrack(vt) { vtNow = vt; vt.finished.catch(function () {}).then(function () { if (vtNow === vt) vtNow = null; }); return vt; }
+  window.addEventListener("pointerdown", function () { vtPress = !!vtNow; if (vtNow) try { vtNow.skipTransition(); } catch (e) {} }, true);
+  window.addEventListener("click", function (e) {
+    if (!vtPress || e.target !== document.documentElement || !e.isTrusted) return;
+    vtPress = false; e.stopImmediatePropagation(); e.preventDefault();
+    var pass = function () {
+      var el = document.elementFromPoint(e.clientX, e.clientY);
+      if (!el || el === document.documentElement) return;
+      // the press never reached the page, so a writing box under it is focused here, as the press would have done
+      var f = el.closest && el.closest("input, textarea, select, [contenteditable=true], [contenteditable=''], .rich-ta");
+      if (f && f !== document.activeElement && f.focus) f.focus({ preventScroll: true });
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
+    };
+    if (vtNow) vtNow.finished.catch(function () {}).then(pass); else pass();
+  }, true);
   var STILL = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   var STILL_MQ = STILL;   // the computer's own "reduce motion"; a member may also turn motion off in their settings (applyPersonal)
   document.documentElement.classList.toggle("macos", MACOS);
@@ -6212,7 +6232,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       document.documentElement.setAttribute("data-lx-nav", tap ? "zoom" : dir);
       if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
       var drawn = false, shrinkRow = null; go.drawing = true;
-      var vt = document.startViewTransition(function () {
+      var vt = vtTrack(document.startViewTransition(function () {
         drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place();
         // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
         if (!tap && leftThread && !tid) {
@@ -6222,7 +6242,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
             document.documentElement.setAttribute("data-lx-nav", "zoom");
           }
         }
-      });
+      }));
       // the page always changes, even if the browser drops the animation (a hidden tab, a busy frame)
       setTimeout(function () { if (!drawn) vt.skipTransition(); }, 300);
       vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
@@ -14753,7 +14773,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (!STILL && document.startViewTransition && document.visibilityState === "visible" && !setReading.busy) {
       setReading.busy = true; root.setAttribute("data-lx-nav", "read");
       var done = function () { root.removeAttribute("data-lx-nav"); setReading.busy = false; };
-      var vt = document.startViewTransition(function () { applyReading(on); });
+      var vt = vtTrack(document.startViewTransition(function () { applyReading(on); }));
       vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
       vt.finished.catch(function () {}).then(done);
       // never stuck, even if the browser holds or drops the transition: the state is put right and the flag released

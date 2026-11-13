@@ -337,7 +337,7 @@
     if (!STILL && document.startViewTransition && document.visibilityState === "visible" && !setReading.busy) {
       setReading.busy = true; root.setAttribute("data-lx-nav", "read");
       var done = function () { root.removeAttribute("data-lx-nav"); setReading.busy = false; };
-      var vt = document.startViewTransition(function () { applyReading(on); });
+      var vt = vtTrack(document.startViewTransition(function () { applyReading(on); }));
       vt.ready.catch(function () {}); vt.updateCallbackDone.catch(function () {});
       vt.finished.catch(function () {}).then(done);
       // never stuck, even if the browser holds or drops the transition: the state is put right and the flag released
