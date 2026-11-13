@@ -146,15 +146,30 @@
     if (!QUOTES || !p || !QUOTES.posts[p.id]) { quotesEnsure(); return null; }
     return h("span", { class: "quote-mark", title: gName("quote"), "aria-label": gName("quote"), text: "❦" });
   }
-  // the list in ״בית המדרש במבט״: a short opening, the writer, and the way to the message
+  // ״ציטוטים נבחרים״ in ״בית המדרש במבט״ (Moshe 13.11.2026): the members, by how many of their messages were chosen, most first; a click opens
+  // that member's chosen messages in the same window (a short opening and the way to each). Open forums only, never married-only content
+  // (quote_posts), and never the test account or a member who asked not to be ranked
   function quotesCardBody() {
     quotesEnsure();
-    if (!QUOTES.list.length) return h("p", { class: "gl-empty", text: "עוד לא נבחרו ציטוטים." });
-    return h("ul", { class: "gl-quotes" }, QUOTES.list.slice(0, 12).map(function (x) {
-      var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
-      if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";
-      return h("li", null, h("button", { type: "button", class: "gl-quote", onclick: function () { guardGo(x); } },
-        h("span", { class: "gl-quote-t", text: t }),
-        h("span", { class: "gl-quote-w", text: (x.author_name || "") + (x.title ? " · " + x.title : "") })));
+    var by = {};
+    QUOTES.list.forEach(function (x) { if (x.author && x.author !== TEST_ACCOUNT && rankable(x.author)) (by[x.author] = by[x.author] || []).push(x); });
+    var who = Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length || user(a).name.localeCompare(user(b).name, "he"); });
+    if (!who.length) return h("p", { class: "gl-empty", text: "עוד לא נבחרו ציטוטים." });
+    var open = ui.quotesOf && by[ui.quotesOf] ? ui.quotesOf : null;
+    if (open) return h("div", { class: "gl-quotes-of" },
+      h("div", { class: "row", style: "gap:10px;align-items:center" },
+        h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "→ לכל הרשימה"),
+        h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length + " ציטוטים נבחרים" })),
+      h("ul", { class: "gl-quotes" }, by[open].map(function (x) {
+        var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
+        if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";
+        return h("li", null, h("button", { type: "button", class: "gl-quote", onclick: function () { guardGo(x); } },
+          h("span", { class: "gl-quote-t", text: t }), x.title ? h("span", { class: "gl-quote-w", text: x.title }) : null));
+      })));
+    return h("ol", { class: "gl-list" }, who.slice(0, 10).map(function (id) {
+      return h("li", null,
+        h("button", { class: "gl-who", type: "button", title: "הציטוטים הנבחרים של " + user(id).name, onclick: function () { ui.quotesOf = id; renderMain(); } }, avatar(id, "sm"),
+          h("span", { class: "gl-name" }, h("b", { text: user(id).name }))),
+        h("span", { class: "gl-fig", text: String(by[id].length) }));
     }));
   }
