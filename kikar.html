@@ -3605,6 +3605,14 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 .chat-panel .composer .tool-voice .ic { width: 19px !important; height: 19px !important; opacity: 1 !important; stroke-width: 1.5; }
 .chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; }
 .chat-panel .composer .send-round { align-self: flex-end !important; margin-bottom: 2px !important; }
+/* the send key, fixed and the same in every chat box (13.11.2026): a circle in the site's blue with the plane in white, in light and dark alike;
+   in the floating window the key no longer shrinks to a sliver */
+:is(.chat-panel, .dock-panel) .composer .send-round { flex: 0 0 36px !important; width: 36px !important; min-width: 36px !important; height: 36px !important; padding: 0 !important;
+  display: grid !important; place-items: center; border: 0 !important; border-radius: 50% !important; background: #23405e !important; color: #fff !important; opacity: 1 !important; }
+:is(.chat-panel, .dock-panel) .composer .send-round:hover { background: #1b3350 !important; }
+:is(.chat-panel, .dock-panel) .composer .send-round .ic { display: block; width: 17px !important; height: 17px !important; fill: none !important; stroke: #fff !important; stroke-width: 1.6; transform: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; } }
+:root[data-theme="dark"] :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; }
 </style>
 
 <div dir="rtl" lang="he">
