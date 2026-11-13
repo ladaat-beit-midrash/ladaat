@@ -10286,11 +10286,13 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         h("div", { class: "face-bar", "aria-hidden": "true" }),
         h("div", { class: "face-who" }, avatar(p.author), nameBtn(p.author), moodMark(p)),
         contentEl(s, t, p),
+        heartEl(t, p),
         h("div", { class: "face-n", text: n === 0 ? "עוד אין מי שמצטרף" : n === 1 ? "חבר אחד חושב כך" : n + " חברים חושבים כך" }),
         p.pending ? null : h("div", { class: "face-acts" },
           mine || p.author === AI ? null : h("button", { class: "act", type: "button", "aria-pressed": joined ? "true" : "false", onclick: function () { toggleReact(p, "❤️"); } }, joined ? "הצטרפת לפן הזה" : "גם אני חושב כך"),
           h("button", { class: "act", type: "button", onclick: function () { startReply(t.id, p, false); } }, "השב"),
-          (mine || isAdmin()) && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; renderMain(); } }, "עריכה") : null));
+          (mine || isAdmin()) && p.author !== AI ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; renderMain(); } }, "עריכה") : null,
+          mine && p.author !== AI && !p.heart && ui.heartEdit !== p.id ? h("button", { class: "act", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "איך זה נוגע בי") : null));
     }
     return h("div", { class: "posts faces-wrap" },
       postEl(s, t, opener, byId, { flat: true, seen: seen, mode: "flow" }),
