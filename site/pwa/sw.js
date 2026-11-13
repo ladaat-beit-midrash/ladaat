@@ -1,22 +1,90 @@
-// A small service worker: it lets the browser offer to install the site as an app, and shows a calm page instead of the browser's error when there is no network.
-// It keeps NOTHING: no files, no members' data and no answers from the database. Only opening a page passes through here, straight to the network.
-// Chrome ignores a fetch handler that does nothing, and without a real one it does not offer the install in the address bar (Chrome 112 and later).
-self.addEventListener("install", function () { self.skipWaiting(); });
+// The site's service worker: it keeps the app's shell in this browser, so the site opens and shows what was saved even with no network
+// (the content itself is kept by the page, in IndexedDB: site/db.js "offline copy"). It never touches the database, the live connection,
+// uploaded files or anything that is not a plain GET.
+//   the page, db.js, config.js: from the network first (so an upload is seen at once), the kept copy only when the network fails or hangs
+//   the fonts, the database library from the CDN, the icons and the photos: the kept copy first, refreshed in the background
+// VERSION is stamped by site\build.ps1 on every build; a new version is a new service worker, and its activation clears the old shell.
+var VERSION = "__LADAAT_BUILD__";
+var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-1";
+var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
+var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png"];
+var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
+
+self.addEventListener("install", function (e) {
+  // each file on its own: one that a filter blocks does not stop the rest
+  e.waitUntil(caches.open(SHELL).then(function (c) {
+    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }));
+  }).then(function () {
+    return caches.open(STATIC).then(function (c) { return c.match(SUPA).then(function (hit) { return hit || c.add(new Request(SUPA, { mode: "no-cors" })).catch(function () {}); }); });
+  }).then(function () { return self.skipWaiting(); }));
+});
 self.addEventListener("activate", function (e) {
-  // clears anything an earlier version of this file may have stored, then takes over the open pages
-  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); }));
+  var keep = [SHELL, STATIC, MEDIA];
+  e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return keep.indexOf(k) === -1; }).map(function (k) { return caches.delete(k); })); })
+    .then(function () { return self.clients.claim(); }));
 });
 
 var OFFLINE = '<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>לדעת</title>' +
   '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f3f6f5;color:#14202b;font-family:"Assistant","Segoe UI",Arial,sans-serif}' +
   'main{max-width:420px;padding:32px;text-align:center;line-height:1.7}h1{margin:0 0 8px;font-size:1.4rem;color:#23405e}' +
   'button{margin-top:16px;padding:8px 20px;border:1px solid #23405e;border-radius:8px;background:#23405e;color:#fff;font:inherit;cursor:pointer}</style>' +
-  '<main><h1>אין כרגע חיבור לרשת</h1><p>מה שכתבתם לפני הניתוק שמור בדפדפן, ויישלח כשהחיבור יחזור.</p><button onclick="location.reload()">לנסות שוב</button></main>';
+  '<main><h1>אין כרגע חיבור לרשת</h1><p>האתר עוד לא נשמר במחשב הזה. כשהחיבור יחזור, הוא ייפתח כרגיל.</p><button onclick="location.reload()">לנסות שוב</button></main>';
 
-// pages only: everything else (the database, files, the live connection) never comes here
-self.addEventListener("fetch", function (e) {
-  if (e.request.mode !== "navigate") return;
-  e.respondWith(fetch(e.request).catch(function () {
-    return new Response(OFFLINE, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+// the network, but not for ever: a filtered connection can hang for a long time before it fails
+function timed(req, ms) {
+  return new Promise(function (ok, no) {
+    var t = setTimeout(function () { no(new Error("slow")); }, ms);
+    fetch(req).then(function (r) { clearTimeout(t); ok(r); }, function (x) { clearTimeout(t); no(x); });
+  });
+}
+function put(cacheName, key, res) {
+  if (!res || (!res.ok && res.type !== "opaque")) return;
+  var copy = res.clone();
+  caches.open(cacheName).then(function (c) { return c.put(key, copy); }).catch(function () {});
+}
+// network first; the kept copy when the network fails, under the key the page is kept by (no address extras such as ?li= or #t-…)
+function networkFirst(e, key, fallback) {
+  e.respondWith(timed(e.request, 8000).then(function (r) {
+    // a filter's page (NetFree, Etrog) answers a page with its own: kept only when it is the site's own answer
+    if (r.ok && !r.redirected) put(SHELL, key, r);
+    return r;
+  }).catch(function () {
+    return caches.open(SHELL).then(function (c) { return c.match(key).then(function (hit) { return hit || (fallback ? c.match(fallback) : null); }); })
+      .then(function (hit) { return hit || new Response(OFFLINE, { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }); });
   }));
+}
+// the kept copy first, and a fresh one fetched behind it for next time
+function keptFirst(e, cacheName, trim) {
+  e.respondWith(caches.open(cacheName).then(function (c) {
+    return c.match(e.request).then(function (hit) {
+      var fresh = fetch(e.request).then(function (r) {
+        if (r.ok || r.type === "opaque") { c.put(e.request, r.clone()).then(function () { if (trim) trimCache(c, trim); }).catch(function () {}); }
+        return r;
+      });
+      if (hit) { fresh.catch(function () {}); return hit; }
+      return fresh;
+    });
+  }));
+}
+function trimCache(c, max) { c.keys().then(function (ks) { if (ks.length > max) return Promise.all(ks.slice(0, ks.length - max).map(function (k) { return c.delete(k); })); }).catch(function () {}); }
+
+self.addEventListener("fetch", function (e) {
+  var req = e.request;
+  if (req.method !== "GET") return;
+  var url = new URL(req.url);
+  if (req.mode === "navigate") {
+    if (url.origin !== location.origin) return;
+    var page = url.pathname.replace(/\/index\.html$/, "/");
+    return networkFirst(e, new URL(page, location.origin).href, page === "/" ? null : new URL("./", location.origin).href);
+  }
+  if (url.origin === location.origin) {
+    var name = url.pathname.split("/").pop();
+    if (name === "db.js" || name === "config.js" || name === "manifest.webmanifest") return networkFirst(e, url.origin + url.pathname);
+    if (/^\/media\//.test(url.pathname)) return keptFirst(e, MEDIA, MEDIA_MAX);
+    if (/\.(png|svg|webp|ico|woff2?)$/.test(name) || name === "mammoth.browser.min.js" || name === "otzaria-catalog.json") return keptFirst(e, STATIC);
+    return;
+  }
+  // the fonts, and the database library (a fixed version, so the kept copy is always right)
+  if (url.host === "fonts.googleapis.com" || url.host === "fonts.gstatic.com" || req.url === SUPA) return keptFirst(e, STATIC);
+  // everything else (the database, the live connection, files, PayPal) goes straight to the network, untouched
 });

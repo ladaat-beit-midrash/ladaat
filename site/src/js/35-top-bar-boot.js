@@ -37,9 +37,12 @@
     var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
     function showSaveState(s) {
       paintSendMarks();
+      paintOffline(s);
       var old = document.getElementById("save-state");
       clearTimeout(saveQuietT);
-      var refused = s.refused.length, filtered = (s.filtered || []).length, slow = s.waiting && Date.now() - s.since >= SAVE_QUIET;
+      // without a connection the quiet line in the corner already says what waits: no second notice about it
+      var off = window.LADAAT_DB.offline && window.LADAAT_DB.offline();
+      var refused = s.refused.length, filtered = (s.filtered || []).length, slow = !off && s.waiting && Date.now() - s.since >= SAVE_QUIET;
       if (s.waiting && !slow) saveQuietT = setTimeout(function () { showSaveState(window.LADAAT_DB.saveState()); }, SAVE_QUIET - (Date.now() - s.since) + 50);
       if (!state.me || (!refused && !slow && !filtered)) { if (old) old.remove(); dropAsked = false; return; }
       var box = h("div", { id: "save-state", class: "save-state", role: "status" });
@@ -81,6 +84,39 @@
     // a chat or an open discussion is on the screen: when the live connection is blocked, the page reads every 5 seconds (site/db.js pollBeat)
     window.LADAAT_DB.inFront = function () { var sp = space(ui.space); return !!(state.me && (ui.dockOpen || (sp && sp.kind === "chat") || ui.thread)); };
     window.LADAAT_DB.onSaveState = showSaveState;
+    // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
+    // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back
+    function paintOffline(s) {
+      var old = document.getElementById("offline-note"), off = state.me && window.LADAAT_DB.offline && window.LADAAT_DB.offline();
+      if (!off) { if (old) old.remove(); return; }
+      s = s || window.LADAAT_DB.saveState();
+      var n = s.waiting || 0;
+      var box = h("div", { id: "offline-note", class: "offline-note", role: "status" },
+        h("b", { text: "אין חיבור" }), h("span", { text: "מוצג מה שנשמר במחשב" }),
+        n ? h("span", { class: "wait", text: "· " + (n === 1 ? "שינוי אחד ממתין לשליחה" : n + " שינויים ממתינים לשליחה") }) : null);
+      if (old) old.replaceWith(box); else document.body.appendChild(box);
+    }
+    window.LADAAT_DB.onOffline = function (on) {
+      paintOffline();
+      paintSendMarks();
+      if (!on && state.me) toast("החיבור חזר, והאתר עודכן.");
+    };
+    // the member's words that could not go where they were written (the message was edited meanwhile elsewhere, or the discussion or
+    // place is gone): back to the drafts, never lost. A discussion that still exists keeps them in its reply box; otherwise they become
+    // a new post's draft in the same place, or in the general forum when the place itself is closed
+    window.LADAAT_DB.onReturned = function (b) {
+      if (!state.me || !b || !String(b.text || "").trim()) return;
+      state.drafts = state.drafts || {}; var mine = state.drafts[state.me] = state.drafts[state.me] || {};
+      var t = b.thread && thread(b.thread), sp = b.space && space(b.space), keyName;
+      if (t && sp && canSee(sp)) keyName = "reply-" + b.thread;
+      else if (sp && canSee(sp)) keyName = sp.kind === "chat" ? "reply-" + sp.id : "nt-body-" + sp.id;
+      else keyName = "nt-body-general";
+      mine[keyName] = mine[keyName] && String(mine[keyName]).trim() ? mine[keyName] + "\n\n" + b.text : b.text;
+      if (ui.drafts !== mine && ui.drafts) ui.drafts[keyName] = mine[keyName];
+      saveLocal();
+      toast(b.why === "edited" ? "ההודעה נערכה בינתיים במקום אחר, והגרסה החדשה נשארה. הנוסח שלך שמור ב״הטיוטות שלי״."
+        : "הדיון או המקום כבר לא פתוחים. מה שכתבת לא אבד: הוא שמור ב״הטיוטות שלי״.");
+    };
     window.LADAAT_DB.onError = function (errs) { if (window.console) console.warn(errs); };
     // the entry page first; if this browser is already signed in, the site opens a moment later
     if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;

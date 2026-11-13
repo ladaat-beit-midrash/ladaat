@@ -38,6 +38,16 @@ if (Test-Path (Join-Path $mediaOut "media")) { Remove-Item (Join-Path $mediaOut 
 Copy-Item (Join-Path $root "media\*") $mediaOut -Recurse -Force
 # the app files: the icon, the manifest that lets the browser install the site as an app, and its minimal service worker (it stores nothing)
 if (Test-Path (Join-Path $PSScriptRoot "pwa")) { Copy-Item (Join-Path $PSScriptRoot "pwa\*") $out -Force }
+# the service worker keeps the app's shell for use without a connection (site\pwa\sw.js); its version is a fingerprint of the page and
+# its scripts, so every upload that changes them is a new version that replaces the kept copy, and a build that changes nothing keeps it
+$swPath = Join-Path $out "sw.js"
+if (Test-Path $swPath) {
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $bytes = [Text.Encoding]::UTF8.GetBytes($page + [IO.File]::ReadAllText((Join-Path $out "db.js")) + [IO.File]::ReadAllText((Join-Path $out "config.js")) + [IO.File]::ReadAllText((Join-Path $PSScriptRoot "pwa\sw.js")))
+  $ver = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join "").Substring(0, 12)
+  $sw = [IO.File]::ReadAllText($swPath).Replace("__LADAAT_BUILD__", $ver)
+  [IO.File]::WriteAllText($swPath, $sw, (New-Object Text.UTF8Encoding $false))
+}
 # how long browsers keep the photos (Cloudflare reads this file from the assets folder)
 if (Test-Path (Join-Path $PSScriptRoot "_headers")) { Copy-Item (Join-Path $PSScriptRoot "_headers") $out -Force }
 "built: " + (Join-Path $out "index.html")

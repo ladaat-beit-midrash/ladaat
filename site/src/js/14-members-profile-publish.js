@@ -73,15 +73,37 @@
               LIVE ? null : h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "box" }); } }, "המיילים שלי (" + myMail + ")")));
   }
   // leaving the account: on the real site the session with the database ends; the next one to open the browser sees the entry page
+  // signing out leaves nothing of the member in this browser: the offline copy, the drafts, and what was not sent yet. When something
+  // would be lost, the first press says what, and only a second press within a few seconds signs out (13.11.2026)
   function signOutNow() {
+    if (LIVE && state.me && !signOutNow.armed) {
+      var waiting = (window.LADAAT_DB.saveState().waiting || 0), d = draftEntries().n;
+      if (waiting || d) {
+        signOutNow.armed = true; setTimeout(function () { signOutNow.armed = false; }, 6000);
+        toast("ביציאה יימחק מהמחשב " + [waiting ? (waiting === 1 ? "שינוי אחד שעוד לא נשלח" : waiting + " שינויים שעוד לא נשלחו") : "", d ? (d === 1 ? "טיוטה אחת" : d + " טיוטות") : ""].filter(Boolean).join(" ו") + ". ללחוץ שוב על היציאה כדי לצאת בכל זאת.");
+        return;
+      }
+    }
+    signOutNow.armed = false;
     appBadge(0); tabTitle.n = 0;
-    if (LIVE) { window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return; }
+    if (LIVE) {
+      try { localStorage.removeItem(KEY + ":local:" + state.me); } catch (e) {}
+      window.LADAAT_DB.signOut(); state = emptyState(); ui = freshUI(); render(); toTop(); return;
+    }
     state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
   }
   function signOutPanel() {
     if (!LIVE) return null;
+    var offOk = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
     return h("div", { class: "panel prefs-panel" }, h("h4", null, "החשבון"),
-      h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך." }),
+      // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
+      window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
+        h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
+          var on = window.LADAAT_DB.offlineCopy(e.target.checked);
+          toast(on ? "מעכשיו מה שקראת יישמר במחשב הזה, לקריאה גם בלי חיבור." : "התוכן שנשמר במחשב הזה נמחק, ולא יישמר עוד.");
+        } }),
+        h("span", null, "לשמור תוכן לקריאה בלי חיבור", h("small", { text: "רק במחשב הזה. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
+      h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך. ביציאה נמחק מהמחשב כל מה שנשמר בו." }),
       h("div", { class: "row", style: "padding:0 16px 14px" },
         h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));
   }

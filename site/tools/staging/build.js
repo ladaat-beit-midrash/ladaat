@@ -33,6 +33,13 @@ const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
   fs.cpSync(path.join(ROOT, "media"), path.join(OUT, "media"), { recursive: true });
   for (const f of fs.readdirSync(path.join(SITE, "pwa"))) fs.copyFileSync(path.join(SITE, "pwa", f), path.join(OUT, f));
   fs.copyFileSync(path.join(SITE, "_headers"), path.join(OUT, "_headers"));
+  // the service worker's version: a fingerprint of the page and its scripts, as in build.ps1 (a new version replaces the kept shell)
+  const swPath = path.join(OUT, "sw.js");
+  if (fs.existsSync(swPath)) {
+    const sw = fs.readFileSync(swPath, "utf8");
+    const ver = require("crypto").createHash("sha256").update(page + fs.readFileSync(path.join(OUT, "db.js"), "utf8") + fs.readFileSync(path.join(OUT, "config.js"), "utf8") + sw).digest("hex").slice(0, 12);
+    fs.writeFileSync(swPath, sw.replace("__LADAAT_BUILD__", ver));
+  }
   for (const f of ["index.html", "config.js", "db.js"]) if (fs.readFileSync(path.join(OUT, f), "utf8").includes(PRODUCTION)) throw new Error("נמצאה הפניה לאתר החי ב-" + f);
   console.log("נבנה:", OUT);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

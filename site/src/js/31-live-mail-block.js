@@ -13,9 +13,12 @@
     return el;
   }
   function paintMark(el, st) {
+    // with no connection, a message on its way waits quietly in this browser, and is sent by itself when the network is back
+    if (st === "sending" && window.LADAAT_DB.offline && window.LADAAT_DB.offline()) st = "waiting";
     if (el.dataset.st === st) return;
     el.dataset.st = st;
     el.replaceChildren(st === "sending" ? h("span", { text: "שולח…" })
+      : st === "waiting" ? h("span", { class: "waiting", text: "ממתין לשליחה" })
       : st === "sent" ? h("span", { class: "sent", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))
       : st === "blocked" ? h("span", { class: "blocked", text: "נחסמה במסנן" })
       : h("button", { class: "unsent", type: "button", onclick: function () { window.LADAAT_DB.retrySaves(); } }, "לא נשלחה · לנסות שוב"));

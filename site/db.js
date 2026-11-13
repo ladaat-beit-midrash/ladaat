@@ -230,7 +230,30 @@
   var shownSig = null, lastLoadChanged = true;
   function sigOfRaw() { return raw ? Object.keys(raw).map(function (t) { return t + JSON.stringify(Array.from(raw[t].values())); }).join("") + JSON.stringify(pollTally) : null; }
 
+  // a read from the server; when it fails (no network, a filter, a server that does not answer) and this browser keeps a copy of this
+  // member's content (offline copy, below), the page opens from the copy, marked as without a connection, and tries the server again
+  // every half minute and whenever the browser says the network is back
   async function load(meId) {
+    var st;
+    try { st = await loadServer(meId); }
+    catch (e) {
+      if (!netErr(e)) throw e;
+      // already inside the site: what the page holds stays (it is newer than the copy), only marked as without a connection
+      if (raw && meNow === meId) { setOffline(true); return build(); }
+      var copy = await offRead(meId).catch(function () { return null; });
+      if (!copy) throw e;
+      fromCopy(copy, meId);
+      st = build();
+      shownSig = sigOfRaw(); lastLoadChanged = true;
+      setOffline(true);
+      announce();
+      return st;
+    }
+    setOffline(false);
+    if (st) offSoon(2000);
+    return st;
+  }
+  async function loadServer(meId) {
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
@@ -462,6 +485,7 @@
   }
   function build() {
     if (!raw || !meNow) return null;
+    offSoon();   // the offline copy follows what the page holds, at most once in 20 seconds
     overlay();   // what is still on its way to the database stays on the page
     if (!loading) shownSig = null;   // set again by load(); a build from live rows makes the next full read compare afresh
     var meId = meNow, mine = raw.profiles.get(String(meId));
@@ -748,6 +772,7 @@
   function current() {
     var st = cur;
     lastChanges = null;
+    if (raw && meNow) offSoon();
     if (!IN_PLACE || !st || wholeBuild || !raw) { var b = build(); changedRows = []; wholeBuild = false; return b; }
     lastChanges = [];
     if (!changedRows.length) return st;
@@ -987,6 +1012,123 @@
     },
   };
 
+  // ---------- the offline copy (13.11.2026) ----------
+  // What the member already read is kept in this browser (IndexedDB "ladaat-offline", one record per member), so the site opens and
+  // reads with no connection. Only this member's own rows, exactly as the database's rules let them read them; never the management's
+  // tables. Messages older than 30 days are left out, and a copy not refreshed for 30 days is thrown away. Signing out deletes it all,
+  // and so does turning off "לשמור תוכן לקריאה בלי חיבור" (kept per browser: a shared computer is a property of the computer).
+  // The sign-in itself stays where the database library keeps it; nothing else (no key, no token) is written here.
+  var OFF_DB = "ladaat-offline", OFF_STORE = "copy", OFF_DAYS = 30, OFF_MAX_POSTS = 20000, OFF_FLAG = "ladaat-offline-off";
+  var offlineNow = false, offT = null, offDirty = false, backT = null;
+  function offOn() { return storeGet(OFF_FLAG) !== "1" && typeof indexedDB !== "undefined"; }
+  // opened at whatever version it is; a database that lacks its store (an interrupted first opening) is opened once more, one version up
+  function offDb(up) {
+    return new Promise(function (ok, no) {
+      var r = up ? indexedDB.open(OFF_DB, up) : indexedDB.open(OFF_DB);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(OFF_STORE)) r.result.createObjectStore(OFF_STORE); };
+      r.onsuccess = function () {
+        var d = r.result;
+        if (d.objectStoreNames.contains(OFF_STORE)) return ok(d);
+        var v = d.version + 1; d.close();
+        if (up) return no(new Error("no store"));
+        offDb(v).then(ok, no);
+      };
+      r.onerror = function () { no(r.error); };
+      r.onblocked = function () { no(new Error("blocked")); };
+    });
+  }
+  function offDo(mode, fn) {
+    return offDb().then(function (db) {
+      return new Promise(function (ok, no) {
+        var tx = db.transaction(OFF_STORE, mode), st = tx.objectStore(OFF_STORE), out = fn(st);
+        tx.oncomplete = function () { db.close(); ok(out && "result" in out ? out.result : undefined); };
+        tx.onerror = tx.onabort = function () { db.close(); no(tx.error); };
+      });
+    });
+  }
+  function offRead(meId) {
+    if (!offOn()) return Promise.resolve(null);
+    return offDo("readonly", function (st) { return st.get(String(meId)); }).then(function (c) {
+      if (!c || c.v !== 1) return null;
+      if (Date.now() - c.at > OFF_DAYS * 86400000) { offDo("readwrite", function (st) { st.delete(String(meId)); }).catch(function () {}); return null; }
+      return c;
+    });
+  }
+  function offWrite() {
+    offT = null;
+    if (!offDirty || !raw || !meNow || !offOn()) return;
+    offDirty = false;
+    var cut = ISO(Date.now() - OFF_DAYS * 86400000), tables = {};
+    TABLES.forEach(function (t) {
+      if (!raw[t]) return;
+      var rows = Array.from(raw[t].values());
+      if (t === "posts") {
+        rows = rows.filter(function (p) { return !p.created_at || p.created_at >= cut; });
+        if (rows.length > OFF_MAX_POSTS) rows = rows.sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).slice(0, OFF_MAX_POSTS);
+      }
+      tables[t] = rows;
+    });
+    var copy = { v: 1, me: String(meNow), at: Date.now(), tables: tables, tally: pollTally, unread: unreadNow, v44: hasV44 };
+    var who = String(meNow);
+    offDo("readwrite", function (st) { st.put(copy, who); }).catch(function (e) { logFail("offline copy write", e); });
+  }
+  // after a change, at most once in 20 seconds; and at once when the page goes to the background or closes
+  function offSoon(ms) {
+    if (offlineNow) return;   // the page is showing the copy itself: nothing new to keep
+    offDirty = true;
+    if (offT && ms) { clearTimeout(offT); offT = null; }   // a sooner write (after a whole read) replaces the slow one
+    if (!offT) offT = setTimeout(offWrite, ms || 20000);
+  }
+  function offFlush() { if (offT) { clearTimeout(offT); offWrite(); } }
+  function offClear() {
+    clearTimeout(offT); offT = null; offDirty = false;
+    try { indexedDB.deleteDatabase(OFF_DB); } catch (e) {}
+  }
+  function fromCopy(c, meId) {
+    var r = {};
+    TABLES.concat(ADMIN_TABLES).forEach(function (t) { r[t] = new Map(); });
+    Object.keys(c.tables || {}).forEach(function (t) { if (r[t]) c.tables[t].forEach(function (row) { r[t].set(keyOf(t, row), row); }); });
+    raw = r; meNow = meId; pollTally = c.tally || null; unreadNow = c.unread || null; hasV44 = !!c.v44;
+    // the next read from the server is a whole one, never "what changed since"
+    needFull = true; syncPoint = null; fullAt = 0;
+    if (RECENT_DAYS) { complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+  }
+  // no connection: the browser says so, or the request never reached the database (a filter's page, a hang, a gateway error)
+  function netErr(e) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+    var code = String((e && e.code) || ""), m = String((e && (e.message || e)) || "");
+    if (/^(PGRST|22|23|42|P0)/.test(code)) return false;
+    return /fetch|network|load failed|timeout|timed out|abort|not_the_server|50[234]|<html/i.test(m) || !code;
+  }
+  // the page learns when it is without a connection, and when it is back (window.LADAAT_DB.onOffline)
+  function setOffline(on) {
+    if (on === offlineNow) { if (on) backSoon(); return; }
+    offlineNow = on;
+    if (on) backSoon(); else { clearTimeout(backT); backT = null; }
+    try { if (window.LADAAT_DB.onOffline) window.LADAAT_DB.onOffline(on); } catch (e) {}
+  }
+  // while without a connection: every half minute, the queue first (in order), then a whole read; the browser's "online" does it at once
+  function backSoon() { if (!backT) backT = setTimeout(tryBack, 30000); }
+  function tryBack() {
+    backT = null;
+    if (!offlineNow || !meNow) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) { backSoon(); return; }
+    retryN = 0; clearTimeout(retryT); retryT = null;
+    Promise.resolve(flushQueue()).then(function () { needFull = true; if (onLive) onLive(true); else backSoon(); });
+    backSoon();   // in case that read fails too; a read that succeeds ends the waiting (setOffline(false))
+  }
+  window.addEventListener("online", function () { if (offlineNow) { clearTimeout(backT); backT = null; tryBack(); } });
+  window.addEventListener("offline", function () { if (meNow) setOffline(true); });
+  window.addEventListener("pagehide", offFlush);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) offFlush(); });
+  // the personal setting: on unless turned off in this browser; turning it off deletes what was kept
+  function offlineCopy(on) {
+    if (on === undefined) return offOn();
+    if (on) { storeSet(OFF_FLAG, null); offSoon(500); }
+    else { storeSet(OFF_FLAG, "1"); offClear(); }
+    return offOn();
+  }
+
   // ---------- the save queue ----------
   // A change first goes into a queue kept in this browser, and leaves it only when the database has answered. So a lost connection, a closed
   // tab or a reload loses nothing, and the page keeps showing the change meanwhile (overlay). A connection failure is tried again and again,
@@ -1007,13 +1149,20 @@
   // a row already waiting is replaced where it stands, so what depends on it (a post, then its notification) still goes out after it
   function enqueue(k, table, id, row, how) {
     var list = queue(), e = { k: k, table: table, id: id, row: row, how: how, state: "wait", why: "", since: Date.now() };
+    // a message the member edits (not a new one) remembers the version it was edited from, so an edit that waited without a connection
+    // can tell whether someone changed it meanwhile (see conflict in drain)
+    if (table === "posts" && how !== "delete") {
+      var was = raw && raw.posts && raw.posts.get(keyOf(table, row, id));
+      if (was) { e.had = true; e.base = was.updated_at || null; e.baseText = was.text || ""; e.baseDel = !!was.deleted; }
+    }
     var at = list.findIndex(function (x) { return x.k === k; });
-    if (at === -1) list.push(e); else { e.since = list[at].since; list[at] = e; }
+    if (at === -1) list.push(e); else { var o = list[at]; e.since = o.since; e.had = o.had; e.base = o.base; e.baseText = o.baseText; e.baseDel = o.baseDel; list[at] = e; }
     queueWrite(list);
     applyToRaw(e);
   }
   // only the version that was really sent leaves the queue: a change made while it was on its way stays and goes next
-  function queueDone(k, sent) { queueWrite(queue().filter(function (x) { return !(x.k === k && JSON.stringify(x.row) === sent); })); }
+  // a later version of the same row that stays was written over this member's own: no conflict to check for it
+  function queueDone(k, sent) { queueWrite(queue().filter(function (x) { return !(x.k === k && JSON.stringify(x.row) === sent); }).map(function (x) { if (x.k === k) { x.had = true; x.base = null; } return x; })); }
   function applyToRaw(e) {
     var m = raw && raw[e.table]; if (!m) return;
     var key = keyOf(e.table, e.row, e.id), before = m.get(key);
@@ -1072,6 +1221,22 @@
     return st >= 400 && st < 500 && st !== 401 && st !== 408 && st !== 429;
   }
 
+  // a rule refused it (42501), or what it belongs to is gone (23503: the discussion or the message was deleted)
+  function placeGone(r) {
+    var code = String(r.error.code || ""), m = String(r.error.message || "");
+    return code === "42501" || code === "23503" || /row-level security|foreign key/i.test(m);
+  }
+  // the member's words leave the queue and go back to the page, which puts them in the drafts (window.LADAAT_DB.onReturned);
+  // the page then shows what the database holds. why: "edited" (changed meanwhile elsewhere) or "gone" (the place or discussion is gone)
+  function giveBack(e, why, srv) {
+    queueWrite(queue().filter(function (x) { return x.k !== e.k; }));
+    var row = e.row || {};
+    if (srv) patch("posts", srv); else if (raw && raw.posts && !e.had) raw.posts.delete(keyOf("posts", row, e.id));
+    var back = { why: why, text: String(row.text || ""), space: row.space_id ? idToSlug[row.space_id] || row.space_id : null, thread: row.thread_id || null, id: e.id };
+    try { if (window.LADAAT_DB.onReturned) window.LADAAT_DB.onReturned(back); } catch (x) {}
+    announce();
+    if (onLive) onLive(false);
+  }
   var flushing = null, retryT = null, retryN = 0;
   async function drain() {
     var errors = [];
@@ -1079,6 +1244,20 @@
       var e = queue().find(function (x) { return x.state === "wait"; });
       if (!e) break;
       var sent = JSON.stringify(e.row), r;
+      // an edit that waited (without a connection, or for long): if the message was changed meanwhile somewhere else, the newer
+      // version, the one in the database, stays; this member's words go back to the drafts with a note, and are never lost
+      if (e.table === "posts" && e.had && e.base && e.how !== "delete" && Date.now() - e.since > 10000) {
+        var cur;
+        try { cur = await sb.from("posts").select("*").eq("id", e.id).limit(1); } catch (x) { cur = { error: x }; }
+        if (cur.error) { if (!isRefusal(cur)) { logFail("save waiting for connection", cur.error); retryLater(); break; } }
+        else {
+          var srv = (cur.data || [])[0];
+          if (!srv || (srv.updated_at !== e.base && ((srv.text || "") !== e.baseText || !!srv.deleted !== e.baseDel))) {
+            giveBack(e, srv ? "edited" : "gone", srv);
+            continue;
+          }
+        }
+      }
       try { r = await sendRow(e); } catch (x) { r = { error: x }; }
       if (r && r.error && !/duplicate key/.test(r.error.message || "")) {
         // the member's content filter (NetFree, Etrog…) stopped this request because of its words, and answered with its own page:
@@ -1090,7 +1269,17 @@
           announce();
           continue;
         }
-        if (!isRefusal(r)) { logFail("save waiting for connection", r.error); retryLater(); break; }
+        if (!isRefusal(r)) { logFail("save waiting for connection", r.error); if (netErr(r.error)) setOffline(true); retryLater(); break; }
+        // the place is no longer open to this member, or the discussion was deleted, while this waited: a new message goes back to
+        // the drafts, whole; a mark or a read note on something that is gone is let go quietly
+        // (a fresh refusal by a rule stays as before: marked, with "try again"; only one that waited, or a deleted discussion, goes back)
+        if (placeGone(r) && (String(r.error.code || "") === "23503" || /foreign key/i.test(String(r.error.message || "")) || Date.now() - e.since > 10000)) {
+          logFail("save " + e.table + " place gone", r.error);
+          if (e.table === "posts" && !e.had && e.row && e.row.text) { giveBack(e, "gone"); continue; }
+          if (e.table === "reactions" || e.table === "reads" || e.table === "poll_votes" || e.table === "follows" || e.table === "saved_items") {
+            queueWrite(queue().filter(function (x) { return x.k !== e.k; })); continue;
+          }
+        }
         var list = queue(), mine = list.find(function (x) { return x.k === e.k && JSON.stringify(x.row) === sent; });
         if (mine) { mine.state = "refused"; mine.why = String(r.error.message || "").slice(0, 200); queueWrite(list); }
         errors.push(e.table + ": " + r.error.message);
@@ -1161,7 +1350,17 @@
   // ---------------------------------------------------------------------------
   // signing in, applying to join, and live updates
   // ---------------------------------------------------------------------------
-  async function session() { var r = await sb.auth.getSession(); return r.data && r.data.session; }
+  // with no connection, a sign-in that has expired cannot be renewed, and the library answers "no session" while it still keeps it:
+  // the member last signed in on this browser (SEEN) opens from the offline copy, if there is one (signing out deletes it), and the
+  // sign-in is renewed when the network is back. The copy is only what this member already read here.
+  async function session() {
+    var r; try { r = await sb.auth.getSession(); } catch (e) { r = { error: e, data: {} }; }
+    var s = r.data && r.data.session;
+    if (s || (!r.error && navigator.onLine !== false)) return s;
+    var who = storeGet(SEEN);
+    if (!who || !(await offRead(who).catch(function () { return null; }))) return s || null;
+    return { user: { id: who }, offline: true };
+  }
   // the sign-in service answers in English; every answer reaches the page as calm Hebrew (error.he) with a short code
   // (error.code: unconfirmed | wrong | registered | slow | other), and the raw text stays in error.message
   function authHe(r) {
@@ -1221,7 +1420,12 @@
   async function signUp(email, password) { return authHe(await sb.auth.signUp({ email: email, password: password, options: { emailRedirectTo: location.origin + location.pathname } })); }
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
-  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; } return sb.auth.signOut(); }
+  // signing out leaves nothing of this member in the browser: the offline copy, and the queue of what was not sent (the page asks first)
+  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); offClear(); setOffline(false); if (meNow) storeSet(queueName(), null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; }
+    // with no connection the server cannot be told, and the library would keep the sign-in: it is removed from this browser alone
+    var out = navigator.onLine === false ? { error: true } : await sb.auth.signOut().catch(function (e) { return { error: e }; });
+    return out && out.error ? sb.auth.signOut({ scope: "local" }) : out;
+  }
   async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
   // a new password for the signed-in member (after the reset email, or from the personal settings)
   // the members this member blocked (update-63.sql, private table); null while that update is not installed
@@ -1774,7 +1978,7 @@
     }, function (e) { corpusP = null; throw e; });
     return corpusP;
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
