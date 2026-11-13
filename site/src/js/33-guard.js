@@ -38,6 +38,7 @@
         approve: "נבחר כ״" + gName("quote") + "״", reject: "לא נבחר" }[action];
       adminLog(gName("committee") + " · " + said + (x.author_name ? " · " + x.author_name : "") + (x.quote ? ": ״" + snippet(x.quote, 60) + "״" : ""));
       toast(said); GUARD.confirm = null; delete GUARD.notes[x.id]; guardCount(); guardLoad();
+      QUOTES.at = 0;   // the ranking, the list and ❦ are read again at the next look, not after the half hour they are otherwise kept
     }, function (e) { toast(calmErr(e, "guard decide", "הפעולה לא נשמרה. נסה שוב בעוד רגע.")); });
   }
   // a committee member marks a message in the forum by himself (moreMenu)
