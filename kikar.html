@@ -17259,17 +17259,19 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "שמירה והמשך")));
   }
   // "חדש: מצב אופליין" (Moshe 13.11.2026): once per member, on any computer (prefs.offlineIntro, kept with the profile); the window
-  // closes by any of its buttons or the ✕. When the setting is off in this browser, the main button turns it on
+  // closes by any of its buttons or the ✕. Offline mode is on for everyone by default (Moshe 13.11.2026): the window says so, with "לכבות"
+  // for a shared computer; a member who turned it off in this browser is offered "להפעיל" instead
   function offlineIntroModal() {
     var on = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
     function done() { closeModal(); }
     return h("div", { class: "modal offline-intro", role: "dialog", "aria-modal": "true", "aria-label": "חדש: מצב אופליין" },
       h("h3", { text: "חדש: מצב אופליין" }),
-      h("p", { class: "legend", text: "אפשר לקרוא ולכתוב בפורום גם בלי רשת. התוכן נשמר במחשב הזה, וכשהרשת חוזרת, מה שכתבת נשלח לבד." }),
-      h("p", { class: "legend", text: "ההפעלה והכיבוי: הגדרות אישיות › החשבון. במחשב משותף כדאי לכבות." }),
+      h("p", { class: "legend", text: (on ? "מצב אופליין כבר פועל אצלך: " : "") + "אפשר לקרוא ולכתוב בפורום גם בלי רשת. התוכן נשמר במחשב הזה, וכשהרשת חוזרת, מה שכתבת נשלח לבד." }),
+      h("p", { class: "legend", text: "במחשב משותף כדאי לכבות. אפשר לשנות בכל עת בהגדרות אישיות › החשבון." }),
       h("div", { class: "row end" },
         h("button", { class: "side-empty-link", type: "button", onclick: function () { closeModal(); go("__settings"); } }, "להגדרות"),
         h("span", { class: "spacer" }),
+        on ? h("button", { class: "btn quiet", type: "button", onclick: function () { window.LADAAT_DB.offlineCopy(false); closeModal(); toast("מצב אופליין כבוי במחשב הזה, ומה שנשמר בו נמחק."); } }, "לכבות") : null,
         on ? h("button", { class: "btn", type: "button", onclick: done }, "הבנתי")
           : h("button", { class: "btn", type: "button", onclick: function () { window.LADAAT_DB.offlineCopy(true); closeModal(); toast("מצב אופליין פועל."); } }, "להפעיל")));
   }

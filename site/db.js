@@ -1149,7 +1149,9 @@
   function archRead(meId) { return offDo("readonly", function (st) { return st.get(String(meId) + ":archive"); }); }
   function archSoon() {
     if (!RECENT_DAYS || archT || archBusy || !offOn() || Date.now() - archLast < 600000) return;   // without recentDays the page already reads everything
-    archT = setTimeout(function () { archT = null; archSync().catch(function (e) { archBusy = false; logFail("offline archive", e); }); }, 15000);
+    // gently: 15 seconds after the sign-in, and then only at an idle moment of the browser, so the site itself never waits for it
+    var run = function () { archSync().catch(function (e) { archBusy = false; logFail("offline archive", e); }); };
+    archT = setTimeout(function () { archT = null; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 30000 }); else run(); }, 15000);
   }
   // how much room the browser gives: asked to keep this site's data (persist), and 30 days instead of 90 when under 150MB are free
   async function archRoom() {
