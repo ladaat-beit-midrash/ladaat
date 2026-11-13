@@ -3670,6 +3670,9 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
 :is(.chat-panel, .dock-panel) .composer .send-round .ic { display: block; width: 17px !important; height: 17px !important; fill: none !important; stroke: #fff !important; stroke-width: 1.6; transform: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; } }
 :root[data-theme="dark"] :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; }
+/* the root of the "empty white circle" (13.11.2026): an older rule, .tool-voice.act .ic { stroke: #fff !important } (01-base), drew the microphone
+   in white for the old dark key; on the new light circle it vanished. The microphone takes the circle's blue-grey again, in every chat box */
+html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body :is(.chat-panel, .dock-panel) .composer .tool-voice .ic { stroke: currentColor !important; fill: none !important; }
 </style>
 
 <div dir="rtl" lang="he">
