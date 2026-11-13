@@ -89,7 +89,7 @@
   function guardCommittee() {
     var list = GUARD.committee;
     var pick = h("select", { "aria-label": "הוספת חבר לוועדה" }, h("option", { value: "", text: "הוספת חבר לוועדה…" }),
-      state.users.filter(function (u) { return u.id !== AI && !(list || []).some(function (c) { return c.member_id === u.id; }) && rankable(u.id); })
+      state.users.filter(function (u) { return u.id !== AI && u.id !== TEST_ACCOUNT && !(list || []).some(function (c) { return c.member_id === u.id; }) && rankable(u.id); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).map(function (u) { return h("option", { value: u.id, text: u.name }); }));
     function set(id, on, name) {
       guardRpc("guard_committee_set", { m: id, on_: on }).then(function () { adminLog((on ? "צירף ל" + gName("committee") + " את " : "הוציא מ" + gName("committee") + " את ") + name); guardLoad(); },
@@ -159,7 +159,7 @@
     if (open) return h("div", { class: "gl-quotes-of" },
       h("div", { class: "row", style: "gap:10px;align-items:center" },
         h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "→ לכל הרשימה"),
-        h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length + " ציטוטים נבחרים" })),
+        h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length === 1 ? "ציטוט נבחר אחד" : by[open].length + " ציטוטים נבחרים" })),
       h("ul", { class: "gl-quotes" }, by[open].map(function (x) {
         var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
         if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";

@@ -8097,7 +8097,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
     ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
     ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"],
-    ["quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על שם מראה את הציטוטים"]];
+    ["quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים"]];
   function glanceCardsPanel() {
     return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
       h("p", { class: "sub", text: "לכל חלון אפשר לשנות כותרת ותיאור, ולהציג אותו לחברים או להסתיר אותו. כשהשדה ריק, העמוד משתמש בנוסח המקורי, שמופיע כאן באפור. העמוד עצמו נראה להנהלה כמו לכולם." }),
@@ -8514,7 +8514,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
         // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
-        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על שם מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
+        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place
@@ -13568,7 +13568,8 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
 
   // ---------- admin hub: everything waiting for the admin, in one place ----------
   function adminPending() {
-    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew();
+    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew()
+      + ((GUARD && GUARD.count) || 0);   // ועדת רוח האתר: what waits for a decision (the chip, the sidebar badge and "ממתין לאישורך" agree)
   }
 
   // ---------- "עוזר באגים": the errors members met, grouped (update-30.sql: bug_marks, scanned every night) ----------
@@ -17476,7 +17477,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   function guardCommittee() {
     var list = GUARD.committee;
     var pick = h("select", { "aria-label": "הוספת חבר לוועדה" }, h("option", { value: "", text: "הוספת חבר לוועדה…" }),
-      state.users.filter(function (u) { return u.id !== AI && !(list || []).some(function (c) { return c.member_id === u.id; }) && rankable(u.id); })
+      state.users.filter(function (u) { return u.id !== AI && u.id !== TEST_ACCOUNT && !(list || []).some(function (c) { return c.member_id === u.id; }) && rankable(u.id); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).map(function (u) { return h("option", { value: u.id, text: u.name }); }));
     function set(id, on, name) {
       guardRpc("guard_committee_set", { m: id, on_: on }).then(function () { adminLog((on ? "צירף ל" + gName("committee") + " את " : "הוציא מ" + gName("committee") + " את ") + name); guardLoad(); },
@@ -17546,7 +17547,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (open) return h("div", { class: "gl-quotes-of" },
       h("div", { class: "row", style: "gap:10px;align-items:center" },
         h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "→ לכל הרשימה"),
-        h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length + " ציטוטים נבחרים" })),
+        h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length === 1 ? "ציטוט נבחר אחד" : by[open].length + " ציטוטים נבחרים" })),
       h("ul", { class: "gl-quotes" }, by[open].map(function (x) {
         var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
         if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";

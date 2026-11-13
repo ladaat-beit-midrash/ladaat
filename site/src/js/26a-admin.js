@@ -87,7 +87,8 @@
 
   // ---------- admin hub: everything waiting for the admin, in one place ----------
   function adminPending() {
-    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew();
+    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew()
+      + ((GUARD && GUARD.count) || 0);   // ועדת רוח האתר: what waits for a decision (the chip, the sidebar badge and "ממתין לאישורך" agree)
   }
 
   // ---------- "עוזר באגים": the errors members met, grouped (update-30.sql: bug_marks, scanned every night) ----------

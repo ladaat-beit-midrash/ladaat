@@ -65,7 +65,7 @@
   var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
     ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
     ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"],
-    ["quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על שם מראה את הציטוטים"]];
+    ["quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים"]];
   function glanceCardsPanel() {
     return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
       h("p", { class: "sub", text: "לכל חלון אפשר לשנות כותרת ותיאור, ולהציג אותו לחברים או להסתיר אותו. כשהשדה ריק, העמוד משתמש בנוסח המקורי, שמופיע כאן באפור. העמוד עצמו נראה להנהלה כמו לכולם." }),
@@ -482,7 +482,7 @@
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
         // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
-        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על שם מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
+        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place
