@@ -779,8 +779,9 @@ function guardModels(c: any) {
   return { strong: /^[a-z0-9.\-]+$/.test(c.guardModel || "") ? c.guardModel : "gemini-3.6-flash",
     light: /^[a-z0-9.\-]+$/.test(c.guardLight || "") ? c.guardLight : GEMINI_DEFAULT };
 }
-// the strong model leaves a reserve of its day to "מה למדנו" and the other tasks (Moshe 12.11.2026: about 4 calls)
-const GUARD_RESERVE = 4;
+// the strong model leaves a reserve of its day to "מה למדנו", the monthly summaries and the members' own tasks
+// (Moshe 12.11.2026: about 4 calls; 13.11.2026, with three keys: about 12)
+const GUARD_RESERVE = 12;
 async function guardRoom(admin: any, key: string, c: any): Promise<void> {
   const { strong } = guardModels(c);
   const { data: used } = await admin.rpc("guard_model_used", { key, p_model: strong });
