@@ -237,7 +237,10 @@
     }
     var box = h("div", { class: "modal wide lib-modal", role: "dialog", "aria-modal": "true", "aria-label": x.ref });
     var foot = h("div", { class: "src-foot" });
-    foot.append(m.loc ? libCreditEl() : "", h("span", { class: "spacer" }), otzButton(x.ref, m.otz || null, function () { return foot; }));
+    // Moshe 13.11.2026: beside the exact place, a quiet search in Otzaria ("איתור מקורות"), which finds the source in any version of the library
+    var search = h("a", { class: "otz-search", href: otzSearchHref(x.ref), title: "חיפוש המקור באוצריא. מתאים לכל גרסה של הספרייה",
+      onclick: function (e) { if (e.ctrlKey || e.metaKey) return; e.preventDefault(); openOtzaria(search.getAttribute("href"), foot); } }, "חיפוש באוצריא");
+    foot.append(m.loc ? libCreditEl() : "", h("span", { class: "spacer" }), search, otzButton(x.ref, m.otz || null, function () { return foot; }));
     box.append(h("h3", { text: x.ref }), body, foot);
     return box;
   }
