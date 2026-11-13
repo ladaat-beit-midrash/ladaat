@@ -101,6 +101,7 @@
       window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
           var on = window.LADAAT_DB.offlineCopy(e.target.checked);
+          prefsOf(state.me).offlineIntro = true; save();   // who chose by hand needs no window about it
           toast(on ? "מצב אופליין פועל: התוכן נשמר במחשב הזה, לקריאה ולכתיבה גם בלי רשת." : "מצב אופליין כבוי. מה שנשמר במחשב הזה נמחק.");
         } }),
         h("span", null, "להפעיל מצב אופליין (פורום בלי רשת)", h("small", { text: "התוכן של החודשים האחרונים נשמר במחשב הזה בלבד. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
