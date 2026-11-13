@@ -96,7 +96,15 @@
         n ? h("span", { class: "wait", text: "· " + (n === 1 ? "שינוי אחד ממתין לשליחה" : n + " שינויים ממתינים לשליחה") }) : null);
       if (old) old.replaceWith(box); else document.body.appendChild(box);
     }
+    // Without a connection, whatever needs the network is simply not there (Moshe 13.11.2026): no greyed buttons. The AI and all its
+    // parts (FEATURES.ai: the assistant, ✦, credits and the Gemini choice), shared drafts, attachments and recording (attachBtn, voiceBtn),
+    // mail and password panels (offlineNow in their own parts). All come back as they were when the network returns.
+    var netKept = null;
     window.LADAAT_DB.onOffline = function (on) {
+      if (on && !netKept) { netKept = { ai: FEATURES.ai, sd: SHARED_DRAFTS }; FEATURES.ai = false; SHARED_DRAFTS = false; ui.aiOpen = false; }
+      else if (!on && netKept) { FEATURES.ai = netKept.ai; SHARED_DRAFTS = netKept.sd; netKept = null; }
+      document.documentElement.classList.toggle("is-offline", !!on);
+      if (state.me) render();
       paintOffline();
       paintSendMarks();
       if (!on && state.me) toast("החיבור חזר, והאתר עודכן.");

@@ -83,7 +83,8 @@
   // Phase 2b, step 4 (config.js serverSearch): the server searches all the history, under the same reading rules, 50 at a time.
   // Its messages join those the page found itself; one the page does not hold opens through its discussion, which is then read.
   function serverHits(q) {
-    if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2) return null;
+    // without a connection the search is the page's own, over what is kept in this browser; the server's comes back with the network
+    if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2 || offlineNow()) return null;
     if (ui.srv && ui.srv.q === q) return ui.srv;
     var box = ui.srv = { q: q, items: null, done: false, busy: true };
     more(box);
@@ -245,6 +246,7 @@
         (function () { var i = h("input", { id: "search-again", type: "search", placeholder: "חיפוש נוסף", "aria-label": "חיפוש" }); i.value = q; return i; })()),
       q.length >= 2 ? searchFilters() : null,
       // the member's filter stopped the search through all the history: said plainly, with what the page found by itself
+      q.length >= 2 && offlineNow() ? h("p", { class: "legend search-local", text: "אין חיבור: החיפוש עובר על מה שנשמר במחשב הזה." }) : null,
       srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
       q.length < 2 ? h("p", { class: "legend", text: "כתוב לפחות שתי אותיות. החיפוש עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם." }) : [
         !threads.length && !posts.length && !(srv && srv.busy) ? emptyAct("לא נמצא דבר עם המילים האלה. אולי זו שאלה ששווה לפתוח עליה דיון.", "פתח דיון בשאלה הזאת", function () {

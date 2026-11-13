@@ -250,7 +250,7 @@
       return st;
     }
     setOffline(false);
-    if (st) offSoon(2000);
+    if (st) { offSoon(2000); archSoon(); }
     return st;
   }
   async function loadServer(meId) {
@@ -1050,15 +1050,15 @@
     if (!offOn()) return Promise.resolve(null);
     return offDo("readonly", function (st) { return st.get(String(meId)); }).then(function (c) {
       if (!c || c.v !== 1) return null;
-      if (Date.now() - c.at > OFF_DAYS * 86400000) { offDo("readwrite", function (st) { st.delete(String(meId)); }).catch(function () {}); return null; }
-      return c;
+      if (Date.now() - c.at > OFF_DAYS * 86400000) { offDo("readwrite", function (st) { st.delete(String(meId)); st.delete(String(meId) + ":archive"); }).catch(function () {}); return null; }
+      return archRead(meId).then(function (a) { c.arch = a; return c; }, function () { return c; });
     });
   }
   function offWrite() {
     offT = null;
     if (!offDirty || !raw || !meNow || !offOn()) return;
     offDirty = false;
-    var cut = ISO(Date.now() - OFF_DAYS * 86400000), tables = {};
+    var cut = ISO(Date.now() - archDays * 86400000), tables = {};
     TABLES.forEach(function (t) {
       if (!raw[t]) return;
       var rows = Array.from(raw[t].values());
@@ -1088,6 +1088,8 @@
     var r = {};
     TABLES.concat(ADMIN_TABLES).forEach(function (t) { r[t] = new Map(); });
     Object.keys(c.tables || {}).forEach(function (t) { if (r[t]) c.tables[t].forEach(function (row) { r[t].set(keyOf(t, row), row); }); });
+    // the content of the last months, downloaded in the background (archive): what the page did not hold itself
+    if (c.arch && c.arch.tables) ARCH_TABLES.forEach(function (t) { (c.arch.tables[t] || []).forEach(function (row) { var k = keyOf(t, row); if (!r[t].has(k)) r[t].set(k, row); }); });
     raw = r; meNow = meId; pollTally = c.tally || null; unreadNow = c.unread || null; hasV44 = !!c.v44;
     // the next read from the server is a whole one, never "what changed since"
     needFull = true; syncPoint = null; fullAt = 0;
@@ -1105,6 +1107,12 @@
     if (on === offlineNow) { if (on) backSoon(); return; }
     offlineNow = on;
     if (on) backSoon(); else { clearTimeout(backT); backT = null; }
+    // the connection fell inside the site: the months kept in the background join the page, so reading and search reach them too
+    if (on && raw && meNow) { var who = meNow; archRead(who).then(function (c) {
+      if (!c || !c.tables || !raw || meNow !== who || !offlineNow) return;
+      var n = 0; ARCH_TABLES.forEach(function (t) { (c.tables[t] || []).forEach(function (row) { var k = keyOf(t, row); if (!raw[t].has(k)) { raw[t].set(k, row); n++; } }); });
+      if (n) { needFull = true; wholeBuild = true; if (onLive) onLive(false); }   // back online, a whole read returns the page to its usual size
+    }, function () {}); }
     try { if (window.LADAAT_DB.onOffline) window.LADAAT_DB.onOffline(on); } catch (e) {}
   }
   // while without a connection: every half minute, the queue first (in order), then a whole read; the browser's "online" does it at once
@@ -1127,6 +1135,64 @@
     if (on) { storeSet(OFF_FLAG, null); offSoon(500); }
     else { storeSet(OFF_FLAG, "1"); offClear(); }
     return offOn();
+  }
+
+  // ---------- the offline archive (13.11.2026, Moshe) ----------
+  // Not only what the member read: every discussion, message and mark they may see from the last months (90 days; 30 when the browser
+  // has little room) is downloaded in the background while there is a connection, and kept beside the copy ("<member>:archive").
+  // The first time it reads the window whole, page by page; afterwards only what changed since its last row (updated_at), what was
+  // deleted (deleted_rows), and everything again when what the member may see changed (access_changes). Text only: files and pictures
+  // stay on the server. The database's reading rules decide what comes, exactly as for the page itself, so a married-only or private
+  // place reaches only a member allowed to read it. It is merged into the page only when the page opens from the copy (fromCopy).
+  // The smaller tables (members, places, events, inspirations…) are read whole by every sign-in, and the copy already holds them.
+  var ARCH_TABLES = ["posts", "threads", "reactions"], ARCH_MAX_POSTS = 60000, archDays = 90, archT = null, archBusy = false, archLast = 0, archAsked = false;
+  function archRead(meId) { return offDo("readonly", function (st) { return st.get(String(meId) + ":archive"); }); }
+  function archSoon() {
+    if (!RECENT_DAYS || archT || archBusy || !offOn() || Date.now() - archLast < 600000) return;   // without recentDays the page already reads everything
+    archT = setTimeout(function () { archT = null; archSync().catch(function (e) { archBusy = false; logFail("offline archive", e); }); }, 15000);
+  }
+  // how much room the browser gives: asked to keep this site's data (persist), and 30 days instead of 90 when under 150MB are free
+  async function archRoom() {
+    try {
+      if (!archAsked && navigator.storage && navigator.storage.persist) { archAsked = true; await navigator.storage.persist(); }
+      if (navigator.storage && navigator.storage.estimate) { var e = await navigator.storage.estimate(); archDays = e.quota && e.quota - e.usage < 150e6 ? 30 : 90; }
+    } catch (x) {}
+  }
+  async function archSync() {
+    if (!meNow || offlineNow || !offOn()) return;
+    archBusy = true; archLast = Date.now();
+    var who = String(meNow), a = await archRead(who).catch(function () { return null; });
+    await archRoom();
+    var since = ISO(Date.now() - archDays * 86400000), maps = {}, mark = null;
+    var note = function (rows) { rows.forEach(function (x) { if (x.updated_at && (!mark || x.updated_at > mark)) mark = x.updated_at; }); };
+    var whole = !a || a.v !== 1 || a.days !== archDays || !a.syncAt;
+    if (!whole && (await one(sb.from("access_changes").select("id").gt("at", a.syncAt).limit(1))).length) whole = true;
+    ARCH_TABLES.forEach(function (t) { maps[t] = new Map(); if (!whole) (a.tables[t] || []).forEach(function (row) { maps[t].set(keyOf(t, row), row); }); });
+    if (whole) {
+      var posts = await keysetAll(function () { return sb.from("posts").select("*").gte("created_at", since); }, ["created_at", "id"]);
+      var threads = await keysetAll(function () { return sb.rpc("threads_active_since", { since: since }); }, ["id"]);
+      var reacts = await keysetAll(function () { return sb.rpc("reactions_since", { since: since }); }, KEYS.reactions);
+      [["posts", posts], ["threads", threads], ["reactions", reacts]].forEach(function (x) { x[1].forEach(function (row) { maps[x[0]].set(keyOf(x[0], row), row); }); note(x[1]); });
+    } else {
+      mark = a.syncAt;
+      for (var i = 0; i < ARCH_TABLES.length; i++) {
+        var t = ARCH_TABLES[i], rows = await keysetAll(function () { return sb.from(t).select("*").gt("updated_at", a.syncAt); }, ["updated_at"].concat(KEYS[t]));
+        rows.forEach(function (row) { maps[t].set(keyOf(t, row), row); }); note(rows);
+      }
+      var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", a.syncAt); }, ["at", "id"]);
+      var byT = {}; gone.forEach(function (g) { if (maps[g.tbl]) (byT[g.tbl] = byT[g.tbl] || {})[g.h] = true; if (g.at > mark) mark = g.at; });
+      for (var tb in byT) { var ks = Array.from(maps[tb].keys()); for (var j = 0; j < ks.length; j++) if (byT[tb][await fingerprint(ks[j])]) maps[tb].delete(ks[j]); }
+    }
+    // the window moves on: older messages leave, and their marks with them; past the limit, the oldest go first
+    var plist = Array.from(maps.posts.values()).filter(function (p) { return !p.created_at || p.created_at >= since; });
+    if (plist.length > ARCH_MAX_POSTS) plist = plist.sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; }).slice(0, ARCH_MAX_POSTS);
+    var ids = {}; plist.forEach(function (p) { ids[p.id] = 1; });
+    var out = { v: 1, me: who, at: Date.now(), days: archDays, syncAt: mark || (a && a.syncAt) || ISO(Date.now()),
+      tables: { posts: plist, threads: Array.from(maps.threads.values()), reactions: Array.from(maps.reactions.values()).filter(function (r) { return ids[r.post_id]; }) } };
+    if (String(meNow) !== who || !offOn()) { archBusy = false; return; }   // signed out or turned off meanwhile: nothing is written
+    try { await offDo("readwrite", function (st) { st.put(out, who + ":archive"); }); }
+    catch (e) { if (/quota/i.test(String(e && (e.name + e.message)))) { archDays = 30; archLast = 0; } throw e; }
+    finally { archBusy = false; }
   }
 
   // ---------- the save queue ----------

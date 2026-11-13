@@ -106,7 +106,11 @@
     e.preventDefault(); e.stopPropagation();
     [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
   }, true);
+  // the page shows what was kept in this browser, with no connection (site/db.js "offline copy"); what needs the network hides while it lasts
+  function offlineNow() { return LIVE && !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
+  // without a connection a file cannot be uploaded: the button is not there at all, and comes back with the network (offlineNow, 35-top-bar-boot)
   function attachBtn(key) {
+    if (offlineNow()) return null;
     var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
@@ -122,6 +126,7 @@
     return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
   }
   function addFile(key, file) {
+    if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
@@ -503,6 +508,7 @@
   }
   function voiceBtn(key) {
     if (rec && rec.key === key) return rec.panel;
+    if (offlineNow()) return null;
     return h("button", { class: "act tool-voice", type: "button", disabled: !!rec, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: function () { recStart(key); } }, icon("mic"));
   }
   function recStart(key) {

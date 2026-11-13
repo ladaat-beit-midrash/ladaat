@@ -37,6 +37,7 @@
   }
 
   function emailPrefsPanel() {
+    if (offlineNow()) return null;   // mail is not there without a connection
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
     return h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות במייל"),
@@ -100,9 +101,9 @@
       window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
           var on = window.LADAAT_DB.offlineCopy(e.target.checked);
-          toast(on ? "מעכשיו מה שקראת יישמר במחשב הזה, לקריאה גם בלי חיבור." : "התוכן שנשמר במחשב הזה נמחק, ולא יישמר עוד.");
+          toast(on ? "מצב אופליין פועל: התוכן נשמר במחשב הזה, לקריאה ולכתיבה גם בלי רשת." : "מצב אופליין כבוי. מה שנשמר במחשב הזה נמחק.");
         } }),
-        h("span", null, "לשמור תוכן לקריאה בלי חיבור", h("small", { text: "רק במחשב הזה. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
+        h("span", null, "להפעיל מצב אופליין (פורום בלי רשת)", h("small", { text: "התוכן של החודשים האחרונים נשמר במחשב הזה בלבד. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
       h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך. ביציאה נמחק מהמחשב כל מה שנשמר בו." }),
       h("div", { class: "row", style: "padding:0 16px 14px" },
         h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));
@@ -245,6 +246,7 @@
   }
   // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
   function passwordPanel() {
+    if (offlineNow()) return null;
     var p1 = h("input", { id: "cp-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
     var p2 = h("input", { id: "cp-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
     var er = h("div", { class: "err", "aria-live": "polite" });

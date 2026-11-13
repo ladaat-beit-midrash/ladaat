@@ -9258,6 +9258,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   }
 
   function emailPrefsPanel() {
+    if (offlineNow()) return null;   // mail is not there without a connection
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
     return h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות במייל"),
@@ -9321,9 +9322,9 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
       window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
           var on = window.LADAAT_DB.offlineCopy(e.target.checked);
-          toast(on ? "מעכשיו מה שקראת יישמר במחשב הזה, לקריאה גם בלי חיבור." : "התוכן שנשמר במחשב הזה נמחק, ולא יישמר עוד.");
+          toast(on ? "מצב אופליין פועל: התוכן נשמר במחשב הזה, לקריאה ולכתיבה גם בלי רשת." : "מצב אופליין כבוי. מה שנשמר במחשב הזה נמחק.");
         } }),
-        h("span", null, "לשמור תוכן לקריאה בלי חיבור", h("small", { text: "רק במחשב הזה. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
+        h("span", null, "להפעיל מצב אופליין (פורום בלי רשת)", h("small", { text: "התוכן של החודשים האחרונים נשמר במחשב הזה בלבד. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
       h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך. ביציאה נמחק מהמחשב כל מה שנשמר בו." }),
       h("div", { class: "row", style: "padding:0 16px 14px" },
         h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));
@@ -9466,6 +9467,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   }
   // "שינוי סיסמה" in the personal settings: a new password for the signed-in member
   function passwordPanel() {
+    if (offlineNow()) return null;
     var p1 = h("input", { id: "cp-pw1", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "לפחות 8 תווים" });
     var p2 = h("input", { id: "cp-pw2", type: "password", dir: "ltr", autocomplete: "new-password", placeholder: "שוב, לאימות" });
     var er = h("div", { class: "err", "aria-live": "polite" });
@@ -13175,7 +13177,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   // Phase 2b, step 4 (config.js serverSearch): the server searches all the history, under the same reading rules, 50 at a time.
   // Its messages join those the page found itself; one the page does not hold opens through its discussion, which is then read.
   function serverHits(q) {
-    if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2) return null;
+    // without a connection the search is the page's own, over what is kept in this browser; the server's comes back with the network
+    if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2 || offlineNow()) return null;
     if (ui.srv && ui.srv.q === q) return ui.srv;
     var box = ui.srv = { q: q, items: null, done: false, busy: true };
     more(box);
@@ -13337,6 +13340,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
         (function () { var i = h("input", { id: "search-again", type: "search", placeholder: "חיפוש נוסף", "aria-label": "חיפוש" }); i.value = q; return i; })()),
       q.length >= 2 ? searchFilters() : null,
       // the member's filter stopped the search through all the history: said plainly, with what the page found by itself
+      q.length >= 2 && offlineNow() ? h("p", { class: "legend search-local", text: "אין חיבור: החיפוש עובר על מה שנשמר במחשב הזה." }) : null,
       srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
       q.length < 2 ? h("p", { class: "legend", text: "כתוב לפחות שתי אותיות. החיפוש עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם." }) : [
         !threads.length && !posts.length && !(srv && srv.busy) ? emptyAct("לא נמצא דבר עם המילים האלה. אולי זו שאלה ששווה לפתוח עליה דיון.", "פתח דיון בשאלה הזאת", function () {
@@ -15479,7 +15483,11 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     e.preventDefault(); e.stopPropagation();
     [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
   }, true);
+  // the page shows what was kept in this browser, with no connection (site/db.js "offline copy"); what needs the network hides while it lasts
+  function offlineNow() { return LIVE && !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
+  // without a connection a file cannot be uploaded: the button is not there at all, and comes back with the network (offlineNow, 35-top-bar-boot)
   function attachBtn(key) {
+    if (offlineNow()) return null;
     var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
@@ -15495,6 +15503,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
   }
   function addFile(key, file) {
+    if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
@@ -15876,6 +15885,7 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   }
   function voiceBtn(key) {
     if (rec && rec.key === key) return rec.panel;
+    if (offlineNow()) return null;
     return h("button", { class: "act tool-voice", type: "button", disabled: !!rec, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: function () { recStart(key); } }, icon("mic"));
   }
   function recStart(key) {
@@ -18034,7 +18044,15 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
         n ? h("span", { class: "wait", text: "· " + (n === 1 ? "שינוי אחד ממתין לשליחה" : n + " שינויים ממתינים לשליחה") }) : null);
       if (old) old.replaceWith(box); else document.body.appendChild(box);
     }
+    // Without a connection, whatever needs the network is simply not there (Moshe 13.11.2026): no greyed buttons. The AI and all its
+    // parts (FEATURES.ai: the assistant, ✦, credits and the Gemini choice), shared drafts, attachments and recording (attachBtn, voiceBtn),
+    // mail and password panels (offlineNow in their own parts). All come back as they were when the network returns.
+    var netKept = null;
     window.LADAAT_DB.onOffline = function (on) {
+      if (on && !netKept) { netKept = { ai: FEATURES.ai, sd: SHARED_DRAFTS }; FEATURES.ai = false; SHARED_DRAFTS = false; ui.aiOpen = false; }
+      else if (!on && netKept) { FEATURES.ai = netKept.ai; SHARED_DRAFTS = netKept.sd; netKept = null; }
+      document.documentElement.classList.toggle("is-offline", !!on);
+      if (state.me) render();
       paintOffline();
       paintSendMarks();
       if (!on && state.me) toast("החיבור חזר, והאתר עודכן.");
