@@ -867,10 +867,13 @@ async function guardRun(admin: any, key: string, mode: string): Promise<void> {
       const examples = await guardExamples(admin, key);
       for (let b = 0; b < 3; b++) {
         const { data: rows } = await admin.rpc("guard_pending", { key, p_mode: "night", p_lim: GUARD_BATCH });
-        if (!rows?.length) return;
+        if (!rows?.length) { await admin.rpc("guard_more", { key, p_on: false }); return; }   // all read: back to the four-hour rhythm
         await guardReview(admin, key, c, rows, examples);
         if (b < 2) await wait(30000);   // the gate keeps two calls a minute for the members
       }
+      // messages may still wait: the mark asks for the next run a few minutes from now (update-113), and is cleared when they are read
+      const { data: left } = await admin.rpc("guard_pending", { key, p_mode: "night", p_lim: 1 });
+      await admin.rpc("guard_more", { key, p_on: !!left?.length });
       return;
     }
     if (mode === "week") {
@@ -895,7 +898,8 @@ async function guardRun(admin: any, key: string, mode: string): Promise<void> {
       }
     }
   } catch (e) {
-    if (e instanceof GuardStop) return;   // the strong model's day is used: the rest waits for the next run
+    // the strong model's day (or its share, past the reserve) is used: the rest waits for the next four-hour slot, without chaining
+    if (e instanceof GuardStop) { if (mode === "night") await admin.rpc("guard_more", { key, p_on: false }); return; }
     console.error("guard", mode, String((e as Error).message || e));
   }
 }
