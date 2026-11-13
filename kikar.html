@@ -10672,8 +10672,16 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
     var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
-    var fresh = renderChat(s, inDock).querySelector("#" + list.id); if (!fresh) return false;
+    var freshPanel = renderChat(s, inDock), fresh = freshPanel.querySelector("#" + list.id); if (!fresh) return false;
+    var oldPanel = list.closest(".chat-panel");
     list.replaceWith(fresh);
+    // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
+    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
+    var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
+    if (oldBar && newBar && oldBar !== fresh && oldBar.querySelector("textarea, [contenteditable]")) {
+      oldBar.replaceWith(newBar);
+      var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
+    }
     if (inDock) { sc = fresh; fresh.scrollTop = y; } else sc.scrollTo({ top: y, behavior: "instant" });   // in the side panel the list is its own scroller: the new one
     if (atEnd) {
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
