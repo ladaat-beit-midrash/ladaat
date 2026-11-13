@@ -64,7 +64,8 @@
   // each one's title and description, and whether the members see it, in ניהול (glanceCardsPanel), not on the page itself
   var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
     ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
-    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"]];
+    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"],
+    ["quotes", "ציטוטים נבחרים", "הודעות שוועדת רוח האתר בחרה, מהפורומים הפתוחים"]];
   function glanceCardsPanel() {
     return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
       h("p", { class: "sub", text: "לכל חלון אפשר לשנות כותרת ותיאור, ולהציג אותו לחברים או להסתיר אותו. כשהשדה ריק, העמוד משתמש בנוסח המקורי, שמופיע כאן באפור. העמוד עצמו נראה להנהלה כמו לכולם." }),
@@ -480,6 +481,8 @@
         // five lists and the simchas, then the map across the full width. "הדיון החם" and "חידוש השבוע" live in the week card at the top only.
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
+        // ״ציטוטים נבחרים״ (33-guard.js, update-114): what the committee chose, newest first
+        glCard("quotes", "ציטוטים נבחרים", "הודעות שוועדת רוח האתר בחרה, מהפורומים הפתוחים", quotesCardBody, { noPeriod: true, wide: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place
@@ -724,8 +727,6 @@
           ),
         h("div", { class: "main" },
           learnPanel(),
-          // ״ציטוט נבחר״: one a day, chosen by ועדת רוח האתר (33-guard.js; Moshe 12.11.2026)
-          homeQuote(),
           quickShare(),
           openQuestionsPanel(capped),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)

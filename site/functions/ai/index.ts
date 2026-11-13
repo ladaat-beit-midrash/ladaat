@@ -526,6 +526,13 @@ function sameText(a: string, b: string) {
 // The same way as the monthly summary: the public forums only, through digest_source, over the last 7 days; written once
 // with the free model, kept in weekly_digests by the date in Israel, and the same guard against letters of another script.
 // Too little that week (under 2 discussions or 5 messages) means no paragraph, and nothing is stored.
+// ״ציטוט נבחר״ (update-114, Moshe 13.11.2026): a discussion holding a message the committee approved weighs a little more in the summaries:
+// it counts as three messages more in their order, and the model is told of it beside the title. Not an item of its own
+async function quoteThreads(admin: any): Promise<Set<string>> {
+  const { data } = await admin.rpc("quote_thread_ids");
+  return new Set((data || []).map((x: any) => String(typeof x === "string" ? x : x?.quote_thread_ids || x)));
+}
+const QUOTE_NOTE = " · [בדיון הזה יש הודעה שוועדת רוח האתר בחרה כ״ציטוט נבחר״]";
 async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   const period = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const { data: have } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
@@ -539,15 +546,16 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   if (error) throw new AIError("source", "לא ניתן לקרוא את דיוני השבוע: " + error.message);
   const by: Record<string, any> = {};
   for (const r of rows || []) {
-    const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, forum: r.forum, general: r.general, posts: [] };
+    const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, forum: r.forum, general: r.general, posts: [] };
     t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
   }
-  const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+  const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
+  const list: any[] = Object.values(by).sort((a: any, z: any) => w(z) - w(a));
   const posts = list.reduce((n: number, t: any) => n + t.posts.length, 0);
   if (list.length < 2 || posts < 5) return { period, data: null, few: true };
   let text = "";
   for (const t of list) {
-    const block = t.title + " · " + (t.general ? "כללי" : t.forum) + "\n" + t.posts.join("\n") + "\n\n";
+    const block = t.title + " · " + (t.general ? "כללי" : t.forum) + (quoted.has(String(t.id)) ? QUOTE_NOTE : "") + "\n" + t.posts.join("\n") + "\n\n";
     if (text.length + block.length > 80000) continue;
     text += block;
   }
@@ -659,13 +667,14 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
     t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
     if (!r.by_ai && r.author) t.people.add(r.author);
   }
-  const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+  const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
+  const list: any[] = Object.values(by).sort((a: any, z: any) => w(z) - w(a));
   const posts = list.reduce((n: number, t: any) => n + t.posts.length, 0);
   if (list.length < 2 || posts < 6) return { period, data: null, few: true };   // too little for a summary; tried again on a later visit
   let text = "", n = 0;
   const ids: string[] = [];
   for (const t of list) {
-    const block = "ד" + (n + 1) + " · " + t.title + " · " + (t.general ? "כללי" : t.forum) + "\n" + t.posts.join("\n") + "\n\n";
+    const block = "ד" + (n + 1) + " · " + t.title + " · " + (t.general ? "כללי" : t.forum) + (quoted.has(String(t.id)) ? QUOTE_NOTE : "") + "\n" + t.posts.join("\n") + "\n\n";
     if (text.length + block.length > MAX_FREE.monthly) continue;
     text += block; ids.push(t.id); n++;
   }
@@ -726,14 +735,15 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     if (e2) { failed.push(f.space_id); continue; }
     const by: Record<string, any> = {};
     for (const r of rows || []) {
-      const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, posts: [], people: new Set() };
+      const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, posts: [], people: new Set() };
       t.posts.push((r.by_ai ? "נציג ה-AI" : r.name || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
       if (!r.by_ai && r.name) t.people.add(r.name);
     }
-    const list: any[] = Object.values(by).sort((a: any, z: any) => z.posts.length - a.posts.length);
+    const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
+    const list: any[] = Object.values(by).sort((a: any, z: any) => w(z) - w(a));
     let text = "";
     for (const t of list) {
-      const block = t.title + "\n" + t.posts.join("\n") + "\n\n";
+      const block = t.title + (quoted.has(String(t.id)) ? QUOTE_NOTE : "") + "\n" + t.posts.join("\n") + "\n\n";
       if (text.length + block.length > 60000) continue;
       text += block;
     }

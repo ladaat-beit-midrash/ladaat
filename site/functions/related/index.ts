@@ -146,7 +146,11 @@ async function run(admin: any) {
     (best[have[x]] = best[have[x]] || []).push([have[y], s]); (best[have[y]] = best[have[y]] || []).push([have[x], s]);
   });
   const keep: Record<string, number> = {};
-  Object.keys(best).forEach((id) => best[id].sort((p, q) => q[1] - p[1]).slice(0, 3).forEach(([o, s]) => { keep[id < o ? id + "|" + o : o + "|" + id] = s; }));
+  // ״ציטוט נבחר״ (update-114): among the neighbours that already passed the bar, one holding an approved quote counts a little higher
+  const { data: qt } = await admin.rpc("quote_thread_ids");
+  const quoted = new Set((qt || []).map((x: any) => String(typeof x === "string" ? x : x?.quote_thread_ids || x)));
+  const qb = (id: string) => quoted.has(id) ? 0.01 : 0;
+  Object.keys(best).forEach((id) => best[id].sort((p, q) => (q[1] + qb(q[0])) - (p[1] + qb(p[0]))).slice(0, 3).forEach(([o, s]) => { keep[id < o ? id + "|" + o : o + "|" + id] = s; }));
   all.sort((p, q) => q - p);
   out.pairsSeen = all.length;
   out.scoreTop = all.slice(0, 5).map((s) => Math.round(s * 1000) / 1000);

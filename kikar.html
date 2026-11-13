@@ -1124,15 +1124,16 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 .g-watch summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
 .g-flag-in { font: inherit; font-size: .9rem; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); min-width: 180px; }
 
-/* ״ציטוט נבחר״ on the home page, as in the design Moshe approved (משרד/תמונות/פנינים-הצעה-1.png): no frame of its own beyond the panel,
-   one thin gold line at the top corner, the words in the display face, a poem in its own lines, and the writer's name */
-.panel.pearl { position: relative; padding: 24px 26px 18px; }
-.panel.pearl::before { content: ""; position: absolute; inset-inline-start: 26px; top: -1px; width: 34px; height: 2px; background: var(--gilt); }
-.pearl-k { margin: 0 0 12px; font-family: var(--f-display); font-size: .9rem; color: color-mix(in srgb, var(--gilt) 85%, var(--ink)); letter-spacing: .02em; }
-.pearl-q { margin: 0; font-family: var(--f-display); font-size: 1.22rem; line-height: 1.7; color: var(--ink); }
-.pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
-.pearl-who b { color: var(--accent); font-weight: 600; }
-.pearl-who .act { margin-inline-start: auto; }
+/* ״ציטוט נבחר״ (Moshe 13.11.2026: "קל ממש ממש ממש"): a tiny ❦ beside the message's time, in a faded gold, with a quiet tooltip; nothing more */
+.quote-mark { font-size: .78rem; line-height: 1; color: color-mix(in srgb, var(--gilt) 55%, var(--muted)); opacity: .75; cursor: default; user-select: none; }
+.quote-mark:hover { opacity: 1; }
+/* the list in ״בית המדרש במבט״: a short opening in the display face, the writer under it */
+.gl-quotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gl-quotes li + li { border-top: 1px solid color-mix(in srgb, var(--accent) 8%, var(--line)); }
+.gl-quote { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 2px; background: none; border: 0; text-align: start; cursor: pointer; color: var(--ink); }
+.gl-quote-t { font-family: var(--f-display); font-size: 1.02rem; line-height: 1.6; }
+.gl-quote-w { font-size: .82rem; color: var(--muted); }
+.gl-quote:hover .gl-quote-t { color: var(--accent); }
 
 /* Moshe 12.11.2026, the management's pages (.main.adm: ניהול, its folders, mail, the ledger, the log, tags, the committee) in the beit midrash's own look:
    the same type, blue headings with the shared thin line, blue with a touch of gold. Unlike the reading pages, here every category keeps a delicate frame,
@@ -4712,7 +4713,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     marks: 1,       // each mark in a discussion: what others found worth marking
     marksMax: 15,
     lively: 0.5,    // each message in a discussion: a lively one rises
-    livelyMax: 15
+    livelyMax: 15,
+    quote: 12       // a discussion holding a ״ציטוט נבחר״ the committee approved (33-guard.js, Moshe 13.11.2026): a moderate lift, not a push
     // considered and left out for now: the hour of day (the site is studied at all hours, and it would move lists under the member's eyes)
   };
   var TEST_ACCOUNT = "50d832e4-4cbe-47dd-9482-544e40d8c7e4";
@@ -4768,7 +4770,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
     var marks = 0; th.posts.forEach(function (p) { Object.keys(p.reactions || {}).forEach(function (e) { marks += (p.reactions[e] || []).length; }); });
     var v = personScore(th.author) * FOR_YOU.author + (sp && !sp.public ? FOR_YOU.group : 0) + Math.min(FOR_YOU.tagMax, tags) +
       (m.mineIn[th.id] ? FOR_YOU.joined : 0) + FOR_YOU.fresh * Math.pow(0.5, Math.max(0, age) / FOR_YOU.freshDays) +
-      (threadNew(th) ? FOR_YOU.unread : 0) + Math.min(FOR_YOU.marksMax, marks * FOR_YOU.marks) + Math.min(FOR_YOU.livelyMax, th.posts.length * FOR_YOU.lively);
+      (threadNew(th) ? FOR_YOU.unread : 0) + Math.min(FOR_YOU.marksMax, marks * FOR_YOU.marks) + Math.min(FOR_YOU.livelyMax, th.posts.length * FOR_YOU.lively) +
+      (quoteThread(th.id) ? FOR_YOU.quote : 0);
     return (m.threads[th.id] = v);
   }
   // one of the member's own places (a group, a private forum or chat) in the side list: how fresh, unread, and how close its people are
@@ -8061,7 +8064,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
   // each one's title and description, and whether the members see it, in ניהול (glanceCardsPanel), not on the page itself
   var GL_CARDS = [["week", "השבוע בבית המדרש", ""], ["likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים"], ["given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים"],
     ["posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות"], ["tagged", "המתויגים", "מי שתויג הכי הרבה פעמים"], ["newest", "ברוכים הבאים", "החברים שהצטרפו לאחרונה"],
-    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"]];
+    ["map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי"], ["sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון"],
+    ["quotes", "ציטוטים נבחרים", "הודעות שוועדת רוח האתר בחרה, מהפורומים הפתוחים"]];
   function glanceCardsPanel() {
     return h("div", { class: "panel prefs-panel", id: "gl-cards-panel" }, h("h4", null, "החלונות של ״בית המדרש במבט״"),
       h("p", { class: "sub", text: "לכל חלון אפשר לשנות כותרת ותיאור, ולהציג אותו לחברים או להסתיר אותו. כשהשדה ריק, העמוד משתמש בנוסח המקורי, שמופיע כאן באפור. העמוד עצמו נראה להנהלה כמו לכולם." }),
@@ -8477,6 +8481,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
         // five lists and the simchas, then the map across the full width. "הדיון החם" and "חידוש השבוע" live in the week card at the top only.
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
+        // ״ציטוטים נבחרים״ (33-guard.js, update-114): what the committee chose, newest first
+        glCard("quotes", "ציטוטים נבחרים", "הודעות שוועדת רוח האתר בחרה, מהפורומים הפתוחים", quotesCardBody, { noPeriod: true, wide: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place
@@ -8721,8 +8727,6 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
           ),
         h("div", { class: "main" },
           learnPanel(),
-          // ״ציטוט נבחר״: one a day, chosen by ועדת רוח האתר (33-guard.js; Moshe 12.11.2026)
-          homeQuote(),
           quickShare(),
           openQuestionsPanel(capped),
           // the member's own lists live here, not in the sidebar (Moshe, 6.11.2026)
@@ -10535,6 +10539,8 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
           nameBtn(p.author),
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
+          // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
+          quoteMark(p),
           sendMark(p),
           moodMark(p),
           // no "חדש" label: the message is already marked as unread (the simplification scan, 12.11.2026)
@@ -17445,28 +17451,38 @@ html body :is(.side, .bell-panel, .dock-sw, .dock-panel .bubbles, .modal, .aside
           watch.length ? h("details", { class: "g-watch" }, h("summary", { text: "לעיון בלבד (" + watch.length + "): גבולי, בלי צורך בפעולה" }), h("ul", { class: "g-list" }, watch.map(guardItem))) : null));
   }
 
-  // ---------- ״ציטוט נבחר״ on the home page (update-99, home_quote; the design Moshe approved 12.11.2026) ----------
-  // One a day for everyone, out of those the committee approved: open forums only, never married-only content. Read once a session.
-  var HOME_QUOTE = { got: false, q: null };
-  function homeQuote() {
-    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.client) return null;
-    if (!HOME_QUOTE.got) {
-      HOME_QUOTE.got = true;
-      guardRpc("home_quote").then(function (q) { HOME_QUOTE.q = q && q.p ? q : null; if (HOME_QUOTE.q && ui.space === "__home") renderMain(); }, function () {});
-      return null;
-    }
-    var q = HOME_QUOTE.q;
-    if (!q) return null;
-    var lines = String(q.text || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
-    var shown = [], n = 0;
-    for (var i = 0; i < lines.length; i++) { if (n + lines[i].length > 360) { shown.push((n ? "" : lines[i].slice(0, 360).replace(/\s\S*$/, "")) + "…"); break; } shown.push(lines[i]); n += lines[i].length; }
-    return h("div", { class: "panel pearl" },
-      h("p", { class: "pearl-k", text: gName("quote") }),
-      h("blockquote", { class: "pearl-q" }, shown.filter(Boolean).map(function (l, k) { return k ? [h("br"), l] : l; })),
-      h("p", { class: "pearl-who" }, h("b", { text: q.author }), q.title ? h("span", { text: q.title }) : null,
-        h("button", { class: "act", type: "button", onclick: function () { guardGo({ space_id: q.s, space_name: q.space_name, thread_id: q.t, post_id: q.p }); } }, "לדיון")));
+  // ---------- ״ציטוט נבחר״ after the committee approved it (update-114; Moshe 13.11.2026) ----------
+  // Not pushed as an item of its own: a very light ❦ beside the message's time, a moderate lift in "for you" (FOR_YOU.quote) and in the
+  // server's summaries, and a list in ״בית המדרש במבט״. The list comes from quote_posts: open forums only, never married-only content.
+  // Read once a session, and again after half an hour.
+  var QUOTES = { at: 0, busy: false, list: [], posts: {}, threads: {} };
+  function quotesEnsure() {
+    if (!QUOTES || !LIVE || !state.me || QUOTES.busy || Date.now() - QUOTES.at < 1800000 || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    QUOTES.busy = true;
+    guardRpc("quote_posts").then(function (rows) {
+      QUOTES.list = rows || []; QUOTES.posts = {}; QUOTES.threads = {};
+      QUOTES.list.forEach(function (x) { QUOTES.posts[x.post_id] = 1; if (x.thread_id) QUOTES.threads[x.thread_id] = 1; });
+      forYouMemo = null;   // the order of "for you" takes the lift at once
+      if (QUOTES.list.length) render();
+    }, function () {}).then(function () { QUOTES.busy = false; QUOTES.at = Date.now(); });
   }
-  // ---------- the mail bridge (update-40.sql): the management picks the members whose forums and chats reach their own mailbox ----------
+  function quoteThread(id) { if (!QUOTES) return false; quotesEnsure(); return !!QUOTES.threads[id]; }
+  function quoteMark(p) {
+    if (!QUOTES || !p || !QUOTES.posts[p.id]) { quotesEnsure(); return null; }
+    return h("span", { class: "quote-mark", title: gName("quote"), "aria-label": gName("quote"), text: "❦" });
+  }
+  // the list in ״בית המדרש במבט״: a short opening, the writer, and the way to the message
+  function quotesCardBody() {
+    quotesEnsure();
+    if (!QUOTES.list.length) return h("p", { class: "gl-empty", text: "עוד לא נבחרו ציטוטים." });
+    return h("ul", { class: "gl-quotes" }, QUOTES.list.slice(0, 12).map(function (x) {
+      var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
+      if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";
+      return h("li", null, h("button", { type: "button", class: "gl-quote", onclick: function () { guardGo(x); } },
+        h("span", { class: "gl-quote-t", text: t }),
+        h("span", { class: "gl-quote-w", text: (x.author_name || "") + (x.title ? " · " + x.title : "") })));
+    }));
+  }  // ---------- the mail bridge (update-40.sql): the management picks the members whose forums and chats reach their own mailbox ----------
   var bridgeData = null;
   function loadBridge() {
     var c = window.LADAAT_DB && window.LADAAT_DB.client;

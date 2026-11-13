@@ -94,32 +94,9 @@ async function weekChiddush(sb: any): Promise<Best | null> {
   return error || !data ? null : data as Best;   // no function yet (update-91 not run) or a quiet week: the mail goes as before
 }
 
-// "ציטוט נבחר" (update-99; Moshe 12.11.2026, the same name as on the site): a message the committee approved, as it was written,
-// a poem in its own lines, with a thin gold line beside it like "חידוש השבוע"
-type Quote = { t: string | null; p: string; title: string; author: string; text: string };
-function quoteBlock(q: Quote | null) {
-  if (!q || !q.p) return "";
-  // line by line, so a poem keeps its lines; at most about 420 letters
-  const all = String(q.text || "").split(/\n+/).map(plainText).filter(Boolean), keep: string[] = [];
-  let n = 0;
-  for (const l of all) { if (n + l.length > 420) { keep.push((n ? "" : l.slice(0, 420).replace(/\s\S*$/, "")) + "…"); break; } keep.push(l); n += l.length; }
-  const lines = keep.filter(Boolean).map(esc).join("<br>");
-  const href = SITE + (q.t ? "#t-" + q.t : "");
-  return label("ציטוט נבחר")
-    + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>`
-    + `<td style="width:2px;background:${GOLD};"></td><td style="padding:4px 14px 4px 0;text-align:right;">`
-    + `<p style="margin:0 0 8px;font-family:${SERIF};font-size:17px;line-height:1.75;color:${C.ink};">${lines}</p>`
-    + `<p style="margin:0;font-family:${SANS};font-size:13px;color:${C.muted};">${esc(q.author)}${q.title ? " · " + esc(q.title) : ""} · `
-    + `<a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;">לדיון המלא</a></p>`
-    + `</td></tr></table>`;
-}
-// deno-lint-ignore no-explicit-any
-async function weekQuote(sb: any): Promise<Quote | null> {
-  const { data, error } = await sb.rpc("week_quote");
-  return error || !data ? null : data as Quote;   // no function yet, or nothing approved this week: the mail goes as before
-}
-
-function letter(m: Row, parts: Row[], week = "", best: Best | null = null, quote: Quote | null = null) {
+// "ציטוט נבחר" is not an item of the weekly mail (Moshe 13.11.2026): a discussion holding one counts a little more in "הדיונים שהיו פעילים
+// השבוע" instead (mail_claim, update-114)
+function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   const hello = "שלום " + (/^הרב/.test(m.title || "") ? "הרב " : "") + m.name + ",";
   let body = "", count = 0;
   // "השבוע בבית המדרש" (update-76): the week's paragraph, written once for everyone, at the top of the weekly summary
@@ -129,7 +106,6 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null, quote
   for (const p of parts) {
     if (p.kind === "weekly") {
       body += chiddushBlock(best);
-      body += quoteBlock(quote);
       body += label("הדיונים שהיו פעילים השבוע");
       body += links((p.hot || []).map((h) => ({ text: h.title + " · " + h.n + " הודעות", href: SITE + "#t-" + h.t })));
     } else if (p.notes && p.notes.length) {
@@ -149,7 +125,7 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null, quote
   const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
   const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, "(התוכן נוצר על ידי AI)", ""] : []),
     ...(best && best.t && parts.some((p) => p.kind === "weekly") ? ["חידוש השבוע: " + best.title + " · " + best.author + ": " + SITE + "#t-" + best.t, ""] : []),
-    ...(quote && quote.p && parts.some((p) => p.kind === "weekly") ? ["ציטוט נבחר:", plainText(quote.text).slice(0, 420), "· " + quote.author + (quote.t ? ": " + SITE + "#t-" + quote.t : ""), ""] : []), ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
+...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
     : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
   return { from: FROM, to: [m.email], subject, html, text };
 }
@@ -597,8 +573,7 @@ Deno.serve(async (req) => {
   const own = await personalParagraphs(sb, weeklyIds);
   const shared = weeklyIds.some((id) => !own.has(id)) ? await weekParagraph(sb) : "";
   const best = weeklyIds.length ? await weekChiddush(sb) : null;
-  const quote = weeklyIds.length ? await weekQuote(sb) : null;
-  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, own.get(g[0].member_id) || shared, best, quote), g[0].member_id)));
+  const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, own.get(g[0].member_id) || shared, best), g[0].member_id)));
 
   const failed = (await deliver(mails)).map((i) => groups[i]);
   // what was refused goes back, so the next run tries again

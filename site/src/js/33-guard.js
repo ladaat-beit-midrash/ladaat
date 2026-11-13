@@ -126,24 +126,35 @@
           watch.length ? h("details", { class: "g-watch" }, h("summary", { text: "לעיון בלבד (" + watch.length + "): גבולי, בלי צורך בפעולה" }), h("ul", { class: "g-list" }, watch.map(guardItem))) : null));
   }
 
-  // ---------- ״ציטוט נבחר״ on the home page (update-99, home_quote; the design Moshe approved 12.11.2026) ----------
-  // One a day for everyone, out of those the committee approved: open forums only, never married-only content. Read once a session.
-  var HOME_QUOTE = { got: false, q: null };
-  function homeQuote() {
-    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.client) return null;
-    if (!HOME_QUOTE.got) {
-      HOME_QUOTE.got = true;
-      guardRpc("home_quote").then(function (q) { HOME_QUOTE.q = q && q.p ? q : null; if (HOME_QUOTE.q && ui.space === "__home") renderMain(); }, function () {});
-      return null;
-    }
-    var q = HOME_QUOTE.q;
-    if (!q) return null;
-    var lines = String(q.text || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
-    var shown = [], n = 0;
-    for (var i = 0; i < lines.length; i++) { if (n + lines[i].length > 360) { shown.push((n ? "" : lines[i].slice(0, 360).replace(/\s\S*$/, "")) + "…"); break; } shown.push(lines[i]); n += lines[i].length; }
-    return h("div", { class: "panel pearl" },
-      h("p", { class: "pearl-k", text: gName("quote") }),
-      h("blockquote", { class: "pearl-q" }, shown.filter(Boolean).map(function (l, k) { return k ? [h("br"), l] : l; })),
-      h("p", { class: "pearl-who" }, h("b", { text: q.author }), q.title ? h("span", { text: q.title }) : null,
-        h("button", { class: "act", type: "button", onclick: function () { guardGo({ space_id: q.s, space_name: q.space_name, thread_id: q.t, post_id: q.p }); } }, "לדיון")));
+  // ---------- ״ציטוט נבחר״ after the committee approved it (update-114; Moshe 13.11.2026) ----------
+  // Not pushed as an item of its own: a very light ❦ beside the message's time, a moderate lift in "for you" (FOR_YOU.quote) and in the
+  // server's summaries, and a list in ״בית המדרש במבט״. The list comes from quote_posts: open forums only, never married-only content.
+  // Read once a session, and again after half an hour.
+  var QUOTES = { at: 0, busy: false, list: [], posts: {}, threads: {} };
+  function quotesEnsure() {
+    if (!QUOTES || !LIVE || !state.me || QUOTES.busy || Date.now() - QUOTES.at < 1800000 || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    QUOTES.busy = true;
+    guardRpc("quote_posts").then(function (rows) {
+      QUOTES.list = rows || []; QUOTES.posts = {}; QUOTES.threads = {};
+      QUOTES.list.forEach(function (x) { QUOTES.posts[x.post_id] = 1; if (x.thread_id) QUOTES.threads[x.thread_id] = 1; });
+      forYouMemo = null;   // the order of "for you" takes the lift at once
+      if (QUOTES.list.length) render();
+    }, function () {}).then(function () { QUOTES.busy = false; QUOTES.at = Date.now(); });
+  }
+  function quoteThread(id) { if (!QUOTES) return false; quotesEnsure(); return !!QUOTES.threads[id]; }
+  function quoteMark(p) {
+    if (!QUOTES || !p || !QUOTES.posts[p.id]) { quotesEnsure(); return null; }
+    return h("span", { class: "quote-mark", title: gName("quote"), "aria-label": gName("quote"), text: "❦" });
+  }
+  // the list in ״בית המדרש במבט״: a short opening, the writer, and the way to the message
+  function quotesCardBody() {
+    quotesEnsure();
+    if (!QUOTES.list.length) return h("p", { class: "gl-empty", text: "עוד לא נבחרו ציטוטים." });
+    return h("ul", { class: "gl-quotes" }, QUOTES.list.slice(0, 12).map(function (x) {
+      var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
+      if (t.length > 160) t = t.slice(0, 160).replace(/\s\S*$/, "") + "…";
+      return h("li", null, h("button", { type: "button", class: "gl-quote", onclick: function () { guardGo(x); } },
+        h("span", { class: "gl-quote-t", text: t }),
+        h("span", { class: "gl-quote-w", text: (x.author_name || "") + (x.title ? " · " + x.title : "") })));
+    }));
   }

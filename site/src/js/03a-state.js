@@ -183,7 +183,8 @@
     marks: 1,       // each mark in a discussion: what others found worth marking
     marksMax: 15,
     lively: 0.5,    // each message in a discussion: a lively one rises
-    livelyMax: 15
+    livelyMax: 15,
+    quote: 12       // a discussion holding a ״ציטוט נבחר״ the committee approved (33-guard.js, Moshe 13.11.2026): a moderate lift, not a push
     // considered and left out for now: the hour of day (the site is studied at all hours, and it would move lists under the member's eyes)
   };
   var TEST_ACCOUNT = "50d832e4-4cbe-47dd-9482-544e40d8c7e4";
@@ -239,7 +240,8 @@
     var marks = 0; th.posts.forEach(function (p) { Object.keys(p.reactions || {}).forEach(function (e) { marks += (p.reactions[e] || []).length; }); });
     var v = personScore(th.author) * FOR_YOU.author + (sp && !sp.public ? FOR_YOU.group : 0) + Math.min(FOR_YOU.tagMax, tags) +
       (m.mineIn[th.id] ? FOR_YOU.joined : 0) + FOR_YOU.fresh * Math.pow(0.5, Math.max(0, age) / FOR_YOU.freshDays) +
-      (threadNew(th) ? FOR_YOU.unread : 0) + Math.min(FOR_YOU.marksMax, marks * FOR_YOU.marks) + Math.min(FOR_YOU.livelyMax, th.posts.length * FOR_YOU.lively);
+      (threadNew(th) ? FOR_YOU.unread : 0) + Math.min(FOR_YOU.marksMax, marks * FOR_YOU.marks) + Math.min(FOR_YOU.livelyMax, th.posts.length * FOR_YOU.lively) +
+      (quoteThread(th.id) ? FOR_YOU.quote : 0);
     return (m.threads[th.id] = v);
   }
   // one of the member's own places (a group, a private forum or chat) in the side list: how fresh, unread, and how close its people are

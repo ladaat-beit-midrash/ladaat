@@ -15,15 +15,16 @@
 .g-watch summary { cursor: pointer; color: var(--muted); margin-bottom: 10px; }
 .g-flag-in { font: inherit; font-size: .9rem; padding: 3px 8px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); min-width: 180px; }
 
-/* ״ציטוט נבחר״ on the home page, as in the design Moshe approved (משרד/תמונות/פנינים-הצעה-1.png): no frame of its own beyond the panel,
-   one thin gold line at the top corner, the words in the display face, a poem in its own lines, and the writer's name */
-.panel.pearl { position: relative; padding: 24px 26px 18px; }
-.panel.pearl::before { content: ""; position: absolute; inset-inline-start: 26px; top: -1px; width: 34px; height: 2px; background: var(--gilt); }
-.pearl-k { margin: 0 0 12px; font-family: var(--f-display); font-size: .9rem; color: color-mix(in srgb, var(--gilt) 85%, var(--ink)); letter-spacing: .02em; }
-.pearl-q { margin: 0; font-family: var(--f-display); font-size: 1.22rem; line-height: 1.7; color: var(--ink); }
-.pearl-who { margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: .88rem; color: var(--muted); }
-.pearl-who b { color: var(--accent); font-weight: 600; }
-.pearl-who .act { margin-inline-start: auto; }
+/* ״ציטוט נבחר״ (Moshe 13.11.2026: "קל ממש ממש ממש"): a tiny ❦ beside the message's time, in a faded gold, with a quiet tooltip; nothing more */
+.quote-mark { font-size: .78rem; line-height: 1; color: color-mix(in srgb, var(--gilt) 55%, var(--muted)); opacity: .75; cursor: default; user-select: none; }
+.quote-mark:hover { opacity: 1; }
+/* the list in ״בית המדרש במבט״: a short opening in the display face, the writer under it */
+.gl-quotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.gl-quotes li + li { border-top: 1px solid color-mix(in srgb, var(--accent) 8%, var(--line)); }
+.gl-quote { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 10px 2px; background: none; border: 0; text-align: start; cursor: pointer; color: var(--ink); }
+.gl-quote-t { font-family: var(--f-display); font-size: 1.02rem; line-height: 1.6; }
+.gl-quote-w { font-size: .82rem; color: var(--muted); }
+.gl-quote:hover .gl-quote-t { color: var(--accent); }
 
 /* Moshe 12.11.2026, the management's pages (.main.adm: ניהול, its folders, mail, the ledger, the log, tags, the committee) in the beit midrash's own look:
    the same type, blue headings with the shared thin line, blue with a touch of gold. Unlike the reading pages, here every category keeps a delicate frame,
