@@ -3355,8 +3355,15 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
-.article:has(> .mn-col.on), .post:has(> .mn-col.on) { position: relative; padding-left: 310px; }
-.mn-col { position: absolute; left: 22px; top: 0; bottom: 0; width: 268px; font-family: var(--f-display); }
+/* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
+   (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
+   wins, on the left side only. On a narrower screen the margin narrows with it, so the text keeps a fair width */
+:root { --mn-w: 268px; }
+@media (max-width: 1360px) { :root { --mn-w: 216px; } }
+@media (max-width: 1120px) { :root { --mn-w: 176px; } }
+.article:has(> .mn-col.on), .post:has(> .mn-col.on) { position: relative; }
+.article:has(> .mn-col.on), .post:has(> .mn-col.on), #main[data-air] .posts .post:has(> .mn-col.on), #main[data-air] article.article:has(> .mn-col.on) { padding-left: calc(var(--mn-w) + 42px) !important; }
+.mn-col { position: absolute; left: 22px; top: 0; bottom: 0; width: var(--mn-w); font-family: var(--f-display); }
 .mn-group { position: absolute; left: 0; right: 0; }
 .mn-note { font-size: .84rem; line-height: 1.65; color: color-mix(in srgb, var(--ink) 80%, transparent); padding: 2px 0 9px; }
 .mn-note + .mn-note { border-top: 1px solid color-mix(in srgb, var(--accent) 12%, transparent); padding-top: 8px; }
