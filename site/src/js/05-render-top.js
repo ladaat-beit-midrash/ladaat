@@ -516,7 +516,8 @@
       var s = space(sid);
       if (s && s.kind === "chat") {
         var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
-        if (target) target.scrollIntoView({ block: "center" });
+        // the chat page lands on its last message at once: a smooth scroll here moved the messages for almost a second, and a ⋯ being pressed slid out from under the pointer (Moshe 13.11.2026)
+        if (target) target.scrollIntoView({ block: "center", behavior: "instant" });
       }
       // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
       if (topPill) topPill.hidden = true;

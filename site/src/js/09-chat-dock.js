@@ -200,9 +200,14 @@
     if (t && t.older && LIVE) window.LADAAT_DB.loadThread(t.id);
     // the older messages failed or took too long: a quiet line with a way to try again, instead of "טוען…" for ever
     var olderFailed = t && t.older && LIVE && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(t.id);
-    main.replaceChildren.apply(main, [headFor(s), olderFailed ? h("p", { class: "older-line" }, "ההודעות הקודמות בדיון לא נטענו. ",
+    var olderLine = olderFailed ? h("p", { class: "older-line" }, "ההודעות הקודמות בדיון לא נטענו. ",
         h("button", { class: "act", type: "button", onclick: function () { window.LADAAT_DB.loadThread(t.id, true); renderMain(); } }, "לנסות שוב"))
-      : t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null,
-      !t ? trackPanel(s) : null, t ? renderThread(s, t) : renderThreadList(s), !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
+      : t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null;
+    var body = t ? renderThread(s, t) : renderThreadList(s);
+    // the line sits right above the messages, under the discussion's title: above the whole page it pushed the title and its ⋯ down,
+    // and when the messages came they all jumped up under the pointer, so a press on ⋯ landed on nothing (Moshe 13.11.2026)
+    var postsEl = olderLine && body.querySelector && body.querySelector(".posts");
+    if (postsEl) { postsEl.parentNode.insertBefore(olderLine, postsEl); olderLine = null; }
+    main.replaceChildren.apply(main, [headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
   }
 
