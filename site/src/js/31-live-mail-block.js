@@ -595,7 +595,7 @@
         if (!charge("digest")) return;
         m.busy = true; renderModal();
         aiBegin();
-        var prompt = "כתוב פסקה קצרה (3-4 משפטים), חמה ומכובדת, בעברית, שתופיע בראש מייל הסיכום השבועי של " + aiName(state.me) + " בקהילה ״לדעת״, קהילה של אנשי הגות ולומדי תורה. " +
+        var prompt = "כתוב פסקה קצרה (3-4 משפטים) שתופיע בראש מייל הסיכום השבועי של " + aiName(state.me) + ". פנה אליו ביחיד; לכל היותר מספר אחד, והעדף דבר אחד מוחשי על רשימת מספרים. " +
           "התייחס רק למה שנוגע אליו, בלי להמציא. בלי Markdown.\n\n" + guideText("all") +
           "נתוני השבוע:\nלייקים: " + d.likes + ", תודות: " + d.thanks + ", תיוגים: " + d.tagged.length + ", תגובות להודעות שלו: " + d.replies.length + ", הודעות שכתב: " + d.wrote + "\n" +
           "ממתינים לתשובה ממנו: " + d.waiting.map(function (x) { return aiName(x.p.author) + " ב" + (x.t ? x.t.title : spaceTitleNeutral(x.s)) + ": " + aiText(snippet(x.p.text, 120)); }).join(" | ") + "\n" +
