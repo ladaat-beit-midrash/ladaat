@@ -26,7 +26,7 @@ type Answer = { text: string; tin: number; tout: number };
 
 // the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
 const ROUTES: Record<string, string> = {
-  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini",
+  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini",
   ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
 };
 const KINDS = Object.keys(ROUTES);
@@ -35,7 +35,7 @@ const ADMIN_KINDS = ["learn", "tags", "advise"];
 const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
 // the longest prompt each free task may send, so the free key cannot become anyone's general chatbot
 // daf and chazara carry the real text of the dafim from the Otzaria library (site/functions/sources)
-const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000, views: 60000, chorus: 20000 };
+const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000, views: 60000, chorus: 20000, faces: 40000 };
 // the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
 const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
 // autoDaily (update-89): the most the tasks that run by themselves (flag, tags, the weekly and monthly texts...) may take in a day,
@@ -99,11 +99,11 @@ async function memberCapNow(admin: any, fallback: number): Promise<number> {
 // The site's voice (the assistant's answers, the summaries, the mail) stays with Gemini. settings.ai.router may give another order
 const ROUTER_LIGHT = ["cerebras:qwen-3.8-27b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "groq:openai/gpt-oss-120b"];
 const ROUTER_THINK = ["cerebras:gpt-oss-120b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
-const ROUTER: Record<string, string[]> = { tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK };
+const ROUTER: Record<string, string[]> = { tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK, faces: ROUTER_LIGHT };
 // each task to the model that is best at it (Moshe 15.11.2026, by the calibration): sorting into JSON goes first to Cerebras qwen (accurate, a
 // second, and it leaves Gemini's quota to the writing), the analysis for the management to gpt-oss-120b; Gemini is their backup. Everything a
 // member reads stays first with Gemini, the only one of them that wrote living Hebrew. settings.ai.routerFirst may change the list
-const ROUTER_FIRST = ["tags", "advise", "learn"];
+const ROUTER_FIRST = ["tags", "advise", "learn", "faces"];
 const ROUTER_CAP_USD = 4, ROUTER_USD_PER_M = { in: 1.0, out: 2.0 };   // above Cerebras' list prices on purpose, as in aiteam
 const ROUTER_BILLING = /billing|payment|insufficient|quota exceeded|credit|402/i;
 // deno-lint-ignore no-explicit-any
@@ -306,6 +306,10 @@ const PROMPTS: Record<string, string> = {
     "פנה אליו בגוף שני, ביחיד. לכל היותר מספר אחד בפסקה: העדף דבר אחד מוחשי (דיון שבו כתב, מי ענה לו) על פני רשימת מספרים.\n" +
     "החזר את הפסקה בלבד: בלי ברכה בפתיחה (היא כבר כתובה במייל), בלי כותרת ובלי Markdown.",
   // שאלת החודש (Moshe 15.11.2026): the answers of everyone to one question, laid out as a map of views, not decided
+  // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): only the question whether a discussion holds clearly different ways to understand it
+  faces: "תפקידך: לבדוק אם בדיון שלפניך יש שתי דרכים או יותר, שונות בבירור, להבין את השאלה או את הסוגיה, כל אחת בידי כותב אחר.\n" +
+    "לא מספיק שחברים מוסיפים פרטים, מסכימים או שואלים עוד שאלה: צריך עמדות שונות באמת. כשיש ספק, התשובה היא לא.\n" +
+    "החזר JSON בלבד: {\"distinct\": true או false, \"n\": מספר הדרכים השונות}.",
   views: "תפקידך: לפרוס את הדעות שעלו בתשובות החברים לשאלת החודש של בית המדרש.\n" +
     "קבץ את התשובות לשתיים עד חמש עמדות. לכל עמדה: שורה שאומרת אותה במילים פשוטות, ומי החזיק בה (בשמות כפי שהם כתובים), ובקצרה במה היא נשענת.\n" +
     "אחר כך שורה אחת: מה משותף לכולם, ושורה אחת: מה נשאר פתוח. אל תכריע, אל תוסיף דעה משלך, אל תמציא מקורות, ואל תייחס לחבר דבר שלא כתב.\n" +
@@ -580,7 +584,7 @@ Deno.serve(async (req) => {
 
     // a task made once for everyone (the daily review questions) comes from the cache. The key is a fingerprint of the request itself,
     // never a name the browser sends: a member can only ever store the honest answer to that very request
-    const cacheKey = ["chazara", "views"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+    const cacheKey = ["chazara", "views", "faces"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
       new TextEncoder().encode(systemFor(kind, "gemini", !!body.json, c.prompts || {}) + "\u0000" + JSON.stringify(turns))))].map((x) => x.toString(16).padStart(2, "0")).join("") : null;
     if (cacheKey) {
       const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
@@ -924,7 +928,21 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   // written once a month for everyone, so the stronger free model (the management may name another: settings.ai.monthlyModel), and the lighter
   // one if it fails. A letter from another script (an Armenian or Cyrillic slip of the model inside a Hebrew word) means one more try.
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
-  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום חודש " + name + ". הדיונים:\n\n" + text }],
+  // "גשר בין החודשים" (Moshe 15.11.2026): last month's summary as a background, so the summary may tie a discussion of this month to one of
+  // last month, only where the tie is real. Its discussions are numbered פ1, פ2... and come back as real discussions, like ד1, ד2...
+  let prevText = "";
+  const prevIds: string[] = [];
+  const { data: prev } = await admin.from("monthly_digests").select("period, data").lt("period", period).order("period", { ascending: false }).limit(1).maybeSingle();
+  if (prev?.data?.topics?.length) {
+    const pt = [...new Set((prev.data.topics as any[]).flatMap((x: any) => Array.isArray(x.threads) ? x.threads : []))].slice(0, 8) as string[];
+    const { data: pth } = pt.length ? await admin.from("threads").select("id, title").in("id", pt).is("deleted_at", null) : { data: [] };
+    const titles: Record<string, string> = {}; (pth || []).forEach((x: any) => { titles[x.id] = x.title; });
+    pt.filter((id) => titles[id]).forEach((id) => prevIds.push(id));
+    prevText = "\n\nהחודש הקודם (" + String(prev.data.name || "") + "):\n" + (prev.data.topics as any[]).slice(0, 5).map((x: any) => "· " + x.title + ": " + String(x.summary || "").slice(0, 240)).join("\n") +
+      "\nהדיונים שלו: " + prevIds.map((id, i) => "פ" + (i + 1) + " · " + titles[id]).join(" | ") +
+      "\n\nהוסף ל-JSON שדה \"bridge\": {\"text\": משפט או שניים בגובה העיניים שמחברים דיון של החודש לדיון מהחודש הקודם, רק כשיש קשר אמיתי בתוכן (אחרת מחרוזת ריקה), \"past\": [\"פ1\"], \"now\": [\"ד2\"]}.";
+  }
+  const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: "סיכום חודש " + name + ". הדיונים:\n\n" + text + prevText }],
     systemFor("monthly", "gemini", true, c.prompts || {}), true, { ...b, geminiModel: model, gate });
   const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
   let a: Answer;
@@ -946,6 +964,12 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
     (x) => admin.rpc("ai_charge", { member: me, kind: "monthly", credits: 0, usd: 0, tin: x.tin, tout: x.tout, provider: "gemini" }));
   const data = { name, from: from.getTime(), to: to.getTime(), intro: String(d.intro || "").slice(0, 600), topics: clean(d.topics), links: String(d.links || "").slice(0, 1500),
     faith: clean(d.faith).slice(0, 3), threads: n, posts, ...(pairs.length ? { pairs } : {}) };
+  const num = (arr: any, pre: string, from: string[]) => (Array.isArray(arr) ? arr : []).map((k: any) => String(k)).filter((k: string) => k.startsWith(pre))
+    .map((k: string) => from[Number(k.replace(/[^\d]/g, "")) - 1]).filter(Boolean).slice(0, 3);
+  const br = d.bridge && typeof d.bridge === "object" ? d.bridge : null;
+  if (br && String(br.text || "").trim() && num(br.past, "פ", prevIds).length) {
+    (data as any).bridge = { text: String(br.text).slice(0, 500), past: num(br.past, "פ", prevIds), now: num(br.now, "ד", ids), prevName: String(prev?.data?.name || "") };
+  }
   if (!data.topics.length) throw new AIError("bad_answer", "הסיכום לא נכתב כראוי. ננסה שוב בכניסה הבאה.");
   // two members at once: the first one stored wins, and both get it
   await admin.from("monthly_digests").upsert({ period, data }, { onConflict: "period", ignoreDuplicates: true });

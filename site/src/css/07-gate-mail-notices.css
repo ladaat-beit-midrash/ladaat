@@ -258,6 +258,10 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 /* ״✦ לפי המשמעות״ in the search page (25-search-topics.js, smartPanel): the line on why a discussion answers, in the accent, quiet */
 .smart-search .smart-why { color: color-mix(in srgb, var(--accent) 85%, var(--ink)); font-size: .92rem; }
 .smart-search .ai-note { margin: 4px 16px 10px; }
+/* ״שבעים פנים״ offered by itself (15-forum-thread.js, facesOffer): one quiet line under the messages, and the views side by side when asked */
+.faces-offer { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; color: color-mix(in srgb, var(--accent) 85%, var(--ink)); font-size: .95rem; }
+.faces-auto { margin: 12px 0; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--gilt) 28%, var(--line)); border-radius: var(--r-l); background: var(--surface); }
+.faces-auto h4 { margin: 0 0 8px; color: var(--accent); }
 .msg.pending { color: var(--muted); }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggest button { border: 1px solid var(--line); background: none; border-radius: var(--r-pill); padding: 3px 10px; font-size: .84rem; color: var(--muted); }

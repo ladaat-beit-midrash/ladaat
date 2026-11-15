@@ -1841,6 +1841,10 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 /* ״✦ לפי המשמעות״ in the search page (25-search-topics.js, smartPanel): the line on why a discussion answers, in the accent, quiet */
 .smart-search .smart-why { color: color-mix(in srgb, var(--accent) 85%, var(--ink)); font-size: .92rem; }
 .smart-search .ai-note { margin: 4px 16px 10px; }
+/* ״שבעים פנים״ offered by itself (15-forum-thread.js, facesOffer): one quiet line under the messages, and the views side by side when asked */
+.faces-offer { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 10px 0 4px; color: color-mix(in srgb, var(--accent) 85%, var(--ink)); font-size: .95rem; }
+.faces-auto { margin: 12px 0; padding: 14px 18px; border: 1px solid color-mix(in srgb, var(--gilt) 28%, var(--line)); border-radius: var(--r-l); background: var(--surface); }
+.faces-auto h4 { margin: 0 0 8px; color: var(--accent); }
 .msg.pending { color: var(--muted); }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggest button { border: 1px solid var(--line); background: none; border-radius: var(--r-pill); padding: 3px 10px; font-size: .84rem; color: var(--muted); }
@@ -9461,6 +9465,13 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       MONTHLY.open && (d.links || edit) ? h("div", { class: "mo-links" },
         h("span", { class: "mo-sub", text: "הקווים המחברים" }),
         edit ? field("links", d.links, 4) : h("p", { text: d.links })) : null,
+      // "גשר בין החודשים" (Moshe 15.11.2026): a line that ties this month to a discussion of last month, with the way to both
+      MONTHLY.open && d.bridge && d.bridge.text && !edit ? h("div", { class: "mo-links mo-bridge" },
+        h("span", { class: "mo-sub", text: "גשר בין החודשים" + (d.bridge.prevName ? " · מ" + d.bridge.prevName : "") }),
+        h("p", { text: d.bridge.text }),
+        h("div", { class: "row", style: "gap:10px;flex-wrap:wrap" }, (d.bridge.past || []).concat(d.bridge.now || []).map(function (id) {
+          var th = thread(id); return th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, th.title + " ←") : null;
+        }))) : null,
       MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
         monthlyTopics(d.faith, "mo-small")) : null,
@@ -10551,7 +10562,45 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 
   // ----- thread as a reply tree -----
   function renderThread(s, t) { return quietFirst("t:" + t.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderThreadBody(s, t); } finally { mentionPlace = was; } }); }
-  function renderThreadBody(s, t) {
+  // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): in an open discussion where several members wrote, the light model is asked once whether it
+// holds clearly different ways to understand it (the task "faces"; the server keeps the answer, so a discussion is checked once for all). If so, one
+// small line offers to lay them side by side (the task "views"), each with its writer. Offered once in a discussion to each member (prefs.facesOffered)
+function facesOffer(s, t, posts) {
+  if (!LIVE || !FEATURES.ai || !s || !s.public || !aiOn(s) || !aiFeat("faces") || !aiFeat("views") || t.kind === "inspiration" || !sample) return null;
+  var V = ui.facesV = ui.facesV || {}, fv = V[t.id];
+  if (fv && (fv.text || fv.busy)) return h("div", { class: "faces-auto" }, h("h4", null, "✦ שבעים פנים"),
+    fv.busy ? h("p", { class: "legend", text: "מניח את הדרכים זו לצד זו…" }) : bodyEl(fv.text, "mq-views-t"),
+    fv.text && !fv.failed ? h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" }) : null);
+  var live = posts.filter(function (p) { return !p.deleted && p.author !== AI; }), who = {};
+  live.forEach(function (p) { who[p.author] = 1; });
+  if (live.length < 5 || Object.keys(who).length < 3) return null;
+  var pr = prefsOf(state.me), seenList = pr.facesOffered || [];
+  function material(head) { aiBegin(); return head + t.title + "\n\n" + live.slice(0, 40).map(function (p) { return "— " + aiName(p.author) + ": " + aiText(plain(p.text)).slice(0, 1200); }).join("\n"); }
+  function mark() { pr.facesOffered = seenList.concat(t.id).slice(-300); save(); }
+  if (!fv) {
+    if (seenList.indexOf(t.id) !== -1 || !charge("faces")) return null;
+    V[t.id] = { checking: true };
+    aiSend([s], false);
+    sample.json(material("הדיון: "), { cache: false })
+      .then(function (r) { V[t.id] = r && r.distinct === true ? { offer: true } : { no: true }; if (!(r && r.distinct === true)) mark(); },
+        function () { refund("faces"); V[t.id] = { no: true }; })
+      .then(function () { if (ui.thread === t.id) renderMain(); });
+    return null;
+  }
+  if (!fv.offer) return null;
+  return h("div", { class: "faces-offer" },
+    h("span", { text: "✦ יש כאן כמה דרכים להבין את זה. להציג אותן זו לצד זו?" }),
+    h("button", { class: "act ai-act", type: "button", onclick: function () {
+      if (!charge("views")) return;
+      mark(); V[t.id] = { busy: true }; renderMain();
+      aiSend([s], false);
+      sample(material("השאלה: ").slice(0, 58000), { cache: false })
+        .then(function (r) { V[t.id] = { text: r.text }; }, function (e) { refund("views"); V[t.id] = { text: aiError(e), failed: true }; })
+        .then(function () { renderMain(); });
+    } }, "להציג"),
+    h("button", { class: "act", type: "button", onclick: function () { mark(); V[t.id] = { no: true }; renderMain(); } }, "לא עכשיו"));
+}
+function renderThreadBody(s, t) {
     var byId = {}, kids = {}, roots = [];
     var isArticle = t.kind === "article", lead = isArticle ? t.posts[0] : null;
     var posts = isArticle ? t.posts.slice(1) : t.posts;
@@ -10636,6 +10685,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       // the bar of tree or continuous reading and "N הודעות חדשות" is gone: the choice is in ⋯, and the discussion already opens at the first unread message
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
+      facesOn ? null : facesOffer(s, t, posts),
       teikuEl(s, t),
       relatedEl(s, t),
       composer(s, t)
@@ -13646,10 +13696,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   }
 
   // ---------- credits: each person pays for their own AI use ----------
-  var PRICE_LABEL = { ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
+  var PRICE_LABEL = { faces: "הצעת ״שבעים פנים״ בדיון", ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
     daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
-  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini",
+  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini",
     ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude" };
   // the tasks that can also run by themselves; they never take private content
   var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise", "monthly"];

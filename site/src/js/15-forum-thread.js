@@ -1,6 +1,44 @@
   // ----- thread as a reply tree -----
   function renderThread(s, t) { return quietFirst("t:" + t.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderThreadBody(s, t); } finally { mentionPlace = was; } }); }
-  function renderThreadBody(s, t) {
+  // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): in an open discussion where several members wrote, the light model is asked once whether it
+// holds clearly different ways to understand it (the task "faces"; the server keeps the answer, so a discussion is checked once for all). If so, one
+// small line offers to lay them side by side (the task "views"), each with its writer. Offered once in a discussion to each member (prefs.facesOffered)
+function facesOffer(s, t, posts) {
+  if (!LIVE || !FEATURES.ai || !s || !s.public || !aiOn(s) || !aiFeat("faces") || !aiFeat("views") || t.kind === "inspiration" || !sample) return null;
+  var V = ui.facesV = ui.facesV || {}, fv = V[t.id];
+  if (fv && (fv.text || fv.busy)) return h("div", { class: "faces-auto" }, h("h4", null, "✦ שבעים פנים"),
+    fv.busy ? h("p", { class: "legend", text: "מניח את הדרכים זו לצד זו…" }) : bodyEl(fv.text, "mq-views-t"),
+    fv.text && !fv.failed ? h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" }) : null);
+  var live = posts.filter(function (p) { return !p.deleted && p.author !== AI; }), who = {};
+  live.forEach(function (p) { who[p.author] = 1; });
+  if (live.length < 5 || Object.keys(who).length < 3) return null;
+  var pr = prefsOf(state.me), seenList = pr.facesOffered || [];
+  function material(head) { aiBegin(); return head + t.title + "\n\n" + live.slice(0, 40).map(function (p) { return "— " + aiName(p.author) + ": " + aiText(plain(p.text)).slice(0, 1200); }).join("\n"); }
+  function mark() { pr.facesOffered = seenList.concat(t.id).slice(-300); save(); }
+  if (!fv) {
+    if (seenList.indexOf(t.id) !== -1 || !charge("faces")) return null;
+    V[t.id] = { checking: true };
+    aiSend([s], false);
+    sample.json(material("הדיון: "), { cache: false })
+      .then(function (r) { V[t.id] = r && r.distinct === true ? { offer: true } : { no: true }; if (!(r && r.distinct === true)) mark(); },
+        function () { refund("faces"); V[t.id] = { no: true }; })
+      .then(function () { if (ui.thread === t.id) renderMain(); });
+    return null;
+  }
+  if (!fv.offer) return null;
+  return h("div", { class: "faces-offer" },
+    h("span", { text: "✦ יש כאן כמה דרכים להבין את זה. להציג אותן זו לצד זו?" }),
+    h("button", { class: "act ai-act", type: "button", onclick: function () {
+      if (!charge("views")) return;
+      mark(); V[t.id] = { busy: true }; renderMain();
+      aiSend([s], false);
+      sample(material("השאלה: ").slice(0, 58000), { cache: false })
+        .then(function (r) { V[t.id] = { text: r.text }; }, function (e) { refund("views"); V[t.id] = { text: aiError(e), failed: true }; })
+        .then(function () { renderMain(); });
+    } }, "להציג"),
+    h("button", { class: "act", type: "button", onclick: function () { mark(); V[t.id] = { no: true }; renderMain(); } }, "לא עכשיו"));
+}
+function renderThreadBody(s, t) {
     var byId = {}, kids = {}, roots = [];
     var isArticle = t.kind === "article", lead = isArticle ? t.posts[0] : null;
     var posts = isArticle ? t.posts.slice(1) : t.posts;
@@ -85,6 +123,7 @@
       // the bar of tree or continuous reading and "N הודעות חדשות" is gone: the choice is in ⋯, and the discussion already opens at the first unread message
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
+      facesOn ? null : facesOffer(s, t, posts),
       teikuEl(s, t),
       relatedEl(s, t),
       composer(s, t)
