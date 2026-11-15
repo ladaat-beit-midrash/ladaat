@@ -79,6 +79,55 @@ async function memberStrong(admin: any, c: any): Promise<string | null> {
   if (error || count == null) return null;
   return count < day - keep ? strong : null;
 }
+// ---------- the model router (Moshe 15.11.2026; משרד/סיכומים/נתב-מודלים.md, "כיול לפי מודל") ----------
+// When Gemini cannot take a light task (its quota or the gate is full, or it fails), the task goes to a free model elsewhere, in the
+// order of the calibration: Cerebras (fast; the spend counter of update-120 stops it at $4 and at any billing error, so it never
+// charges), then OpenRouter's free models, then Groq for a short request (its free tier takes 8K tokens a minute). Only tasks whose
+// material is open to all or the member's own draft: never a private space, married-only content or a chat (openOnly), and the
+// members' names are masked first, inside the text too (the calibration found models writing names they met in the text).
+// The site's voice (the assistant's answers, the summaries, the mail) stays with Gemini. settings.ai.router may give another order
+const ROUTER_LIGHT = ["cerebras:qwen-3.8-27b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "groq:openai/gpt-oss-120b"];
+const ROUTER_THINK = ["cerebras:gpt-oss-120b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
+const ROUTER: Record<string, string[]> = { tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK };
+const ROUTER_CAP_USD = 4, ROUTER_USD_PER_M = { in: 1.0, out: 2.0 };   // above Cerebras' list prices on purpose, as in aiteam
+const ROUTER_BILLING = /billing|payment|insufficient|quota exceeded|credit|402/i;
+// deno-lint-ignore no-explicit-any
+async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], system: string, json: boolean): Promise<Answer & { via: string }> {
+  const chain: string[] = Array.isArray(c.router?.[kind]) ? c.router[kind] : ROUTER[kind] || [];
+  const { data: ppl } = await admin.from("profiles").select("name");
+  const names = [...new Set((ppl || []).map((r: any) => String(r.name || "").trim()).filter((x: string) => x.length >= 3))]
+    .sort((x: string, y: string) => y.length - x.length) as string[];
+  const tags: Record<string, string> = {};
+  let n = 0;
+  const mask = (s: string) => names.reduce((t, nm) => t.includes(nm) ? t.split(nm).join(tags[nm] = tags[nm] || "חבר " + (++n)) : t, String(s || ""));
+  const msgs = [{ role: "system", content: mask(system) + (json ? "\n\nReturn only valid JSON, with no other text." : "") },
+    ...turns.map((t) => ({ role: t.role === "assistant" ? "assistant" : "user", content: mask(t.content) }))];
+  const size = JSON.stringify(msgs).length, max = 2000;
+  for (const spec of chain) {
+    const i = spec.indexOf(":"), prov = spec.slice(0, i), id = spec.slice(i + 1);
+    const url = prov === "cerebras" ? "https://api.cerebras.ai/v1/chat/completions" : prov === "groq" ? "https://api.groq.com/openai/v1/chat/completions"
+      : prov === "openrouter" && /:free$/.test(id) ? "https://openrouter.ai/api/v1/chat/completions" : "";
+    const key = Deno.env.get(prov === "cerebras" ? "CEREBRAS_API_KEY" : prov === "groq" ? "GROQ_API_KEY" : "OPENROUTER_API_KEY") || "";
+    if (!url || !key || (prov === "groq" && size > 18000)) continue;
+    const est = (size / 1e6) * ROUTER_USD_PER_M.in + (max / 1e6) * ROUTER_USD_PER_M.out;
+    if (prov === "cerebras") { const { data: tk } = await admin.rpc("aiteam_take", { b: "cerebras", est, cap: ROUTER_CAP_USD }); if (!tk?.ok) continue; }
+    const extra: Record<string, unknown> = prov === "openrouter" ? { reasoning: { enabled: false } } : /qwen/.test(id) ? { reasoning_effort: "none" } : /gpt-oss/.test(id) ? { reasoning_effort: "low" } : {};
+    let status = 0, body: any = {};
+    try {
+      const r = await fetch(url, { method: "POST", headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: id, messages: msgs, max_tokens: max, temperature: 0.3, ...extra }), signal: AbortSignal.timeout(60000) });
+      status = r.status; body = await r.json().catch(() => ({}));
+    } catch { status = 0; }
+    const tin = body?.usage?.prompt_tokens ?? 0, tout = body?.usage?.completion_tokens ?? 0, text = String(body?.choices?.[0]?.message?.content ?? "").trim();
+    if (prov === "cerebras") {
+      await admin.rpc("aiteam_settle", { b: "cerebras", delta: (status === 200 ? (tin / 1e6) * ROUTER_USD_PER_M.in + (tout / 1e6) * ROUTER_USD_PER_M.out : 0) - est });
+      if (status === 402 || (status >= 400 && ROUTER_BILLING.test(JSON.stringify(body)))) await admin.rpc("aiteam_stop", { b: "cerebras", why: "ai router: " + status });
+    }
+    // the names come back in the answer: masking is only for the model outside; the member sees them anyway (open material)
+    if (status === 200 && text) return { text: Object.entries(tags).reduce((s, [nm, tg]) => s.split(tg).join(nm), text), tin, tout, via: prov + ":" + id };
+  }
+  throw new AIError("router", "no model elsewhere answered");
+}
 // ---------- several Gemini keys (update-110; Moshe 13.11.2026) ----------
 // GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3 ... (site\set-gemini.ps1 adds one). A call takes the first key that still has room for
 // its model; when the gate says that key's day is used, or Google answers 429, it moves to the next key.
@@ -449,11 +498,13 @@ Deno.serve(async (req) => {
 
     // privacy: every space the prompt was taken from must be one the member sees; a private one only with their approval
     const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
+    let openOnly = true;   // only material open to all may go to a model outside Google (routeElsewhere)
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
     if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
     if (spaces.length) {
-      const { data: rows } = await admin.from("spaces").select("id, is_public").in("id", spaces);
+      const { data: rows } = await admin.from("spaces").select("id, is_public, married_only").in("id", spaces);
       const priv = (rows || []).filter((r: any) => !r.is_public);
+      openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
       if ((rows || []).length !== spaces.length) return reply({ error: "בקשה לא תקינה" }, 400);
       if (priv.length && (AUTO_KINDS.includes(kind) || body.consent !== true))
         return reply({ error: "תוכן ממרחב פרטי נשלח רק באישורך.", code: "needs_consent" }, 403);
@@ -511,9 +562,15 @@ Deno.serve(async (req) => {
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
     const sys = systemFor(kind, route, json, c.prompts || {});
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
-    let a: Answer;
+    let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
-    catch (e) { if (!strongAsk) throw e; a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); }
+    catch (e) {
+      let err = e;
+      if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
+      // Gemini could not take a light task (its quota, the gate, or an error): the model router, open material only
+      if (!a && route === "gemini" && ROUTER[kind] && openOnly) { const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null); if (r) { a = r; via = r.via; } }
+      if (!a) throw err;
+    }
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
@@ -536,7 +593,7 @@ Deno.serve(async (req) => {
       const real = new Set((ppl || []).map((r: any) => String(r.name)));
       for (const [k, v] of Object.entries(body.names)) if (/^חבר \d{1,4}$/.test(k) && typeof v === "string" && real.has(v)) known[k] = v;
     }
-    const out: Record<string, unknown> = { text: a.text, data, provider: route, credits, usd, balance };
+    const out: Record<string, unknown> = { text: a.text, data, provider: via, credits, usd, balance };
 
     // a post in the AI's name, written here with the member who asked for it
     if (kind === "post" && body.post && isId(body.post.id) && isId(body.post.space)) {
