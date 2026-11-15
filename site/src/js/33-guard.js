@@ -146,18 +146,19 @@
   // ״ציטוט נבחר״ that rises now and then (Yossi Cohen's request; Moshe 15.11.2026: "make it elegant"): on the home page, after 20 seconds
   // without writing, at most once in 20 hours, one quote the member has not seen yet. Never on Shabbat and holidays, never in quiet display,
   // never the member's own; it stays 10 seconds (held while the pointer rests on it) and goes. "לא להציג" ends it for that member (prefs)
-  var QPOP = { since: 0, shown: false };
+  var QPOP = window.LADAAT_QPOP = { since: 0, shown: false, why: "" };   // why: the last reason it waited (for a check from the console)
   function quotePopTick() {
-    if (QPOP.shown || !LIVE || !state.me || ui.space !== "__home" || document.hidden) { if (ui.space !== "__home") QPOP.since = 0; return; }
+    if (QPOP.shown || !LIVE || !state.me || ui.space !== "__home" || document.hidden) { QPOP.why = QPOP.shown ? "shown" : "place:" + ui.space; if (ui.space !== "__home") QPOP.since = 0; return; }
     var ae = document.activeElement;
     if (!QPOP.since || (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable))) { QPOP.since = Date.now(); return; }
-    if (Date.now() - QPOP.since < 20000 || ui.modal || ui.tour != null || quietNow() || document.documentElement.classList.contains("sw-quiet")) return;
+    QPOP.why = Date.now() - QPOP.since < 20000 ? "wait" : ui.modal ? "modal:" + ui.modal.kind : ui.tour != null ? "tour" : quietNow() ? "quiet" : document.documentElement.classList.contains("sw-quiet") ? "still" : "";
+    if (QPOP.why) return;
     var pr = prefsOf(state.me);
-    if (pr.quotePopOff || (pr.quotePopAt && Date.now() - pr.quotePopAt < 20 * 3600000)) return;
+    if (pr.quotePopOff || (pr.quotePopAt && Date.now() - pr.quotePopAt < 20 * 3600000)) { QPOP.why = "pref"; return; }
     quotesEnsure();
     var mine = QUOTES.list.filter(function (x) { return x.author !== state.me && x.author !== TEST_ACCOUNT && x.excerpt && thread(x.thread_id); });
     var seen = pr.quotePopSeen || [], pool = mine.filter(function (x) { return seen.indexOf(x.post_id) === -1; });
-    if (!pool.length) { if (!mine.length) return; pool = mine; seen = []; }
+    if (!pool.length) { if (!mine.length) { QPOP.why = "none:" + QUOTES.list.length; return; } pool = mine; seen = []; }
     pool = pool.slice().sort(function (a, b) { return String(b.decided_at).localeCompare(String(a.decided_at)); }).slice(0, 20);
     var x = pool[Math.floor(Math.random() * pool.length)];
     pr.quotePopAt = Date.now(); pr.quotePopSeen = seen.concat(x.post_id).slice(-80); save();
