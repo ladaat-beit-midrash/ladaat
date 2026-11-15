@@ -515,3 +515,11 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 /* a one-time line of explanation (16-postmodern, onceHint) */
 .once-hint { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; padding: 6px 12px; border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); font-size: .86rem; line-height: 1.6; }
 .once-hint span { flex: 1; }
+/* after a reply is sent: its "＋ איך זה נוגע בי" brightens softly once (16-postmodern, heartEl) */
+@keyframes heart-invite { 0% { background: transparent; } 35% { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); } 100% { background: transparent; } }
+.heart-add.heart-invite { border-radius: var(--r-pill); padding-inline: 8px; animation: heart-invite 1.8s var(--m-out, ease-out) .3s 1 both; }
+html.sw-still .heart-add.heart-invite { animation: none; }
+@media (prefers-reduced-motion: reduce) { .heart-add.heart-invite { animation: none; } }
+/* a discussion's title in a list: under the pointer, a soft light behind it and its letters a shade deeper, an invitation to read */
+.thread-row .t b { transition: color var(--m-fast, .15s) ease, background-color var(--m-fast, .15s) ease; border-radius: 4px; }
+.thread-row:hover .t b { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent); }

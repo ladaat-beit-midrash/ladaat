@@ -366,6 +366,7 @@
       var tagged = mentionedIds(text, s);
       if (tagged.length) msg.mentions = tagged;
       (t ? t.posts : s.messages).push(msg);
+      if (t) ui.heartInvite = msg.id;   // under the reply just sent, a gentle "＋ איך זה נוגע בי" that brightens for a moment (16-postmodern, heartEl)
       tagMails(state, msg, s, t);
       replyNote(state, msg, t ? t.posts : s.messages, s, t);
       if (t) { followNotes(t, msg); autoFollow(t); }

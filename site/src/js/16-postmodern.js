@@ -65,7 +65,7 @@
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
     ta.value = d.text || "";
     var cnt = h("span");
-    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים"; }
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים · Ctrl+Enter להוספה"; }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
@@ -239,7 +239,9 @@
       h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
         mine ? h("button", { class: "heart-edit", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "עריכה") : null),
       h("p", { text: p.heart }));
-    if (mine && opener && p.author !== AI) return h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
+    // the opening message always offers it; a reply the member just sent offers it once, with a soft light (Moshe 15.11.2026)
+    var invite = mine && !opener && ui.heartInvite === p.id;
+    if (mine && (opener || invite) && p.author !== AI) return h("button", { class: "heart-add" + (invite ? " heart-invite" : ""), type: "button", onclick: function () { ui.heartInvite = null; ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
     return null;
   }
   // in the new-writing form: a quiet link that opens one line

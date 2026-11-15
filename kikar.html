@@ -3435,6 +3435,14 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 /* a one-time line of explanation (16-postmodern, onceHint) */
 .once-hint { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; padding: 6px 12px; border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); font-size: .86rem; line-height: 1.6; }
 .once-hint span { flex: 1; }
+/* after a reply is sent: its "＋ איך זה נוגע בי" brightens softly once (16-postmodern, heartEl) */
+@keyframes heart-invite { 0% { background: transparent; } 35% { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); } 100% { background: transparent; } }
+.heart-add.heart-invite { border-radius: var(--r-pill); padding-inline: 8px; animation: heart-invite 1.8s var(--m-out, ease-out) .3s 1 both; }
+html.sw-still .heart-add.heart-invite { animation: none; }
+@media (prefers-reduced-motion: reduce) { .heart-add.heart-invite { animation: none; } }
+/* a discussion's title in a list: under the pointer, a soft light behind it and its letters a shade deeper, an invitation to read */
+.thread-row .t b { transition: color var(--m-fast, .15s) ease, background-color var(--m-fast, .15s) ease; border-radius: 4px; }
+.thread-row:hover .t b { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent); }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -10781,7 +10789,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
     ta.value = d.text || "";
     var cnt = h("span");
-    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים"; }
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים · Ctrl+Enter להוספה"; }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
@@ -10955,7 +10963,9 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
         mine ? h("button", { class: "heart-edit", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "עריכה") : null),
       h("p", { text: p.heart }));
-    if (mine && opener && p.author !== AI) return h("button", { class: "heart-add", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
+    // the opening message always offers it; a reply the member just sent offers it once, with a soft light (Moshe 15.11.2026)
+    var invite = mine && !opener && ui.heartInvite === p.id;
+    if (mine && (opener || invite) && p.author !== AI) return h("button", { class: "heart-add" + (invite ? " heart-invite" : ""), type: "button", onclick: function () { ui.heartInvite = null; ui.heartEdit = p.id; renderMain(); } }, "＋ איך זה נוגע בי");
     return null;
   }
   // in the new-writing form: a quiet link that opens one line
@@ -12078,6 +12088,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       var tagged = mentionedIds(text, s);
       if (tagged.length) msg.mentions = tagged;
       (t ? t.posts : s.messages).push(msg);
+      if (t) ui.heartInvite = msg.id;   // under the reply just sent, a gentle "＋ איך זה נוגע בי" that brightens for a moment (16-postmodern, heartEl)
       tagMails(state, msg, s, t);
       replyNote(state, msg, t ? t.posts : s.messages, s, t);
       if (t) { followNotes(t, msg); autoFollow(t); }
