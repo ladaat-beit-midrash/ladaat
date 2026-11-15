@@ -402,7 +402,8 @@
     }
     function updatePop() {
       var pos = ta.rich ? 0 : ta.selectionStart, before = ta.rich ? ta.caretText() : ta.value.slice(0, pos);
-      var m = before.match(/(^|\s)@([^\s@]{0,20})$/);
+      // "@" right after a Hebrew letter counts too ("ל@אליהו", a member 13.11.2026); after a Latin letter or a digit it does not, so an email address opens nothing
+      var m = before.match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
       popItems = favFirst(members(s).filter(function (uid2) { return uid2 !== state.me; }), function (x) { return x; }).map(user).filter(function (u) {

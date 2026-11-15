@@ -6026,7 +6026,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = g.n.text;
+      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plain(g.n.text);
       if (g.all.length > 1) {
         var who = g.n.from ? user(g.n.from).name : String(g.n.text).split(" סימן ")[0], at = g.n.text.indexOf(" על ההודעה שלך");
         g.text = who + (g.all.length === 2 ? " ועוד אחד" : " ועוד " + (g.all.length - 1)) + " סימנו את ההודעה שלך" + (at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "");
@@ -10986,7 +10986,9 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (!arr.length) delete p.reactions[e];
     if (i === -1 && p.author !== state.me) {
       var x = allItems().find(function (y) { return y.p === p; });
-      if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + (x.t ? " " + W("בדיון", "בחידוש") + " \"" + x.t.title + "\"" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
+      // where the message is, and a few of its words: in a chat there is no title, so without them the notice said nothing (a member, 15.11.2026)
+      var where = !x ? "" : x.t ? " " + W("בדיון", "בחידוש") + " \"" + plain(x.t.title) + "\"" : x.s.name ? " בקבוצה \"" + x.s.name + "\"" : " בצ'אט", few = snippet(p.text, 40);
+      if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + where + (few ? ": «" + few + "»" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
     // a mark on a chat message changes only that message's pills, wherever it is shown (the chat page, the side panel): nothing else is
     // drawn again, so the talk does not move under the member's hand (Moshe 12.11.2026)
@@ -11449,7 +11451,8 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     }
     function updatePop() {
       var pos = ta.rich ? 0 : ta.selectionStart, before = ta.rich ? ta.caretText() : ta.value.slice(0, pos);
-      var m = before.match(/(^|\s)@([^\s@]{0,20})$/);
+      // "@" right after a Hebrew letter counts too ("ל@אליהו", a member 13.11.2026); after a Latin letter or a digit it does not, so an email address opens nothing
+      var m = before.match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
       popItems = favFirst(members(s).filter(function (uid2) { return uid2 !== state.me; }), function (x) { return x; }).map(user).filter(function (u) {
@@ -15458,7 +15461,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       }));
     }
     function update() {
-      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|\s)@([^\s@]{0,20})$/);
+      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
       items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me && mentionable(id, s); }).map(user).filter(function (u) {

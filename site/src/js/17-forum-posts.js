@@ -290,7 +290,9 @@
     if (!arr.length) delete p.reactions[e];
     if (i === -1 && p.author !== state.me) {
       var x = allItems().find(function (y) { return y.p === p; });
-      if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + (x.t ? " " + W("בדיון", "בחידוש") + " \"" + x.t.title + "\"" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
+      // where the message is, and a few of its words: in a chat there is no title, so without them the notice said nothing (a member, 15.11.2026)
+      var where = !x ? "" : x.t ? " " + W("בדיון", "בחידוש") + " \"" + plain(x.t.title) + "\"" : x.s.name ? " בקבוצה \"" + x.s.name + "\"" : " בצ'אט", few = snippet(p.text, 40);
+      if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + where + (few ? ": «" + few + "»" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
     // a mark on a chat message changes only that message's pills, wherever it is shown (the chat page, the side panel): nothing else is
     // drawn again, so the talk does not move under the member's hand (Moshe 12.11.2026)

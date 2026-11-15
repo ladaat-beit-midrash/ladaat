@@ -505,7 +505,7 @@
       }));
     }
     function update() {
-      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|\s)@([^\s@]{0,20})$/);
+      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
       items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me && mentionable(id, s); }).map(user).filter(function (u) {

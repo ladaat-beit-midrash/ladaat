@@ -161,7 +161,7 @@
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = g.n.text;
+      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plain(g.n.text);
       if (g.all.length > 1) {
         var who = g.n.from ? user(g.n.from).name : String(g.n.text).split(" סימן ")[0], at = g.n.text.indexOf(" על ההודעה שלך");
         g.text = who + (g.all.length === 2 ? " ועוד אחד" : " ועוד " + (g.all.length - 1)) + " סימנו את ההודעה שלך" + (at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "");
