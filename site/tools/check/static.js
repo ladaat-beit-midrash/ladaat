@@ -140,7 +140,9 @@ module.exports = function (root) {
     for (const n of functions) {
       const s = read(`site/functions/${n}/index.ts`);
       const user = /auth\.getUser\(/.test(s) && /from\("profiles"\)/.test(s), key = /rpc\("(bridge_status|mail_claim|guard_key_ok)"/.test(s);   // guard_key_ok: the key kept in the vault (update-99), as site/functions/related checks it
-      if (!user && !key) bad.push(`site/functions/${n}/index.ts`);
+      // aiteam alone (the workers' tool, no member ever calls it): its own token, compared in constant time, 401 before anything else
+      const team = n === "aiteam" && /const token = env\("AITEAM_TOKEN"\);\s*if \(!token \|\| !same\(req\.headers\.get\("x-aiteam-token"\) \|\| "", token\)\) return json\(\{ error: "no" \}, 401\);/.test(s);
+      if (!user && !key && !team) bad.push(`site/functions/${n}/index.ts`);
     }
     add("fn-auth", "כל פונקציית שרת בודקת מי קורא לה", "הפונקציות רצות עם מפתח שעוקף את כל כללי המסד, ולכן הבדיקה בתוכן היא ההגנה היחידה.", bad.length ? FAIL : PASS, bad);
     const ai = read("site/functions/ai/index.ts");

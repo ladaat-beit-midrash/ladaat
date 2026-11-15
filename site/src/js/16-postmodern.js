@@ -39,15 +39,30 @@
           } }, "מחיקה") : null;
           return h("div", { class: "mn-note" },
             h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), mnLike(n), del),
-            h("div", { class: "mn-text", text: n.text }));
+            mnText(n.text));
         }));
       }),
       draft ? mnComposer(p, draft) : null);
     setTimeout(mnLayout, 0); setTimeout(mnLayout, 450);
     return col;
   }
+  // a note's words as they were written, with a tagged member drawn as a tag (only the tags: a note has no other marks)
+  function mnText(text) {
+    var box = h("div", { class: "mn-text" }), s = String(text || ""), at = 0, m;
+    if (!mentionAlt()) { box.textContent = s; return box; }
+    var re = mentionRe();
+    while ((m = re.exec(s))) {
+      var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
+      if (!who || !mentionable(who.id, mentionPlace)) continue;
+      if (m.index > at) box.appendChild(document.createTextNode(s.slice(at, m.index)));
+      box.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
+      at = re.lastIndex;
+    }
+    if (at < s.length) box.appendChild(document.createTextNode(s.slice(at)));
+    return box;
+  }
   function mnComposer(p, d) {
-    var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך…", "aria-label": "הערה בשוליים" });
+    var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
     ta.value = d.text || "";
     var cnt = h("span");
     function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים"; }
@@ -63,7 +78,7 @@
     });
     setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
-      h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), ta,
+      h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, mentionFor(ta, mentionPlace), ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
         h("button", { class: "act mn-add", type: "button", onclick: add }, "הוספה")));
