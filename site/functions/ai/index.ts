@@ -100,6 +100,10 @@ async function memberCapNow(admin: any, fallback: number): Promise<number> {
 const ROUTER_LIGHT = ["cerebras:qwen-3.8-27b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "groq:openai/gpt-oss-120b"];
 const ROUTER_THINK = ["cerebras:gpt-oss-120b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
 const ROUTER: Record<string, string[]> = { tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK };
+// each task to the model that is best at it (Moshe 15.11.2026, by the calibration): sorting into JSON goes first to Cerebras qwen (accurate, a
+// second, and it leaves Gemini's quota to the writing), the analysis for the management to gpt-oss-120b; Gemini is their backup. Everything a
+// member reads stays first with Gemini, the only one of them that wrote living Hebrew. settings.ai.routerFirst may change the list
+const ROUTER_FIRST = ["tags", "advise", "learn"];
 const ROUTER_CAP_USD = 4, ROUTER_USD_PER_M = { in: 1.0, out: 2.0 };   // above Cerebras' list prices on purpose, as in aiteam
 const ROUTER_BILLING = /billing|payment|insufficient|quota exceeded|credit|402/i;
 // deno-lint-ignore no-explicit-any
@@ -113,7 +117,7 @@ async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], s
   const mask = (s: string) => names.reduce((t, nm) => t.includes(nm) ? t.split(nm).join(tags[nm] = tags[nm] || "חבר " + (++n)) : t, String(s || ""));
   const msgs = [{ role: "system", content: mask(system) + (json ? "\n\nReturn only valid JSON, with no other text." : "") },
     ...turns.map((t) => ({ role: t.role === "assistant" ? "assistant" : "user", content: mask(t.content) }))];
-  const size = JSON.stringify(msgs).length, max = 2000;
+  const size = JSON.stringify(msgs).length, max = chain === ROUTER_THINK ? 4000 : 2000;   // the analysis answers in longer JSON
   for (const spec of chain) {
     const i = spec.indexOf(":"), prov = spec.slice(0, i), id = spec.slice(i + 1);
     const url = prov === "cerebras" ? "https://api.cerebras.ai/v1/chat/completions" : prov === "groq" ? "https://api.groq.com/openai/v1/chat/completions"
@@ -618,7 +622,13 @@ Deno.serve(async (req) => {
     const sys = systemFor(kind, route, json, c.prompts || {});
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
-    try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
+    // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
+    const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
+    if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
+      const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null);
+      if (r) { a = r; via = r.via; }
+    }
+    if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
     catch (e) {
       let err = e;
       if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
