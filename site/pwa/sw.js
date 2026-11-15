@@ -5,7 +5,7 @@
 //   the fonts, the database library from the CDN, the icons and the photos: the kept copy first, refreshed in the background
 // VERSION is stamped by site\build.ps1 on every build; a new version is a new service worker, and its activation clears the old shell.
 var VERSION = "__LADAAT_BUILD__";
-var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-1";
+var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 // the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap";
@@ -87,6 +87,10 @@ function networkFirst(e, key, fallback) {
 // Sturdy (15.11.2026): the font sheet failed once while a new version was taking over. The kept copy is found whatever the answer's
 // Vary says and in any of the caches; with none, the network is tried a second time after a short pause; and if the caches themselves
 // stumble (a version switching), the request simply goes to the network
+// A photo is kept only when it is really the site's own file: an image, not redirected, with the ETag the site's server puts on every file.
+// A filter (NetFree) may answer a photo it has not approved yet with a blank picture of its own; kept, that blank was shown again and
+// again instead of the photo (Moshe, 16.11.2026: the home banner white). Such an answer is shown this once and never kept
+function ownPhoto(r) { return r.ok && !r.redirected && /^image\//.test(r.headers.get("content-type") || "") && !!r.headers.get("etag"); }
 function keptFirst(e, cacheName, trim) {
   var req = e.request;
   var net = function () {
@@ -95,7 +99,7 @@ function keptFirst(e, cacheName, trim) {
   e.respondWith(caches.open(cacheName).then(function (c) {
     return c.match(req, { ignoreVary: true }).then(function (hit) { return hit || caches.match(req, { ignoreVary: true }); }).then(function (hit) {
       var fresh = net().then(function (r) {
-        if (r.ok || r.type === "opaque") { c.put(req, r.clone()).then(function () { if (trim) trimCache(c, trim); }).catch(function () {}); }
+        if (cacheName === MEDIA ? ownPhoto(r) : (r.ok || r.type === "opaque")) { c.put(req, r.clone()).then(function () { if (trim) trimCache(c, trim); }).catch(function () {}); }
         return r;
       });
       if (hit) { fresh.catch(function () {}); return hit; }
