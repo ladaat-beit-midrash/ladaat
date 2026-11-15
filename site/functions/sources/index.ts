@@ -98,7 +98,7 @@ Deno.serve(async (req) => {
       if (text == null) {
         const r = await fetch(RAW + enc(path));
         if (r.status === 404) return reply({ error: "הספר לא נמצא בספרייה", code: "not_found" }, 404);
-        if (!r.ok) return reply({ error: "הספרייה לא זמינה כרגע. נסו שוב בעוד רגע.", code: "busy" }, 502);
+        if (!r.ok) return reply({ error: "הספרייה לא זמינה כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
         const pieces = cut(await r.text());
         const rows = Object.keys(pieces).map((k) => ({ key: path + "#" + k, text: pieces[k] }));
         for (let i = 0; i < rows.length; i += 200) await admin.from("source_cache").upsert(rows.slice(i, i + 200));
@@ -109,6 +109,6 @@ Deno.serve(async (req) => {
     }
     return reply({ error: "פעולה לא מוכרת" }, 400);
   } catch (e) {
-    return reply({ error: "הספרייה לא זמינה כרגע. נסו שוב בעוד רגע.", detail: String((e as Error).message || e) }, 502);
+    return reply({ error: "הספרייה לא זמינה כרגע. נסה שוב בעוד רגע.", detail: String((e as Error).message || e) }, 502);
   }
 });

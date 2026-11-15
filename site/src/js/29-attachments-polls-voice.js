@@ -538,7 +538,7 @@
     var n = err && err.name;
     if (n === "NotAllowedError" || n === "SecurityError") return "הגישה למיקרופון נחסמה. כדי להקליט, יש להתיר את המיקרופון לאתר הזה (בסמל שליד כתובת האתר) ולנסות שוב.";
     if (n === "NotFoundError" || n === "OverconstrainedError") return "לא נמצא מיקרופון במחשב.";
-    if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגרו אותה ונסה שוב.";
+    if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגור אותה ונסה שוב.";
     return "לא הצלחנו להפעיל את המיקרופון.";
   }
   function voiceBtn(key) {

@@ -8198,7 +8198,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         h("ol", null,
           h("li", { text: navOn() ? "בסרגל העליון: ״בית המדרש״ הוא דף הבית, ו״הפורום״ הוא המקום של כל הכתיבה, בלשוניות: הכול, דיונים, מאמרים והשראות." : "בסרגל הצד, מימין: ״" + home + "״ הוא דף הבית, ו״" + forum + "״ הוא המקום של הדיונים." }),
           h("li", { text: "נכנסים לדיון שמעניין אותך, קוראים, ומשיבים בתיבה שבתחתיתו." }),
-          h("li", { text: navOn() ? "רוצים לכתוב משהו משלך? ״כתיבה חדשה״ בסרגל העליון: בוחרים לאן זה הולך, ואז כותבים." : "רוצים לפתוח נושא משלך? כפתור הכתיבה בסרגל העליון פותח מאמר או דיון." }),
+          h("li", { text: navOn() ? "רוצה לכתוב משהו משלך? ״כתיבה חדשה״ בסרגל העליון: בוחרים לאן זה הולך, ואז כותבים." : "רוצה לפתוח נושא משלך? כפתור הכתיבה בסרגל העליון פותח מאמר או דיון." }),
           h("li", { text: "כותבים כמה מילים על עצמך בפרופיל, ובוחרים אילו מיילים לקבל." }),
           FEATURES.tour ? h("li", { text: "הסיור המודרך מראה את האתר צעד אחר צעד, בדקה אחת." }) : null),
         h("div", { class: "row" },
@@ -16411,7 +16411,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     var n = err && err.name;
     if (n === "NotAllowedError" || n === "SecurityError") return "הגישה למיקרופון נחסמה. כדי להקליט, יש להתיר את המיקרופון לאתר הזה (בסמל שליד כתובת האתר) ולנסות שוב.";
     if (n === "NotFoundError" || n === "OverconstrainedError") return "לא נמצא מיקרופון במחשב.";
-    if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגרו אותה ונסה שוב.";
+    if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגור אותה ונסה שוב.";
     return "לא הצלחנו להפעיל את המיקרופון.";
   }
   function voiceBtn(key) {
@@ -16572,7 +16572,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         h("span", { class: "chip pub", text: list.length + " בקשות" }),
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
-      h("p", { class: "legend", text: "מחפשים שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
+      h("p", { class: "legend", text: "מחפש שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
       list.length ? h("div", { class: "chav-grid" }, list.map(function (c) {
         var mine = c.by === state.me;
         return h("div", { class: "chav" },
@@ -17147,7 +17147,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
       if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
       window.LADAAT_DB.changePassword(p1.value).then(function (r) {
-        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא נשמרה. ייתכן שהקישור כבר אינו תקף. בקשו קישור חדש ב״שכחתי סיסמה״."; return; }
+        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא נשמרה. ייתכן שהקישור כבר אינו תקף. בקש קישור חדש ב״שכחתי סיסמה״."; return; }
         ui.recovery = false; try { history.replaceState(null, "", location.pathname); } catch (x) {}
         window.LADAAT_DB.session().then(function (s) { if (s) startSession(s.user.id).then(function () { toast("הסיסמה הוחלפה. מעכשיו נכנסים איתה."); }); else render(); });
       }, function () { er.textContent = "הסיסמה לא נשמרה. נסה שוב בעוד רגע."; });
@@ -17451,7 +17451,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
             } }, "שכחתי סיסמה"),
             h("p", { class: "small-note", text: T("gate.loginNote") })),
           myApp ? null : h("div", { class: "join-cta" },
-            h("div", { class: "or-line" }, h("span", { text: "עדיין לא חברים?" })),
+            h("div", { class: "or-line" }, h("span", { text: "עדיין לא חבר?" })),
             h("button", { class: "btn quiet wide", type: "button", onclick: function () { ui.gateView = "join"; render(); toTop(); } }, "הצטרפות לבית המדרש"),
             h("p", { class: "small-note", text: T("gate.about") })),
           h("div", { class: "demo-entry" },
@@ -18287,7 +18287,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     }
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "חברי הקבוצה" },
       h("h3", { text: "חברי הקבוצה ״" + f.name + "״" }),
-      h("p", { text: "מי שתוציאו לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
+      h("p", { text: "מי שתוציא לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
       h("ul", { class: "inner-admin" }, f.members.filter(function (id) { return id !== state.me; }).map(function (id) {
         return h("li", null, avatar(id, "sm"), h("b", { text: user(id).name }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { remove(id); } }, "הוצאה מהקבוצה"));

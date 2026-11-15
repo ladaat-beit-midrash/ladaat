@@ -88,7 +88,7 @@
       if (p1.value.length < 8) { er.textContent = "הסיסמה צריכה להיות באורך 8 תווים לפחות."; p1.focus(); return; }
       if (p1.value !== p2.value) { er.textContent = "שתי הסיסמאות אינן זהות."; p2.focus(); return; }
       window.LADAAT_DB.changePassword(p1.value).then(function (r) {
-        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא נשמרה. ייתכן שהקישור כבר אינו תקף. בקשו קישור חדש ב״שכחתי סיסמה״."; return; }
+        if (r && r.error) { er.textContent = r.error.he || "הסיסמה לא נשמרה. ייתכן שהקישור כבר אינו תקף. בקש קישור חדש ב״שכחתי סיסמה״."; return; }
         ui.recovery = false; try { history.replaceState(null, "", location.pathname); } catch (x) {}
         window.LADAAT_DB.session().then(function (s) { if (s) startSession(s.user.id).then(function () { toast("הסיסמה הוחלפה. מעכשיו נכנסים איתה."); }); else render(); });
       }, function () { er.textContent = "הסיסמה לא נשמרה. נסה שוב בעוד רגע."; });
@@ -392,7 +392,7 @@
             } }, "שכחתי סיסמה"),
             h("p", { class: "small-note", text: T("gate.loginNote") })),
           myApp ? null : h("div", { class: "join-cta" },
-            h("div", { class: "or-line" }, h("span", { text: "עדיין לא חברים?" })),
+            h("div", { class: "or-line" }, h("span", { text: "עדיין לא חבר?" })),
             h("button", { class: "btn quiet wide", type: "button", onclick: function () { ui.gateView = "join"; render(); toTop(); } }, "הצטרפות לבית המדרש"),
             h("p", { class: "small-note", text: T("gate.about") })),
           h("div", { class: "demo-entry" },

@@ -7,7 +7,7 @@
         h("span", { class: "chip pub", text: list.length + " בקשות" }),
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
-      h("p", { class: "legend", text: "מחפשים שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
+      h("p", { class: "legend", text: "מחפש שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
       list.length ? h("div", { class: "chav-grid" }, list.map(function (c) {
         var mine = c.by === state.me;
         return h("div", { class: "chav" },

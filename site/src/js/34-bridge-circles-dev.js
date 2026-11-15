@@ -178,7 +178,7 @@
     }
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "חברי הקבוצה" },
       h("h3", { text: "חברי הקבוצה ״" + f.name + "״" }),
-      h("p", { text: "מי שתוציאו לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
+      h("p", { text: "מי שתוציא לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
       h("ul", { class: "inner-admin" }, f.members.filter(function (id) { return id !== state.me; }).map(function (id) {
         return h("li", null, avatar(id, "sm"), h("b", { text: user(id).name }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { remove(id); } }, "הוצאה מהקבוצה"));

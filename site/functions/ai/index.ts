@@ -102,17 +102,17 @@ async function takeGemini(g: Gate, model: string, tokens: number, again = true, 
       const q = (await g.admin.rpc("ai_gemini_today", { member: g.member })).data || { total: 0, mine: 0, minute: 0 };
       if (q.total >= L.daily || (!g.auto && q.total >= L.daily - L.reserve)) throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
       if (g.cap && q.mine >= g.cap) throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + g.cap + " פניות). היא מתחדשת מחר בבוקר.");
-      if (q.minute >= L.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+      if (q.minute >= L.perMinute) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
       return;
     }
-    throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");   // never call Google without a place
+    throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");   // never call Google without a place
   }
   if (data?.ok) return;
   const why = data?.why;
   // a member waiting gets one calm second try after a short pause; a job in the background just stops and goes on in its next run
   if (why === "busy" && again && !g.bg) { await wait(6000); return takeGemini(g, model, tokens, false, keyN, nKeys); }
   if (why === "member") throw new AIError("member_cap", "הגעת למכסה היומית שלך (" + g.cap + " פניות). היא מתחדשת מחר בבוקר.");
-  if (why === "busy") throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+  if (why === "busy") throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
   if (why === "too_big") throw new AIError("too_big", "הטקסט ארוך מדי לבקשה הזו.");
   if (why === "model_day") throw new AIError("model_day", "המכסה החינמית של הדגם הזה הסתיימה להיום.");
   throw new AIError("free_quota", "המכסה החינמית של היום הסתיימה. היא מתחדשת מחר בבוקר.");
@@ -132,11 +132,11 @@ async function geminiFetch(g: Gate, model: string, payload: Record<string, unkno
     if ((r.status === 429 || r.status === 503) && !last) { await r.body?.cancel(); continue; }
     if (r.status === 429 || r.status === 503) { await r.body?.cancel(); await wait(5000); await takeGemini(g, model, tokens, true, k.n, keys.length); r = await send(k.key); }
     const j = await r.json().catch(() => ({}));
-    if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+    if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
     if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
     return { r, j };
   }
-  throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+  throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
 }
 
 // How the assistant answers: a voice shared by every task, then each task's own role, length and structure, and a
@@ -272,7 +272,7 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
       }),
     });
     const j = await r.json();
-    if (r.status === 429 || r.status === 529) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסו שוב בעוד דקה.");
+    if (r.status === 429 || r.status === 529) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
     if (!r.ok) throw new AIError("provider", "Anthropic: " + (j?.error?.message || r.status));
     const text = (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
     return { text, tin: j.usage?.input_tokens || 0, tout: j.usage?.output_tokens || 0 };
