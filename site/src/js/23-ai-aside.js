@@ -38,7 +38,9 @@
     var log = chatLog(ctx.key);
     var body = h("div", { class: "aside-body" },
       log.length ? log.map(function (m, i) {
-        return h("div", { class: "msg " + (m.role === "user" ? "q" : "a") + (m.pending ? " pending" : ""), id: "ai-msg-" + i, text: m.text });
+        var el = h("div", { class: "msg " + (m.role === "user" ? "q" : "a") + (m.pending ? " pending" : ""), id: "ai-msg-" + i });
+        if (m.role === "user" || m.pending || m.failed) el.textContent = m.text; else aiLinked(m, ctx).forEach(function (n) { el.appendChild(n); });
+        return el;
       }) : [
         h("div", { class: "private-note", text: "שאל את העוזר על הדיון. השיחה כאן פרטית: רק אתה רואה אותה, והיא לא מופיעה בפורום." }),
         h("div", { class: "suggest" }, [
@@ -72,6 +74,36 @@
     if (!s || s.public) return base;
     return base + " זהו מרחב פרטי (״" + spaceTitleNeutral(s) + "״): ענה רק על מה שנשאל, בלי להרחיב לנושאים שלא עלו בשאלה. אם יש נושאים נוספים שכדאי להתייחס אליהם, הצע זאת בשורה אחת בסוף (למשל: ״אם תרצה, אוכל להתייחס גם ל...״), בלי לפרט אותם.";
   }
+  // links in the assistant's answer (Yossi Cohen, 15.11.2026: "שלא יצטרכו לחפש"): "#12" is the message with that number in what the assistant
+  // read, and an exact title of a discussion the member may see is that discussion. Both become quiet links; the rest stays plain text
+  function aiLinked(m, ctx) {
+    var text = String(m.text || ""), out = [];
+    var ids = m.ids || (ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : []).map(function (p) { return p.id; });
+    function where(pid) {
+      if (ctx.t) return [ctx.s.id, ctx.t.id, pid];
+      if (ctx.s.kind === "chat") return [ctx.s.id, null, pid];
+      var t = state.threads.find(function (x) { return x.spaceId === ctx.s.id && x.posts.some(function (p) { return p.id === pid; }); });
+      return t ? [ctx.s.id, t.id, pid] : null;
+    }
+    var byTitle = {};
+    state.threads.forEach(function (t) { var s = space(t.spaceId); if (s && canSee(s) && !threadHidden(t) && (t.title || "").trim().length >= 6) byTitle[t.title.trim()] = t; });
+    var titles = Object.keys(byTitle).sort(function (a, b) { return b.length - a.length; }).slice(0, 400)
+      .map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); });
+    var re = new RegExp("#(\\d{1,4})" + (titles.length ? "|" + titles.join("|") : ""), "g"), at = 0, mt;
+    function link(label, to) {
+      return h("button", { class: "ai-ref", type: "button", title: "מעבר", onclick: function () { go(to[0], to[1], to[2] || null); } }, label);
+    }
+    while ((mt = re.exec(text))) {
+      var to = null;
+      if (mt[1]) { var pid = ids[Number(mt[1]) - 1]; to = pid ? where(pid) : null; }
+      else { var t = byTitle[mt[0]]; to = t ? [t.spaceId, t.id] : null; }
+      if (!to) continue;
+      if (mt.index > at) out.push(document.createTextNode(text.slice(at, mt.index)));
+      out.push(link(mt[0], to)); at = mt.index + mt[0].length;
+    }
+    if (at < text.length) out.push(document.createTextNode(text.slice(at)));
+    return out;
+  }
   function askHelper(ctx, question, ok) {
     if (ui.aiBusy || !needSample()) return;
     if (!ok) return aiGate("ask", [ctx.s], function (c) { askHelper(ctx, question, { consent: c }); });
@@ -83,6 +115,8 @@
       // the voice and the ground rules come from the server (PROMPTS.base and .ask in ai/index.ts); here only the task (15.11.2026)
       aiName(state.me) + " פונה אליך באופן פרטי, בחלונית צד; התשובה שלך לא מתפרסמת בפורום.\n" +
       privateRule(ctx.s) + "\n" +
+      "כשאתה מפנה להודעה, ציין את מספרה כמו בתוכן (#12). כשאתה מזכיר דיון, כתוב את כותרתו המדויקת. כך הם יהפכו אצל החבר לקישורים.\n" +
+      (!ctx.t && ctx.s.kind !== "chat" ? "הדיונים בפורום הזה: " + threadsOf(ctx.s.id).slice(0, 60).map(function (t) { return "״" + t.title + "״"; }).join(", ") + "\n" : "") +
       (aiCfg().answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + aiCfg().answerRules + "\n\n" : "") +
       guideText(ctx.s.id) +
       "המקום: " + whereText(ctx.s) + "\n" + (ctx.t ? "נושא השרשור: " + ctx.t.title + "\n" : "") +
@@ -93,6 +127,8 @@
 
     log.push({ role: "user", text: question });
     var ans = { role: "assistant", text: "חושב…", pending: true };
+    // the numbers the assistant saw: in a forum page they are of the last 60 messages, which move on, so the answer keeps them
+    if (!ctx.t && ctx.s.kind !== "chat") ans.ids = items.map(function (p) { return p.id; });
     log.push(ans);
     var idx = log.length - 1;
     ui.aiBusy = true; renderAside();
