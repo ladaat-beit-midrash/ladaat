@@ -226,7 +226,7 @@
       h("div", { class: "panel" }, groups.length ? h("ul", { class: "bell-list notes-list" }, groups.map(function (g) { return noteRow(g); }))
         : h("div", { class: "empty", text: f ? "אין עדכונים מהסוג הזה." : "אין עדכונים עדיין. כשמישהו יגיב לך, יתייג אותך או יזמין אותך, זה יופיע כאן." })));
   }
-  var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear", newthread: "book", favorite: "star" };
+  var NOTE_ICON = { tag: "msgs", like: "like", reply: "reply", invite: "people", event: "cal", follow: "bookmark", admin: "gear", newthread: "book", favorite: "star", tagprop: "book" };
   document.addEventListener("click", function () { if (ui.bellOpen) { ui.bellOpen = false; renderBell(); } });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.bellOpen && !ui.modal) { ui.bellOpen = false; renderBell(); var b = document.querySelector(".bell-btn"); if (b) b.focus(); } });
   // the account menu on the name (Moshe 12.11.2026): the member's own places in one quiet panel, in the bell's manner;

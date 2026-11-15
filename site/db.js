@@ -276,6 +276,8 @@
   // the server's read behind the copy the page already shows: then a whole drawing from it (the page's live hook, once it is set).
   // A member the management removed meanwhile: the copy goes, and the page opens again the usual way, which does not let them in
   function syncBehind(meId) {
+    // no answer to a short knock: the quiet "אין חיבור" line at once, not only when the whole read gives up (seen 6-10 seconds late)
+    reachable().then(function (ok) { if (!ok && meNow === meId) setOffline(true); });
     loadServer(meId).then(function (fresh) {
       if (meNow !== meId) return;
       if (fresh === null) { offClear(); location.reload(); return; }
@@ -1231,7 +1233,8 @@
   function archSoon() {
     if (!RECENT_DAYS || archT || archBusy || !offOn() || Date.now() - archLast < 600000) return;   // without recentDays the page already reads everything
     // gently: 15 seconds after the sign-in, and then only at an idle moment of the browser, so the site itself never waits for it
-    var run = function () { archSync().catch(function (e) { archBusy = false; logFail("offline archive", e); }); };
+    // a try that met no network does not count: the next read that reaches the server schedules it again (15.11.2026)
+    var run = function () { archSync().catch(function (e) { archBusy = false; if (netErr(e)) archLast = 0; else logFail("offline archive", e); }); };
     archT = setTimeout(function () { archT = null; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 30000 }); else run(); }, 15000);
   }
   // how much room the browser gives: asked to keep this site's data (persist), and 30 days instead of 90 when under 150MB are free

@@ -1,13 +1,66 @@
   // any member can tag a thread from the fixed list; the author and the admin can also remove tags.
   // the tag's options open on hover (or keyboard focus), with no arrow to click
+  // a tag added to someone else's discussion is a proposal (update-123, Moshe 15.11.2026): its author or the committee approves it, and with
+  // no answer in two days it is approved by itself. The proposals of a discussion are read once per visit (tag_proposals_for)
+  var tagProps = {}, tagPropsAsked = {};
+  function loadTagProps(t) {
+    if (!LIVE || tagPropsAsked[t.id]) return;
+    tagPropsAsked[t.id] = true;
+    window.LADAAT_DB.client.rpc("tag_proposals_for", { thread: t.id }).then(function (r) {
+      if (r.error) return;
+      var rows = r.data || [];
+      if (!rows.length) return;
+      tagProps[t.id] = rows;
+      renderMain();
+    });
+  }
   function tagEditor(t, canRemove) {
     var open = ui.tagAdd === t.id;
-    var free = shownTags().filter(function (c) { return (t.tags || []).indexOf(c) === -1 && (isAdmin() || !(state.tagMarried || {})[c]); });   // married: only when opened (update-59.sql)
+    loadTagProps(t);
+    var props = tagProps[t.id] || [];
+    var pendingTags = props.map(function (p) { return p.tag; });
+    var free = shownTags().filter(function (c) { return (t.tags || []).indexOf(c) === -1 && pendingTags.indexOf(c) === -1 && (isAdmin() || !(state.tagMarried || {})[c]); });   // married: only when opened (update-59.sql)
     function addTag(v) {
       t.tags = t.tags || [];
+      if (LIVE && t.author !== state.me && !isAdmin()) {
+        window.LADAAT_DB.client.rpc("tag_propose", { thread: t.id, tag: v }).then(function (r) {
+          if (r.error) { toast("לא הצלחתי לשלוח את ההצעה. נסה שוב."); return; }
+          ui.tagAdd = null;
+          tagProps[t.id] = tagProps[t.id] || [];
+          tagProps[t.id].push({ tag: v, mine: true });
+          renderMain();
+          toast("ההצעה נשלחה לכותב הדיון. אם לא יענה תוך יומיים, התגית תתווסף מעצמה.");
+        });
+        return;
+      }
       if (state.categories.indexOf(v) !== -1 && t.tags.indexOf(v) === -1) t.tags.push(v);
       ui.tagAdd = null; save(); render(); toast("התגית נוספה");
     }
+    var propEls = props.map(function (p) {
+      if (p.can_decide) {
+        return h("span", { class: "tag-prop" }, "＋ " + p.tag, h("small", { text: " · הציע " + first(p.by_member) }),
+          h("button", { class: "act", type: "button", onclick: function () {
+            window.LADAAT_DB.client.rpc("tag_decide", { proposal: p.id, ok: true }).then(function (r) {
+              if (r.error) { toast("לא הצלחתי לאשר. נסה שוב."); return; }
+              tagProps[t.id] = (tagProps[t.id] || []).filter(function (x) { return x.id !== p.id; });
+              // the page may have been drawn again meanwhile: the discussion as it is now, not the one this bar was drawn from
+              var tt = thread(t.id) || t; tt.tags = tt.tags || []; if (tt.tags.indexOf(p.tag) === -1) tt.tags.push(p.tag);
+              renderMain(); toast("התגית נוספה");
+            });
+          } }, "אישור"),
+          h("button", { class: "act", type: "button", onclick: function () {
+            window.LADAAT_DB.client.rpc("tag_decide", { proposal: p.id, ok: false }).then(function (r) {
+              if (r.error) { toast("לא הצלחתי לדחות. נסה שוב."); return; }
+              tagProps[t.id] = (tagProps[t.id] || []).filter(function (x) { return x.id !== p.id; });
+              renderMain(); toast("ההצעה נדחתה");
+            });
+          } }, "לא"));
+      }
+      if (p.mine) {
+        return h("span", { class: "tag-prop mine", title: "ממתין לאישור כותב הדיון" }, p.tag + " · ממתין לאישור");
+      }
+      return null;
+    });
     return h("div", { class: "tagbar" },
       (t.tags || []).map(function (g) {
         // removing a tag is tucked inside its hover menu, so a stray click never deletes it
@@ -19,6 +72,7 @@
               t.tags = t.tags.filter(function (x) { return x !== g; }); save(); render(); toast("התגית הוסרה");
             } }, "הסרת התגית")) : null);
       }),
+      propEls,
       open ? [free.length ? free.map(function (c) { return h("button", { class: "tag-btn tag-pick", type: "button", onclick: function () { addTag(c); } }, "＋ " + c); })
                           : h("span", { class: "legend", text: "כל התגיות כבר מסומנות." }),
               h("button", { class: "act", type: "button", onclick: function () { ui.tagAdd = null; renderMain(); } }, "ביטול")]

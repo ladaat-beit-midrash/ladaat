@@ -84,17 +84,24 @@ function networkFirst(e, key, fallback) {
   }));
 }
 // the kept copy first, and a fresh one fetched behind it for next time
+// Sturdy (15.11.2026): the font sheet failed once while a new version was taking over. The kept copy is found whatever the answer's
+// Vary says and in any of the caches; with none, the network is tried a second time after a short pause; and if the caches themselves
+// stumble (a version switching), the request simply goes to the network
 function keptFirst(e, cacheName, trim) {
+  var req = e.request;
+  var net = function () {
+    return fetch(req).catch(function () { return new Promise(function (ok) { setTimeout(ok, 800); }).then(function () { return fetch(req); }); });
+  };
   e.respondWith(caches.open(cacheName).then(function (c) {
-    return c.match(e.request).then(function (hit) {
-      var fresh = fetch(e.request).then(function (r) {
-        if (r.ok || r.type === "opaque") { c.put(e.request, r.clone()).then(function () { if (trim) trimCache(c, trim); }).catch(function () {}); }
+    return c.match(req, { ignoreVary: true }).then(function (hit) { return hit || caches.match(req, { ignoreVary: true }); }).then(function (hit) {
+      var fresh = net().then(function (r) {
+        if (r.ok || r.type === "opaque") { c.put(req, r.clone()).then(function () { if (trim) trimCache(c, trim); }).catch(function () {}); }
         return r;
       });
       if (hit) { fresh.catch(function () {}); return hit; }
       return fresh;
     });
-  }));
+  }).catch(function () { return fetch(req); }));
 }
 function trimCache(c, max) { c.keys().then(function (ks) { if (ks.length > max) return Promise.all(ks.slice(0, ks.length - max).map(function (k) { return c.delete(k); })); }).catch(function () {}); }
 
