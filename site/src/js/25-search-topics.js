@@ -172,7 +172,12 @@
     if (f.where === "private" && x.s.public) return false;
     if (f.where === "chat" && x.s.kind !== "chat") return false;
     // the state of the discussion (Moshe 15.11.2026): answered by someone other than who opened it, not answered yet, or left as "תיקו"
-    if (f.state) { if (!x.t) return false; var st = threadState(x.t); if (st !== f.state && !(f.state === "answered" && st === "teiku")) return false; }
+    if (f.state) {
+      if (!x.t) return false;
+      // an older discussion found by the server is not on the page yet: it is read, and until then it is not counted as either
+      if (!thread(x.t.id)) { stateLoad(x.t.id); return false; }
+      var st = threadState(x.t); if (st !== f.state && !(f.state === "answered" && st === "teiku")) return false;
+    }
     return true;
   }
   function searchScore(x, q, ws) {
@@ -192,6 +197,12 @@
     if (x.p.author === state.me) v += R.mine;
     return v;
   }
+  var STATE_LOAD = {};
+  function stateLoad(id) {
+    if (STATE_LOAD[id] || !LIVE || !window.LADAAT_DB.loadThread || Object.keys(STATE_LOAD).length >= 60) return;
+    STATE_LOAD[id] = 1; window.LADAAT_DB.loadThread(id);
+  }
+  function stateWaiting() { return Object.keys(STATE_LOAD).filter(function (id) { return !thread(id) && !(window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(id)); }).length; }
   function threadState(t) {
     if (t.teiku) return "teiku";
     return (t.posts || []).some(function (p) { return !p.deleted && p.author !== t.author && p.author !== AI; }) ? "answered" : "unanswered";
@@ -307,6 +318,7 @@
       h("form", { class: "search-modal", style: "max-width:520px", onsubmit: function (e) { e.preventDefault(); var v = document.getElementById("search-again").value.trim(); ui.q = v; renderMain(); } },
         (function () { var i = h("input", { id: "search-again", type: "search", placeholder: "חיפוש נוסף", "aria-label": "חיפוש" }); i.value = q; return i; })()),
       q.length >= 2 ? searchFilters() : null,
+      q.length >= 2 && ui.sf && ui.sf.state && stateWaiting() ? h("p", { class: "legend", text: "בודק את מצב הדיונים הישנים…" }) : null,
       // the member's filter stopped the search through all the history: said plainly, with what the page found by itself
       q.length >= 2 && offlineNow() ? h("p", { class: "legend search-local", text: "אין חיבור: החיפוש עובר על מה שנשמר במחשב הזה." }) : null,
       srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
