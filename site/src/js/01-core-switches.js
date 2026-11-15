@@ -90,6 +90,7 @@
   var SRC_PEEK = true;       // resting on a source shows its text in a small card
   var READ_TIME = true;      // an estimated reading time on articles
   var AUTO_REF = true;       // a Bavli reference typed in a message ("ברכות ח ע״א") opens the source
+  var GOD_NAME = true;       // the Name is shown as ה׳ (and אלהים as אלקים) in messages, previews and sources: the display only (godName)
   var DRAFTS_LIST = true;    // the publish page lists unfinished drafts and counts words
   var PERSONAL_SETTINGS = true; // each member's "הגדרות אישיות" page
   var DESIGNS = {
@@ -340,7 +341,7 @@
         if (!loc) throw { none: true };
         return lib({ action: "piece", path: loc.path, ref: loc.at });
       }).then(function (r) {
-        var t = String(r && r.text || "").replace(/\s+/g, " ").trim(); t = t.length > 280 ? t.slice(0, 280) + "…" : t;
+        var t = godName(String(r && r.text || "")).replace(/\s+/g, " ").trim(); t = t.length > 280 ? t.slice(0, 280) + "…" : t;
         peekMem[ref] = t || "המקור ריק."; if (cur === el) fill(ref, peekMem[ref]);
       }).catch(function (e) { if (cur === el) fill(ref, e && e.none ? "המקור הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע.", true); });
     }

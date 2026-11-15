@@ -3913,6 +3913,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   var SRC_PEEK = true;       // resting on a source shows its text in a small card
   var READ_TIME = true;      // an estimated reading time on articles
   var AUTO_REF = true;       // a Bavli reference typed in a message ("ברכות ח ע״א") opens the source
+  var GOD_NAME = true;       // the Name is shown as ה׳ (and אלהים as אלקים) in messages, previews and sources: the display only (godName)
   var DRAFTS_LIST = true;    // the publish page lists unfinished drafts and counts words
   var PERSONAL_SETTINGS = true; // each member's "הגדרות אישיות" page
   var DESIGNS = {
@@ -4163,7 +4164,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         if (!loc) throw { none: true };
         return lib({ action: "piece", path: loc.path, ref: loc.at });
       }).then(function (r) {
-        var t = String(r && r.text || "").replace(/\s+/g, " ").trim(); t = t.length > 280 ? t.slice(0, 280) + "…" : t;
+        var t = godName(String(r && r.text || "")).replace(/\s+/g, " ").trim(); t = t.length > 280 ? t.slice(0, 280) + "…" : t;
         peekMem[ref] = t || "המקור ריק."; if (cur === el) fill(ref, peekMem[ref]);
       }).catch(function (e) { if (cur === el) fill(ref, e && e.none ? "המקור הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע.", true); });
     }
@@ -5036,7 +5037,24 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
       .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
   }
-  function snippet(text, n) { text = plain(text).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
+  function snippet(text, n) { text = godName(plain(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
+  // "שמירת שם ה׳" (Moshe 15.11.2026, from a member's request): what the site SHOWS of a message or a source writes the Name as people write it
+  // on paper that may be thrown away. What is stored does not change (editing shows the words as written, search finds them).
+  //   יהוה, with or without vowels and cantillation, and with a prefix letter (ליהוה, ויהוה)        -> ה׳ (ל־ה׳ keeps its prefix: לה׳)
+  //   אלהים and its forms (אלוהים, אלהינו, אלהיך, אלהיכם, אלהיו, אלהי, אלוה), with a prefix             -> the ה becomes ק (אלקים)
+  //   אדני as a word of its own (with ו before it at most)                                               -> אד־ני
+  // "אלה" (these) and "אדוני" (with ו: my master) are left as they are
+  var GN_M = "[\\u0591-\\u05C7]*";
+  var GN_YHVH = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])([ובלמהכש]" + GN_M + "){0,3}?י" + GN_M + "ה" + GN_M + "ו" + GN_M + "ה" + GN_M + "(?![\\u05D0-\\u05EA])", "g");
+  var GN_ELOKIM = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:[ובלמהכש]" + GN_M + "){0,3}א" + GN_M + "ל" + GN_M + "(?:ו" + GN_M + ")?)ה(" + GN_M + "(?:י" + GN_M + "ם|י" + GN_M + "נ" + GN_M + "ו|י" + GN_M + "ך|י" + GN_M + "כ" + GN_M + "[םן]|י" + GN_M + "ו|י" + GN_M + "ה" + GN_M + "[םן]|י)" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  var GN_ELOAH = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:[ובלמהכש]" + GN_M + "){0,3}א" + GN_M + "ל" + GN_M + "ו" + GN_M + ")ה(" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  var GN_ADNY = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:ו" + GN_M + ")?א" + GN_M + "ד" + GN_M + ")(נ" + GN_M + "י" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  function godName(t) {
+    t = String(t == null ? "" : t);
+    if (typeof GOD_NAME === "undefined" || !GOD_NAME || !/[א-ת]/.test(t)) return t;
+    return t.replace(GN_YHVH, function (all, before, pre) { var m = /^[\s\S]*?(?=י)/.exec(all.slice(before.length)); return before + (m ? m[0] : "") + "ה׳"; })
+      .replace(GN_ELOKIM, "$1$2ק$3").replace(GN_ELOAH, "$1$2ק$3").replace(GN_ADNY, "$1$2־$3");
+  }
   function scopeLabel(sc) { if (sc === "all") return "כל הרשת"; var s = space(sc); return s ? spaceTitleNeutral(s) : "מרחב שנמחק"; }
 
   // ----- read state: each person has a "read up to" time per thread and per chat -----
@@ -5191,7 +5209,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   // Each place is fetched once, kept for this visit and in this browser (a source never changes: the library is one fixed commit), so it costs nothing to see it again.
   var SRC_OPEN = 240, srcPrev = {};
   function srcClip(t) {
-    t = String(t || "").replace(/\s+/g, " ").trim();
+    t = godName(String(t || "")).replace(/\s+/g, " ").trim();
     if (t.length <= SRC_OPEN) return { text: t, more: false };
     var cut = t.slice(0, SRC_OPEN), sp = cut.lastIndexOf(" ");
     return { text: (sp > SRC_OPEN * .6 ? cut.slice(0, sp) : cut) + "…", more: true };
@@ -5204,7 +5222,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     return (srcPrev[k] = libResolve(x).then(function (loc) {
       if (!loc) return null;
       return lib({ action: "piece", path: loc.path, ref: loc.at }).then(function (r) {
-        var t = r.text || "";
+        var t = godName(r.text || "");
         if (loc.n) { var line = t.split("\n").find(function (l) { return l.indexOf("(" + libLetters(loc.n) + ")") === 0; }); if (line) t = line.replace(/^\([א-ת]+\)\s*/, ""); }
         var c = srcClip(t.split("\n").slice(0, 6).join(" "));
         if (c.text) try { localStorage.setItem("ladaat:srcopen:" + k, t.split("\n").slice(0, 6).join(" ").slice(0, 400)); } catch (e) {}
@@ -12227,7 +12245,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         var rashi = loc.cat === "bavli" ? loc.path.replace("/תלמוד בבלי/", "/תלמוד בבלי/ראשונים/רשי/").replace(/\/([^/]+)\.txt$/, "/רשי על $1.txt") : null;
         return Promise.all([lib({ action: "piece", path: loc.path, ref: loc.at }),
           rashi ? lib({ action: "piece", path: rashi, ref: loc.at }).then(function (r) { return r; }, function () { return null; }) : null])
-          .then(function (r) { m.text = r[0].text; m.rashi = r[1] && r[1].text; });
+          .then(function (r) { m.text = godName(r[0].text); m.rashi = r[1] && godName(r[1].text); });
       }).catch(function (e) { m.err = e.code === "not_found" ? "המקום הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע. נסה שוב בעוד רגע."; })
         .then(function () { m.loading = false; m.loaded = true; if (ui.modal === m) renderModal(); });
     }
@@ -15713,6 +15731,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   var REF_RE = new RegExp("(?:מסכת )?(" + BAVLI.join("|") + ") (?:דף )?([א-ת](?:[\"״׳']?[א-ת]){0,2})[\"״׳']? ?(ע[\"״']?[אב](?![א-ת])|[.:](?=\\s|$|[,)]))", "g");
   var DAF_NUM = /^(ק|ר|ש|ת)?(טו|טז|[יכלמנסעפצ]?[א-ט]?)$/;
   function appendText(el, s) {
+    s = godName(s);   // the Name as ה׳, on the screen only (03a-state)
     if (!AUTO_REF || !s || !myPref("autoRef") || !/[א-ת]/.test(s)) { el.appendChild(document.createTextNode(s)); return; }
     var last = 0, m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(s))) {
@@ -17965,7 +17984,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     quotesEnsure();
     var mine = QUOTES.list.filter(function (x) { return x.author !== state.me && x.author !== TEST_ACCOUNT && x.excerpt && x.thread_id && space(x.space_id) && canSee(space(x.space_id)); });
     var seen = pr.quotePopSeen || [], pool = mine.filter(function (x) { return seen.indexOf(x.post_id) === -1; });
-    if (!pool.length) { if (!mine.length) { QPOP.why = "none:" + QUOTES.list.length; return; } pool = mine; seen = []; }
+    if (!pool.length) { if (!mine.length) { QPOP.why = "none:" + QUOTES.list.map(function (x) { return [x.author !== state.me, x.author !== TEST_ACCOUNT, !!x.excerpt, !!x.thread_id, !!space(x.space_id), !!(space(x.space_id) && canSee(space(x.space_id)))].map(Number).join(""); }).join(","); return; } pool = mine; seen = []; }
     pool = pool.slice().sort(function (a, b) { return String(b.decided_at).localeCompare(String(a.decided_at)); }).slice(0, 20);
     var x = pool[Math.floor(Math.random() * pool.length)];
     pr.quotePopAt = Date.now(); pr.quotePopSeen = seen.concat(x.post_id).slice(-80); save();

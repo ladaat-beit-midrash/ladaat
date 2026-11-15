@@ -3,7 +3,7 @@
   // Each place is fetched once, kept for this visit and in this browser (a source never changes: the library is one fixed commit), so it costs nothing to see it again.
   var SRC_OPEN = 240, srcPrev = {};
   function srcClip(t) {
-    t = String(t || "").replace(/\s+/g, " ").trim();
+    t = godName(String(t || "")).replace(/\s+/g, " ").trim();
     if (t.length <= SRC_OPEN) return { text: t, more: false };
     var cut = t.slice(0, SRC_OPEN), sp = cut.lastIndexOf(" ");
     return { text: (sp > SRC_OPEN * .6 ? cut.slice(0, sp) : cut) + "…", more: true };
@@ -16,7 +16,7 @@
     return (srcPrev[k] = libResolve(x).then(function (loc) {
       if (!loc) return null;
       return lib({ action: "piece", path: loc.path, ref: loc.at }).then(function (r) {
-        var t = r.text || "";
+        var t = godName(r.text || "");
         if (loc.n) { var line = t.split("\n").find(function (l) { return l.indexOf("(" + libLetters(loc.n) + ")") === 0; }); if (line) t = line.replace(/^\([א-ת]+\)\s*/, ""); }
         var c = srcClip(t.split("\n").slice(0, 6).join(" "));
         if (c.text) try { localStorage.setItem("ladaat:srcopen:" + k, t.split("\n").slice(0, 6).join(" ").slice(0, 400)); } catch (e) {}

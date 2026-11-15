@@ -294,7 +294,24 @@
       .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
       .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
   }
-  function snippet(text, n) { text = plain(text).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
+  function snippet(text, n) { text = godName(plain(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
+  // "שמירת שם ה׳" (Moshe 15.11.2026, from a member's request): what the site SHOWS of a message or a source writes the Name as people write it
+  // on paper that may be thrown away. What is stored does not change (editing shows the words as written, search finds them).
+  //   יהוה, with or without vowels and cantillation, and with a prefix letter (ליהוה, ויהוה)        -> ה׳ (ל־ה׳ keeps its prefix: לה׳)
+  //   אלהים and its forms (אלוהים, אלהינו, אלהיך, אלהיכם, אלהיו, אלהי, אלוה), with a prefix             -> the ה becomes ק (אלקים)
+  //   אדני as a word of its own (with ו before it at most)                                               -> אד־ני
+  // "אלה" (these) and "אדוני" (with ו: my master) are left as they are
+  var GN_M = "[\\u0591-\\u05C7]*";
+  var GN_YHVH = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])([ובלמהכש]" + GN_M + "){0,3}?י" + GN_M + "ה" + GN_M + "ו" + GN_M + "ה" + GN_M + "(?![\\u05D0-\\u05EA])", "g");
+  var GN_ELOKIM = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:[ובלמהכש]" + GN_M + "){0,3}א" + GN_M + "ל" + GN_M + "(?:ו" + GN_M + ")?)ה(" + GN_M + "(?:י" + GN_M + "ם|י" + GN_M + "נ" + GN_M + "ו|י" + GN_M + "ך|י" + GN_M + "כ" + GN_M + "[םן]|י" + GN_M + "ו|י" + GN_M + "ה" + GN_M + "[םן]|י)" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  var GN_ELOAH = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:[ובלמהכש]" + GN_M + "){0,3}א" + GN_M + "ל" + GN_M + "ו" + GN_M + ")ה(" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  var GN_ADNY = new RegExp("(^|[^\\u05D0-\\u05EA\\u0591-\\u05C7])((?:ו" + GN_M + ")?א" + GN_M + "ד" + GN_M + ")(נ" + GN_M + "י" + GN_M + ")(?![\\u05D0-\\u05EA])", "g");
+  function godName(t) {
+    t = String(t == null ? "" : t);
+    if (typeof GOD_NAME === "undefined" || !GOD_NAME || !/[א-ת]/.test(t)) return t;
+    return t.replace(GN_YHVH, function (all, before, pre) { var m = /^[\s\S]*?(?=י)/.exec(all.slice(before.length)); return before + (m ? m[0] : "") + "ה׳"; })
+      .replace(GN_ELOKIM, "$1$2ק$3").replace(GN_ELOAH, "$1$2ק$3").replace(GN_ADNY, "$1$2־$3");
+  }
   function scopeLabel(sc) { if (sc === "all") return "כל הרשת"; var s = space(sc); return s ? spaceTitleNeutral(s) : "מרחב שנמחק"; }
 
   // ----- read state: each person has a "read up to" time per thread and per chat -----

@@ -158,7 +158,7 @@
     quotesEnsure();
     var mine = QUOTES.list.filter(function (x) { return x.author !== state.me && x.author !== TEST_ACCOUNT && x.excerpt && x.thread_id && space(x.space_id) && canSee(space(x.space_id)); });
     var seen = pr.quotePopSeen || [], pool = mine.filter(function (x) { return seen.indexOf(x.post_id) === -1; });
-    if (!pool.length) { if (!mine.length) { QPOP.why = "none:" + QUOTES.list.length; return; } pool = mine; seen = []; }
+    if (!pool.length) { if (!mine.length) { QPOP.why = "none:" + QUOTES.list.map(function (x) { return [x.author !== state.me, x.author !== TEST_ACCOUNT, !!x.excerpt, !!x.thread_id, !!space(x.space_id), !!(space(x.space_id) && canSee(space(x.space_id)))].map(Number).join(""); }).join(","); return; } pool = mine; seen = []; }
     pool = pool.slice().sort(function (a, b) { return String(b.decided_at).localeCompare(String(a.decided_at)); }).slice(0, 20);
     var x = pool[Math.floor(Math.random() * pool.length)];
     pr.quotePopAt = Date.now(); pr.quotePopSeen = seen.concat(x.post_id).slice(-80); save();

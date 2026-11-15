@@ -567,6 +567,7 @@
   var REF_RE = new RegExp("(?:מסכת )?(" + BAVLI.join("|") + ") (?:דף )?([א-ת](?:[\"״׳']?[א-ת]){0,2})[\"״׳']? ?(ע[\"״']?[אב](?![א-ת])|[.:](?=\\s|$|[,)]))", "g");
   var DAF_NUM = /^(ק|ר|ש|ת)?(טו|טז|[יכלמנסעפצ]?[א-ט]?)$/;
   function appendText(el, s) {
+    s = godName(s);   // the Name as ה׳, on the screen only (03a-state)
     if (!AUTO_REF || !s || !myPref("autoRef") || !/[א-ת]/.test(s)) { el.appendChild(document.createTextNode(s)); return; }
     var last = 0, m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(s))) {

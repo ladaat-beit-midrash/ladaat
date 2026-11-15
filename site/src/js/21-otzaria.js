@@ -216,7 +216,7 @@
         var rashi = loc.cat === "bavli" ? loc.path.replace("/תלמוד בבלי/", "/תלמוד בבלי/ראשונים/רשי/").replace(/\/([^/]+)\.txt$/, "/רשי על $1.txt") : null;
         return Promise.all([lib({ action: "piece", path: loc.path, ref: loc.at }),
           rashi ? lib({ action: "piece", path: rashi, ref: loc.at }).then(function (r) { return r; }, function () { return null; }) : null])
-          .then(function (r) { m.text = r[0].text; m.rashi = r[1] && r[1].text; });
+          .then(function (r) { m.text = godName(r[0].text); m.rashi = r[1] && godName(r[1].text); });
       }).catch(function (e) { m.err = e.code === "not_found" ? "המקום הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע. נסה שוב בעוד רגע."; })
         .then(function () { m.loading = false; m.loaded = true; if (ui.modal === m) renderModal(); });
     }
