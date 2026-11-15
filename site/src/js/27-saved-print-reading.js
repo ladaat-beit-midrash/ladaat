@@ -316,6 +316,9 @@
     e.preventDefault(); exportThread(s, t);
   });
   function printThread() {
+    // a long discussion is drawn in windows (threadWindow): the whole of it is drawn for the paper, and the window comes back after
+    var tw = ui.thread, keep = tw && ui.thWin ? ui.thWin[tw] : undefined;
+    if (tw) { ui.thWin = ui.thWin || {}; ui.thWin[tw] = 1e9; renderMain(); window.addEventListener("afterprint", function back() { window.removeEventListener("afterprint", back); if (keep === undefined) delete ui.thWin[tw]; else ui.thWin[tw] = keep; renderMain(); }); }
     document.body.classList.add("printing");
     var stamp = document.getElementById("print-stamp");
     if (!stamp) { stamp = h("div", { id: "print-stamp" }); document.getElementById("main").prepend(stamp); }

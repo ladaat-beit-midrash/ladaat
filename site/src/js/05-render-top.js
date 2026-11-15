@@ -460,6 +460,7 @@
     if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread); } }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null;
+    if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)

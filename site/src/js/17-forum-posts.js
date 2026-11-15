@@ -180,6 +180,80 @@
     return bar;
   }
 
+  // ---------- a long discussion is drawn in windows (Moshe 15.11.2026, from the AI team scan) ----------
+  // Measured on staging: a discussion of 400 messages took 0.7 s to draw, with ~13,700 elements, and every scroll and key was slow.
+  // Now only its newest messages are drawn (THREAD_WIN); above them one quiet line opens the earlier ones, by itself when it comes into
+  // view, keeping the place on the screen. The window always reaches down to what must be seen: the first message the member has not
+  // read (when not too far back) and a message a link or a search leads to (threadReveal, from flash). Printing opens it all first.
+  // items: the discussion's top-level pieces in their order (messages in continuous reading, roots in the tree); size(i): how many
+  // messages piece i draws; must: the index of the piece with the first unread message, or -1; holds(item, pid): does the piece hold that message
+  var THREAD_WIN = 80, THREAD_STEP = 120, THREAD_UNREAD_REACH = 250;
+  function threadWindow(t, items, size, must, holds) {
+    ui.thWin = ui.thWin || {};
+    var want = ui.thWin[t.id] || THREAD_WIN, n = items.length, start = n, drawn = 0;
+    while (start > 0 && drawn < want) { start--; drawn += size(start); }
+    var pid = ui.thShow && ui.thShow[t.id], reveal = pid ? threadIndexOf(items, holds, pid) : -1;
+    if (reveal >= 0 && reveal < start) start = reveal;
+    else if (must >= 0 && must < start) {
+      var far = 0; for (var i = must; i < start; i++) far += size(i);
+      if (far + drawn <= THREAD_UNREAD_REACH) start = must;
+    }
+    if (start > 0 && (start === reveal || start === must)) start--;   // one piece of context above it
+    var earlier = 0; for (var j = 0; j < start; j++) earlier += size(j);
+    return { start: start, earlier: earlier };
+  }
+  // the line above the window: "הודעות קודמות", opening THREAD_STEP more, by a click or by itself as it comes into view
+  function threadEarlier(t, w) {
+    if (!w.start) return null;
+    var btn = h("button", { class: "btn quiet thread-earlier", type: "button", title: "להציג את ההודעות שלפני אלה", style: "display:block;margin:4px auto 16px",
+      onclick: function () { open(); } }, "הודעות קודמות (" + w.earlier + ")");
+    var done = false;
+    function open() {
+      if (done) return; done = true;
+      // the first message under the line stays where it is on the screen
+      var anchor = null;
+      for (var n = btn.nextElementSibling; n && !anchor; n = n.nextElementSibling) anchor = n.matches && n.matches("[data-post]") ? n : n.querySelector && n.querySelector("[data-post]");
+      var aid = anchor && anchor.id, top0 = anchor ? anchor.getBoundingClientRect().top : 0;
+      ui.thWin = ui.thWin || {}; ui.thWin[t.id] = (ui.thWin[t.id] || THREAD_WIN) + THREAD_STEP;
+      renderMain();
+      if (!aid) return;
+      // held there while the new messages settle above it: instantly (the scroller glides smoothly, and a glide would fight the hold),
+      // for up to two seconds, and let go at once when the member scrolls again, so the hold never fights their hand
+      var until = Date.now() + 2000, quit = false, EVS = ["wheel", "keydown", "mousedown"];
+      var stop = function () { quit = true; EVS.forEach(function (ev) { window.removeEventListener(ev, stop, true); }); };
+      setTimeout(function () { if (!quit) EVS.forEach(function (ev) { window.addEventListener(ev, stop, true); }); }, 120);
+      (function frame() {
+        var el = document.getElementById(aid);
+        if (el && !quit) { var d = el.getBoundingClientRect().top - top0; if (Math.abs(d) > 1) { var sc = scrollerOf(el); sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); } }
+        if (!quit && Date.now() < until) requestAnimationFrame(frame); else stop();
+      })();
+    }
+    // by itself only when the member scrolls up towards it (a wheel up, ↑, PageUp, Home): never just because the discussion landed by it
+    function up(e) {
+      if (!btn.isConnected || done) { window.removeEventListener("wheel", up, true); window.removeEventListener("keydown", up, true); return; }
+      if (e.type === "wheel" ? e.deltaY >= 0 : !/^(ArrowUp|PageUp|Home)$/.test(e.key)) return;
+      // looked at once the scroll itself has happened (Home jumps all the way up in one key)
+      clearTimeout(up.t);
+      up.t = setTimeout(function () {
+        if (!btn.isConnected || done || btn.getBoundingClientRect().bottom <= -400) return;
+        window.removeEventListener("wheel", up, true); window.removeEventListener("keydown", up, true); open();
+      }, 250);
+    }
+    window.addEventListener("wheel", up, true); window.addEventListener("keydown", up, true);
+    return btn;
+  }
+  // a message of the discussion on the screen that is outside its window: remembered, and the window reaches down to it on the next drawing
+  function threadReveal(pid) {
+    var t = ui.thread && thread(ui.thread);
+    if (!t || !t.posts.some(function (p) { return p.id === pid; })) return false;
+    ui.thShow = ui.thShow || {};
+    if (ui.thShow[t.id] === pid) return false;
+    ui.thShow[t.id] = pid;
+    return true;
+  }
+  // the index, among items, of the piece that holds message pid (a message, or a root whose subtree has it)
+  function threadIndexOf(items, holds, pid) { for (var i = 0; i < items.length; i++) if (holds(items[i], pid)) return i; return -1; }
+
   // A link to one message lands on it exactly (Moshe 12.11.2026): it waits for the message to be drawn (a discussion still being read, a page
   // change still running), puts its top just under the discussion's sticky bar, and keeps it there for a few seconds while pictures and
   // older messages above it load and push it down; a wheel, a key or a click of the member's own ends the holding at once.
@@ -188,6 +262,8 @@
     var el = document.getElementById("post-" + id);
     if (!el) {
       tries = tries || 0;
+      // a message of this discussion outside the window drawn now: the window opens down to it (threadWindow)
+      if (tries === 1 && threadReveal(id)) renderMain();
       if (tries === 1 && ui.collapsed && Object.keys(ui.collapsed).length) { ui.collapsed = {}; renderMain(); }
       if (tries < 80) setTimeout(function () { flash(id, instant, tries + 1); }, 75);
       return;

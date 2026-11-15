@@ -201,7 +201,7 @@
 
   // ---------- "סיור": credits and the AI, step by step; opens by itself the first time a member opens the credits panel, and from its link ----------
   function aiTourModal(m) {
-    var b = billing(), c = aiCfg(), per = memberCap() || 15,   // the automatic cap (update-126), read from the server credit = b.agorot === 1 ? "אגורה אחת" : b.agorot + " אגורות";
+    var b = billing(), c = aiCfg(), per = memberCap() || 15, credit = b.agorot === 1 ? "אגורה אחת" : b.agorot + " אגורות";
     var step = m.step || 0;
     var routeFree = function (k) { return b.routes[k] === "gemini"; };
     var uses = [

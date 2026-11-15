@@ -26,9 +26,22 @@
       return [el, toggle, h("div", { class: "kids" }, ch.map(function (c) { return node(c, depth + 1); }))];
     }
     var flow = ui.threadMode === "flow", facesOn = !!t.faces && !isArticle && t.kind !== "inspiration";
-    var list = flow
-      ? posts.slice().sort(function (a, b) { return a.ts - b.ts; }).map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })
-      : roots.map(function (p) { return node(p, 0); });
+    // a long discussion is drawn in windows (threadWindow, in the posts part): its newest pieces, and "הודעות קודמות" above them
+    var firstNew = newOnes.slice().sort(function (a, b) { return a.ts - b.ts; })[0];
+    var list;
+    if (flow) {
+      var ord = posts.slice().sort(function (a, b) { return a.ts - b.ts; });
+      var wf = threadWindow(t, ord, function () { return 1; }, firstNew ? ord.indexOf(firstNew) : -1, function (p, pid) { return p.id === pid; });
+      list = [threadEarlier(t, wf)].concat(ord.slice(wf.start).map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); }));
+    } else {
+      // the tree: whole branches, by their roots; a message is "held" by the root it hangs from
+      var rootOf = {};
+      roots.forEach(function (r) { (function mark(p) { rootOf[p.id] = r.id; (kids[p.id] || []).forEach(mark); })(r); });
+      var wt = threadWindow(t, roots, function (i) { return 1 + descendants(roots[i].id); },
+        firstNew && rootOf[firstNew.id] ? threadIndexOf(roots, function (r, pid) { return rootOf[pid] === r.id; }, firstNew.id) : -1,
+        function (r, pid) { return rootOf[pid] === r.id; });
+      list = [threadEarlier(t, wt)].concat(roots.slice(wt.start).map(function (p) { return node(p, 0); }));
+    }
     var canPin = isAdmin();
     var mineT = t.author === state.me;
     return h("div", { class: "main" },
