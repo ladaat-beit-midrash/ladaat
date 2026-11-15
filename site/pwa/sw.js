@@ -7,6 +7,8 @@
 var VERSION = "__LADAAT_BUILD__";
 var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-1";
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
+// the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
+var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap";
 var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png"];
 var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 
@@ -17,9 +19,19 @@ self.addEventListener("install", function (e) {
   }).then(function () {
     // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
     return caches.open(STATIC).then(function (c) {
-      return c.match(SUPA).then(function (hit) {
-        return hit || fetch(SUPA, { mode: "cors", credentials: "omit" }).then(function (r) { if (r.ok) return c.put(SUPA, r); }).catch(function () {});
-      });
+      var keep = function (u) {
+        return c.match(u).then(function (hit) { return hit || fetch(u, { mode: "cors", credentials: "omit" }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () {});
+      };
+      // the fonts too, with every font file their stylesheet names, so even the first opening without a network looks like the site
+      var fonts = fetch(FONTS, { mode: "cors", credentials: "omit" }).then(function (r) {
+        if (!r.ok) return;
+        return c.put(FONTS, r.clone()).then(function () { return r.text(); }).then(function (css) {
+          var urls = [], re = /url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g, m;
+          while ((m = re.exec(css))) urls.push(m[1]);
+          return Promise.all(urls.map(keep));
+        });
+      }).catch(function () {});
+      return Promise.all([keep(SUPA), fonts]);
     });
   }).then(function () { return self.skipWaiting(); }));
 });
