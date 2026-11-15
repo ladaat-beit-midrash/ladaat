@@ -520,8 +520,9 @@
     if (objs(r.sources).length) p.sources = objs(r.sources);
     if (objs(r.files).length) p.files = objs(r.files);
     if (isObj(r.poll)) p.poll = { q: String(r.poll.q || ""), voters: pollTally ? ((pollTally[r.id] || {}).voters || 0) : undefined, opts: (Array.isArray(r.poll.opts) ? r.poll.opts : []).map(function (t, i) {
-      var tl = pollTally && pollTally[r.id] && pollTally[r.id].counts;
-      return { t: t, n: tl ? tl[i] : undefined, votes: (votesOf || []).filter(function (v) { return v.option_no === i && (!pollTally || v.member_id === meId); }).map(function (v) { return v.member_id; }) };
+      var tl = pollTally && pollTally[r.id] && pollTally[r.id].counts, tw = pollTally && pollTally[r.id] && pollTally[r.id].who;
+      // update-130.sql: once the member has voted, who chose each answer (Moshe 15.11.2026)
+      return { t: t, n: tl ? tl[i] : undefined, who: tw && Array.isArray(tw[i]) ? tw[i].map(String) : undefined, votes: (votesOf || []).filter(function (v) { return v.option_no === i && (!pollTally || v.member_id === meId); }).map(function (v) { return v.member_id; }) };
     }) };
     if (r.mentions && r.mentions.length) p.mentions = r.mentions;
     if (isObj(r.forwarded)) p.fwd = r.forwarded;

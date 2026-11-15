@@ -70,3 +70,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .post .body blockquote.q, .article .body blockquote.q, .post .b > blockquote.q { padding: 2px 12px !important; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
   background: none !important; border-radius: 0 !important; color: color-mix(in srgb, var(--ink) 72%, var(--muted)); font-size: .9em; }
 .post blockquote.q b, .article blockquote.q b { color: var(--accent); font-size: .78rem; font-weight: 600; }
+/* polls (Moshe 15.11.2026, update-130.sql): before voting a quiet line says names will show; after it, under each answer, who chose it */
+.poll-note { display: block; margin: 0 0 4px; font-size: .78rem; color: var(--muted); }
+.poll .poll-opt { flex-wrap: wrap; }
+.poll .poll-opt .poll-who { position: relative; flex-basis: 100%; font-size: .74rem; line-height: 1.45; color: var(--muted); text-align: start; font-weight: 400; }

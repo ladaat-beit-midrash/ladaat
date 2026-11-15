@@ -402,7 +402,7 @@
       var was = st.mine === i, opt = was ? null : i;
       if (LIVE && state.pollPriv) {
         window.LADAAT_DB.pollVote(p.id, opt).then(function (r) {
-          p.poll.opts.forEach(function (x, j) { x.votes = j === opt ? [state.me] : []; x.n = r.counts ? r.counts[j] : undefined; });
+          p.poll.opts.forEach(function (x, j) { x.votes = j === opt ? [state.me] : []; x.n = r.counts ? r.counts[j] : undefined; x.who = r.who && Array.isArray(r.who[j]) ? r.who[j].map(String) : undefined; });
           p.poll.voters = r.voters; renderMain();
         }, function () { toast("ההצבעה לא נשמרה. נסה שוב בעוד רגע."); });
         return;
@@ -410,18 +410,22 @@
       p.poll.opts.forEach(function (x, j) { x.votes = x.votes.filter(function (v) { return v !== state.me; }); if (j === opt) x.votes.push(state.me); });
       save(); renderMain();
     }
+    // who chose what (Moshe 15.11.2026, update-130.sql): shown under each answer once the member has voted; said plainly before the vote
+    var whoOf = function (o) { return o.who || (p.poll.voters == null ? o.votes : null) || []; };
     return h("div", { class: "poll" },
       h("b", { class: "poll-q", text: p.poll.q }),
+      voted ? null : h("span", { class: "poll-note", text: "אחרי שתצביע תראה כמה בחרו בכל תשובה, ומי בחר מה." }),
       p.poll.opts.map(function (o, i) {
         var mine = st.mine === i;
         return h("button", { class: "poll-opt" + (mine ? " on" : ""), type: "button", onclick: function () { vote(i); } },
           voted ? h("span", { class: "poll-bar", style: "width:" + pct(st.counts[i]) + "%" }) : null,
           h("span", { class: "poll-t", text: (mine ? "✓ " : "") + o.t }),
-          voted ? h("span", { class: "poll-n", text: pct(st.counts[i]) + "%" }) : null);
+          voted ? h("span", { class: "poll-n", text: pct(st.counts[i]) + "%" }) : null,
+          voted && whoOf(o).length ? h("span", { class: "poll-who", text: whoOf(o).map(function (id) { return user(id).name; }).join(", ") }) : null);
       }),
       h("span", { class: "where", text: voted
         ? "הצביעו " + st.total + " מתוך " + st.members + " חברים · לחיצה על התשובה שלך מבטלת"
-        : st.total + " מתוך " + st.members + " חברים כבר הצביעו (" + Math.round(100 * st.total / st.members) + "%). התוצאות נחשפות אחרי ההצבעה, וההצבעה אישית." }));
+        : st.total + " מתוך " + st.members + " חברים כבר הצביעו (" + Math.round(100 * st.total / st.members) + "%). התוצאות נחשפות אחרי ההצבעה." }));
   }
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
