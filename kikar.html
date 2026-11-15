@@ -13822,6 +13822,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     if (f.where === "forum" && !(x.s.public && x.s.kind !== "chat")) return false;
     if (f.where === "private" && x.s.public) return false;
     if (f.where === "chat" && x.s.kind !== "chat") return false;
+    // the state of the discussion (Moshe 15.11.2026): answered by someone other than who opened it, not answered yet, or left as "תיקו"
+    if (f.state) { if (!x.t) return false; var st = threadState(x.t); if (st !== f.state && !(f.state === "answered" && st === "teiku")) return false; }
     return true;
   }
   function searchScore(x, q, ws) {
@@ -13841,6 +13843,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     if (x.p.author === state.me) v += R.mine;
     return v;
   }
+  function threadState(t) {
+    if (t.teiku) return "teiku";
+    return (t.posts || []).some(function (p) { return !p.deleted && p.author !== t.author && p.author !== AI; }) ? "answered" : "unanswered";
+  }
   function searchFilters() {
     var f = ui.sf = ui.sf || {};
     function sel(key, label, opts) {
@@ -13854,6 +13860,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),
       sel("when", "כל הזמנים", [["week", "השבוע"], ["month", "החודש"], ["year", "השנה"]]),
       sel("where", "בכל מקום", [["forum", "בפורומים הפתוחים"], ["private", "בקבוצות ובשיחות הפרטיות"], ["chat", "בצ'אטים"]]),
+      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"], ["teiku", "תיקו: נשארו בשאלה"]]),
       Object.keys(f).some(function (k) { return f[k]; }) ? h("button", { class: "act", type: "button", onclick: function () { ui.sf = {}; renderMain(); } }, "ניקוי הסינון") : null);
   }
   // an empty place: one sentence that explains, and one action (Moshe 12.11.2026)
@@ -13888,7 +13895,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     if (!box.items.length) return h("div", { class: "panel smart-search" }, head,
       h("p", { class: "legend", text: "לא מצאתי בפורומים הפתוחים דיון שעונה על זה. אולי זו שאלה ששווה לפתוח עליה דיון." }));
     return h("div", { class: "panel smart-search" }, head,
-      h("ul", { class: "feed" }, box.items.map(function (x) {
+      h("ul", { class: "feed" }, box.items.filter(function (x) {
+        var t = thread(x.thread_id), sp = quoteSpace(x);
+        return !t || !sp || searchFilter({ p: { author: t.author, ts: lastTs(t) }, t: t, s: sp });
+      }).map(function (x) {
         var sp = quoteSpace(x);
         return h("li", null, h("button", { class: "feed-row", type: "button", disabled: !sp, onclick: function () { if (sp) go(sp.id, x.thread_id, x.post_id || null); } },
           h("span", { class: "t" }, h("b", { text: x.title }),
