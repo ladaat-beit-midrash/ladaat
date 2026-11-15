@@ -143,6 +143,50 @@
     }, function () {}).then(function () { QUOTES.busy = false; QUOTES.at = Date.now(); });
   }
   function quoteThread(id) { if (!QUOTES) return false; quotesEnsure(); return !!QUOTES.threads[id]; }
+  // ״ציטוט נבחר״ that rises now and then (Yossi Cohen's request; Moshe 15.11.2026: "make it elegant"): on the home page, after 20 seconds
+  // without writing, at most once in 20 hours, one quote the member has not seen yet. Never on Shabbat and holidays, never in quiet display,
+  // never the member's own; it stays 10 seconds (held while the pointer rests on it) and goes. "לא להציג" ends it for that member (prefs)
+  var QPOP = { since: 0, shown: false };
+  function quotePopTick() {
+    if (QPOP.shown || !LIVE || !state.me || ui.space !== "__home" || document.hidden) { if (ui.space !== "__home") QPOP.since = 0; return; }
+    var ae = document.activeElement;
+    if (!QPOP.since || (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable))) { QPOP.since = Date.now(); return; }
+    if (Date.now() - QPOP.since < 20000 || ui.modal || ui.tour != null || quietNow() || document.documentElement.classList.contains("sw-quiet")) return;
+    var pr = prefsOf(state.me);
+    if (pr.quotePopOff || (pr.quotePopAt && Date.now() - pr.quotePopAt < 20 * 3600000)) return;
+    quotesEnsure();
+    var mine = QUOTES.list.filter(function (x) { return x.author !== state.me && x.author !== TEST_ACCOUNT && x.excerpt && thread(x.thread_id); });
+    var seen = pr.quotePopSeen || [], pool = mine.filter(function (x) { return seen.indexOf(x.post_id) === -1; });
+    if (!pool.length) { if (!mine.length) return; pool = mine; seen = []; }
+    pool = pool.slice().sort(function (a, b) { return String(b.decided_at).localeCompare(String(a.decided_at)); }).slice(0, 20);
+    var x = pool[Math.floor(Math.random() * pool.length)];
+    pr.quotePopAt = Date.now(); pr.quotePopSeen = seen.concat(x.post_id).slice(-80); save();
+    QPOP.shown = true; quotePopShow(x);
+  }
+  function quotePopShow(x) {
+    var text = plain(String(x.excerpt || "")).replace(/\s+/g, " ").trim();
+    var cut = text.search(/[.?!׃](\s|$)/);
+    if (cut > 30) text = text.slice(0, cut + 1);
+    if (text.length > 170) text = text.slice(0, 168).replace(/\s+\S*$/, "") + "…";
+    var timer = null, card;
+    function close() { clearTimeout(timer); card.classList.remove("in"); card.classList.add("out"); setTimeout(function () { card.remove(); }, 450); }
+    function wait() { clearTimeout(timer); timer = setTimeout(close, 10000); }
+    card = h("aside", { class: "quote-pop", role: "status", "aria-live": "polite", "aria-label": gName("quote"),
+        onmouseenter: function () { clearTimeout(timer); }, onmouseleave: wait },
+      h("div", { class: "qp-head" },
+        h("span", { class: "qp-mark", "aria-hidden": "true", text: "❦" }),
+        h("span", { class: "qp-kicker", text: gName("quote") }),
+        h("button", { class: "qp-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕")),
+      h("p", { class: "qp-text", text: "״" + text + "״" }),
+      h("div", { class: "qp-foot" },
+        h("span", { class: "qp-who", text: x.author_name || "" }),
+        h("button", { class: "qp-go", type: "button", onclick: function () { close(); go(x.space_id, x.thread_id, x.post_id); } }, "לדיון ←")),
+      h("button", { class: "qp-off", type: "button", onclick: function () { prefsOf(state.me).quotePopOff = true; save(); close(); } }, "לא להציג"));
+    document.body.appendChild(card);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("in"); }); });
+    wait();
+  }
+  setInterval(quotePopTick, 4000);
   function quoteMark(p) {
     if (!QUOTES || !p || !QUOTES.posts[p.id]) { quotesEnsure(); return null; }
     return h("span", { class: "quote-mark", title: gName("quote"), "aria-label": gName("quote"), text: "❦" });
