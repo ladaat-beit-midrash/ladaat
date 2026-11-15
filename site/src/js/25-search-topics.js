@@ -204,7 +204,7 @@
   }
   function stateWaiting() { return Object.keys(STATE_LOAD).filter(function (id) { return !thread(id) && !(window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(id)); }).length; }
   function threadState(t) {
-    if (t.teiku) return "teiku";
+    if (TEIKU && t.teiku) return "teiku";
     return (t.posts || []).some(function (p) { return !p.deleted && p.author !== t.author && p.author !== AI; }) ? "answered" : "unanswered";
   }
   function searchFilters() {
@@ -220,7 +220,7 @@
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),
       sel("when", "כל הזמנים", [["week", "השבוע"], ["month", "החודש"], ["year", "השנה"]]),
       sel("where", "בכל מקום", [["forum", "בפורומים הפתוחים"], ["private", "בקבוצות ובשיחות הפרטיות"], ["chat", "בצ'אטים"]]),
-      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"], ["teiku", "תיקו: נשארו בשאלה"]]),
+      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"]].concat(TEIKU ? [["teiku", "תיקו: נשארו בשאלה"]] : [])),
       Object.keys(f).some(function (k) { return f[k]; }) ? h("button", { class: "act", type: "button", onclick: function () { ui.sf = {}; renderMain(); } }, "ניקוי הסינון") : null);
   }
   // an empty place: one sentence that explains, and one action (Moshe 12.11.2026)
