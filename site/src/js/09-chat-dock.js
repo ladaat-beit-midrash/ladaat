@@ -155,6 +155,9 @@
       if (isAdmin()) { main.replaceChildren(renderNetwork()); return; }
       ui.space = "__home";
     }
+    // "סדר היום שלי" (Moshe 15.11.2026): once a visit, for a member who chose it, the quiet opening page comes before the home page
+    if (ui.space === "__home" && !ui.thread && myDayFirst()) ui.space = "__myday";
+    if (ui.space === "__myday") { main.replaceChildren(renderMyDay()); return; }
     if (ui.space === "__home") { main.replaceChildren(renderHome()); return; }
     if (ui.space === "__unread") { main.replaceChildren(renderUnread()); return; }
     if (ui.space === "__notes") { main.replaceChildren(renderNotes()); return; }

@@ -118,3 +118,55 @@
     }
     return wallBox;
   }
+
+  // ---------- "סדר היום שלי" (Moshe approved, 15.11.2026; prefs.myDay) ----------
+  // A quiet personal opening page, once a visit, for a member who chose it in the personal settings: what waits for the member (tags and replies
+  // not yet answered, as "ממתין לתשובתך" counts them), the day's learning, the chavruta board, and one open discussion worth a look. One key leads on.
+  function myDayFirst() {
+    if (!PERSONAL_SETTINGS || !state || !state.me || !(prefsOf(state.me) || {}).myDay || location.hash) return false;
+    try { if (sessionStorage.getItem("ladaat-myday") === String(state.me)) return false; sessionStorage.setItem("ladaat-myday", String(state.me)); } catch (e) { return false; }
+    return true;
+  }
+  function renderMyDay() {
+    var hr = new Date().getHours(), hi = hr < 5 ? "לילה טוב" : hr < 12 ? "בוקר טוב" : hr < 17 ? "צהריים טובים" : hr < 21 ? "ערב טוב" : "לילה טוב";
+    var first = (me().name || "").split(" ")[0];
+    var items = allItems(), waiting = awaitingList(items).slice(0, 4), week = Date.now() - 7 * DAY;
+    var kindOf = function (x) { return mentionsMe(x.p) ? "תייג אותך" : "השיב לך"; };
+    // one discussion worth a look: in an open forum, not the member's own, the most written in this week by others, still unread
+    var worth = visibleThreads().filter(function (t) {
+      var sp = space(t.spaceId); return sp && sp.public && sp.kind === "forum" && t.author !== state.me && t.kind !== "inspiration";
+    }).map(function (t) {
+      var fresh = t.posts.filter(function (p) { return p.ts >= week && !p.deleted && p.author !== state.me; });
+      var unread = t.posts.some(function (p) { return isNew(p, keyOf(null, t)); });
+      return { t: t, n: fresh.length, who: fresh.reduce(function (a, p) { if (a.indexOf(p.author) === -1) a.push(p.author); return a; }, []).length, unread: unread };
+    }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return (b.unread - a.unread) || (b.n - a.n); })[0];
+    var chav = (state.chavruta || []).slice().sort(function (a, b) { return b.ts - a.ts; });
+    var mineCh = chav.filter(function (c) { return c.by === state.me; })[0], otherCh = chav.filter(function (c) { return c.by !== state.me; })[0];
+    var learn = typeof learnPanel === "function" ? learnPanel() : null;
+    return h("div", { class: "main myday" },
+      h("div", { class: "myday-head" },
+        h("h2", { class: "myday-hi", text: hi + (first ? ", " + first : "") }),
+        h("p", { class: "myday-date", text: hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()) })),
+      h("div", { class: "myday-grid" },
+        h("div", { class: "panel myday-wait" }, h("h4", { class: "sec-h", text: "ממתין לך" }),
+          waiting.length ? h("ul", { class: "myday-list" }, waiting.map(function (x) {
+            return h("li", null, h("button", { class: "myday-row", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
+              avatar(x.p.author, "sm"),
+              h("span", { class: "myday-t" },
+                h("span", { class: "myday-kind", text: kindOf(x) }),
+                h("span", null, h("b", { text: user(x.p.author).name }), " · ", h("span", { class: "muted", text: "״" + snippet(plain(x.p.text || ""), 90) + "״" })),
+                h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + ago(x.p.ts) }))));
+          })) : h("p", { class: "muted myday-quiet", text: "אין כרגע מי שממתין לתשובתך." })),
+        h("div", { class: "myday-side" },
+          learn,
+          h("div", { class: "panel" }, h("h4", { class: "sec-h", text: "חברותא" }),
+            mineCh ? h("p", null, "הבקשה שלך: ", h("b", { text: mineCh.topic }), h("span", { class: "where", text: " · " + mineCh.when }))
+              : otherCh ? h("p", null, avatar(otherCh.by, "sm"), " ", h("b", { text: user(otherCh.by).name }), " מחפש חברותא: ", h("span", { text: otherCh.topic }))
+              : h("p", { class: "muted", text: "אין כרגע בקשות לחברותא." }),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__chavruta"); } }, "ללוח החברותא")),
+          worth ? h("div", { class: "panel" }, h("h4", { class: "sec-h", text: "דיון שכדאי להציץ בו" }),
+            h("button", { class: "myday-worth", type: "button", onclick: function () { go(worth.t.spaceId, worth.t.id); } }, worth.t.title),
+            h("p", { class: "where", text: worth.who + (worth.who === 1 ? " חבר כתב" : " חברים כתבו") + " השבוע" + (worth.unread ? " · עוד לא קראת" : "") })) : null)),
+      ornRule("myday-end"),
+      h("div", { class: "myday-go" }, h("button", { class: "btn", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש")));
+  }

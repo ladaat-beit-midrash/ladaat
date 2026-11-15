@@ -3866,6 +3866,36 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .gl-wall-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 @media (prefers-reduced-motion: reduce) { .wall-word { animation-duration: 0s; } }
 .wall-field:not(.still) > .wall-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--f-display); font-size: 1rem; color: color-mix(in srgb, var(--accent) 60%, var(--muted)); }
+/* Moshe 15.11.2026, "סדר היום שלי": the quiet opening page (prefs.myDay) */
+.myday-head { margin: 6px 0 16px; }
+.myday-hi { margin: 0; font-family: var(--f-display); font-weight: 500; font-size: 1.7rem; color: var(--accent); }
+.myday-date { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.myday-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.myday-side { display: flex; flex-direction: column; gap: 18px; }
+.myday-side > .panel, .myday-wait { margin: 0; padding: 16px 20px; }
+.myday-list { list-style: none; margin: 0; padding: 0; }
+.myday-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.myday-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 2px; border: 0; background: none; text-align: start; font: inherit; color: var(--ink); cursor: pointer; border-radius: var(--r-s); }
+.myday-row:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.myday-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.myday-kind { font-size: .72rem; font-weight: 600; color: var(--gold); letter-spacing: .02em; }
+.myday-quiet { margin: 4px 0 0; }
+.myday-worth { display: block; padding: 0; border: 0; background: none; text-align: start; font-family: var(--f-display); font-weight: 600; font-size: 1.05rem; color: var(--ink); cursor: pointer; }
+.myday-worth:hover { color: var(--accent); }
+.myday-go { display: flex; justify-content: center; margin-bottom: 10px; }
+
+/* Moshe 15.11.2026, a long discussion's levels without any added colour: a reply steps in on a fine spine with a smaller picture and a
+   touch smaller words, one level deeper steps in again, lighter still; a quotation is a fine bar inside the message, in small letters */
+.kids { margin-inline-start: 20px !important; padding-inline-start: 18px !important; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 16%, transparent) !important; }
+.kids .kids { border-inline-start-color: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+.kids .post { box-shadow: none !important; }
+.kids .post > .av-btn .av { width: 28px !important; height: 28px !important; font-size: .74rem !important; }
+.kids .kids .post > .av-btn .av { width: 24px !important; height: 24px !important; font-size: .66rem !important; }
+.kids .post .body { font-size: .97em; }
+.kids .kids .post .body { font-size: .95em; }
+.post .body blockquote.q, .article .body blockquote.q, .post .b > blockquote.q { padding: 2px 12px !important; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
+  background: none !important; border-radius: 0 !important; color: color-mix(in srgb, var(--ink) 72%, var(--muted)); font-size: .9em; }
+.post blockquote.q b, .article blockquote.q b { color: var(--accent); font-size: .78rem; font-weight: 600; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -7938,6 +7968,9 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       if (isAdmin()) { main.replaceChildren(renderNetwork()); return; }
       ui.space = "__home";
     }
+    // "סדר היום שלי" (Moshe 15.11.2026): once a visit, for a member who chose it, the quiet opening page comes before the home page
+    if (ui.space === "__home" && !ui.thread && myDayFirst()) ui.space = "__myday";
+    if (ui.space === "__myday") { main.replaceChildren(renderMyDay()); return; }
     if (ui.space === "__home") { main.replaceChildren(renderHome()); return; }
     if (ui.space === "__unread") { main.replaceChildren(renderUnread()); return; }
     if (ui.space === "__notes") { main.replaceChildren(renderNotes()); return; }
@@ -9900,6 +9933,9 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.openBook, onchange: function (e) { pref.openBook = e.target.checked; change(); } }),
           h("span", null, "ספר פתוח", h("small", { text: "בדיון ובמאמר, המקורות וההערות של כל הודעה מוצגים מולה בשוליים, כמו בדף של ספר." }))),
+        h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!pref.myDay, onchange: function (e) { pref.myDay = e.target.checked; change(); } }),
+          h("span", null, "סדר היום שלי", h("small", { text: "בכל כניסה לאתר, דף פתיחה שקט: מה ממתין לך, הלימוד היומי, החברותא ודיון אחד שכדאי להציץ בו." }))),
         sw("motion", "הנפשות ותנועה במעברים")),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
@@ -19139,6 +19175,58 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       }, WALL_EVERY);
     }
     return wallBox;
+  }
+
+  // ---------- "סדר היום שלי" (Moshe approved, 15.11.2026; prefs.myDay) ----------
+  // A quiet personal opening page, once a visit, for a member who chose it in the personal settings: what waits for the member (tags and replies
+  // not yet answered, as "ממתין לתשובתך" counts them), the day's learning, the chavruta board, and one open discussion worth a look. One key leads on.
+  function myDayFirst() {
+    if (!PERSONAL_SETTINGS || !state || !state.me || !(prefsOf(state.me) || {}).myDay || location.hash) return false;
+    try { if (sessionStorage.getItem("ladaat-myday") === String(state.me)) return false; sessionStorage.setItem("ladaat-myday", String(state.me)); } catch (e) { return false; }
+    return true;
+  }
+  function renderMyDay() {
+    var hr = new Date().getHours(), hi = hr < 5 ? "לילה טוב" : hr < 12 ? "בוקר טוב" : hr < 17 ? "צהריים טובים" : hr < 21 ? "ערב טוב" : "לילה טוב";
+    var first = (me().name || "").split(" ")[0];
+    var items = allItems(), waiting = awaitingList(items).slice(0, 4), week = Date.now() - 7 * DAY;
+    var kindOf = function (x) { return mentionsMe(x.p) ? "תייג אותך" : "השיב לך"; };
+    // one discussion worth a look: in an open forum, not the member's own, the most written in this week by others, still unread
+    var worth = visibleThreads().filter(function (t) {
+      var sp = space(t.spaceId); return sp && sp.public && sp.kind === "forum" && t.author !== state.me && t.kind !== "inspiration";
+    }).map(function (t) {
+      var fresh = t.posts.filter(function (p) { return p.ts >= week && !p.deleted && p.author !== state.me; });
+      var unread = t.posts.some(function (p) { return isNew(p, keyOf(null, t)); });
+      return { t: t, n: fresh.length, who: fresh.reduce(function (a, p) { if (a.indexOf(p.author) === -1) a.push(p.author); return a; }, []).length, unread: unread };
+    }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return (b.unread - a.unread) || (b.n - a.n); })[0];
+    var chav = (state.chavruta || []).slice().sort(function (a, b) { return b.ts - a.ts; });
+    var mineCh = chav.filter(function (c) { return c.by === state.me; })[0], otherCh = chav.filter(function (c) { return c.by !== state.me; })[0];
+    var learn = typeof learnPanel === "function" ? learnPanel() : null;
+    return h("div", { class: "main myday" },
+      h("div", { class: "myday-head" },
+        h("h2", { class: "myday-hi", text: hi + (first ? ", " + first : "") }),
+        h("p", { class: "myday-date", text: hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()) })),
+      h("div", { class: "myday-grid" },
+        h("div", { class: "panel myday-wait" }, h("h4", { class: "sec-h", text: "ממתין לך" }),
+          waiting.length ? h("ul", { class: "myday-list" }, waiting.map(function (x) {
+            return h("li", null, h("button", { class: "myday-row", type: "button", onclick: function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); } },
+              avatar(x.p.author, "sm"),
+              h("span", { class: "myday-t" },
+                h("span", { class: "myday-kind", text: kindOf(x) }),
+                h("span", null, h("b", { text: user(x.p.author).name }), " · ", h("span", { class: "muted", text: "״" + snippet(plain(x.p.text || ""), 90) + "״" })),
+                h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + ago(x.p.ts) }))));
+          })) : h("p", { class: "muted myday-quiet", text: "אין כרגע מי שממתין לתשובתך." })),
+        h("div", { class: "myday-side" },
+          learn,
+          h("div", { class: "panel" }, h("h4", { class: "sec-h", text: "חברותא" }),
+            mineCh ? h("p", null, "הבקשה שלך: ", h("b", { text: mineCh.topic }), h("span", { class: "where", text: " · " + mineCh.when }))
+              : otherCh ? h("p", null, avatar(otherCh.by, "sm"), " ", h("b", { text: user(otherCh.by).name }), " מחפש חברותא: ", h("span", { text: otherCh.topic }))
+              : h("p", { class: "muted", text: "אין כרגע בקשות לחברותא." }),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__chavruta"); } }, "ללוח החברותא")),
+          worth ? h("div", { class: "panel" }, h("h4", { class: "sec-h", text: "דיון שכדאי להציץ בו" }),
+            h("button", { class: "myday-worth", type: "button", onclick: function () { go(worth.t.spaceId, worth.t.id); } }, worth.t.title),
+            h("p", { class: "where", text: worth.who + (worth.who === 1 ? " חבר כתב" : " חברים כתבו") + " השבוע" + (worth.unread ? " · עוד לא קראת" : "") })) : null)),
+      ornRule("myday-end"),
+      h("div", { class: "myday-go" }, h("button", { class: "btn", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש")));
   }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
