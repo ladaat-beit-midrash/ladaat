@@ -79,6 +79,17 @@ async function memberStrong(admin: any, c: any): Promise<string | null> {
   if (error || count == null) return null;
   return count < day - keep ? strong : null;
 }
+// the member's own daily share (update-126, Moshe 15.11.2026): the site's daily capacity on all keys, less the reserve, shared among the members
+// active in the last 14 days (or the management's fixed number). Read once in ten minutes; if the database cannot say, the fixed default
+let capMemo = { at: 0, v: 0 };
+// deno-lint-ignore no-explicit-any
+async function memberCapNow(admin: any, fallback: number): Promise<number> {
+  if (Date.now() - capMemo.at < 600000 && capMemo.v) return capMemo.v;
+  const { data, error } = await admin.rpc("ai_member_cap");
+  const v = !error && Number(data?.cap) > 0 ? Number(data.cap) : 0;
+  if (v) capMemo = { at: Date.now(), v };
+  return v || fallback;
+}
 // ---------- the model router (Moshe 15.11.2026; משרד/סיכומים/נתב-מודלים.md, "כיול לפי מודל") ----------
 // When Gemini cannot take a light task (its quota or the gate is full, or it fails), the task goes to a free model elsewhere, in the
 // order of the calibration: Cerebras (fast; the spend counter of update-120 stops it at $4 and at any billing error, so it never
@@ -496,7 +507,7 @@ Deno.serve(async (req) => {
       const model = /^[a-z0-9.\-]+$/.test(b0.geminiModel || "") ? b0.geminiModel : GEMINI_DEFAULT;
       const mime = String(f.type).split(";")[0];
       // audio is about 32 tokens a second; at 24 kbit/s that is one token for every ~90 bytes (counted high)
-      const { j: jg } = await geminiFetch(gateOf(admin, me, "voice", c0, { cap: L0.perMember }), model, {
+      const { j: jg } = await geminiFetch(gateOf(admin, me, "voice", c0, { cap: await memberCapNow(admin, L0.perMember) }), model, {
         systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
         contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
         generationConfig: { maxOutputTokens: 4000 },
@@ -591,7 +602,7 @@ Deno.serve(async (req) => {
     // tasks and a cap on them, the model's own limits, and a cap for each member. The automatic tasks pass the member's own cap only for the
     // management; a member's browser runs them too, and must not use them to pass it
     const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
-    const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? L.perMember : 0 });
+    const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? await memberCapNow(admin, L.perMember) : 0 });
 
     // a question to the assistant on the free route goes to the strong model (Moshe 15.11.2026: fewer invented sources), while its day has room
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
@@ -890,7 +901,7 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   // the free quota, like the other automatic tasks
   const L = { ...LIMITS, ...(c.limits || {}) };
   // an automatic task; asked from the server side (prof.server) it is a job in the background
-  const gate = gateOf(admin, me, "monthly", c, { auto: true, bg: !!prof.server, cap: prof.is_admin ? 0 : L.perMember });
+  const gate = gateOf(admin, me, "monthly", c, { auto: true, bg: !!prof.server, cap: prof.is_admin ? 0 : await memberCapNow(admin, L.perMember) });
   // written once a month for everyone, so the stronger free model (the management may name another: settings.ai.monthlyModel), and the lighter
   // one if it fails. A letter from another script (an Armenian or Cyrillic slip of the model inside a Hebrew word) means one more try.
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;

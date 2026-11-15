@@ -23,6 +23,17 @@
     c.study = c.study || { masechet: "", daf: 2, from: "" };
     return c;
   }
+  // the member's own daily share of the free AI (update-126, Moshe 15.11.2026): computed by the database from the site's capacity and the
+  // members active in the last 14 days, or the management's fixed number. Read once a visit; until then, the number the settings hold
+  var MEMBER_CAP = null;
+  function memberCap() {
+    if (LIVE && MEMBER_CAP === null && window.LADAAT_DB && window.LADAAT_DB.client) {
+      MEMBER_CAP = false;
+      window.LADAAT_DB.client.rpc("ai_member_cap").then(function (r) { if (r && !r.error && r.data && r.data.cap) { MEMBER_CAP = r.data; renderMain(); } }, function () {});
+    }
+    var c = aiCfg();
+    return MEMBER_CAP && MEMBER_CAP.cap ? MEMBER_CAP.cap : c.limits.perMemberFixed || c.limits.perMember;
+  }
   // the assistant answers only when asked, and only where the admin allows it
   function aiOn(s) {
     if (!FEATURES.ai) return false;

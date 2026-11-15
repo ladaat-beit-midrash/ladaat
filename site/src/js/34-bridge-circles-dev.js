@@ -219,7 +219,7 @@
     });
     function num(id, v) { var i = h("input", { type: "number", id: id, min: 0, style: "width:90px" }); i.value = v; return i; }
     var limDaily = num("ai-lim-daily", c.limits.daily), limReserve = num("ai-lim-reserve", c.limits.reserve),
-      limMember = num("ai-lim-member", c.limits.perMember), limMinute = num("ai-lim-minute", c.limits.perMinute);
+      limMember = num("ai-lim-member", c.limits.perMemberFixed || ""), limMinute = num("ai-lim-minute", c.limits.perMinute);
     var maskOn = h("input", { type: "checkbox", id: "ai-mask", checked: c.maskNames });
     var laDay = function (ts) { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); };
     var usedToday = (state.aiUsage || []).filter(function (x) { return x.provider === "gemini" && laDay(x.ts) === laDay(Date.now()); }).length;
@@ -257,9 +257,13 @@
       pe.drafts = {};
       form.querySelectorAll("input[data-feat]").forEach(function (i) { var f = c.features[i.dataset.feat] = c.features[i.dataset.feat] || {}; f.on = i.checked; });
       form.querySelectorAll("input[data-auto]").forEach(function (i) { var f = c.features[i.dataset.auto] = c.features[i.dataset.auto] || {}; f.auto = i.checked; });
-      [["daily", limDaily], ["reserve", limReserve], ["perMember", limMember], ["perMinute", limMinute]].forEach(function (x) {
+      [["daily", limDaily], ["reserve", limReserve], ["perMinute", limMinute]].forEach(function (x) {
         var v = Math.round(Number(x[1].value)); if (v >= 0 && v < 100000) c.limits[x[0]] = v;
       });
+      // the member's share: empty is automatic (update-126); a number is the management's own, fixed
+      var fixedV = Math.round(Number(limMember.value));
+      if (limMember.value.trim() && fixedV > 0 && fixedV < 100000) c.limits.perMemberFixed = fixedV; else delete c.limits.perMemberFixed;
+      MEMBER_CAP = null;
       c.maskNames = maskOn.checked;
       c.enabled = on.checked; c.name = nameIn.value.trim(); c.profile = prof.value.trim(); c.style = style.value.trim();
       c.answerRules = ansR.value.trim(); c.summaryRules = sumR.value.trim(); c.publicRules = pubR.value.trim(); c.allowPublic = pubOn.checked;
@@ -300,7 +304,8 @@
         h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
           h("label", { class: "field", for: "ai-lim-daily" }, "פניות ביום, לכל האתר", limDaily),
           h("label", { class: "field", for: "ai-lim-reserve" }, "מהן שמורות למשימות האוטומטיות", limReserve),
-          h("label", { class: "field", for: "ai-lim-member" }, "פניות ביום לכל חבר", limMember),
+          h("label", { class: "field", for: "ai-lim-member" }, "פניות ביום לכל חבר (ריק = אוטומטי)", limMember,
+          h("small", { class: "legend", text: MEMBER_CAP && MEMBER_CAP.auto ? "אוטומטי עכשיו: " + MEMBER_CAP.auto + " ביום (" + MEMBER_CAP.capacity + " ביום לאתר, ב-" + MEMBER_CAP.keys + " מפתחות, חלקי " + MEMBER_CAP.active + " חברים פעילים ב-14 הימים האחרונים)" : (memberCap(), "מחשב את המכסה האוטומטית…") })),
           h("label", { class: "field", for: "ai-lim-minute" }, "פניות בדקה", limMinute)),
         h("span", { class: "legend", text: "Google מאפשרת בשירות החינמי כ-500 פניות ביום וכ-10 בדקה. את המספרים המדויקים לחשבון שלך רואים ב-AI Studio, בעמוד Rate limit." })),
       h("div", { class: "rules-box" },

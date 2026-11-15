@@ -8303,7 +8303,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         h("h3", { text: "בקצרה" }),
         h("ol", null,
           h("li", { text: "פותחים את העוזר בכפתור ״✦ עוזר AI״ שבראש הפורום או השיחה, ובוחרים ״שאלה״ או ״סיכום״." }),
-          free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + c.limits.perMember + " פניות ביום לכל חבר." }) : null,
+          free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + memberCap() + " פניות ביום לכל חבר." }) : null,
           h("li", { text: "המשימות המעמיקות משולמות בקרדיטים, במחיר עלות. קונים אותם ב״קרדיטים ל-AI״ שבסרגל הצד." }),
           h("li", { text: "תוכן פרטי לא יוצא בלי אישור שלך, ושמות החברים מוחלפים בכינויים." })),
         h("div", { class: "row" },
@@ -8329,7 +8329,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         h("li", { text: "המשימות שרצות מעצמן לא נוגעות בתוכן פרטי לעולם." }),
         h("li", null, "בשירות החינמי של ", ltr("Gemini"), ", Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. ", ltr("Anthropic"), " אינה מאמנת את המודלים שלה על מה שנשלח אליה כך."))),
       sec("מגבלות", h("ul", null,
-        h("li", { text: "במשימות החינמיות כל חבר יכול לפנות עד " + c.limits.perMember + " פעמים ביום. המכסה מתחדשת למחרת בבוקר." }),
+        h("li", { text: "במשימות החינמיות כל חבר יכול לפנות עד " + memberCap() + " פעמים ביום. המכסה מתחדשת למחרת בבוקר." }),
         h("li", { text: "לבית המדרש כולו יש גם מכסה יומית משותפת למשימות החינמיות. אם היא נגמרת, הן חוזרות למחרת." }),
         h("li", { text: "למשימות המעמיקות יש תקרת הוצאה חודשית לכל האתר, שההנהלה קובעת. אם מגיעים אליה, המשימות המעמיקות נחות עד תחילת החודש הבא, הקצרות ממשיכות כרגיל, והיתרה שלך נשמרת." }),
         h("li", { text: "הקרדיטים נמכרים לפי מה שבית המדרש שילם מראש. אם הם אוזלים לרגע, ההנהלה מחדשת אותם בקרוב." }))),
@@ -12090,6 +12090,17 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     // what the beit midrash is learning: the tractate, the daf it started from and the day it started; three dafim a day
     c.study = c.study || { masechet: "", daf: 2, from: "" };
     return c;
+  }
+  // the member's own daily share of the free AI (update-126, Moshe 15.11.2026): computed by the database from the site's capacity and the
+  // members active in the last 14 days, or the management's fixed number. Read once a visit; until then, the number the settings hold
+  var MEMBER_CAP = null;
+  function memberCap() {
+    if (LIVE && MEMBER_CAP === null && window.LADAAT_DB && window.LADAAT_DB.client) {
+      MEMBER_CAP = false;
+      window.LADAAT_DB.client.rpc("ai_member_cap").then(function (r) { if (r && !r.error && r.data && r.data.cap) { MEMBER_CAP = r.data; renderMain(); } }, function () {});
+    }
+    var c = aiCfg();
+    return MEMBER_CAP && MEMBER_CAP.cap ? MEMBER_CAP.cap : c.limits.perMemberFixed || c.limits.perMember;
   }
   // the assistant answers only when asked, and only where the admin allows it
   function aiOn(s) {
@@ -18553,7 +18564,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     });
     function num(id, v) { var i = h("input", { type: "number", id: id, min: 0, style: "width:90px" }); i.value = v; return i; }
     var limDaily = num("ai-lim-daily", c.limits.daily), limReserve = num("ai-lim-reserve", c.limits.reserve),
-      limMember = num("ai-lim-member", c.limits.perMember), limMinute = num("ai-lim-minute", c.limits.perMinute);
+      limMember = num("ai-lim-member", c.limits.perMemberFixed || ""), limMinute = num("ai-lim-minute", c.limits.perMinute);
     var maskOn = h("input", { type: "checkbox", id: "ai-mask", checked: c.maskNames });
     var laDay = function (ts) { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }); };
     var usedToday = (state.aiUsage || []).filter(function (x) { return x.provider === "gemini" && laDay(x.ts) === laDay(Date.now()); }).length;
@@ -18591,9 +18602,13 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       pe.drafts = {};
       form.querySelectorAll("input[data-feat]").forEach(function (i) { var f = c.features[i.dataset.feat] = c.features[i.dataset.feat] || {}; f.on = i.checked; });
       form.querySelectorAll("input[data-auto]").forEach(function (i) { var f = c.features[i.dataset.auto] = c.features[i.dataset.auto] || {}; f.auto = i.checked; });
-      [["daily", limDaily], ["reserve", limReserve], ["perMember", limMember], ["perMinute", limMinute]].forEach(function (x) {
+      [["daily", limDaily], ["reserve", limReserve], ["perMinute", limMinute]].forEach(function (x) {
         var v = Math.round(Number(x[1].value)); if (v >= 0 && v < 100000) c.limits[x[0]] = v;
       });
+      // the member's share: empty is automatic (update-126); a number is the management's own, fixed
+      var fixedV = Math.round(Number(limMember.value));
+      if (limMember.value.trim() && fixedV > 0 && fixedV < 100000) c.limits.perMemberFixed = fixedV; else delete c.limits.perMemberFixed;
+      MEMBER_CAP = null;
       c.maskNames = maskOn.checked;
       c.enabled = on.checked; c.name = nameIn.value.trim(); c.profile = prof.value.trim(); c.style = style.value.trim();
       c.answerRules = ansR.value.trim(); c.summaryRules = sumR.value.trim(); c.publicRules = pubR.value.trim(); c.allowPublic = pubOn.checked;
@@ -18634,7 +18649,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
           h("label", { class: "field", for: "ai-lim-daily" }, "פניות ביום, לכל האתר", limDaily),
           h("label", { class: "field", for: "ai-lim-reserve" }, "מהן שמורות למשימות האוטומטיות", limReserve),
-          h("label", { class: "field", for: "ai-lim-member" }, "פניות ביום לכל חבר", limMember),
+          h("label", { class: "field", for: "ai-lim-member" }, "פניות ביום לכל חבר (ריק = אוטומטי)", limMember,
+          h("small", { class: "legend", text: MEMBER_CAP && MEMBER_CAP.auto ? "אוטומטי עכשיו: " + MEMBER_CAP.auto + " ביום (" + MEMBER_CAP.capacity + " ביום לאתר, ב-" + MEMBER_CAP.keys + " מפתחות, חלקי " + MEMBER_CAP.active + " חברים פעילים ב-14 הימים האחרונים)" : (memberCap(), "מחשב את המכסה האוטומטית…") })),
           h("label", { class: "field", for: "ai-lim-minute" }, "פניות בדקה", limMinute)),
         h("span", { class: "legend", text: "Google מאפשרת בשירות החינמי כ-500 פניות ביום וכ-10 בדקה. את המספרים המדויקים לחשבון שלך רואים ב-AI Studio, בעמוד Rate limit." })),
       h("div", { class: "rules-box" },

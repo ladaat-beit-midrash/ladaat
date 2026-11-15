@@ -247,12 +247,22 @@ async function run(admin: any) {
 // vector, which are the places open to all (never a private forum, never married-only content, never a closed tag, never a chat), so
 // nothing private is searched or sent. The member's own place in the gate (kind "search", their share), not the background's.
 // deno-lint-ignore no-explicit-any
+let capMemo = { at: 0, v: 0 };   // the member's daily share (update-126), as in site/functions/ai
+// deno-lint-ignore no-explicit-any
+async function memberCapNow(admin: any, fallback: number): Promise<number> {
+  if (Date.now() - capMemo.at < 600000 && capMemo.v) return capMemo.v;
+  const { data, error } = await admin.rpc("ai_member_cap");
+  const v = !error && Number(data?.cap) > 0 ? Number(data.cap) : 0;
+  if (v) capMemo = { at: Date.now(), v };
+  return v || fallback;
+}
+// deno-lint-ignore no-explicit-any
 async function takeMember(admin: any, c: any, me: string, model: string, tokens: number, keyN: number, nKeys: number, free = false): Promise<boolean> {
   const own = c?.modelLimits?.[model];
   const m = { ...(MODEL_LIMITS[model] || { rpm: 5, rpd: 20, tpm: 125000 }), ...(own && typeof own === "object" ? own : {}) };
   const L = { ...LIMITS, perMember: 15, ...(c?.limits || {}) }, k = Math.max(1, nKeys);
   const { data, error } = await admin.rpc("ai_gemini_take", { p_member: me, p_kind: "search", p_model: model, p_auto: false, p_bg: false,
-    p_tokens: Math.ceil(tokens), p_member_cap: free ? 0 : L.perMember, p_key: keyN,
+    p_tokens: Math.ceil(tokens), p_member_cap: free ? 0 : await memberCapNow(admin, L.perMember), p_key: keyN,
     p_lim: { rpm: Math.max(1, Math.floor(m.rpm * 0.9)), rpd: Math.max(1, Math.floor(m.rpd * 0.9)), tpm: Math.max(1000, Math.floor(m.tpm * 0.9)),
       daily: L.daily * k, reserve: L.reserve * k, perMinute: L.perMinute * k, autoDaily: L.autoDaily * k, keys: k } });
   if (error) throw new Stop("gate: " + error.message);
