@@ -255,6 +255,9 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 /* a message number or a discussion named in the answer: a quiet link (23-ai-aside.js, aiLinked) */
 .msg.a .ai-ref { display: inline; background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; }
 .msg.a .ai-ref:hover, .msg.a .ai-ref:focus-visible { text-decoration-color: var(--accent); }
+/* ״✦ לפי המשמעות״ in the search page (25-search-topics.js, smartPanel): the line on why a discussion answers, in the accent, quiet */
+.smart-search .smart-why { color: color-mix(in srgb, var(--accent) 85%, var(--ink)); font-size: .92rem; }
+.smart-search .ai-note { margin: 4px 16px 10px; }
 .msg.pending { color: var(--muted); }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggest button { border: 1px solid var(--line); background: none; border-radius: var(--r-pill); padding: 3px 10px; font-size: .84rem; color: var(--muted); }

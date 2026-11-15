@@ -209,6 +209,44 @@
   function emptyAct(text, label, act) {
     return h("div", { class: "panel empty empty-act" }, h("p", { text: text }), label ? h("button", { class: "btn quiet sm", type: "button", onclick: act }, label) : null);
   }
+  // ״✦ חיפוש לפי משמעות״ (Yossi Cohen, bceb33d7; Moshe 15.11.2026): the question in plain words goes to the server (functions/related, kind
+  // "search"), which finds the discussions closest in meaning among the places open to all, the message in each that fits best, and one short
+  // line on why. Nothing private is searched there: private forums, married-only content and chats stay with the plain search on this page.
+  // By a click (it costs the member's own share of the free AI), or by itself once when the plain search found nothing for a whole question
+  function smartOn() { return LIVE && FEATURES.ai && aiCfg().enabled !== false && aiFeat("search") && !offlineNow(); }
+  function smartRun(q) {
+    var box = ui.smart = { q: q, busy: true };
+    window.LADAAT_DB.client.functions.invoke("related", { body: { kind: "search", q: q } }).then(function (r) {
+      var d = r && r.data;
+      box.busy = false;
+      if (!d || r.error || d.error) box.err = (d && d.error) || "failed"; else { box.items = d.results || []; box.ai = !!d.ai; box.note = d.note || ""; }
+      if (ui.smart === box && ui.space === "__search") renderMain();
+    }, function () { box.busy = false; box.err = "failed"; if (ui.smart === box && ui.space === "__search") renderMain(); });
+  }
+  function smartPanel(q, nothingElse) {
+    if (!smartOn() || q.length < 3) return null;
+    var box = ui.smart && ui.smart.q === q ? ui.smart : null;
+    if (!box && nothingElse && q.split(/\s+/).filter(Boolean).length >= 3) { smartRun(q); box = ui.smart; }
+    var head = h("h4", null, "✦ לפי המשמעות");
+    if (!box) return h("div", { class: "panel smart-search" }, head,
+      h("p", { class: "legend", text: "החיפוש הרגיל מוצא את המילים עצמן. כאן העוזר מחפש דיונים שעונים על השאלה, גם כשנכתבו במילים אחרות." }),
+      h("button", { class: "btn ai sm", type: "button", onclick: function () { smartRun(q); renderMain(); } }, "✦ חיפוש לפי משמעות"));
+    if (box.busy) return h("div", { class: "panel smart-search" }, head, h("p", { class: "legend", text: "מחפש דיונים שעונים על השאלה…" }));
+    if (box.err) return h("div", { class: "panel smart-search" }, head, h("p", { class: "legend",
+      text: box.err === "member" ? "הגעת למכסה היומית שלך של העוזר החינמי. החיפוש הרגיל ממשיך כרגיל." : "החיפוש לפי משמעות לא זמין כרגע. החיפוש הרגיל ממשיך כרגיל." }));
+    if (!box.items.length) return h("div", { class: "panel smart-search" }, head,
+      h("p", { class: "legend", text: "לא מצאתי בפורומים הפתוחים דיון שעונה על זה. אולי זו שאלה ששווה לפתוח עליה דיון." }));
+    return h("div", { class: "panel smart-search" }, head,
+      h("ul", { class: "feed" }, box.items.map(function (x) {
+        var sp = quoteSpace(x);
+        return h("li", null, h("button", { class: "feed-row", type: "button", disabled: !sp, onclick: function () { if (sp) go(sp.id, x.thread_id, x.post_id || null); } },
+          h("span", { class: "t" }, h("b", { text: x.title }),
+            h("span", { class: "where", text: sp ? spaceTitle(sp) : (x.space_name || "") }),
+            x.why ? h("span", { class: "body smart-why ai-made", text: x.why }) : null,
+            x.excerpt ? h("span", { class: "body", style: "-webkit-line-clamp:2", text: x.excerpt }) : null)));
+      })),
+      box.ai ? h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" }) : null);
+  }
   function renderSearch() {
     var q = ui.q.trim(), ql = q.toLowerCase(), ws = searchWords(q);
     var threads = [], posts = [], srv = serverHits(q);
@@ -263,6 +301,7 @@
       q.length >= 2 && offlineNow() ? h("p", { class: "legend search-local", text: "אין חיבור: החיפוש עובר על מה שנשמר במחשב הזה." }) : null,
       srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
       q.length < 2 ? h("p", { class: "legend", text: "כתוב לפחות שתי אותיות. החיפוש עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם." }) : [
+        smartPanel(q, !threads.length && !posts.length && !(srv && srv.busy)),
         !threads.length && !posts.length && !(srv && srv.busy) ? emptyAct("לא נמצא דבר עם המילים האלה. אולי זו שאלה ששווה לפתוח עליה דיון.", "פתח דיון בשאלה הזאת", function () {
           var gs = space("general"); if (!gs || !canSee(gs)) return;
           if (!ui.drafts["nt-title-" + gs.id]) ui.drafts["nt-title-" + gs.id] = q.slice(0, 120);

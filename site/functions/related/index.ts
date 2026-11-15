@@ -242,10 +242,121 @@ async function run(admin: any) {
   return out;
 }
 
+// ---------- ״✦ חיפוש חכם״ (Yossi Cohen, bceb33d7; Moshe 15.11.2026) ----------
+// A member asks in plain words; the answer is real discussions, with the message in each that fits best. Only the discussions that have a
+// vector, which are the places open to all (never a private forum, never married-only content, never a closed tag, never a chat), so
+// nothing private is searched or sent. The member's own place in the gate (kind "search", their share), not the background's.
+// deno-lint-ignore no-explicit-any
+async function takeMember(admin: any, c: any, me: string, model: string, tokens: number, keyN: number, nKeys: number): Promise<boolean> {
+  const own = c?.modelLimits?.[model];
+  const m = { ...(MODEL_LIMITS[model] || { rpm: 5, rpd: 20, tpm: 125000 }), ...(own && typeof own === "object" ? own : {}) };
+  const L = { ...LIMITS, perMember: 15, ...(c?.limits || {}) }, k = Math.max(1, nKeys);
+  const { data, error } = await admin.rpc("ai_gemini_take", { p_member: me, p_kind: "search", p_model: model, p_auto: false, p_bg: false,
+    p_tokens: Math.ceil(tokens), p_member_cap: L.perMember, p_key: keyN,
+    p_lim: { rpm: Math.max(1, Math.floor(m.rpm * 0.9)), rpd: Math.max(1, Math.floor(m.rpd * 0.9)), tpm: Math.max(1000, Math.floor(m.tpm * 0.9)),
+      daily: L.daily * k, reserve: L.reserve * k, perMinute: L.perMinute * k, autoDaily: L.autoDaily * k, keys: k } });
+  if (error) throw new Stop("gate: " + error.message);
+  if (data?.ok) return true;
+  if (data?.why === "model_day" || data?.why === "busy") return false;
+  throw new Stop(data?.why === "member" || data?.why === "member_day" ? "member" : "closed");
+}
+// deno-lint-ignore no-explicit-any
+async function googleMember(admin: any, c: any, me: string, model: string, path: string, body: unknown, tokens: number) {
+  for (const k of geminiKeys()) {
+    if (!(await takeMember(admin, c, me, model, tokens, k.n, geminiKeys().length))) continue;
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + path, {
+      method: "POST", headers: { "x-goog-api-key": k.key, "content-type": "application/json" }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 429) continue;
+    if (!r.ok) throw new Stop("google " + r.status);
+    return j;
+  }
+  throw new Stop("busy");
+}
+const words = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").split(/[^א-תa-zA-Z0-9]+/).filter((w) => w.length >= 3);
+// deno-lint-ignore no-explicit-any
+async function search(admin: any, me: string, q: string) {
+  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const c = sa?.value || {};
+  if (c.enabled === false || c.features?.search?.on === false) return { error: "off" };
+  const embedModel = /^[a-z0-9.\-]+$/.test(c.relatedEmbed || "") ? c.relatedEmbed : EMBED_DEFAULT;
+  const noteModel = /^[a-z0-9.\-]+$/.test(c.relatedModel || "") ? c.relatedModel : NOTE_DEFAULT;
+  // the same places as the vectors: open forums, not married-only, without closed tags
+  const [{ data: sps }, { data: cats }] = await Promise.all([
+    admin.from("spaces").select("id, name").eq("is_public", true).eq("kind", "forum").is("deleted_at", null).or("married_only.is.null,married_only.eq.false"),
+    admin.from("categories").select("name, restricted, married_only")]);
+  const closed = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
+  const spName: Record<string, string> = {}; (sps || []).forEach((s: any) => { spName[s.id] = s.name || ""; });
+  const spaceIds = Object.keys(spName);
+  if (!spaceIds.length) return { results: [] };
+  const { data: ths } = await admin.from("threads").select("id, title, abstract, tags, space_id").in("space_id", spaceIds).is("deleted_at", null).limit(5000);
+  const threads: Record<string, any> = {};
+  (ths || []).filter((t: any) => !(t.tags || []).some((g: string) => closed.has(g))).forEach((t: any) => { threads[t.id] = t; });
+  const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, model").eq("model", embedModel);
+  const j = await googleMember(admin, c, me, embedModel, embedModel + ":embedContent", { model: "models/" + embedModel,
+    content: { parts: [{ text: clean(q) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM }, q.length / 3 + 20);
+  const v: number[] = j?.embedding?.values || [];
+  const norm = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1, u = v.map((x) => x / norm);
+  if (!u.length) return { results: [] };
+  // a short question beside long discussions scores close together, so the question's own words in the title or the summary line add a little
+  const qw = new Set(words(q));
+  const lift = (t: any) => Math.min(0.06, words(t.title + " " + (t.abstract || "")).filter((w) => qw.has(w)).length * 0.02);
+  const scored = (vs || []).filter((r: any) => threads[r.thread_id] && Array.isArray(r.vec) && r.vec.length === u.length)
+    .map((r: any) => ({ id: r.thread_id, score: r.vec.reduce((a: number, x: number, i: number) => a + x * u[i], 0) + lift(threads[r.thread_id]) }))
+    .sort((a: any, b: any) => b.score - a.score);
+  const best = scored.length ? scored[0].score : 0;
+  const top = scored.filter((x: any) => x.score >= Math.max(0.5, best - 0.12)).slice(0, 12);
+  if (!top.length) return { results: [] };
+  // the message in each discussion that holds most of the question's words (no AI); the opening when none does
+  const { data: ps } = await admin.from("posts").select("id, thread_id, text, created_at").in("thread_id", top.map((x: any) => x.id))
+    .is("hidden_at", null).or("deleted.is.null,deleted.eq.false").order("created_at").limit(2000);
+  const byT: Record<string, any[]> = {}; (ps || []).forEach((p: any) => { (byT[p.thread_id] = byT[p.thread_id] || []).push(p); });
+  const results = top.map((x: any) => {
+    const t = threads[x.id], list = byT[x.id] || [];
+    let hit = list[0], n = 0;
+    list.forEach((p: any) => { const k = words(p.text).filter((w) => qw.has(w)).length; if (k > n) { n = k; hit = p; } });
+    return { thread_id: x.id, title: t.title, space_id: t.space_id, space_name: spName[t.space_id], score: Math.round(x.score * 1000) / 1000,
+      post_id: n ? hit?.id || null : null, excerpt: clean(String(hit?.text || t.abstract || "")).slice(0, 220), why: "" };
+  });
+  // one short line for each: why it answers the question; the light model may also say a result does not fit, and it is left out
+  try {
+    const list = results.map((r: any, i: number) => (i + 1) + ". " + clean(r.title) + " · " + r.excerpt.slice(0, 200)).join("\n");
+    const sys = "לפניך שאלה של חבר בבית מדרש ורשימה ממוספרת של דיונים. לכל דיון שבאמת עונה לשאלה או נוגע בה, כתוב שורה אחת של עד 12 מילים בעברית, " +
+      "בגובה העיניים, שאומרת במה הוא נוגע בשאלה. בלי שמות של אנשים ובלי מליצות. דיון שאינו נוגע בשאלה, השמט. החזר JSON בלבד: {\"fit\":[{\"n\":1,\"why\":\"...\"}]}";
+    const g = await googleMember(admin, c, me, noteModel, noteModel + ":generateContent", { systemInstruction: { parts: [{ text: sys }] },
+      contents: [{ role: "user", parts: [{ text: "השאלה: " + clean(q) + "\n\nהדיונים:\n" + list }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 800, responseMimeType: "application/json" } }, list.length / 3 + 300);
+    const txt = (g?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    const fit = JSON.parse(txt.replace(/^```(json)?|```$/g, "").trim())?.fit;
+    if (Array.isArray(fit)) {
+      const keep: Record<number, string> = {}; fit.forEach((f: any) => { if (Number(f?.n) >= 1) keep[Number(f.n)] = String(f.why || "").slice(0, 120); });
+      const kept = results.filter((_: any, i: number) => i + 1 in keep).map((r: any) => ({ ...r, why: keep[results.indexOf(r) + 1] }));
+      return { results: kept, ai: true };   // none that fits is an honest answer: the browser says so, beside the plain search
+    }
+  } catch (e) { if (e instanceof Stop && e.message === "member") return { results: results.slice(0, 5), ai: false, note: "member" }; }
+  return { results: results.slice(0, 5), ai: false };
+}
+
 Deno.serve(async (req) => {
+  // a member's own search comes from the browser: CORS and the member's sign-in
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const body = await req.json().catch(() => null);
+    if (body?.kind === "search") {
+      const reply = (x: unknown, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { ...cors, "content-type": "application/json" } });
+      const tok = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+      const { data: u } = tok ? await admin.auth.getUser(tok) : { data: null };
+      const me = u?.user?.id;
+      if (!me) return reply({ error: "auth" }, 401);
+      const { data: prof } = await admin.from("profiles").select("id, removed_at").eq("id", me).maybeSingle();
+      if (!prof || prof.removed_at) return reply({ error: "auth" }, 403);
+      const q = String(body.q || "").trim().slice(0, 300);
+      if (q.length < 3) return reply({ results: [] });
+      try { return reply(await search(admin, me, q)); }
+      catch (e) { return reply({ error: e instanceof Stop ? e.message : "failed" }, e instanceof Stop ? 429 : 500); }
+    }
     if (body?.kind !== "related_run" || typeof body.key !== "string" || body.key.length < 20) return json({ error: "bad request" }, 400);
     const { data: ok } = await admin.rpc("guard_key_ok", { key: body.key });
     if (ok !== true) return json({ error: "bad key" }, 403);
