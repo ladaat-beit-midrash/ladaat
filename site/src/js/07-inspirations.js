@@ -180,7 +180,10 @@
   function monthAnswers(t) {
     return t.posts.slice(1).filter(function (p) { return !p.deleted && p.author !== AI && String(p.text || "").trim(); });
   }
+  // off until Moshe approves it (15.11.2026): nothing of it shows on the home page; the code stays
+  var MONTH_Q = false;
   function monthQuestion() {
+    if (!MONTH_Q) return null;
     var t = monthQuestionThread();
     if (!t) {
       if (!isAdmin()) return null;

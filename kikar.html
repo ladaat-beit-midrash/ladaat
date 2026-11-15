@@ -3909,6 +3909,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .poll-note { display: block; margin: 0 0 4px; font-size: .78rem; color: var(--muted); }
 .poll .poll-opt { flex-wrap: wrap; }
 .poll .poll-opt .poll-who { position: relative; flex-basis: 100%; font-size: .74rem; line-height: 1.45; color: var(--muted); text-align: start; font-weight: 400; }
+/* the home page under the picture (Moshe 15.11.2026): no full-width line above or below the inspiration */
+.insp-strip { border-top: 0 !important; border-bottom: 0 !important; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -7317,7 +7319,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   function monthAnswers(t) {
     return t.posts.slice(1).filter(function (p) { return !p.deleted && p.author !== AI && String(p.text || "").trim(); });
   }
+  // off until Moshe approves it (15.11.2026): nothing of it shows on the home page; the code stays
+  var MONTH_Q = false;
   function monthQuestion() {
+    if (!MONTH_Q) return null;
     var t = monthQuestionThread();
     if (!t) {
       if (!isAdmin()) return null;
