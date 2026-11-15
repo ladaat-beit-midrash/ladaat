@@ -263,7 +263,7 @@
       // the member's share: empty is automatic (update-126); a number is the management's own, fixed
       var fixedV = Math.round(Number(limMember.value));
       if (limMember.value.trim() && fixedV > 0 && fixedV < 100000) c.limits.perMemberFixed = fixedV; else delete c.limits.perMemberFixed;
-      MEMBER_CAP = null;
+      MEMBER_CAP = null; memberCapAsk = null;
       c.maskNames = maskOn.checked;
       c.enabled = on.checked; c.name = nameIn.value.trim(); c.profile = prof.value.trim(); c.style = style.value.trim();
       c.answerRules = ansR.value.trim(); c.summaryRules = sumR.value.trim(); c.publicRules = pubR.value.trim(); c.allowPublic = pubOn.checked;
@@ -305,7 +305,12 @@
           h("label", { class: "field", for: "ai-lim-daily" }, "פניות ביום, לכל האתר", limDaily),
           h("label", { class: "field", for: "ai-lim-reserve" }, "מהן שמורות למשימות האוטומטיות", limReserve),
           h("label", { class: "field", for: "ai-lim-member" }, "פניות ביום לכל חבר (ריק = אוטומטי)", limMember,
-          h("small", { class: "legend", text: MEMBER_CAP && MEMBER_CAP.auto ? "אוטומטי עכשיו: " + MEMBER_CAP.auto + " ביום (" + MEMBER_CAP.capacity + " ביום לאתר, ב-" + MEMBER_CAP.keys + " מפתחות, חלקי " + MEMBER_CAP.active + " חברים פעילים ב-14 הימים האחרונים)" : (memberCap(), "מחשב את המכסה האוטומטית…") })),
+          (function () {
+            function say(m) { return m && m.auto ? "אוטומטי עכשיו: " + m.auto + " ביום (" + m.capacity + " ביום לאתר, ב-" + m.keys + " מפתחות, חלקי " + m.active + " חברים פעילים ב-14 הימים האחרונים)" : "המכסה האוטומטית לא זמינה כרגע."; }
+            var note = h("small", { class: "legend", text: MEMBER_CAP ? say(MEMBER_CAP) : "מחשב את המכסה האוטומטית…" });
+            if (!MEMBER_CAP) memberCapLoad().then(function (m) { note.textContent = say(m); });
+            return note;
+          })()),
           h("label", { class: "field", for: "ai-lim-minute" }, "פניות בדקה", limMinute)),
         h("span", { class: "legend", text: "Google מאפשרת בשירות החינמי כ-500 פניות ביום וכ-10 בדקה. את המספרים המדויקים לחשבון שלך רואים ב-AI Studio, בעמוד Rate limit." })),
       h("div", { class: "rules-box" },

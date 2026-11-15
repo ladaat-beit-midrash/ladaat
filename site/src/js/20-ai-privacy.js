@@ -25,12 +25,15 @@
   }
   // the member's own daily share of the free AI (update-126, Moshe 15.11.2026): computed by the database from the site's capacity and the
   // members active in the last 14 days, or the management's fixed number. Read once a visit; until then, the number the settings hold
-  var MEMBER_CAP = null;
+  var MEMBER_CAP = null, memberCapAsk = null;
+  // the number, once read: a promise every caller may wait on (the AI settings window updates its own line when it comes)
+  function memberCapLoad() {
+    if (!memberCapAsk) memberCapAsk = !LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client ? Promise.resolve(null)
+      : window.LADAAT_DB.client.rpc("ai_member_cap").then(function (r) { if (r && !r.error && r.data && r.data.cap) { MEMBER_CAP = r.data; renderMain(); } return MEMBER_CAP; }, function () { return null; });
+    return memberCapAsk;
+  }
   function memberCap() {
-    if (LIVE && MEMBER_CAP === null && window.LADAAT_DB && window.LADAAT_DB.client) {
-      MEMBER_CAP = false;
-      window.LADAAT_DB.client.rpc("ai_member_cap").then(function (r) { if (r && !r.error && r.data && r.data.cap) { MEMBER_CAP = r.data; renderMain(); } }, function () {});
-    }
+    memberCapLoad();
     var c = aiCfg();
     return MEMBER_CAP && MEMBER_CAP.cap ? MEMBER_CAP.cap : c.limits.perMemberFixed || c.limits.perMember;
   }
