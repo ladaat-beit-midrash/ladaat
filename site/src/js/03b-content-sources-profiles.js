@@ -442,6 +442,9 @@
     // "תצוגה שקטה" (Moshe 12.11.2026): no pictures but the three, almost no gold, and the least motion
     var quiet = !!(PERSONAL_SETTINGS && p.quiet);
     root.classList.toggle("sw-quiet", quiet);
+    // "ספר פתוח" (Moshe 15.11.2026): a message's sources and notes facing its words, in the margin (36-openbook-wall.js)
+    root.classList.toggle("sw-openbook", !!(PERSONAL_SETTINGS && p.openBook));
+    if (typeof obSoon === "function") obSoon();
     var calm = !myPref("motion") || quiet;
     root.classList.toggle("sw-still", calm);
     STILL = STILL_MQ || calm;

@@ -3811,6 +3811,47 @@ html body .modal .btn { border-radius: var(--r-s); }
 /* the root of the "empty white circle" (13.11.2026): an older rule, .tool-voice.act .ic { stroke: #fff !important } (01-base), drew the microphone
    in white for the old dark key; on the new light circle it vanished. The microphone takes the circle's blue-grey again, in every chat box */
 html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body :is(.chat-panel, .dock-panel) .composer .tool-voice .ic { stroke: currentColor !important; fill: none !important; }
+/* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
+   right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
+   letter opens its line in the margin. The pointer on either lights both in a soft blue */
+html.sw-openbook .ob-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 32%); column-gap: 28px; align-items: start; }
+html.sw-openbook .ob-page > * { grid-column: 1; }
+html.sw-openbook .ob-page > .ob-margin { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 64px; display: flex; flex-direction: column; gap: 10px;
+  padding-inline-start: 18px; border-inline-start: 1px solid transparent;
+  border-image: linear-gradient(180deg, transparent, rgb(176 141 69 / .55) 12%, rgb(176 141 69 / .55) 88%, transparent) 1; font-size: .86rem; }
+html.sw-openbook .ob-margin .ob-h { font-family: var(--f-display); font-weight: 700; font-size: .82rem; color: var(--accent); letter-spacing: .02em; margin-top: 4px; }
+html.sw-openbook .ob-margin .src { margin: 0; max-width: none; font-size: .84rem; }
+html.sw-openbook .ob-note { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; text-align: start; padding: 6px 8px; border: 0; border-radius: var(--r-s);
+  background: none; color: var(--ink); font: inherit; line-height: 1.5; cursor: pointer; transition: background-color .2s ease; }
+html.sw-openbook .ob-note .ob-num { grid-row: 1 / span 2; font-family: var(--f-display); font-weight: 700; color: var(--gold); font-size: .9rem; line-height: 1.4; }
+html.sw-openbook .ob-note .ob-words { font-weight: 600; color: var(--accent); font-size: .8rem; }
+html.sw-openbook .ob-note .ob-text { color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
+html.sw-openbook .note-m[data-ob-n] { cursor: pointer; transition: background-color .2s ease; border-radius: 3px; }
+html.sw-openbook .note-m[data-ob-n]::after { content: attr(data-ob-l); font-family: var(--f-display); font-size: .62em; font-weight: 700; color: var(--gold); vertical-align: super; margin-inline-start: 1px; }
+html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+/* Moshe 15.11.2026, "קיר בית המדרש" inside "בית המדרש במבט": a deep quiet field in the site's blue where lines being written now rise slowly
+   and fade, with the writer's name small beneath; the newest lines carry a fine gold mark. Motion off: a still page of the latest lines */
+.gl-wall { margin: 0 0 18px; padding: 16px 20px 0; overflow: hidden; }
+.gl-wall-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.gl-wall-head h4 { margin: 0; }
+.gl-wall-sub { font-size: .8rem; color: var(--muted); }
+.wall-field { position: relative; height: 340px; margin: 12px -20px 0; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--accent) 22%, var(--surface)), transparent 70%), linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--accent) 7%, var(--surface)));
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent); }
+.wall-word { position: absolute; bottom: -10px; max-width: 46%; display: flex; flex-direction: column; gap: 2px; opacity: 0; pointer-events: none;
+  animation: wall-rise 13s linear forwards; }
+.wall-word .ww-t { font-family: var(--f-display); color: color-mix(in srgb, var(--accent) 88%, var(--ink)); line-height: 1.35; }
+.wall-word .ww-a { font-size: .68rem; color: var(--muted); letter-spacing: .02em; }
+.wall-word.now .ww-a::before { content: "❦ "; color: var(--gold); }
+@keyframes wall-rise { 0% { opacity: 0; transform: translateY(0); } 14% { opacity: .95; } 62% { opacity: .75; } 100% { opacity: 0; transform: translateY(-330px); } }
+.wall-field.still { height: auto; min-height: 120px; padding: 14px 20px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; -webkit-mask-image: none; mask-image: none; }
+.wall-line { display: flex; flex-direction: column; gap: 2px; }
+.wall-line .ww-t { font-family: var(--f-display); color: var(--accent); font-size: .98rem; line-height: 1.4; }
+.wall-line .ww-a { font-size: .68rem; color: var(--muted); }
+.wall-empty { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
+.gl-wall-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+@media (prefers-reduced-motion: reduce) { .wall-word { animation-duration: 0s; } }
 </style>
 
 <div dir="rtl" lang="he">
@@ -5679,6 +5720,9 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     // "תצוגה שקטה" (Moshe 12.11.2026): no pictures but the three, almost no gold, and the least motion
     var quiet = !!(PERSONAL_SETTINGS && p.quiet);
     root.classList.toggle("sw-quiet", quiet);
+    // "ספר פתוח" (Moshe 15.11.2026): a message's sources and notes facing its words, in the margin (36-openbook-wall.js)
+    root.classList.toggle("sw-openbook", !!(PERSONAL_SETTINGS && p.openBook));
+    if (typeof obSoon === "function") obSoon();
     var calm = !myPref("motion") || quiet;
     root.classList.toggle("sw-still", calm);
     STILL = STILL_MQ || calm;
@@ -8809,7 +8853,10 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
           var el = document.getElementById("gl-quotes"); if (!el) return; el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" });
           el.classList.remove("gl-flash"); void el.offsetWidth; el.classList.add("gl-flash");
         } }, "❦ ציטוטים נבחרים") : null,
+        // "קיר בית המדרש" (Moshe 15.11.2026): the live wall of words, shown on request (36-openbook-wall.js)
+        h("button", { class: "btn quiet sm gl-wall-btn", type: "button", "aria-pressed": ui.glanceWall ? "true" : "false", onclick: function () { ui.glanceWall = !ui.glanceWall; renderMain(); } }, ui.glanceWall ? "הסתרת הקיר" : "קיר בית המדרש"),
         MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
+      ui.glanceWall ? glanceWallEl() : null,
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,
@@ -9727,6 +9774,9 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
           h("span", null, "תצוגה שקטה", h("small", { text: "בלי תמונות וקישוטים, ומעט תנועה." }))),
+        h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!pref.openBook, onchange: function (e) { pref.openBook = e.target.checked; change(); } }),
+          h("span", null, "ספר פתוח", h("small", { text: "בדיון ובמאמר, המקורות וההערות של כל הודעה מוצגים מולה בשוליים, כמו בדף של ספר." }))),
         sw("motion", "הנפשות ותנועה במעברים")),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
@@ -18720,6 +18770,123 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && ui.modal) closeModal(); });
 
+  // ---------- "ספר פתוח" and "קיר בית המדרש" (Moshe approved, 15.11.2026) ----------
+
+  // "ספר פתוח", a member's own choice in the personal settings (prefs.openBook, class sw-openbook on <html>): a discussion or an article
+  // read like a page of a sefer, the words on one side and, facing them, their margin: the sources the writer attached and the notes
+  // written on words in the text. A note and its words are linked: the pointer on either lights both, a click on one brings the other into view.
+  // Only messages that have a source or a note take a margin; the rest read as before. Nothing is stored and nothing is fetched: it reads the page.
+  function obDecorate() {
+    if (!document.documentElement.classList.contains("sw-openbook")) return;
+    var main = document.getElementById("main"); if (!main) return;
+    main.querySelectorAll(".post:not([data-ob]), .article:not([data-ob])").forEach(function (post) {
+      post.setAttribute("data-ob", "1");
+      if (post.closest(".chat-panel, .dock-panel")) return;
+      var body = post.querySelector(".body"); if (!body) return;
+      var srcs = [].slice.call(post.querySelectorAll(".src")).filter(function (x) { return !x.closest(".ob-margin") && x.closest(".post, .article") === post; });
+      var notes = [].slice.call(body.querySelectorAll(".note-m[data-note]"));
+      if (!srcs.length && !notes.length) return;
+      var holder = (srcs[0] && srcs[0].parentElement) || body.parentElement;
+      var margin = h("aside", { class: "ob-margin", "aria-label": "שולי הדף: מקורות והערות" });
+      notes.forEach(function (n, i) {
+        var k = i + 1;
+        n.setAttribute("data-ob-n", k); n.setAttribute("data-ob-l", hebNum(k).replace(/[׳״'"]/g, ""));
+        var entry = h("button", { class: "ob-note", type: "button", "data-ob-n": k, title: "אל המילים בהודעה" },
+          h("span", { class: "ob-num", text: hebNum(k) }),
+          h("span", { class: "ob-words", text: n.textContent }),
+          h("span", { class: "ob-text", text: n.getAttribute("data-note") }));
+        function hot(on) { n.classList.toggle("ob-hot", on); entry.classList.toggle("ob-hot", on); }
+        [n, entry].forEach(function (el) { el.addEventListener("mouseenter", function () { hot(true); }); el.addEventListener("mouseleave", function () { hot(false); }); });
+        entry.addEventListener("click", function () { n.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" }); hot(true); setTimeout(function () { hot(false); }, 1400); });
+        n.addEventListener("click", function () { entry.scrollIntoView({ block: "nearest", behavior: STILL ? "auto" : "smooth" }); hot(true); setTimeout(function () { hot(false); }, 1400); });
+        margin.appendChild(entry);
+      });
+      if (srcs.length) {
+        margin.appendChild(h("div", { class: "ob-h", text: srcs.length === 1 ? "המקור" : "המקורות" }));
+        srcs.forEach(function (x) { margin.appendChild(x); });
+      }
+      holder.classList.add("ob-page");
+      holder.appendChild(margin);
+    });
+  }
+  var obQueued = false;
+  function obSoon() { if (obQueued) return; obQueued = true; requestAnimationFrame(function () { obQueued = false; obDecorate(); }); }
+  (function obWatch() {
+    var main = document.getElementById("main");
+    if (!main || !window.MutationObserver) return;
+    new MutationObserver(obSoon).observe(main, { childList: true, subtree: true });
+    obSoon();
+  })();
+
+  // "קיר בית המדרש", an option inside "בית המדרש במבט": the words being written in the open forums rise slowly and fade, like the hum of a
+  // full beit midrash. Only what every member may read: open forums, never a private forum or a chat; a thread for married members only
+  // reaches only married members (visibleThreads and canSee decide, as everywhere). Hidden text (||...||) never shows; the AI does not speak here.
+  // The newest words (the last hour) come up more often. One wall for the page: it is kept between redraws, so the words do not start over.
+  var WALL_EVERY = 2300, WALL_DAYS = 30;
+  var wallBox = null, wallTimer = null, wallLast = {};
+  function wallPool() {
+    var since = Date.now() - WALL_DAYS * 86400000, out = [];
+    visibleThreads().forEach(function (t) {
+      var s = space(t.spaceId);
+      if (!s || !s.public || s.kind === "chat" || !canSee(s)) return;
+      (t.posts || []).forEach(function (p) {
+        if (!p || p.deleted || p.pending || p.author === AI || p.ts < since || blockLevel(p.author) === "full") return;
+        var txt = plain(String(p.text || "").replace(/\|\|[\s\S]*?\|\|/g, " ")).replace(/https?:\/\/\S+/g, " ").replace(/@\S+/g, " ").replace(/\s+/g, " ").trim();
+        txt.split(/(?<=[.!?:;])\s+|\n+|\s[-–]\s/).forEach(function (seg) {
+          var w = seg.trim().split(" ").filter(Boolean);
+          if (w.length < 3) return;
+          if (w.length > 11) w = w.slice(0, 9).concat("…");
+          out.push({ text: w.join(" "), author: p.author, ts: p.ts, id: p.id + ":" + seg.length });
+        });
+      });
+    });
+    return out.sort(function (a, b) { return b.ts - a.ts; });
+  }
+  function wallPick(pool) {
+    if (!pool.length) return null;
+    var fresh = pool.filter(function (x) { return Date.now() - x.ts < 3600000 && !wallLast[x.id]; });
+    var from = fresh.length && Math.random() < .6 ? fresh : pool.slice(0, 160);
+    for (var i = 0; i < 6; i++) { var x = from[Math.floor(Math.random() * from.length)]; if (!wallLast[x.id] || i === 5) { wallLast[x.id] = Date.now(); return x; } }
+    return null;
+  }
+  function wallSpawn(field) {
+    var x = wallPick(wallPool()); if (!x) return;
+    Object.keys(wallLast).forEach(function (k) { if (Date.now() - wallLast[k] > 60000) delete wallLast[k]; });
+    var size = .92 + Math.random() * .5, left = 3 + Math.random() * 50;
+    var el = h("div", { class: "wall-word" + (Date.now() - x.ts < 3600000 ? " now" : ""), style: "inset-inline-start:" + left.toFixed(1) + "%;font-size:" + size.toFixed(2) + "rem;animation-duration:" + (11 + Math.random() * 5).toFixed(1) + "s" },
+      h("span", { class: "ww-t", text: x.text }), h("span", { class: "ww-a", text: user(x.author).name }));
+    el.addEventListener("animationend", function () { el.remove(); });
+    field.appendChild(el);
+  }
+  function glanceWallEl() {
+    if (!wallBox) {
+      var field = h("div", { class: "wall-field", "aria-hidden": "true" });
+      wallBox = h("section", { class: "panel gl-wall", "aria-label": "קיר בית המדרש" },
+        h("div", { class: "gl-wall-head" }, h("h4", { class: "sec-h", text: "קיר בית המדרש" }),
+          h("span", { class: "gl-wall-sub", text: "מילים שנכתבו לאחרונה בפורומים הפתוחים, עולות ונמוגות" })),
+        field);
+      wallBox._field = field;
+    }
+    var f = wallBox._field;
+    if (STILL) {
+      // no motion: a quiet still page of the latest lines, renewed with each redraw
+      clearInterval(wallTimer); wallTimer = null;
+      f.classList.add("still");
+      f.replaceChildren.apply(f, wallPool().slice(0, 9).map(function (x) { return h("div", { class: "wall-line" }, h("span", { class: "ww-t", text: x.text }), h("span", { class: "ww-a", text: user(x.author).name })); }));
+      if (!f.children.length) f.appendChild(h("p", { class: "wall-empty", text: "עוד לא נכתב בפורומים הפתוחים בחודש האחרון." }));
+      return wallBox;
+    }
+    f.classList.remove("still"); f.querySelectorAll(".wall-line, .wall-empty").forEach(function (e) { e.remove(); });
+    if (!wallTimer) {
+      for (var i = 0; i < 4; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 450);
+      wallTimer = setInterval(function () {
+        if (!wallBox || !wallBox.isConnected) { clearInterval(wallTimer); wallTimer = null; return; }
+        if (document.hidden) return;
+        wallSpawn(f);
+      }, WALL_EVERY);
+    }
+    return wallBox;
+  }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();

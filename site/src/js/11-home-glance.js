@@ -471,7 +471,10 @@
           var el = document.getElementById("gl-quotes"); if (!el) return; el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" });
           el.classList.remove("gl-flash"); void el.offsetWidth; el.classList.add("gl-flash");
         } }, "❦ ציטוטים נבחרים") : null,
+        // "קיר בית המדרש" (Moshe 15.11.2026): the live wall of words, shown on request (36-openbook-wall.js)
+        h("button", { class: "btn quiet sm gl-wall-btn", type: "button", "aria-pressed": ui.glanceWall ? "true" : "false", onclick: function () { ui.glanceWall = !ui.glanceWall; renderMain(); } }, ui.glanceWall ? "הסתרת הקיר" : "קיר בית המדרש"),
         MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
+      ui.glanceWall ? glanceWallEl() : null,
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,

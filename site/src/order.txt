@@ -14,6 +14,7 @@ css/10-glance-week-tracks-motion.css
 css/11-paper-card-controls-thread.css
 css/12-postmodern-calm.css
 css/13-chat-bubbles.css
+css/14-openbook-wall.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
@@ -51,5 +52,6 @@ js/31-live-mail-block.js
 js/32-modals-hidden.js
 js/33-guard.js
 js/34-bridge-circles-dev.js
+js/36-openbook-wall.js
 js/35-top-bar-boot.js
 shell/end.html
