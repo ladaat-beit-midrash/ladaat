@@ -588,8 +588,8 @@
     home: "M4 11l8-6 8 6v8.5H4zM10 19.5V14h4v5.5",
     lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
     ring: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
-    // "השראות" (Moshe 12.11.2026): a quill, from lucide (ISC license), for short lines and slow reading
-    feather: "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1zM16 8L2 22M17.5 15H9",
+    // "השראות" (Moshe chose it 16.11.2026, from the AI-team icon contest, Gemini Flash): a sprout rising from a line of writing
+    feather: "M4 19.5h16M12 19.5V11M12 11c0-3.5 2.5-6.5 6-6.5 0 3.5-3 6.5-6 6.5zM12 14c0-2.5-2-4.5-4.5-4.5 0 2.5 2 4.5 4.5 4.5z",
     people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2"
   };
   function icon(name, cls) {
