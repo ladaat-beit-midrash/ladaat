@@ -88,8 +88,8 @@ function networkFirst(e, key, fallback) {
 // Vary says and in any of the caches; with none, the network is tried a second time after a short pause; and if the caches themselves
 // stumble (a version switching), the request simply goes to the network
 // A photo is kept only when it is really the site's own file: an image, not redirected, with the ETag the site's server puts on every file.
-// A filter (NetFree) may answer a photo it has not approved yet with a blank picture of its own; kept, that blank was shown again and
-// again instead of the photo (Moshe, 16.11.2026: the home banner white). Such an answer is shown this once and never kept
+// A filter or a broken connection may answer a photo it has not approved yet with a blank picture of its own; kept, that blank was shown again and
+// again instead of the photo (16.11.2026: the home banner white; Moshe is NOT on NetFree, so the cause is not certain). Such an answer is shown this once and never kept
 function ownPhoto(r) { return r.ok && !r.redirected && /^image\//.test(r.headers.get("content-type") || "") && !!r.headers.get("etag"); }
 function keptFirst(e, cacheName, trim) {
   var req = e.request;
