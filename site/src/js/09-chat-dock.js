@@ -6,6 +6,20 @@
     var s = space(ui.dockSpace || "lobby");
     return s && s.kind === "chat" && canSee(s) ? s : null;
   }
+  // the window comes back to the front: what arrived meanwhile in the chat open on the screen (the page or the panel at the side) is read now,
+  // and only now (while the window was behind another one, its arrivals stayed unread, so the other member did not see "נקראה")
+  function readOnFocus() {
+    if (!state.me || document.hidden) return;
+    var main = space(ui.space), list = [main && main.kind === "chat" ? main : null, ui.dockOpen ? dockSpaceObj() : null];
+    list.forEach(function (s) {
+      if (!s || s === ui.dmDraft) return;
+      var k = keyOf(s), last = 0;
+      if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || ui.unreadHold === k) return;
+      (s.messages || []).forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
+      if (last > readTs(k)) markRead(k);
+    });
+  }
+  window.addEventListener("focus", readOnFocus);
   function closeDock() {
     var ds = dockSpaceObj();
     ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
@@ -128,7 +142,7 @@
       paintTyping(s.id);
       // the panel is on the screen, so what arrives in it is read
       var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
-      if (!document.hidden && last > readTs(keyOf(s)) && ui.unreadHold !== keyOf(s)) markRead(keyOf(s));
+      if (!document.hidden && document.hasFocus() && last > readTs(keyOf(s)) && ui.unreadHold !== keyOf(s)) markRead(keyOf(s));
       return true;
     } catch (e) { return false; }
   }

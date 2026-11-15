@@ -266,7 +266,9 @@
     // read time moves forward when a new message from the other arrives, so the other side sees the check.
     var partner = !s.public && s.members.length === 2 ? s.members.find(function (m) { return m !== state.me; }) : null;
     var partnerRead = partner ? ((state.reads[partner] || {})[key] || 0) : 0;
-    if (!document.hidden && partner) {
+    // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
+    // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
+    if (!document.hidden && document.hasFocus() && partner) {
       var lastIn = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > lastIn) lastIn = m.ts; });
       if (lastIn > readTs(key) && ui.unreadHold !== key) markRead(key);   // not right after the member marked it unread
     }
