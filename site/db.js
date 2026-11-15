@@ -577,7 +577,9 @@
       simchas: [], simchasSeen: {}, aiToured: {}
     };
 
-    st.pollPriv = !!pollTally;   // update-47.sql: only the member's own votes are readable; the results come from poll_tally / poll_vote
+    st.pollPriv = !!pollTally;
+    // update-130.sql installed: the tally carries 'who' (null until the member votes); before it, the page does not promise names
+    st.pollWho = !!pollTally && Object.keys(pollTally).some(function (k) { return pollTally[k] && "who" in pollTally[k]; });   // update-47.sql: only the member's own votes are readable; the results come from poll_tally / poll_vote
     // restricted tags (update-33.sql): a tag only invited members see, and who was invited
     st.tagRestricted = {}; st.tagAccess = {};
     cats.forEach(function (c) { if ("restricted" in c) st.v33 = true; if (c.restricted) st.tagRestricted[c.name] = true; });

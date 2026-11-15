@@ -16913,7 +16913,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var whoOf = function (o) { return o.who || (p.poll.voters == null ? o.votes : null) || []; };
     return h("div", { class: "poll" },
       h("b", { class: "poll-q", text: p.poll.q }),
-      voted ? null : h("span", { class: "poll-note", text: "אחרי שתצביע תראה כמה בחרו בכל תשובה, ומי בחר מה." }),
+      voted || (LIVE && !state.pollWho) ? null : h("span", { class: "poll-note", text: "אחרי שתצביע תראה כמה בחרו בכל תשובה, ומי בחר מה." }),
       p.poll.opts.map(function (o, i) {
         var mine = st.mine === i;
         return h("button", { class: "poll-opt" + (mine ? " on" : ""), type: "button", onclick: function () { vote(i); } },
