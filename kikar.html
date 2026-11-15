@@ -3395,6 +3395,24 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .tag-prop small { color: var(--muted); font-size: .76rem; }
 .tag-prop .act { padding: 0 6px; font-size: .78rem; }
 .tag-prop.mine { padding-inline-end: 10px; color: var(--muted); }
+/* "ציר הלימוד שלי" (27-saved-print-reading): a quiet line on the start side with a small dot for each moment; months as soft headings */
+.path-page .path-legend { margin: -4px 0 18px; }
+.path-month { margin: 0 0 26px; max-width: 760px; }
+.path-month h3 { margin: 0 0 10px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; color: var(--accent); }
+.path-list { list-style: none; margin: 0; padding: 0 18px 0 0; border-right: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.path-item { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 7px 0; }
+.path-dot { position: absolute; right: -22.5px; top: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.path-wrote .path-dot { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.path-opened .path-dot { background: var(--accent); border-color: var(--accent); }
+.path-asked .path-dot { border-style: dashed; }
+.path-body { flex: 1; min-width: 0; }
+.path-line { color: var(--ink); line-height: 1.6; }
+.path-asked .path-line, .path-read .path-line { color: var(--muted); }
+.path-link { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; text-align: start; }
+.path-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.path-text { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.path-item time { flex: none; color: var(--muted); font-size: .8rem; }
+.path-more { margin-top: 4px; }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -6222,6 +6240,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       h("div", { class: "me-head" }, avatar(state.me), h("div", null, h("b", { text: me().name }), me().title ? h("small", { text: me().title }) : null)),
       h("div", { class: "me-list" },
         row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
+        row("book", "ציר הלימוד שלי", function () { go("__path"); }),
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
@@ -6390,7 +6409,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
   var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
-    __search: "חיפוש", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
+    __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
   function histName(v) {
     if (!v) return "";
     var t = v.thread && thread(v.thread), sp = space(v.space);
@@ -7565,7 +7584,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     // Moshe 12.11.2026: the same air on every page of reading and of the member, not only home, forum and discussion.
     // Not the chats (their own look) and not the management's pages (work tools); the writing page keeps its form as it is
     var PAGES = { __events: 1, __glance: 1, __members: 1, __profile: 1, __insp: 1, __topics: 1, __search: 1, __saved: 1, __drafts: 1, __sdrafts: 1,
-      __unread: 1, __notes: 1, __chavruta: 1, __settings: 1, __guide: 1, __articles: 1 };
+      __unread: 1, __notes: 1, __path: 1, __chavruta: 1, __settings: 1, __guide: 1, __articles: 1 };
     var v = ui.space === "__home" ? "home" : sp && sp.kind === "forum" ? (ui.thread ? "thread" : "forum") : PAGES[ui.space] ? "page" : "";
     if (v) { if (m.getAttribute("data-air") !== v) m.setAttribute("data-air", v); } else if (m.hasAttribute("data-air")) m.removeAttribute("data-air");
   }
@@ -7780,6 +7799,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if ((ui.space === "__forums" || ui.space === "__chats") && SIDE_LINKS) { main.replaceChildren(renderSpaceTiles(ui.space === "__forums" ? "forum" : "chat")); return; }
     if (ui.space === "__profile") { main.replaceChildren(renderProfile(ui.profile || state.me)); return; }
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
+    if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
@@ -15274,6 +15294,107 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     toTop();
   }
 
+
+  // ---------- "ציר הלימוד שלי" (Moshe 15.11.2026): a quiet personal timeline of what the member wrote, opened, read and asked ----------
+  // Only the member's own: their messages, the discussions they opened, their read marks and their questions to the assistant (only the
+  // count of them, never the question). Read once a visit from the server (the sign-in brings only the recent days), newest first,
+  // grouped by Hebrew month, three months at a time. The page is the member's alone; nothing is shown to anyone else.
+  // The first draft came from the models' team (cerebras:qwen) and was reviewed and corrected.
+  var pathCache = null, pathLoading = false;
+  // a space as the page knows it: the fixed ones by their name (general, lobby), the rest by their id
+  function pathSpaceKey(r) { return (r.spaces && r.spaces.slug) || r.space_id; }
+  function pathData(done) {
+    if (pathCache) { done(pathCache); return; }
+    if (pathLoading) return;
+    pathLoading = true;
+    var list = [];
+    function finish() { list.sort(function (a, b) { return b.ts - a.ts; }); pathCache = list; pathLoading = false; done(list); }
+    if (!LIVE) {
+      // the demo: from what the page already holds
+      allItems().forEach(function (x) {
+        if (x.p.deleted || x.p.author !== state.me || !x.t || x.s.kind === "chat") return;
+        list.push({ kind: x.t.posts[0] === x.p ? "opened" : "wrote", ts: x.p.ts, title: x.t.title, text: x.t.posts[0] === x.p ? "" : snippet(x.p.text, 140), sid: x.t.spaceId, tid: x.t.id, pid: x.p.id });
+      });
+      var rd = state.reads[state.me] || {};
+      Object.keys(rd).forEach(function (k) {
+        var t = k.indexOf("t:") === 0 && thread(k.slice(2));
+        if (t && t.author !== state.me) list.push({ kind: "read", ts: rd[k], title: t.title, text: "", sid: t.spaceId, tid: t.id, pid: null });
+      });
+      setTimeout(finish, 0);
+      return;
+    }
+    var client = window.LADAAT_DB.client;
+    function safe(q) { return q.then(function (r) { return r && !r.error ? r.data || [] : []; }, function () { return []; }); }
+    Promise.all([
+      safe(client.from("posts").select("id,thread_id,space_id,text,created_at,deleted,spaces(slug,kind)").eq("author", state.me).not("thread_id", "is", null).order("created_at", { ascending: false }).limit(300)),
+      safe(client.from("threads").select("id,title,space_id,created_at,spaces(slug)").eq("author", state.me).is("deleted_at", null).order("created_at", { ascending: false }).limit(200)),
+      safe(client.from("reads").select("key,read_at").eq("member_id", state.me).like("key", "t:%").order("read_at", { ascending: false }).limit(200)),
+      safe(client.from("ai_usage").select("kind,created_at").eq("member_id", state.me).in("kind", ["ask", "summary", "sheet", "dafdeep", "digest"]).order("created_at", { ascending: false }).limit(200))
+    ]).then(function (res) {
+      var posts = res[0], opened = res[1], reads = res[2], ai = res[3], openedIds = {};
+      opened.forEach(function (r) { openedIds[r.id] = true; });
+      // the titles of the discussions written in or read: one more read, of only those the member may see (a discussion closed to them stays out)
+      var need = [];
+      posts.forEach(function (r) { need.push(r.thread_id); });
+      reads.forEach(function (r) { need.push(r.key.slice(2)); });
+      need = need.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 200);
+      return (need.length ? safe(client.from("threads").select("id,title,author,space_id,spaces(slug)").in("id", need).is("deleted_at", null)) : Promise.resolve([])).then(function (ths) {
+        var byId = {};
+        ths.forEach(function (t) { byId[t.id] = t; });
+        posts.forEach(function (r) {
+          var t = byId[r.thread_id];
+          if (r.deleted || !t || (r.spaces && r.spaces.kind === "chat")) return;
+          // the opening message of a discussion the member opened is the "opened" row itself
+          if (openedIds[r.thread_id] && Math.abs(new Date(r.created_at) - new Date((opened.find(function (o) { return o.id === r.thread_id; }) || {}).created_at)) < 120000) return;
+          list.push({ kind: "wrote", ts: new Date(r.created_at).getTime(), title: t.title, text: snippet(r.text, 140), sid: pathSpaceKey(r), tid: r.thread_id, pid: r.id });
+        });
+        opened.forEach(function (r) { list.push({ kind: "opened", ts: new Date(r.created_at).getTime(), title: r.title, text: "", sid: pathSpaceKey(r), tid: r.id, pid: null }); });
+        reads.forEach(function (r) {
+          var t = byId[r.key.slice(2)];
+          if (t && t.author !== state.me) list.push({ kind: "read", ts: new Date(r.read_at).getTime(), title: t.title, text: "", sid: pathSpaceKey(t), tid: t.id, pid: null });
+        });
+        // the questions to the assistant: one row a day, with how many there were (what was asked is never kept)
+        var byDay = {};
+        ai.forEach(function (r) {
+          var d = new Date(r.created_at), k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+          (byDay[k] = byDay[k] || { ts: d.getTime(), n: 0 }).n++;
+        });
+        Object.keys(byDay).forEach(function (k) { var e = byDay[k]; list.push({ kind: "asked", ts: e.ts, title: "שאלת את העוזר ✦", text: e.n === 1 ? "שאלה אחת" : e.n + " שאלות", sid: null, tid: null, pid: null }); });
+      });
+    }).then(finish, finish);
+  }
+  var PATH_VERB = { wrote: "כתבת בדיון", opened: "פתחת דיון:", read: "קראת:" };
+  function renderPath() {
+    if (!pathCache) pathData(function () { if (ui.space === "__path") renderMain(); });
+    var list = pathCache || [], monthFmt = hebFmt({ month: "long", year: "numeric" }), dayFmt = hebFmt({ day: "numeric", month: "long" });
+    var groups = {}, order = [];
+    list.forEach(function (ev) {
+      var name = monthFmt.format(new Date(ev.ts));
+      if (!groups[name]) { groups[name] = []; order.push(name); }
+      groups[name].push(ev);
+    });
+    var shown = ui.pathMonths || 3;
+    return h("div", { class: "main path-page" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { goProfile(state.me); } }, "לפרופיל"),
+        h("h2", { text: "ציר הלימוד שלי" })),
+      h("p", { class: "legend path-legend", text: "מה שכתבת, פתחת וקראת, ומה ששאלת את העוזר. רק אתה רואה את הדף הזה." }),
+      !pathCache ? skel(5)
+        : !list.length ? h("p", { class: "empty", text: "הציר עוד ריק. כל מה שתכתוב ותקרא יופיע כאן." })
+        : [order.slice(0, shown).map(function (name) {
+            return h("section", { class: "path-month" }, h("h3", { text: name }),
+              h("ol", { class: "path-list" }, groups[name].map(function (ev) {
+                return h("li", { class: "path-item path-" + ev.kind },
+                  h("span", { class: "path-dot", "aria-hidden": "true" }),
+                  h("div", { class: "path-body" },
+                    h("div", { class: "path-line" }, ev.kind === "asked" ? ev.title
+                      : [PATH_VERB[ev.kind], " ", h("button", { class: "path-link", type: "button", onclick: function () { go(ev.sid, ev.tid, ev.pid); } }, ev.title)]),
+                    ev.text ? h("p", { class: "path-text", text: ev.text }) : null),
+                  h("time", { text: dayFmt.format(new Date(ev.ts)) }));
+              })));
+          }),
+          order.length > shown ? h("button", { class: "btn quiet sm path-more", type: "button", onclick: function () { ui.pathMonths = shown + 3; renderMain(); } }, "עוד חודשים") : null]);
+  }
   // ---------- the rich writing box (RICH_EDITOR) ----------
   // A contenteditable <div> that looks like the finished post: bold is bold, a heading is a heading, a spoiler is a dark chip. The writer never sees a mark.
   // What is stored does not change: the same light markup (**, *, __, ##, ||, {{|}}, [](), "• ", "> ") that inlineInto/bodyEl draw, so old posts, mail, search

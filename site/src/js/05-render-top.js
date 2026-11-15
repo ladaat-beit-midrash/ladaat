@@ -254,6 +254,7 @@
       h("div", { class: "me-head" }, avatar(state.me), h("div", null, h("b", { text: me().name }), me().title ? h("small", { text: me().title }) : null)),
       h("div", { class: "me-list" },
         row("people", "הפרופיל שלי", function () { goProfile(state.me); }),
+        row("book", "ציר הלימוד שלי", function () { go("__path"); }),
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
@@ -422,7 +423,7 @@
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
   var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
-    __search: "חיפוש", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
+    __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
   function histName(v) {
     if (!v) return "";
     var t = v.thread && thread(v.thread), sp = space(v.space);

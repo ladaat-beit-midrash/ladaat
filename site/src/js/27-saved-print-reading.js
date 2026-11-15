@@ -361,3 +361,104 @@
     toTop();
   }
 
+
+  // ---------- "ציר הלימוד שלי" (Moshe 15.11.2026): a quiet personal timeline of what the member wrote, opened, read and asked ----------
+  // Only the member's own: their messages, the discussions they opened, their read marks and their questions to the assistant (only the
+  // count of them, never the question). Read once a visit from the server (the sign-in brings only the recent days), newest first,
+  // grouped by Hebrew month, three months at a time. The page is the member's alone; nothing is shown to anyone else.
+  // The first draft came from the models' team (cerebras:qwen) and was reviewed and corrected.
+  var pathCache = null, pathLoading = false;
+  // a space as the page knows it: the fixed ones by their name (general, lobby), the rest by their id
+  function pathSpaceKey(r) { return (r.spaces && r.spaces.slug) || r.space_id; }
+  function pathData(done) {
+    if (pathCache) { done(pathCache); return; }
+    if (pathLoading) return;
+    pathLoading = true;
+    var list = [];
+    function finish() { list.sort(function (a, b) { return b.ts - a.ts; }); pathCache = list; pathLoading = false; done(list); }
+    if (!LIVE) {
+      // the demo: from what the page already holds
+      allItems().forEach(function (x) {
+        if (x.p.deleted || x.p.author !== state.me || !x.t || x.s.kind === "chat") return;
+        list.push({ kind: x.t.posts[0] === x.p ? "opened" : "wrote", ts: x.p.ts, title: x.t.title, text: x.t.posts[0] === x.p ? "" : snippet(x.p.text, 140), sid: x.t.spaceId, tid: x.t.id, pid: x.p.id });
+      });
+      var rd = state.reads[state.me] || {};
+      Object.keys(rd).forEach(function (k) {
+        var t = k.indexOf("t:") === 0 && thread(k.slice(2));
+        if (t && t.author !== state.me) list.push({ kind: "read", ts: rd[k], title: t.title, text: "", sid: t.spaceId, tid: t.id, pid: null });
+      });
+      setTimeout(finish, 0);
+      return;
+    }
+    var client = window.LADAAT_DB.client;
+    function safe(q) { return q.then(function (r) { return r && !r.error ? r.data || [] : []; }, function () { return []; }); }
+    Promise.all([
+      safe(client.from("posts").select("id,thread_id,space_id,text,created_at,deleted,spaces(slug,kind)").eq("author", state.me).not("thread_id", "is", null).order("created_at", { ascending: false }).limit(300)),
+      safe(client.from("threads").select("id,title,space_id,created_at,spaces(slug)").eq("author", state.me).is("deleted_at", null).order("created_at", { ascending: false }).limit(200)),
+      safe(client.from("reads").select("key,read_at").eq("member_id", state.me).like("key", "t:%").order("read_at", { ascending: false }).limit(200)),
+      safe(client.from("ai_usage").select("kind,created_at").eq("member_id", state.me).in("kind", ["ask", "summary", "sheet", "dafdeep", "digest"]).order("created_at", { ascending: false }).limit(200))
+    ]).then(function (res) {
+      var posts = res[0], opened = res[1], reads = res[2], ai = res[3], openedIds = {};
+      opened.forEach(function (r) { openedIds[r.id] = true; });
+      // the titles of the discussions written in or read: one more read, of only those the member may see (a discussion closed to them stays out)
+      var need = [];
+      posts.forEach(function (r) { need.push(r.thread_id); });
+      reads.forEach(function (r) { need.push(r.key.slice(2)); });
+      need = need.filter(function (v, i, a) { return v && a.indexOf(v) === i; }).slice(0, 200);
+      return (need.length ? safe(client.from("threads").select("id,title,author,space_id,spaces(slug)").in("id", need).is("deleted_at", null)) : Promise.resolve([])).then(function (ths) {
+        var byId = {};
+        ths.forEach(function (t) { byId[t.id] = t; });
+        posts.forEach(function (r) {
+          var t = byId[r.thread_id];
+          if (r.deleted || !t || (r.spaces && r.spaces.kind === "chat")) return;
+          // the opening message of a discussion the member opened is the "opened" row itself
+          if (openedIds[r.thread_id] && Math.abs(new Date(r.created_at) - new Date((opened.find(function (o) { return o.id === r.thread_id; }) || {}).created_at)) < 120000) return;
+          list.push({ kind: "wrote", ts: new Date(r.created_at).getTime(), title: t.title, text: snippet(r.text, 140), sid: pathSpaceKey(r), tid: r.thread_id, pid: r.id });
+        });
+        opened.forEach(function (r) { list.push({ kind: "opened", ts: new Date(r.created_at).getTime(), title: r.title, text: "", sid: pathSpaceKey(r), tid: r.id, pid: null }); });
+        reads.forEach(function (r) {
+          var t = byId[r.key.slice(2)];
+          if (t && t.author !== state.me) list.push({ kind: "read", ts: new Date(r.read_at).getTime(), title: t.title, text: "", sid: pathSpaceKey(t), tid: t.id, pid: null });
+        });
+        // the questions to the assistant: one row a day, with how many there were (what was asked is never kept)
+        var byDay = {};
+        ai.forEach(function (r) {
+          var d = new Date(r.created_at), k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
+          (byDay[k] = byDay[k] || { ts: d.getTime(), n: 0 }).n++;
+        });
+        Object.keys(byDay).forEach(function (k) { var e = byDay[k]; list.push({ kind: "asked", ts: e.ts, title: "שאלת את העוזר ✦", text: e.n === 1 ? "שאלה אחת" : e.n + " שאלות", sid: null, tid: null, pid: null }); });
+      });
+    }).then(finish, finish);
+  }
+  var PATH_VERB = { wrote: "כתבת בדיון", opened: "פתחת דיון:", read: "קראת:" };
+  function renderPath() {
+    if (!pathCache) pathData(function () { if (ui.space === "__path") renderMain(); });
+    var list = pathCache || [], monthFmt = hebFmt({ month: "long", year: "numeric" }), dayFmt = hebFmt({ day: "numeric", month: "long" });
+    var groups = {}, order = [];
+    list.forEach(function (ev) {
+      var name = monthFmt.format(new Date(ev.ts));
+      if (!groups[name]) { groups[name] = []; order.push(name); }
+      groups[name].push(ev);
+    });
+    var shown = ui.pathMonths || 3;
+    return h("div", { class: "main path-page" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { goProfile(state.me); } }, "לפרופיל"),
+        h("h2", { text: "ציר הלימוד שלי" })),
+      h("p", { class: "legend path-legend", text: "מה שכתבת, פתחת וקראת, ומה ששאלת את העוזר. רק אתה רואה את הדף הזה." }),
+      !pathCache ? skel(5)
+        : !list.length ? h("p", { class: "empty", text: "הציר עוד ריק. כל מה שתכתוב ותקרא יופיע כאן." })
+        : [order.slice(0, shown).map(function (name) {
+            return h("section", { class: "path-month" }, h("h3", { text: name }),
+              h("ol", { class: "path-list" }, groups[name].map(function (ev) {
+                return h("li", { class: "path-item path-" + ev.kind },
+                  h("span", { class: "path-dot", "aria-hidden": "true" }),
+                  h("div", { class: "path-body" },
+                    h("div", { class: "path-line" }, ev.kind === "asked" ? ev.title
+                      : [PATH_VERB[ev.kind], " ", h("button", { class: "path-link", type: "button", onclick: function () { go(ev.sid, ev.tid, ev.pid); } }, ev.title)]),
+                    ev.text ? h("p", { class: "path-text", text: ev.text }) : null),
+                  h("time", { text: dayFmt.format(new Date(ev.ts)) }));
+              })));
+          }),
+          order.length > shown ? h("button", { class: "btn quiet sm path-more", type: "button", onclick: function () { ui.pathMonths = shown + 3; renderMain(); } }, "עוד חודשים") : null]);
+  }

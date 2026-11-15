@@ -475,3 +475,21 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .tag-prop small { color: var(--muted); font-size: .76rem; }
 .tag-prop .act { padding: 0 6px; font-size: .78rem; }
 .tag-prop.mine { padding-inline-end: 10px; color: var(--muted); }
+/* "ציר הלימוד שלי" (27-saved-print-reading): a quiet line on the start side with a small dot for each moment; months as soft headings */
+.path-page .path-legend { margin: -4px 0 18px; }
+.path-month { margin: 0 0 26px; max-width: 760px; }
+.path-month h3 { margin: 0 0 10px; font-family: var(--f-display); font-size: 1.02rem; font-weight: 700; color: var(--accent); }
+.path-list { list-style: none; margin: 0; padding: 0 18px 0 0; border-right: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.path-item { position: relative; display: flex; align-items: baseline; gap: 14px; padding: 7px 0; }
+.path-dot { position: absolute; right: -22.5px; top: 15px; width: 8px; height: 8px; border-radius: 50%; background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.path-wrote .path-dot { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.path-opened .path-dot { background: var(--accent); border-color: var(--accent); }
+.path-asked .path-dot { border-style: dashed; }
+.path-body { flex: 1; min-width: 0; }
+.path-line { color: var(--ink); line-height: 1.6; }
+.path-asked .path-line, .path-read .path-line { color: var(--muted); }
+.path-link { border: 0; padding: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; text-align: start; }
+.path-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.path-text { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
+.path-item time { flex: none; color: var(--muted); font-size: .8rem; }
+.path-more { margin-top: 4px; }
