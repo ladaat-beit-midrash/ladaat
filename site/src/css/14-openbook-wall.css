@@ -39,3 +39,4 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .wall-empty { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
 .gl-wall-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 @media (prefers-reduced-motion: reduce) { .wall-word { animation-duration: 0s; } }
+.wall-field:not(.still) > .wall-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--f-display); font-size: 1rem; color: color-mix(in srgb, var(--accent) 60%, var(--muted)); }

@@ -3852,6 +3852,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .wall-empty { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
 .gl-wall-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 @media (prefers-reduced-motion: reduce) { .wall-word { animation-duration: 0s; } }
+.wall-field:not(.still) > .wall-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--f-display); font-size: 1rem; color: color-mix(in srgb, var(--accent) 60%, var(--muted)); }
 </style>
 
 <div dir="rtl" lang="he">
@@ -18824,8 +18825,9 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   // The newest words (the last hour) come up more often. One wall for the page: it is kept between redraws, so the words do not start over.
   var WALL_EVERY = 2300, WALL_DAYS = 30;
   var wallBox = null, wallTimer = null, wallLast = {};
-  function wallPool() {
-    var since = Date.now() - WALL_DAYS * 86400000, out = [];
+  // a quiet month falls back to the latest lines of any age (the same rules of who may read them)
+  function wallPool(any) {
+    var since = any ? 0 : Date.now() - WALL_DAYS * 86400000, out = [];
     visibleThreads().forEach(function (t) {
       var s = space(t.spaceId);
       if (!s || !s.public || s.kind === "chat" || !canSee(s)) return;
@@ -18840,7 +18842,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         });
       });
     });
-    return out.sort(function (a, b) { return b.ts - a.ts; });
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    return out.length || any ? out.slice(0, 400) : wallPool(true);
   }
   function wallPick(pool) {
     if (!pool.length) return null;
@@ -18877,6 +18880,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       return wallBox;
     }
     f.classList.remove("still"); f.querySelectorAll(".wall-line, .wall-empty").forEach(function (e) { e.remove(); });
+    if (!wallPool().length) { f.replaceChildren(h("p", { class: "wall-empty", text: "עוד לא נכתבו כאן דברים בפורומים הפתוחים." })); return wallBox; }
     if (!wallTimer) {
       for (var i = 0; i < 4; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 450);
       wallTimer = setInterval(function () {

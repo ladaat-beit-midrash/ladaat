@@ -52,8 +52,9 @@
   // The newest words (the last hour) come up more often. One wall for the page: it is kept between redraws, so the words do not start over.
   var WALL_EVERY = 2300, WALL_DAYS = 30;
   var wallBox = null, wallTimer = null, wallLast = {};
-  function wallPool() {
-    var since = Date.now() - WALL_DAYS * 86400000, out = [];
+  // a quiet month falls back to the latest lines of any age (the same rules of who may read them)
+  function wallPool(any) {
+    var since = any ? 0 : Date.now() - WALL_DAYS * 86400000, out = [];
     visibleThreads().forEach(function (t) {
       var s = space(t.spaceId);
       if (!s || !s.public || s.kind === "chat" || !canSee(s)) return;
@@ -68,7 +69,8 @@
         });
       });
     });
-    return out.sort(function (a, b) { return b.ts - a.ts; });
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    return out.length || any ? out.slice(0, 400) : wallPool(true);
   }
   function wallPick(pool) {
     if (!pool.length) return null;
@@ -105,6 +107,7 @@
       return wallBox;
     }
     f.classList.remove("still"); f.querySelectorAll(".wall-line, .wall-empty").forEach(function (e) { e.remove(); });
+    if (!wallPool().length) { f.replaceChildren(h("p", { class: "wall-empty", text: "עוד לא נכתבו כאן דברים בפורומים הפתוחים." })); return wallBox; }
     if (!wallTimer) {
       for (var i = 0; i < 4; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 450);
       wallTimer = setInterval(function () {
