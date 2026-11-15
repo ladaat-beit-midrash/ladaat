@@ -66,14 +66,25 @@
   }
   function renderTopic() {
     var g = ui.tag;
-    var list = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
+    // "אחרונים" or "הכי מדוברים" (Moshe 15.11.2026, a member's request): the most talked about has the most messages in the last 30 days,
+    // then the most messages of all; the choice stays for the visit
+    var byTalk = ui.topicSort === "talk", since30 = Date.now() - 30 * 86400000;
+    function talk(t) { var n = 0; t.posts.forEach(function (p) { if (!p.deleted && p.ts >= since30) n++; }); return n; }
+    function alive(t) { return t.posts.filter(function (p) { return !p.deleted; }).length; }
+    var list = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; }).sort(function (a, b) {
+      return byTalk ? talk(b) - talk(a) || alive(b) - alive(a) || lastTs(b) - lastTs(a) : lastTs(b) - lastTs(a);
+    });
     // the sign-in brings only the discussions of the recent days: the topic's older ones are read now, once, and meanwhile a quiet line waits under the list
     var loading = LIVE && window.LADAAT_DB && window.LADAAT_DB.loadTopicThreads ? window.LADAAT_DB.loadTopicThreads(g) : false;
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: g }), h("span", { class: "chip pub", text: list.length + " שרשורים" }),
-        h("span", { class: "spacer" }), tagFollowBtn(g)),
+        h("span", { class: "spacer" }),
+        list.length > 1 ? h("div", { class: "seg", role: "group", "aria-label": "סדר הדיונים" }, [["recent", "אחרונים"], ["talk", "הכי מדוברים"]].map(function (x) {
+          return h("button", { type: "button", "aria-pressed": (byTalk ? "talk" : "recent") === x[0] ? "true" : "false", onclick: function () { ui.topicSort = x[0]; renderMain(); } }, x[1]);
+        })) : null,
+        tagFollowBtn(g)),
       h("div", { class: "tagbar" }, shownTags().map(function (c) {
         return h("button", { class: "tag-btn", type: "button", "aria-pressed": c === g ? "true" : "false", onclick: function () { openTopic(c); } }, c);
       })),

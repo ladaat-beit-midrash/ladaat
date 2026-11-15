@@ -38,11 +38,12 @@ function clip(t: string) {
 }
 // </clip>
 // one row per update, hairlines between them, like the lists on the site
-function links(list: { text: string; href: string }[]) {
+function links(list: { text: string; href: string; said?: string }[]) {
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-top:1px solid ${C.line};">` + list.map((x) => {
     const c = clip(x.text);
     return `<tr><td style="padding:12px 2px;border-bottom:1px solid ${C.line};font-family:${SANS};font-size:15px;line-height:1.6;text-align:right;"><a href="${esc(x.href)}" style="color:${C.accent};text-decoration:none;">${esc(c.text)}</a>`
-      + (c.cut ? ` <a href="${esc(x.href)}" style="color:${C.accent};font-weight:600;text-decoration:underline;white-space:nowrap;">להמשך באתר</a>` : "") + `</td></tr>`;
+      + (c.cut ? ` <a href="${esc(x.href)}" style="color:${C.accent};font-weight:600;text-decoration:underline;white-space:nowrap;">להמשך באתר</a>` : "")
+      + (x.said ? saidHtml(x.said, x.href) : "") + `</td></tr>`;
   }).join("") + `</table>`;
 }
 const para = (html: string, color = C.ink, align = "right") => `<p style="margin:0 0 16px;font-family:${SANS};color:${color};line-height:1.75;font-size:16px;text-align:${align};">${html}</p>`;
@@ -52,20 +53,47 @@ const AI_NOTE = `<p style="margin:0 0 20px;font-family:${SANS};color:${C.muted};
 // a section head, set like the gate card's heading
 const label = (t: string) => `<p style="margin:4px 0 10px;font-family:${SERIF};font-weight:700;font-size:19px;color:${C.accent};">${esc(t)}</p>`;
 
-// likes on the same message become one row: "3 חברים סימנו ״יישר כח״ על ההודעה שלך בדיון ..."
-function grouped(notes: Note[]) {
-  const out: { text: string; id: string }[] = [];
-  const seen = new Map<string, { n: number; row: { text: string; id: string }; rest: string }>();
-  for (const n of notes) {
-    const at = n.kind === "like" ? n.text.indexOf(" סימן ") : -1;
-    if (at < 0) { out.push({ text: n.text, id: n.id }); continue; }
-    const rest = n.text.slice(at + 6), key = (n.p || "") + "|" + rest, g = seen.get(key);
-    if (g) { g.n++; g.row.text = g.n + " חברים סימנו " + g.rest; continue; }
-    const row = { text: n.text, id: n.id };
-    out.push(row); seen.set(key, { n: 1, row, rest });
+// The updates in order (Yossi 14.11, Moshe 15.11.2026): what was written to the member first, each reply and tag with the words that were
+// written, under the line that says who and where; then the marks, gathered per message: "על ההודעה שלך «…»: יוסי (לייק), משה (חידוש)".
+// Every row links to its place. The words come from the message the update points to (SAID, read once per run, only messages not
+// deleted or hidden), so a member reads in the mail only what the site would show them there (the notes were filtered by note_visible_to)
+let SAID = new Map<string, string>();
+async function saidOf(sb: any, rows: Row[]) {
+  const ids = [...new Set(rows.flatMap((r) => (r.notes || []).filter((n) => n.p && n.kind !== "like").map((n) => n.p as string)))];
+  const out = new Map<string, string>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from("posts").select("id,text,deleted,hidden_at").in("id", ids.slice(i, i + 100));
+    if (error) { console.error("said", error.message); break; }
+    for (const p of data || []) if (!p.deleted && !p.hidden_at && String(p.text || "").trim()) out.set(p.id, plainText(p.text));
   }
   return out;
 }
+type NoteRow = { text: string; href: string; said?: string };
+function noteRows(notes: Note[]): NoteRow[] {
+  const said: NoteRow[] = [], marks: NoteRow[] = [], byPost = new Map<string, { row: NoteRow; who: string[]; rest: string }>();
+  for (const n of notes) {
+    const href = SITE + "#n-" + n.id, at = n.kind === "like" ? n.text.indexOf(" סימן ") : -1, on = at > 0 ? n.text.indexOf(" על ההודעה שלך", at) : -1;
+    if (on > at && at > 0) {
+      const who = n.text.slice(0, at), what = n.text.slice(at + 6, on).replace(/[״"]/g, "").trim(), rest = n.text.slice(on + 1);
+      const key = (n.p || "") + "|" + rest;
+      let g = byPost.get(key);
+      if (!g) { g = { row: { text: "", href }, who: [], rest }; byPost.set(key, g); marks.push(g.row); }
+      g.who.push(who + " (" + what + ")");
+      g.row.text = g.rest + " · " + g.who.join(", ");
+      continue;
+    }
+    (n.kind === "like" ? marks : said).push({ text: n.text, href, said: n.p ? SAID.get(n.p) : undefined });
+  }
+  return said.concat(marks);
+}
+// the words of a reply under its line, quiet, cut at a word near 400 letters
+function saidHtml(t: string, href: string) {
+  const s = String(t || ""), cut = s.length > 400, at = cut ? s.slice(0, 400).search(/\s\S*$/) : -1;
+  const shown = cut ? (at > 320 ? s.slice(0, at) : s.slice(0, 400)).trimEnd() + "…" : s;
+  return `<div style="margin:6px 0 0;padding:0 10px 0 0;border-right:2px solid ${C.line};color:${C.muted};font-size:14px;line-height:1.65;">${esc(shown)}`
+    + (cut ? ` <a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;white-space:nowrap;">להמשך באתר</a>` : "") + `</div>`;
+}
+
 
 // the same content as updatesMail() on the site, on the entry page's landscape: wordmark, greeting, the rows, a button
 // "חידוש השבוע" (update-91, week_chiddush): the message with the most "חידוש" marks this week, from the open discussions only.
@@ -129,7 +157,7 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
       const tagsOnly = p.notes.every((n) => n.kind === "tag");
       body += label(p.kind !== "tag" ? noteWord(p.notes.length) + " מאז המייל הקודם"
         : !tagsOnly ? "סימונים ותיוגים מהיום" : p.notes.length === 1 ? "תייגו אותך" : "תייגו אותך " + p.notes.length + " פעמים");
-      body += links(grouped(p.notes).map((n) => ({ text: n.text, href: SITE + "#n-" + n.id })));
+      body += links(noteRows(p.notes));
     }
   }
   if (!body) body = para("אין עדכונים חדשים מאז המייל הקודם.", C.muted);
@@ -144,7 +172,7 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
       "בלב: ״" + p.heart.quote + "״ · " + p.heart.author + ": " + SITE + "#m-" + p.heart.id, p.bridge, ""]), "(התוכן נוצר על ידי AI)", ""] : []),
     ...(best && best.t && parts.some((p) => p.kind === "weekly") ? ["חידוש השבוע: " + best.title + " · " + best.author + ": " + SITE + "#t-" + best.t, ""] : []),
 ...parts.flatMap((p) => p.kind === "weekly" ? (p.hot || []).map((h) => line(h.title, SITE + "#t-" + h.t))
-    : (p.notes || []).map((n) => line(n.text, SITE + "#n-" + n.id))), "", SITE].join("\n");
+    : noteRows(p.notes || []).map((n) => line(n.text, n.href) + (n.said ? "\n  «" + (n.said.length > 400 ? n.said.slice(0, 400) + "…" : n.said) + "»" : ""))), "", SITE].join("\n");
   return { from: FROM, to: [m.email], subject, html, text };
 }
 
@@ -596,6 +624,7 @@ Deno.serve(async (req) => {
   const sharedText = weeklyIds.length ? await weekParagraph(sb) : "";
   const shared = weeklyIds.some((id) => !own.has(id)) ? sharedText : "";
   const best = weeklyIds.length ? await weekChiddush(sb) : null;
+  SAID = await saidOf(sb, rows);
   const mails = await Promise.all(groups.map((g) => personal(letter(g[0], g, own.get(g[0].member_id) || shared, best), g[0].member_id)));
 
   const failed = (await deliver(mails)).map((i) => groups[i]);

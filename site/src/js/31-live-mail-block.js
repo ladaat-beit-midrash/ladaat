@@ -428,7 +428,8 @@
     mine.forEach(function (x) {
       if (x.p.ts < monthAgo) return;
       var r = x.p.reactions || {};
-      Object.keys(r).forEach(function (e) { var n = r[e].filter(function (who) { return who !== id; }).length; if (e === "🙏") thanks += n; else likes += n; });
+      // every mark counts as a like (Moshe 15.11.2026, a member's request): "יישר כח" too; the thanks are still shown on their own as well
+      Object.keys(r).forEach(function (e) { var n = r[e].filter(function (who) { return who !== id; }).length; likes += n; if (e === "🙏") thanks += n; });
     });
     var week = items.filter(function (x) { return x.p.ts >= since; });
     var tagged = week.filter(function (x) { return mentionsMe(x.p); });
@@ -632,7 +633,7 @@
               function () { go(d.best.s.id, d.best.t.id, d.best.p.id); })))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
             h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + (x.n === 1 ? "הודעה חדשה" : x.n + " הודעות חדשות"), function () { go(x.t.spaceId, x.t.id); })); }))) : null,
-          h("p", { class: "legend", text: "הלייקים והתודות נספרים על ההודעות שכתבת בחודש האחרון. המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));
+          h("p", { class: "legend", text: "הלייקים נספרים על ההודעות שכתבת בחודש האחרון, וכל סימון נחשב לייק (גם ״יישר כח״, שנספר גם בתודות). המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));
     }
     return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "מיילים" },
       h("h3", { text: "מיילים מבית המדרש" }),
