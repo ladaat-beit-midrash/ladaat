@@ -427,6 +427,13 @@
   // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, the page
   // reloads itself at a quiet moment: nobody typing, nothing on its way to the database, no button pressed; at once if it is in the background.
   // Drafts are kept as they are typed, so a reload loses nothing (13.11.2026)
+  // installing the site as an app on the computer (15.11.2026): the browser says when it can (beforeinstallprompt), and the button
+  // in הגדרות אישיות › החשבון uses that moment (installApp). Inside the installed app, or where the browser cannot, there is no button
+  var INSTALL_EVT = null;
+  function appInstalled() { try { return matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: window-controls-overlay)").matches; } catch (e) { return false; } }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); INSTALL_EVT = e; if (typeof ui !== "undefined" && ui && ui.space === "__settings") try { renderMain(); } catch (x) {} });
+  window.addEventListener("appinstalled", function () { INSTALL_EVT = null; try { toast("לדעת הותקן כאפליקציה. אפשר לפתוח אותו מסמל בשולחן העבודה או מתפריט ההתחלה."); if (ui && ui.space === "__settings") renderMain(); } catch (x) {} });
+  function installApp() { var e = INSTALL_EVT; if (!e) return; INSTALL_EVT = null; e.prompt(); e.userChoice.then(function () { try { renderMain(); } catch (x) {} }, function () {}); }
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     var swHad = !!navigator.serviceWorker.controller, swReload = false;
     var swQuiet = function () {

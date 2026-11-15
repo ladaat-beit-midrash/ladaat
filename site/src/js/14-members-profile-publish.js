@@ -97,6 +97,11 @@
     if (!LIVE) return null;
     var offOk = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
     return h("div", { class: "panel prefs-panel" }, h("h4", null, "החשבון"),
+      // the app on this computer: a button only when the browser can install it now; inside the app, a quiet line
+      appInstalled() ? h("p", { class: "sub", text: "לדעת פתוח כאן כאפליקציה במחשב: נפתח מיד, בחלון משלו, וגם בלי רשת." })
+        : INSTALL_EVT ? h("div", { class: "row", style: "padding:0 16px 10px;gap:10px;align-items:baseline;flex-wrap:wrap" },
+          h("button", { class: "btn sm", type: "button", onclick: installApp }, "להתקין את לדעת כאפליקציה במחשב"),
+          h("span", { class: "sub", text: "בחלון משלו, נפתח מיד, וגם בלי רשת." })) : null,
       // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
       window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
