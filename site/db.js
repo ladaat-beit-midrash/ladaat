@@ -1251,7 +1251,9 @@
     await archRoom();
     var since = ISO(Date.now() - archDays * 86400000), maps = {}, mark = null;
     var note = function (rows) { rows.forEach(function (x) { if (x.updated_at && (!mark || x.updated_at > mark)) mark = x.updated_at; }); };
-    var whole = !a || a.v !== 1 || a.days !== archDays || !a.syncAt;
+    // the record of what was deleted is kept 30 days (note_deleted, deleted_rows): an archive synced longer ago than that would keep
+    // messages deleted meanwhile, so it is read whole again past 25 days (Moshe 15.11.2026, from the AI team scan)
+    var whole = !a || a.v !== 1 || a.days !== archDays || !a.syncAt || !(Date.parse(a.syncAt) > Date.now() - 25 * 86400000);
     if (!whole && (await one(sb.from("access_changes").select("id").gt("at", a.syncAt).limit(1))).length) whole = true;
     ARCH_TABLES.forEach(function (t) { maps[t] = new Map(); if (!whole) (a.tables[t] || []).forEach(function (row) { maps[t].set(keyOf(t, row), row); }); });
     if (whole) {
