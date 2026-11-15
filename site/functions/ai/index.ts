@@ -65,6 +65,20 @@ function modelLimits(model: string, c: any) {
   const m = { ...(MODEL_LIMITS[model] || MODEL_UNKNOWN), ...(own && typeof own === "object" ? own : {}) };
   return { rpm: Math.max(1, Math.floor(Number(m.rpm) * 0.9)), rpd: Math.max(1, Math.floor(Number(m.rpd) * 0.9)), tpm: Math.max(1000, Math.floor(Number(m.tpm) * 0.9)) };
 }
+// the members' questions on the strong model (Moshe 15.11.2026): only while the strong model's day, on all keys, has room past the share
+// kept for the guard and the monthly texts (settings.ai.askStrongKeep: a share 0..1, 0.6 by default). Counted like guard_model_used (Google's
+// day starts at midnight in California)
+const MEMBER_STRONG = ["ask"];
+async function memberStrong(admin: any, c: any): Promise<string | null> {
+  const strong = /^[a-z0-9.\-]+$/.test(c.askModel || "") ? c.askModel : "gemini-3.6-flash";
+  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
+  const keep = Math.ceil(day * (Number(c.askStrongKeep) >= 0 && Number(c.askStrongKeep) <= 1 ? Number(c.askStrongKeep) : 0.6));
+  const now = new Date(), la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  const since = new Date(now.getTime() - (la.getTime() - new Date(la.getFullYear(), la.getMonth(), la.getDate()).getTime()));
+  const { count, error } = await admin.from("ai_gemini_calls").select("model", { count: "exact", head: true }).eq("model", strong).gte("at", since.toISOString());
+  if (error || count == null) return null;
+  return count < day - keep ? strong : null;
+}
 // ---------- several Gemini keys (update-110; Moshe 13.11.2026) ----------
 // GEMINI_API_KEY, GEMINI_API_KEY_2, GEMINI_API_KEY_3 ... (site\set-gemini.ps1 adds one). A call takes the first key that still has room for
 // its model; when the gate says that key's day is used, or Google answers 429, it moves to the next key.
@@ -493,7 +507,13 @@ Deno.serve(async (req) => {
     const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
     const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? L.perMember : 0 });
 
-    const a = await PROVIDERS[route](turns, systemFor(kind, route, json, c.prompts || {}), json, { ...b, gate });
+    // a question to the assistant on the free route goes to the strong model (Moshe 15.11.2026: fewer invented sources), while its day has room
+    // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
+    const sys = systemFor(kind, route, json, c.prompts || {});
+    const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
+    let a: Answer;
+    try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
+    catch (e) { if (!strongAsk) throw e; a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); }
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
