@@ -8728,7 +8728,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     var stx = glText("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון");
     return h("section", { class: "gl-card sim-card" },
       h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: stx.title }), h("p", { text: stx.sub })),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, icon("plus"), "מזל טוב !")),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, icon("plus"), "מזל טוב!")),
       list.length ? h("ul", { class: "sim-list" }, list.map(function (s) {
         var mine = s.by === state.me || s.member === state.me, done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
         return h("li", null,
@@ -8778,7 +8778,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       h("div", { class: "head" }, h("h2", { text: "בית המדרש במבט" }),
         state.glanceOn !== true ? h("span", { class: "chip", title: "אפשר להציג לחברים מתוך ניהול", text: "טיוטה · גלוי רק להנהלה" }) : null,
         h("span", { class: "spacer" }),
-        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב !") : null),
+        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,
