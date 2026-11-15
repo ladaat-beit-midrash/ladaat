@@ -17856,6 +17856,30 @@ function renderThreadBody(s, t) {
   // one fixed photo, no rotation (Moshe, 10.11.2026): the manuscript with the names removed
   var BOOK_PHOTOS = ["media/gevilim.jpg"];
   var bookPhoto = BOOK_PHOTOS[Math.floor(Math.random() * BOOK_PHOTOS.length)];
+  // the home banner's photo is checked once (16.11.2026: Moshe saw the banner white, without the photo, more than once; cause not found):
+  // when it fails, or arrives as something that is not the photo (tiny, or all white), it is fetched once more past every cache, and what
+  // happened goes to the error log, so the next time says why
+  (function heroCheck(tries) {
+    if (!FEATURES.photos || typeof Image === "undefined") return;
+    var im = new Image(), src = bookPhoto;
+    function bad(why) {
+      try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[hero] " + why + " · " + src + " · try " + tries, "home"); } catch (x) {}
+      if (tries) return;
+      bookPhoto = BOOK_PHOTOS[0] + "?r=" + Date.now();
+      var el = document.querySelector(".home-hero"); if (el) el.style.setProperty("--hero-img", "url('" + bookPhoto + "')");
+      heroCheck(1);
+    }
+    im.onerror = function () { bad("error"); };
+    im.onload = function () {
+      if (im.naturalWidth < 200) return bad("small " + im.naturalWidth + "x" + im.naturalHeight);
+      try {
+        var c = document.createElement("canvas"); c.width = c.height = 8; var x = c.getContext("2d"); x.drawImage(im, 0, 0, 8, 8);
+        var d = x.getImageData(0, 0, 8, 8).data, sum = 0; for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+        if (sum / 192 > 246) bad("white");
+      } catch (e) {}
+    };
+    im.src = src;
+  })(0);
   var BG_VIDEO = "";    // a looping landscape video can replace the photos, e.g. "media/landscape.mp4"
   function gateBackground() {
     if (BG_VIDEO) {
