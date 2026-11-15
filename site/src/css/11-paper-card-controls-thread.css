@@ -506,3 +506,12 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .chorus .field { display: flex; align-items: flex-end; }
 .chorus-in { flex: 1; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
 .chorus > .btn { align-self: flex-start; }
+/* "מצא לי חברותא" (30-join-invites-gate) */
+.ch-find { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
+.ch-find-in { width: 100%%; box-sizing: border-box; }
+.ch-find-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ch-find-list li { display: flex; align-items: center; gap: 10px; }
+.ch-find-who { flex: 1; display: flex; flex-direction: column; }
+/* a one-time line of explanation (16-postmodern, onceHint) */
+.once-hint { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 10px; padding: 6px 12px; border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); font-size: .86rem; line-height: 1.6; }
+.once-hint span { flex: 1; }

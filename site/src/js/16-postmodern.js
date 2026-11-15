@@ -200,6 +200,24 @@
   }
 
   // ----- "איך זה נוגע בי" (Moshe 12.11.2026; posts.heart, update-98.sql): one personal line after the Torah, joined to it and set apart -----
+  // a one-time line of explanation (Moshe 15.11.2026): the first visit a member meets "שבעים פנים", "תיקו" or "איך זה נוגע בי", one quiet
+  // line says what it is. It stays for that visit, "הבנתי" closes it, and it is kept as seen in the member's own settings (all their computers)
+  var ONCE_HINT = {
+    faces: "שבעים פנים: כל תשובה היא פן אחד, זו לצד זו, בלי הכרעה. אפשר להצטרף לפן שמדבר אליך, או להוסיף פן משלך.",
+    teiku: "תיקו: כך נחתם דיון שנשאר בלי הכרעה, כמו בגמרא. השאלה נשארת פתוחה, ואפשר להמשיך לחשוב עליה.",
+    heart: "איך זה נוגע בי: שורה אישית שהכותב הוסיף אחרי דברי התורה, מה הדברים עושים לו. אפשר להוסיף כזו גם להודעה שלך."
+  };
+  function onceHint(key) {
+    if (!state.me || !ONCE_HINT[key]) return null;
+    ui.hintNow = ui.hintNow || {};
+    // seen: in the member's settings, or in this browser (a new visit first shows the browser's copy, which may be older than the settings)
+    var pr = prefsOf(state.me), lk = "ladaat:hint:" + state.me + ":" + key, seen = pr.hints && pr.hints[key];
+    if (!seen) try { seen = !!localStorage.getItem(lk); } catch (e) {}
+    if (ui.hintNow[key] === false || (seen && !ui.hintNow[key])) return null;
+    if (!seen) { ui.hintNow[key] = true; (pr.hints = pr.hints || {})[key] = Date.now(); saveSoon(); try { localStorage.setItem(lk, "1"); } catch (e) {} }
+    return h("p", { class: "once-hint", role: "note" }, h("span", { text: ONCE_HINT[key] }),
+      h("button", { class: "act", type: "button", onclick: function () { ui.hintNow[key] = false; renderMain(); } }, "הבנתי"));
+  }
   function heartEl(t, p) {
     if (!t || p.deleted || p.pending) return null;
     var mine = p.author === state.me, opener = t.posts[0] === p;
@@ -217,7 +235,7 @@
           h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
           h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: function () { done(true); } }, "שמירה")));
     }
-    if (p.heart) return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }),
+    if (p.heart) return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), onceHint("heart"),
       h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
         mine ? h("button", { class: "heart-edit", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "עריכה") : null),
       h("p", { text: p.heart }));
@@ -263,6 +281,7 @@
           mine && p.author !== AI && !p.heart && ui.heartEdit !== p.id ? h("button", { class: "act", type: "button", onclick: function () { ui.heartEdit = p.id; renderMain(); } }, "איך זה נוגע בי") : null));
     }
     return h("div", { class: "posts faces-wrap" },
+      onceHint("faces"),
       postEl(s, t, opener, byId, { flat: true, seen: seen, mode: "flow" }),
       h("div", { class: "faces-sub", text: "שבעים פנים · " + (nf === 0 ? "עוד אין פנים" : nf === 1 ? "פן אחד עד עכשיו" : nf + " פנים עד עכשיו") + " · אין כאן תשובה נבחרת" }),
       h("div", { class: "faces" }, faces.map(faceEl),
@@ -295,6 +314,7 @@
     return h("div", { class: "teiku", role: "note", "aria-label": "תיקו: השאלה נשארת פתוחה" },
       h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })),
       h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
+      onceHint("teiku"),
       h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
         can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
   }

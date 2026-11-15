@@ -6,8 +6,10 @@
         h("h2", { text: "חברותא" }),
         h("span", { class: "chip pub", text: list.length + " בקשות" }),
         h("span", { class: "spacer" }),
+        h("button", { class: "btn quiet sm", type: "button", "aria-expanded": ui.chFind ? "true" : "false", onclick: function () { ui.chFind = ui.chFind ? null : { q: "" }; renderMain(); } }, "מצא לי חברותא"),
         h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
       h("p", { class: "legend", text: "מחפש שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
+      ui.chFind ? chavrutaFinder() : null,
       list.length ? h("div", { class: "chav-grid" }, list.map(function (c) {
         var mine = c.by === state.me;
         return h("div", { class: "chav" },
@@ -19,6 +21,49 @@
             ? h("button", { class: "act", type: "button", onclick: function () { state.chavruta = state.chavruta.filter(function (x) { return x.id !== c.id; }); save(); render(); toast("הבקשה הוסרה"); } }, "הסרת הבקשה")
             : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(c.by, "שלום, ראיתי את הבקשה לחברותא ב״" + c.topic + "״. אשמח ללמוד יחד."); } }, "פנייה בשיחה פרטית")));
       })) : h("div", { class: "panel empty", text: "עוד אין בקשות. אפשר לפרסם את הראשונה." }));
+  }
+  // "מצא לי חברותא" (Moshe 15.11.2026): one question, and two or three members who may fit, each with the reason, and a door to write to them.
+  // Matched here in the page, for free and with no AI: the words of the answer against what each member wrote they learn now (learningNow),
+  // their requests on this board, and the titles of the discussions they wrote in. Only members who may be shown (not test accounts)
+  function chWords(s) {
+    return String(s || "").replace(/[֑-ׇ"'״׳.,:;!?()\-–]/g, " ").split(/\s+/).map(function (w) {
+      return w.length > 3 && /^[ובלמהשכ]/.test(w) ? w.slice(1) : w;   // a prefix letter off: "במסכת" meets "מסכת"
+    }).filter(function (w) { return w.length >= 3 && !/^(אני|אתה|הוא|היא|עכשיו|כרגע|נוח|שלי|מתי|עוסק|לומד|לפעמים|אחרי|לפני|בערך)$/.test(w); });
+  }
+  function chavrutaMatches(q) {
+    var mine = {}; chWords(q).forEach(function (w) { mine[w] = 1; });
+    function hit(text) { return chWords(text).filter(function (w, i, a) { return mine[w] && a.indexOf(w) === i; }); }
+    var wrote = {};
+    allItems().forEach(function (x) { if (x.t && x.s.kind === "forum" && x.s.public) (wrote[x.p.author] = wrote[x.p.author] || {})[x.t.title] = 1; });
+    return state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && rankable(u.id) && !u.removed; }).map(function (u) {
+      var score = 0, why = null, h1;
+      if ((h1 = hit(u.learningNow)).length) { score += 3 * h1.length; why = "לומד כעת: " + u.learningNow; }
+      (state.chavruta || []).forEach(function (c) {
+        if (c.by !== u.id) return;
+        var h2 = hit(c.topic), h3 = hit(c.when);
+        if (h2.length) { score += 3 * h2.length; why = why || "מחפש חברותא ב" + c.topic + (c.when ? ", " + c.when : ""); }
+        if (h3.length) score += h3.length;
+      });
+      Object.keys(wrote[u.id] || {}).forEach(function (title) {
+        var h4 = hit(title); if (h4.length) { score += h4.length; why = why || "כתב בדיון ״" + title + "״"; }
+      });
+      return { u: u, score: score, why: why, near: personScore(u.id) };
+    }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score || b.near - a.near; }).slice(0, 3);
+  }
+  function chavrutaFinder() {
+    var f = ui.chFind, did = "ch-find";
+    var ta = draftInput("textarea", did, "למשל: מסכת ברכות בעיון, בערבים אחרי תשע", { rows: 2, maxlength: "300", class: "ch-find-in" });
+    function run() { f.q = String(ui.drafts[did] || "").trim(); f.res = f.q.length >= 3 ? chavrutaMatches(f.q) : null; if (f.q.length < 3) toast("כתוב במה אתה עוסק ומתי נוח לך."); renderMain(); }
+    return h("section", { class: "panel ch-find" },
+      h("label", { class: "field", for: did }, "במה אתה עוסק עכשיו, ומתי נוח לך?", ta),
+      h("div", { class: "row" }, h("button", { class: "btn sm", type: "button", onclick: run }, "חיפוש"),
+        h("button", { class: "act", type: "button", onclick: function () { ui.chFind = null; renderMain(); } }, "סגירה")),
+      f.res ? (f.res.length ? h("ul", { class: "ch-find-list" }, f.res.map(function (x) {
+          return h("li", null, avatar(x.u.id), h("div", { class: "ch-find-who" }, nameBtn(x.u.id), h("span", { class: "where", text: x.why })),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { dmWith(x.u.id, "שלום, אני מחפש חברותא: " + f.q + ". אולי נלמד יחד?"); } }, "פנייה"));
+        }))
+        : h("p", { class: "legend", text: "לא מצאתי עכשיו מי שעוסק בזה. אפשר לפרסם בקשה בלוח, וכשמישהו יחפש משהו קרוב הוא יראה אותה." },
+            " ", h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "chavruta" }); setTimeout(function () { var t = document.getElementById("ch-topic"); if (t) t.value = f.q; }, 30); } }, "לפרסום בקשה"))) : null);
   }
   function chavrutaModal() {
     var err = h("div", { class: "err", "aria-live": "polite" });
