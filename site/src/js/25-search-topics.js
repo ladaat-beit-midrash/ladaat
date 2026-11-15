@@ -67,6 +67,8 @@
   function renderTopic() {
     var g = ui.tag;
     var list = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; }).sort(function (a, b) { return lastTs(b) - lastTs(a); });
+    // the sign-in brings only the discussions of the recent days: the topic's older ones are read now, once, and meanwhile a quiet line waits under the list
+    var loading = LIVE && window.LADAAT_DB && window.LADAAT_DB.loadTopicThreads ? window.LADAAT_DB.loadTopicThreads(g) : false;
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
@@ -75,8 +77,9 @@
       h("div", { class: "tagbar" }, shownTags().map(function (c) {
         return h("button", { class: "tag-btn", type: "button", "aria-pressed": c === g ? "true" : "false", onclick: function () { openTopic(c); } }, c);
       })),
-      h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); }))
-        : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
+      h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); })) : null,
+        loading ? skel(list.length ? 2 : 4) : null,
+        list.length || loading ? null : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"))));
   }
 

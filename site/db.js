@@ -483,6 +483,26 @@
       if (rows.length < 100) complete.lists[id] = true;
     });
   }
+  // every discussion of a topic, in every forum this member sees, with all its messages: the topic page asks for it once.
+  // Without it a topic showed only the discussions active in the recent days ("כיסוי ראש" was missing from "הלכה", Yossi 13.11.2026)
+  var topicTried = {};
+  function loadTopicThreads(tag) {
+    if (!RECENT_DAYS || !raw || !tag || (complete.topics || {})[tag]) return false;
+    // a read that failed (no connection) is tried again only after a minute, not on every redraw
+    if (pending["topic " + tag]) return true;
+    if (topicTried[tag] && Date.now() - topicTried[tag] < 60000) return false;
+    topicTried[tag] = Date.now();
+    return onDemand("topic " + tag, async function () {
+      var rows = await one(sb.from("threads").select("*").contains("tags", [tag]).order("created_at", { ascending: false }).limit(300));
+      var ids = rows.filter(function (t) { return !complete.threads[t.id]; }).map(function (t) { return t.id; }), posts = [];
+      for (var i = 0; i < ids.length; i += 100) { var part = ids.slice(i, i + 100); posts = posts.concat(await keysetAll(function () { return sb.from("posts").select("*").in("thread_id", part); }, ["created_at", "id"])); }
+      rows.forEach(function (t) { if (ids.indexOf(t.id) !== -1) patch("threads", t); });
+      posts.forEach(function (p) { patch("posts", p); });
+      await reactionsOf(posts.map(function (p) { return p.id; }));
+      ids.forEach(function (x) { complete.threads[x] = true; });
+      (complete.topics = complete.topics || {})[tag] = true;
+    });
+  }
 
   function groupBy(list, k) { var g = {}; list.forEach(function (x) { (g[x[k]] = g[x[k]] || []).push(x); }); return g; }
 
@@ -2117,7 +2137,7 @@
     }, function (e) { corpusP = null; throw e; });
     return corpusP;
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
