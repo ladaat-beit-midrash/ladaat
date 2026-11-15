@@ -3,7 +3,7 @@
 // commits, deploys or runs SQL: this tool only prints and saves its answer. The keys stay in Supabase, behind the function aiteam.
 //
 //   node site/tools/ai-team.js --model cerebras:qwen --task task.md --files site/src/js/17-forum-posts.js,site/src/css/02-type-header.css
-//        [--mode diff|draft|review|scan] [--max 4000] [--temp 0.2] [--effort none|low|medium|high] [--staging]
+//        [--mode diff|draft|review|scan|text] [--max 4000] [--temp 0.2] [--effort none|low|medium|high] [--staging]
 //   node site/tools/ai-team.js --review <id> --verdict accepted|partial|rejected --fixed "what the worker changed"
 //   node site/tools/ai-team.js --list [--staging]               the allowed models, Cerebras spend, Gemini calls today
 //   node site/tools/ai-team.js --provider-models [--staging]    the ids each provider serves now
@@ -61,7 +61,8 @@ async function setup(where) {
 function readFiles(list) {
   return list.map((f) => {
     const abs = path.resolve(ROOT, f), rel = path.relative(ROOT, abs).replace(/\\/g, "/");
-    if (!/^site\/(src|functions)\//.test(rel)) throw new Error("רק קבצים מ-site/src ומ-site/functions: " + rel);
+    // the site's own code only: its parts, its server functions, the data layer and the Worker (none of them holds a key)
+    if (!/^site\/(src|functions)\//.test(rel) && !/^site\/(db|worker)\.js$/.test(rel)) throw new Error("רק קבצים מ-site/src, ‏site/functions, ‏site/db.js ו-site/worker.js: " + rel);
     if (/secret|סוד|סיסמ|\.env/i.test(rel)) throw new Error("קובץ סודות לא נשלח: " + rel);
     const text = fs.readFileSync(abs, "utf8");
     if (SECRET_LIKE.test(text)) throw new Error("בקובץ יש משהו שנראה כמו מפתח, לא נשלח: " + rel);
@@ -73,6 +74,7 @@ const MODES = {
   diff: "Return ONLY a unified diff (git format, paths as given, enough context lines to apply with `git apply`) that does the task. Touch only what the task needs. Keep the file's style: two-space indent, ES5-style `var`/`function` in site/src/js, English code comments. No explanations outside the diff, except one short line before it if something is uncertain.",
   draft: "Write the requested code as a draft the reviewer will adapt. Keep the project's style. Code first, then at most five short bullet notes on assumptions.",
   review: "Review the code for real bugs only (wrong behaviour, crashes, races, security, privacy leaks). For each: file:line, what goes wrong, a concrete fix. Numbered list, most severe first, at most 10. Say 'none' if none.",
+  text: "Answer in prose, in the language the task asks for, in exactly the format the task asks for. No code unless the task asks for code.",
   scan: "Scan the files for the issue described in the task. Output a numbered list: file:line, what you found, why it matters. Short. Say 'none' if none.",
 };
 const SYSTEM = "You are a code partner on 'לדעת', a Hebrew (RTL) desktop web app: one SPA assembled from site/src (js parts are pieces of ONE script inside one wrapping function; css parts are one stylesheet), Supabase (Postgres, edge functions in Deno) and a Cloudflare Worker. A senior reviewer reads everything you return before anything is used; you never commit, deploy or run SQL. Be precise and brief. User-facing text is Hebrew, addressing one member in singular; code comments are English.";
@@ -128,8 +130,8 @@ function logRow(cells) {
   }
 
   const model = opt("model"), taskFile = opt("task"), mode = String(opt("mode", "diff"));
-  if (!model || !taskFile) throw new Error("--model <provider:model> --task <file> [--files a,b] [--mode diff|draft|review|scan]");
-  if (!MODES[mode]) throw new Error("--mode diff | draft | review | scan");
+  if (!model || !taskFile) throw new Error("--model <provider:model> --task <file> [--files a,b] [--mode diff|draft|review|scan|text]");
+  if (!MODES[mode]) throw new Error("--mode diff | draft | review | scan | text");
   const task = fs.readFileSync(path.resolve(ROOT, taskFile), "utf8");
   if (SECRET_LIKE.test(task)) throw new Error("בקובץ המשימה יש משהו שנראה כמו מפתח. לא נשלח");
   const files = opt("files") ? readFiles(String(opt("files")).split(",").map((s) => s.trim()).filter(Boolean)) : [];

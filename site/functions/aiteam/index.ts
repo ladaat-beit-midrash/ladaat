@@ -66,6 +66,35 @@ async function rpc(name: string, args: Record<string, unknown>) {
 
 const BILLING = /billing|payment|insufficient|quota exceeded|credit|402/i;
 
+// members' names never reach a model (spirit-guard, 15.11.2026: gpt-oss and nemotron repeated real names found inside message bodies).
+// Every member's full display name, anywhere in the text, becomes a stable nickname made from their id ("חבר·3f9a"), longest names first.
+// Full names only: a first name alone ("משה") is also a word of the sources, and masking it would spoil the text
+let namesCache: { at: number; list: { re: RegExp; nick: string }[] } | null = null;
+async function memberNames() {
+  if (namesCache && Date.now() - namesCache.at < 10 * 60_000) return namesCache.list;
+  const r = await fetch(env("SUPABASE_URL") + "/rest/v1/profiles?select=id,name", { headers: { apikey: env("SUPABASE_SERVICE_ROLE_KEY"), Authorization: "Bearer " + env("SUPABASE_SERVICE_ROLE_KEY") } });
+  if (!r.ok) throw new Error("names " + r.status);
+  const rows = (await r.json()) as { id: string; name: string | null }[];
+  const list: { re: RegExp; nick: string }[] = [];
+  for (const p of rows) {
+    const name = String(p.name || "").trim();
+    if (name.length < 3) continue;
+    const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(p.id)))).slice(0, 2).map((b) => b.toString(16).padStart(2, "0")).join("");
+    // the name with its gershayim/quotes written either way, between non-letters (up to three Hebrew prefix letters before it, like ו+ל, still count)
+    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/["״]/g, "[\"״]").replace(/['׳]/g, "['׳]").replace(/\s+/g, "\\s+");
+    list.push({ re: new RegExp("(^|[^A-Za-z\\u05D0-\\u05EA])([ובהלשכמ]{0,3})" + esc + "(?![A-Za-z\\u05D0-\\u05EA])", "g"), nick: "חבר·" + h });
+  }
+  list.sort((a, b) => b.re.source.length - a.re.source.length);
+  namesCache = { at: Date.now(), list };
+  return list;
+}
+async function maskNames(messages: Msg[]) {
+  const list = await memberNames();
+  let n = 0;
+  const out = messages.map((m) => ({ ...m, content: list.reduce((t, x) => t.replace(x.re, (_all, pre, prefix) => { n++; return pre + prefix + x.nick; }), m.content) }));
+  return { out, n };
+}
+
 // thinking models spend max_tokens on thinking before they answer, so it is kept short by default (measured 15.11.2026):
 // qwen ignores "low" and needs "none"; gpt-oss does well on "low"; OpenRouter takes its own "reasoning" field, and its free
 // thinking models spent 6000 tokens without an answer, so there it is off unless asked
@@ -139,6 +168,10 @@ Deno.serve(async (req) => {
   const size = messages.reduce((n, x) => n + x.content.length, 0);
   if (size > MAX_IN_CHARS) return json({ error: "too long", chars: size, max: MAX_IN_CHARS }, 413);
   if (messages.some((x) => SECRET_LIKE.test(x.content))) return json({ error: "the text looks like it carries a key or token; nothing was sent" }, 422);
+  // names masked before anything leaves; if the list of names cannot be read, nothing is sent
+  let masked = 0;
+  try { const mk = await maskNames(messages); messages.splice(0, messages.length, ...mk.out); masked = mk.n; }
+  catch (e) { return json({ error: "could not read the members' names to mask them; nothing was sent (" + String((e as Error).message).slice(0, 60) + ")" }, 503); }
   const max = Math.max(64, Math.min(MAX_OUT_TOKENS, Number(q.max_tokens) || 2000));
   const temperature = Math.max(0, Math.min(1.2, Number(q.temperature ?? 0.2)));
 
@@ -176,5 +209,5 @@ Deno.serve(async (req) => {
   if (res.status !== 200 || !res.text) {
     return json({ error: "provider " + res.status, detail: JSON.stringify(res.body).slice(0, 400), model: m }, res.status === 429 ? 429 : 502);
   }
-  return json({ model: m, text: res.text, cut: !!res.cut, tokens_in: res.tin, tokens_out: res.tout, ms: Date.now() - t0 });
+  return json({ model: m, text: res.text, cut: !!res.cut, names_masked: masked, tokens_in: res.tin, tokens_out: res.tout, ms: Date.now() - t0 });
 });
