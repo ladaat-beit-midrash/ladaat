@@ -3413,6 +3413,19 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .path-text { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
 .path-item time { flex: none; color: var(--muted); font-size: .8rem; }
 .path-more { margin-top: 4px; }
+/* "שאלת החודש" (07-inspirations): the strip of the week's question, with the spread of views under it when asked for */
+.mq-strip { flex-wrap: wrap; }
+.mq-set input { flex: 1; min-width: 220px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
+.mq-views { flex-basis: 100%; margin-top: 8px; padding: 10px 14px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, transparent); border-radius: var(--r-s); }
+.mq-views.failed { color: var(--muted); }
+.mq-views .ai-note { margin: 6px 0 0; }
+/* "קול משותף" (15-forum-thread): the round's quiet panel under the discussion's title */
+.chorus { margin: 12px 0 4px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 3%, var(--surface)); display: flex; flex-direction: column; gap: 8px; }
+.chorus-head { margin: 0; color: var(--accent); font-weight: 600; }
+.chorus .legend { margin: 0; }
+.chorus .field { display: flex; align-items: flex-end; }
+.chorus-in { flex: 1; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
+.chorus > .btn { align-self: flex-start; }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -4888,9 +4901,60 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   function saveLocal() {
     if (!state.me) return;
     try { localStorage.setItem(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
+    draftsSyncSoon();
   }
   function loadLocal() {
     try { var l = JSON.parse(localStorage.getItem(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
+    draftsMerge(0);
+  }
+  // ---------- drafts that move between computers (Moshe 15.11.2026; update-128) ----------
+  // The drafts stay in this browser as before, and each one also goes to the server, private to the member. A shadow, kept here too, is
+  // what this browser knows the server holds ({key: {v, at}}): a save sends only what differs from it (2 s after the last change), and
+  // on entry the server's drafts come in: one newer than the shadow and not changed here meanwhile replaces this browser's; a draft changed
+  // here and not sent yet stays, and goes out. A deleted draft is sent as null, so it is gone on the other computer too.
+  function draftsShadowKey() { return KEY + ":drafts-sync:" + state.me; }
+  function draftsShadow() { try { return JSON.parse(localStorage.getItem(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function draftsShadowSave(sh) { try { localStorage.setItem(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
+  function draftsSyncSoon() {
+    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPush || !draftsMerge.done) return;
+    clearTimeout(draftsSyncSoon.t);
+    draftsSyncSoon.t = setTimeout(function () {
+      var me = state.me, cur = (state.drafts || {})[me] || {}, sh = draftsShadow(), now = Date.now(), rows = [];
+      Object.keys(cur).forEach(function (k) { if (typeof cur[k] === "string" && (!sh[k] || sh[k].v !== cur[k])) rows.push({ key: k, value: cur[k], at: now }); });
+      Object.keys(sh).forEach(function (k) { if (!(k in cur) && sh[k].v != null) rows.push({ key: k, value: null, at: now }); });
+      if (!rows.length) return;
+      window.LADAAT_DB.draftsPush(rows).then(function (ok) {
+        if (!ok || state.me !== me) return;
+        var s2 = draftsShadow(); rows.forEach(function (x) { s2[x.key] = { v: x.value, at: x.at }; }); draftsShadowSave(s2);
+      }, function () {});
+    }, 2000);
+  }
+  // the server's drafts on entry; tried again a few times while the connection is still being set up
+  function draftsMerge(tries) {
+    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPull) return;
+    var me = state.me;
+    clearTimeout(draftsMerge.t);
+    draftsMerge.t = setTimeout(function () {
+      if (state.me !== me) return;
+      window.LADAAT_DB.draftsPull().then(function (rows) {
+        if (state.me !== me) return;
+        if (!rows) { if (tries < 5) draftsMerge(tries + 1); return; }
+        state.drafts = state.drafts || {};
+        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false;
+        rows.forEach(function (r) {
+          var was = sh[r.key];
+          if (was && r.at <= was.at) return;                                   // nothing new on the server for this one
+          var localEdited = was ? cur[r.key] !== (was.v == null ? undefined : was.v) : r.key in cur;
+          if (localEdited && cur[r.key] !== r.value) return;                    // changed here since: this browser's version goes out
+          if (r.value == null) { if (r.key in cur) { delete cur[r.key]; changed = true; } }
+          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; }
+          sh[r.key] = { v: r.value, at: r.at };
+        });
+        draftsShadowSave(sh);
+        draftsMerge.done = true;
+        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else draftsSyncSoon();
+      }, function () { if (tries < 5) draftsMerge(tries + 1); });
+    }, tries ? 2000 : 1200);
   }
   function save() {
     if (LIVE) {
@@ -6915,6 +6979,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         s.kind === "forum" ? wanderBtn() : null,
+        chorusStartBtn(s),
         // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
         spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
@@ -7195,7 +7260,64 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var since = Date.now() - 7 * DAY;
     return visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.weekq && t.weekq >= since && sp && sp.public && !t.kind; }).sort(function (a, b) { return b.weekq - a.weekq; });
   }
+  // ---------- "שאלת החודש" (Moshe 15.11.2026): one question to the whole beit midrash; everyone answers in its discussion, and once there
+  // are three answers "✦ פריסת הדעות" lays out the spread of views (the AI's task "views", on the free model; the same answers asked
+  // twice cost one call, the server keeps the answer). The question is a discussion in the open forum that the management opened with a title
+  // beginning "שאלת החודש:", in the last 40 days; the management sets it here, from the home page, when there is none
+  var MQ_RE = /^שאלת החודש\s*[:：]\s*/;
+  function monthQuestionThread() {
+    var since = Date.now() - 40 * DAY;
+    return visibleThreads().filter(function (t) { return t.spaceId === "general" && !t.kind && MQ_RE.test(t.title || "") && t.ts >= since && user(t.author).admin; })
+      .sort(function (a, b) { return b.ts - a.ts; })[0] || null;
+  }
+  function monthAnswers(t) {
+    return t.posts.slice(1).filter(function (p) { return !p.deleted && p.author !== AI && String(p.text || "").trim(); });
+  }
+  function monthQuestion() {
+    var t = monthQuestionThread();
+    if (!t) {
+      if (!isAdmin()) return null;
+      // the management: a quiet line to set the month's question
+      var inp = h("input", { type: "text", maxlength: "200", placeholder: "השאלה לכל בית המדרש החודש", "aria-label": "שאלת החודש" });
+      return h("section", { class: "wq-strip mq-strip mq-set", "aria-label": "שאלת החודש" },
+        h("span", { class: "wq-kicker", text: "שאלת החודש" }), inp,
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          var q = inp.value.trim(); if (q.length < 8) { inp.focus(); toast("כתוב את השאלה."); return; }
+          var p = { id: uid("p"), author: state.me, text: q, ts: Date.now(), reactions: {} };
+          var nt = { id: uid("t"), spaceId: "general", title: "שאלת החודש: " + q, author: state.me, ts: Date.now(), posts: [p], tags: [] };
+          state.threads.push(nt); adminLog("קבע את שאלת החודש: " + q);
+          save(); renderMain(); toast("שאלת החודש פורסמה בבית המדרש");
+        } }, "פרסום"));
+    }
+    var answers = monthAnswers(t), who = {}, mine = false;
+    answers.forEach(function (p) { who[p.author] = 1; if (p.author === state.me) mine = true; });
+    var n = Object.keys(who).length, v = (ui.mqViews || {})[t.id];
+    return h("section", { class: "wq-strip mq-strip", "aria-label": "שאלת החודש" },
+      h("span", { class: "wq-kicker", text: "שאלת החודש" }),
+      h("button", { class: "wq-q", type: "button", onclick: function () { go(t.spaceId, t.id); } }, t.title.replace(MQ_RE, "")),
+      h("span", { class: "wq-by", text: n === 0 ? "עוד לא ענו" : n === 1 ? "ענה חבר אחד" : "ענו " + n + " חברים" }),
+      n >= 3 && FEATURES.ai ? h("button", { class: "act ai-act", type: "button", disabled: !!(v && v.busy), onclick: function () { monthViews(t); } }, v && v.busy ? "פורס את הדעות…" : "✦ פריסת הדעות") : null,
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(t.spaceId, t.id); } }, mine ? "לתשובות" : "לענות"),
+      v && v.text ? h("div", { class: "mq-views" + (v.failed ? " failed" : "") }, bodyEl(v.text, "mq-views-t"), v.failed ? null : h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" })) : null);
+  }
+  // the spread of views: the question and every answer (names as "חבר N" when the management chose so), from the open forum only
+  function monthViews(t) {
+    if (!sample || !charge("views")) return;
+    var answers = monthAnswers(t);
+    (ui.mqViews = ui.mqViews || {})[t.id] = { busy: true }; renderMain();
+    aiBegin();
+    var text = "השאלה: " + t.title.replace(MQ_RE, "") + "\n\nהתשובות:\n" + answers.map(function (p) { return "— " + aiName(p.author) + ": " + aiText(plain(p.text)).slice(0, 1500); }).join("\n");
+    aiSend([space("general")], false);
+    sample(text.slice(0, 58000), { cache: false })
+      .then(function (r) { ui.mqViews[t.id] = { text: r.text }; })
+      .catch(function (e) { refund("views"); ui.mqViews[t.id] = { text: aiError(e), failed: true }; })
+      .then(function () { renderMain(); });
+  }
   function weekQuestion() {
+    var mq = monthQuestion(), wq = weekQuestionStrip();
+    return mq && wq ? [mq, wq] : mq || wq;
+  }
+  function weekQuestionStrip() {
     var list = weekQuestions();
     if (!list.length) return null;
     var i = (ui.wqIx || 0) % list.length, t = list[i];
@@ -10248,7 +10370,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     }
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "הטיוטות שלי" }), h("span", { class: "chip pub", text: String(d.n) })),
-      h("p", { class: "legend", text: "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." }),
+      h("p", { class: "legend", text: LIVE ? "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, רק לך, והן מחכות לך גם במחשב אחר שתיכנס ממנו. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." : "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." }),
       d.posts.length ? h("div", { class: "panel" }, h("h4", null, "פרסומים חדשים"), h("ul", { class: "feed" }, d.posts.map(function (x) {
         var sp = space(x.sid), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
         var extras = [(x.meta.kind === "article" ? "מאמר" : null), (x.meta.flavors || []).map(function (k) { return FLAVORS[k]; }).join(" · ") || null, (x.meta.tags || []).length ? (x.meta.tags || []).join(", ") : null, x.body ? wordCount(x.body) : null].filter(Boolean);
@@ -10421,6 +10543,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
+        chorusPanel(s, t),   // "קול משותף" in a group (below, at the end of this part)
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
       lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
@@ -10443,6 +10566,86 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     );
   }
 
+
+  // ---------- "קול משותף" (Moshe 15.11.2026): in a member's own group, each one adds one sentence, and one shared answer is woven ----------
+  // A discussion in the group's forum whose title begins "קול משותף:" is a round; its first message is the question. The weaving is the AI's
+  // task "chorus" (free), with no names; the server writes the answer into the discussion in the AI's name. A private group: only with consent (aiGate).
+  // The first draft came from the models' team (cerebras:qwen) and was reviewed.
+  var CHORUS_RE = /^קול משותף\s*[:：]\s*/;
+  function chorusPanel(s, t) {
+    if (!s || s.circle !== s.id || !CHORUS_RE.test(t.title || "")) return null;
+    var m = s.members.length;
+    // one sentence per member: the first non-deleted, non-AI post after the question
+    var seen = {}, sentences = [];
+    t.posts.slice(1).forEach(function (p) {
+      if (p.deleted || p.author === AI || seen[p.author]) return;
+      seen[p.author] = true; sentences.push(p);
+    });
+    var n = sentences.length;
+    var kids = [
+      h("p", { class: "chorus-head", text: "קול משותף: כל אחד מהקבוצה מוסיף משפט אחד, ומהמשפטים נארגת תשובה אחת." }),
+      h("p", { class: "legend", text: "כתבו " + n + " מתוך " + m + " חברי הקבוצה" })
+    ];
+    // the member's own sentence: a form to add it, or a note that it is already here
+    if (!seen[state.me]) {
+      // a draft like every writing box: the page is drawn again while the member writes (a live update), and the words stay
+      var did = "chorus-" + t.id, ta = draftInput("textarea", did, "המשפט שלך…", { class: "chorus-in", rows: 2, maxlength: "240" });
+      kids.push(h("div", { class: "field", style: "gap:8px" }, ta,
+        h("button", { class: "btn sm", type: "button", onclick: function () {
+          var text = String(ui.drafts[did] || "").trim();
+          if (text.length < 3) { toast("כתוב משפט אחד."); var el = document.getElementById(did); if (el) el.focus(); return; }
+          delete ui.drafts[did];
+          // the discussion as it is now: the page may have been drawn again from new data since this panel was
+          (thread(t.id) || t).posts.push({ id: uid("p"), author: state.me, text: text.slice(0, 240), ts: Date.now(), reactions: {} });
+          save(); renderMain(); toast("המשפט שלך נוסף");
+        } }, "הוספת המשפט שלי")));
+    } else {
+      kids.push(h("p", { class: "legend", text: "המשפט שלך כבר כאן. אפשר לערוך אותו כמו כל הודעה." }));
+    }
+    // the woven answer: the AI's latest non-pending message in this discussion
+    var woven = null;
+    t.posts.forEach(function (p) { if (p.author === AI && !p.pending) woven = p; });
+    // the weave button: at least two sentences, and either no answer yet or a sentence newer than it
+    var fresh = woven ? sentences.some(function (p) { return p.ts > woven.ts; }) : true;
+    if (FEATURES.ai && n >= 2 && (!woven || fresh)) {
+      kids.push(
+        h("button", { class: "btn ai sm", type: "button", onclick: function () { chorusWeave(s, t); } },
+          woven ? "✦ לארוג מחדש עם המשפטים החדשים" : "✦ לארוג תשובה משותפת"),
+        h("p", { class: "legend", text: "המשפטים יישלחו לעוזר החינמי, בלי שמות, והוא יכתוב מהם תשובה אחת בדיון." }));
+    }
+    return h("section", { class: "chorus" }, kids);
+  }
+  function chorusWeave(s, t, ok) {
+    t = thread(t.id) || t;   // the discussion as it is now
+    if (!needSample()) return;
+    if (!ok) return aiGate("chorus", [s], function (cs) { chorusWeave(s, t, { consent: cs }); });
+    if (!charge("chorus")) return;
+    aiBegin();
+    // the question plus the members' sentences, no names at all
+    var sentences = [];
+    var seen = {};
+    t.posts.slice(1).forEach(function (p) {
+      if (p.deleted || p.author === AI || seen[p.author]) return;
+      seen[p.author] = true; sentences.push(p);
+    });
+    var prompt = "השאלה: " + aiText(plain(t.posts[0].text)) + "\n\nהמשפטים של חברי הקבוצה:\n" +
+      sentences.map(function (p) { return "— " + aiText(plain(p.text)); }).join("\n") +
+      "\n\nכתוב רק את התשובה המשותפת.";
+    var post = { id: uid("p"), author: AI, text: "אורג…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me };
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t.id, replyTo: null } });
+    t.posts.push(post);
+    render();
+    sample(prompt, { cache: false })
+      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("התשובה המשותפת נכתבה בדיון"); })
+      .catch(function (e) { t.posts = t.posts.filter(function (x) { return x.id !== post.id; }); refund("chorus"); save(); render(); toast(aiError(e)); });
+  }
+  // a new round from the group's forum: the usual page for a new discussion, its title already begun
+  function chorusStartBtn(s) {
+    if (!s || s.circle !== s.id || s.kind !== "forum") return null;
+    return h("button", { class: "btn quiet sm", type: "button", title: "שאלה אחת, כל חבר מוסיף משפט, ומהמשפטים נארגת תשובה משותפת", onclick: function () {
+      ui.drafts["nt-title-" + s.id] = "קול משותף: "; openPublish(s.id, "thread"); toast("כתוב את השאלה. כל חבר בקבוצה יוסיף משפט אחד.");
+    } }, "קול משותף חדש");
+  }
   // ----- margin notes: a short word beside one sentence, like Rashi and Tosafot around the Gemara (Moshe 12.11.2026; update-98.sql) -----
   // An article, or a message of 500 letters or more: select a sentence, "הערה בשוליים", and a note of up to 280 letters stands beside it,
   // joined to the sentence by a hairline. Several voices on one page, none of them "winning".
@@ -13271,7 +13474,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   var PRICE_LABEL = { ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
     daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
-  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini",
+  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini",
     ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude" };
   // the tasks that can also run by themselves; they never take private content
   var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise", "monthly"];

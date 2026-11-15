@@ -167,7 +167,64 @@
     var since = Date.now() - 7 * DAY;
     return visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.weekq && t.weekq >= since && sp && sp.public && !t.kind; }).sort(function (a, b) { return b.weekq - a.weekq; });
   }
+  // ---------- "שאלת החודש" (Moshe 15.11.2026): one question to the whole beit midrash; everyone answers in its discussion, and once there
+  // are three answers "✦ פריסת הדעות" lays out the spread of views (the AI's task "views", on the free model; the same answers asked
+  // twice cost one call, the server keeps the answer). The question is a discussion in the open forum that the management opened with a title
+  // beginning "שאלת החודש:", in the last 40 days; the management sets it here, from the home page, when there is none
+  var MQ_RE = /^שאלת החודש\s*[:：]\s*/;
+  function monthQuestionThread() {
+    var since = Date.now() - 40 * DAY;
+    return visibleThreads().filter(function (t) { return t.spaceId === "general" && !t.kind && MQ_RE.test(t.title || "") && t.ts >= since && user(t.author).admin; })
+      .sort(function (a, b) { return b.ts - a.ts; })[0] || null;
+  }
+  function monthAnswers(t) {
+    return t.posts.slice(1).filter(function (p) { return !p.deleted && p.author !== AI && String(p.text || "").trim(); });
+  }
+  function monthQuestion() {
+    var t = monthQuestionThread();
+    if (!t) {
+      if (!isAdmin()) return null;
+      // the management: a quiet line to set the month's question
+      var inp = h("input", { type: "text", maxlength: "200", placeholder: "השאלה לכל בית המדרש החודש", "aria-label": "שאלת החודש" });
+      return h("section", { class: "wq-strip mq-strip mq-set", "aria-label": "שאלת החודש" },
+        h("span", { class: "wq-kicker", text: "שאלת החודש" }), inp,
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          var q = inp.value.trim(); if (q.length < 8) { inp.focus(); toast("כתוב את השאלה."); return; }
+          var p = { id: uid("p"), author: state.me, text: q, ts: Date.now(), reactions: {} };
+          var nt = { id: uid("t"), spaceId: "general", title: "שאלת החודש: " + q, author: state.me, ts: Date.now(), posts: [p], tags: [] };
+          state.threads.push(nt); adminLog("קבע את שאלת החודש: " + q);
+          save(); renderMain(); toast("שאלת החודש פורסמה בבית המדרש");
+        } }, "פרסום"));
+    }
+    var answers = monthAnswers(t), who = {}, mine = false;
+    answers.forEach(function (p) { who[p.author] = 1; if (p.author === state.me) mine = true; });
+    var n = Object.keys(who).length, v = (ui.mqViews || {})[t.id];
+    return h("section", { class: "wq-strip mq-strip", "aria-label": "שאלת החודש" },
+      h("span", { class: "wq-kicker", text: "שאלת החודש" }),
+      h("button", { class: "wq-q", type: "button", onclick: function () { go(t.spaceId, t.id); } }, t.title.replace(MQ_RE, "")),
+      h("span", { class: "wq-by", text: n === 0 ? "עוד לא ענו" : n === 1 ? "ענה חבר אחד" : "ענו " + n + " חברים" }),
+      n >= 3 && FEATURES.ai ? h("button", { class: "act ai-act", type: "button", disabled: !!(v && v.busy), onclick: function () { monthViews(t); } }, v && v.busy ? "פורס את הדעות…" : "✦ פריסת הדעות") : null,
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(t.spaceId, t.id); } }, mine ? "לתשובות" : "לענות"),
+      v && v.text ? h("div", { class: "mq-views" + (v.failed ? " failed" : "") }, bodyEl(v.text, "mq-views-t"), v.failed ? null : h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" })) : null);
+  }
+  // the spread of views: the question and every answer (names as "חבר N" when the management chose so), from the open forum only
+  function monthViews(t) {
+    if (!sample || !charge("views")) return;
+    var answers = monthAnswers(t);
+    (ui.mqViews = ui.mqViews || {})[t.id] = { busy: true }; renderMain();
+    aiBegin();
+    var text = "השאלה: " + t.title.replace(MQ_RE, "") + "\n\nהתשובות:\n" + answers.map(function (p) { return "— " + aiName(p.author) + ": " + aiText(plain(p.text)).slice(0, 1500); }).join("\n");
+    aiSend([space("general")], false);
+    sample(text.slice(0, 58000), { cache: false })
+      .then(function (r) { ui.mqViews[t.id] = { text: r.text }; })
+      .catch(function (e) { refund("views"); ui.mqViews[t.id] = { text: aiError(e), failed: true }; })
+      .then(function () { renderMain(); });
+  }
   function weekQuestion() {
+    var mq = monthQuestion(), wq = weekQuestionStrip();
+    return mq && wq ? [mq, wq] : mq || wq;
+  }
+  function weekQuestionStrip() {
     var list = weekQuestions();
     if (!list.length) return null;
     var i = (ui.wqIx || 0) % list.length, t = list[i];

@@ -2050,6 +2050,21 @@
     var r = await sb.rpc("admin_marital_set", { member: member, married: married });
     if (r.error) throw r.error;
   }
+  // ---------- drafts that move between computers (update-128): one row per draft, private to the member; null = deleted ----------
+  // pull: every draft row of this member, or null when the table is not there yet (before update-128) or the read failed
+  async function draftsPull() {
+    if (!meNow) return null;
+    var r = await sb.from("member_drafts").select("key, value, updated_at").limit(1000);
+    if (r.error) { if (!/member_drafts|does not exist|42P01/.test(String(r.error.message || "") + r.error.code)) logFail("drafts pull", r.error); return null; }
+    return (r.data || []).map(function (x) { return { key: x.key, value: x.value, at: Date.parse(x.updated_at) || 0 }; });
+  }
+  // push: [{key, value (null: deleted), at}]; false when it did not go (the next save tries again)
+  async function draftsPush(rows) {
+    if (!meNow || !rows.length) return true;
+    var r = await sb.from("member_drafts").upsert(rows.map(function (x) { return { member_id: meNow, key: String(x.key).slice(0, 200), value: x.value == null ? null : String(x.value).slice(0, 200000), updated_at: new Date(x.at || Date.now()).toISOString() }; }), { onConflict: "member_id,key" });
+    if (r.error) { if (!/member_drafts|does not exist|42P01/.test(String(r.error.message || "") + r.error.code)) logFail("drafts push", r.error); return false; }
+    return true;
+  }
   async function deleteOwnThread(id) {
     var r = await sb.rpc("delete_own_thread", { t: id });
     if (r.error) throw r.error;
@@ -2143,6 +2158,7 @@
     return corpusP;
   }
   window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+    draftsPull: draftsPull, draftsPush: draftsPush,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },

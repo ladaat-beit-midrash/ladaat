@@ -72,9 +72,60 @@
   function saveLocal() {
     if (!state.me) return;
     try { localStorage.setItem(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
+    draftsSyncSoon();
   }
   function loadLocal() {
     try { var l = JSON.parse(localStorage.getItem(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
+    draftsMerge(0);
+  }
+  // ---------- drafts that move between computers (Moshe 15.11.2026; update-128) ----------
+  // The drafts stay in this browser as before, and each one also goes to the server, private to the member. A shadow, kept here too, is
+  // what this browser knows the server holds ({key: {v, at}}): a save sends only what differs from it (2 s after the last change), and
+  // on entry the server's drafts come in: one newer than the shadow and not changed here meanwhile replaces this browser's; a draft changed
+  // here and not sent yet stays, and goes out. A deleted draft is sent as null, so it is gone on the other computer too.
+  function draftsShadowKey() { return KEY + ":drafts-sync:" + state.me; }
+  function draftsShadow() { try { return JSON.parse(localStorage.getItem(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function draftsShadowSave(sh) { try { localStorage.setItem(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
+  function draftsSyncSoon() {
+    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPush || !draftsMerge.done) return;
+    clearTimeout(draftsSyncSoon.t);
+    draftsSyncSoon.t = setTimeout(function () {
+      var me = state.me, cur = (state.drafts || {})[me] || {}, sh = draftsShadow(), now = Date.now(), rows = [];
+      Object.keys(cur).forEach(function (k) { if (typeof cur[k] === "string" && (!sh[k] || sh[k].v !== cur[k])) rows.push({ key: k, value: cur[k], at: now }); });
+      Object.keys(sh).forEach(function (k) { if (!(k in cur) && sh[k].v != null) rows.push({ key: k, value: null, at: now }); });
+      if (!rows.length) return;
+      window.LADAAT_DB.draftsPush(rows).then(function (ok) {
+        if (!ok || state.me !== me) return;
+        var s2 = draftsShadow(); rows.forEach(function (x) { s2[x.key] = { v: x.value, at: x.at }; }); draftsShadowSave(s2);
+      }, function () {});
+    }, 2000);
+  }
+  // the server's drafts on entry; tried again a few times while the connection is still being set up
+  function draftsMerge(tries) {
+    if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPull) return;
+    var me = state.me;
+    clearTimeout(draftsMerge.t);
+    draftsMerge.t = setTimeout(function () {
+      if (state.me !== me) return;
+      window.LADAAT_DB.draftsPull().then(function (rows) {
+        if (state.me !== me) return;
+        if (!rows) { if (tries < 5) draftsMerge(tries + 1); return; }
+        state.drafts = state.drafts || {};
+        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false;
+        rows.forEach(function (r) {
+          var was = sh[r.key];
+          if (was && r.at <= was.at) return;                                   // nothing new on the server for this one
+          var localEdited = was ? cur[r.key] !== (was.v == null ? undefined : was.v) : r.key in cur;
+          if (localEdited && cur[r.key] !== r.value) return;                    // changed here since: this browser's version goes out
+          if (r.value == null) { if (r.key in cur) { delete cur[r.key]; changed = true; } }
+          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; }
+          sh[r.key] = { v: r.value, at: r.at };
+        });
+        draftsShadowSave(sh);
+        draftsMerge.done = true;
+        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else draftsSyncSoon();
+      }, function () { if (tries < 5) draftsMerge(tries + 1); });
+    }, tries ? 2000 : 1200);
   }
   function save() {
     if (LIVE) {

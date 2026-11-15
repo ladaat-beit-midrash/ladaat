@@ -342,6 +342,7 @@
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         s.kind === "forum" ? wanderBtn() : null,
+        chorusStartBtn(s),
         // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
         spaceMore(s),
         // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)

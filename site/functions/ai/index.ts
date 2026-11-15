@@ -26,7 +26,7 @@ type Answer = { text: string; tin: number; tout: number };
 
 // the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
 const ROUTES: Record<string, string> = {
-  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini",
+  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini",
   ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
 };
 const KINDS = Object.keys(ROUTES);
@@ -35,7 +35,7 @@ const ADMIN_KINDS = ["learn", "tags", "advise"];
 const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
 // the longest prompt each free task may send, so the free key cannot become anyone's general chatbot
 // daf and chazara carry the real text of the dafim from the Otzaria library (site/functions/sources)
-const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000 };
+const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000, views: 60000, chorus: 20000 };
 // the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
 const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
 // autoDaily (update-89): the most the tasks that run by themselves (flag, tags, the weekly and monthly texts...) may take in a day,
@@ -301,6 +301,15 @@ const PROMPTS: Record<string, string> = {
     "כתוב בחום ובכבוד, בלשון בית מדרשית פשוטה, רק על פי הנתונים: בלי להמציא תוכן של דיון, בלי מחמאות מוגזמות, בלי סופרלטיבים ובלי סימני קריאה. אם כמעט לא היה לו שבוע פעיל, הזמן אותו בעדינות לאחד הדיונים הפעילים, בלי נזיפה.\n" +
     "פנה אליו בגוף שני, ביחיד. לכל היותר מספר אחד בפסקה: העדף דבר אחד מוחשי (דיון שבו כתב, מי ענה לו) על פני רשימת מספרים.\n" +
     "החזר את הפסקה בלבד: בלי ברכה בפתיחה (היא כבר כתובה במייל), בלי כותרת ובלי Markdown.",
+  // שאלת החודש (Moshe 15.11.2026): the answers of everyone to one question, laid out as a map of views, not decided
+  views: "תפקידך: לפרוס את הדעות שעלו בתשובות החברים לשאלת החודש של בית המדרש.\n" +
+    "קבץ את התשובות לשתיים עד חמש עמדות. לכל עמדה: שורה שאומרת אותה במילים פשוטות, ומי החזיק בה (בשמות כפי שהם כתובים), ובקצרה במה היא נשענת.\n" +
+    "אחר כך שורה אחת: מה משותף לכולם, ושורה אחת: מה נשאר פתוח. אל תכריע, אל תוסיף דעה משלך, אל תמציא מקורות, ואל תייחס לחבר דבר שלא כתב.\n" +
+    "שמור על הקול של כל כותב: היסוס נשאר היסוס, ושאלה נשארת שאלה. עד 250 מילים. כל עמדה בשורה שמתחילה ב-•, בלי כותרות ובלי Markdown אחר.",
+  // קול משותף (Moshe 15.11.2026): in a group, each member adds one sentence and one shared answer is woven from them
+  chorus: "תפקידך: לארוג תשובה משותפת אחת מתוך משפטים שכתבו חברי קבוצה לשאלה אחת.\n" +
+    "כל משפט הוא קול של חבר. שמור על הרעיון של כל משפט, בלי להשמיט אף אחד ובלי להוסיף רעיון שאיש לא כתב. חבר ביניהם כך שייקראו כמחשבה אחת זורמת, בלשון רבים (אנחנו), בעברית פשוטה ומכובדת.\n" +
+    "כשהמשפטים חלוקים, אל תטשטש: כתוב את המתח בכנות, רק בין מה שנכתב באמת. אל תוסיף צד שני, איזון או סיכום שאין להם מקור באחד המשפטים. עד 150 מילים, פסקה אחת או שתיים, בלי כותרת, בלי שמות ובלי Markdown.",
   chazara: "תפקידך: מכין שאלות חזרה על דפי היום.\n" +
     "חמש שאלות קצרות לפי סדר הסוגיות, שבודקות הבנה של הגמרא ושל רש״י, בלי התשובות. כל שאלה בשורה נפרדת שמתחילה ב-•.",
 };
@@ -567,7 +576,7 @@ Deno.serve(async (req) => {
 
     // a task made once for everyone (the daily review questions) comes from the cache. The key is a fingerprint of the request itself,
     // never a name the browser sends: a member can only ever store the honest answer to that very request
-    const cacheKey = kind === "chazara" ? "chazara:" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+    const cacheKey = ["chazara", "views"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
       new TextEncoder().encode(systemFor(kind, "gemini", !!body.json, c.prompts || {}) + "\u0000" + JSON.stringify(turns))))].map((x) => x.toString(16).padStart(2, "0")).join("") : null;
     if (cacheKey) {
       const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
@@ -642,7 +651,7 @@ Deno.serve(async (req) => {
     const out: Record<string, unknown> = { text: a.text, data, provider: via, credits, usd, balance };
 
     // a post in the AI's name, written here with the member who asked for it
-    if (kind === "post" && body.post && isId(body.post.id) && isId(body.post.space)) {
+    if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
       const p = body.post, text = unmask(a.text, known).trim();
       // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
       if (isId(p.thread)) {

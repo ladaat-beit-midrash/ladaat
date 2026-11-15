@@ -55,6 +55,7 @@
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
+        chorusPanel(s, t),   // "קול משותף" in a group (below, at the end of this part)
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
       lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
@@ -77,3 +78,83 @@
     );
   }
 
+
+  // ---------- "קול משותף" (Moshe 15.11.2026): in a member's own group, each one adds one sentence, and one shared answer is woven ----------
+  // A discussion in the group's forum whose title begins "קול משותף:" is a round; its first message is the question. The weaving is the AI's
+  // task "chorus" (free), with no names; the server writes the answer into the discussion in the AI's name. A private group: only with consent (aiGate).
+  // The first draft came from the models' team (cerebras:qwen) and was reviewed.
+  var CHORUS_RE = /^קול משותף\s*[:：]\s*/;
+  function chorusPanel(s, t) {
+    if (!s || s.circle !== s.id || !CHORUS_RE.test(t.title || "")) return null;
+    var m = s.members.length;
+    // one sentence per member: the first non-deleted, non-AI post after the question
+    var seen = {}, sentences = [];
+    t.posts.slice(1).forEach(function (p) {
+      if (p.deleted || p.author === AI || seen[p.author]) return;
+      seen[p.author] = true; sentences.push(p);
+    });
+    var n = sentences.length;
+    var kids = [
+      h("p", { class: "chorus-head", text: "קול משותף: כל אחד מהקבוצה מוסיף משפט אחד, ומהמשפטים נארגת תשובה אחת." }),
+      h("p", { class: "legend", text: "כתבו " + n + " מתוך " + m + " חברי הקבוצה" })
+    ];
+    // the member's own sentence: a form to add it, or a note that it is already here
+    if (!seen[state.me]) {
+      // a draft like every writing box: the page is drawn again while the member writes (a live update), and the words stay
+      var did = "chorus-" + t.id, ta = draftInput("textarea", did, "המשפט שלך…", { class: "chorus-in", rows: 2, maxlength: "240" });
+      kids.push(h("div", { class: "field", style: "gap:8px" }, ta,
+        h("button", { class: "btn sm", type: "button", onclick: function () {
+          var text = String(ui.drafts[did] || "").trim();
+          if (text.length < 3) { toast("כתוב משפט אחד."); var el = document.getElementById(did); if (el) el.focus(); return; }
+          delete ui.drafts[did];
+          // the discussion as it is now: the page may have been drawn again from new data since this panel was
+          (thread(t.id) || t).posts.push({ id: uid("p"), author: state.me, text: text.slice(0, 240), ts: Date.now(), reactions: {} });
+          save(); renderMain(); toast("המשפט שלך נוסף");
+        } }, "הוספת המשפט שלי")));
+    } else {
+      kids.push(h("p", { class: "legend", text: "המשפט שלך כבר כאן. אפשר לערוך אותו כמו כל הודעה." }));
+    }
+    // the woven answer: the AI's latest non-pending message in this discussion
+    var woven = null;
+    t.posts.forEach(function (p) { if (p.author === AI && !p.pending) woven = p; });
+    // the weave button: at least two sentences, and either no answer yet or a sentence newer than it
+    var fresh = woven ? sentences.some(function (p) { return p.ts > woven.ts; }) : true;
+    if (FEATURES.ai && n >= 2 && (!woven || fresh)) {
+      kids.push(
+        h("button", { class: "btn ai sm", type: "button", onclick: function () { chorusWeave(s, t); } },
+          woven ? "✦ לארוג מחדש עם המשפטים החדשים" : "✦ לארוג תשובה משותפת"),
+        h("p", { class: "legend", text: "המשפטים יישלחו לעוזר החינמי, בלי שמות, והוא יכתוב מהם תשובה אחת בדיון." }));
+    }
+    return h("section", { class: "chorus" }, kids);
+  }
+  function chorusWeave(s, t, ok) {
+    t = thread(t.id) || t;   // the discussion as it is now
+    if (!needSample()) return;
+    if (!ok) return aiGate("chorus", [s], function (cs) { chorusWeave(s, t, { consent: cs }); });
+    if (!charge("chorus")) return;
+    aiBegin();
+    // the question plus the members' sentences, no names at all
+    var sentences = [];
+    var seen = {};
+    t.posts.slice(1).forEach(function (p) {
+      if (p.deleted || p.author === AI || seen[p.author]) return;
+      seen[p.author] = true; sentences.push(p);
+    });
+    var prompt = "השאלה: " + aiText(plain(t.posts[0].text)) + "\n\nהמשפטים של חברי הקבוצה:\n" +
+      sentences.map(function (p) { return "— " + aiText(plain(p.text)); }).join("\n") +
+      "\n\nכתוב רק את התשובה המשותפת.";
+    var post = { id: uid("p"), author: AI, text: "אורג…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me };
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t.id, replyTo: null } });
+    t.posts.push(post);
+    render();
+    sample(prompt, { cache: false })
+      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("התשובה המשותפת נכתבה בדיון"); })
+      .catch(function (e) { t.posts = t.posts.filter(function (x) { return x.id !== post.id; }); refund("chorus"); save(); render(); toast(aiError(e)); });
+  }
+  // a new round from the group's forum: the usual page for a new discussion, its title already begun
+  function chorusStartBtn(s) {
+    if (!s || s.circle !== s.id || s.kind !== "forum") return null;
+    return h("button", { class: "btn quiet sm", type: "button", title: "שאלה אחת, כל חבר מוסיף משפט, ומהמשפטים נארגת תשובה משותפת", onclick: function () {
+      ui.drafts["nt-title-" + s.id] = "קול משותף: "; openPublish(s.id, "thread"); toast("כתוב את השאלה. כל חבר בקבוצה יוסיף משפט אחד.");
+    } }, "קול משותף חדש");
+  }

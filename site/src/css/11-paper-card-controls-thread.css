@@ -493,3 +493,16 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .path-text { margin: 2px 0 0; color: var(--muted); font-size: .9rem; line-height: 1.6; }
 .path-item time { flex: none; color: var(--muted); font-size: .8rem; }
 .path-more { margin-top: 4px; }
+/* "שאלת החודש" (07-inspirations): the strip of the week's question, with the spread of views under it when asked for */
+.mq-strip { flex-wrap: wrap; }
+.mq-set input { flex: 1; min-width: 220px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
+.mq-views { flex-basis: 100%; margin-top: 8px; padding: 10px 14px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, transparent); border-radius: var(--r-s); }
+.mq-views.failed { color: var(--muted); }
+.mq-views .ai-note { margin: 6px 0 0; }
+/* "קול משותף" (15-forum-thread): the round's quiet panel under the discussion's title */
+.chorus { margin: 12px 0 4px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 3%, var(--surface)); display: flex; flex-direction: column; gap: 8px; }
+.chorus-head { margin: 0; color: var(--accent); font-weight: 600; }
+.chorus .legend { margin: 0; }
+.chorus .field { display: flex; align-items: flex-end; }
+.chorus-in { flex: 1; resize: vertical; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; }
+.chorus > .btn { align-self: flex-start; }
