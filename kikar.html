@@ -1137,7 +1137,12 @@ body:has(.app.with-ai) .fab, body:has(.app.with-ai) .dock-panel { inset-inline-e
 /* the number in the ranking opens the member's chosen messages: a button that looks like the number, with a faint underline on hover */
 .gl-fig-open { background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; cursor: pointer; }
 .gl-fig-open:hover, .gl-fig-open:focus-visible { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent); text-underline-offset: 3px; }
-/* ״ציטוט נבחר״ that rises now and then on the home page (33-guard.js, quotePopTick): a small card by the corner, a quotation in the display face,
+/* "❦ ציטוטים נבחרים" in the head of ״בית המדרש במבט״ (Moshe 15.11.2026: a way in that is seen): the ❦ in gold; the card it leads to glows once */
+.gl-quotes-jump { color: var(--accent); border-color: color-mix(in srgb, var(--gilt) 45%, var(--line)); }
+.gl-quotes-jump:hover, .gl-quotes-jump:focus-visible { border-color: var(--gilt); background: color-mix(in srgb, var(--gilt) 8%, var(--surface)); }
+.gl-card.gl-flash { animation: gl-flash 1.8s var(--m-out) 1; }
+@keyframes gl-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gilt) 0%, transparent); } 25% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--gilt) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+html.sw-still .gl-card.gl-flash { animation: none; outline: 2px solid color-mix(in srgb, var(--gilt) 45%, transparent); outline-offset: 2px; }/* ״ציטוט נבחר״ that rises now and then on the home page (33-guard.js, quotePopTick): a small card by the corner, a quotation in the display face,
    the writer under it. Gold only in the ❦ and the hairline; it rises gently and leaves the same way */
 .quote-pop { position: fixed; z-index: 60; bottom: 28px; inset-inline-end: 96px; width: min(340px, calc(100vw - 140px)); padding: 14px 18px 12px;
   background: var(--surface); border: 1px solid color-mix(in srgb, var(--gilt) 28%, var(--line)); border-radius: var(--r-l);
@@ -8408,7 +8413,9 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     if (glCfg(key).hidden) return null;
     function build() {
       var per = ui.glancePer[key] || (opts && opts.per) || "week", tx = glText(key, title0, sub0);
-      var el = h("section", { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") },
+      var attrs = { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") };
+      if (opts && opts.id) attrs.id = opts.id;
+      var el = h("section", attrs,
         h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: tx.title }), h("p", { text: tx.sub })),
           opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) { ui.glancePer[key] = v; el.replaceWith(build()); })),
         body(glSince(per), per));
@@ -8778,11 +8785,17 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       h("div", { class: "head" }, h("h2", { text: "בית המדרש במבט" }),
         state.glanceOn !== true ? h("span", { class: "chip", title: "אפשר להציג לחברים מתוך ניהול", text: "טיוטה · גלוי רק להנהלה" }) : null,
         h("span", { class: "spacer" }),
+        !glCfg("quotes").hidden ? h("button", { class: "btn quiet sm gl-quotes-jump", type: "button", onclick: function () {
+          var el = document.getElementById("gl-quotes"); if (!el) return; el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" });
+          el.classList.remove("gl-flash"); void el.offsetWidth; el.classList.add("gl-flash");
+        } }, "❦ ציטוטים נבחרים") : null,
         MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,
       h("div", { class: "gl-grid" },
+        // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
+        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true, id: "gl-quotes" }),
         glCard("likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים", glRank("likes", "סימונים")),
         glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
         glCard("posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות", glRank("posts", "הודעות")),
@@ -8794,8 +8807,6 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         // five lists and the simchas, then the map across the full width. "הדיון החם" and "חידוש השבוע" live in the week card at the top only.
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
-        // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
-        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place

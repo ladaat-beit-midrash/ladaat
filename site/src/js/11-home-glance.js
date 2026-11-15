@@ -95,7 +95,9 @@
     if (glCfg(key).hidden) return null;
     function build() {
       var per = ui.glancePer[key] || (opts && opts.per) || "week", tx = glText(key, title0, sub0);
-      var el = h("section", { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") },
+      var attrs = { class: "gl-card" + (opts && opts.wide ? opts.wide === 3 ? " wide3" : " wide" : "") };
+      if (opts && opts.id) attrs.id = opts.id;
+      var el = h("section", attrs,
         h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: tx.title }), h("p", { text: tx.sub })),
           opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) { ui.glancePer[key] = v; el.replaceWith(build()); })),
         body(glSince(per), per));
@@ -465,11 +467,17 @@
       h("div", { class: "head" }, h("h2", { text: "בית המדרש במבט" }),
         state.glanceOn !== true ? h("span", { class: "chip", title: "אפשר להציג לחברים מתוך ניהול", text: "טיוטה · גלוי רק להנהלה" }) : null,
         h("span", { class: "spacer" }),
+        !glCfg("quotes").hidden ? h("button", { class: "btn quiet sm gl-quotes-jump", type: "button", onclick: function () {
+          var el = document.getElementById("gl-quotes"); if (!el) return; el.scrollIntoView({ behavior: STILL ? "auto" : "smooth", block: "center" });
+          el.classList.remove("gl-flash"); void el.offsetWidth; el.classList.add("gl-flash");
+        } }, "❦ ציטוטים נבחרים") : null,
         MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,
       h("div", { class: "gl-grid" },
+        // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
+        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true, id: "gl-quotes" }),
         glCard("likes", "אהובי בית המדרש", "מי שקיבל הכי הרבה סימונים", glRank("likes", "סימונים")),
         glCard("given", "נדיבי הסימונים", "מי שסימן הכי הרבה הודעות של אחרים", glRank("given", "סימונים")),
         glCard("posts", "מרבים לכתוב", "הכי הרבה הודעות ותגובות", glRank("posts", "הודעות")),
@@ -481,8 +489,6 @@
         // five lists and the simchas, then the map across the full width. "הדיון החם" and "חידוש השבוע" live in the week card at the top only.
         // The map here shows the kinds of tie only, never message numbers (those are in the management's map: ניהול › מבנה הרשת)
         MAZAL_TOV ? simchasCard() : null,
-        // ״ציטוטים נבחרים״ (33-guard.js, update-114): the members by how many of their messages the committee chose; a click shows them
-        glCard("quotes", "ציטוטים נבחרים", "מי שהכי הרבה מהודעותיו נבחרו. לחיצה על המספר מראה את הציטוטים", quotesCardBody, { noPeriod: true }),
         glCard("map", "רשת הקשרים", "מי משיב למי, מי מתייג את מי ומי מסמן את דברי מי", netMap, { wide: 3, per: "all" })));
   }
   // "לומד כעת" on the profile: one line, set or cleared in place

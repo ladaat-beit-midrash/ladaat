@@ -28,7 +28,12 @@
 /* the number in the ranking opens the member's chosen messages: a button that looks like the number, with a faint underline on hover */
 .gl-fig-open { background: none; border: 0; padding: 0 2px; font: inherit; color: inherit; cursor: pointer; }
 .gl-fig-open:hover, .gl-fig-open:focus-visible { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent); text-underline-offset: 3px; }
-/* ״ציטוט נבחר״ that rises now and then on the home page (33-guard.js, quotePopTick): a small card by the corner, a quotation in the display face,
+/* "❦ ציטוטים נבחרים" in the head of ״בית המדרש במבט״ (Moshe 15.11.2026: a way in that is seen): the ❦ in gold; the card it leads to glows once */
+.gl-quotes-jump { color: var(--accent); border-color: color-mix(in srgb, var(--gilt) 45%, var(--line)); }
+.gl-quotes-jump:hover, .gl-quotes-jump:focus-visible { border-color: var(--gilt); background: color-mix(in srgb, var(--gilt) 8%, var(--surface)); }
+.gl-card.gl-flash { animation: gl-flash 1.8s var(--m-out) 1; }
+@keyframes gl-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gilt) 0%, transparent); } 25% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--gilt) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+html.sw-still .gl-card.gl-flash { animation: none; outline: 2px solid color-mix(in srgb, var(--gilt) 45%, transparent); outline-offset: 2px; }/* ״ציטוט נבחר״ that rises now and then on the home page (33-guard.js, quotePopTick): a small card by the corner, a quotation in the display face,
    the writer under it. Gold only in the ❦ and the hairline; it rises gently and leaves the same way */
 .quote-pop { position: fixed; z-index: 60; bottom: 28px; inset-inline-end: 96px; width: min(340px, calc(100vw - 140px)); padding: 14px 18px 12px;
   background: var(--surface); border: 1px solid color-mix(in srgb, var(--gilt) 28%, var(--line)); border-radius: var(--r-l);
