@@ -243,6 +243,16 @@
       var quick = await offRead(meId).catch(function () { return null; });
       if (quick) { fromCopy(quick, meId); st = build(); shownSig = sigOfRaw(); lastLoadChanged = true; setOffline(true); announce(); return st; }
     }
+    // Like a desktop chat app (Moshe 15.11.2026): the first opening shows at once what this browser keeps, and the server's read
+    // follows in the background; when it arrives the page is drawn again from it. Without a copy, as before: the server first
+    if (!raw && offOn()) {
+      var early = await offRead(meId).catch(function () { return null; });
+      if (early) {
+        fromCopy(early, meId); st = build(); shownSig = sigOfRaw(); lastLoadChanged = true; announce();
+        syncBehind(meId);
+        return st;
+      }
+    }
     try { st = await loadServer(meId); }
     catch (e) {
       if (!netErr(e)) throw e;
@@ -262,6 +272,20 @@
     setOffline(false);
     if (st) { offSoon(2000); archSoon(); }
     return st;
+  }
+  // the server's read behind the copy the page already shows: then a whole drawing from it (the page's live hook, once it is set).
+  // A member the management removed meanwhile: the copy goes, and the page opens again the usual way, which does not let them in
+  function syncBehind(meId) {
+    loadServer(meId).then(function (fresh) {
+      if (meNow !== meId) return;
+      if (fresh === null) { offClear(); location.reload(); return; }
+      setOffline(false); offSoon(2000); archSoon();
+      wholeBuild = true;
+      var tries = 0;
+      (function redraw() { if (onLive) onLive(false); else if (tries++ < 100) setTimeout(redraw, 100); })();
+    }, function (e) {
+      if (netErr(e)) setOffline(true); else logFail("load behind the copy", e);
+    });
   }
   async function loadServer(meId) {
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
