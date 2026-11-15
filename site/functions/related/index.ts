@@ -247,12 +247,12 @@ async function run(admin: any) {
 // vector, which are the places open to all (never a private forum, never married-only content, never a closed tag, never a chat), so
 // nothing private is searched or sent. The member's own place in the gate (kind "search", their share), not the background's.
 // deno-lint-ignore no-explicit-any
-async function takeMember(admin: any, c: any, me: string, model: string, tokens: number, keyN: number, nKeys: number): Promise<boolean> {
+async function takeMember(admin: any, c: any, me: string, model: string, tokens: number, keyN: number, nKeys: number, free = false): Promise<boolean> {
   const own = c?.modelLimits?.[model];
   const m = { ...(MODEL_LIMITS[model] || { rpm: 5, rpd: 20, tpm: 125000 }), ...(own && typeof own === "object" ? own : {}) };
   const L = { ...LIMITS, perMember: 15, ...(c?.limits || {}) }, k = Math.max(1, nKeys);
   const { data, error } = await admin.rpc("ai_gemini_take", { p_member: me, p_kind: "search", p_model: model, p_auto: false, p_bg: false,
-    p_tokens: Math.ceil(tokens), p_member_cap: L.perMember, p_key: keyN,
+    p_tokens: Math.ceil(tokens), p_member_cap: free ? 0 : L.perMember, p_key: keyN,
     p_lim: { rpm: Math.max(1, Math.floor(m.rpm * 0.9)), rpd: Math.max(1, Math.floor(m.rpd * 0.9)), tpm: Math.max(1000, Math.floor(m.tpm * 0.9)),
       daily: L.daily * k, reserve: L.reserve * k, perMinute: L.perMinute * k, autoDaily: L.autoDaily * k, keys: k } });
   if (error) throw new Stop("gate: " + error.message);
@@ -261,9 +261,9 @@ async function takeMember(admin: any, c: any, me: string, model: string, tokens:
   throw new Stop(data?.why === "member" || data?.why === "member_day" ? "member" : "closed");
 }
 // deno-lint-ignore no-explicit-any
-async function googleMember(admin: any, c: any, me: string, model: string, path: string, body: unknown, tokens: number) {
+async function googleMember(admin: any, c: any, me: string, model: string, path: string, body: unknown, tokens: number, free = false) {
   for (const k of geminiKeys()) {
-    if (!(await takeMember(admin, c, me, model, tokens, k.n, geminiKeys().length))) continue;
+    if (!(await takeMember(admin, c, me, model, tokens, k.n, geminiKeys().length, free))) continue;
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + path, {
       method: "POST", headers: { "x-goog-api-key": k.key, "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
@@ -273,7 +273,9 @@ async function googleMember(admin: any, c: any, me: string, model: string, path:
   }
   throw new Stop("busy");
 }
-const words = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").split(/[^א-תa-zA-Z0-9]+/).filter((w) => w.length >= 3);
+// the words of a question that say something: not "האם", "איך", "מה"... (they would choose a message by the way it asks, not by what)
+const STOP = new Set("האם איך למה מתי איפה מדוע כיצד היום אפשר מותר צריך יש אין כמו של על עם את זה זאת הוא היא הם הן אני אתה אנחנו כל גם רק עוד כבר אחד אחת".split(" "));
+const words = (s: string) => String(s || "").replace(/[\u0591-\u05C7]/g, "").split(/[^\u05D0-\u05EAa-zA-Z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w));
 // deno-lint-ignore no-explicit-any
 async function search(admin: any, me: string, q: string) {
   const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
@@ -294,7 +296,7 @@ async function search(admin: any, me: string, q: string) {
   (ths || []).filter((t: any) => !(t.tags || []).some((g: string) => closed.has(g))).forEach((t: any) => { threads[t.id] = t; });
   const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, model").eq("model", embedModel);
   const j = await googleMember(admin, c, me, embedModel, embedModel + ":embedContent", { model: "models/" + embedModel,
-    content: { parts: [{ text: clean(q) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM }, q.length / 3 + 20);
+    content: { parts: [{ text: clean(q) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM }, q.length / 3 + 20, true);   // the embedding is plentiful: it does not count against the member's own share
   const v: number[] = j?.embedding?.values || [];
   const norm = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1, u = v.map((x) => x / norm);
   if (!u.length) return { results: [] };
@@ -320,9 +322,15 @@ async function search(admin: any, me: string, q: string) {
   });
   // one short line for each: why it answers the question; the light model may also say a result does not fit, and it is left out
   try {
-    const list = results.map((r: any, i: number) => (i + 1) + ". " + clean(r.title) + " · " + r.excerpt.slice(0, 200)).join("\n");
-    const sys = "לפניך שאלה של חבר בבית מדרש ורשימה ממוספרת של דיונים. לכל דיון שבאמת עונה לשאלה או נוגע בה, כתוב שורה אחת של עד 12 מילים בעברית, " +
-      "בגובה העיניים, שאומרת במה הוא נוגע בשאלה. בלי שמות של אנשים ובלי מליצות. דיון שאינו נוגע בשאלה, השמט. החזר JSON בלבד: {\"fit\":[{\"n\":1,\"why\":\"...\"}]}";
+    // each discussion as the model sees it: the title, its summary line, the opening and the message found (enough to judge it)
+    const list = results.map((r: any, i: number) => {
+      const t = threads[r.thread_id], open = clean(String((byT[r.thread_id] || [])[0]?.text || "")).slice(0, 700);
+      return (i + 1) + ". " + clean(r.title) + (t?.abstract ? " · " + clean(t.abstract).slice(0, 160) : "") + "\nפתיחה: " + open +
+        (r.post_id && r.excerpt && open.indexOf(r.excerpt.slice(0, 40)) === -1 ? "\nמתוך הדיון: " + clean(String((byT[r.thread_id] || []).find((p: any) => p.id === r.post_id)?.text || r.excerpt)).slice(0, 400) : "");
+    }).join("\n\n");
+    const sys = "לפניך שאלה של חבר בבית מדרש ורשימה ממוספרת של דיונים. לכל דיון שעונה לשאלה או נוגע בה, גם במילים אחרות, כתוב שורה אחת של עד 12 מילים " +
+      "בעברית, בגובה העיניים, שאומרת במה הוא נוגע בשאלה. בלי שמות של אנשים ובלי מליצות. השמט רק דיון שאינו נוגע בשאלה כלל; כשיש ספק, השאר אותו. " +
+      "החזר JSON בלבד: {\"fit\":[{\"n\":1,\"why\":\"...\"}]}";
     const g = await googleMember(admin, c, me, noteModel, noteModel + ":generateContent", { systemInstruction: { parts: [{ text: sys }] },
       contents: [{ role: "user", parts: [{ text: "השאלה: " + clean(q) + "\n\nהדיונים:\n" + list }] }],
       generationConfig: { temperature: 0.2, maxOutputTokens: 800, responseMimeType: "application/json" } }, list.length / 3 + 300);
@@ -339,7 +347,7 @@ async function search(admin: any, me: string, q: string) {
 
 Deno.serve(async (req) => {
   // a member's own search comes from the browser: CORS and the member's sign-in
-  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+  const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region", "Access-Control-Allow-Methods": "POST, OPTIONS" };
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
