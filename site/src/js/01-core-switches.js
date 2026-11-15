@@ -231,17 +231,61 @@
       tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
     }).observe(mainEl, { childList: true });
   })();
-  // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left
+  // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left.
+  // One key for every main action (Moshe 15.11.2026): j and k the next and the previous message, r a reply, c a new discussion, g and then
+  // h, u or s the home page, the unread and the saved; n (below) the next unread. The keys are read by their place on the keyboard (e.code),
+  // so they work the same with the Hebrew layout on; never while typing in a field, and never with Ctrl, Alt or the Mac key
+  var gAt = 0;
+  function kbList() { return [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post], #main #bubbles .bubble[data-post]")); }
+  function kbStep(dir) {
+    var list = kbList(), sc = document.getElementById("scroller"); if (!list.length || !sc) return false;
+    var cur = ui.kbPost && document.getElementById("post-" + ui.kbPost), i = list.indexOf(cur);
+    if (i === -1) {
+      // nothing held yet: from the message at the reading line (a third of the way down), or, in a chat, the last one on the screen
+      var box = document.getElementById("bubbles"), lineEl = box && list[0].classList.contains("bubble") ? box : sc;
+      var r = lineEl.getBoundingClientRect(), line = r.top + (lineEl === sc ? sc.clientHeight * .3 : lineEl.clientHeight * .7);
+      list.forEach(function (el, k) { if (el.getBoundingClientRect().top <= line) i = k; });
+      if (i === -1) i = dir > 0 ? -1 : 0; else if (dir < 0) i++;
+    }
+    var el = list[Math.max(0, Math.min(list.length - 1, i + dir))];
+    list.forEach(function (x) { x.classList.remove("kb-on"); });
+    el.classList.add("kb-on"); ui.kbPost = el.getAttribute("data-post");
+    el.scrollIntoView({ block: "center", behavior: STILL ? "instant" : "smooth" });
+    return true;
+  }
+  function kbReply() {
+    var el = ui.kbPost && document.getElementById("post-" + ui.kbPost), id = el && el.getAttribute("data-post"), x = id && findPost(id);
+    var p = x && x.list.find(function (q) { return q.id === id; });
+    if (p && !p.deleted) { startReply(x.t ? x.t.id : x.s.id, p); return true; }
+    var ta = document.querySelector("#main .composer textarea, #main .composer [contenteditable='true']");
+    if (!ta) return false;
+    ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
+    return true;
+  }
   if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
     if (!state || !state.me || !myPref("keys")) return;
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable;
-    if (((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.key === "ל")) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable, mods = e.ctrlKey || e.metaKey || e.altKey;
+    if (((e.ctrlKey || e.metaKey) && (e.code === "KeyK" || e.key === "k" || e.key === "K" || e.key === "ל")) || ((e.key === "/" || e.code === "Slash") && !e.shiftKey && !typing && !mods)) {
       if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
     }
-    if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { if (ui.modal) return; e.preventDefault(); openModal({ kind: "keys" }); return; }
+    if ((e.key === "?" || (e.code === "Slash" && e.shiftKey)) && !typing && !mods) { if (ui.modal) return; e.preventDefault(); openModal({ kind: "keys" }); return; }
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !typing) {
       e.preventDefault(); if (e.key === "ArrowRight") goBack(); else goFwd();
+      return;
     }
+    if (typing || mods || ui.modal || ui.tour != null) return;
+    var c = e.code;
+    if (gAt && Date.now() - gAt < 1500) {
+      gAt = 0;
+      var to = { KeyH: "__home", KeyU: "__unread", KeyS: "__saved" }[c];
+      if (to && !e.shiftKey) { e.preventDefault(); go(to); }
+      return;
+    }
+    if (e.shiftKey) return;
+    if (c === "KeyG") { gAt = Date.now(); e.preventDefault(); return; }
+    if (c === "KeyJ" || c === "KeyK") { if (kbStep(c === "KeyJ" ? 1 : -1)) e.preventDefault(); return; }
+    if (c === "KeyR" && !e.repeat) { if (kbReply()) e.preventDefault(); return; }
+    if (c === "KeyC" && !e.repeat) { var sp = space(ui.space); e.preventDefault(); openPublish(sp && sp.kind === "forum" && canSee(sp) ? sp.id : "general", "thread"); }
   });
   // FLOAT_QUOTE: selecting a few words in a message brings up a small "ציטוט" pill right above them; it opens a reply quoting them
   if (FLOAT_QUOTE) (function () {

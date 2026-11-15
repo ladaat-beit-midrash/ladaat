@@ -393,11 +393,15 @@
 
   // "?": the keyboard shortcuts in one small window
   function keysModal() {
+    // the letters are the keys' places on the keyboard: with the Hebrew layout on, j is ח, k is ל, r is ר, c is ב, g is ע, n is מ
     var rows = [["Ctrl+K", "חיפוש וקפיצה לכל מקום"], ["/", "גם הוא פותח את החיפוש"], ["Alt+→", "חזרה לעמוד הקודם"], ["Alt+←", "קדימה"],
-      ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["Ctrl+Enter", "שליחה בדיון"], ["Enter", "שליחה בצ'אט (Shift+Enter: שורה חדשה)"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
+      ["j / k", "ההודעה הבאה / הקודמת, בדיון ובצ'אט"], ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["r", "תגובה להודעה המסומנת, או לדיון"],
+      ["c", "דיון חדש"], ["g h", "בית המדרש (קודם g, ואחריו h)"], ["g u", "לא נקראו (קודם g, ואחריו u)"], ["g s", "שמורים (קודם g, ואחריו s)"],
+      ["Ctrl+Enter", "שליחה בדיון"], ["Enter", "שליחה בצ'אט (Shift+Enter: שורה חדשה)"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
     return h("div", { class: "modal keys-modal", role: "dialog", "aria-modal": "true", "aria-label": "קיצורי מקלדת" },
       h("h3", { text: "קיצורי מקלדת" }),
       h("dl", { class: "keys-list" }, rows.map(function (r) { return [h("dt", null, h("kbd", { text: r[0] })), h("dd", { text: r[1] })]; })),
+      h("p", { class: "legend", text: "המקשים לפי מקומם במקלדת, כך שהם עובדים גם כשהמקלדת בעברית (j הוא ח, k הוא ל, r הוא ר, c הוא ב, g הוא ע). לא בזמן כתיבה בתיבה." }),
       myPref("keys") ? null : h("p", { class: "legend", text: "הקיצורים כבויים אצלך כרגע. אפשר להפעיל אותם ב״הגדרות אישיות״." }),
       h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "סגירה")));
   }

@@ -466,3 +466,7 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; color: var(--accent) !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
+/* "המשך מאיפה שעצרת" (15.11.2026): a small quiet pill on the name line of the message the discussion came back to */
+.resume-mark { display: inline-flex; align-items: center; height: 1.6em; padding: 0 9px; margin-inline: 4px; border-radius: var(--r-pill); font-size: .72rem; font-weight: 600; letter-spacing: .02em; line-height: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+/* j and k (the keyboard): the message being read is held by a soft outline */
+.post.kb-on, .article.kb-on, .bubble.kb-on { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: var(--r-m); }

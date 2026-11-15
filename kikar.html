@@ -3357,6 +3357,10 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 .fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; color: var(--accent) !important; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
+/* "המשך מאיפה שעצרת" (15.11.2026): a small quiet pill on the name line of the message the discussion came back to */
+.resume-mark { display: inline-flex; align-items: center; height: 1.6em; padding: 0 9px; margin-inline: 4px; border-radius: var(--r-pill); font-size: .72rem; font-weight: 600; letter-spacing: .02em; line-height: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+/* j and k (the keyboard): the message being read is held by a soft outline */
+.post.kb-on, .article.kb-on, .bubble.kb-on { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: var(--r-m); }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -4029,17 +4033,61 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       tabTitle.base = name && name !== "לדעת" ? name + " · לדעת" : "לדעת"; tabTitle();
     }).observe(mainEl, { childList: true });
   })();
-  // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left
+  // keyboard shortcuts: Ctrl+K (or / when not typing) opens search; Alt+→ goes back and Alt+← forward, as the page reads right to left.
+  // One key for every main action (Moshe 15.11.2026): j and k the next and the previous message, r a reply, c a new discussion, g and then
+  // h, u or s the home page, the unread and the saved; n (below) the next unread. The keys are read by their place on the keyboard (e.code),
+  // so they work the same with the Hebrew layout on; never while typing in a field, and never with Ctrl, Alt or the Mac key
+  var gAt = 0;
+  function kbList() { return [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post], #main #bubbles .bubble[data-post]")); }
+  function kbStep(dir) {
+    var list = kbList(), sc = document.getElementById("scroller"); if (!list.length || !sc) return false;
+    var cur = ui.kbPost && document.getElementById("post-" + ui.kbPost), i = list.indexOf(cur);
+    if (i === -1) {
+      // nothing held yet: from the message at the reading line (a third of the way down), or, in a chat, the last one on the screen
+      var box = document.getElementById("bubbles"), lineEl = box && list[0].classList.contains("bubble") ? box : sc;
+      var r = lineEl.getBoundingClientRect(), line = r.top + (lineEl === sc ? sc.clientHeight * .3 : lineEl.clientHeight * .7);
+      list.forEach(function (el, k) { if (el.getBoundingClientRect().top <= line) i = k; });
+      if (i === -1) i = dir > 0 ? -1 : 0; else if (dir < 0) i++;
+    }
+    var el = list[Math.max(0, Math.min(list.length - 1, i + dir))];
+    list.forEach(function (x) { x.classList.remove("kb-on"); });
+    el.classList.add("kb-on"); ui.kbPost = el.getAttribute("data-post");
+    el.scrollIntoView({ block: "center", behavior: STILL ? "instant" : "smooth" });
+    return true;
+  }
+  function kbReply() {
+    var el = ui.kbPost && document.getElementById("post-" + ui.kbPost), id = el && el.getAttribute("data-post"), x = id && findPost(id);
+    var p = x && x.list.find(function (q) { return q.id === id; });
+    if (p && !p.deleted) { startReply(x.t ? x.t.id : x.s.id, p); return true; }
+    var ta = document.querySelector("#main .composer textarea, #main .composer [contenteditable='true']");
+    if (!ta) return false;
+    ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
+    return true;
+  }
   if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
     if (!state || !state.me || !myPref("keys")) return;
-    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable;
-    if (((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K" || e.key === "ל")) || (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable, mods = e.ctrlKey || e.metaKey || e.altKey;
+    if (((e.ctrlKey || e.metaKey) && (e.code === "KeyK" || e.key === "k" || e.key === "K" || e.key === "ל")) || ((e.key === "/" || e.code === "Slash") && !e.shiftKey && !typing && !mods)) {
       if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
     }
-    if (e.key === "?" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { if (ui.modal) return; e.preventDefault(); openModal({ kind: "keys" }); return; }
+    if ((e.key === "?" || (e.code === "Slash" && e.shiftKey)) && !typing && !mods) { if (ui.modal) return; e.preventDefault(); openModal({ kind: "keys" }); return; }
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !typing) {
       e.preventDefault(); if (e.key === "ArrowRight") goBack(); else goFwd();
+      return;
     }
+    if (typing || mods || ui.modal || ui.tour != null) return;
+    var c = e.code;
+    if (gAt && Date.now() - gAt < 1500) {
+      gAt = 0;
+      var to = { KeyH: "__home", KeyU: "__unread", KeyS: "__saved" }[c];
+      if (to && !e.shiftKey) { e.preventDefault(); go(to); }
+      return;
+    }
+    if (e.shiftKey) return;
+    if (c === "KeyG") { gAt = Date.now(); e.preventDefault(); return; }
+    if (c === "KeyJ" || c === "KeyK") { if (kbStep(c === "KeyJ" ? 1 : -1)) e.preventDefault(); return; }
+    if (c === "KeyR" && !e.repeat) { if (kbReply()) e.preventDefault(); return; }
+    if (c === "KeyC" && !e.repeat) { var sp = space(ui.space); e.preventDefault(); openPublish(sp && sp.kind === "forum" && canSee(sp) ? sp.id : "general", "thread"); }
   });
   // FLOAT_QUOTE: selecting a few words in a message brings up a small "ציטוט" pill right above them; it opens a reply quoting them
   if (FLOAT_QUOTE) (function () {
@@ -6324,10 +6372,10 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     // moves: it leaves the address quietly (no new history step, no hashchange), so a reload does not bring the old place back
     if (/^#(m|t|n)-/.test(location.hash || "")) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {} }
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
-    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") recentY(leftThread, Math.round(lsc.scrollTop)); }
+    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread); } }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null;
-    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null;
+    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null;
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
@@ -6389,7 +6437,14 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
       }
       // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
       if (topPill) topPill.hidden = true;
-      if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
+      // "המשך מאיפה שעצרת" (Moshe 15.11.2026): a discussion the member left in the middle opens at the message they were reading, with a
+      // quiet "המשכת מכאן" over it. Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
+      // A member who had reached the end goes on as before: to the first message not read yet, if there is one
+      var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat") ? stopGet(tid) : null;
+      var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
+      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) {
+        flash(stop.p, true); resumeMark(stop.p); showTopPill();
+      } else if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
           // the same steady landing as a link: held in place while pictures and older messages above it still load
@@ -6473,6 +6528,31 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   function recentTouch(tid) {
     var a = recentList(), old = a.find(function (x) { return x.t === tid; });
     recentSave([{ t: tid, y: old ? old.y : 0 }].concat(a.filter(function (x) { return x.t !== tid; })));
+  }
+  // "המשך מאיפה שעצרת" (Moshe 15.11.2026): per discussion, the message the member was reading when they stopped (a message, not a pixel:
+  // the page above it can grow), and whether they had reached its end. In this browser only, the last 200 discussions
+  function stopKey() { return "lx-stop:" + (state && state.me || ""); }
+  function stopAll() { try { var o = JSON.parse(localStorage.getItem(stopKey()) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  function stopGet(tid) { var r = stopAll()[tid]; return r && r.p ? r : null; }
+  function stopSave(tid) {
+    var sc = document.getElementById("scroller"), posts = [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]"));
+    if (!tid || !sc || !posts.length) return;
+    // the message that stands at the reading line (a third of the way down the screen)
+    var line = sc.getBoundingClientRect().top + sc.clientHeight * .3, at = posts[0];
+    posts.forEach(function (el) { if (el.getBoundingClientRect().top <= line) at = el; });
+    var end = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80 || at === posts[posts.length - 1];
+    var o = stopAll(); o[tid] = { p: at.getAttribute("data-post"), end: end, ts: Date.now() };
+    var ks = Object.keys(o);
+    if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
+    try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
+  }
+  // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
+  // until the member moves to another page; put into the page already drawn at once
+  function resumeMark(pid, tries) {
+    ui.resumeAt = pid;
+    var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
+    if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
+    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "המשכת מכאן" }), who ? who.nextSibling : null);
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
@@ -7960,7 +8040,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
   // "קראתי לאחרונה": the place in the open discussion is kept a moment after the scroll stops
   document.getElementById("scroller").addEventListener("scroll", function (e) {
     var sc = e.currentTarget; clearTimeout(recentY.t);
-    recentY.t = setTimeout(function () { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) recentY(ui.thread, Math.round(sc.scrollTop)); }, 600);
+    recentY.t = setTimeout(function () { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) { recentY(ui.thread, Math.round(sc.scrollTop)); stopSave(ui.thread); } }, 600);
   }, { passive: true });
   document.getElementById("scroller").addEventListener("scroll", function () { if (ui.tour == null || tourOwnScroll) return; clearTimeout(renderTour.t); renderTour.t = setTimeout(renderTour, 80); }, { passive: true });
   document.addEventListener("keydown", function (e) {
@@ -9557,14 +9637,14 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
           h("div", { class: "seg", role: "group", "aria-label": "גודל האות" }, sizes.map(function (x) {
             return h("button", { type: "button", "aria-pressed": (pref.font || "m") === x[0] ? "true" : "false", onclick: function () { pref.font = x[0]; change(); renderMain(); } }, x[1]);
           }))),
-        JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון בהודעה הראשונה שעוד לא קראתי") : null,
+        JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
         AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
         FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
-        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש (בתיבת כתיבה: קישור) · Alt+חצים אחורה וקדימה") : null),
+        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש · j ו-k הודעה הבאה וקודמת · r תגובה · c דיון חדש · Alt+חצים אחורה וקדימה · ? כל הקיצורים") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
@@ -10778,6 +10858,7 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
         h("div", { class: "meta" },
           seal ? sealTag(p) : null,
           nameBtn(p.author),
+          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "המשכת מכאן" }) : null,
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
@@ -14586,11 +14667,15 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
 
   // "?": the keyboard shortcuts in one small window
   function keysModal() {
+    // the letters are the keys' places on the keyboard: with the Hebrew layout on, j is ח, k is ל, r is ר, c is ב, g is ע, n is מ
     var rows = [["Ctrl+K", "חיפוש וקפיצה לכל מקום"], ["/", "גם הוא פותח את החיפוש"], ["Alt+→", "חזרה לעמוד הקודם"], ["Alt+←", "קדימה"],
-      ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["Ctrl+Enter", "שליחה בדיון"], ["Enter", "שליחה בצ'אט (Shift+Enter: שורה חדשה)"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
+      ["j / k", "ההודעה הבאה / הקודמת, בדיון ובצ'אט"], ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["r", "תגובה להודעה המסומנת, או לדיון"],
+      ["c", "דיון חדש"], ["g h", "בית המדרש (קודם g, ואחריו h)"], ["g u", "לא נקראו (קודם g, ואחריו u)"], ["g s", "שמורים (קודם g, ואחריו s)"],
+      ["Ctrl+Enter", "שליחה בדיון"], ["Enter", "שליחה בצ'אט (Shift+Enter: שורה חדשה)"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
     return h("div", { class: "modal keys-modal", role: "dialog", "aria-modal": "true", "aria-label": "קיצורי מקלדת" },
       h("h3", { text: "קיצורי מקלדת" }),
       h("dl", { class: "keys-list" }, rows.map(function (r) { return [h("dt", null, h("kbd", { text: r[0] })), h("dd", { text: r[1] })]; })),
+      h("p", { class: "legend", text: "המקשים לפי מקומם במקלדת, כך שהם עובדים גם כשהמקלדת בעברית (j הוא ח, k הוא ל, r הוא ר, c הוא ב, g הוא ע). לא בזמן כתיבה בתיבה." }),
       myPref("keys") ? null : h("p", { class: "legend", text: "הקיצורים כבויים אצלך כרגע. אפשר להפעיל אותם ב״הגדרות אישיות״." }),
       h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "סגירה")));
   }

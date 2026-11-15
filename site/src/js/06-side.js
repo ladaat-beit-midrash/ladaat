@@ -72,6 +72,31 @@
     var a = recentList(), old = a.find(function (x) { return x.t === tid; });
     recentSave([{ t: tid, y: old ? old.y : 0 }].concat(a.filter(function (x) { return x.t !== tid; })));
   }
+  // "המשך מאיפה שעצרת" (Moshe 15.11.2026): per discussion, the message the member was reading when they stopped (a message, not a pixel:
+  // the page above it can grow), and whether they had reached its end. In this browser only, the last 200 discussions
+  function stopKey() { return "lx-stop:" + (state && state.me || ""); }
+  function stopAll() { try { var o = JSON.parse(localStorage.getItem(stopKey()) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
+  function stopGet(tid) { var r = stopAll()[tid]; return r && r.p ? r : null; }
+  function stopSave(tid) {
+    var sc = document.getElementById("scroller"), posts = [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]"));
+    if (!tid || !sc || !posts.length) return;
+    // the message that stands at the reading line (a third of the way down the screen)
+    var line = sc.getBoundingClientRect().top + sc.clientHeight * .3, at = posts[0];
+    posts.forEach(function (el) { if (el.getBoundingClientRect().top <= line) at = el; });
+    var end = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80 || at === posts[posts.length - 1];
+    var o = stopAll(); o[tid] = { p: at.getAttribute("data-post"), end: end, ts: Date.now() };
+    var ks = Object.keys(o);
+    if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
+    try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
+  }
+  // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
+  // until the member moves to another page; put into the page already drawn at once
+  function resumeMark(pid, tries) {
+    ui.resumeAt = pid;
+    var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
+    if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
+    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "המשכת מכאן" }), who ? who.nextSibling : null);
+  }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
     var cur = ui.thread, rows = recentList().map(function (r) {

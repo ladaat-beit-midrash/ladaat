@@ -268,7 +268,7 @@
   // "קראתי לאחרונה": the place in the open discussion is kept a moment after the scroll stops
   document.getElementById("scroller").addEventListener("scroll", function (e) {
     var sc = e.currentTarget; clearTimeout(recentY.t);
-    recentY.t = setTimeout(function () { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) recentY(ui.thread, Math.round(sc.scrollTop)); }, 600);
+    recentY.t = setTimeout(function () { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) { recentY(ui.thread, Math.round(sc.scrollTop)); stopSave(ui.thread); } }, 600);
   }, { passive: true });
   document.getElementById("scroller").addEventListener("scroll", function () { if (ui.tour == null || tourOwnScroll) return; clearTimeout(renderTour.t); renderTour.t = setTimeout(renderTour, 80); }, { passive: true });
   document.addEventListener("keydown", function (e) {
