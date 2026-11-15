@@ -398,6 +398,41 @@ Deno.serve(async (req) => {
         (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
         return reply({ started: true });
       }
+      // the transcription contest (Moshe 15.11.2026): one recording of an open forum through every free transcriber at once, for a comparison.
+      // From the database with the vault key; nothing is kept and nothing reaches the site. Groq's Whisper models and Gemini (strong and light)
+      if (peek?.kind === "transcribe_contest" && typeof peek.key === "string" && isId(peek.post) && typeof peek.file === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const { data: post } = await admin.from("posts").select("id, space_id, files, spaces!inner(is_public, married_only)").eq("id", peek.post).maybeSingle();
+        const f = (post?.files || []).find((x: any) => x?.path === peek.file && /^audio\//.test(x?.type || ""));
+        if (!post || !f || !post.spaces?.is_public || post.spaces?.married_only) return reply({ error: "open-forum recording only" }, 404);
+        const dl = await admin.storage.from("files").download(f.path);
+        if (dl.error || !dl.data) return reply({ error: "download" }, 502);
+        const bytes = new Uint8Array(await dl.data.arrayBuffer()), mime = String(f.type).split(";")[0];
+        const words = "גמרא, סוגיא, רש״י, תוספות, הלכה, ברייתא, משנה, תהילים, הקב״ה, ה׳, הכא במאי עסקינן, נפקא מינה, קושיא, תירוץ, סברא";
+        const whisper = async (model: string) => {
+          const fd = new FormData();
+          fd.append("file", new Blob([bytes], { type: mime }), "audio." + (mime.split("/")[1] || "mp3").replace("mpeg", "mp3"));
+          fd.append("model", model); fd.append("language", "he"); fd.append("response_format", "json"); fd.append("prompt", words);
+          const t0 = Date.now();
+          const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + (Deno.env.get("GROQ_API_KEY") || "") }, body: fd, signal: AbortSignal.timeout(120000) });
+          const j = await r.json().catch(() => ({}));
+          return { model: "groq:" + model, ms: Date.now() - t0, status: r.status, text: String(j.text || j.error?.message || "").trim() };
+        };
+        const gem = async (model: string) => {
+          const t0 = Date.now();
+          let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          try {
+            const { j } = await geminiFetch(gateOf(admin, null, "voice", {}, { bg: true }), model, {
+              systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+              contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+              generationConfig: { maxOutputTokens: 8000 } }, bytes.length / 90 + 1000);
+            return { model: "gemini:" + model, ms: Date.now() - t0, status: 200, text: (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim() };
+          } catch (e) { return { model: "gemini:" + model, ms: Date.now() - t0, status: 0, text: String((e as Error)?.message || e).slice(0, 200) }; }
+        };
+        const out = await Promise.all([whisper("whisper-large-v3"), whisper("whisper-large-v3-turbo"), gem("gemini-3.6-flash"), gem(GEMINI_DEFAULT)]);
+        return reply({ bytes: bytes.length, results: out });
+      }
       // ״עיון ולב״ preview (update-119): asked from the database with the vault key, for a check. It reads the same public messages
       // (digest_source) over the last days, looks for the pairs and answers with them. Nothing is stored and nothing reaches the site
       if (peek?.kind === "mind_heart_preview" && typeof peek.key === "string") {
