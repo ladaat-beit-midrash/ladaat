@@ -453,6 +453,18 @@
     } else if (kind === "note") { var w2 = sel || "מילה"; put("{{", w2, "|הסבר}}", w2.length + 1, w2.length + 5); }
     ta.focus(); ta.dispatchEvent(new Event("input"));
   }
+  // a word selected in a plain writing box (a chat, the panel at the side) and an address pasted over it: the word becomes a link to it,
+  // as in the familiar writing apps ("קישורים מוטמעים" in the chat, a member 15.11.2026). Anything else pasted is left to the browser
+  document.addEventListener("paste", function (e) {
+    var ta = e.target;
+    if (!ta || ta.tagName !== "TEXTAREA" || ta.selectionStart === ta.selectionEnd || !e.clipboardData) return;
+    var url = String(e.clipboardData.getData("text/plain") || "").trim(), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    if (!/^https?:\/\/[^\s<>"'()\[\]]+$/.test(url) || /[\n\[\]]/.test(sel) || /^https?:\/\//.test(sel.trim())) return;
+    e.preventDefault();
+    var s = ta.selectionStart, md = "[" + sel + "](" + url + ")";
+    ta.setRangeText(md, s, ta.selectionEnd, "end");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   var FMT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", KeyK: "link" };
   document.addEventListener("keydown", function (e) {
     var ta = e.target;

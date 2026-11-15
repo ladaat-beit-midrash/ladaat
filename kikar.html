@@ -990,10 +990,10 @@ body.reading .acts { opacity: .5; }
   padding: 8px 12px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-inline-start: 3px solid var(--gilt); border-radius: var(--r-s); box-shadow: var(--sh-2); font-size: .88rem; line-height: 1.55; font-weight: 400; }
 /* a hidden passage: a quiet pill with an eye and the word "ספוילר"; the words appear softly beside it, and a second click hides them */
 .spoil-btn { display: inline-flex; align-items: center; gap: 5px; vertical-align: 1px; height: 1.55em; padding: 0 10px 0 9px; box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, var(--line)); border-radius: var(--r-pill); background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--accent); font-family: var(--f-body); font-size: .78em; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; cursor: pointer; user-select: none;
   transition: background-color var(--m-fast) var(--m-hover), border-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
-.spoil-btn:hover { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+.spoil-btn:hover { background: color-mix(in srgb, var(--accent) 19%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 65%, var(--line)); }
 .spoil-btn:active { transform: scale(.95); transition-duration: var(--m-press); }
 .spoil-btn .ic { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .spoiler .spoil-txt { display: none; }
@@ -15428,6 +15428,18 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
     } else if (kind === "note") { var w2 = sel || "מילה"; put("{{", w2, "|הסבר}}", w2.length + 1, w2.length + 5); }
     ta.focus(); ta.dispatchEvent(new Event("input"));
   }
+  // a word selected in a plain writing box (a chat, the panel at the side) and an address pasted over it: the word becomes a link to it,
+  // as in the familiar writing apps ("קישורים מוטמעים" in the chat, a member 15.11.2026). Anything else pasted is left to the browser
+  document.addEventListener("paste", function (e) {
+    var ta = e.target;
+    if (!ta || ta.tagName !== "TEXTAREA" || ta.selectionStart === ta.selectionEnd || !e.clipboardData) return;
+    var url = String(e.clipboardData.getData("text/plain") || "").trim(), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+    if (!/^https?:\/\/[^\s<>"'()\[\]]+$/.test(url) || /[\n\[\]]/.test(sel) || /^https?:\/\//.test(sel.trim())) return;
+    e.preventDefault();
+    var s = ta.selectionStart, md = "[" + sel + "](" + url + ")";
+    ta.setRangeText(md, s, ta.selectionEnd, "end");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  });
   var FMT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", KeyK: "link" };
   document.addEventListener("keydown", function (e) {
     var ta = e.target;
