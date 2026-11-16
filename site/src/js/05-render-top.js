@@ -66,6 +66,11 @@
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
     if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
+    if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
+      var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
+      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
+    }
     // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
     if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
       var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }

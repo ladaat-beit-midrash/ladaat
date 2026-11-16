@@ -356,6 +356,17 @@
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; });
     if (!s) return h("div", { class: "modal" }, h("p", { text: "הבשורה כבר אינה כאן." }));
     var done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
+    // a new member (update-131, Moshe 16.11.2026): the same quiet window, and the button sends him "ברוך הבא"
+    if (s.kind === "welcome") return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "חבר חדש בבית המדרש" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "חבר חדש בבית המדרש" }),
+      h("h3", { class: "mazal-title", text: "ברוך הבא" }),
+      h("p", { class: "mazal-line", text: "ר׳ " + user(s.member).name + " הצטרף לבית המדרש." }),
+      h("p", { class: "mazal-sub", text: n ? "כבר בירכו אותו " + n + " מחברי בית המדרש." : "אפשר להיות הראשון לברך אותו." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
+        done ? h("button", { class: "btn", type: "button", disabled: true }, "בירכת") :
+        h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("הברכה נשלחה ל" + user(s.member).name); } }, "ברוך הבא!")));
     return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "מזל טוב" },
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
       h("span", { class: "mazal-kicker", text: "בשורה טובה בבית המדרש" }),
@@ -366,6 +377,18 @@
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
         h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
+  }
+  // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
+  function welcomedModal(m) {
+    var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];
+    var names = ids.map(function (id) { return user(id).name; }), line = names.length === 1 ? names[0] + " בירך אותך" :
+      names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " בירכו אותך";
+    return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "מחברי בית המדרש" }),
+      h("h3", { class: "mazal-title", text: "ברוך הבא, " + first(state.me) }),
+      h("p", { class: "mazal-line", text: line + " בכניסתך לבית המדרש." }),
+      h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "תודה")));
   }
   function simchaModal() {
     // any member may announce a simcha for any member (update 71); the member themself is chosen to begin with
@@ -412,7 +435,7 @@
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבשורה")));
   }
   function simchasCard() {
-    var list = (state.simchas || []).filter(function (s) { return Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
+    var list = (state.simchas || []).filter(function (s) { return s.kind !== "welcome" && Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
     if (glCfg("sim").hidden) return null;
     var stx = glText("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון");
     return h("section", { class: "gl-card sim-card" },

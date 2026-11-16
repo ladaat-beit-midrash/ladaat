@@ -6218,6 +6218,11 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
     if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
+    if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
+      var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
+      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
+    }
     // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
     if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
       var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
@@ -8925,6 +8930,17 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; });
     if (!s) return h("div", { class: "modal" }, h("p", { text: "הבשורה כבר אינה כאן." }));
     var done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
+    // a new member (update-131, Moshe 16.11.2026): the same quiet window, and the button sends him "ברוך הבא"
+    if (s.kind === "welcome") return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "חבר חדש בבית המדרש" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "חבר חדש בבית המדרש" }),
+      h("h3", { class: "mazal-title", text: "ברוך הבא" }),
+      h("p", { class: "mazal-line", text: "ר׳ " + user(s.member).name + " הצטרף לבית המדרש." }),
+      h("p", { class: "mazal-sub", text: n ? "כבר בירכו אותו " + n + " מחברי בית המדרש." : "אפשר להיות הראשון לברך אותו." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
+        done ? h("button", { class: "btn", type: "button", disabled: true }, "בירכת") :
+        h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("הברכה נשלחה ל" + user(s.member).name); } }, "ברוך הבא!")));
     return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "מזל טוב" },
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
       h("span", { class: "mazal-kicker", text: "בשורה טובה בבית המדרש" }),
@@ -8935,6 +8951,18 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
         h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
+  }
+  // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
+  function welcomedModal(m) {
+    var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];
+    var names = ids.map(function (id) { return user(id).name; }), line = names.length === 1 ? names[0] + " בירך אותך" :
+      names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " בירכו אותך";
+    return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "מחברי בית המדרש" }),
+      h("h3", { class: "mazal-title", text: "ברוך הבא, " + first(state.me) }),
+      h("p", { class: "mazal-line", text: line + " בכניסתך לבית המדרש." }),
+      h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "תודה")));
   }
   function simchaModal() {
     // any member may announce a simcha for any member (update 71); the member themself is chosen to begin with
@@ -8981,7 +9009,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבשורה")));
   }
   function simchasCard() {
-    var list = (state.simchas || []).filter(function (s) { return Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
+    var list = (state.simchas || []).filter(function (s) { return s.kind !== "welcome" && Date.now() - s.ts < 30 * DAY && state.users.some(function (u) { return u.id === s.member; }); });
     if (glCfg("sim").hidden) return null;
     var stx = glText("sim", "שמחות בבית המדרש", "הבשורות הטובות של החודש האחרון");
     return h("section", { class: "gl-card sim-card" },
@@ -18545,7 +18573,7 @@ function renderThreadBody(s, t) {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded") closeModal(); } }, box);
     document.body.appendChild(overlay);
