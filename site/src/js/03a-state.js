@@ -403,6 +403,9 @@
     return (par && par.author === state.me) || (x.p.quote && x.p.quote.author === state.me);
   }
   function awaitingMe(x) {
+    // the AI representative never waits for an answer, and nothing in the member's own private AI chat does (Moshe 18.11.2026): every list
+    // built on this (ממתין לתשובתך, its count, the chip, the weekly summary, my day) leaves them out
+    if (x.p.author === AI || (typeof isAiChat === "function" && isAiChat(x.s))) return false;
     return !x.list.some(function (q) { return q.author === state.me && q.ts > x.p.ts; });
   }
   function homeBadge() {
