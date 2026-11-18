@@ -55,7 +55,7 @@
   var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.webp?v=2", "media/landscape-2.webp?v=2", "media/landscape-3.webp?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.webp?v=2"] : ["media/landscape-1.webp?v=2"];
   // inside the site: the home banner takes one of the book photos, a different one on each visit
   // one fixed photo, no rotation (Moshe, 10.11.2026): the manuscript with the names removed
-  var BOOK_PHOTOS = ["media/gevilim.jpg"];
+  var BOOK_PHOTOS = [pageUrl("media/gevilim.jpg")];   // a full address: it goes into --hero-img (mediaUrl, 04)
   var bookPhoto = BOOK_PHOTOS[Math.floor(Math.random() * BOOK_PHOTOS.length)];
   // the home banner's photo is checked once (16.11.2026: Moshe saw the banner white, without the photo, more than once; cause not found):
   // when it fails, or arrives as something that is not the photo (tiny, or all white), it is fetched once more past every cache, and what
