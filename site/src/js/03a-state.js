@@ -19,7 +19,7 @@
     return out;
   }
   // who may appear in a ranking or on the map: a current member who did not ask to stay out ("לא להופיע בדירוגים")
-  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank; }
+  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT; }   // Moshe's test account is never ranked
   var state;
   if (LIVE) state = emptyState();
   // the demonstration site opens fresh every time
