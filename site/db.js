@@ -1896,13 +1896,16 @@
       var hot = g.tbl === "posts" || g.tbl === "reactions", here = hot || g.tbl === "notifications";
       dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, here); }, function () {});
     });
-    // the management removed or brought back an item: everything is read again, and the database's rules decide what is left
-    // "hide" (the management hid something) reads everything again, but at most once in 15 seconds: a burst of signals is one read
+    // what this member may see changed (update-163): the management removed or brought back an item, or a tag, a group, the married mark
+    // changed. Everything is read again, and the database's rules decide what is left. The rows come only from the database's own
+    // triggers (note_access_change), so no member can set off the whole site's reading; it used to be a broadcast any member could send.
+    // At most once in 15 seconds, and each page waits a random moment first, so a whole site does not read everything in the same second.
     var hideAt = 0, hideLater = null;
-    channel.on("broadcast", { event: "hide" }, function () {
-      var wait = hideAt + 15000 - Date.now();
-      if (wait <= 0) { hideAt = Date.now(); fullRead(); return; }
-      if (!hideLater) hideLater = setTimeout(function () { hideLater = null; hideAt = Date.now(); fullRead(); }, wait);
+    channel.on("postgres_changes", { event: "INSERT", schema: "public", table: "access_changes" }, function (m) {
+      var a = (m && m.new) || {};
+      if (mine !== channel || (a.member_id && a.member_id !== meNow) || hideLater) return;
+      hideLater = setTimeout(function () { hideLater = null; if (mine !== channel) return; hideAt = Date.now(); fullRead(); },
+        Math.max(0, hideAt + 15000 - Date.now()) + Math.random() * 5000);
     });
     // "מקליד…" in the beit midrash chat, open to all: a small note on the same connection (nothing is stored); the page checks the sender.
     // A private chat's note comes only on that chat's own channel (typingJoin), so one that claims a private chat here is ignored.
@@ -2195,7 +2198,7 @@
   async function hide(what, key, on) {
     var r = await sb.rpc("admin_hide", { kind: what, target: what === "space" ? spaceDbId(key) : key, hide: on });
     if (r.error) { logFail("rpc admin_hide", r.error); throw r.error; }
-    if (channel) channel.send({ type: "broadcast", event: "hide", payload: {} });
+    // every open page hears of it from the database itself (access_changes, update-163)
   }
   async function hidden() {
     var r = await sb.rpc("admin_hidden");
