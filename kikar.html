@@ -4002,6 +4002,23 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
 .bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
 .bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
 @media print { .bug-flag, .bf-bar, .bf-box { display: none !important; } }
+/* the discussion's map (Moshe 18.11.2026; 38-thread-map.js): a thin rail beside a long discussion, a small mark for each message, the ones
+   not read yet in the site's blue, the part on the screen as a soft window. Quiet until the pointer comes; a click goes there */
+.tmap { position: fixed; z-index: 20; width: 14px; cursor: pointer; opacity: .78; transition: opacity var(--m-fast) var(--m-hover); }
+.tmap:hover { opacity: 1; }
+.tmap[hidden] { display: none; }
+.tmap::before { content: ""; position: absolute; inset: 0 6px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--line) 70%, transparent); }
+.tmap .tm-k { position: absolute; left: 3px; right: 3px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 26%, var(--line)); }
+.tmap .tm-k.un { left: 1px; right: 1px; height: 3px; background: var(--accent); }
+.tmap .tm-k.lead { background: color-mix(in srgb, var(--gilt) 70%, var(--line)); }
+.tmap .tm-view { position: absolute; left: 0; right: 0; min-height: 10px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent); pointer-events: none; }
+.tmap .tm-tip { position: absolute; left: 22px; white-space: nowrap; padding: 2px 8px 3px; border-radius: var(--r-s); font-size: .74rem; color: var(--muted);
+  background: color-mix(in srgb, var(--leaf-soft) 30%, var(--surface)); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity .18s ease; }
+.tmap:hover .tm-tip { opacity: 1; }
+@media print { .tmap { display: none !important; } }
+@media (prefers-reduced-motion: reduce) { .tmap, .tmap .tm-tip { transition: none; } }
 </style>
 
 <div dir="rtl" lang="he">
@@ -6823,7 +6840,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
       if (topPill) topPill.hidden = true;
       // "המשך מאיפה שעצרת" (Moshe 15.11.2026): a discussion the member left in the middle opens at the message they were reading, with a
-      // quiet "המשכת מכאן" over it. Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
+      // quiet "כאן עצרת" over it (and over the first unread message when the page lands there). Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
       // A member who had reached the end goes on as before: to the first message not read yet, if there is one
       var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat") ? stopGet(tid) : null;
       var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
@@ -6833,7 +6850,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
           // the same steady landing as a link: held in place while pictures and older messages above it still load
-          flash(first.id.replace(/^post-/, ""), true);
+          flash(first.id.replace(/^post-/, ""), true); resumeMark(first.id.replace(/^post-/, ""));
           showTopPill();
         }
       }
@@ -6937,7 +6954,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     ui.resumeAt = pid;
     var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
     if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
-    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "המשכת מכאן" }), who ? who.nextSibling : null);
+    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "כאן עצרת" }), who ? who.nextSibling : null);
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
@@ -11722,7 +11739,7 @@ function renderThreadBody(s, t) {
         h("div", { class: "meta" },
           seal ? sealTag(p) : null,
           nameBtn(p.author),
-          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "המשכת מכאן" }) : null,
+          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
@@ -20435,6 +20452,61 @@ function renderThreadBody(s, t) {
     if (!m || !LIVE) return null;
     return window.LADAAT_DB.fileUrl(m[1]);
   }
+  // ---------- the discussion's map (Moshe 18.11.2026) ----------
+  // In a long discussion, a thin rail beside it: a small mark for each message at its place in the discussion, the messages not read yet
+  // in the site's blue, the opening one in the light accent, and the part on the screen as a soft window. A click on the rail goes to that
+  // place; the pointer on it says how many are still unread. No "most marked" on it (Moshe). Never in a chat, never in a short discussion
+  var TMAP_MIN = 12;   // messages; and the discussion must be at least three screens long
+  var tm = { el: null, view: null, tip: null, t: 0, raf: 0 };
+  function tmPosts() { return [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]")); }
+  function tmBuild() {
+    if (tm.el) return;
+    tm.el = h("div", { class: "tmap", "aria-hidden": "true", hidden: true });
+    tm.view = h("span", { class: "tm-view" }); tm.tip = h("span", { class: "tm-tip" });
+    tm.el.addEventListener("click", function (e) {
+      var sc = document.getElementById("scroller"); if (!sc) return;
+      var r = tm.el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      sc.scrollTo({ top: Math.max(0, f * sc.scrollHeight - sc.clientHeight * .3), behavior: STILL ? "auto" : "smooth" });
+    });
+    tm.el.addEventListener("mousemove", function (e) { var r = tm.el.getBoundingClientRect(); tm.tip.style.top = (e.clientY - r.top) + "px"; });
+    document.body.appendChild(tm.el);
+  }
+  // where the window on the screen stands; on every scroll, cheap
+  function tmView() {
+    tm.raf = 0; var sc = document.getElementById("scroller"); if (!tm.el || tm.el.hidden || !sc) return;
+    var H = sc.scrollHeight || 1;
+    tm.view.style.top = (sc.scrollTop / H * 100) + "%"; tm.view.style.height = (sc.clientHeight / H * 100) + "%";
+  }
+  // the marks: after a drawing of the page or a change of size
+  function tmDraw() {
+    tm.t = 0;
+    var s = ui.thread && space(ui.space), sc = document.getElementById("scroller"), mainEl = document.getElementById("main");
+    var posts = s && s.kind !== "chat" && sc && mainEl ? tmPosts() : [];
+    var long = posts.length >= TMAP_MIN && sc.scrollHeight > sc.clientHeight * 3;
+    if (!long) { if (tm.el) tm.el.hidden = true; return; }
+    tmBuild();
+    var sr = sc.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), H = sc.scrollHeight || 1, un = 0;
+    var top = sr.top + 86, height = Math.max(120, sr.height - 86 - 60);
+    tm.el.style.top = top + "px"; tm.el.style.height = height + "px"; var colLeft = posts.reduce(function (m, el) { return Math.min(m, el.getBoundingClientRect().left); }, mr.left + mr.width);   // beside the widest message, clear of the flag at the screen's edge
+    tm.el.style.left = Math.max(48, colLeft - 34) + "px";
+    var kids = posts.map(function (el, i) {
+      var y = el.getBoundingClientRect().top - sr.top + sc.scrollTop, isUn = el.classList.contains("unread");
+      if (isUn) un++;
+      return h("span", { class: "tm-k" + (isUn ? " un" : "") + (i === 0 ? " lead" : ""), style: "top:" + (y / H * 100).toFixed(2) + "%" });
+    });
+    tm.tip.textContent = un ? (un === 1 ? "הודעה אחת שעוד לא קראת" : un + " הודעות שעוד לא קראת") : "מפת הדיון · לחיצה מעבירה למקום";
+    tm.el.replaceChildren.apply(tm.el, kids.concat([tm.view, tm.tip]));
+    tm.el.hidden = false; tmView();
+  }
+  function tmSoon() { if (!tm.t) tm.t = setTimeout(tmDraw, 140); }
+  (function () {
+    var mainEl = document.getElementById("main"), sc = document.getElementById("scroller");
+    if (!mainEl || !sc || !window.MutationObserver) return;
+    // the map's own marks are outside #main, so drawing them never wakes this observer again
+    new MutationObserver(tmSoon).observe(mainEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    sc.addEventListener("scroll", function () { if (tm.el && !tm.el.hidden && !tm.raf) tm.raf = requestAnimationFrame(tmView); }, { passive: true });
+    window.addEventListener("resize", tmSoon);
+  })();
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();

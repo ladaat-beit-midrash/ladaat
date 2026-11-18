@@ -95,7 +95,7 @@
     ui.resumeAt = pid;
     var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
     if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
-    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "המשכת מכאן" }), who ? who.nextSibling : null);
+    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "כאן עצרת" }), who ? who.nextSibling : null);
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {

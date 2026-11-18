@@ -104,7 +104,7 @@
         h("div", { class: "meta" },
           seal ? sealTag(p) : null,
           nameBtn(p.author),
-          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "המשכת מכאן" }) : null,
+          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more

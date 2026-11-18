@@ -529,7 +529,7 @@
       // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
       if (topPill) topPill.hidden = true;
       // "המשך מאיפה שעצרת" (Moshe 15.11.2026): a discussion the member left in the middle opens at the message they were reading, with a
-      // quiet "המשכת מכאן" over it. Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
+      // quiet "כאן עצרת" over it (and over the first unread message when the page lands there). Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
       // A member who had reached the end goes on as before: to the first message not read yet, if there is one
       var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat") ? stopGet(tid) : null;
       var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
@@ -539,7 +539,7 @@
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
           // the same steady landing as a link: held in place while pictures and older messages above it still load
-          flash(first.id.replace(/^post-/, ""), true);
+          flash(first.id.replace(/^post-/, ""), true); resumeMark(first.id.replace(/^post-/, ""));
           showTopPill();
         }
       }
