@@ -1,0 +1,24 @@
+/* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a thin tab at the left edge, almost transparent until the pointer comes */
+.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 58px; padding: 0; border: 0; border-radius: 0 9px 9px 0;
+  background: var(--accent); opacity: .28; cursor: pointer; display: grid; place-items: center;
+  transition: opacity var(--m-fast) var(--m-hover), width var(--m-fast) var(--m-hover); }
+.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; width: 32px; }
+.bug-flag .ic { width: 15px; height: 15px; fill: none; stroke: var(--head-ink); stroke-width: 1.7; }
+.bug-flag .bf-tip { position: absolute; left: 38px; white-space: nowrap; background: var(--ink); color: var(--surface); font-size: .78rem;
+  padding: 3px 9px; border-radius: var(--r-s); opacity: 0; pointer-events: none; transition: opacity .15s var(--m-hover); }
+.bug-flag:hover .bf-tip, .bug-flag:focus-visible .bf-tip { opacity: 1; }
+.bug-flag[hidden], .bf-box[hidden] { display: none; }
+.bf-bar { position: fixed; top: 0; inset-inline: 0; z-index: 61; background: var(--accent); color: var(--head-ink); text-align: center;
+  padding: 9px; font-size: .92rem; transform: translateY(-100%); visibility: hidden; transition: transform .2s var(--m-out), visibility 0s .2s; }
+html.bf-picking .bf-bar { transform: none; visibility: visible; transition: transform .2s var(--m-out); }
+html.bf-picking, html.bf-picking * { cursor: crosshair !important; }
+html.bf-picking .bug-flag { cursor: pointer !important; }
+.bf-hover { outline: 1.5px solid var(--gilt) !important; outline-offset: 3px; }
+.bf-chosen { outline: 2px solid var(--gilt) !important; outline-offset: 3px; box-shadow: 0 0 0 7px rgb(160 124 66 / .12) !important; }
+.bf-box { position: fixed; z-index: 62; width: 320px; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--r-m); box-shadow: var(--sh-2); padding: 14px; text-align: start; }
+.bf-box label { display: block; font-weight: 600; margin-bottom: 6px; }
+.bf-box input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink); }
+.bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
+.bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
+@media print { .bug-flag, .bf-bar, .bf-box { display: none !important; } }

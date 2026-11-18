@@ -199,6 +199,27 @@
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "submit" }, "שליחה להנהלה")));
   }
+  // a bug sent with the flag (37-bug-flag) may carry a screenshot: "צילום מסך" opens it below the report, through a signed link
+  // that only the management can get (update-170); a click on the picture opens it whole in a new tab
+  function inboxShot(c) {
+    if (!c.shot && !/^צילום מסך: bugshots:\S+$/m.test(c.text || "")) return null;
+    var wrap = h("div", { class: "inbox-shot", style: "margin:6px 0" });
+    var link = h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () {
+      var open = wrap.querySelector("img, .where");
+      if (open) { open.remove(); link.setAttribute("aria-expanded", "false"); return; }
+      link.setAttribute("aria-expanded", "true");
+      var p = bugShotOf(c);
+      if (!p) { wrap.appendChild(h("div", { class: "where", text: "הצילום לא זמין" })); return; }
+      p.then(function (u) {
+        if (link.getAttribute("aria-expanded") !== "true") return;
+        var img = h("img", { src: u, alt: "צילום המסך שנשלח עם הדיווח", style: "display:block;max-width:100%;margin-top:6px;border:1px solid var(--line);border-radius:var(--r-s);cursor:zoom-in" });
+        img.onclick = function () { if (c.shot) { var w = window.open("", "_blank"); if (w) { w.document.title = "צילום מסך"; var im = w.document.createElement("img"); im.src = u; im.style.maxWidth = "100%"; w.document.body.appendChild(im); } } else window.open(u, "_blank", "noopener"); };
+        wrap.appendChild(img);
+      }, function () { wrap.appendChild(h("div", { class: "where", text: "הצילום לא זמין" })); });
+    } }, "צילום מסך");
+    wrap.appendChild(link);
+    return wrap;
+  }
   function renderInbox() {
     var all = (state.contacts || []).slice().sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
     return h("div", { class: "main adm" },
@@ -214,6 +235,7 @@
               h("div", { class: "where", text: dfmt.format(c.ts) + " · " + ago(c.ts) }))),
           c.subject ? h("b", { class: "inbox-subj", text: cleanPaste(c.subject) }) : null,
           bodyEl(cleanPaste(c.text)),
+          c.type === "bug" ? inboxShot(c) : null,
           h("div", { class: "row end" },
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, "תשובה בשיחה פרטית"),
             c.status === "new"

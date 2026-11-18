@@ -1939,6 +1939,10 @@
   async function uploadFile(spaceKey, blob, type) {
     return put("files", "spaces/" + spaceDbId(spaceKey) + "/" + (await myId()) + "/" + randomName(type), blob, type);
   }
+  // the screenshot sent with the bug flag (update-170): bugshots:<member>/<random>.jpg, readable by the management only
+  async function uploadBugShot(blob) {
+    return "bugshots:" + await put("bugshots", (await myId()) + "/" + crypto.randomUUID() + ".jpg", blob, "image/jpeg");
+  }
   // a profile photo (or, before joining, the application's photo); returns "photos:<path>"
   async function uploadPhoto(blob, forJoin) {
     var path = forJoin ? "join/" + randomName("image/jpeg") : "people/" + (await myId()) + "/" + randomName("image/jpeg");
@@ -2165,5 +2169,5 @@
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
-    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();

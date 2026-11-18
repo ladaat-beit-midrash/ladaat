@@ -607,7 +607,9 @@
     ring: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
     // "השראות" (Moshe chose it 16.11.2026, from the AI-team icon contest, Gemini Flash): a sprout rising from a line of writing
     feather: "M4 19.5h16M12 19.5V11M12 11c0-3.5 2.5-6.5 6-6.5 0 3.5-3 6.5-6 6.5zM12 14c0-2.5-2-4.5-4.5-4.5 0 2.5 2 4.5 4.5 4.5z",
-    people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2"
+    people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2",
+    // "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a small flag on its pole
+    flag: "M5 21V4M5 4h11l-2 4 2 4H5"
   };
   function icon(name, cls) {
     var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
