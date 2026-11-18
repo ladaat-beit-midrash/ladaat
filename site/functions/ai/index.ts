@@ -680,7 +680,7 @@ Deno.serve(async (req) => {
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
-      "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text הוא תשובה קצרה בטון של המקום, ברוח ״הבנתי, העברתי להנהלה״. אל תבטיח תיקון, רק שזה הועבר.\n" +
+      "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.";
     if (triage) sys += TRIAGE_NOTE;
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
@@ -720,7 +720,8 @@ Deno.serve(async (req) => {
             subject: String(d?.site?.subject || "פנייה דרך נציג ה-AI").slice(0, 120), text: "נמסר לנציג ה-AI " + where + " " + mark + "\n\n" + asked });
           if (ce) console.error("contact", ce.message);
         }
-        a = { ...a, text: own || "הבנתי, העברתי להנהלה." };
+        // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
+        a = { ...a, text: "הבנתי, הועבר לטיפול." };
       } else if (what === "reason" && openOnly) {
         // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
         const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
