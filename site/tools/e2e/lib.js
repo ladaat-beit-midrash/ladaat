@@ -85,9 +85,9 @@ async function pageAs(role, opts = {}) {
   return page;
 }
 // popups that come up by themselves after sign-in (ברוך הבא, an invitation, a tip): closed quietly, and their titles returned
-async function closeOverlays(page, max = 8) {
+async function closeOverlays(page, max = 8, settle = 1500) {
   const seen = [];
-  await page.waitForTimeout(1500);
+  if (settle) await page.waitForTimeout(settle);
   for (let i = 0; i < max; i++) {
     const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
     if (!t) break;

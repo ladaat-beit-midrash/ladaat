@@ -60,6 +60,8 @@ async function stagingAlive() {
 // a step that throws counts as a failure, and the next step still runs. On a failure, a line on what the page showed then
 // (an open popup, or the start of the main column) helps find why
 async function step(name, fn, page) {
+  // a popup can come up at any moment (ברוך הבא for a member who just joined, an invitation): closed before every step
+  if (page) await L.closeOverlays(page, 4, 0).catch(() => {});
   try { await fn(); } catch (e) {
     let seen = "";
     if (page) seen = await page.evaluate(() => { const o = document.getElementById("overlay"), m = document.getElementById("main"); return (o && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? "חלון: " + o.innerText : "בדף: " + (m ? m.innerText : "")).replace(/\s+/g, " ").slice(0, 140); }).catch(() => "");
@@ -186,7 +188,9 @@ async function main() {
       if (!(await openThread(ps, tid, title))) throw new Error("הדיון לא נפתח אצל הרווק");
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
       await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
-      await until(async () => (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.length);
+      // 💡 right after the like, as a member does: the site swaps the like for it only within 8 seconds of the like (17: likeButton),
+      // so waiting here for the database (slow on a busy staging) would test the clock rather than the swap
+      await ps.waitForTimeout(600);
       await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
       await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
       const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
