@@ -14117,7 +14117,10 @@ function renderThreadBody(s, t) {
     return b;
   }
   // free = no credits are taken (Gemini's free tier, within its daily quota)
-  function freeAI(kind) { return billing().routes[kind] === "gemini" || engineGemini(kind); }
+  function freeAI(kind) { return billing().routes[kind] === "gemini" || engineGemini(kind) || triageOn(kind); }
+  // the representative's message (Moshe 18.11.2026): Gemini decides per request, and the strong (paid) model only after the member's "כן"
+  // (site/functions/ai, settings.ai.triage); the site decides which model, not the member
+  function triageOn(kind) { return kind === "post" && aiCfg().triage !== false && billing().routes.post === "claude"; }
   // a member may send any question to Gemini instead of Claude: no credits, but Gemini's daily limits. The choice is the member's own
   // (prefs.aiEngine, kept with the profile) and the server honors it only downward, to Gemini, within the free quota (site/functions/ai, body.engine)
   var DEEP_KINDS = ["ask", "post", "summary", "sheet", "digest", "dafdeep"];
@@ -17530,8 +17533,8 @@ function renderThreadBody(s, t) {
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     return h("div", { class: "ai-req" },
       h("b", { text: "בקשה מ" + aiCfg().name }),
-      h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
-      ta, engineSeg(),
+      h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
+      ta, triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
@@ -17539,22 +17542,23 @@ function renderThreadBody(s, t) {
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
     if (!ok) return aiGate("post", [s], function (cs) { askPublic(s, t, request, replyToId, { consent: cs }); });
+    if (ok.strong && balance() < price("post")) { openModal({ kind: "credits", need: "post" }); return; }
     if (!charge("post")) return;
     var c = aiCfg();
     aiBegin();
     var prompt =
       // the voice and the ground rules come from the server (PROMPTS.base and .post in ai/index.ts); here only who asks and where (15.11.2026)
-      "שמך כאן: \"" + c.name + "\". " + aiName(state.me) + " ביקש ממך לכתוב הודעה שתתפרסם " + (t ? "בשרשור" : "בצ'אט") + ", בשמך, לעיני כל המשתתפים.\n" +
+      "שמך כאן: \"" + c.name + "\". " + aiName(state.me) + " פנה אליך, ותשובתך תתפרסם " + (t ? "בשרשור" : "בצ'אט") + ", בשמך, לעיני כל המשתתפים.\n" +
       privateRule(s) + "\n\n" +
       guideText(s.id) +
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
       "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו:\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
-      "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nכתוב רק את ההודעה עצמה.";
+      "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "כותב…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;
     // the server saves the post in the AI's name (update-14.sql); the browser only shows it
-    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null } });
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null }, strong: ok.strong === true || undefined });
     (t ? t.posts : s.messages).push(post);
     render();
     setTimeout(function () { var el = document.getElementById("post-" + post.id); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 30);
@@ -17563,8 +17567,22 @@ function renderThreadBody(s, t) {
       .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("ההודעה של הנציג פורסמה " + (t ? "בשרשור" : "בצ'אט")); })
       .catch(function (e) {
         if (t) t.posts = t.posts.filter(function (x) { return x.id !== post.id; }); else s.messages = s.messages.filter(function (x) { return x.id !== post.id; });
-        refund("post"); save(); render(); toast(aiError(e));
+        refund("post"); save(); render();
+        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok); else toast(aiError(e));
       });
+  }
+
+  // Gemini found that this request needs the strong model: one calm line with the price, and nothing is charged without "כן"
+  function askStrong(s, t, request, replyToId, ok) {
+    var old = document.querySelector(".toast"); if (old) old.remove();
+    clearTimeout(toastTimer);
+    var box = h("div", { class: "toast", role: "status" },
+      "הבקשה הזו צריכה את המודל החזק: כ-" + price("post") + " קרדיטים. לכתוב? ",
+      h("button", { class: "btn ai sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }); } }, "כן"),
+      " ",
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); } }, "לא"));
+    document.body.appendChild(box);
+    toastTimer = setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 320); }, 15000);
   }
 
   // a title for a new thread, from what the member already wrote; nothing is published until they press "פרסום"
@@ -17599,14 +17617,18 @@ function renderThreadBody(s, t) {
     if (!s || !FEATURES.ai || c.answerTag !== true || !c.enabled || p.author !== state.me || !sample) return false;
     var name = nameNorm(c.name), text = nameNorm(p.text);
     if (!name) return false;
-    var tagged = text.indexOf("@" + name) !== -1, called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
+    // the tag: the full name, or the short ones (Moshe 18.11.2026), each standing alone (not the start of a longer word); the longest first
+    var tags = [name, "נציג", "AI"].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort(function (x, y) { return y.length - x.length; });
+    var tagRe = new RegExp("@(" + tags.map(escRe).join("|") + ")(?![A-Za-z\u05D0-\u05EA])", "gi");
+    var tagged = tagRe.test(text), called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
+    tagRe.lastIndex = 0;
     if (!tagged && !called) return false;
     if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
     if (!c.allowPublic || !aiUse("post", s)) return false;
-    var request = text.split("@" + name).join(" ");
+    var request = text.replace(tagRe, " ");
     if (!tagged) request = request.slice(name.length);
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "השב על ההודעה הזו.";
-    if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }
+    if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }   // with the per-request routing, always (triageOn)
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
     renderMain();

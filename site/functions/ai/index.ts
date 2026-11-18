@@ -241,7 +241,12 @@ const PROMPTS: Record<string, string> = {
     "אורך: עד 200 מילים, אלא אם ביקשו יותר.\n" +
     "מבנה: פנייה עניינית לכלל המשתתפים. מותרת כותרת אחת בשורה שמתחילה ב-##, ותבליטים שמתחילים ב-•.\n" +
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
-    "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.",
+    "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
+    "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.",
+  // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
+  postChat: "תפקידך: נציג ה-AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
+    "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
+    "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשצריך מראה מקום, כתוב אותו בקצרה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.",
   summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
     "אורך: עד 300 מילים, אלא אם החומר מחייב יותר.\n" +
     "מבנה: כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•.\n" +
@@ -609,11 +614,18 @@ Deno.serve(async (req) => {
     // a member may choose Gemini for any task a member asks for (body.engine = "gemini"): only downward, to the free engine, never
     // to Claude, never for the automatic or management tasks, and the free limits below (daily, per member, per minute, size) all apply.
     // The management can switch the choice off (settings › billing.memberGemini = false).
-    const chosenGemini = body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
+    // the representative's message, per request (Moshe 18.11.2026): Gemini first decides whether it can do this well itself, and answers;
+    // only what needs the strong model goes to Claude. The site decides, not the member (body.engine is not read here). Going to Claude costs
+    // the member credits: until the management decides otherwise (settings.ai.triageAutoCharge = true), the member is asked first
+    // (code "needs_strong"; the click comes back with body.strong). settings.ai.triage = false turns the whole step off
+    const triage = kind === "post" && c.triage !== false && body.strong !== true && route === "claude" && !!PROVIDERS.gemini;
+    if (triage) route = "gemini";
+    const chosenGemini = !triage && body.strong !== true && body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
     if (chosenGemini) route = "gemini";
-    const paid = route === "claude";
+    let paid = route === "claude";
 
-    if (paid) {
+    // the checks before anything is charged to the member (credits, and the management's monthly cap at Anthropic)
+    const paidCheck = async (): Promise<Response | null> => {
       const { data: bal } = await admin.from("credit_balances").select("balance").eq("member_id", me).maybeSingle();
       if ((bal?.balance || 0) <= 0) return reply({ error: "אין מספיק קרדיטים", code: "no_credits" }, 402);
       // the monthly cap the management set for Anthropic (billing.cap_usd, site/db/update-22.sql); the free tasks go on
@@ -623,8 +635,12 @@ Deno.serve(async (req) => {
         if (Number(spent) >= cap)
           throw new AIError("month_cap", "המשימות המעמיקות של העוזר נחות עד תחילת החודש הבא. המשימות הקצרות ממשיכות כרגיל.");
       }
+      return null;
+    };
+    if (paid) {
+      const no = await paidCheck(); if (no) return no;
     } else {
-      const cap = chosenGemini ? MAX_CHOSEN[kind] : MAX_FREE[kind];
+      const cap = chosenGemini || triage ? MAX_CHOSEN[kind] : MAX_FREE[kind];
       if (cap && size > cap * 1.2) return reply({ error: "הטקסט ארוך מדי לבקשה הזו. " + (chosenGemini ? "אפשר לבחור ב-Claude, או לקצר." : ""), code: "too_big" }, 400);
     }
     // the free quota is checked by the gate (update-89) right before the call itself: a cap for the whole site, a share kept for the automatic
@@ -635,14 +651,21 @@ Deno.serve(async (req) => {
 
     // a question to the assistant on the free route goes to the strong model (Moshe 15.11.2026: fewer invented sources), while its day has room
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
-    let sys = systemFor(kind, route, json, c.prompts || {});
+    // the representative in a chat (no thread) speaks as in a chat: short and friendly (PROMPTS.postChat)
+    const pkind = kind === "post" && body.post && typeof body.post === "object" && !isId(body.post.thread) ? "postChat" : kind;
     // the guidelines the management approved (ai_guides) are readable by the management only, so a member's browser cannot add them to its
     // prompt as the management's own does: they are added here, for the whole site and for the places of this request (scan 18.11.2026)
+    let guides = "";
     if (!prof.is_admin && !AUTO_KINDS.includes(kind)) {
       const { data: gs } = await admin.from("ai_guides").select("scope, text, created_at").in("scope", ["all", ...spaces]).order("created_at").limit(60);
-      if (gs?.length) sys += "\n\nהנחיות שאושרו על ידי הנהלת בית המדרש (פעל לפיהן; כשיש סתירה, ההנחיה המאוחרת גוברת):\n" +
+      if (gs?.length) guides = "\n\nהנחיות שאושרו על ידי הנהלת בית המדרש (פעל לפיהן; כשיש סתירה, ההנחיה המאוחרת גוברת):\n" +
         gs.map((g: any) => "• " + String(g.text || "").slice(0, 600)).join("\n");
     }
+    let sys = systemFor(pkind, route, json, c.prompts || {}) + guides;
+    // Gemini's own decision: it answers, or says in one word that this needs the strong model
+    const STRONG_MARK = "NEEDS_STRONG";
+    if (triage) sys += "\n\nלפני שאתה כותב: אם הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב, " +
+      "החזר רק את המילה " + STRONG_MARK + " ותו לא, ומודל חזק יותר יכתוב. אחרת, כתוב את ההודעה עצמה.";
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
@@ -650,6 +673,17 @@ Deno.serve(async (req) => {
     if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
       const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null);
       if (r) { a = r; via = r.via; }
+    }
+    if (triage) {
+      // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it
+      let ta: Answer | null = null;
+      try { ta = await PROVIDERS.gemini(turns, sys, json, { ...b, gate }); } catch (e) { if (!(e instanceof AIError)) throw e; }
+      if (ta && ta.text.trim() && !ta.text.slice(0, 60).includes(STRONG_MARK)) { a = ta; via = "gemini"; }
+      else if (c.triageAutoCharge === true) {
+        const no = await paidCheck(); if (no) return no;
+        route = "claude"; paid = true; via = "claude";
+        sys = systemFor(pkind, route, json, c.prompts || {}) + guides;
+      } else return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
     if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
     catch (e) {

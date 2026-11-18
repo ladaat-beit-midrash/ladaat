@@ -32,7 +32,10 @@
     return b;
   }
   // free = no credits are taken (Gemini's free tier, within its daily quota)
-  function freeAI(kind) { return billing().routes[kind] === "gemini" || engineGemini(kind); }
+  function freeAI(kind) { return billing().routes[kind] === "gemini" || engineGemini(kind) || triageOn(kind); }
+  // the representative's message (Moshe 18.11.2026): Gemini decides per request, and the strong (paid) model only after the member's "כן"
+  // (site/functions/ai, settings.ai.triage); the site decides which model, not the member
+  function triageOn(kind) { return kind === "post" && aiCfg().triage !== false && billing().routes.post === "claude"; }
   // a member may send any question to Gemini instead of Claude: no credits, but Gemini's daily limits. The choice is the member's own
   // (prefs.aiEngine, kept with the profile) and the server honors it only downward, to Gemini, within the free quota (site/functions/ai, body.engine)
   var DEEP_KINDS = ["ask", "post", "summary", "sheet", "digest", "dafdeep"];
