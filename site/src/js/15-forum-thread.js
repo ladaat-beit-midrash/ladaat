@@ -18,7 +18,8 @@ function facesOffer(s, t, posts) {
   if (!fv) {
     if (seenList.indexOf(t.id) !== -1 || !charge("faces")) return null;
     V[t.id] = { checking: true };
-    aiSend([s], false);
+    // the thread goes with it, so the server can mark a discussion of clearly different voices ״שאלות פתוחות״ (settings.ai.openQuestions)
+    aiSend([s], false, { post: { thread: t.id } });
     sample.json(material("הדיון: "), { cache: false })
       .then(function (r) { V[t.id] = r && r.distinct === true ? { offer: true } : { no: true }; if (!(r && r.distinct === true)) mark(); },
         function () { refund("faces"); V[t.id] = { no: true }; })

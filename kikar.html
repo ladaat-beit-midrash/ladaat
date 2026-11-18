@@ -10735,7 +10735,8 @@ function facesOffer(s, t, posts) {
   if (!fv) {
     if (seenList.indexOf(t.id) !== -1 || !charge("faces")) return null;
     V[t.id] = { checking: true };
-    aiSend([s], false);
+    // the thread goes with it, so the server can mark a discussion of clearly different voices ״שאלות פתוחות״ (settings.ai.openQuestions)
+    aiSend([s], false, { post: { thread: t.id } });
     sample.json(material("הדיון: "), { cache: false })
       .then(function (r) { V[t.id] = r && r.distinct === true ? { offer: true } : { no: true }; if (!(r && r.distinct === true)) mark(); },
         function () { refund("faces"); V[t.id] = { no: true }; })
@@ -17332,7 +17333,28 @@ function renderThreadBody(s, t) {
       .then(function () { ui.aiTitle = false; renderMain(); });
   }
   // a new post in an open space is read once, and one that may not suit the beit midrash is pointed out to the management
+  // the assistant answers when it is addressed (Moshe 18.11.2026): "@<its name>" anywhere in a message in a discussion, or its name at the
+  // start ("נציג ה-AI, ..."). It never steps into a conversation by itself. When the answer is free for the member it is written at once, as a
+  // reply to that message; when it costs credits, the request form opens with the words already in it, so the price is seen first.
+  // Off until the management turns it on (aiCfg().answerTag)
+  function aiAddressed(s, t, p) {
+    var c = aiCfg();
+    if (!t || !FEATURES.ai || c.answerTag !== true || !c.allowPublic || !aiUse("post", s) || p.author !== state.me || !sample) return false;
+    var name = nameNorm(c.name), text = nameNorm(p.text);
+    if (!name) return false;
+    var tagged = text.indexOf("@" + name) !== -1, called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
+    if (!tagged && !called) return false;
+    var request = text.split("@" + name).join(" ");
+    if (!tagged) request = request.slice(name.length);
+    request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "השב על ההודעה הזו.";
+    if (freeAI("post")) { askPublic(s, t, request, p.id); return true; }
+    ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
+    ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
+    renderMain();
+    return true;
+  }
   function aiCheckPost(s, t, p) {
+    aiAddressed(s, t, p);
     if (!FEATURES.ai || !aiCfg().enabled || !aiAuto("flag") || !s || !s.public || !sample || String(p.text || "").length < 40) return;
     if (!freeAI("flag") && balance() < price("flag")) return;
     meterKind = "flag";
