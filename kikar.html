@@ -1946,10 +1946,33 @@ td.num { font-variant-numeric: tabular-nums; }
 .offline-note .wait { color: var(--ink); }
 .send-mark .waiting { color: var(--muted); font-style: italic; }
 @media print { .offline-note { display: none; } }
-/* a new version of the site is ready (01-core-switches: swOffer): a small quiet key at the side, in the site blue; a click reloads (Moshe 18.11.2026) */
-.ver-new { position: fixed; inset-inline-end: 0; top: 46%; z-index: 60; border: none; border-start-start-radius: var(--r-m); border-end-start-radius: var(--r-m); padding: 7px 12px 7px 14px; background: var(--accent); color: var(--accent-ink); font: inherit; font-size: .8rem; font-weight: 600; line-height: 1.3; box-shadow: var(--sh-1); opacity: .9; cursor: pointer; animation: ver-in var(--m-panel) var(--m-out) both; }
-.ver-new:hover, .ver-new:focus-visible { opacity: 1; padding-inline-end: 16px; }
-@keyframes ver-in { from { transform: translateX(-100%); opacity: 0; } }
+/* a new version of the site is ready (01-core-switches: swOffer; Moshe 18.11.2026): a small card at the bottom right, deep blue with a touch of
+   gold. One gentle entrance and one slow glow of the renewal mark; nothing loops. "אחר כך" (.away) puts it away until the next page */
+.ver-new { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); inset-inline-start: calc(22px + env(safe-area-inset-right, 0px)); z-index: 60;
+  display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--r-l);
+  background: linear-gradient(160deg, #22374f, #1a2b3e); color: #eef3f7; border: 1px solid rgb(234 217 176 / .28);
+  box-shadow: 0 1px 0 rgb(234 217 176 / .14) inset, var(--sh-2); font-family: var(--f-body); line-height: 1.25;
+  animation: vn-rise .62s var(--m-out) both; transition: opacity .24s ease, transform .24s ease; }
+.ver-new.away { opacity: 0; transform: translateY(8px); }
+.ver-new[hidden] { display: none; }
+.ver-new .vn-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgb(234 217 176 / .55); color: #ead9b0;
+  animation: vn-glow 2.2s ease-in-out .7s 1 both; }
+.ver-new .vn-mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ver-new .vn-words { display: grid; gap: 2px; white-space: nowrap; }
+.ver-new .vn-words b { font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; letter-spacing: .01em; color: #f4ead2; }
+.ver-new .vn-words small { font-size: .74rem; color: #a9b8c9; }
+.ver-new .vn-acts { display: flex; align-items: center; gap: 4px; margin-inline-start: 6px; }
+.ver-new button { font: inherit; cursor: pointer; border-radius: var(--r-pill); white-space: nowrap; }
+.ver-new .vn-go { border: none; padding: 6px 14px; background: #ead9b0; color: #1d2f43; font-size: .82rem; font-weight: 700; transition: background .2s ease; }
+.ver-new .vn-go:hover, .ver-new .vn-go:focus-visible { background: #f4e6c2; }
+.ver-new .vn-later { border: none; padding: 6px 8px; background: none; color: #a9b8c9; font-size: .76rem; }
+.ver-new .vn-later:hover, .ver-new .vn-later:focus-visible { color: #eef3f7; }
+.ver-new button:focus-visible { outline: 2px solid #ead9b0; outline-offset: 2px; }
+@keyframes vn-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes vn-glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(234 217 176 / 0); } 45% { box-shadow: 0 0 0 7px rgb(234 217 176 / .14), 0 0 18px 2px rgb(234 217 176 / .22); } }
+@media (prefers-reduced-motion: reduce) { .ver-new, .ver-new .vn-mark { animation: none; } .ver-new { transition: none; } }
+.sw-still .ver-new, .sw-still .ver-new .vn-mark { animation: none; }
+.sw-still .ver-new { transition: none; }
 @media print { .ver-new { display: none; } }
 /* chat, dense and whatsapp-like, in the site's colours */
 .chat-panel .bubbles { gap: 2px; padding: 12px 14px; background: color-mix(in srgb, var(--sunk) 70%, var(--bg)); }
@@ -4089,9 +4112,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // FORUM_RECENT (a member's request, 18.11.2026): a quiet "אחרונות" beside the forum's list, the newest messages of all its discussions,
   // newest first (14-members-profile-publish: recentPosts). Off on the live site again (Moshe 18.11.2026: the segmented control was not
   // right); on only where config.js says forumRecent: true (the staging site), until Moshe picks one of the button options (RECENT_LOOK)
-  var FORUM_RECENT = !!(window.LADAAT_CONFIG && window.LADAAT_CONFIG.forumRecent === true);
+  // Moshe chose option 2 (18.11.2026): on for everyone
+  var FORUM_RECENT = true;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
-  var RECENT_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.recentLook) || 1;
+  var RECENT_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.recentLook) || 2;   // Moshe chose 2: the small outlined "ההודעות האחרונות" beside "כתיבה חדשה"
   // TRACKS: group study tracks (update-91.sql). A circle or a private forum picks a masechet or a sefer and a pace; one shared progress bar
   // and the order of who gives the next shiur. Moshe 12.11.2026: a switch in ניהול, "מסלולי לימוד קבוצתיים" (state.tracksOn, the setting
   // "study_tracks"), off until he opens it. On: the tracks show at the top of every circle and private forum, and as a quiet section in the right
@@ -4505,9 +4529,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); INSTALL_EVT = e; if (typeof ui !== "undefined" && ui && ui.space === "__settings") try { renderMain(); } catch (x) {} });
   window.addEventListener("appinstalled", function () { INSTALL_EVT = null; try { toast("לדעת הותקן כאפליקציה. אפשר לפתוח אותו מסמל בשולחן העבודה או מתפריט ההתחלה."); if (ui && ui.space === "__settings") renderMain(); } catch (x) {} });
   function installApp() { var e = INSTALL_EVT; if (!e) return; INSTALL_EVT = null; e.prompt(); e.userChoice.then(function () { try { renderMain(); } catch (x) {} }, function () {}); }
+  var swAgain = null;   // set once the new-version card is shown: go() calls it, so a card put away with "אחר כך" returns on the next page
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     // Moshe 18.11.2026 (a member: the reload felt like signing in again): a page in front of the member never reloads by itself. A small
-    // quiet button at the side, "גרסה חדשה · רענון", waits for the member's click, like a gentle F5. A page in the background (hidden)
+    // quiet card at the bottom right, "גרסה חדשה מחכה" with "רענון", waits for the member's click, like a gentle F5. A page in the background (hidden)
     // still loads the new version alone, when nothing is on its way to the database; one that goes to the background later does the same
     var swHad = !!navigator.serviceWorker.controller, swReload = false, swBtn = null;
     var swHidden = function () {
@@ -4518,11 +4543,26 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     };
     var swOffer = function () {
       if (swBtn || !document.body) return;
-      swBtn = document.createElement("button");
-      swBtn.type = "button"; swBtn.className = "ver-new"; swBtn.textContent = "גרסה חדשה · רענון";
-      swBtn.title = "יש גרסה חדשה של האתר. לחיצה טוענת אותה (מה שכתבת נשמר)";
-      swBtn.addEventListener("click", function () { swBtn.disabled = true; location.reload(); });
+      // Moshe 18.11.2026: a small card at the bottom right, deep blue with a touch of gold, that invites the click without nagging:
+      // one gentle entrance and one slow glow of its icon (none when motion is off). "אחר כך" puts it away until the next page change
+      var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
+      svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.8h-3.8"); svg.appendChild(path);
+      var mark = document.createElement("span"); mark.className = "vn-mark"; mark.appendChild(svg);
+      var words = document.createElement("span"); words.className = "vn-words";
+      var head = document.createElement("b"); head.textContent = "גרסה חדשה מחכה";
+      var sub = document.createElement("small"); sub.textContent = "מה שכתבת נשמר";
+      words.append(head, sub);
+      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "vn-go"; go1.textContent = "רענון"; go1.title = "טעינת הגרסה החדשה של האתר";
+      var later = document.createElement("button"); later.type = "button"; later.className = "vn-later"; later.textContent = "אחר כך";
+      go1.addEventListener("click", function () { go1.disabled = true; location.reload(); });
+      later.addEventListener("click", function () { swBtn.classList.add("away"); setTimeout(function () { if (swBtn.classList.contains("away")) swBtn.hidden = true; }, 260); });
+      var acts = document.createElement("span"); acts.className = "vn-acts"; acts.append(go1, later);
+      swBtn = document.createElement("div");
+      swBtn.className = "ver-new"; swBtn.setAttribute("role", "status"); swBtn.setAttribute("aria-live", "polite");
+      swBtn.append(mark, words, acts);
       document.body.appendChild(swBtn);
+      // the next page change brings it back, with its entrance once more
+      swAgain = function () { if (!swBtn.hidden) return; swBtn.classList.remove("away"); swBtn.hidden = false; swBtn.style.animation = "none"; void swBtn.offsetWidth; swBtn.style.animation = ""; };
     };
     var swNew = function () {
       if (swReload || !swHad) return; swReload = true;
@@ -6707,7 +6747,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
     if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread); } }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
-    leaveRead(); ui.unreadHold = null;
+    leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
