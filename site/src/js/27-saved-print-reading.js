@@ -167,22 +167,30 @@
   function threadSearch(s, t) {
     if (ui.tsOpen !== t.id) return null;
     var out = h("ul", { class: "feed ts-results" }), count = h("p", { class: "legend", "aria-live": "polite" });
-    var input = h("input", { type: "search", id: "ts-q", placeholder: "מילה או ביטוי בכל ההודעות של השרשור", "aria-label": "חיפוש בשרשור", value: ui.tsQ || "" });
+    var input = h("input", { type: "search", id: "ts-q", placeholder: "מילה, ביטוי, שם כותב או מקור בכל ההודעות של השרשור", "aria-label": "חיפוש בשרשור", value: ui.tsQ || "" });
     function run() {
       var q = input.value.trim(); ui.tsQ = q; out.replaceChildren();
       if (!q) { count.textContent = ""; return; }
       var low = q.toLowerCase();
-      var hits = t.posts.filter(function (p) { return !p.deleted && String(p.text || "").toLowerCase().indexOf(low) !== -1; });
+      // the words of the message, and also who wrote it and the sources it brings (Moshe 18.11.2026)
+      var srcText = function (p) { return (p.sources || []).map(function (x) { return x ? (x.ref || "") + " " + (x.text || "") : ""; }).join(" "); };
+      var hits = t.posts.filter(function (p) {
+        if (p.deleted) return false;
+        return String(p.text || "").toLowerCase().indexOf(low) !== -1 || String(user(p.author).name || "").toLowerCase().indexOf(low) !== -1 || srcText(p).toLowerCase().indexOf(low) !== -1;
+      });
       count.textContent = hits.length ? "נמצאו " + hits.length + " הודעות" : "לא נמצא";
       hits.forEach(function (p) {
-        var txt = String(p.text).replace(/\s+/g, " "), at = txt.toLowerCase().indexOf(low), from = Math.max(0, at - 60);
+        // the piece shown: where the words are in the message; found only in a source, the source; found only in the name, the message's opening
+        var txt = String(p.text || "").replace(/\s+/g, " "), at = txt.toLowerCase().indexOf(low);
+        if (at === -1) { var st = srcText(p).replace(/\s+/g, " "), sa = st.toLowerCase().indexOf(low); if (sa !== -1) { txt = "מקור: " + st; at = sa + 6; } else at = 0; }
+        var from = Math.max(0, at - 60);
         var piece = (from > 0 ? "…" : "") + txt.slice(from, at + q.length + 110) + (at + q.length + 110 < txt.length ? "…" : "");
         out.appendChild(h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () {
           var hidden = !document.getElementById("post-" + p.id);
           if (hidden) { ui.collapsed = {}; renderMain(); }
           setTimeout(function () { flash(p.id); }, hidden ? 60 : 0);
         } }, avatar(p.author), h("span", { class: "t" },
-          h("span", { class: "row", style: "gap:6px" }, h("b", { text: user(p.author).name }), h("span", { class: "where", text: ago(p.ts) })),
+          h("span", { class: "row", style: "gap:6px" }, h("b", null, hl(user(p.author).name, q)), h("span", { class: "where", text: ago(p.ts) })),
           h("span", { class: "snip" }, hl(piece, q))))));
       });
     }
@@ -283,6 +291,17 @@
       return el.innerHTML;
     }
     var byId = {}; t.posts.forEach(function (p) { byId[p.id] = p; });
+    // "איך זה נוגע בי" and the margin notes go into the file too (Moshe 18.11.2026): the personal line under its message, and each margin
+    // note under the message it stands beside, after the sentence it is about, with who wrote it (the same notes the member sees on the page)
+    var notesOf = {};
+    (state.margins || []).forEach(function (n) { if (n && byId[n.post] && n.text) (notesOf[n.post] = notesOf[n.post] || []).push(n); });
+    function margins(p) {
+      var ns = (notesOf[p.id] || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+      if (!ns.length) return "";
+      return "<aside class=\"mn\"><b>הערות בשוליים</b>" + ns.map(function (n) {
+        return "<p>" + (n.quote ? "<q>" + E(snippet(n.quote, 200)) + "</q> " : "") + E(n.text) + " <span>· " + E(user(n.by).name) + "</span></p>";
+      }).join("") + "</aside>";
+    }
     var posts = t.posts.slice().sort(function (a, b) { return a.ts - b.ts; }).map(function (p) {
       if (p.deleted) return "<article class=\"gone\"><p>ההודעה נמחקה.</p></article>";
       var tgt = p.replyTo && byId[p.replyTo];
@@ -291,9 +310,10 @@
         (tgt ? "<span>בתגובה ל" + E(user(tgt.author).name) + "</span>" : "") + (p.edited && p.edited - p.ts > EDIT_GRACE ? "<span>נערך</span>" : "") + "</header>" +
         qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " כתב:</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
         "<div class=\"body\">" + body(p.text || "") + "</div>" +
+        (p.heart && !p.pending ? "<p class=\"heart\"><b>איך זה נוגע בי:</b> " + E(p.heart) + "</p>" : "") +
         (p.sources || []).map(function (x) { return "<p class=\"src\">מקור: " + E(x.ref) + (x.text ? " · " + E(snippet(x.text, 400)) : "") + "</p>"; }).join("") +
         (p.poll ? "<p class=\"src\">סקר: " + E(p.poll.q) + " (" + p.poll.opts.map(function (o) { return E(o.t); }).join(" / ") + ")</p>" : "") +
-        (p.files || []).map(function (f) { return "<p class=\"src\">קובץ מצורף: " + E(f.name) + "</p>"; }).join("") + "</article>";
+        (p.files || []).map(function (f) { return "<p class=\"src\">קובץ מצורף: " + E(f.name) + "</p>"; }).join("") + margins(p) + "</article>";
     }).join("\n");
     var meta = [s.public ? "בית המדרש" : spaceTitle(s)].concat(flavorsOf(t).map(function (k) { return FLAVORS[k]; }), (t.tags || []).filter(function (g) { return !tagClosedFor(g); })).filter(Boolean).map(E).join(" · ");
     var css = "body{margin:0;background:#f3f6f5;color:#1d2f43;font:18px/1.75 'Frank Ruhl Libre','David',Georgia,serif}main{max-width:44rem;margin:0 auto;padding:3rem 1.5rem 4rem}" +
@@ -302,6 +322,8 @@
       ".body{margin-top:.5rem;white-space:pre-wrap;overflow-wrap:anywhere}.md-h{display:block;font-weight:700;font-size:1.15em;color:#23405e}.md-q{display:block;border-inline-start:3px solid #9db3c8;padding-inline-start:.8rem;color:#46586b}.md-list{margin:.3rem 0;padding-inline-start:1.4rem;white-space:normal}" +
       "blockquote{margin:.6rem 0 0;padding:.4rem .9rem;border-inline-start:3px solid #9db3c8;background:#e8eef4;font-size:.92em;color:#35485c}a{color:#23405e}.mention{font-weight:700;color:#23405e}.note{border-bottom:1px dotted #23405e}" +
       ".spoiler{background:#1d2f43;color:transparent;border-radius:3px}.spoiler:hover{background:#dde7f0;color:inherit}.src{margin:.4rem 0 0;font:14px/1.5 'Segoe UI',Arial,sans-serif;color:#46586b}.gone{color:#7a8794;font-style:italic}" +
+      ".heart{margin:.7rem 0 0;padding-top:.5rem;border-top:1px solid #e4d6b4;font-style:italic;color:#46586b}.heart b{font:600 13px/1.5 'Segoe UI',Arial,sans-serif;color:#8a6a2c}" +
+      ".mn{margin:.7rem 0 0;padding:.4rem .9rem;border-inline-start:2px solid #c9b27a;font-size:.88em;color:#35485c}.mn b{display:block;font:600 13px/1.5 'Segoe UI',Arial,sans-serif;color:#8a6a2c}.mn p{margin:.25rem 0}.mn q{color:#5a6b7d}.mn span{color:#7a8794;font-size:.9em}" +
       "footer{margin-top:2rem;color:#7a8794;font:13px/1.5 'Segoe UI',Arial,sans-serif}@media print{body{background:#fff}.spoiler{background:none;color:inherit}}";
     var html = "<!doctype html>\n<html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>" + E(t.title) + " · לדעת</title><style>" + css + "</style><" + "/head><" + "body><main>" +
       "<h1>" + E(t.title) + "</h1><p class=\"meta\">" + meta + "</p>" + posts + "<footer>נשמר מ״לדעת״ ב-" + E(when.format(Date.now())) + ". הקובץ כולל את מה שהיה גלוי לחבר שייצא אותו.</footer></main><" + "/body><" + "/html>";   // split: the NetFree filter injects its script before the first such text in the page, even inside a string

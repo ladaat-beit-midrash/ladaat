@@ -739,9 +739,10 @@
     return h("div", { class: "main" },
       tabBar,
       h("div", { class: "row" },
-        FORUM_RECENT && tab !== "insp" ? h("span", { class: "tagbar recent-switch", role: "group", "aria-label": "סדר התצוגה" },
-          h("button", { class: "tag-btn", type: "button", "aria-pressed": recent ? "false" : "true", onclick: function () { ui.forumRecent = false; renderMain(); } }, "דיונים"),
-          h("button", { class: "tag-btn", type: "button", "aria-pressed": recent ? "true" : "false", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", onclick: function () { ui.forumRecent = true; renderMain(); } }, "אחרונות")) : null,
+        // Moshe 18.11.2026: a clear segmented control in the site's blue (the .seg family), noticed at a glance, not loud
+        FORUM_RECENT && tab !== "insp" ? h("span", { class: "seg recent-seg", role: "group", "aria-label": "סדר התצוגה" },
+          h("button", { type: "button", "aria-pressed": recent ? "false" : "true", title: "הדיונים, כל דיון בשורה אחת", onclick: function () { ui.forumRecent = false; renderMain(); } }, "דיונים"),
+          h("button", { type: "button", "aria-pressed": recent ? "true" : "false", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", onclick: function () { ui.forumRecent = true; renderMain(); } }, "אחרונות")) : null,
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
