@@ -332,6 +332,46 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     toast("השרשור נשמר כקובץ HTML");
   }
+  // "העתקת הדיון" (Moshe 18.11.2026): a quiet button on the discussion that copies all of it as clean text: the title, then each message with
+  // its writer and time, its words without the writing marks, its sources, its poll, "איך זה נוגע בי" and the margin notes beside it, and at
+  // the end the link to the discussion. Only what the member sees on the page (the same as the HTML export)
+  function copyThread(s, t) {
+    t = thread(t.id) || t;   // the discussion as it is now
+    var when = hebFmt({ day: "numeric", month: "long", year: "numeric" });
+    var byId = {}; t.posts.forEach(function (p) { byId[p.id] = p; });
+    var notesOf = {};
+    (state.margins || []).forEach(function (n) { if (n && byId[n.post] && n.text) (notesOf[n.post] = notesOf[n.post] || []).push(n); });
+    var clean = function (x) { return godName(plain(String(x || ""))).replace(/\n{3,}/g, "\n\n").trim(); };
+    var parts = [t.title];
+    var meta = [s.public ? "בית המדרש" : spaceTitle(s)].concat((t.tags || []).filter(function (g) { return !tagClosedFor(g); })).filter(Boolean).join(" · ");
+    if (meta) parts.push(meta);
+    t.posts.slice().sort(function (a, b) { return a.ts - b.ts; }).forEach(function (p) {
+      if (p.pending) return;
+      if (p.deleted) { parts.push("— ההודעה נמחקה."); return; }
+      var tgt = p.replyTo && byId[p.replyTo], lines = [];
+      var hour = new Date(p.ts).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });   // the Hebrew date leaves the hour out
+      lines.push("— " + user(p.author).name + " · " + when.format(p.ts) + " · " + hour + (tgt ? " · בתגובה ל" + user(tgt.author).name : ""));
+      var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
+      qs.forEach(function (q) { if (q && typeof q.text === "string") lines.push("> " + user(q.author).name + " כתב: " + clean(q.text).replace(/\n/g, " ")); });
+      var body = clean(p.text); if (body) lines.push(body);
+      (p.sources || []).forEach(function (x) { if (x && x.ref) lines.push("מקור: " + x.ref + (x.text ? " · " + snippet(x.text, 400) : "")); });
+      if (p.poll) lines.push("סקר: " + p.poll.q + " (" + p.poll.opts.map(function (o) { return o.t; }).join(" / ") + ")");
+      (p.files || []).forEach(function (f) { lines.push("קובץ מצורף: " + f.name); });
+      if (p.heart) lines.push("איך זה נוגע בי: " + p.heart);
+      (notesOf[p.id] || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).forEach(function (n) {
+        lines.push("הערה בשוליים" + (n.quote ? " על ״" + snippet(n.quote, 120) + "״" : "") + ": " + n.text + " (" + user(n.by).name + ")");
+      });
+      parts.push(lines.join("\n"));
+    });
+    parts.push(PAGE_URL + "#t-" + t.id);
+    var all = parts.join("\n\n");
+    var fail = function () { toast("לא הצלחתי להעתיק"); };
+    try { navigator.clipboard.writeText(all).then(function () { toast("הדיון הועתק"); }, fail); } catch (e) { fail(); }
+  }
+  function copyThreadBtn(s, t) {
+    return h("button", { class: "act copy-thread", type: "button", title: "העתקת כל הדיון כטקסט נקי, עם הכותבים, ״איך זה נוגע בי״, ההערות בשוליים והקישור",
+      onclick: function () { copyThread(s, t); } }, icon("copy"), "העתקת הדיון");
+  }
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyS" || !state || !state.me || !ui.thread || ui.modal) return;
     var t = state.threads.find(function (x) { return x.id === ui.thread; }), s = t && space(t.spaceId);

@@ -104,7 +104,7 @@ function renderThreadBody(s, t) {
           h("span", { class: "spacer" }),
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
-          followBtn(t), saveBtn(t, null),
+          followBtn(t), saveBtn(t, null), copyThreadBtn(s, t),
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
