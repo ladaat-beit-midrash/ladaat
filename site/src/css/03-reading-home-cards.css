@@ -1,5 +1,9 @@
 /* quick reactions: a thin row on the top edge of another member's message, shown while the pointer is on it */
-.hov-reacts { position: absolute; top: -17px; inset-inline-end: 6px; z-index: 3; display: none; gap: 1px; padding: 2px 3px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); }
+/* the quick marks belong to the bubble the pointer is on: just under its lower corner, touching it, never above it where they read as the
+   previous message's (a member's report, 18.11.2026). Under a wide bubble they end at its far corner; under a narrow one they reach out into
+   the free side. The hovered bubble stands over the next one, so they are never hidden under it */
+.chat-panel .bubble:hover, .chat-panel .bubble:focus-within { z-index: 4; }
+.hov-reacts { position: absolute; top: calc(100% - 4px); left: auto; right: max(6px, calc(100% - 140px)); z-index: 3; display: none; gap: 1px; padding: 2px 3px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-pill); }
 .chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { display: flex; }
 .chat-panel .bubble.menu-on .hov-reacts { display: none; }
 .hov-reacts button { width: 26px; height: 26px; border: none; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; padding: 0; }

@@ -158,7 +158,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 /* a liked message: the thumb fills in the site's blue, so the change reads at a glance */
 .like-btn[aria-pressed="true"] .ic, .react[aria-pressed="true"] .ic, .react-pill.mine .ic { fill: color-mix(in srgb, var(--accent) 26%, transparent); }
 /* the quick reactions over a chat message fade in and out instead of jumping */
-.chat-panel .bubble .hov-reacts { display: flex; opacity: 0; visibility: hidden; transform: translateY(3px) scale(.96); transform-origin: left bottom;
+.chat-panel .bubble .hov-reacts { display: flex; opacity: 0; visibility: hidden; transform: translateY(-3px) scale(.96); transform-origin: right top;
   transition: opacity .12s ease, transform .14s var(--m-in), visibility 0s .14s; }
 .chat-panel .bubble:hover .hov-reacts, .chat-panel .bubble:focus-within .hov-reacts { opacity: 1; visibility: visible; transform: none;
   transition: opacity var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring), visibility 0s; }
