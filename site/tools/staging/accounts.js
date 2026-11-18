@@ -39,7 +39,8 @@ async function make(list) {
   }
   // their profiles, as an approved member has them; the married mark where asked (update-57)
   const rows = made.map((m) => `(${q(m.id)}, ${q(m.name)}, ${q(m.email)}, ${m.role === "admin"}, now(), '{"ui":{"toured":true,"noTips":true,"aboutSeen":true,"aiToured":true}}')`).join(",\n");
-  await sql(STAGING, `insert into public.profiles (id, name, email, is_admin, joined_at, prefs) values ${rows} on conflict (id) do nothing;`);
+  await sql(STAGING, `insert into public.profiles (id, name, email, is_admin, joined_at, prefs) values ${rows}
+    on conflict (id) do update set name = excluded.name, is_admin = excluded.is_admin, prefs = public.profiles.prefs || excluded.prefs;`);   // the sign-up trigger already wrote the profile, as a plain member
   const married = made.filter((m) => m.role === "married" || m.role === "admin");
   if (married.length) await sql(STAGING, `insert into public.member_marital (member_id, married, set_by) values ${married.map((m) => `(${q(m.id)}, true, ${q(made[0].id)})`).join(",")} on conflict (member_id) do update set married = true;`).catch((e) => console.log("סימון נשואים:", e.message.slice(0, 120)));
   const all = saved.filter((x) => !made.some((m) => m.email === x.email)).concat(made);

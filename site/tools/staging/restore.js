@@ -58,7 +58,17 @@ async function patient(text) {
     catch (e) { if (!/^SQL 429/.test(e.message) || wait > 120000) throw e; await new Promise((r) => setTimeout(r, wait)); }
   }
 }
+// a rule added later as NOT VALID (update-88's size caps, applications_about_me) leaves the old rows on the live site alone, but it refuses
+// them on any new insert, a restore too: the backup of 18.11.2026 stopped at an old application. So these rules are lifted while the
+// rows go in and put back afterwards, NOT VALID again, exactly as the live site has them (found in the restore drill, 18.11.2026)
 async function loadRows(folder) {
+  const notValid = await patient(`select conrelid::regclass::text t, conname n, pg_get_constraintdef(oid) d from pg_constraint where not convalidated and contype in ('c', 'f') and connamespace = 'public'::regnamespace`);
+  for (const c of notValid) await patient(`alter table ${c.t} drop constraint ${q(c.n)};`);
+  try { await loadRowsNow(folder); }
+  finally { for (const c of notValid) await patient(`alter table ${c.t} add constraint ${q(c.n)} ${c.d}${/NOT VALID/.test(c.d) ? "" : " NOT VALID"};`); }
+  if (notValid.length) console.log("כללים שהורמו בזמן הטעינה והוחזרו: " + notValid.length);
+}
+async function loadRowsNow(folder) {
   const files = fs.readdirSync(path.join(folder, "data")).filter((f) => f.endsWith(".jsonl"));
   const order = ["auth.users.jsonl", "auth.identities.jsonl", "storage.buckets.jsonl"];
   const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public.")));
@@ -95,12 +105,17 @@ async function loadRows(folder) {
 }
 
 async function compare(folder) {
-  const want = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json"), "utf8")).counts, bad = [];
+  const want = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json"), "utf8")).counts, bad = [], drift = [];
   for (const [t, n] of Object.entries(want)) {
     if (t === "cron.job" || t === "storage.objects") continue;   // not restored, on purpose
+    // a table the live site has and staging does not (an update run only on live): with rows it is a real loss, empty it is only a difference in structure
+    const [{ e }] = await patient(`select to_regclass('${t.split(".").map(q).join(".").replace(/'/g, "''")}') is not null e`);
+    if (!e) { (n ? bad : drift).push(`${t}: אין טבלה כזו בניסיון (${n} שורות בגיבוי)`); continue; }
     const [{ c }] = await patient(`select count(*)::int c from ${t.split(".").map(q).join(".")}`);
-    if (c !== n) bad.push(`${t}: ${c} מתוך ${n}`);
+    // fewer rows is a loss; more is not (the load itself notes access changes, and staging may have a newer bucket than the backup)
+    if (c < n) bad.push(`${t}: ${c} מתוך ${n}`); else if (c > n) drift.push(`${t}: ${c} שורות, ${n} בגיבוי (עודף, לא חסר)`);
   }
+  if (drift.length) console.log("הבדל במבנה (טבלאות ריקות שקיימות רק באתר החי):\n  " + drift.join("\n  "));
   console.log(bad.length ? "חסרות שורות:\n  " + bad.join("\n  ") : "כל הטבלאות זהות בספירה לגיבוי");
   return !bad.length;
 }
@@ -120,11 +135,25 @@ async function restoreFiles(mirror) {
   if (!svc || !svc.api_key) throw new Error("אין מפתח שירות לפרויקט הבדיקה");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.startsWith(".") ? [] : [path.join(d, e.name)]));
   const files = walk(mirror), t0 = Date.now();
+  // each file's type as the live site stored it (storage.objects in the newest backup); else from its first bytes; else from its name.
+  // A recording kept as .bin (audio/x-m4a on the site) was refused as application/octet-stream in the drill of 18.11.2026.
+  const meta = {};
+  try {
+    const home = path.join(process.env.USERPROFILE || "", "לדעת-גיבויים"), last = fs.readdirSync(home).filter((d) => fs.existsSync(path.join(home, d, "data", "storage.objects.jsonl"))).sort().pop();
+    if (last) for (const line of fs.readFileSync(path.join(home, last, "data", "storage.objects.jsonl"), "utf8").split(/\r?\n/)) {
+      if (!line.trim()) continue; const o = JSON.parse(line); if (o.metadata && o.metadata.mimetype) meta[o.bucket_id + "/" + o.name] = o.metadata.mimetype;
+    }
+  } catch (e) {}
+  const sniff = (b) => b.slice(4, 8).toString("latin1") === "ftyp" ? "audio/mp4" : b.slice(0, 4).toString("latin1") === "%PDF" ? "application/pdf"
+    : b[0] === 0x89 && b[1] === 0x50 ? "image/png" : b[0] === 0xff && b[1] === 0xd8 ? "image/jpeg" : b.slice(0, 4).toString("latin1") === "OggS" ? "audio/ogg"
+    : b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 ? "audio/webm" : b.slice(0, 3).toString("latin1") === "ID3" || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) ? "audio/mpeg"
+    : b.slice(0, 4).toString("latin1") === "RIFF" ? (b.slice(8, 12).toString("latin1") === "WEBP" ? "image/webp" : "audio/wav") : null;
+  const typeOf = (key, name, buf) => meta[key] || MIME[(name.split(".").pop() || "").toLowerCase()] || sniff(buf) || "application/octet-stream";
   let ok = 0, bytes = 0; const bad = [];
   for (const file of files) {
     const [bucket, ...rest] = path.relative(mirror, file).split(path.sep), name = rest.join("/"), buf = fs.readFileSync(file);
     const r = await fetch("https://" + STAGING + ".supabase.co/storage/v1/object/" + encodeURIComponent(bucket) + "/" + rest.map(encodeURIComponent).join("/"), {
-      method: "POST", headers: { apikey: svc.api_key, Authorization: "Bearer " + svc.api_key, "x-upsert": "true", "Content-Type": MIME[(name.split(".").pop() || "").toLowerCase()] || "application/octet-stream" }, body: buf });
+      method: "POST", headers: { apikey: svc.api_key, Authorization: "Bearer " + svc.api_key, "x-upsert": "true", "Content-Type": typeOf(bucket + "/" + name, name, buf) }, body: buf });
     if (r.ok) { ok++; bytes += buf.length; } else bad.push(bucket + "/" + name + " " + r.status + " " + (await r.text()).slice(0, 80));
   }
   let index = {}; try { index = JSON.parse(fs.readFileSync(path.join(mirror, ".index.json"), "utf8")); } catch (e) {}
