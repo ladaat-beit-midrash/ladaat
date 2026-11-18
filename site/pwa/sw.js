@@ -3,19 +3,24 @@
 // uploaded files or anything that is not a plain GET.
 //   the page, db.js, config.js: from the network first (so an upload is seen at once), the kept copy only when the network fails or hangs
 //   the fonts, the database library from the CDN, the icons and the photos: the kept copy first, refreshed in the background
+//   the site's style and script (app/kikar.<fingerprint>.css/.js): kept at install, then always the kept copy (a new site is a new name)
 // VERSION is stamped by site\build.ps1 on every build; a new version is a new service worker, and its activation clears the old shell.
 var VERSION = "__LADAAT_BUILD__";
 var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 // the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
+// the site's style and script, in their own files named by their content (site/tools/page-split.js stamps the names here on every build)
+var APP = ["__LADAAT_APP__"].filter(function (u) { return u.indexOf("app/") === 0; });
 var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png"];
 var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 
 self.addEventListener("install", function (e) {
   // each file on its own: one that a filter blocks does not stop the rest
   e.waitUntil(caches.open(SHELL).then(function (c) {
-    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }));
+    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }).concat(APP.map(function (u) {
+      return fetch(new Request(u, { cache: "reload" })).then(function (r) { if (ownApp(r, u)) return c.put(new URL(u, location.href).href, r); }).catch(function () {});
+    })));
   }).then(function () {
     // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
     return caches.open(STATIC).then(function (c) {
@@ -108,6 +113,15 @@ function keptFirst(e, cacheName, trim) {
     });
   }).catch(function () { return fetch(req); }));
 }
+// kept only when it is really the site's file: whole, not redirected, and a script or a style sheet (a filter may answer with a page of its own)
+function ownApp(r, u) { return r.ok && !r.redirected && r.type === "basic" && (/\.js$/.test(u) ? /javascript/ : /text\/css/).test(r.headers.get("content-type") || ""); }
+// the kept copy (this version's shell, or any cache that has it), else the network
+function appFile(e) {
+  var req = e.request, key = new URL(req.url).origin + new URL(req.url).pathname;
+  e.respondWith(caches.match(key, { ignoreVary: true }).then(function (hit) {
+    return hit || fetch(req).then(function (r) { if (ownApp(r, key)) put(SHELL, key, r); return r; });
+  }).catch(function () { return fetch(req); }));
+}
 function trimCache(c, max) { c.keys().then(function (ks) { if (ks.length > max) return Promise.all(ks.slice(0, ks.length - max).map(function (k) { return c.delete(k); })); }).catch(function () {}); }
 
 self.addEventListener("fetch", function (e) {
@@ -122,6 +136,8 @@ self.addEventListener("fetch", function (e) {
   if (url.origin === location.origin) {
     var name = url.pathname.split("/").pop();
     if (name === "db.js" || name === "config.js" || name === "manifest.webmanifest") return networkFirst(e, url.origin + url.pathname);
+    // the style and the script: a name is one content for ever, so the kept copy is always right and is never fetched again
+    if (/^\/app\/kikar\.[0-9a-f]+\.(js|css)$/.test(url.pathname)) return appFile(e);
     if (/^\/media\//.test(url.pathname)) return keptFirst(e, MEDIA, MEDIA_MAX);
     if (/\.(png|svg|webp|ico|woff2?)$/.test(name) || name === "mammoth.browser.min.js" || name === "otzaria-catalog.json") return keptFirst(e, STATIC);
     return;

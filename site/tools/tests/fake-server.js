@@ -186,7 +186,7 @@ http.createServer((req, res) => {
   }
   const file = path.join(PUBLIC, p);
   if (!file.startsWith(PUBLIC) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
-  res.writeHead(200, { "Content-Type": { ".js": "text/javascript; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".json": "application/json" }[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { "Content-Type": { ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png", ".json": "application/json" }[path.extname(file)] || "application/octet-stream" });
   res.end(fs.readFileSync(file));
 }).on("upgrade", (req, sock) => {
   const accept = crypto.createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");

@@ -55,9 +55,17 @@ module.exports = function (root) {
   }
   {
     const bad = [];
-    if (has("site/public/index.html") && !read("site/public/index.html").includes(kikar.slice(0, 2000))) bad.push("site/public/index.html");
+    // the built page keeps its HTML; its style and script are in site/public/app under a fingerprint of their content
+    // (site/tools/page-split.js, 18.11.2026): the same split of kikar.html must give the same two names
     const pub = has("site/public/index.html") ? read("site/public/index.html") : "";
-    if (pub && !pub.includes(kikar.slice(-2000))) bad.push("site/public/index.html (סוף הקובץ)");
+    if (pub) {
+      const { splitPage, padFor } = require("../page-split.js");
+      const want = Object.keys(splitPage(kikar, padFor(kikar)).files).sort().join(" ");
+      const got = [...pub.matchAll(/(?:href|src)="(app\/kikar\.[0-9a-f]+\.(?:css|js))"/g)].map((m) => m[1]).sort();
+      if (got.join(" ") !== want || got.some((n) => !has("site/public/" + n))) bad.push("site/public/index.html, site/public/app");
+      const body = kikar.indexOf("</style>") + 8;
+      if (!pub.includes(kikar.slice(body, body + 1500))) bad.push("site/public/index.html (גוף הדף)");
+    }
     if (has("site/public/db.js") && read("site/public/db.js") !== dbjs) bad.push("site/public/db.js");
     add("built", "העותק הבנוי תואם למקור", "אם המקור השתנה ולא נבנה מחדש, הבדיקות כאן לא מתארות את מה שיעלה. לא בודק מה באתר החי.", bad.length ? WARN : PASS, bad);
   }
@@ -68,6 +76,7 @@ module.exports = function (root) {
       ["מפתח Google", /\bAIza[0-9A-Za-z_-]{30,}/g], ["מפתח Anthropic", /\bsk-ant-[A-Za-z0-9_-]{10,}/g], ["מפתח Resend", /\bre_[A-Za-z0-9]{16,}/g], ["שם המפתח השרתי", /service_role/g], ["סיסמת Gmail", /GMAIL_APP_PASSWORD/g]];
     const files = CLIENT.filter(has);
     for (const n of fs.readdirSync(path.join(root, "site/public"))) if (/\.(html|js|json|webmanifest)$/.test(n)) files.push("site/public/" + n);
+    if (has("site/public/app")) for (const n of fs.readdirSync(path.join(root, "site/public/app"))) files.push("site/public/app/" + n);
     const hits = [];
     for (const f of files) { const s = read(f); for (const [name, re] of rules) for (const m of s.matchAll(re)) hits.push(`${f}:${lineAt(s, m.index)} (${name})`); }
     const bad = fs.readdirSync(path.join(root, "site/public")).filter((n) => /\.(sql|ps1|txt|env)$|secret/i.test(n)).map((n) => "site/public/" + n);

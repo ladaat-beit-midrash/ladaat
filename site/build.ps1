@@ -50,4 +50,8 @@ if (Test-Path $swPath) {
 }
 # how long browsers keep the photos (Cloudflare reads this file from the assets folder)
 if (Test-Path (Join-Path $PSScriptRoot "_headers")) { Copy-Item (Join-Path $PSScriptRoot "_headers") $out -Force }
+# a faster opening (18.11.2026): the style and the script move to their own files, public\app\kikar.<fingerprint>.css/.js, without comment
+# lines; the pages keep only their HTML, and the service worker is told the two names (site\tools\page-split.js)
+& node (Join-Path $PSScriptRoot "tools\page-split.js") $out (Join-Path $root "kikar.html")
+if ($LASTEXITCODE -ne 0) { throw "splitting the page into its files failed" }
 "built: " + (Join-Path $out "index.html")

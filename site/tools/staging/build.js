@@ -40,6 +40,8 @@ const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
     const ver = require("crypto").createHash("sha256").update(page + fs.readFileSync(path.join(OUT, "db.js"), "utf8") + fs.readFileSync(path.join(OUT, "config.js"), "utf8") + sw).digest("hex").slice(0, 12);
     fs.writeFileSync(swPath, sw.replace("__LADAAT_BUILD__", ver));
   }
-  for (const f of ["index.html", "config.js", "db.js"]) if (fs.readFileSync(path.join(OUT, f), "utf8").includes(PRODUCTION)) throw new Error("נמצאה הפניה לאתר החי ב-" + f);
+  // the style and the script in their own files, as in build.ps1 (site/tools/page-split.js)
+  const app = require(path.join(SITE, "tools", "page-split.js")).splitFolder(OUT, src);
+  for (const f of ["index.html", "config.js", "db.js"].concat(app)) if (fs.readFileSync(path.join(OUT, f), "utf8").includes(PRODUCTION)) throw new Error("נמצאה הפניה לאתר החי ב-" + f);
   console.log("נבנה:", OUT);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
