@@ -182,7 +182,9 @@
   var PROFILE_COLS = "id,name,title,bio,background,photo_url,is_admin,is_inner,prefs,joined_at,learning_now,no_rank,removed_at,removed_by";
   async function readProfiles() {
     var em = await sb.rpc("member_emails");
-    if (em.error) return all(function () { return sb.from("profiles").select("*").order("id"); });
+    // only a database without the function reads the whole row: since update-85 a "*" read is refused ("permission denied for table
+    // profiles", 17.11.2026). Any other failure of the addresses: the profiles come without them this time
+    if (em.error && /^(PGRST202|42883)$/.test(String(em.error.code || ""))) return all(function () { return sb.from("profiles").select("*").order("id"); });
     var rows = await all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
     var by = {}; (em.data || []).forEach(function (x) { by[x.id] = x.email; });
     rows.forEach(function (r) { if (by[r.id]) r.email = by[r.id]; });
@@ -294,6 +296,8 @@
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
     if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+    // without this member's sign-in every read goes out as a visitor's and is refused: wait for the connection and the renewal instead
+    if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     needFull = false; fullAt = Date.now();
     var mine = await one(sb.from("profiles").select(PROFILE_COLS).eq("id", meId));
     if (!mine.length || mine[0].removed_at) return null;   // a member the management removed (update-66) is not let in
@@ -1401,6 +1405,8 @@
   var flushing = null, retryT = null, retryN = 0;
   async function drain() {
     var errors = [];
+    // no sign-in in hand (it expired and is not renewed yet): every row would be refused as a visitor's, so the queue waits, as for a connection
+    if (queue().some(function (x) { return x.state === "wait"; }) && !(await signedIn(meNow))) { retryLater(); announce(); return; }
     for (;;) {
       var e = queue().find(function (x) { return x.state === "wait"; });
       if (!e) break;
@@ -1431,16 +1437,20 @@
           continue;
         }
         if (!isRefusal(r)) { logFail("save waiting for connection", r.error); if (netErr(r.error)) setOffline(true); retryLater(); break; }
+        // a rule's refusal while the sign-in slipped away on the way: not the place, the sign-in. The row waits for its renewal
+        if (placeGone(r) && !(await signedIn(meNow))) { retryLater(); break; }
         // the place is no longer open to this member, or the discussion was deleted, while this waited: a new message goes back to
         // the drafts, whole; a mark or a read note on something that is gone is let go quietly
         // (a fresh refusal by a rule stays as before: marked, with "try again"; only one that waited, or a deleted discussion, goes back)
         // a read note is never worth a "try again": a chat closed to this member refuses it at once, and it is let go quietly too
         if (placeGone(r) && (e.table === "reads" || String(r.error.code || "") === "23503" || /foreign key/i.test(String(r.error.message || "")) || Date.now() - e.since > 10000)) {
-          logFail("save " + e.table + " place gone", r.error);
+          // the place is really gone (the sign-in was checked above): the member is told through the drafts, and a small mark is let go;
+          // neither is a fault of the site, so neither goes to the bug list
           if (e.table === "posts" && !e.had && e.row && e.row.text) { giveBack(e, "gone"); continue; }
           if (e.table === "reactions" || e.table === "reads" || e.table === "poll_votes" || e.table === "follows" || e.table === "saved_items") {
             queueWrite(queue().filter(function (x) { return x.k !== e.k; })); continue;
           }
+          logFail("save " + e.table + " place gone", r.error);
         }
         var list = queue(), mine = list.find(function (x) { return x.k === e.k && JSON.stringify(x.row) === sent; });
         if (mine) { mine.state = "refused"; mine.why = String(r.error.message || "").slice(0, 200); queueWrite(list); }
@@ -1519,6 +1529,17 @@
   // tries to renew the sign-in again and again before every request (Yossi, 13.11.2026). Now a short knock on the server first (3
   // seconds); when nobody answers and this browser keeps a copy for the member whose sign-in it holds, the site opens from the copy at
   // once, and the renewal happens when the network is back (tryBack).
+  // Is this member's sign-in really in hand now? The library renews an expired one here when the network lets it. Without it a request
+  // goes out as a visitor's: the database refuses a visitor's every write and closes profiles to him. That read as "the place is gone",
+  // and sent the member's own message back to the drafts (Yossi, 17.11.2026, after opening from the offline copy with an expired sign-in).
+  // So the save queue and the server read wait for it, as for a connection.
+  async function signedIn(id) {
+    if (!id) return false;
+    if (typeof sb.auth.getSession !== "function") return true;   // a client with no sign-in of its own (the save tests' fake database)
+    var ok = function (r) { var s = r && r.data && r.data.session; return !!(s && s.user && s.user.id === id && (!s.expires_at || s.expires_at * 1000 > Date.now())); };
+    try { if (ok(await sb.auth.getSession())) return true; } catch (e) { return false; }
+    try { return ok(await sb.auth.refreshSession()); } catch (e) { return false; }
+  }
   async function session() {
     var held = storedUser();
     if (held && held.expired && offOn() && !(await reachable())) {

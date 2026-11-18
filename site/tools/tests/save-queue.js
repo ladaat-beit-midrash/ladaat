@@ -50,7 +50,7 @@ function tab(sv, storage) {
     if (name !== "poll_tally") sv.calls.push({ table: "rpc:" + name, how: "rpc", row: args });
     return Promise.resolve(sv.mode === "offline" && name !== "poll_tally" ? { data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 } : { data: null, error: null, status: 200 });
   };
-  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc, auth: {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
+  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc, auth: sv.auth || {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(DB_FILE, "utf8"), box);
   return { DB: box.window.LADAAT_DB, on };
@@ -285,6 +285,21 @@ const CASES = {
     const sv = server(seed()), t = tab(sv, browserStorage()), st = await t.DB.load(ME);
     sv.calls.length = 0; await t.DB.sync(st);
     assert.strictEqual(sv.calls.length, 0);
+  },
+  // Yossi 17.11.2026: an expired sign-in, not yet renewed, sent the queue as a visitor; every row was refused and his message went back to the drafts
+  "בלי כניסה בתוקף התור מחכה, ונשלח כשהכניסה חוזרת": async () => {
+    const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
+    let signed = true; const sess = () => Promise.resolve({ data: { session: signed ? { user: { id: ME }, expires_at: Date.now() / 1000 + 3600 } : null }, error: null });
+    sv.auth = { getSession: sess, refreshSession: sess };
+    const tab2 = await open(sv, browserStorage());
+    signed = false;   // the page is open, and the sign-in expired (a night away, the network back before the renewal)
+    write(tab2.st); await tab2.DB.sync(tab2.st); await pause(60);
+    assert.strictEqual(postsOf(sv).length, 0, "נשלח בלי כניסה");
+    assert(tab2.DB.saveState().waiting > 0, "התור לא מחכה");
+    assert.strictEqual(tab2.DB.saveState().refused.length, 0);
+    signed = true; await tab2.DB.retrySaves(); await pause(60);
+    assert.strictEqual(postsOf(sv).length, 1);
+    assert.strictEqual(tab2.DB.saveState().waiting, 0);
   },
 };
 
