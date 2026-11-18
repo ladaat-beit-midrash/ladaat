@@ -11719,6 +11719,7 @@ function renderThreadBody(s, t) {
       // the simplification scan (12.11.2026): on hover only "השב", the like and the quote; link, saving, unread and editing wait in ⋯
       moreMenu(p, [
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
+      p.pending ? null : h("button", { class: "act", type: "button", title: "העתקת ההודעה כטקסט נקי, עם שם הכותב והקישור אליה", onclick: function () { copyMessage(p); renderMain(); } }, icon("copy"), "העתקת הודעה"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
@@ -11730,19 +11731,40 @@ function renderThreadBody(s, t) {
     );
   }
 
-  // a click likes; resting on the button (or a long press) opens the other reactions
+  // "העתקת הודעה" (a member's request, 18.11.2026): the words as clean text, without the writing marks (plain), the Name as the site shows it,
+  // and under them a line with the writer's name and the link to the message (as copyLink builds it)
+  function copyMessage(p) {
+    var text = godName(plain(p.text)).replace(/\n{3,}/g, "\n\n").trim();
+    var all = (text ? text + "\n\n" : "") + user(p.author).name + " · " + PAGE_URL + "#m-" + p.id;
+    var fail = function () { toast("לא הצלחתי להעתיק"); };
+    try { navigator.clipboard.writeText(all).then(function () { toast("ההודעה הועתקה"); }, fail); } catch (e) { fail(); }
+  }
+
+  // a click likes; resting on the button (or a long press) opens the other reactions.
+  // A member who clicks "לייק" to reach the list, and then picks another mark from it, meant only that mark: the like given a moment
+  // before by that click is taken back, so each mark counts only as itself (a member's report, 18.11.2026: "חידוש" counted a like too)
+  var likeJust = null;   // { pid, t }: a like given just now by the like button
   function likeButton(p, likedMe) {
     var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
       var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
       return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label,
-        onclick: function (ev) { ev.stopPropagation(); toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
+        onclick: function (ev) {
+          ev.stopPropagation();
+          var j = likeJust; likeJust = null;
+          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && ((p.reactions || {})["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
+          toggleReact(p, e);
+        } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
     }));
     var showT, hideT, pressT, longPressed = false;
     function show() { clearTimeout(hideT); pop.hidden = false; }
     function hide() { clearTimeout(showT); hideT = setTimeout(function () { pop.hidden = true; }, 220); }
     var btn = h("button", { class: "act like-btn", type: "button", "aria-pressed": likedMe ? "true" : "false", "aria-haspopup": "menu", "data-rx": "👍",
       title: "לייק. השהה את העכבר לסימונים נוספים",
-      onclick: function () { if (longPressed) { longPressed = false; return; } toggleReact(p, "👍"); },
+      onclick: function () {
+        if (longPressed) { longPressed = false; return; }
+        likeJust = likedMe ? null : { pid: p.id, t: Date.now() };
+        toggleReact(p, "👍");
+      },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
       onpointerdown: function (e) { if (e.pointerType === "touch") pressT = setTimeout(function () { longPressed = true; show(); }, 450); },
       onpointerup: function () { clearTimeout(pressT); } },
