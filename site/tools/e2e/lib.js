@@ -76,6 +76,9 @@ async function pageAs(role, opts = {}) {
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e.message || e).slice(0, 300)));
   page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text().slice(0, 300)); });
+  // which request failed (the console line itself does not say): kept beside the errors for the report
+  page.failed = [];
+  page.on("response", (r) => { if (r.status() >= 400) page.failed.push(r.status() + " " + r.request().method() + " " + r.url().replace(/^https:\/\/[^/]+/, "").split("?")[0]); });
   await page.goto(STAGING_URL + (opts.hash || ""), { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: +process.env.E2E_LOAD_MS || 60000 });
   if (!opts.keepOverlays) page.closed = await closeOverlays(page);
@@ -86,7 +89,7 @@ async function closeOverlays(page, max = 8) {
   const seen = [];
   await page.waitForTimeout(1500);
   for (let i = 0; i < max; i++) {
-    const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.offsetParent !== null ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
+    const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
     if (!t) break;
     seen.push(t);
     const btn = page.locator('#overlay button:text-is("סגירה"), #overlay button:text-is("אחר כך"), #overlay button[aria-label="סגירה"]').first();
