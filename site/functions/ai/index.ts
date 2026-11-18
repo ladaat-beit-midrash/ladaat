@@ -628,7 +628,14 @@ Deno.serve(async (req) => {
 
     // a question to the assistant on the free route goes to the strong model (Moshe 15.11.2026: fewer invented sources), while its day has room
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
-    const sys = systemFor(kind, route, json, c.prompts || {});
+    let sys = systemFor(kind, route, json, c.prompts || {});
+    // the guidelines the management approved (ai_guides) are readable by the management only, so a member's browser cannot add them to its
+    // prompt as the management's own does: they are added here, for the whole site and for the places of this request (scan 18.11.2026)
+    if (!prof.is_admin && !AUTO_KINDS.includes(kind)) {
+      const { data: gs } = await admin.from("ai_guides").select("scope, text, created_at").in("scope", ["all", ...spaces]).order("created_at").limit(60);
+      if (gs?.length) sys += "\n\nהנחיות שאושרו על ידי הנהלת בית המדרש (פעל לפיהן; כשיש סתירה, ההנחיה המאוחרת גוברת):\n" +
+        gs.map((g: any) => "• " + String(g.text || "").slice(0, 600)).join("\n");
+    }
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
