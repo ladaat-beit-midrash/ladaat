@@ -469,9 +469,8 @@
   })();
   function brandName() { return FEATURES.kollelBrand ? T("site.brand") : "לדעת"; }
   // the site can be installed as an app (manifest.webmanifest); sw.js keeps the app's shell for use without a connection.
-  // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, the page
-  // reloads itself at a quiet moment: nobody typing, nothing on its way to the database, no button pressed; at once if it is in the background.
-  // Drafts are kept as they are typed, so a reload loses nothing (13.11.2026)
+  // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, a page in
+  // front offers a quiet "רענון" button (swOffer), and a page in the background reloads alone. Drafts are kept as they are typed (13.11.2026)
   // installing the site as an app on the computer (15.11.2026): the browser says when it can (beforeinstallprompt), and the button
   // in הגדרות אישיות › החשבון uses that moment (installApp). Inside the installed app, or where the browser cannot, there is no button
   var INSTALL_EVT = null;
@@ -480,14 +479,29 @@
   window.addEventListener("appinstalled", function () { INSTALL_EVT = null; try { toast("לדעת הותקן כאפליקציה. אפשר לפתוח אותו מסמל בשולחן העבודה או מתפריט ההתחלה."); if (ui && ui.space === "__settings") renderMain(); } catch (x) {} });
   function installApp() { var e = INSTALL_EVT; if (!e) return; INSTALL_EVT = null; e.prompt(); e.userChoice.then(function () { try { renderMain(); } catch (x) {} }, function () {}); }
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-    var swHad = !!navigator.serviceWorker.controller, swReload = false;
-    var swQuiet = function () {
-      var a = document.activeElement, typing = a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable) && String(a.value != null ? a.value : a.textContent || "").trim();   // an empty box in focus is not typing
+    // Moshe 18.11.2026 (a member: the reload felt like signing in again): a page in front of the member never reloads by itself. A small
+    // quiet button at the side, "גרסה חדשה · רענון", waits for the member's click, like a gentle F5. A page in the background (hidden)
+    // still loads the new version alone, when nothing is on its way to the database; one that goes to the background later does the same
+    var swHad = !!navigator.serviceWorker.controller, swReload = false, swBtn = null;
+    var swHidden = function () {
+      if (!document.hidden) { swOffer(); return; }
       var busy = window.LADAAT_DB && window.LADAAT_DB.busy && window.LADAAT_DB.busy();
-      if (document.hidden || (!typing && !busy && !pointerDown && !save.waiting)) { location.reload(); return; }
-      setTimeout(swQuiet, 3000);
+      if (!busy && !save.waiting) { location.reload(); return; }
+      setTimeout(swHidden, 3000);
     };
-    var swNew = function () { if (swReload || !swHad) return; swReload = true; setTimeout(swQuiet, 1500); };
+    var swOffer = function () {
+      if (swBtn || !document.body) return;
+      swBtn = document.createElement("button");
+      swBtn.type = "button"; swBtn.className = "ver-new"; swBtn.textContent = "גרסה חדשה · רענון";
+      swBtn.title = "יש גרסה חדשה של האתר. לחיצה טוענת אותה (מה שכתבת נשמר)";
+      swBtn.addEventListener("click", function () { swBtn.disabled = true; location.reload(); });
+      document.body.appendChild(swBtn);
+    };
+    var swNew = function () {
+      if (swReload || !swHad) return; swReload = true;
+      document.addEventListener("visibilitychange", function () { if (document.hidden) setTimeout(swHidden, 1500); });
+      if (document.hidden) setTimeout(swHidden, 1500); else swOffer();
+    };
     navigator.serviceWorker.addEventListener("controllerchange", function () { if (swHad) swNew(); swHad = true; });
     window.addEventListener("load", function () {
       try {

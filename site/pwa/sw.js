@@ -39,14 +39,15 @@ self.addEventListener("install", function (e) {
 // a page in the background (or not in focus) is simply loaded again, so even a page from before this code learned to listen gets the new version
 self.addEventListener("activate", function (e) {
   var keep = [SHELL, STATIC, MEDIA], replaced = false;
-  // an open page is loaded again only when an older version of the site really was here (not on the very first install)
+  // an open page is loaded again only when an older version of the site really was here (not on the very first install), and only a hidden one:
+  // a page the member sees (even one not focused) gets a quiet "רענון" button instead (site/src/js/01-core-switches.js, swOffer; Moshe 18.11.2026)
   e.waitUntil(caches.keys().then(function (ks) { replaced = ks.some(function (k) { return /^ladaat-shell-/.test(k) && k !== SHELL; }); return Promise.all(ks.filter(function (k) { return keep.indexOf(k) === -1; }).map(function (k) { return caches.delete(k); })); })
     .then(function () { return self.clients.claim(); })
     .then(function () { return self.clients.matchAll({ type: "window" }); })
     .then(function (list) {
       list.forEach(function (c) {
         try { c.postMessage({ type: "ladaat-version", v: VERSION }); } catch (x) {}
-        if (replaced && (c.visibilityState === "hidden" || !c.focused) && c.navigate) c.navigate(c.url).catch(function () {});
+        if (replaced && c.visibilityState === "hidden" && c.navigate) c.navigate(c.url).catch(function () {});
       });
     }));
 });
