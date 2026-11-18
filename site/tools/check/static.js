@@ -79,7 +79,10 @@ module.exports = function (root) {
       /var doc; try \{ doc = new DOMParser\(\)\.parseFromString\(html, "text\/html"\); \} catch \(e\) \{ return null; \}/, /var imgs = \[\]; try \{ imgs = \[\]\.slice\.call\(new DOMParser\(\)\.parseFromString\(html, "text\/html"\)\.images\); \} catch \(e0\) \{\}/,
       // a Word file (docxClean): mammoth's HTML is read in an inert document and only an allow-list of tags is rebuilt with createElement and text nodes;
       // pictures only as data:image URIs, links only http(s) with noopener; reviewed 12.11.2026
-      /var doc = new DOMParser\(\)\.parseFromString\("<div>" \+ html \+ "<\/div>", "text\/html"\), root = doc\.body\.firstChild, out = document\.createElement\("div"\);/];   // the last: a picked member's tag, a span made with textContent (reviewed)
+      /var doc = new DOMParser\(\)\.parseFromString\("<div>" \+ html \+ "<\/div>", "text\/html"\), root = doc\.body\.firstChild, out = document\.createElement\("div"\);/,
+      // the floating chat (6356de8, 8d6d93b): outerHTML is only READ, as a signature to tell an unchanged bubble or bar from a changed one;
+      // nothing is ever written back as HTML; reviewed by the manager 18.11.2026
+      /head\.__sig = head\.outerHTML; head\.__s = s; fab\.__sig = fab\.outerHTML;/, /el\.__sig = el\.outerHTML/, /var k = c\.outerHTML; \(byHtml\[k\]/, /var same = byHtml\[c\.outerHTML\]/];   // the last: a picked member's tag, a span made with textContent (reviewed)
     const re = /\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|srcdoc|insertHTML|createContextualFragment|new DOMParser|\bnew Function\b|\beval\(/g;
     const hits = [];
     for (const [s, name] of [[kikar, "kikar.html"], [dbjs, "site/db.js"]]) for (const m of s.matchAll(re)) {
