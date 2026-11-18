@@ -2,7 +2,7 @@
 select 'contact' k, c.type, to_char(c.created_at at time zone 'Asia/Jerusalem','MM-DD HH24:MI') t, left(c.subject||' | '||c.text,300) txt, p.name
   from public.contacts c left join public.profiles p on p.id=c.created_by
   where c.status='new' and c.created_by <> '50d832e4-4cbe-47dd-9482-544e40d8c7e4'
-union all select 'idea', '', to_char(created_at at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), left(text,300), '' from public.ai_ideas where sent_at is null
+union all select 'idea', '', to_char(created_at at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), left(text,300), '' from public.ai_ideas where done_at is null
 union all select 'advice', kind, to_char(created_at at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), left(title||' :: '||why,300), '' from public.ai_advice where status='approved'
 union all select 'bug', status, last_seen_il, left(sample,200), members::text from public.bug_report
   where status='open' and last_seen_il >= to_char((now() - interval '3 hours') at time zone 'Asia/Jerusalem','YYYY-MM-DD HH24:MI')

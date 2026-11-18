@@ -371,13 +371,13 @@
           h("button", { class: "btn ai sm", type: "button", onclick: function () {
             var text = ta.value.trim(); if (!text) return;
             var idea = null;
-            if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } }
+            if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
             else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
             state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
             adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
             save();
-            // an approved idea that needs a change in the site itself goes on as a development request for Claude
-            if (idea) openModal({ kind: "dev", ideaId: idea.id }); else { render(); toast("ההנחיה אושרה ונכנסה לתוקף"); }
+            // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
+            render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
           } }, "אישור"))
       );
     })) : h("div", { class: "empty", style: "padding:14px", text: "אין הצעות שממתינות לאישור." });
@@ -417,16 +417,16 @@
     if (tab === "settings") return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
       h("h3", { text: "ניהול נציג ה-AI" }), tabs, aiSettings(),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
-    var ideas = state.aiIdeas || [];
+    // only what the manager has not done yet; a done idea leaves the list (update-132)
+    var ideas = (state.aiIdeas || []).filter(function (i) { return !i.done; });
 
     return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
       h("h3", { text: "ניהול נציג ה-AI" }),
       tabs,
       h("p", { text: "הנציג לומד את השפה, הסגנון והכיוון של בית המדרש ושל כל פורום, מנסח לעצמו הנחיות ומציע רעיונות לשיפור. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
-      ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת" }),
+      ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת ועוד בביצוע" }),
         h("ul", { class: "guides" }, ideas.map(function (i) {
-          return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + (i.sent ? " · נשלח לפיתוח" : "") })),
-            h("button", { class: "x", type: "button", onclick: function () { openModal({ kind: "dev", ideaId: i.id }); } }, "בקשת פיתוח"),
+          return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + " · אצל המנהל, בביצוע" })),
             h("button", { class: "x", type: "button", onclick: function () { state.aiIdeas = ideas.filter(function (x) { return x.id !== i.id; }); save(); render(); } }, "הסרה"));
         }))) : null,
       h("div", { class: "row" },
