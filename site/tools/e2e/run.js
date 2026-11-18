@@ -115,6 +115,16 @@ async function main() {
   const pa = await L.pageAs("admin").catch((e) => { ok("כניסה: מנהל", false, e.message.split("\n")[0]); return null; });
   if (pa) {
     ok("כניסה: מנהל, הסרגל מלא", await pa.evaluate(() => /ניהול/.test(document.getElementById("side").innerText)));
+    // the style sheet in its own file (site/tools/page-split.js): the browser must read all of it. One broken spot stops the reading there,
+    // and every rule after it is lost with no error in the console (18.11.2026). Its rules are counted against the CSS in the committed kikar.html
+    const kikar = spawnSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout || "";
+    const css = kikar.slice(kikar.indexOf("<style>") + 7, kikar.indexOf("</style>"));
+    const rules = await pa.evaluate((css) => {
+      const link = [...document.styleSheets].find((s) => /\/app\/kikar\.[0-9a-f]+\.css$/.test(s.href || ""));
+      const src = new CSSStyleSheet(); src.replaceSync(css);
+      return { built: link ? link.cssRules.length : -1, source: src.cssRules.length };
+    }, css);
+    ok("עיצוב: גיליון הסגנון נקרא כולו", css && rules.built === rules.source, "נקראו " + rules.built + " כללים מתוך " + rules.source);
     consoleOk("מנהל", pa);
     await pa.context().close();
   }
