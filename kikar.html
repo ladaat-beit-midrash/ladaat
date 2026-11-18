@@ -6778,6 +6778,32 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
     if (last > readTs(k)) markRead(k);
   }
+  // a place that is open in front of the member, in a window that has the focus, and read near its end (the chat page, the floating chat,
+  // an open discussion): what arrives there is read as it arrives, so its own badge never counts it (Moshe 18.11.2026: "5 הודעות שלא קראתי"
+  // in the chat he was reading). The read mark goes to the server too (markRead), so unread_counts agrees. A hidden window, a member scrolled
+  // far up, or a place marked "לא נקרא" (unreadHold) still counts
+  function readOnScreen() {
+    if (!state || !state.me || document.hidden || (document.hasFocus && !document.hasFocus())) return false;
+    var did = false;
+    function near(el) { return !!el && el.scrollHeight - el.scrollTop - el.clientHeight < 160; }
+    function mark(s, t) {
+      var k = keyOf(s, t), last = 0; if (ui.unreadHold === k) return;
+      (t ? t.posts : s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+      if (last > readTs(k)) { markRead(k); did = true; }
+    }
+    var s = space(ui.space), t = s && s.kind !== "chat" && ui.thread ? thread(ui.thread) : null;
+    if (s && canSee(s) && (s.kind === "chat" || t)) {
+      var list = s.kind === "chat" && document.getElementById("bubbles"), sc = document.getElementById("scroller");
+      if (near(list && list.scrollHeight > list.clientHeight + 4 ? list : sc)) mark(s, t);
+    }
+    var ds = ui.dockOpen && space(ui.dockSpace || "lobby");
+    if (ds && canSee(ds) && near(document.getElementById("bubbles-dock"))) mark(ds, null);
+    return did;
+  }
+  // coming back to the window: what came in while it was away is read now, if it is there in front of the member
+  function readOnReturn() { if (readOnScreen()) renderSide(); }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(readOnReturn, 400); });
+  window.addEventListener("focus", function () { setTimeout(readOnReturn, 400); });
   function go(sid, tid, pid, fromHist) {
     if (!fromHist) { var cur = snap(); /* goProfile/openTopic set ui.profile/ui.tag before go: the page left keeps its own (go.at) */ if (go.at && go.at.space === cur.space) { cur.profile = go.at.profile; cur.tag = go.at.tag; } var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
@@ -18451,7 +18477,7 @@ function renderThreadBody(s, t) {
         state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
         window.LADAAT_DB.remember(state);
       }
-      deskNotify();
+      deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       else drawTimed(PARTIAL && st === state ? "partial" : "full", function () { if (!(PARTIAL && st === state && partialLive())) render(); });

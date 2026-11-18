@@ -475,7 +475,7 @@
         state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats;
         window.LADAAT_DB.remember(state);
       }
-      deskNotify();
+      deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       else drawTimed(PARTIAL && st === state ? "partial" : "full", function () { if (!(PARTIAL && st === state && partialLive())) render(); });
