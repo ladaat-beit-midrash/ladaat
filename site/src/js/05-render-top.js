@@ -475,7 +475,7 @@
     var backY = fromHist && SCROLL_MEMORY ? go.y : null; go.y = null;
     var resumeY = tid ? go.resume : null; go.resume = null;   // "קראתי לאחרונה": back to where the member stopped reading
     if (resumeY) backY = resumeY;
-    if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid);
+    if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid, sid);
     function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
     // no animated transition while the guided tour is open (it measures the new page right away) or when the window is not in focus
     if (FEATURES.luxe && !STILL && document.startViewTransition && mainEl.isConnected && document.visibilityState === "visible" && ui.tour == null && document.hasFocus()) {

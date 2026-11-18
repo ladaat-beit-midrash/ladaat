@@ -68,9 +68,12 @@
   function recentKey() { return "lx-recent:" + (state && state.me || ""); }
   function recentList() { try { var a = JSON.parse(localStorage.getItem(recentKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function recentSave(a) { try { localStorage.setItem(recentKey(), JSON.stringify(a.slice(0, 8))); } catch (e) {} }
-  function recentTouch(tid) {
+  function recentTouch(tid, sid) {
     var a = recentList(), old = a.find(function (x) { return x.t === tid; });
-    recentSave([{ t: tid, y: old ? old.y : 0 }].concat(a.filter(function (x) { return x.t !== tid; })));
+    // the place and the title are kept too: the page holds only the last days (smallSignIn), so an older article read through a link is not
+    // held after the next sign-in; it stays in the list and opens again by itself (the page reads it when it opens), Moshe's report 18.11.2026
+    var t = thread(tid), e = { t: tid, y: old ? old.y : 0, s: t ? t.spaceId : sid || old && old.s, n: t ? t.title : old && old.n };
+    recentSave([e].concat(a.filter(function (x) { return x.t !== tid; })));
   }
   // "המשך מאיפה שעצרת" (Moshe 15.11.2026): per discussion, the message the member was reading when they stopped (a message, not a pixel:
   // the page above it can grow), and whether they had reached its end. In this browser only, the last 200 discussions
@@ -99,13 +102,17 @@
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
-    var cur = ui.thread, rows = recentList().map(function (r) {
-      var t = thread(r.t); if (!t || t.id === cur || visibleThreads().indexOf(t) === -1) return null;
-      var s = space(t.spaceId); if (!s || s.kind === "chat") return null;
-      return h("li", null, h("button", { class: "navitem recent-item", type: "button", title: t.title + " · " + user(t.author).name,
-        onclick: function () { go.resume = r.y || 0; go(t.spaceId, t.id); } },
-        h("span", { class: "nm", text: t.title })));   // the writer only in the hover title (the simplification scan, 12.11.2026)
+    var cur = ui.thread, list = recentList(), fix = false, rows = list.map(function (r) {
+      if (r.t === cur) return null;
+      var t = thread(r.t), sid = t ? t.spaceId : r.s, title = t ? t.title : r.n;
+      if (t && (r.s !== t.spaceId || r.n !== t.title)) { r.s = t.spaceId; r.n = t.title; fix = true; }   // what it is called, once it is held
+      if (t ? visibleThreads().indexOf(t) === -1 : !(sid && title)) return null;   // one not held now: by what was kept when it was read
+      var s = space(sid); if (!s || s.kind === "chat" || !canSee(s)) return null;
+      return h("li", null, h("button", { class: "navitem recent-item", type: "button", title: title + (t ? " · " + user(t.author).name : ""),
+        onclick: function () { go.resume = r.y || 0; go(sid, r.t); } },
+        h("span", { class: "nm", text: title })));   // the writer only in the hover title (the simplification scan, 12.11.2026)
     }).filter(Boolean).slice(0, 5);
+    if (fix) recentSave(list);
     return rows.length ? foldSection("recent", "קראתי לאחרונה", h("ul", { class: "navlist recent-list" }, rows)) : null;
   }
   function foldSection(key, title, body, forced, extra) {
