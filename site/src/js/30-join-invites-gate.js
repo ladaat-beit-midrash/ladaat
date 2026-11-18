@@ -354,8 +354,8 @@
               r.note ? h("p", null, h("b", { text: "הערות: " }), r.note) : null);
           })),
           app.status !== "approved" ? h("div", { class: "row end" },
-            app.status !== "declined" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "declined"; app.decidedAt = Date.now(); adminLog("דחה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה נדחתה"); } }, "דחייה") : null,
-            app.status !== "paused" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "paused"; app.decidedAt = Date.now(); adminLog("השהה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה הושהתה"); } }, "השהיה") : null,
+            app.status !== "declined" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "declined"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("דחה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה נדחתה"); } }, "דחייה") : null,
+            app.status !== "paused" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "paused"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("השהה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה הושהתה"); } }, "השהיה") : null,
             h("button", { class: "btn sm", type: "button", onclick: function () { approveApp(app); adminLog("אישר את הצטרפותו של " + app.name); save(); render(); toast(app.name + " צורף לבית המדרש"); } }, "אישור והצטרפות")) : null);
       }) : h("div", { class: "panel empty", text: "אין בקשות הצטרפות." }));
   }

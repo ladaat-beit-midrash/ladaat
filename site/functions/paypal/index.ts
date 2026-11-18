@@ -90,15 +90,15 @@ Deno.serve(async (req) => {
       const [member, , ilsText] = String(cap.custom_id || "").split(":");
       if (member !== me) return reply({ error: "התשלום שייך לחבר אחר" }, 403);
       const ils = Math.round(Number(ilsText) * 100) / 100;
-      if (!(ils >= MIN_ILS && ils <= MAX_ILS)) return reply({ error: "סכום לא תקין. פנו להנהלה עם המספר " + cap.id }, 400);
-      if (cap.amount?.currency_code !== "ILS" || !(Number(cap.amount.value) >= withFee(ils))) return reply({ error: "סכום לא צפוי. פנו להנהלה עם המספר " + cap.id }, 400);
+      if (!(ils >= MIN_ILS && ils <= MAX_ILS)) return reply({ error: "סכום לא תקין. פנה להנהלה עם המספר " + cap.id }, 400);
+      if (cap.amount?.currency_code !== "ILS" || !(Number(cap.amount.value) >= withFee(ils))) return reply({ error: "סכום לא צפוי. פנה להנהלה עם המספר " + cap.id }, 400);
       const { data: s } = await admin.from("settings").select("value").eq("key", "billing").maybeSingle();
       const credits = Math.round(ils * 100 / (Number(s?.value?.agorot) || 1));
       // the books record the package price; the fee part went to PayPal. Each capture id counts once (unique provider_ref).
       const { data: balance, error } = await admin.rpc("paypal_add_credits", {
         member: me, credits, amount: ils, ref: "paypal-" + cap.id,
       });
-      if (error) return reply({ error: "התשלום התקבל אבל הקרדיטים לא נרשמו. פנו להנהלה עם המספר " + cap.id }, 500);
+      if (error) return reply({ error: "התשלום התקבל אבל הקרדיטים לא נרשמו. פנה להנהלה עם המספר " + cap.id }, 500);
       return reply({ credits, balance, ref: cap.id });
     }
     return reply({ error: "פעולה לא מוכרת" }, 400);

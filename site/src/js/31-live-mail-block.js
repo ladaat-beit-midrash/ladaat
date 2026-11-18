@@ -183,10 +183,12 @@
         if (!invite && !lnames.length) { err.textContent = "צריך לפחות ממליץ אחד מחברי בית המדרש."; rec1.focus(); return; }
         err.textContent = "שולח…";
         // the server answers a visitor's lookups up to a limit an hour (update-89); past it, it says so, and it is not "not found"
-        Promise.all(lnames.map(function (n) { return window.LADAAT_DB.client.rpc("member_by_name", { member_name: n }).then(function (r) { return { n: n, id: r.data, busy: r.error && r.error.code === "P0001" ? r.error.message : "" }; }); }))
+        Promise.all(lnames.map(function (n) { return window.LADAAT_DB.client.rpc("member_by_name", { member_name: n }).then(function (r) { return { n: n, id: r.data, busy: r.error && r.error.code === "P0001" ? r.error.message : "", net: !!r.error && r.error.code !== "P0001" }; }); }))
           .then(function (found) {
             var busy = found.find(function (x) { return x.busy; });
             if (busy) { err.textContent = busy.busy; return; }
+            // the lookup itself failed (no network, the server did not answer): that is not "not found"
+            if (found.some(function (x) { return x.net; })) { err.textContent = "אין חיבור. בדוק את האינטרנט ונסה שוב."; return; }
             var missing = found.find(function (x) { return !x.id; });
             if (missing) { err.textContent = "לא מצאנו חבר בשם ״" + missing.n + "״. כתוב את השם המלא כפי שהוא רשום בבית המדרש."; return; }
             var ids = found.map(function (x) { return x.id; }).filter(function (x, i, a) { return a.indexOf(x) === i; });

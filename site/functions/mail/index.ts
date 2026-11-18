@@ -546,7 +546,8 @@ Deno.serve(async (req) => {
     if (badAddr.length) return reply({ error: "כתובת לא תקינה: " + badAddr.slice(0, 3).join(", ") }, 400);
     const emails = new Set<string>(free);
     if (ids.length) {
-      const { data: ps } = await sb.from("profiles").select("email").in("id", ids);
+      // a member the management removed (update-66) gets no notice, also through notice_call
+      const { data: ps } = await sb.from("profiles").select("email").in("id", ids).is("removed_at", null);
       for (const p of ps || []) { const e = String(p.email || "").trim().toLowerCase(); if (EMAIL.test(e)) emails.add(e); }
     }
     const list = [...emails];
@@ -562,7 +563,7 @@ Deno.serve(async (req) => {
     if (dry) return reply({ ok: true, recipients: list.length, remaining: r.room });
     // a member's address gets the member's own links; an address that is no member's, plain ones
     const idOf = new Map<string, string>();
-    if (ids.length) { const { data: ps2 } = await sb.from("profiles").select("id, email").in("id", ids); for (const p of ps2 || []) idOf.set(String(p.email || "").trim().toLowerCase(), p.id); }
+    if (ids.length) { const { data: ps2 } = await sb.from("profiles").select("id, email").in("id", ids).is("removed_at", null); for (const p of ps2 || []) idOf.set(String(p.email || "").trim().toLowerCase(), p.id); }
     const mails = await Promise.all(list.map((to) => personal(noticeLetter(to, subject, text), idOf.get(to))));
     const bad = await deliver(mails);
     if (bad.length) await sb.rpc("notice_refund", { cnt: bad.length });
