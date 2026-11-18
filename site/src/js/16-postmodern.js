@@ -205,7 +205,6 @@
   // line says what it is. It stays for that visit, "הבנתי" closes it, and it is kept as seen in the member's own settings (all their computers)
   var ONCE_HINT = {
     faces: "שבעים פנים: כל תשובה היא פן אחד, זו לצד זו, בלי הכרעה. אפשר להצטרף לפן שמדבר אליך, או להוסיף פן משלך.",
-    teiku: "תיקו: כך נחתם דיון שנשאר בלי הכרעה, כמו בגמרא. השאלה נשארת פתוחה, ואפשר להמשיך לחשוב עליה.",
     heart: "איך זה נוגע בי: שורה אישית שהכותב הוסיף אחרי דברי התורה, מה הדברים עושים לו. אפשר להוסיף כזו גם להודעה שלך."
   };
   function onceHint(key) {
@@ -300,31 +299,6 @@
         } }, "＋ פן נוסף")),
       h("div", { class: "faces-foot", text: "כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״." }),
       rest.length ? [h("h3", { class: "disc-head", text: "השיחה על הפנים" }), rest.map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })] : null);
-  }
-
-  // ----- "תיקו" (Moshe 12.11.2026; threads.teiku, update-98.sql): the opener may seal the discussion as a question left open -----
-  // off for now (Moshe 12.11.2026, "להוריד לבינתיים"): nothing of it shows, not in the ⋯ menu, not at the end, not in the list; true brings it back
-  var TEIKU = false;
-  function teikuEl(s, t) {
-    if (!TEIKU) return null;
-    var can = t.author === state.me || isAdmin();
-    if (!t.teiku && ui.teikuDraft === t.id && can) {
-      var inp = h("input", { type: "text", maxlength: "400", "aria-label": "מה נשאר פתוח", placeholder: "מה נשאר פתוח? שורה אחת (לא חובה)" });
-      var seal = function () { t.teiku = { q: inp.value.trim().slice(0, 400), by: state.me, at: Date.now() }; ui.teikuDraft = null; save(); renderMain(); toast("הדיון נחתם בתיקו"); };
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); seal(); } if (e.key === "Escape") { e.stopPropagation(); ui.teikuDraft = null; renderMain(); } });
-      return h("div", { class: "teiku-form" }, h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })), inp,
-        h("div", { class: "heart-row", style: "justify-content:center" },
-          h("button", { class: "act", type: "button", onclick: function () { ui.teikuDraft = null; renderMain(); } }, "ביטול"),
-          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: seal }, "חתימה בתיקו")));
-    }
-    if (!t.teiku) return null;
-    var k = t.teiku, by = k.by || t.author;
-    return h("div", { class: "teiku", role: "note", "aria-label": "תיקו: השאלה נשארת פתוחה" },
-      h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })),
-      h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
-      onceHint("teiku"),
-      h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
-        can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
   }
 
   // ----- the discussions this member may read, light: for "מה זה מזכיר" and "נדודים" (thread_corpus, update-98.sql; the sample site: its own) -----

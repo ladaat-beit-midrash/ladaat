@@ -2150,7 +2150,6 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .modal input:not([type=checkbox]):not([type=radio]):not([type=file]), .modal select, .modal textarea { border-radius: var(--r-m) !important; }
 .modal .btn { border-radius: var(--r-m); }
 .modal a.btn { text-decoration: none; display: inline-flex; align-items: center; }
-#dev-text { font-family: var(--f-body); font-size: .9rem; line-height: 1.6; padding: 12px 14px; border: 1px solid var(--line); background: var(--bg); resize: vertical; }
 .modal .seg, .modal .seg button { border-radius: var(--r-m); }
 .modal .credits-balance { border-radius: var(--r-l); padding: 16px 20px; }
 .modal .pack { border-radius: var(--r-l); padding: 20px 14px 14px; transition: transform .15s ease, box-shadow .15s ease; }
@@ -2241,15 +2240,10 @@ html.luxe #scroller .navitem[aria-current="true"] { background: color-mix(in srg
 html.luxe #main .body a, html.luxe #main .article a:not(.btn) { text-decoration: none; background: linear-gradient(var(--gilt), var(--gilt)) right bottom / 0 1px no-repeat; transition: background-size .25s ease; }
 html.luxe #main .body a:hover, html.luxe #main .article a:not(.btn):hover { background-size: 100% 1px; }
 @media (prefers-reduced-motion: no-preference) {
-  /* windows rise from the bottom of the screen and drop back down when closed; cards below the visible part rise in on scroll */
+  /* windows rise from the bottom of the screen and drop back down when closed */
   html.luxe .overlay.lx-out { animation: lx-fade .3s ease both; pointer-events: none; }
-  html.luxe .lx-wait { opacity: 0; transform: translateY(14px); }
-  html.luxe .lx-wait-up { opacity: 0; transform: translateY(-14px); }
-  html.luxe [data-lx] { transition: opacity .5s ease, transform .5s var(--m-out); }
 }
 /* motion switched off by the member (הגדרות אישיות) */
-html.sw-still .lx-wait, html.sw-still .lx-wait-up { opacity: 1 !important; transform: none !important; }
-html.sw-still [data-lx] { transition: none !important; }
 @keyframes lx-fade { to { opacity: 0; } }
 /* moving through the site, like a Mac: going in, the page slides right and the new one comes in from the left; going back, the reverse.
    Opening a message grows that very message into the next page */
@@ -3595,16 +3589,6 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 .faces-foot { margin: 20px 0 6px; font: .74rem var(--f-body); color: var(--muted); text-align: center; }
 .face-pick { display: flex; align-items: center; gap: 8px; font: .8rem var(--f-body); color: var(--muted); margin: 6px 0; cursor: pointer; }
 /* (7): "תיקו", a discussion that ends with its question left open, with dignity */
-.teiku { margin: 40px auto 34px; text-align: center; max-width: 540px; }
-.teiku-w { display: flex; align-items: center; gap: 18px; }
-.teiku-w::before, .teiku-w::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gilt) 35%, var(--gilt) 65%, transparent); opacity: .7; }
-.teiku-t { font-family: var(--f-display); font-size: 1.7rem; color: var(--accent); letter-spacing: .06em; }
-.teiku-q { font: .92rem/1.7 var(--f-display); color: color-mix(in srgb, var(--ink) 80%, transparent); margin-top: 10px; }
-.teiku-m { font: .72rem var(--f-body); color: var(--muted); margin-top: 8px; }
-.teiku-m button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
-.teiku-form { max-width: 540px; margin: 30px auto; text-align: center; }
-.teiku-form input { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 7px 0; font: .95rem var(--f-display); color: var(--ink); text-align: center; outline: none; margin-top: 12px; }
-.teiku-chip { font: .78rem var(--f-display); color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--gilt) 70%, transparent); padding-bottom: 1px; }
 /* Moshe 12.11.2026, the postmodern ideas (8): "נדודים", a quiet way to a random old discussion */
 .wander-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 5px 4px; font: .84rem var(--f-body); color: var(--accent); cursor: pointer; }
 .wander-btn .ic { width: 16px; height: 16px; }
@@ -3653,7 +3637,6 @@ html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-dur
 .photo-bg .slide:only-child.on { animation: none; transform: none; }
 .post.flash::after, .bubble.flash::after, .article.flash::after { animation-duration: .6s; }
 .panel.daf-card.turning::after { animation: daf-fade .3s ease both; }
-html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
 .mcard-face { transition: transform .3s var(--m-out); }
 /* the measure of gold (Moshe 12.11.2026): blue is the house, gold a touch, about a third. The top bar keeps its gold; in the right sidebar
    the dividers are blue lines with the small ❦ in gold; the small round pictures across the site ring in a fine blue (the business card keeps its gold) */
@@ -4530,33 +4513,6 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // a message opened or closed in the tree, or one arriving live, changes what is ahead
     new MutationObserver(function () { if (ui.thread) update(); }).observe(mainEl, { childList: true, subtree: true });
   })();
-  // luxury layer: on every page, cards rise in each time they are scrolled to, from below when scrolling down and from above when
-  // scrolling up; what is already on screen is left alone, so re-renders never flicker. It is only a transform and an opacity (cheap),
-  // one observer for all cards, and it stops at once when the member turned motion off or the computer asks for reduced motion.
-  // audit 10.11.2026: switched off, scrolling must not move anything (רוח-העיצוב)
-  var SCROLL_RISE = false;
-  if (SCROLL_RISE && LUXE && window.IntersectionObserver && window.MutationObserver) (function () {
-    var scroller = document.getElementById("scroller"), mainEl = document.getElementById("main");
-    if (!scroller || !mainEl) return;
-    var CARDS = ".panel, .post, .article, .member-card, .mcard, .gl-card, .wk-card, .thread-row, .event, .stat";
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        var el = e.target;
-        if (!el.isConnected) { io.unobserve(el); return; }
-        if (STILL || e.isIntersecting) { el.classList.remove("lx-wait", "lx-wait-up"); return; }
-        var below = e.boundingClientRect.top > (e.rootBounds ? e.rootBounds.top : 0);
-        el.classList.toggle("lx-wait", below); el.classList.toggle("lx-wait-up", !below);
-      });
-    }, { root: scroller, rootMargin: "-6px 0px -40px 0px" });
-    var pending = false;
-    new MutationObserver(function () {
-      if (pending) return; pending = true;
-      setTimeout(function () {
-        pending = false;
-        mainEl.querySelectorAll(CARDS).forEach(function (el) { if (!el.hasAttribute("data-lx")) { el.setAttribute("data-lx", ""); io.observe(el); } });
-      }, 30);
-    }).observe(mainEl, { childList: true, subtree: true });
-  })();
   function brandName() { return FEATURES.kollelBrand ? T("site.brand") : "לדעת"; }
   // the site can be installed as an app (manifest.webmanifest); sw.js keeps the app's shell for use without a connection.
   // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, a page in
@@ -5224,8 +5180,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function space(id) { return state.spaces.find(function (s) { return s.id === id; }) || (typeof ui !== "undefined" && ui && ui.dmDraft && ui.dmDraft.id === id ? ui.dmDraft : undefined); }
   function thread(id) { return state.threads.find(function (t) { return t.id === id; }); }
   function members(s) { return s.public ? state.users.map(function (u) { return u.id; }) : s.members; }
-  var PROPOSALS_FORUM = false;   // "הפורום של הפורום": hidden for now (Moshe, 6.11.2026); true brings it back as it was
-  function canSee(s) { if (s.id === "proposals" && !PROPOSALS_FORUM) return false; return s.public || s.members.indexOf(state.me) !== -1; }
+  function canSee(s) { if (s.id === "proposals") return false; return s.public || s.members.indexOf(state.me) !== -1; }
   function spaceTitle(s) {
     if (s.name) return s.name;
     return s.members.filter(function (m) { return m !== state.me; }).map(first).join(", ") || "צ'אט";
@@ -7088,11 +7043,6 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
   }
   // a group heading: with SIDE_LINKS it opens the page of the whole group
-  function sideHead(title, page) {
-    if (!SIDE_LINKS) return title;
-    return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
-      title, h("span", { class: "go", "aria-hidden": "true" }));
-  }
   // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
   // an empty private forum or chat list: one quiet line of text with the action as an inline link (Moshe 10-11.11.2026)
   function sideLine(text, cta, onpick) {
@@ -7137,7 +7087,6 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
-      space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
       // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here
@@ -8863,7 +8812,6 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function glParent(x) { return x.p.replyTo ? (x.t ? x.t.posts : x.s.messages || []).find(function (q) { return q.id === x.p.replyTo; }) : null; }
   function glLikes(p) { var n = 0, r = p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== p.author) n++; }); }); return n; }
   function glTagged(p) { var text = String(p.text || ""); return state.users.filter(function (u) { return u.id !== p.author && text.indexOf("@" + u.name) !== -1; }).map(function (u) { return u.id; }); }
-  function ilDay(ts) { return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" }); }
   // each ranking: { member: number } over the chosen period
   var GL_COUNT = {
     likes: function (xs) { var c = {}; xs.forEach(function (x) { var n = glLikes(x.p); if (n) c[x.p.author] = (c[x.p.author] || 0) + n; }); return c; },
@@ -11043,7 +10991,6 @@ function renderThreadBody(s, t) {
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
           flavorsOf(t).map(function (k) { return h("span", { class: "chip flavor-chip", text: FLAVORS[k] }); }),
           t.faces && !isArticle ? h("span", { class: "chip flavor-chip", text: "שבעים פנים" }) : null,
-          TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
             // the replies: every live message but the opening one (a deleted opening message is not taken off a second time)
@@ -11073,7 +11020,6 @@ function renderThreadBody(s, t) {
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       facesOn ? null : facesOffer(s, t, posts),
-      teikuEl(s, t),
       relatedEl(s, t),
       composer(s, t)
     );
@@ -11366,7 +11312,6 @@ function renderThreadBody(s, t) {
   // line says what it is. It stays for that visit, "הבנתי" closes it, and it is kept as seen in the member's own settings (all their computers)
   var ONCE_HINT = {
     faces: "שבעים פנים: כל תשובה היא פן אחד, זו לצד זו, בלי הכרעה. אפשר להצטרף לפן שמדבר אליך, או להוסיף פן משלך.",
-    teiku: "תיקו: כך נחתם דיון שנשאר בלי הכרעה, כמו בגמרא. השאלה נשארת פתוחה, ואפשר להמשיך לחשוב עליה.",
     heart: "איך זה נוגע בי: שורה אישית שהכותב הוסיף אחרי דברי התורה, מה הדברים עושים לו. אפשר להוסיף כזו גם להודעה שלך."
   };
   function onceHint(key) {
@@ -11461,31 +11406,6 @@ function renderThreadBody(s, t) {
         } }, "＋ פן נוסף")),
       h("div", { class: "faces-foot", text: "כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״." }),
       rest.length ? [h("h3", { class: "disc-head", text: "השיחה על הפנים" }), rest.map(function (p) { return postEl(s, t, p, byId, { flat: true, seen: seen, mode: "flow" }); })] : null);
-  }
-
-  // ----- "תיקו" (Moshe 12.11.2026; threads.teiku, update-98.sql): the opener may seal the discussion as a question left open -----
-  // off for now (Moshe 12.11.2026, "להוריד לבינתיים"): nothing of it shows, not in the ⋯ menu, not at the end, not in the list; true brings it back
-  var TEIKU = false;
-  function teikuEl(s, t) {
-    if (!TEIKU) return null;
-    var can = t.author === state.me || isAdmin();
-    if (!t.teiku && ui.teikuDraft === t.id && can) {
-      var inp = h("input", { type: "text", maxlength: "400", "aria-label": "מה נשאר פתוח", placeholder: "מה נשאר פתוח? שורה אחת (לא חובה)" });
-      var seal = function () { t.teiku = { q: inp.value.trim().slice(0, 400), by: state.me, at: Date.now() }; ui.teikuDraft = null; save(); renderMain(); toast("הדיון נחתם בתיקו"); };
-      inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); seal(); } if (e.key === "Escape") { e.stopPropagation(); ui.teikuDraft = null; renderMain(); } });
-      return h("div", { class: "teiku-form" }, h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })), inp,
-        h("div", { class: "heart-row", style: "justify-content:center" },
-          h("button", { class: "act", type: "button", onclick: function () { ui.teikuDraft = null; renderMain(); } }, "ביטול"),
-          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: seal }, "חתימה בתיקו")));
-    }
-    if (!t.teiku) return null;
-    var k = t.teiku, by = k.by || t.author;
-    return h("div", { class: "teiku", role: "note", "aria-label": "תיקו: השאלה נשארת פתוחה" },
-      h("div", { class: "teiku-w" }, h("span", { class: "teiku-t", text: "תיקו" })),
-      h("div", { class: "teiku-q", text: k.q ? "השאלה נשארת פתוחה: " + k.q : "השאלה נשארת פתוחה." }),
-      onceHint("teiku"),
-      h("div", { class: "teiku-m" }, "נחתם בתיקו בידי " + user(by).name + (k.at && !isNaN(new Date(k.at)) ? " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(new Date(k.at)) : "") + " · אפשר עדיין להוסיף",
-        can ? [" · ", h("button", { type: "button", onclick: function () { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } }, "פתיחת התיקו")] : null));
   }
 
   // ----- the discussions this member may read, light: for "מה זה מזכיר" and "נדודים" (thread_corpus, update-98.sql; the sample site: its own) -----
@@ -14647,7 +14567,6 @@ function renderThreadBody(s, t) {
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
-          TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
@@ -14799,7 +14718,7 @@ function renderThreadBody(s, t) {
       if (!x.t) return false;
       // an older discussion found by the server is not on the page yet: it is read, and until then it is not counted as either
       if (!thread(x.t.id)) { stateLoad(x.t.id); return false; }
-      var st = threadState(x.t); if (st !== f.state && !(f.state === "answered" && st === "teiku")) return false;
+      var st = threadState(x.t); if (st !== f.state) return false;
     }
     return true;
   }
@@ -14827,7 +14746,6 @@ function renderThreadBody(s, t) {
   }
   function stateWaiting() { return Object.keys(STATE_LOAD).filter(function (id) { return !thread(id) && !(window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(id)); }).length; }
   function threadState(t) {
-    if (TEIKU && t.teiku) return "teiku";
     return (t.posts || []).some(function (p) { return !p.deleted && p.author !== t.author && p.author !== AI; }) ? "answered" : "unanswered";
   }
   function searchFilters() {
@@ -14843,7 +14761,7 @@ function renderThreadBody(s, t) {
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),
       sel("when", "כל הזמנים", [["week", "השבוע"], ["month", "החודש"], ["year", "השנה"]]),
       sel("where", "בכל מקום", [["forum", "בפורומים הפתוחים"], ["private", "בקבוצות ובשיחות הפרטיות"], ["chat", "בצ'אטים"]]),
-      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"]].concat(TEIKU ? [["teiku", "תיקו: נשארו בשאלה"]] : [])),
+      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"]]),
       Object.keys(f).some(function (k) { return f[k]; }) ? h("button", { class: "act", type: "button", onclick: function () { ui.sf = {}; renderMain(); } }, "ניקוי הסינון") : null);
   }
   // an empty place: one sentence that explains, and one action (Moshe 12.11.2026)
@@ -16150,9 +16068,6 @@ function renderThreadBody(s, t) {
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
           onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
-        TEIKU && (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
-          onclick: function () { ui.thMore = null; if (t.teiku) { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } else { ui.teikuDraft = t.id; renderMain(); var f = document.querySelector(".teiku-form input"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } } } },
-          icon("check"), t.teiku ? "פתיחת התיקו" : "חתימה בתיקו") : null,
         canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
         del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
         del));
@@ -19317,8 +19232,8 @@ function renderThreadBody(s, t) {
   function renderModal() {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
-    if ((m.kind === "train" || m.kind === "dev") && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "dev" ? devModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
+    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded") closeModal(); } }, box);
     document.body.appendChild(overlay);
@@ -19983,34 +19898,6 @@ function renderThreadBody(s, t) {
       err,
       h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "שמירת ההגדרות")));
     return form;
-  }
-
-  // ---------- development requests: an approved improvement, written as an instruction for Claude ----------
-  function devText(i) {
-    return "בקשת פיתוח לאתר ״לדעת״\n" +
-      "מאת: " + me().name + ", הנהלת בית המדרש · " + dfmt.format(Date.now()) + "\n" +
-      "הקובץ: Desktop\\לדעת\\kikar.html (פורסם בקישור " + PAGE_URL + ")\n\n" +
-      "הרעיון שאושר (הצעה של נציג ה-AI באתר):\n" + i.text + "\n" +
-      (i.reason ? "\nהנימוק: " + i.reason + "\n" : "") +
-      "\nבבקשה: הצע איך ליישם את זה באתר, ואחרי אישורי יישם, בדוק ופרסם באותו קישור. שמור על העיצוב הקיים ועל כל ההתנהגות שכבר עובדת.";
-  }
-  function devModal(m) {
-    var i = (state.aiIdeas || []).find(function (x) { return x.id === m.ideaId; });
-    if (!i) return h("div", { class: "modal" }, h("p", { text: "הרעיון כבר אינו ברשימה." }));
-    var text = devText(i);
-    var box = h("textarea", { id: "dev-text", rows: 10, readonly: true, dir: "rtl" }); box.value = text;
-    function sent() { i.sent = Date.now(); adminLog("שלח לפיתוח את הרעיון ״" + snippet(i.text, 60) + "״"); save(); }
-    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "בקשת פיתוח" },
-      h("h3", { text: "בקשת פיתוח לקלוד" }),
-      h("p", { text: "הרעיון אושר. אם הוא דורש שינוי באתר עצמו, זו ההנחיה המוכנה לקלוד: מעתיקים ומדביקים בשיחה עם קלוד, והוא יציע איך ליישם, ויישם רק אחרי אישורך." }),
-      box,
-      h("div", { class: "row end" },
-        h("button", { class: "btn quiet", type: "button", onclick: function () { ui.modal = { kind: "train", tab: "learn" }; render(); } }, "לא עכשיו"),
-        h("a", { class: "btn quiet", href: "https://claude.ai/new?q=" + encodeURIComponent(text), target: "_blank", rel: "noopener", onclick: sent }, "פתיחה בשיחה חדשה עם Claude"),
-        h("button", { class: "btn", type: "button", onclick: function () {
-          var ok = function () { sent(); toast("ההנחיה הועתקה. הדבק אותה בשיחה עם קלוד"); };
-          try { navigator.clipboard.writeText(text).then(ok, function () { box.select(); toast("ההנחיה מסומנת. לחץ Ctrl+C"); }); } catch (e) { box.select(); toast("ההנחיה מסומנת. לחץ Ctrl+C"); }
-        } }, "העתקת ההנחיה")));
   }
 
   // the representative's suggestions waiting for approval (guidelines and ideas); in the management's "יועץ ה-AI" page and in the representative's window

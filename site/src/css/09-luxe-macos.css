@@ -25,15 +25,10 @@ html.luxe #scroller .navitem[aria-current="true"] { background: color-mix(in srg
 html.luxe #main .body a, html.luxe #main .article a:not(.btn) { text-decoration: none; background: linear-gradient(var(--gilt), var(--gilt)) right bottom / 0 1px no-repeat; transition: background-size .25s ease; }
 html.luxe #main .body a:hover, html.luxe #main .article a:not(.btn):hover { background-size: 100% 1px; }
 @media (prefers-reduced-motion: no-preference) {
-  /* windows rise from the bottom of the screen and drop back down when closed; cards below the visible part rise in on scroll */
+  /* windows rise from the bottom of the screen and drop back down when closed */
   html.luxe .overlay.lx-out { animation: lx-fade .3s ease both; pointer-events: none; }
-  html.luxe .lx-wait { opacity: 0; transform: translateY(14px); }
-  html.luxe .lx-wait-up { opacity: 0; transform: translateY(-14px); }
-  html.luxe [data-lx] { transition: opacity .5s ease, transform .5s var(--m-out); }
 }
 /* motion switched off by the member (הגדרות אישיות) */
-html.sw-still .lx-wait, html.sw-still .lx-wait-up { opacity: 1 !important; transform: none !important; }
-html.sw-still [data-lx] { transition: none !important; }
 @keyframes lx-fade { to { opacity: 0; } }
 /* moving through the site, like a Mac: going in, the page slides right and the new one comes in from the left; going back, the reverse.
    Opening a message grows that very message into the next page */

@@ -158,7 +158,6 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .modal input:not([type=checkbox]):not([type=radio]):not([type=file]), .modal select, .modal textarea { border-radius: var(--r-m) !important; }
 .modal .btn { border-radius: var(--r-m); }
 .modal a.btn { text-decoration: none; display: inline-flex; align-items: center; }
-#dev-text { font-family: var(--f-body); font-size: .9rem; line-height: 1.6; padding: 12px 14px; border: 1px solid var(--line); background: var(--bg); resize: vertical; }
 .modal .seg, .modal .seg button { border-radius: var(--r-m); }
 .modal .credits-balance { border-radius: var(--r-l); padding: 16px 20px; }
 .modal .pack { border-radius: var(--r-l); padding: 20px 14px 14px; transition: transform .15s ease, box-shadow .15s ease; }

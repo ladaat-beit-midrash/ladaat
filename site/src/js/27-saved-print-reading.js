@@ -135,9 +135,6 @@
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
           onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
-        TEIKU && (t.author === state.me || isAdmin()) && t.kind !== "inspiration" ? h("button", { class: "act", type: "button", title: "הדיון נחתם כשאלה פתוחה. אפשר עדיין להוסיף בו",
-          onclick: function () { ui.thMore = null; if (t.teiku) { delete t.teiku; save(); renderMain(); toast("התיקו נפתח"); } else { ui.teikuDraft = t.id; renderMain(); var f = document.querySelector(".teiku-form input"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } } } },
-          icon("check"), t.teiku ? "פתיחת התיקו" : "חתימה בתיקו") : null,
         canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
         del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
         del));

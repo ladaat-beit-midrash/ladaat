@@ -76,16 +76,6 @@ button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
 .faces-foot { margin: 20px 0 6px; font: .74rem var(--f-body); color: var(--muted); text-align: center; }
 .face-pick { display: flex; align-items: center; gap: 8px; font: .8rem var(--f-body); color: var(--muted); margin: 6px 0; cursor: pointer; }
 /* (7): "תיקו", a discussion that ends with its question left open, with dignity */
-.teiku { margin: 40px auto 34px; text-align: center; max-width: 540px; }
-.teiku-w { display: flex; align-items: center; gap: 18px; }
-.teiku-w::before, .teiku-w::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--gilt) 35%, var(--gilt) 65%, transparent); opacity: .7; }
-.teiku-t { font-family: var(--f-display); font-size: 1.7rem; color: var(--accent); letter-spacing: .06em; }
-.teiku-q { font: .92rem/1.7 var(--f-display); color: color-mix(in srgb, var(--ink) 80%, transparent); margin-top: 10px; }
-.teiku-m { font: .72rem var(--f-body); color: var(--muted); margin-top: 8px; }
-.teiku-m button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
-.teiku-form { max-width: 540px; margin: 30px auto; text-align: center; }
-.teiku-form input { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--gilt) 60%, transparent); background: transparent; padding: 7px 0; font: .95rem var(--f-display); color: var(--ink); text-align: center; outline: none; margin-top: 12px; }
-.teiku-chip { font: .78rem var(--f-display); color: var(--accent); border-bottom: 1px solid color-mix(in srgb, var(--gilt) 70%, transparent); padding-bottom: 1px; }
 /* Moshe 12.11.2026, the postmodern ideas (8): "נדודים", a quiet way to a random old discussion */
 .wander-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; padding: 5px 4px; font: .84rem var(--f-body); color: var(--accent); cursor: pointer; }
 .wander-btn .ic { width: 16px; height: 16px; }
@@ -134,7 +124,6 @@ html.sw-quiet *, html.sw-quiet *::before, html.sw-quiet *::after { animation-dur
 .photo-bg .slide:only-child.on { animation: none; transform: none; }
 .post.flash::after, .bubble.flash::after, .article.flash::after { animation-duration: .6s; }
 .panel.daf-card.turning::after { animation: daf-fade .3s ease both; }
-html.luxe [data-lx] { transition: opacity .25s ease, transform .25s var(--m-out); }
 .mcard-face { transition: transform .3s var(--m-out); }
 /* the measure of gold (Moshe 12.11.2026): blue is the house, gold a touch, about a third. The top bar keeps its gold; in the right sidebar
    the dividers are blue lines with the small ❦ in gold; the small round pictures across the site ring in a fine blue (the business card keeps its gold) */

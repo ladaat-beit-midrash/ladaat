@@ -182,11 +182,6 @@
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
   }
   // a group heading: with SIDE_LINKS it opens the page of the whole group
-  function sideHead(title, page) {
-    if (!SIDE_LINKS) return title;
-    return h("button", { class: "side-link", type: "button", "aria-current": ui.space === page ? "true" : "false", title: "כל ה" + title, onclick: function () { go(page); } },
-      title, h("span", { class: "go", "aria-hidden": "true" }));
-  }
   // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
   // an empty private forum or chat list: one quiet line of text with the action as an inline link (Moshe 10-11.11.2026)
   function sideLine(text, cta, onpick) {
@@ -231,7 +226,6 @@
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0)),
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
-      space("proposals") && canSee(space("proposals")) ? item("proposals", icon("bulb"), "הפורום של הפורום", spaceNew(space("proposals"))) : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
       // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here

@@ -334,34 +334,6 @@
     return form;
   }
 
-  // ---------- development requests: an approved improvement, written as an instruction for Claude ----------
-  function devText(i) {
-    return "בקשת פיתוח לאתר ״לדעת״\n" +
-      "מאת: " + me().name + ", הנהלת בית המדרש · " + dfmt.format(Date.now()) + "\n" +
-      "הקובץ: Desktop\\לדעת\\kikar.html (פורסם בקישור " + PAGE_URL + ")\n\n" +
-      "הרעיון שאושר (הצעה של נציג ה-AI באתר):\n" + i.text + "\n" +
-      (i.reason ? "\nהנימוק: " + i.reason + "\n" : "") +
-      "\nבבקשה: הצע איך ליישם את זה באתר, ואחרי אישורי יישם, בדוק ופרסם באותו קישור. שמור על העיצוב הקיים ועל כל ההתנהגות שכבר עובדת.";
-  }
-  function devModal(m) {
-    var i = (state.aiIdeas || []).find(function (x) { return x.id === m.ideaId; });
-    if (!i) return h("div", { class: "modal" }, h("p", { text: "הרעיון כבר אינו ברשימה." }));
-    var text = devText(i);
-    var box = h("textarea", { id: "dev-text", rows: 10, readonly: true, dir: "rtl" }); box.value = text;
-    function sent() { i.sent = Date.now(); adminLog("שלח לפיתוח את הרעיון ״" + snippet(i.text, 60) + "״"); save(); }
-    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "בקשת פיתוח" },
-      h("h3", { text: "בקשת פיתוח לקלוד" }),
-      h("p", { text: "הרעיון אושר. אם הוא דורש שינוי באתר עצמו, זו ההנחיה המוכנה לקלוד: מעתיקים ומדביקים בשיחה עם קלוד, והוא יציע איך ליישם, ויישם רק אחרי אישורך." }),
-      box,
-      h("div", { class: "row end" },
-        h("button", { class: "btn quiet", type: "button", onclick: function () { ui.modal = { kind: "train", tab: "learn" }; render(); } }, "לא עכשיו"),
-        h("a", { class: "btn quiet", href: "https://claude.ai/new?q=" + encodeURIComponent(text), target: "_blank", rel: "noopener", onclick: sent }, "פתיחה בשיחה חדשה עם Claude"),
-        h("button", { class: "btn", type: "button", onclick: function () {
-          var ok = function () { sent(); toast("ההנחיה הועתקה. הדבק אותה בשיחה עם קלוד"); };
-          try { navigator.clipboard.writeText(text).then(ok, function () { box.select(); toast("ההנחיה מסומנת. לחץ Ctrl+C"); }); } catch (e) { box.select(); toast("ההנחיה מסומנת. לחץ Ctrl+C"); }
-        } }, "העתקת ההנחיה")));
-  }
-
   // the representative's suggestions waiting for approval (guidelines and ideas); in the management's "יועץ ה-AI" page and in the representative's window
   function aiPropList() {
     var props = state.proposals;

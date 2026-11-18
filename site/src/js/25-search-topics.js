@@ -34,7 +34,6 @@
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
-          TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
@@ -186,7 +185,7 @@
       if (!x.t) return false;
       // an older discussion found by the server is not on the page yet: it is read, and until then it is not counted as either
       if (!thread(x.t.id)) { stateLoad(x.t.id); return false; }
-      var st = threadState(x.t); if (st !== f.state && !(f.state === "answered" && st === "teiku")) return false;
+      var st = threadState(x.t); if (st !== f.state) return false;
     }
     return true;
   }
@@ -214,7 +213,6 @@
   }
   function stateWaiting() { return Object.keys(STATE_LOAD).filter(function (id) { return !thread(id) && !(window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(id)); }).length; }
   function threadState(t) {
-    if (TEIKU && t.teiku) return "teiku";
     return (t.posts || []).some(function (p) { return !p.deleted && p.author !== t.author && p.author !== AI; }) ? "answered" : "unanswered";
   }
   function searchFilters() {
@@ -230,7 +228,7 @@
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),
       sel("when", "כל הזמנים", [["week", "השבוע"], ["month", "החודש"], ["year", "השנה"]]),
       sel("where", "בכל מקום", [["forum", "בפורומים הפתוחים"], ["private", "בקבוצות ובשיחות הפרטיות"], ["chat", "בצ'אטים"]]),
-      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"]].concat(TEIKU ? [["teiku", "תיקו: נשארו בשאלה"]] : [])),
+      sel("state", "כל הדיונים", [["answered", "דיונים שנענו"], ["unanswered", "דיונים שעוד לא נענו"]]),
       Object.keys(f).some(function (k) { return f[k]; }) ? h("button", { class: "act", type: "button", onclick: function () { ui.sf = {}; renderMain(); } }, "ניקוי הסינון") : null);
   }
   // an empty place: one sentence that explains, and one action (Moshe 12.11.2026)

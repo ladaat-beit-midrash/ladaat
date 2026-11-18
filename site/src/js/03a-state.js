@@ -184,8 +184,7 @@
   function space(id) { return state.spaces.find(function (s) { return s.id === id; }) || (typeof ui !== "undefined" && ui && ui.dmDraft && ui.dmDraft.id === id ? ui.dmDraft : undefined); }
   function thread(id) { return state.threads.find(function (t) { return t.id === id; }); }
   function members(s) { return s.public ? state.users.map(function (u) { return u.id; }) : s.members; }
-  var PROPOSALS_FORUM = false;   // "הפורום של הפורום": hidden for now (Moshe, 6.11.2026); true brings it back as it was
-  function canSee(s) { if (s.id === "proposals" && !PROPOSALS_FORUM) return false; return s.public || s.members.indexOf(state.me) !== -1; }
+  function canSee(s) { if (s.id === "proposals") return false; return s.public || s.members.indexOf(state.me) !== -1; }
   function spaceTitle(s) {
     if (s.name) return s.name;
     return s.members.filter(function (m) { return m !== state.me; }).map(first).join(", ") || "צ'אט";

@@ -447,33 +447,6 @@
     // a message opened or closed in the tree, or one arriving live, changes what is ahead
     new MutationObserver(function () { if (ui.thread) update(); }).observe(mainEl, { childList: true, subtree: true });
   })();
-  // luxury layer: on every page, cards rise in each time they are scrolled to, from below when scrolling down and from above when
-  // scrolling up; what is already on screen is left alone, so re-renders never flicker. It is only a transform and an opacity (cheap),
-  // one observer for all cards, and it stops at once when the member turned motion off or the computer asks for reduced motion.
-  // audit 10.11.2026: switched off, scrolling must not move anything (רוח-העיצוב)
-  var SCROLL_RISE = false;
-  if (SCROLL_RISE && LUXE && window.IntersectionObserver && window.MutationObserver) (function () {
-    var scroller = document.getElementById("scroller"), mainEl = document.getElementById("main");
-    if (!scroller || !mainEl) return;
-    var CARDS = ".panel, .post, .article, .member-card, .mcard, .gl-card, .wk-card, .thread-row, .event, .stat";
-    var io = new IntersectionObserver(function (es) {
-      es.forEach(function (e) {
-        var el = e.target;
-        if (!el.isConnected) { io.unobserve(el); return; }
-        if (STILL || e.isIntersecting) { el.classList.remove("lx-wait", "lx-wait-up"); return; }
-        var below = e.boundingClientRect.top > (e.rootBounds ? e.rootBounds.top : 0);
-        el.classList.toggle("lx-wait", below); el.classList.toggle("lx-wait-up", !below);
-      });
-    }, { root: scroller, rootMargin: "-6px 0px -40px 0px" });
-    var pending = false;
-    new MutationObserver(function () {
-      if (pending) return; pending = true;
-      setTimeout(function () {
-        pending = false;
-        mainEl.querySelectorAll(CARDS).forEach(function (el) { if (!el.hasAttribute("data-lx")) { el.setAttribute("data-lx", ""); io.observe(el); } });
-      }, 30);
-    }).observe(mainEl, { childList: true, subtree: true });
-  })();
   function brandName() { return FEATURES.kollelBrand ? T("site.brand") : "לדעת"; }
   // the site can be installed as an app (manifest.webmanifest); sw.js keeps the app's shell for use without a connection.
   // A new version (every upload) is looked for when the page comes back to the front and every half hour; once it took over, a page in
