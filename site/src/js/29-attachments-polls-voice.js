@@ -505,7 +505,7 @@
       guideText(s.id) +
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
-      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו:\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
+      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (רקע בלבד: אל תענה על הודעות קודמות, אלא אם הבקשה מבקשת זאת):\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "כותב…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;
@@ -579,7 +579,7 @@
     if (!c.allowPublic || !aiUse("post", s)) return false;
     var request = text.replace(tagRe, " ");
     if (!tagged) request = request.slice(name.length);
-    request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "השב על ההודעה הזו.";
+    request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "(החבר רק קרא לך בשמך, בלי בקשה. ענה בשורה אחת חמה, למשל ״כאן. במה אפשר לעזור?״, ואל תענה על הודעות קודמות.)";
     if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }   // with the per-request routing, always (triageOn)
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;

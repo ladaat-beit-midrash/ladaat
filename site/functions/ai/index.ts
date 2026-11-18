@@ -245,12 +245,15 @@ const PROMPTS: Record<string, string> = {
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
     "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
     "התאם את הטון להקשר: בפורום הנטייה היא ללשון בית המדרש, אבל שאלה קלה, תודה, שאלה טכנית או שאלה על האתר, ושיחת חולין, מקבלות תשובה קצרה וחברית, שורה עד שלוש, בלי כותרת.\n" +
+    "הבקשה היא רק מה שנכתב אליך עכשיו; השיחה שלפניה היא רקע. קריאה בשמך בלבד, או ״עובד?״, מקבלת תשובה קצרה, ולא תשובה על הודעות קודמות.\n" +
     "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.",
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
   postChat: "תפקידך: נציג ה-AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
     "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
     "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
-    "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשצריך מראה מקום, כתוב אותו בקצרה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.",
+    "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.\n" +
+    "הבקשה היא רק מה שנכתב אליך עכשיו. ״עובד?״ או קריאה בשמך בלבד הם פנייה אליך, ומקבלים תשובה של שורה (״כאן, עובד. במה אפשר לעזור?״). שאלה עליך, על הסגנון שלך או על האתר, ענה עליה בפשטות, בלי לנתח אותה.\n" +
+    "אל תפתח בשם מושגי לרעיון, ואל תפרש מה ״בעצם״ שאלו. אל תביא מקורות אלא אם ביקשו, ולעולם אל תמציא דף או פרק: כשאינך בטוח, בלי מראה מקום.",
   summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
     "אורך: עד 300 מילים, אלא אם החומר מחייב יותר.\n" +
     "מבנה: כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•.\n" +
@@ -690,6 +693,13 @@ Deno.serve(async (req) => {
       let d: any = null;
       try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
       catch (e) { if (!(e instanceof AIError)) throw e; }
+      // the light model sometimes slips letters of another script into a Hebrew word (seen 18.11: "ציפيت"): one more try, and then they are
+      // taken out (the same check as the monthly texts)
+      const ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
+      if (d && ALIEN.test(String(d.text || ""))) {
+        try { const t2 = await PROVIDERS.gemini(turns, sys, true, { ...b, gate }); const d2 = parseJSON(t2.text); if (d2 && !ALIEN.test(String(d2.text || ""))) d = d2; } catch { /* keep the first */ }
+        d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
+      }
       const own = String(d?.text || "").trim();
       const what = ["answer", "strong", "reason", "site"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (what === "strong" || !d) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
@@ -749,7 +759,8 @@ Deno.serve(async (req) => {
 
     // a post in the AI's name, written here with the member who asked for it
     if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
-      const p = body.post, text = unmask(a.text, known).trim();
+      const p = body.post, raw = unmask(a.text, known).trim();
+      const text = pkind === "postChat" ? raw.replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim() : raw;
       // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
       if (isId(p.thread)) {
         const { data: th } = await asMe.from("threads").select("id").eq("id", p.thread).maybeSingle();
