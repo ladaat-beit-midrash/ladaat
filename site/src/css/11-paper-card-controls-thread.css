@@ -18,7 +18,6 @@
 .mcard-bio { margin: 0; padding-inline: 6px; font-size: .86rem; color: #46586b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mcard-foot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 6px 2px; font-size: .78rem; color: #46586b;
   border-top: 1px solid rgb(35 64 94 / .28); }
-.mcard-since { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mcard-mail { flex: none; margin-right: auto; color: #23405e; text-decoration: none; border-bottom: 1px solid rgb(35 64 94 / .35); }
 .mcard-mail:hover { border-bottom-color: #23405e; }
 .mcard .mcard-face .mcard-main .av.av:not(.ai) { width: 58px !important; height: 58px !important; font-size: 1.3rem !important; flex: none; --av-bg: #fdfbf6; color: #23405e !important;
@@ -209,10 +208,7 @@ html.sw-still *, html.sw-still *::before, html.sw-still *::after { animation: no
 .hov-reacts button:hover, .chat-menu-reacts button:hover { color: var(--ink); }
 .hov-reacts button.on, .chat-menu-reacts button.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
 .react-pill.mine .ic, .react[aria-pressed="true"] .ic, .hov-reacts button.on .ic, .chat-menu-reacts button.on .ic { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
-.acts-sep { flex: none; width: 1px; height: 14px; margin: 0 6px; background: var(--line); }
 /* audit 10.11.2026: after the thin line, the keeping actions rest at half voice and come up with the message under the pointer or in focus */
-.post .acts-sep ~ .act, .article .acts-sep ~ .act { transition: opacity var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
-.post:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]), .article:not(:hover):not(:focus-within) .acts-sep ~ .act:not([aria-pressed="true"]) { opacity: .5; }
 /* Moshe 12.11.2026, a quieter page: under each message only "השב" stands at rest, in a calm blue; the rest (.sec) comes up softly with the
    message under the pointer or in keyboard focus. What the member gave (a saved message) stays in view; an open "⋯" keeps its row open */
 .acts .sec { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
@@ -245,8 +241,6 @@ body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; pa
 .panel.await h4 { display: flex; align-items: center; gap: 8px; }
 .aw-n { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: var(--r-pill); display: inline-grid; place-items: center; font-size: .74rem; font-weight: 700;
   font-family: var(--f-body); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gilt) 40%, transparent); font-variant-numeric: tabular-nums; }
-.aw-week { margin: -2px 16px 6px; font-size: .84rem; color: var(--muted); }
-.aw-wk { margin-inline-end: 8px; padding-inline-end: 8px; font-weight: 600; color: color-mix(in srgb, var(--accent) 75%, var(--ink)); border-inline-end: 1px solid var(--line); }
 .aw-list .aw-li { display: flex; align-items: center; gap: 4px; padding-inline-end: 14px; }
 .aw-list .aw-li .feed-row { flex: 1; min-width: 0; }
 .aw-reply { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border: none; border-radius: var(--r-pill); font: inherit; font-size: .84rem; font-weight: 600; cursor: pointer;

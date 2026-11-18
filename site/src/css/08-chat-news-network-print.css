@@ -56,8 +56,6 @@ div.spoiler.blk.open > .att-spoil { white-space: normal; }
 blockquote.q.jump { cursor: pointer; }
 blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .subtoggle { align-self: flex-start; border: none; background: none; color: var(--accent); font-size: .84rem; font-weight: 700; padding: 0 4px; margin-inline-start: 44px; }
-.thread-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.thread-bar .seg button[aria-pressed="true"] { background: var(--accent); }
 .legend { font-size: .84rem; color: var(--muted); margin: 0; }
 .new-divider { display: flex; align-items: center; gap: 10px; color: var(--accent); font-size: .8rem; font-weight: 700; }
 .new-divider::before, .new-divider::after { content: ""; flex: 1; height: 1px; background: var(--accent); opacity: .5; }
@@ -89,9 +87,6 @@ blockquote.q.jump:hover { border-inline-start-color: var(--accent); }
 .act-list button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: start; padding: 8px 16px; background: none; border: none; }
 .act-list button:hover { background: var(--sunk); }
 .act-list .nm { flex: 1; min-width: 0; }
-.space-new { border-top: 1px solid var(--line); }
-.space-new:first-of-type { border-top: none; }
-.space-new h5 { margin: 0; padding: 12px 16px 2px; font-size: .98rem; display: flex; gap: 8px; align-items: center; }
 .pref { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; }
 .pref small { display: block; color: var(--muted); }
 /* network detail */

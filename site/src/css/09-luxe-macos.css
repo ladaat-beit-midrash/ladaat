@@ -206,7 +206,6 @@ html.side-groups .side h3 .side-add:hover { color: var(--accent); background: co
 #side.side-cats > .cat-top::after { content: "❦"; position: absolute; inset-inline: 0; bottom: -8px; height: 16px; z-index: 4; line-height: 16px; text-align: center; font-size: .7rem; color: var(--gold);
   background: linear-gradient(90deg, transparent 10%, rgb(176 141 69 / .75) 32%, transparent 45%, transparent 55%, rgb(176 141 69 / .75) 68%, transparent 90%) center / 100% 1px no-repeat; }
 #side.side-cats .side-cat h3 { margin: 0 0 6px; padding-inline: 4px; color: var(--muted) !important; font-size: .84rem !important; font-weight: 700 !important; letter-spacing: 0 !important; }
-#side.side-cats .side-cat h3 .side-link { color: inherit; font: inherit; }
 #side.side-cats .side-cat section + section { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 #side.side-cats .side-cat .side-foot { margin: 0; padding: 0; border: none; }
 #side.side-cats .cat-private .fold h3 { margin: 0; padding: 0; }
@@ -275,9 +274,6 @@ html.sw-side-links .side h3 { font-family: var(--f-body) !important; font-size: 
 html.sw-side-links .side h3 .fold-btn, html.sw-side-links .side h3 .side-link { display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; margin: 0; border: none; border-radius: var(--r-s);
   background: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover); }
 html.sw-side-links .side h3 .fold-btn:hover, html.sw-side-links .side h3 .side-link:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); color: var(--accent); }
-html.sw-side-links .side h3 .side-link[aria-current="true"] { background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); }
-html.sw-side-links .side h3 .side-link .go { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); opacity: .5; flex: none; }
-html.sw-side-links .side h3 .side-link:hover .go { opacity: 1; }
 html.sw-side-links .side h3 .side-add { font-size: .8rem; font-weight: 600; padding: 3px 10px 3px 9px; border-color: transparent; background: none; color: var(--accent); cursor: pointer; }
 html.sw-side-links .side h3 .side-add .ic { width: 14px; height: 14px; }
 html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }

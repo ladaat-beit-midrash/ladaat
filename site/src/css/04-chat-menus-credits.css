@@ -139,29 +139,17 @@ kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; 
 .modal-x:hover { background: var(--sunk); border-color: var(--muted); }
 .modal-x .ic { width: 16px; height: 16px; fill: none; stroke: var(--muted); }
 .btn, .btn.quiet { border-radius: var(--r-s); }
-.credits-modal { width: min(680px, 100%) !important; }
 .credits-need { color: var(--danger) !important; font-weight: 600; }
 .credits-balance { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px; background: var(--accent-soft); border-radius: var(--r-s); }
 .credits-balance span { color: var(--muted); }
 .credits-balance b { font-family: var(--f-display); font-size: 1.5rem; color: var(--accent); }
 .packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-/* the credits panel is a sheet that rises from the bottom of the window (the site's popup-rise motion, html.luxe .modal) */
-.overlay:has(.credits-modal) { align-items: end; padding: 0; }
-.modal.credits-modal { width: min(940px, 100%) !important; max-height: 92vh !important; padding: 38px 48px 34px !important; gap: 22px;
-  border-radius: 28px 28px 0 0 !important; clip-path: inset(0 round 28px 28px 0 0) !important; }
-.modal.credits-modal::before { display: none; }
 .credits-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 40px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
 .credits-head h3 { padding: 0 !important; font-size: 1.8rem; line-height: 1.2; }
 .credits-head p { max-width: 50ch; margin: 8px 0 10px; line-height: 1.7; }
 .modal .credits-head .credits-balance { flex: none; flex-direction: column; align-items: flex-start; gap: 0; padding: 0 !important; background: none; border-radius: 0; text-align: start; }
 .credits-balance small { color: var(--muted); font-size: .84rem; }
 .credits-balance b { font-size: 2.8rem !important; line-height: 1.05; font-weight: 700; }
-.modal.credits-modal h4 { margin: 0; font-size: .82rem; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
-.modal.credits-modal .packs { gap: 14px; }
-.modal.credits-modal .pack { padding: 24px 14px 16px; border-radius: var(--r-l); background: var(--surface); box-shadow: none; transform: none; }
-.modal.credits-modal .pack:hover { transform: none; box-shadow: none; border-color: var(--accent); }
-.modal.credits-modal .pack.best { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.modal.credits-modal .pack-credits b { font-size: 2.3rem; }
 .credits-more { border-top: 1px solid var(--line); padding-top: 12px; }
 .credits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; list-style: none; }
 .credits-more > summary::before { content: "›"; display: inline-block; margin-inline-end: 8px; transition: transform .2s ease; }
@@ -199,7 +187,6 @@ kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; 
 .sw-fee-note { margin-top: 2px; }
 .pack { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: center; text-align: center; border: 1px solid var(--line); border-radius: var(--r-m); padding: 16px 12px 12px; background: var(--surface); }
 .pack.best { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.pack-tag { position: absolute; top: -10px; background: var(--accent); color: var(--accent-ink); font-size: .72rem; font-weight: 700; border-radius: var(--r-pill); padding: 1px 10px; }
 .pack-name { font-size: .82rem; color: var(--muted); font-weight: 600; }
 .pack-credits { color: var(--muted); }
 .pack-credits b { font-family: var(--f-display); font-size: 2rem; color: var(--ink); }

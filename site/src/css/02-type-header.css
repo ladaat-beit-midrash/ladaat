@@ -202,7 +202,6 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 #side h3 { font-size: .92rem; letter-spacing: .03em; }
 .top .pub-btn, .top .admin-btn, .top .me-btn { font-size: .92rem !important; }
 .tour { position: fixed; inset: 0; z-index: 40; }
-.tour-dim { position: fixed; inset: 0; background: rgb(12 22 36 / .55); }
 .tour-spot { position: fixed; border-radius: var(--r-m); box-shadow: 0 0 0 9999px rgb(12 22 36 / .55), 0 0 0 2px var(--gilt), 0 0 22px 4px rgb(233 214 168 / .35); pointer-events: none;
   transition: left .45s var(--m-inout), top .45s var(--m-inout), width .45s var(--m-inout), height .45s var(--m-inout), box-shadow .3s ease; }
 .tour-spot.is-center { box-shadow: 0 0 0 9999px rgb(12 22 36 / .55), 0 0 0 0 transparent; }

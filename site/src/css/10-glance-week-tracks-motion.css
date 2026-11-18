@@ -1,12 +1,6 @@
 /* GLANCE: "בית המדרש במבט", hairline status cards on a three-column grid; the week card leads, the map runs wide */
 .glance { display: flex; flex-direction: column; gap: 18px; }
 /* the management's own controls on each window: two quiet text buttons and, when editing, one hairline row */
-.gl-admin { display: flex; gap: 14px; align-items: center; padding-top: 2px; font-size: .78rem; }
-.gl-admin .act { padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
-.gl-admin .act:hover { color: var(--accent); text-decoration-color: var(--accent); }
-.gl-edit { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0 4px; }
-.gl-edit input { flex: 1 1 200px; min-width: 0; padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); font: inherit; font-size: .9rem; }
-.gl-off { opacity: .55; border-style: dashed; }
 .wk-sub { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 /* every row's cards share one height and dense flow fills any gap, so the three columns never show a hole */
 .gl-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; grid-auto-flow: row dense; }
@@ -42,7 +36,6 @@
 .learning-now .ic, .mcard-learning .ic { width: 12px; height: 12px; flex: none; }
 .learning-now > span, .mcard-learning > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .learning-now.big { font-size: .9rem; color: var(--ink); }
-.mcard-learning { margin-top: 3px; font-size: .8rem; opacity: .85; color: inherit; }
 .learn-edit { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .learn-edit > .ic { width: 15px; height: 15px; color: var(--muted); }
 .learn-edit input { flex: 1; min-width: 220px; max-width: 360px; }
@@ -88,8 +81,6 @@
 .trk-turn { display: inline-flex; align-items: center; gap: 8px; }
 .trk-done { color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; }
 .trk-empty { display: flex; align-items: center; gap: 10px; font-size: .88rem; color: var(--muted); }
-.trk-go { cursor: pointer; border-radius: var(--r-m); outline: none; }
-.trk-go:hover .trk, .trk-go:focus-visible .trk { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 /* the tracks in the right sidebar: one quiet row each, a hairline bar in blue */
 .trk-side { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 7px 10px; border: none; border-radius: 8px; background: none; cursor: pointer; font: inherit; color: var(--ink); text-align: start; }
 .trk-side:hover, .trk-side[aria-current="true"] { background: color-mix(in srgb, var(--accent) 7%, transparent); }
@@ -309,36 +300,7 @@ html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both
   .saved-in { animation: home-card-in var(--m-panel) var(--m-out) both; }
 }
 /* "השבוע שלך": three quiet figures divided by hairlines, people as small chips, the busy discussions as a hairline list; gold only as a fine line under the title */
-.wk h4::after { content: ""; display: block; width: 28px; height: 1px; margin-top: 7px; background: var(--pres-gold); opacity: .75; }
-.wk-busy .wk-sub { color: var(--ink); font-weight: 700; font-size: .92rem; padding-bottom: 7px; margin-bottom: 4px; background: linear-gradient(90deg, transparent, var(--gilt) 30%, var(--gilt) 70%, transparent) bottom / 100% 1px no-repeat; }
-.wk-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 6px 16px 10px; border-block: 1px solid var(--line); }
-.wk-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 12px 6px 10px; text-align: center; }
-.wk-stat + .wk-stat { border-inline-start: 1px solid var(--line); }
-.wk-stat b { font-family: var(--f-display); font-weight: 700; font-size: 1.85rem; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-.wk-stat span { font-size: .74rem; color: var(--muted); letter-spacing: .01em; }
-.wk-people { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 16px; }
-.wk-lbl { flex: none; min-width: 66px; font-size: .78rem; color: var(--muted); }
-.wk-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.wk-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 2px; padding-inline: 3px 10px; border: none; border-radius: var(--r-pill); cursor: pointer;
-  background: color-mix(in srgb, var(--ink) 4%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent); font: inherit; font-size: .82rem; color: var(--ink); }
-.wk-chip:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
-.wk-chip .av.sm { width: 22px; height: 22px; font-size: .66rem; }
-.wk-more { font-size: .78rem; color: var(--muted); }
-.wk-busy { margin-top: 8px; padding: 0 16px 6px; }
 .wk-sub { padding-bottom: 6px; font-size: .74rem; color: var(--muted); letter-spacing: .02em; }
-.wk-busy ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.wk-busy li + li { border-top: 1px solid var(--line); }
-.wk-busy button { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 9px 0; border: none; background: none; font: inherit; text-align: start; color: var(--ink); cursor: pointer; }
-.wk-busy .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-display); font-size: .98rem; }
-.wk-busy .n { flex: none; font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.wk-busy button:hover .nm { color: var(--accent); }
-/* on the first arrival of the home page, the three figures settle in one after another (the card itself comes in with the others) */
-@media (prefers-reduced-motion: no-preference) {
-  .home-grid.home-in .wk-stat { animation: home-card-in .3s var(--m-out) both; }
-  .home-grid.home-in .wk-stat:nth-child(1) { animation-delay: .14s; }
-  .home-grid.home-in .wk-stat:nth-child(2) { animation-delay: .2s; }
-  .home-grid.home-in .wk-stat:nth-child(3) { animation-delay: .26s; }
-}
 @keyframes home-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 /* one's own message laid in place from the writing box: only the soft glow here (the travel itself is drawn from the script) */
 @media (prefers-reduced-motion: no-preference) {

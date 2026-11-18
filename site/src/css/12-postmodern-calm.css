@@ -200,7 +200,6 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   background-size: var(--h-line-w) 1.5px; background-position: right 0 top -12px; transition: background-size .6s var(--m-out); }
 .panel > h4:first-child, .wk h4:first-child, .sec-h:first-child, .gd-start > h3:first-child, .ruach > h3:first-child { margin-top: 0; }
 .panel:hover > h4, .mo-card:hover .mo-sub, :hover > h3.disc-head, .wk:hover h4, :hover > .sec-h, .gd-start:hover > h3, .gd-sec:hover > h3, .ruach:hover > h3 { background-size: var(--h-line-w-on) 1.5px; }
-.wk h4::after { display: none; }   /* the old short gold line under the week's headings gives way to the shared one */
 html.sw-still :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h, .gd-start > h3, .gd-sec > h3, .ruach > h3) { transition: none; }
 @media (prefers-reduced-motion: reduce) { :is(.panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h, .gd-start > h3, .gd-sec > h3, .ruach > h3) { transition: none; } }
 /* Moshe 12.11.2026, fine scrollbars in the right sidebar, the chat, the menus, the bell and the windows (the page's own scrollbar stays as it is):

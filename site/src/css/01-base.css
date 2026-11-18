@@ -118,7 +118,6 @@ img.av { object-fit: cover; }
 .av.on[data-pres]::after { content: ""; position: absolute; top: calc(14.6% - var(--pd) / 2); right: calc(14.6% - var(--pd) / 2); width: var(--pd); height: var(--pd);
   box-sizing: border-box; border-radius: 50%; background: color-mix(in srgb, var(--pres) 88%, var(--surface)); box-shadow: 0 0 0 var(--pr) var(--surface); pointer-events: none; }
 /* on the business card: the same blue point in its top corner, inside the gold frame, with a light ring and only a faint halo that breathes slowly */
-.mcard-face > .mcard-pres { position: absolute; top: 18px; right: 18px; width: 7px; height: 7px; margin: 0; z-index: 2; box-shadow: 0 0 0 2px rgb(255 255 255 / .85); }
 .mcard-pres::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, color-mix(in srgb, var(--pres) 28%, transparent), transparent 68%); opacity: .3; }
 @media (prefers-reduced-motion: no-preference) { .mcard-pres.on::after { animation: pres-breathe 5s ease-in-out infinite; } }
@@ -151,7 +150,6 @@ img.av { object-fit: cover; }
 .vp-time { flex: none; font-variant-numeric: tabular-nums; font-size: .8rem; color: var(--muted); min-width: 2.4em; text-align: end; }
 .vp-speed { flex: none; border: none; background: none; color: var(--muted); font: inherit; font-size: .76rem; cursor: pointer; padding: 2px 4px; transition: color .18s ease; }
 .vp-speed:hover { color: var(--accent); }
-.vp-foot { padding: 4px 12px 0; }
 .vp-txbtn, .vp-tx-x { font-size: .78rem; color: var(--muted); transition: color .18s ease; }
 .vp-txbtn:hover, .vp-tx-x:hover { color: var(--accent); }
 .vp-tx { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 10px 14px 4px; border-top: 1px solid var(--line); animation: vp-in .28s ease; }

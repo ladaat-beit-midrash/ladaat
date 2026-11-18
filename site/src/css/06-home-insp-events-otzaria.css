@@ -201,7 +201,6 @@ a.brand-box:hover { opacity: .86; }
 /* the "+ תגית" chips: a thin solid hairline in the site blue (Moshe: no dashes; he chose blue over gold) */
 .add-tag { border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent) !important; color: var(--accent) !important; }
 .add-tag:hover, .tag-pick:hover { border-color: var(--accent) !important; background: var(--accent-soft); }
-.tag-input { padding: 4px 10px; border: 1px solid var(--accent); border-radius: var(--r-pill); background: var(--surface); font-size: .85rem; width: 160px; }
 .search { position: relative; flex: 1; max-width: 380px; min-width: 180px; }
 .search input { width: 100%; padding: 7px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--bg); }
 mark { background: var(--lock-soft); color: inherit; border-radius: var(--r-s); padding: 0 2px; }
