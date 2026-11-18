@@ -182,14 +182,14 @@
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
       // a PDF is shown inside the post, in a frame of its own that scrolls
       if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
-        h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name })), pdfView(a, p.id));
+        docxCard(a, "PDF", "מסמך PDF"), pdfView(a, p.id));   // the same card as a Word file, with "הורדה" (18.11.2026: a PDF had no way to download it)
       return h("button", { class: "att-file", type: "button", onclick: function () { openModal({ kind: "file", file: a }); } }, icon("clip"), h("span", { text: a.name }),
         h("span", { class: "where", text: !a.size ? "" : a.size < 1024 * 1024 ? Math.max(1, Math.round(a.size / 1024)) + " KB" : (a.size / 1024 / 1024).toFixed(1) + " MB" }));
     }));
   }
   // a Word file: a quiet card as wide as a PDF, with its name, its size and "הורדה"; it is only downloaded (Content-Disposition: attachment), never opened here
   function fileSize(n) { return !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB"; }
-  function docxCard(a) {
+  function docxCard(a, mark, kindName) {
     var btn = h("button", { class: "btn quiet sm", type: "button", onclick: function () {
       if (a.data && !LIVE) { var x = h("a", { href: dataToBlobUrl(a.data), download: a.name }); document.body.appendChild(x); x.click(); x.remove(); return; }
       if (!a.path || !LIVE) return;
@@ -198,8 +198,8 @@
         function () { btn.disabled = false; toast("הקובץ לא זמין כרגע."); });
     } }, icon("download"), "הורדה");
     return h("div", { class: "att-doc" },
-      h("span", { class: "att-doc-ic", "aria-hidden": "true" }, "W"),
-      h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: ["מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
+      h("span", { class: "att-doc-ic", "aria-hidden": "true" }, mark || "W"),
+      h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: [kindName || "מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
       btn);
   }
   // A Word file is read inside the message as well: mammoth.js (kept on this site, mammoth.browser.min.js, loaded only when a Word file is
