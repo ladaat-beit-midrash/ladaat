@@ -99,7 +99,9 @@ async function memberCapNow(admin: any, fallback: number): Promise<number> {
 // The site's voice (the assistant's answers, the summaries, the mail) stays with Gemini. settings.ai.router may give another order
 const ROUTER_LIGHT = ["cerebras:qwen-3.8-27b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free", "groq:openai/gpt-oss-120b"];
 const ROUTER_THINK = ["cerebras:gpt-oss-120b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
-const ROUTER: Record<string, string[]> = { tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK, faces: ROUTER_LIGHT };
+// "reason": the representative's request that Gemini judged better for a thinking model (logic, a calculation, code, English; Moshe 18.11.2026)
+const ROUTER_REASON = ["cerebras:gpt-oss-120b", "groq:openai/gpt-oss-120b", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
+const ROUTER: Record<string, string[]> = { reason: ROUTER_REASON, tags: ROUTER_LIGHT, title: ROUTER_LIGHT, chazara: ROUTER_LIGHT, learn: ROUTER_THINK, advise: ROUTER_THINK, faces: ROUTER_LIGHT };
 // each task to the model that is best at it (Moshe 15.11.2026, by the calibration): sorting into JSON goes first to Cerebras qwen (accurate, a
 // second, and it leaves Gemini's quota to the writing), the analysis for the management to gpt-oss-120b; Gemini is their backup. Everything a
 // member reads stays first with Gemini, the only one of them that wrote living Hebrew. settings.ai.routerFirst may change the list
@@ -242,9 +244,11 @@ const PROMPTS: Record<string, string> = {
     "מבנה: פנייה עניינית לכלל המשתתפים. מותרת כותרת אחת בשורה שמתחילה ב-##, ותבליטים שמתחילים ב-•.\n" +
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
     "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
+    "התאם את הטון להקשר: בפורום הנטייה היא ללשון בית המדרש, אבל שאלה קלה, תודה, שאלה טכנית או שאלה על האתר, ושיחת חולין, מקבלות תשובה קצרה וחברית, שורה עד שלוש, בלי כותרת.\n" +
     "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.",
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
   postChat: "תפקידך: נציג ה-AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
+    "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
     "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
     "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשצריך מראה מקום, כתוב אותו בקצרה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.",
   summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
@@ -616,8 +620,8 @@ Deno.serve(async (req) => {
     // The management can switch the choice off (settings › billing.memberGemini = false).
     // the representative's message, per request (Moshe 18.11.2026): Gemini first decides whether it can do this well itself, and answers;
     // only what needs the strong model goes to Claude. The site decides, not the member (body.engine is not read here). Going to Claude costs
-    // the member credits: until the management decides otherwise (settings.ai.triageAutoCharge = true), the member is asked first
-    // (code "needs_strong"; the click comes back with body.strong). settings.ai.triage = false turns the whole step off
+    // the member credits, so the member is asked first, always (Moshe 18.11.2026: "שיאשר קודם"; code "needs_strong", and the click comes back
+    // with body.strong). settings.ai.triage = false turns the whole step off
     const triage = kind === "post" && c.triage !== false && body.strong !== true && route === "claude" && !!PROVIDERS.gemini;
     if (triage) route = "gemini";
     const chosenGemini = !triage && body.strong !== true && body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
@@ -663,9 +667,16 @@ Deno.serve(async (req) => {
     }
     let sys = systemFor(pkind, route, json, c.prompts || {}) + guides;
     // Gemini's own decision: it answers, or says in one word that this needs the strong model
-    const STRONG_MARK = "NEEDS_STRONG";
-    if (triage) sys += "\n\nלפני שאתה כותב: אם הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב, " +
-      "החזר רק את המילה " + STRONG_MARK + " ותו לא, ומודל חזק יותר יכתוב. אחרת, כתוב את ההודעה עצמה.";
+    // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
+    // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
+    // management (a bug in the site, or a request to change the site itself)
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}}\n" +
+      "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
+      "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
+      "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
+      "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text הוא תשובה קצרה בטון של המקום, ברוח ״הבנתי, העברתי להנהלה״. אל תבטיח תיקון, רק שזה הועבר.\n" +
+      "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.";
+    if (triage) sys += TRIAGE_NOTE;
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
@@ -675,15 +686,34 @@ Deno.serve(async (req) => {
       if (r) { a = r; via = r.via; }
     }
     if (triage) {
-      // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it
-      let ta: Answer | null = null;
-      try { ta = await PROVIDERS.gemini(turns, sys, json, { ...b, gate }); } catch (e) { if (!(e instanceof AIError)) throw e; }
-      if (ta && ta.text.trim() && !ta.text.slice(0, 60).includes(STRONG_MARK)) { a = ta; via = "gemini"; }
-      else if (c.triageAutoCharge === true) {
-        const no = await paidCheck(); if (no) return no;
-        route = "claude"; paid = true; via = "claude";
-        sys = systemFor(pkind, route, json, c.prompts || {}) + guides;
-      } else return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
+      // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
+      let d: any = null;
+      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
+      catch (e) { if (!(e instanceof AIError)) throw e; }
+      const own = String(d?.text || "").trim();
+      const what = ["answer", "strong", "reason", "site"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      if (what === "strong" || !d) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
+      if (what === "site") {
+        // a message for the management (Moshe 18.11.2026): it becomes a contact in the member's name, the queue that the manager's site check
+        // reads, so it waits there when nobody is working. One contact for one message: the message's id is written in it, and looked for first
+        const src = body.post?.replyTo && isId(body.post.replyTo) ? body.post.replyTo : null;
+        const mark = src ? "[הודעה " + src + "]" : "";
+        const dup = mark ? (await admin.from("contacts").select("id").eq("created_by", me).like("text", "%" + mark + "%").limit(1)).data : null;
+        if (!dup?.length) {
+          const words = turns.map((t) => t.content).join("\n");
+          const asked = (words.match(/הבקשה של [^\n]*/) || [words.slice(-600)])[0].slice(0, 1500);
+          const where = isId(body.post?.thread) ? "בדיון: https://divine-sunset-7d29.ml364412435.workers.dev/#t-" + body.post.thread : "בצ'אט";
+          const { error: ce } = await admin.from("contacts").insert({ created_by: me, type: d?.site?.type === "bug" ? "bug" : "idea",
+            subject: String(d?.site?.subject || "פנייה דרך נציג ה-AI").slice(0, 120), text: "נמסר לנציג ה-AI " + where + " " + mark + "\n\n" + asked });
+          if (ce) console.error("contact", ce.message);
+        }
+        a = { ...a, text: own || "הבנתי, העברתי להנהלה." };
+      } else if (what === "reason" && openOnly) {
+        // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
+        const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
+        a = r ? r : { ...a, text: own }; if (r) via = r.via;
+      } else a = { ...a, text: own };
+      if (!a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
     if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
     catch (e) {
