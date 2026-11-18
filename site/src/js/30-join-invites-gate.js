@@ -515,6 +515,8 @@
     }
     return true;
   }
+  // drawOnly redraws only the page's own list: the side panel's talk is brought up to date too (softDock), or a message arriving in it
+  // stayed unseen while a discussion was open on the page (chat-scan 18.11.2026)
   function partialLive() {
     var s = space(ui.space);
     var ch = window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
@@ -527,7 +529,7 @@
       var oFailed = !!(ot && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(ot.id));
       olStale = !ot || !ot.older || oFailed !== !!ol.querySelector("button");
     }
-    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() || softLive())) { renderSide(); applyPops(); return true; }
+    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() ? (softDock(), true) : softLive())) { renderSide(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
     renderMain(); renderSide(); softDock(); applyPops();
     return true;

@@ -68,6 +68,8 @@
   // a double click anywhere outside the open chat panel closes it (a single click still lets the member work beside it)
   document.addEventListener("dblclick", function (e) {
     if (!ui.dockOpen) return;
+    // a double click that chose a word (to copy it from a discussion) is not a request to close the chat
+    var sel = window.getSelection && window.getSelection(); if (sel && String(sel).trim()) return;
     var dock = document.getElementById("dock");
     if (dock && !dock.contains(e.target) && !(e.target.closest && e.target.closest(".modal, .chat-menu"))) closeDock();
   });

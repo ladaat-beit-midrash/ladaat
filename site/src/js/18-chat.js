@@ -51,7 +51,8 @@
   function keepAtEnd(list, sc) {
     [].forEach.call(list.querySelectorAll("img"), function (im) {
       if (im.complete) return;
-      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 400) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
+      // only a reader still at the end (what the picture added aside): one who scrolled up meanwhile is not pulled down
+      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight - im.getBoundingClientRect().height < 60) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
     });
   }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
@@ -283,6 +284,8 @@
   // later keep it there); anyone else stays on the same message, at the same height
   function keepPlace(sc, fn) {
     var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40, top = sc.getBoundingClientRect().top, a = null, off = 0;
+    // still gliding to the end after the member's own message (swapBubbles): it counts as at the end, or a live update stopped it midway
+    var g = toEndAt[sc.id]; if (g && Date.now() - g.t < 900) atEnd = true;
     if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
     fn();
     if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTop = sc.scrollHeight; keepAtEnd(sc, sc); }
@@ -488,7 +491,12 @@
         save(); openPublish(s.id, "article"); toast("הטקסט עבר לטיוטת מאמר. מוסיפים כותרת ומפרסמים");
       } }, "מעבר לטיוטת מאמר")) : null;
     if (artHint) { var artCheck = function () { artHint.hidden = String(ta.value || "").length < FOLD_FORUM; }; ta.addEventListener("input", artCheck); setTimeout(artCheck, 0); }
-    if (!t && !ta.rich) { var grow = function () { ta.style.height = ""; if (ta.scrollHeight > ta.clientHeight + 2) ta.style.height = Math.min(ta.scrollHeight + 2, 168) + "px"; }; ta.addEventListener("input", grow); setTimeout(grow, 0); }
+    if (!t && !ta.rich) { var grow = function () {
+      // the box growing (or drawn and grown a moment later) shortens the side panel's list: a reader at its end stays at the end
+      var bl = inDock ? document.getElementById("bubbles-dock") : null, end = bl && bl.scrollHeight - bl.scrollTop - bl.clientHeight < 40;
+      ta.style.height = ""; if (ta.scrollHeight > ta.clientHeight + 2) ta.style.height = Math.min(ta.scrollHeight + 2, 168) + "px";
+      if (end && bl.scrollHeight - bl.scrollTop - bl.clientHeight > 1) bl.scrollTop = bl.scrollHeight;
+    }; ta.addEventListener("input", grow); setTimeout(grow, 0); }
     // "מקליד…" for the other side of a chat: one small broadcast, at most once every 3 seconds (4 in the beit midrash chat, where many are listening),
     // nothing stored. A redrawn box keeps the time of the last one, so a redraw does not send a second note at once.
     if (!t && LIVE && s.kind === "chat") {
