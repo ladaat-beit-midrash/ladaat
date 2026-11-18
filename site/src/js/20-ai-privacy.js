@@ -41,9 +41,10 @@
   function aiOn(s) {
     if (!FEATURES.ai) return false;
     var c = aiCfg();
-    // a private chat is never sent to any model (מבנה-AI.md ז1), with or without consent
-    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !(s.kind === "chat" && !s.public)));
+    // a private chat between two is never sent to any model (מבנה-AI.md ז1), with or without consent; a group chat goes only with consent
+    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !oneOnOne(s)));
   }
+  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2; }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
   // Shabbat and Yom Tov in Jerusalem, candle-lighting to havdalah (update-11.sql): the AI does nothing on its own then

@@ -568,9 +568,16 @@ Deno.serve(async (req) => {
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
     if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
     if (spaces.length) {
-      const { data: rows } = await admin.from("spaces").select("id, kind, is_public, married_only").in("id", spaces);
-      // a private chat never goes to any model, not even with consent (מבנה-AI.md ז1)
-      if ((rows || []).some((r: any) => r.kind === "chat" && !r.is_public)) return reply({ error: "שיחה פרטית לא נשלחת לעוזר.", code: "private_chat" }, 403);
+      const { data: rows } = await admin.from("spaces").select("id, kind, is_public, married_only, fixed").in("id", spaces);
+      // a private chat between two never goes to any model, not even with consent (מבנה-AI.md ז1); a group chat (three or more, or the fixed
+      // inner circle) is a private place like a closed forum: only with the member's consent, below (Moshe 18.11.2026)
+      const chats = (rows || []).filter((r: any) => r.kind === "chat" && !r.is_public && !r.fixed).map((r: any) => r.id);
+      if (chats.length) {
+        const { data: mem } = await admin.from("space_members").select("space_id").in("space_id", chats);
+        const n: Record<string, number> = {};
+        (mem || []).forEach((m: any) => { n[m.space_id] = (n[m.space_id] || 0) + 1; });
+        if (chats.some((id: string) => (n[id] || 0) <= 2)) return reply({ error: "שיחה פרטית בין שניים לא נשלחת לעוזר.", code: "private_chat" }, 403);
+      }
       const priv = (rows || []).filter((r: any) => !r.is_public);
       openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
       if ((rows || []).length !== spaces.length) return reply({ error: "בקשה לא תקינה" }, 400);

@@ -316,12 +316,36 @@
   }
 
   // ---------- polls ----------
+  // a poll being written is a lasting draft, like the reply's words (Moshe 18.11.2026): one draft per writing box, ui.drafts["poll-<key>"],
+  // a JSON line of what was typed ({ q, o, n }) or of the poll already added to the message ({ set: true, q, opts }). It survives a refresh
+  // and reaches the member's other computer with the other drafts; sending the message, or taking the poll off, ends it
+  function pollDraftKey(key) { return "poll-" + key; }
+  function pollDraftSave(key) {
+    var dk = pollDraftKey(key), pl = ui.poll[key], v = (ui.pollVals || {})[key];
+    if (pl) ui.drafts[dk] = JSON.stringify({ set: true, q: pl.q, opts: pl.opts });
+    else if (v && (String(v.q || "").trim() || (v.o || []).some(function (x) { return String(x || "").trim(); }))) ui.drafts[dk] = JSON.stringify({ q: v.q || "", o: v.o || [], n: (ui.pollN || {})[key] || 3 });
+    else delete ui.drafts[dk];
+    saveSoon();
+  }
+  function pollDraftEnd(key) { delete ui.drafts[pollDraftKey(key)]; saveSoon(); }
+  // after a refresh: the draft comes back into the box, as a poll already added or as the open form with what was typed
+  function pollRestore(key) {
+    var raw = ui.drafts && ui.drafts[pollDraftKey(key)];
+    if (!raw || ui.poll[key] || (ui.pollVals && ui.pollVals[key])) return;
+    var d; try { d = JSON.parse(raw); } catch (e) { return; }
+    if (!d || typeof d !== "object") return;
+    if (d.set && d.q && Array.isArray(d.opts) && d.opts.length >= 2) { ui.poll[key] = { q: String(d.q), opts: d.opts.map(String).slice(0, 8) }; return; }
+    ui.pollVals = ui.pollVals || {}; ui.pollN = ui.pollN || {};
+    ui.pollVals[key] = { q: String(d.q || ""), o: (Array.isArray(d.o) ? d.o : []).map(function (x) { return String(x == null ? "" : x); }).slice(0, 8) };
+    ui.pollN[key] = Math.min(8, Math.max(3, parseInt(d.n, 10) || 3, ui.pollVals[key].o.length));
+    ui.pollOpen[key] = true;
+  }
   function pollForm(key) {
-    // what was typed is kept for the visit (ui.pollVals): the page is drawn again while the member writes (a file finished uploading,
-    // another button in the box, a live update), and the question and answers stay
+    // what was typed is kept (ui.pollVals, and the lasting draft above): the page is drawn again while the member writes (a file finished
+    // uploading, another button in the box, a live update), and the question and answers stay
     ui.pollVals = ui.pollVals || {};
     var vals = ui.pollVals[key] = ui.pollVals[key] || { q: "", o: [] };
-    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?", oninput: function () { vals.q = q.value; } });
+    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?", oninput: function () { vals.q = q.value; pollDraftSave(key); } });
     q.value = vals.q;
     // one field per answer: א, ב, ג to start, more on request
     var LETTERS = "אבגדהוזח";
@@ -329,27 +353,28 @@
     var n = ui.pollN[key] || 3;
     var fields = [];
     for (var i = 0; i < n; i++) (function (i) {
-      var f = h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { vals.o[i] = f.value; } });
+      var f = h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { vals.o[i] = f.value; pollDraftSave(key); } });
       f.value = vals.o[i] || ""; fields.push(f);
     })(i);
     function addPoll() {
       var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
       if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return; }
-      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; delete ui.pollVals[key]; renderMain();
+      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; delete ui.pollVals[key]; pollDraftSave(key); renderMain();
     }
     return h("div", { class: "src-form poll-form" }, q, fields,
       h("div", { class: "row" },
         n < LETTERS.length ? h("button", { class: "act", type: "button", onclick: function () {
-          ui.pollN[key] = n + 1; renderMain();
+          ui.pollN[key] = n + 1; pollDraftSave(key); renderMain();
           setTimeout(function () { var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus(); }, 0);
         } }, "＋ תשובה נוספת") : null,
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
   }
   function pollChip(key) {
+    pollRestore(key);   // drawn before the form in both writing boxes, so a draft from before a refresh is back in time for both
     var pl = ui.poll[key]; if (!pl) return null;
     return h("div", { class: "src-chips" }, h("span", { class: "src-chip" }, "סקר: " + pl.q,
-      h("button", { type: "button", "aria-label": "הסרת הסקר", onclick: function () { delete ui.poll[key]; renderMain(); } }, "✕")));
+      h("button", { type: "button", "aria-label": "הסרת הסקר", onclick: function () { delete ui.poll[key]; pollDraftEnd(key); renderMain(); } }, "✕")));
   }
   // editing a message with a poll (Yossi 13.11.2026): as long as nobody voted, the writer may change the question and the answers, add an
   // answer or take the poll off. Once someone voted it stays as it is: the votes are kept by the answer's place, so a change would move them.
@@ -391,7 +416,7 @@
   function attachPoll(msg, key) {
     var pl = ui.poll[key]; if (!pl) return;
     msg.poll = { q: pl.q, opts: pl.opts.map(function (x) { return { t: x, votes: [] }; }) };
-    delete ui.poll[key];
+    delete ui.poll[key]; pollDraftEnd(key);
   }
   // Polls are private: nobody sees who voted for what. Before voting a member sees only how many members took part; after voting, the percentage of each answer.
   // On the real site (update-47.sql) the database holds back the other members' votes: p.poll.voters is the number who voted and o.n the count of an answer
@@ -474,25 +499,25 @@
     aiBegin();
     var prompt =
       // the voice and the ground rules come from the server (PROMPTS.base and .post in ai/index.ts); here only who asks and where (15.11.2026)
-      "שמך כאן: \"" + c.name + "\". " + aiName(state.me) + " ביקש ממך לכתוב הודעה שתתפרסם בשרשור, בשמך, לעיני כל המשתתפים.\n" +
+      "שמך כאן: \"" + c.name + "\". " + aiName(state.me) + " ביקש ממך לכתוב הודעה שתתפרסם " + (t ? "בשרשור" : "בצ'אט") + ", בשמך, לעיני כל המשתתפים.\n" +
       privateRule(s) + "\n\n" +
       guideText(s.id) +
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
-      "\nהמקום: " + whereText(s) + "\nנושא השרשור: " + t.title + "\n\nהשיחה עד עכשיו:\n" + transcript(t.posts, 40) + "\n\n" +
+      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו:\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nכתוב רק את ההודעה עצמה.";
     var post = { id: uid("p"), author: AI, text: "כותב…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;
     // the server saves the post in the AI's name (update-14.sql); the browser only shows it
-    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t.id, replyTo: replyToId || null } });
-    t.posts.push(post);
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null } });
+    (t ? t.posts : s.messages).push(post);
     render();
     setTimeout(function () { var el = document.getElementById("post-" + post.id); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 30);
     function paint() { var el = document.querySelector('[data-post="' + post.id + '"] .body'); if (el) el.textContent = post.text; }
     sample(prompt, { cache: false, onText: function (u) { if (u.text) { post.text = u.text; paint(); } } })
-      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("ההודעה של הנציג פורסמה בשרשור"); })
+      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("ההודעה של הנציג פורסמה " + (t ? "בשרשור" : "בצ'אט")); })
       .catch(function (e) {
-        t.posts = t.posts.filter(function (x) { return x.id !== post.id; });
+        if (t) t.posts = t.posts.filter(function (x) { return x.id !== post.id; }); else s.messages = s.messages.filter(function (x) { return x.id !== post.id; });
         refund("post"); save(); render(); toast(aiError(e));
       });
   }
@@ -519,21 +544,24 @@
       .then(function () { ui.aiTitle = false; renderMain(); });
   }
   // a new post in an open space is read once, and one that may not suit the beit midrash is pointed out to the management
-  // the assistant answers when it is addressed (Moshe 18.11.2026): "@<its name>" anywhere in a message in a discussion, or its name at the
-  // start ("נציג ה-AI, ..."). It never steps into a conversation by itself. When the answer is free for the member it is written at once, as a
-  // reply to that message; when it costs credits, the request form opens with the words already in it, so the price is seen first.
+  // the assistant answers when it is addressed (Moshe 18.11.2026): "@<its name>" anywhere in a message, or its name at the start
+  // ("נציג ה-AI, ..."), in a discussion and in a chat (the open chat and a group chat; a group chat with consent). It never steps into a
+  // conversation by itself. In a discussion: free for the member, written at once as a reply; with credits, the request form opens with the
+  // words in it, so the price is seen first. In a chat it answers at once. A chat between two is never sent: a calm line says why.
   // Off until the management turns it on (aiCfg().answerTag)
   function aiAddressed(s, t, p) {
     var c = aiCfg();
-    if (!t || !FEATURES.ai || c.answerTag !== true || !c.allowPublic || !aiUse("post", s) || p.author !== state.me || !sample) return false;
+    if (!s || !FEATURES.ai || c.answerTag !== true || !c.enabled || p.author !== state.me || !sample) return false;
     var name = nameNorm(c.name), text = nameNorm(p.text);
     if (!name) return false;
     var tagged = text.indexOf("@" + name) !== -1, called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
     if (!tagged && !called) return false;
+    if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
+    if (!c.allowPublic || !aiUse("post", s)) return false;
     var request = text.split("@" + name).join(" ");
     if (!tagged) request = request.slice(name.length);
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "השב על ההודעה הזו.";
-    if (freeAI("post")) { askPublic(s, t, request, p.id); return true; }
+    if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
     renderMain();
