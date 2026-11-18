@@ -361,9 +361,14 @@ const PROMPTS: Record<string, string> = {
 };
 // PROMPTS-END
 // the system prompt of one call: the shared voice, the task, the provider's note, and the management's own texts where set
+// what holds in every task, whatever the management wrote in its own texts (Moshe 18.11.2026): who the assistant is, and no invented source
+const ALWAYS = "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
+  "כששואלים עליך (״איזו סוגיה אתה לומד?״), ענה בפשטות ובחביבות, למשל ״אני עוזר AI, אני לא לומד סוגיה כרגע. רוצה שנלמד אחת יחד?״.\n" +
+  "אמת: לעולם אל תמציא מקור, דף, ספר, ציטוט, אדם או מעשה, בשום הקשר, גם כשמבקשים או מתעקשים. כשאינך בטוח במראה המקום המדויק, אמור זאת " +
+  "(״אני לא בטוח במקור המדויק״) או השמט אותו. עדיף בלי מקור מאשר מקור מומצא.";
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
-  return [pick("base"), pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
+  return [pick("base"), ALWAYS, pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
     .filter(Boolean).join("\n\n");
 }
 
@@ -765,7 +770,7 @@ Deno.serve(async (req) => {
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
-      "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
+      "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו או בהתנהגות שלך, גם בלשון ״תגדיר ש…״, ״תוסיף לאתר…״, ״תשנה ש…״ או ״מעכשיו תמיד…״. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.";
     if (triage) sys += TRIAGE_NOTE;
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
