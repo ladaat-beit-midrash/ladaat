@@ -17,14 +17,14 @@
 .chat-panel .bubble.menu-on .bx { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent) !important; }
 .chat-panel .bubble.mine .bx { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
 /* the tail, on the first bubble of a series, on the speaker's side, in the bubble's own colour. The site is right to left: the others speak
-   from the right (their avatar), my own bubbles from the left. The corner under the tail is square; the other three stay round. The tail
+   from the right (their avatar), my own bubbles from the left. Its shape is a small curved hook (Moshe: like WhatsApp), mirrored for each side. The corner under the tail is square; the other three stay round. The tail
    overlaps the bubble by one pixel, so no hairline shows at any zoom */
 .chat-panel .bubble:not(.cont) .bx::before { content: ""; position: absolute; top: 0; width: 10px; height: 12px; background: inherit; }
 .chat-panel .bubble.theirs { gap: 12px; }
 .chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 12px 0 12px 12px !important; }
-.chat-panel .bubble.theirs:not(.cont) .bx::before { right: -9px; left: auto; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { right: -9px; left: auto; clip-path: path("M0 0 H8.6 Q10.2 0 9.4 1.4 Q2.6 4.6 0 12 Z"); }
 .chat-panel .bubble.mine:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
-.chat-panel .bubble.mine:not(.cont) .bx::before { left: -9px; right: auto; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.chat-panel .bubble.mine:not(.cont) .bx::before { left: -9px; right: auto; clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
 /* the time and the checks, small in the lower corner */
 .chat-panel .bubble .tm { margin-top: 1px; gap: 3px; }
 .chat-panel .bubble .tm time { font-size: .64rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
