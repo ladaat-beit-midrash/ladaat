@@ -3461,14 +3461,23 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 /* a discussion's title in a list: under the pointer, a soft light behind it and its letters a shade deeper, an invitation to read */
 .thread-row .t b { transition: color var(--m-fast, .15s) ease, background-color var(--m-fast, .15s) ease; border-radius: 4px; }
 .thread-row:hover .t b { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent); }
-/* the forum's "דיונים | אחרונות" (FORUM_RECENT; Moshe 18.11.2026): a segmented control of the .seg family, a size larger and in the site's
-   blue, so it is noticed at a glance without shouting: a fine blue frame, the chosen side filled blue, the other quiet blue letters */
-.seg.recent-seg { flex-wrap: nowrap; padding: 3px; gap: 3px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 10%, transparent); }
-.seg.recent-seg button { min-width: 92px; padding: 7px 20px; border-radius: 7px; font-size: .95rem; font-weight: 600; letter-spacing: .01em; color: var(--accent); cursor: pointer; }
-.seg.recent-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-.seg.recent-seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.seg.recent-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the button that leads to the forum's "אחרונות" (FORUM_RECENT, RECENT_LOOK; Moshe 18.11.2026: one button, not a bar and not a switch) */
+/* 1: the quiet blue link beside "נדודים" takes .wander-btn as it is */
+/* 2: a small pill beside "כתיבה חדשה": a fine blue line, blue words, filled softly under the pointer */
+.recent-pill { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 10px; padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 999px; background: var(--surface); color: var(--accent); font: 600 .84rem var(--f-body); cursor: pointer; transition: background-color var(--m-fast, .15s) ease, border-color var(--m-fast, .15s) ease; }
+.recent-pill .ic { width: 15px; height: 15px; }
+.recent-pill:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* 3: a line above the list in the display font, with a small gold mark, like a heading in a sefer */
+.recent-line { display: flex; justify-content: flex-start; margin: 2px 0 10px; }
+.recent-line button { display: inline-flex; align-items: baseline; gap: 9px; padding: 4px 2px; border: 0; background: none; cursor: pointer; font: 500 1.02rem var(--f-display); color: var(--accent); }
+.recent-line .rl-orn { color: var(--gold); font-size: .9rem; }
+.recent-line .rl-arrow { font-size: .9rem; opacity: .7; transition: transform var(--m-fast, .15s) ease, opacity var(--m-fast, .15s) ease; }
+.recent-line button:hover span:not(.rl-orn):not(.rl-arrow) { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.recent-line button:hover .rl-arrow { transform: translateX(-3px); opacity: 1; }
+/* the "אחרונות" view itself: the way back, its name and one quiet line */
+.recent-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
+.recent-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; color: var(--accent); }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -10720,6 +10729,20 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 220) })))));
     })));
   }
+  // the button that leads to "אחרונות" (Moshe 18.11.2026: not a bar and not a switch, one button that brings the member there).
+  // Three looks for Moshe to choose from (RECENT_LOOK, config.js recentLook):
+  //   1: a quiet blue text link with a small icon in the forum's head, beside "נדודים" (16-postmodern: wanderBtn)
+  //   2: a small pill beside "כתיבה חדשה"
+  //   3: a line in the display font above the list, with a small gold mark, like a heading in a sefer
+  function recentOpen(s) { ui.forumRecent = s.id; renderMain(); toTop(); }
+  function recentBtn(s, look) {
+    look = look || RECENT_LOOK;
+    var tip = "ההודעות האחרונות מכל הדיונים, החדשה ראשונה";
+    if (look === 1) return h("button", { class: "wander-btn recent-link", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "אחרונות");
+    if (look === 2) return h("button", { class: "recent-pill", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "ההודעות האחרונות");
+    return h("div", { class: "recent-line" }, h("button", { type: "button", title: tip, onclick: function () { recentOpen(s); } },
+      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" }), h("span", { class: "rl-arrow", "aria-hidden": "true", text: "←" })));
+  }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
@@ -10743,15 +10766,22 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       [["all", "הכול"], ["disc", "דיונים"], ["articles", "מאמרים"], ["insp", "השראות"]].map(function (x) {
         return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { if (x[0] === "insp" && INSP_PAGE) { go("__insp"); return; } ui.forumTab = x[0]; ui.tag = null; ui.flavorFilter = null; renderMain(); } }, x[1]);
       }));
-    var recent = FORUM_RECENT && tab !== "insp" && !!ui.forumRecent;
+    // "אחרונות" (Moshe 18.11.2026): its own view, reached by one quiet button (recentBtn, three looks: RECENT_LOOK), with a way back to the
+    // discussions; it belongs to the forum it was opened from
+    var recent = FORUM_RECENT && tab !== "insp" && ui.forumRecent === s.id;
+    if (recent) return h("div", { class: "main recent-page" },
+      tabBar,
+      h("div", { class: "recent-head" },
+        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "לכל הדיונים"),
+        h("h3", { text: "אחרונות" }),
+        h("span", { class: "legend", text: "ההודעות האחרונות מכל הדיונים" + (s.public ? " בפורום" : " כאן") + ", החדשה ראשונה" })),
+      recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
+    var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
     return h("div", { class: "main" },
       tabBar,
       h("div", { class: "row" },
-        // Moshe 18.11.2026: a clear segmented control in the site's blue (the .seg family), noticed at a glance, not loud
-        FORUM_RECENT && tab !== "insp" ? h("span", { class: "seg recent-seg", role: "group", "aria-label": "סדר התצוגה" },
-          h("button", { type: "button", "aria-pressed": recent ? "false" : "true", title: "הדיונים, כל דיון בשורה אחת", onclick: function () { ui.forumRecent = false; renderMain(); } }, "דיונים"),
-          h("button", { type: "button", "aria-pressed": recent ? "true" : "false", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", onclick: function () { ui.forumRecent = true; renderMain(); } }, "אחרונות")) : null,
         h("span", { class: "spacer" }),
+        rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
@@ -10764,7 +10794,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
         })) : null,
       tab === "insp" ? lineAddLine() : null,
-      tab === "insp" ? inspirationList(list) : recent ? recentPosts(s, list) : h("div", { class: "panel" },
+      rb && RECENT_LOOK === 3 ? rb : null,
+      tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads" }, list.map(function (t) {
           return threadRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
@@ -11337,7 +11368,10 @@ function renderThreadBody(s, t) {
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
   function wanderBtn() {
-    return h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+    var w = h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+    // "אחרונות", the first of its three looks (RECENT_LOOK 1, 14-members-profile-publish: recentBtn): a quiet link of the same family, beside it
+    var s = ui.space && space(ui.space);
+    return FORUM_RECENT && RECENT_LOOK === 1 && s && s.kind === "forum" ? [recentBtn(s, 1), w] : w;
   }
   function wander() {
     corpusNow().then(function (all) {

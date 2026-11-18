@@ -523,11 +523,20 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 /* a discussion's title in a list: under the pointer, a soft light behind it and its letters a shade deeper, an invitation to read */
 .thread-row .t b { transition: color var(--m-fast, .15s) ease, background-color var(--m-fast, .15s) ease; border-radius: 4px; }
 .thread-row:hover .t b { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 6%, transparent); }
-/* the forum's "דיונים | אחרונות" (FORUM_RECENT; Moshe 18.11.2026): a segmented control of the .seg family, a size larger and in the site's
-   blue, so it is noticed at a glance without shouting: a fine blue frame, the chosen side filled blue, the other quiet blue letters */
-.seg.recent-seg { flex-wrap: nowrap; padding: 3px; gap: 3px; border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line)); border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 10%, transparent); }
-.seg.recent-seg button { min-width: 92px; padding: 7px 20px; border-radius: 7px; font-size: .95rem; font-weight: 600; letter-spacing: .01em; color: var(--accent); cursor: pointer; }
-.seg.recent-seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 3px color-mix(in srgb, var(--accent) 30%, transparent); }
-.seg.recent-seg button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
-.seg.recent-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* the button that leads to the forum's "אחרונות" (FORUM_RECENT, RECENT_LOOK; Moshe 18.11.2026: one button, not a bar and not a switch) */
+/* 1: the quiet blue link beside "נדודים" takes .wander-btn as it is */
+/* 2: a small pill beside "כתיבה חדשה": a fine blue line, blue words, filled softly under the pointer */
+.recent-pill { display: inline-flex; align-items: center; gap: 7px; margin-inline-end: 10px; padding: 5px 14px; border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: 999px; background: var(--surface); color: var(--accent); font: 600 .84rem var(--f-body); cursor: pointer; transition: background-color var(--m-fast, .15s) ease, border-color var(--m-fast, .15s) ease; }
+.recent-pill .ic { width: 15px; height: 15px; }
+.recent-pill:hover { background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+/* 3: a line above the list in the display font, with a small gold mark, like a heading in a sefer */
+.recent-line { display: flex; justify-content: flex-start; margin: 2px 0 10px; }
+.recent-line button { display: inline-flex; align-items: baseline; gap: 9px; padding: 4px 2px; border: 0; background: none; cursor: pointer; font: 500 1.02rem var(--f-display); color: var(--accent); }
+.recent-line .rl-orn { color: var(--gold); font-size: .9rem; }
+.recent-line .rl-arrow { font-size: .9rem; opacity: .7; transition: transform var(--m-fast, .15s) ease, opacity var(--m-fast, .15s) ease; }
+.recent-line button:hover span:not(.rl-orn):not(.rl-arrow) { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.recent-line button:hover .rl-arrow { transform: translateX(-3px); opacity: 1; }
+/* the "אחרונות" view itself: the way back, its name and one quiet line */
+.recent-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
+.recent-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; color: var(--accent); }

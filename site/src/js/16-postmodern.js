@@ -349,7 +349,10 @@
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
   function wanderBtn() {
-    return h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+    var w = h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
+    // "אחרונות", the first of its three looks (RECENT_LOOK 1, 14-members-profile-publish: recentBtn): a quiet link of the same family, beside it
+    var s = ui.space && space(ui.space);
+    return FORUM_RECENT && RECENT_LOOK === 1 && s && s.kind === "forum" ? [recentBtn(s, 1), w] : w;
   }
   function wander() {
     corpusNow().then(function (all) {

@@ -712,6 +712,20 @@
           h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 220) })))));
     })));
   }
+  // the button that leads to "אחרונות" (Moshe 18.11.2026: not a bar and not a switch, one button that brings the member there).
+  // Three looks for Moshe to choose from (RECENT_LOOK, config.js recentLook):
+  //   1: a quiet blue text link with a small icon in the forum's head, beside "נדודים" (16-postmodern: wanderBtn)
+  //   2: a small pill beside "כתיבה חדשה"
+  //   3: a line in the display font above the list, with a small gold mark, like a heading in a sefer
+  function recentOpen(s) { ui.forumRecent = s.id; renderMain(); toTop(); }
+  function recentBtn(s, look) {
+    look = look || RECENT_LOOK;
+    var tip = "ההודעות האחרונות מכל הדיונים, החדשה ראשונה";
+    if (look === 1) return h("button", { class: "wander-btn recent-link", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "אחרונות");
+    if (look === 2) return h("button", { class: "recent-pill", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "ההודעות האחרונות");
+    return h("div", { class: "recent-line" }, h("button", { type: "button", title: tip, onclick: function () { recentOpen(s); } },
+      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" }), h("span", { class: "rl-arrow", "aria-hidden": "true", text: "←" })));
+  }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
@@ -735,15 +749,22 @@
       [["all", "הכול"], ["disc", "דיונים"], ["articles", "מאמרים"], ["insp", "השראות"]].map(function (x) {
         return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { if (x[0] === "insp" && INSP_PAGE) { go("__insp"); return; } ui.forumTab = x[0]; ui.tag = null; ui.flavorFilter = null; renderMain(); } }, x[1]);
       }));
-    var recent = FORUM_RECENT && tab !== "insp" && !!ui.forumRecent;
+    // "אחרונות" (Moshe 18.11.2026): its own view, reached by one quiet button (recentBtn, three looks: RECENT_LOOK), with a way back to the
+    // discussions; it belongs to the forum it was opened from
+    var recent = FORUM_RECENT && tab !== "insp" && ui.forumRecent === s.id;
+    if (recent) return h("div", { class: "main recent-page" },
+      tabBar,
+      h("div", { class: "recent-head" },
+        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "לכל הדיונים"),
+        h("h3", { text: "אחרונות" }),
+        h("span", { class: "legend", text: "ההודעות האחרונות מכל הדיונים" + (s.public ? " בפורום" : " כאן") + ", החדשה ראשונה" })),
+      recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
+    var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
     return h("div", { class: "main" },
       tabBar,
       h("div", { class: "row" },
-        // Moshe 18.11.2026: a clear segmented control in the site's blue (the .seg family), noticed at a glance, not loud
-        FORUM_RECENT && tab !== "insp" ? h("span", { class: "seg recent-seg", role: "group", "aria-label": "סדר התצוגה" },
-          h("button", { type: "button", "aria-pressed": recent ? "false" : "true", title: "הדיונים, כל דיון בשורה אחת", onclick: function () { ui.forumRecent = false; renderMain(); } }, "דיונים"),
-          h("button", { type: "button", "aria-pressed": recent ? "true" : "false", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", onclick: function () { ui.forumRecent = true; renderMain(); } }, "אחרונות")) : null,
         h("span", { class: "spacer" }),
+        rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
@@ -756,7 +777,8 @@
           return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
         })) : null,
       tab === "insp" ? lineAddLine() : null,
-      tab === "insp" ? inspirationList(list) : recent ? recentPosts(s, list) : h("div", { class: "panel" },
+      rb && RECENT_LOOK === 3 ? rb : null,
+      tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads" }, list.map(function (t) {
           return threadRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
