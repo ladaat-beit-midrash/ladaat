@@ -188,6 +188,8 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 /* the reading text (Moshe 12.11.2026, "לא מאוד"): a touch larger than before, with a little more air between the lines */
 .post .body, .article .body { font-family: "Heebo", var(--f-body) !important; font-weight: 400; font-size: 1rem; line-height: 1.74; letter-spacing: 0; color: color-mix(in srgb, var(--ink) 92%, var(--surface)); max-width: 72ch; }
 .article .body { font-size: 1.04rem; line-height: 1.8; max-width: 70ch; }
+/* text with cantillation or meteg (pasted from a source): set whole in a face that has every Hebrew mark, so letters and marks stay together (03a-state: NQ_RE) */
+.body.nq, .post .body.nq, .article .body.nq, .chat-panel .bubble .body.nq, .peek-msg .body.nq { font-family: "Noto Sans Hebrew", "Heebo", var(--f-body) !important; }
 /* Moshe 12.11.2026: forum messages and articles justified on both sides, the last line to the start; only on a wide enough screen, spacing between words only, and lists, quotes and code stay to the start (the chat is .msg and is untouched) */
 @media (min-width: 900px) {
   .post .body, .article .body { text-align: justify; text-align-last: start; text-justify: inter-word; hyphens: none; }

@@ -481,10 +481,15 @@
     keep();
     return out;
   }
+  // a message with the marks that the reading face (Heebo) does not have, the cantillation and the meteg (text pasted from a source),
+  // is set whole in Noto Sans Hebrew, which has every Hebrew mark: otherwise those letters alone fell to another face and their marks
+  // stood apart (a member's report, 18.11.2026). Text without them, vowelled or not, looks as before
+  var NQ_RE = /[֑-ֽ֯ׄ-׆]/;
   function bodyEl(text, cls) {
+    cls = (cls || "body") + (NQ_RE.test(String(text)) ? " nq" : "");
     var parts = spoilParts(text);
     if (parts.some(function (x) { return x.block; })) {
-      var box = h("div", { class: cls || "body" });
+      var box = h("div", { class: cls });
       parts.forEach(function (x, i) {
         if (x.block) { box.appendChild(spoilerEl(bodyEl(x.text, "spoil-txt spoil-blk-txt"), true)); return; }
         var b = bodyEl(x.text, "spoil-run"); while (b.firstChild) box.appendChild(b.firstChild);

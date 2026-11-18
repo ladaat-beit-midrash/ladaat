@@ -8,7 +8,7 @@ var VERSION = "__LADAAT_BUILD__";
 var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 // the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
-var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap";
+var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
 var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png"];
 var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#23405e">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
    Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
@@ -34,7 +34,7 @@
   --head-ink: #eef3f7;
   --head-muted: #a9b8c9;
   --f-display: "Frank Ruhl Libre", "Times New Roman", serif;
-  --f-body: "Heebo", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  --f-body: "Heebo", "Noto Sans Hebrew", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
   /* one small scale of corners and two depths for the whole site (Moshe 12.11.2026, design unity) */
   --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 999px; --r: var(--r-s);
   --sh-1: 0 1px 2px rgb(15 35 64 / .06), 0 4px 12px -6px rgb(15 35 64 / .16);
@@ -390,6 +390,8 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 /* the reading text (Moshe 12.11.2026, "לא מאוד"): a touch larger than before, with a little more air between the lines */
 .post .body, .article .body { font-family: "Heebo", var(--f-body) !important; font-weight: 400; font-size: 1rem; line-height: 1.74; letter-spacing: 0; color: color-mix(in srgb, var(--ink) 92%, var(--surface)); max-width: 72ch; }
 .article .body { font-size: 1.04rem; line-height: 1.8; max-width: 70ch; }
+/* text with cantillation or meteg (pasted from a source): set whole in a face that has every Hebrew mark, so letters and marks stay together (03a-state: NQ_RE) */
+.body.nq, .post .body.nq, .article .body.nq, .chat-panel .bubble .body.nq, .peek-msg .body.nq { font-family: "Noto Sans Hebrew", "Heebo", var(--f-body) !important; }
 /* Moshe 12.11.2026: forum messages and articles justified on both sides, the last line to the start; only on a wide enough screen, spacing between words only, and lists, quotes and code stay to the start (the chat is .msg and is untouched) */
 @media (min-width: 900px) {
   .post .body, .article .body { text-align: justify; text-align-last: start; text-justify: inter-word; hyphens: none; }
@@ -2226,7 +2228,7 @@ html[data-lx-nav="zoom"]::view-transition-old(lx-main), html[data-lx-nav="zoom"]
 @media (prefers-reduced-motion: reduce) { html.luxe .btn, html.luxe .navitem, html.luxe .thread-row, html.luxe #main a { transform: none !important; } }   /* no movement; the hover colour still fades (see the reduce rule) */
 /* macOS layer (MACOS): everything below applies only while the page carries the class "macos". It keeps the blue colours and the wording,
    and builds on the luxury layer's page transitions and closing windows */
-html.macos { --f-body: "Heebo", -apple-system, BlinkMacSystemFont, "SF Hebrew", "Segoe UI", sans-serif;
+html.macos { --f-body: "Heebo", "Noto Sans Hebrew", -apple-system, BlinkMacSystemFont, "SF Hebrew", "Segoe UI", sans-serif;
   --mac-ease: var(--m-spring); --mac-hair: color-mix(in srgb, var(--ink) 11%, transparent);
   --mac-shadow: 0 0 0 .5px rgb(0 0 0 / .02), 0 1px 2px rgb(15 35 64 / .06), 0 8px 24px -10px rgb(15 35 64 / .2);
   --mac-glass: color-mix(in srgb, var(--surface) 72%, transparent); }
@@ -5374,10 +5376,15 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     keep();
     return out;
   }
+  // a message with the marks that the reading face (Heebo) does not have, the cantillation and the meteg (text pasted from a source),
+  // is set whole in Noto Sans Hebrew, which has every Hebrew mark: otherwise those letters alone fell to another face and their marks
+  // stood apart (a member's report, 18.11.2026). Text without them, vowelled or not, looks as before
+  var NQ_RE = /[֑-ֽ֯ׄ-׆]/;
   function bodyEl(text, cls) {
+    cls = (cls || "body") + (NQ_RE.test(String(text)) ? " nq" : "");
     var parts = spoilParts(text);
     if (parts.some(function (x) { return x.block; })) {
-      var box = h("div", { class: cls || "body" });
+      var box = h("div", { class: cls });
       parts.forEach(function (x, i) {
         if (x.block) { box.appendChild(spoilerEl(bodyEl(x.text, "spoil-txt spoil-blk-txt"), true)); return; }
         var b = bodyEl(x.text, "spoil-run"); while (b.firstChild) box.appendChild(b.firstChild);

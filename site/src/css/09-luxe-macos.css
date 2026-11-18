@@ -56,7 +56,7 @@ html[data-lx-nav="zoom"]::view-transition-old(lx-main), html[data-lx-nav="zoom"]
 @media (prefers-reduced-motion: reduce) { html.luxe .btn, html.luxe .navitem, html.luxe .thread-row, html.luxe #main a { transform: none !important; } }   /* no movement; the hover colour still fades (see the reduce rule) */
 /* macOS layer (MACOS): everything below applies only while the page carries the class "macos". It keeps the blue colours and the wording,
    and builds on the luxury layer's page transitions and closing windows */
-html.macos { --f-body: "Heebo", -apple-system, BlinkMacSystemFont, "SF Hebrew", "Segoe UI", sans-serif;
+html.macos { --f-body: "Heebo", "Noto Sans Hebrew", -apple-system, BlinkMacSystemFont, "SF Hebrew", "Segoe UI", sans-serif;
   --mac-ease: var(--m-spring); --mac-hair: color-mix(in srgb, var(--ink) 11%, transparent);
   --mac-shadow: 0 0 0 .5px rgb(0 0 0 / .02), 0 1px 2px rgb(15 35 64 / .06), 0 8px 24px -10px rgb(15 35 64 / .2);
   --mac-glass: color-mix(in srgb, var(--surface) 72%, transparent); }

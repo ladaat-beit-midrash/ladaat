@@ -23,7 +23,7 @@
   --head-ink: #eef3f7;
   --head-muted: #a9b8c9;
   --f-display: "Frank Ruhl Libre", "Times New Roman", serif;
-  --f-body: "Heebo", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  --f-body: "Heebo", "Noto Sans Hebrew", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
   /* one small scale of corners and two depths for the whole site (Moshe 12.11.2026, design unity) */
   --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 999px; --r: var(--r-s);
   --sh-1: 0 1px 2px rgb(15 35 64 / .06), 0 4px 12px -6px rgb(15 35 64 / .16);
