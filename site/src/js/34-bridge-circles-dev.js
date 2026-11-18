@@ -102,6 +102,13 @@
         h("input", { type: "checkbox", value: u.id, checked: already, disabled: already, id: "m-pick-" + u.id }),
         avatar(u.id), h("span", { text: u.name }));
     }));
+    // a private chat with the AI representative (Moshe 18.11.2026): a quiet row after all the members, like theirs, that opens it at once
+    // (the member's own one, or a new one); the representative answers every message there
+    if (m.kind === "chat" && FEATURES.ai && aiCfg().enabled && aiCfg().answerTag === true) picks.appendChild(h("label", { class: "pick-ai", role: "button", tabindex: "0",
+      onclick: function (e) { e.preventDefault(); aiChatOpen(); },
+      onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); aiChatOpen(); } } },
+      h("input", { type: "checkbox", tabindex: "-1", "aria-hidden": "true", disabled: true, style: "visibility:hidden" }),
+      avatar(AI), h("span", { text: aiCfg().name }), h("small", { class: "where", text: " · שיחה פרטית" })));
     // a place for married members only: offered only to whom the database shows married content, and then only married members can be chosen
     var marriedBox = m.kind !== "invite" && marriedOn() ? h("input", { type: "checkbox", id: "m-married", onchange: function () { onlyMarried(marriedBox.checked); } }) : null;
     function onlyMarried(on) {
@@ -155,9 +162,6 @@
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
       h("h3", { text: title }), h("p", { text: intro }),
-      // a private chat with the AI representative (Moshe 18.11.2026): it answers every message there
-      m.kind === "chat" && FEATURES.ai && aiCfg().enabled && aiCfg().answerTag === true ? h("p", null,
-        h("button", { class: "btn ai sm", type: "button", onclick: aiChatOpen }, "✦ שיחה פרטית עם " + aiCfg().name)) : null,
       nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
