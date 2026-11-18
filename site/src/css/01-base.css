@@ -124,11 +124,21 @@ img.av { object-fit: cover; }
 @media (prefers-reduced-motion: no-preference) { .mcard-pres.on::after { animation: pres-breathe 5s ease-in-out infinite; } }
 @keyframes pres-breathe { 0%, 100% { opacity: .18; } 50% { opacity: .45; } }
 /* voice messages: the recording bar and the player */
-.vrec { display: inline-flex; align-items: center; gap: 10px; padding: 3px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); }
-.vrec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gilt); animation: vrecPulse 1.2s ease-in-out infinite; }
-@keyframes vrecPulse { 50% { opacity: .25; } }
-.vrec-wave { width: 200px; height: 26px; direction: ltr; }
-.vrec-time { font-variant-numeric: tabular-nums; font-size: .86rem; min-width: 2.6em; color: var(--muted); }
+/* the voice recording above the message box (Moshe 18.11.2026, the site's paper-note language): a calm breathing dot in the site's blue, fine
+   rounded bars, the time in the display numerals, and two small buttons with a thin line: "סיום והוספה" first, "ביטול" quiet */
+.vrec { display: inline-flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border: 1px solid var(--line); border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); }
+.vrec-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: vrecBreathe 2.4s ease-in-out infinite; }
+@keyframes vrecBreathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 5px transparent; opacity: .55; } }
+.vrec-wave { width: 180px; height: 26px; direction: ltr; }
+.vrec-time { font-family: var(--f-display); font-variant-numeric: tabular-nums; font-size: 1.02rem; min-width: 2.8em; color: var(--ink); }
+.vrec-btn { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; box-sizing: border-box; border-radius: var(--r-s); font: inherit;
+  font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: transparent; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+.vrec-btn.vrec-ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.vrec-btn:hover, .vrec-btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .vrec-dot { animation: none; } }
+.sw-still .vrec-dot { animation: none; }
 .vp { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: min(460px, 100%); min-width: 0; }
 .vp-row { display: flex; align-items: center; gap: 14px; padding: 9px 16px 9px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .vp-btn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, opacity .18s ease; }

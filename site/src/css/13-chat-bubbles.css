@@ -71,8 +71,6 @@
 .chat-panel .composer .tool-voice .ic { width: 18px; height: 18px; fill: none !important; stroke: currentColor; }
 .chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 .chat-panel .composer .ta-wrap { order: 0; } .chat-panel .composer .send-round { order: 2; } .chat-panel .composer .vrec { order: -1; flex: 1 1 100%; }
-.chat-panel .composer .vrec { border-color: rgb(192 57 43 / .35); }
-.chat-panel .composer .vrec-dot { background: #c0392b !important; box-shadow: 0 0 0 3px rgb(192 57 43 / .16); }
 /* Moshe 13.11.2026: the microphone clearly there but quiet: the blue-grey of the text at full strength, 19px, in a light circle with a hairline,
    as tall as the send key and level with it at the foot of the field (no fading, no floating in a corner) */
 .chat-panel .composer .tool-voice { position: static !important; opacity: 1 !important; visibility: visible !important; align-self: flex-end !important; margin: 0 0 2px !important;

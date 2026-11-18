@@ -135,11 +135,21 @@ img.av { object-fit: cover; }
 @media (prefers-reduced-motion: no-preference) { .mcard-pres.on::after { animation: pres-breathe 5s ease-in-out infinite; } }
 @keyframes pres-breathe { 0%, 100% { opacity: .18; } 50% { opacity: .45; } }
 /* voice messages: the recording bar and the player */
-.vrec { display: inline-flex; align-items: center; gap: 10px; padding: 3px 12px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); }
-.vrec-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gilt); animation: vrecPulse 1.2s ease-in-out infinite; }
-@keyframes vrecPulse { 50% { opacity: .25; } }
-.vrec-wave { width: 200px; height: 26px; direction: ltr; }
-.vrec-time { font-variant-numeric: tabular-nums; font-size: .86rem; min-width: 2.6em; color: var(--muted); }
+/* the voice recording above the message box (Moshe 18.11.2026, the site's paper-note language): a calm breathing dot in the site's blue, fine
+   rounded bars, the time in the display numerals, and two small buttons with a thin line: "סיום והוספה" first, "ביטול" quiet */
+.vrec { display: inline-flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border: 1px solid var(--line); border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); }
+.vrec-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: vrecBreathe 2.4s ease-in-out infinite; }
+@keyframes vrecBreathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 5px transparent; opacity: .55; } }
+.vrec-wave { width: 180px; height: 26px; direction: ltr; }
+.vrec-time { font-family: var(--f-display); font-variant-numeric: tabular-nums; font-size: 1.02rem; min-width: 2.8em; color: var(--ink); }
+.vrec-btn { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; box-sizing: border-box; border-radius: var(--r-s); font: inherit;
+  font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: transparent; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+.vrec-btn.vrec-ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.vrec-btn:hover, .vrec-btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .vrec-dot { animation: none; } }
+.sw-still .vrec-dot { animation: none; }
 .vp { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: min(460px, 100%); min-width: 0; }
 .vp-row { display: flex; align-items: center; gap: 14px; padding: 9px 16px 9px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
 .vp-btn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, opacity .18s ease; }
@@ -742,7 +752,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .dock-panel .composer .row:has(.vrec) { flex: 1 1 100%; min-width: 0; }
 .dock-panel .vrec { flex: 1; min-width: 0; gap: 6px; padding: 3px 8px; }
 .dock-panel .vrec-wave { flex: 1; width: auto; min-width: 30px; }
-.dock-panel .vrec .act { padding-inline: 6px; white-space: nowrap; }
+.dock-panel .vrec .vrec-btn { padding-inline: 7px; }
 .dock-panel .vp-row { gap: 8px; padding: 7px 10px; }
 .dock-panel .vp-wave { gap: 1px; }
 .dock-panel .bubble:has(.vp) { max-width: 92%; }
@@ -3888,8 +3898,6 @@ html body .modal .btn { border-radius: var(--r-s); }
 .chat-panel .composer .tool-voice .ic { width: 18px; height: 18px; fill: none !important; stroke: currentColor; }
 .chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 .chat-panel .composer .ta-wrap { order: 0; } .chat-panel .composer .send-round { order: 2; } .chat-panel .composer .vrec { order: -1; flex: 1 1 100%; }
-.chat-panel .composer .vrec { border-color: rgb(192 57 43 / .35); }
-.chat-panel .composer .vrec-dot { background: #c0392b !important; box-shadow: 0 0 0 3px rgb(192 57 43 / .16); }
 /* Moshe 13.11.2026: the microphone clearly there but quiet: the blue-grey of the text at full strength, 19px, in a light circle with a hairline,
    as tall as the send key and level with it at the foot of the field (no fading, no floating in a corner) */
 .chat-panel .composer .tool-voice { position: static !important; opacity: 1 !important; visibility: visible !important; align-self: flex-end !important; margin: 0 0 2px !important;
@@ -17867,12 +17875,12 @@ function renderThreadBody(s, t) {
       catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); toast("לא הצלחנו להתחיל הקלטה בדפדפן הזה."); return; }
       var r = rec = { key: key, mr: mr, stream: stream, chunks: [], levels: [], t0: Date.now(), cancel: false, away: 0, ticks: 0 };
       try { var AC = window.AudioContext || window.webkitAudioContext; r.ctx = new AC(); var src = r.ctx.createMediaStreamSource(stream); r.an = r.ctx.createAnalyser(); r.an.fftSize = 512; src.connect(r.an); r.buf = new Uint8Array(r.an.fftSize); } catch (e) { r.an = null; }
-      var cv = h("canvas", { class: "vrec-wave", width: 240, height: 30, "aria-hidden": "true" }), tm = h("span", { class: "vrec-time", text: "0:00" });
+      var cv = h("canvas", { class: "vrec-wave", width: 360, height: 52, "aria-hidden": "true" }), tm = h("span", { class: "vrec-time", text: "0:00" });
       r.cv = cv; r.tm = tm;
       r.panel = h("span", { class: "vrec", role: "group", "aria-label": "הקלטה בעיצומה" },
         h("i", { class: "vrec-dot", "aria-hidden": "true" }), cv, tm,
-        h("button", { class: "act", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
-        h("button", { class: "act", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
+        h("button", { class: "vrec-btn vrec-ok", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
+        h("button", { class: "vrec-btn vrec-cancel", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
       mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
       mr.onstop = function () {
         clearInterval(r.timer);
@@ -17899,13 +17907,16 @@ function renderThreadBody(s, t) {
     r.levels.push(lv);
     var el = (Date.now() - r.t0) / 1000;
     r.tm.textContent = fmtDur(el);
-    var c = r.cv.getContext("2d"), W = r.cv.width, H = r.cv.height, n = 40, bw = W / n;
+    // fine rounded bars in the site's blue (Moshe 18.11.2026), the older ones a little fainter; the canvas is drawn at twice its size, so they stay sharp
+    var c = r.cv.getContext("2d"), W = r.cv.width, H = r.cv.height, n = 45, bw = W / n;
     c.clearRect(0, 0, W, H); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#23405e";
     var last = r.levels.slice(-n);
     for (var k = 0; k < last.length; k++) {   // the newest bar on the right, the older ones move to the left
-      var h2 = Math.max(3, last[last.length - 1 - k] * (H - 4)), x = W - (k + 1) * bw;
-      c.fillRect(x + 1, (H - h2) / 2, Math.max(2, bw - 3), h2);
+      var h2 = Math.max(9, last[last.length - 1 - k] * (H - 4)), x = W - (k + 1) * bw;   // a quiet moment is a small rounded pill, not a dot
+      var w2 = Math.max(3, bw * .42); c.globalAlpha = Math.max(.35, 1 - k / n * .7);
+      c.beginPath(); if (c.roundRect) c.roundRect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2, w2 / 2); else c.rect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2); c.fill();
     }
+    c.globalAlpha = 1;
     // the recording belongs to the composer it started in: if that is gone (the member went elsewhere), it ends rather than listen on
     if (!r.panel.isConnected) { if (++r.away > 12) { toast("ההקלטה בוטלה כי עזבת את מקום הכתיבה."); recStop(true); } } else r.away = 0;
     if (el >= VOICE_MAX) { toast("הגעת לחמש דקות, ההקלטה נעצרה והתווספה."); recStop(false); }

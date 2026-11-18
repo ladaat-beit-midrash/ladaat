@@ -680,12 +680,12 @@
       catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); toast("לא הצלחנו להתחיל הקלטה בדפדפן הזה."); return; }
       var r = rec = { key: key, mr: mr, stream: stream, chunks: [], levels: [], t0: Date.now(), cancel: false, away: 0, ticks: 0 };
       try { var AC = window.AudioContext || window.webkitAudioContext; r.ctx = new AC(); var src = r.ctx.createMediaStreamSource(stream); r.an = r.ctx.createAnalyser(); r.an.fftSize = 512; src.connect(r.an); r.buf = new Uint8Array(r.an.fftSize); } catch (e) { r.an = null; }
-      var cv = h("canvas", { class: "vrec-wave", width: 240, height: 30, "aria-hidden": "true" }), tm = h("span", { class: "vrec-time", text: "0:00" });
+      var cv = h("canvas", { class: "vrec-wave", width: 360, height: 52, "aria-hidden": "true" }), tm = h("span", { class: "vrec-time", text: "0:00" });
       r.cv = cv; r.tm = tm;
       r.panel = h("span", { class: "vrec", role: "group", "aria-label": "הקלטה בעיצומה" },
         h("i", { class: "vrec-dot", "aria-hidden": "true" }), cv, tm,
-        h("button", { class: "act", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
-        h("button", { class: "act", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
+        h("button", { class: "vrec-btn vrec-ok", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
+        h("button", { class: "vrec-btn vrec-cancel", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
       mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
       mr.onstop = function () {
         clearInterval(r.timer);
@@ -712,13 +712,16 @@
     r.levels.push(lv);
     var el = (Date.now() - r.t0) / 1000;
     r.tm.textContent = fmtDur(el);
-    var c = r.cv.getContext("2d"), W = r.cv.width, H = r.cv.height, n = 40, bw = W / n;
+    // fine rounded bars in the site's blue (Moshe 18.11.2026), the older ones a little fainter; the canvas is drawn at twice its size, so they stay sharp
+    var c = r.cv.getContext("2d"), W = r.cv.width, H = r.cv.height, n = 45, bw = W / n;
     c.clearRect(0, 0, W, H); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#23405e";
     var last = r.levels.slice(-n);
     for (var k = 0; k < last.length; k++) {   // the newest bar on the right, the older ones move to the left
-      var h2 = Math.max(3, last[last.length - 1 - k] * (H - 4)), x = W - (k + 1) * bw;
-      c.fillRect(x + 1, (H - h2) / 2, Math.max(2, bw - 3), h2);
+      var h2 = Math.max(9, last[last.length - 1 - k] * (H - 4)), x = W - (k + 1) * bw;   // a quiet moment is a small rounded pill, not a dot
+      var w2 = Math.max(3, bw * .42); c.globalAlpha = Math.max(.35, 1 - k / n * .7);
+      c.beginPath(); if (c.roundRect) c.roundRect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2, w2 / 2); else c.rect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2); c.fill();
     }
+    c.globalAlpha = 1;
     // the recording belongs to the composer it started in: if that is gone (the member went elsewhere), it ends rather than listen on
     if (!r.panel.isConnected) { if (++r.away > 12) { toast("ההקלטה בוטלה כי עזבת את מקום הכתיבה."); recStop(true); } } else r.away = 0;
     if (el >= VOICE_MAX) { toast("הגעת לחמש דקות, ההקלטה נעצרה והתווספה."); recStop(false); }
