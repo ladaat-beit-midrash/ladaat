@@ -100,10 +100,19 @@
   function serverHits(q) {
     // without a connection the search is the page's own, over what is kept in this browser; the server's comes back with the network
     if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2 || offlineNow()) return null;
-    if (ui.srv && ui.srv.q === q) return ui.srv;
-    var box = ui.srv = { q: q, items: null, done: false, busy: true };
+    // the server's answer is kept for the same words a few minutes, and asked again sooner when new messages came in since it was asked
+    // (a message written after it would not be among its results)
+    if (ui.srv && ui.srv.q === q && (ui.srv.busy || (Date.now() - ui.srv.at < 180000 && newestTs() <= ui.srv.newest))) return ui.srv;
+    var box = ui.srv = { q: q, items: null, done: false, busy: true, at: Date.now(), newest: newestTs() };
     more(box);
     return box;
+  }
+  // the newest message the page holds, in a discussion or a chat (the last of each list is enough: they are kept in order)
+  function newestTs() {
+    var n = 0;
+    state.threads.forEach(function (t) { var p = t.posts[t.posts.length - 1]; if (p && p.ts > n) n = p.ts; });
+    state.spaces.forEach(function (s) { var m = s.messages && s.messages[s.messages.length - 1]; if (m && m.ts > n) n = m.ts; });
+    return n;
   }
   function more(box) {
     box.busy = true;

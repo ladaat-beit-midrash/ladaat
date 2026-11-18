@@ -5756,17 +5756,25 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (isBlocked(p.author) && ui.editing !== p.id && !(ui.blockShow || {})[p.id])
       return h("div", { class: "body", style: "color:var(--muted);font-size:.92em" }, "הודעה מחבר שחסמת. ",
         h("button", { class: "act", type: "button", onclick: function () { (ui.blockShow = ui.blockShow || {})[p.id] = true; renderMain(); } }, "הצגה"));
+    // an edit closed some other way: the next opening starts from the message as it is (ui.editDraft, below)
+    if (ui.editing !== p.id && ui.editDraft && ui.editDraft.pid === p.id) { ui.editDraft = null; if (ui.pollEd && ui.pollEd.pid === p.id) ui.pollEd = null; }
     if (ui.editing === p.id) {
-      var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 }); ta.value = p.text;
+      // what is changed in the form is kept while the page is drawn again (a live update, another button): the words, the title, the
+      // summary, the types and the tags, for this message until it is saved or the edit is cancelled. The cursor comes in once, at the start
+      var ed = ui.editDraft && ui.editDraft.pid === p.id ? ui.editDraft : (ui.editDraft = { pid: p.id, fresh: true });
+      var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 });
+      ta.value = ed.text != null ? ed.text : p.text;
+      ta.addEventListener("input", function () { ed.text = ta.value; });
       var at0 = findPost(p.id) || {}, inForum = !!at0.t;
+      var endEdit = function () { ui.editing = null; ui.editDraft = null; ui.pollEd = null; };
       // the opening post of a thread opens the same full form as a new thread: title, types, tags (and the summary of an article).
       // Only the thread's author or an admin may rename it (the database holds the same rule: guard_thread, update-1.sql)
       var th = at0.t, opener = !!(th && th.posts && th.posts[0] && th.posts[0].id === p.id && (th.author === state.me || isAdmin()));
       var titleIn = opener ? h("input", { type: "text", id: "edit-title-" + p.id, "aria-label": "כותרת", placeholder: "כותרת" }) : null;
-      if (titleIn) titleIn.value = th.title || "";
+      if (titleIn) { titleIn.value = ed.title != null ? ed.title : th.title || ""; titleIn.addEventListener("input", function () { ed.title = titleIn.value; }); }
       var absIn = opener && th.kind === "article" ? h("input", { type: "text", id: "edit-abs-" + p.id, "aria-label": "תקציר", placeholder: "תקציר בשורה או שתיים (לא חובה)" }) : null;
-      if (absIn) absIn.value = th.abstract || "";
-      var eflav = opener ? (th.flavors || (th.flavor ? [th.flavor] : [])).filter(function (k) { return FLAVORS[k]; }) : [];
+      if (absIn) { absIn.value = ed.abs != null ? ed.abs : th.abstract || ""; absIn.addEventListener("input", function () { ed.abs = absIn.value; }); }
+      var eflav = opener ? (ed.flav || (ed.flav = (th.flavors || (th.flavor ? [th.flavor] : [])).filter(function (k) { return FLAVORS[k]; }))) : [];
       var flavBox = opener ? h("div", { class: "tagbar flavor-pick", role: "group", "aria-label": "סוג הדיון (לא חובה, אפשר כמה)" },
         h("span", { class: "lbl", text: "סוג (לא חובה, אפשר כמה):" }),
         Object.keys(FLAVORS).map(function (k) {
@@ -5778,11 +5786,15 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       // a discussion becomes married only when it is opened; later only the management may mark it (update-59.sql)
       var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().filter(function (c) { return isAdmin() || !(state.tagMarried || {})[c] || (th.tags || []).indexOf(c) !== -1; }).map(function (c) {
         return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
-          h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
+          h("input", { type: "checkbox", value: c, checked: (ed.tags || th.tags || []).indexOf(c) !== -1 }), c);
       }))) : null;
+      if (tagBox) tagBox.addEventListener("change", function () { ed.tags = [].slice.call(tagBox.querySelectorAll("input:checked")).map(function (i) { return i.value; }); });
       var pollEd = p.poll && !pollVoted(p) ? pollEditor(p) : null;
       var pollNote = p.poll && !pollEd ? h("p", { class: "hint", text: "כבר הצביעו בסקר, אז הוא נשאר כמו שהוא." }) : null;
       function done() {
+        // the message and its discussion as they are now: the page may have been drawn again from new data while the form was open
+        var cur = findPost(p.id), cp = cur && cur.list.find(function (q) { return q.id === p.id; });
+        if (cp) { p = cp; if (cur.t) th = cur.t; }
         var v = ta.value.trim(); if (!v && !p.poll) return;
         if (pollEd) {
           var np = pollEd.read(); if (np === false) return;
@@ -5811,17 +5823,17 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           p.mentions = now;
           if (added.length && at0.s) tagMails(state, Object.assign({}, p, { ts: Date.now() }), at0.s, at0.t || null, added);
         }
-        ui.editing = null; save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
+        endEdit(); save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
       }
       ta.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && !e.isComposing && (inForum ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); done(); }
-        if (e.key === "Escape") { e.stopPropagation(); ui.editing = null; renderMain(); }
+        if (e.key === "Escape") { e.stopPropagation(); endEdit(); renderMain(); }
       });
-      setTimeout(function () { ta.focus(); }, 0);
+      if (ed.fresh) { ed.fresh = false; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
       var pv = ta.rich ? null : previewBox(ta);
       return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
         h("button", { class: "btn sm", type: "button", onclick: done }, "שמירה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.editing = null; renderMain(); } }, "ביטול"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { endEdit(); renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),
         h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
     }
@@ -11537,7 +11549,7 @@ function renderThreadBody(s, t) {
       if (r.error) return [];
       return (r.data || []).filter(function (x) { return x && x.id && x.note; }).map(function (x) {
         var tt = Date.parse(x.created_at) || 0, last = Date.parse(x.last_at) || tt;
-        return { c: { id: x.id, spaceId: x.space_id, title: x.title || "", ts: tt, last: last, n: x.n || 0 }, why: x.note, ai: true };
+        return { c: { id: x.id, spaceId: x.space_id, title: x.title || "", ts: tt, last: last, n: x.n > 0 ? x.n : 0 }, why: x.note, ai: true };
       });
     }, function () { return []; });
   }
@@ -11554,7 +11566,9 @@ function renderThreadBody(s, t) {
           return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
             h("div", { class: "remind-t", text: r.c.title }),
             r.why ? h("div", { class: "remind-why", title: r.ai ? "התוכן נוצר על ידי AI" : null, text: r.ai ? r.why : "גם כאן: " + r.why }) : null,
-            h("div", { class: "remind-d", text: hebFmt({ month: "long", year: "numeric" }).format(r.c.last || r.c.ts) + " · " + (r.c.n === 1 ? "הודעה אחת" : r.c.n + " הודעות") }));
+            // when and how many: each only when it is known (the server may leave the count out, and "0 הודעות" said something untrue)
+            (function (d, n) { var bits = [d ? hebFmt({ month: "long", year: "numeric" }).format(d) : "", n > 0 ? (n === 1 ? "הודעה אחת" : n + " הודעות") : ""].filter(Boolean);
+              return bits.length ? h("div", { class: "remind-d", text: bits.join(" · ") }) : null; })(r.c.last || r.c.ts, r.c.n));
         })),
         anyAi ? aiNote() : null);
     }
@@ -14592,10 +14606,19 @@ function renderThreadBody(s, t) {
   function serverHits(q) {
     // without a connection the search is the page's own, over what is kept in this browser; the server's comes back with the network
     if (!LIVE || !window.LADAAT_DB.serverSearch || q.length < 2 || offlineNow()) return null;
-    if (ui.srv && ui.srv.q === q) return ui.srv;
-    var box = ui.srv = { q: q, items: null, done: false, busy: true };
+    // the server's answer is kept for the same words a few minutes, and asked again sooner when new messages came in since it was asked
+    // (a message written after it would not be among its results)
+    if (ui.srv && ui.srv.q === q && (ui.srv.busy || (Date.now() - ui.srv.at < 180000 && newestTs() <= ui.srv.newest))) return ui.srv;
+    var box = ui.srv = { q: q, items: null, done: false, busy: true, at: Date.now(), newest: newestTs() };
     more(box);
     return box;
+  }
+  // the newest message the page holds, in a discussion or a chat (the last of each list is enough: they are kept in order)
+  function newestTs() {
+    var n = 0;
+    state.threads.forEach(function (t) { var p = t.posts[t.posts.length - 1]; if (p && p.ts > n) n = p.ts; });
+    state.spaces.forEach(function (s) { var m = s.messages && s.messages[s.messages.length - 1]; if (m && m.ts > n) n = m.ts; });
+    return n;
   }
   function more(box) {
     box.busy = true;

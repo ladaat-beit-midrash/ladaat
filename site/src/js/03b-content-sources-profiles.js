@@ -239,17 +239,25 @@
     if (isBlocked(p.author) && ui.editing !== p.id && !(ui.blockShow || {})[p.id])
       return h("div", { class: "body", style: "color:var(--muted);font-size:.92em" }, "הודעה מחבר שחסמת. ",
         h("button", { class: "act", type: "button", onclick: function () { (ui.blockShow = ui.blockShow || {})[p.id] = true; renderMain(); } }, "הצגה"));
+    // an edit closed some other way: the next opening starts from the message as it is (ui.editDraft, below)
+    if (ui.editing !== p.id && ui.editDraft && ui.editDraft.pid === p.id) { ui.editDraft = null; if (ui.pollEd && ui.pollEd.pid === p.id) ui.pollEd = null; }
     if (ui.editing === p.id) {
-      var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 }); ta.value = p.text;
+      // what is changed in the form is kept while the page is drawn again (a live update, another button): the words, the title, the
+      // summary, the types and the tags, for this message until it is saved or the edit is cancelled. The cursor comes in once, at the start
+      var ed = ui.editDraft && ui.editDraft.pid === p.id ? ui.editDraft : (ui.editDraft = { pid: p.id, fresh: true });
+      var ta = RICH_EDITOR && (findPost(p.id) || {}).t ? richBox({ id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: 10 }) : h("textarea", { id: "edit-" + p.id, "aria-label": "עריכת ההודעה", rows: (findPost(p.id) || {}).t ? 10 : 3 });
+      ta.value = ed.text != null ? ed.text : p.text;
+      ta.addEventListener("input", function () { ed.text = ta.value; });
       var at0 = findPost(p.id) || {}, inForum = !!at0.t;
+      var endEdit = function () { ui.editing = null; ui.editDraft = null; ui.pollEd = null; };
       // the opening post of a thread opens the same full form as a new thread: title, types, tags (and the summary of an article).
       // Only the thread's author or an admin may rename it (the database holds the same rule: guard_thread, update-1.sql)
       var th = at0.t, opener = !!(th && th.posts && th.posts[0] && th.posts[0].id === p.id && (th.author === state.me || isAdmin()));
       var titleIn = opener ? h("input", { type: "text", id: "edit-title-" + p.id, "aria-label": "כותרת", placeholder: "כותרת" }) : null;
-      if (titleIn) titleIn.value = th.title || "";
+      if (titleIn) { titleIn.value = ed.title != null ? ed.title : th.title || ""; titleIn.addEventListener("input", function () { ed.title = titleIn.value; }); }
       var absIn = opener && th.kind === "article" ? h("input", { type: "text", id: "edit-abs-" + p.id, "aria-label": "תקציר", placeholder: "תקציר בשורה או שתיים (לא חובה)" }) : null;
-      if (absIn) absIn.value = th.abstract || "";
-      var eflav = opener ? (th.flavors || (th.flavor ? [th.flavor] : [])).filter(function (k) { return FLAVORS[k]; }) : [];
+      if (absIn) { absIn.value = ed.abs != null ? ed.abs : th.abstract || ""; absIn.addEventListener("input", function () { ed.abs = absIn.value; }); }
+      var eflav = opener ? (ed.flav || (ed.flav = (th.flavors || (th.flavor ? [th.flavor] : [])).filter(function (k) { return FLAVORS[k]; }))) : [];
       var flavBox = opener ? h("div", { class: "tagbar flavor-pick", role: "group", "aria-label": "סוג הדיון (לא חובה, אפשר כמה)" },
         h("span", { class: "lbl", text: "סוג (לא חובה, אפשר כמה):" }),
         Object.keys(FLAVORS).map(function (k) {
@@ -261,11 +269,15 @@
       // a discussion becomes married only when it is opened; later only the management may mark it (update-59.sql)
       var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().filter(function (c) { return isAdmin() || !(state.tagMarried || {})[c] || (th.tags || []).indexOf(c) !== -1; }).map(function (c) {
         return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
-          h("input", { type: "checkbox", value: c, checked: (th.tags || []).indexOf(c) !== -1 }), c);
+          h("input", { type: "checkbox", value: c, checked: (ed.tags || th.tags || []).indexOf(c) !== -1 }), c);
       }))) : null;
+      if (tagBox) tagBox.addEventListener("change", function () { ed.tags = [].slice.call(tagBox.querySelectorAll("input:checked")).map(function (i) { return i.value; }); });
       var pollEd = p.poll && !pollVoted(p) ? pollEditor(p) : null;
       var pollNote = p.poll && !pollEd ? h("p", { class: "hint", text: "כבר הצביעו בסקר, אז הוא נשאר כמו שהוא." }) : null;
       function done() {
+        // the message and its discussion as they are now: the page may have been drawn again from new data while the form was open
+        var cur = findPost(p.id), cp = cur && cur.list.find(function (q) { return q.id === p.id; });
+        if (cp) { p = cp; if (cur.t) th = cur.t; }
         var v = ta.value.trim(); if (!v && !p.poll) return;
         if (pollEd) {
           var np = pollEd.read(); if (np === false) return;
@@ -294,17 +306,17 @@
           p.mentions = now;
           if (added.length && at0.s) tagMails(state, Object.assign({}, p, { ts: Date.now() }), at0.s, at0.t || null, added);
         }
-        ui.editing = null; save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
+        endEdit(); save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
       }
       ta.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && !e.isComposing && (inForum ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); done(); }
-        if (e.key === "Escape") { e.stopPropagation(); ui.editing = null; renderMain(); }
+        if (e.key === "Escape") { e.stopPropagation(); endEdit(); renderMain(); }
       });
-      setTimeout(function () { ta.focus(); }, 0);
+      if (ed.fresh) { ed.fresh = false; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
       var pv = ta.rich ? null : previewBox(ta);
       return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
         h("button", { class: "btn sm", type: "button", onclick: done }, "שמירה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.editing = null; renderMain(); } }, "ביטול"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { endEdit(); renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),
         h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
     }

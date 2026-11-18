@@ -483,7 +483,7 @@
       if (r.error) return [];
       return (r.data || []).filter(function (x) { return x && x.id && x.note; }).map(function (x) {
         var tt = Date.parse(x.created_at) || 0, last = Date.parse(x.last_at) || tt;
-        return { c: { id: x.id, spaceId: x.space_id, title: x.title || "", ts: tt, last: last, n: x.n || 0 }, why: x.note, ai: true };
+        return { c: { id: x.id, spaceId: x.space_id, title: x.title || "", ts: tt, last: last, n: x.n > 0 ? x.n : 0 }, why: x.note, ai: true };
       });
     }, function () { return []; });
   }
@@ -500,7 +500,9 @@
           return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
             h("div", { class: "remind-t", text: r.c.title }),
             r.why ? h("div", { class: "remind-why", title: r.ai ? "התוכן נוצר על ידי AI" : null, text: r.ai ? r.why : "גם כאן: " + r.why }) : null,
-            h("div", { class: "remind-d", text: hebFmt({ month: "long", year: "numeric" }).format(r.c.last || r.c.ts) + " · " + (r.c.n === 1 ? "הודעה אחת" : r.c.n + " הודעות") }));
+            // when and how many: each only when it is known (the server may leave the count out, and "0 הודעות" said something untrue)
+            (function (d, n) { var bits = [d ? hebFmt({ month: "long", year: "numeric" }).format(d) : "", n > 0 ? (n === 1 ? "הודעה אחת" : n + " הודעות") : ""].filter(Boolean);
+              return bits.length ? h("div", { class: "remind-d", text: bits.join(" · ") }) : null; })(r.c.last || r.c.ts, r.c.n));
         })),
         anyAi ? aiNote() : null);
     }
