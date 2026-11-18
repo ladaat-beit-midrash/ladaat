@@ -320,11 +320,13 @@
   function actions(s, t, p) {
     if (p.deleted) return null;
     var r = p.reactions || {};
-    var chips = EMOJI.filter(function (e) { return r[e] && r[e].length; }).map(function (e) {
-      var mine = r[e].indexOf(state.me) !== -1;
-      return h("button", { class: "react" + rxTick(p, e, r[e].length, mine), type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
-        title: REACT[e].label + ": " + r[e].map(function (id) { return user(id).name; }).join(", "),
-        onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { class: "rx-n", text: String(r[e].length) }));
+    // Moshe 18.11.2026: every kind of mark counts in the number of likes: the like's count is everyone who marked the message in any way
+    var likers = []; EMOJI.forEach(function (e) { (r[e] || []).forEach(function (id) { if (likers.indexOf(id) === -1) likers.push(id); }); });
+    var chips = EMOJI.filter(function (e) { return e === "👍" ? likers.length : r[e] && r[e].length; }).map(function (e) {
+      var ids = e === "👍" ? likers : r[e], mine = (r[e] || []).indexOf(state.me) !== -1;
+      return h("button", { class: "react" + rxTick(p, e, ids.length, mine), type: "button", "aria-pressed": mine ? "true" : "false", "data-rx": e,
+        title: REACT[e].label + ": " + ids.map(function (id) { return user(id).name; }).join(", "),
+        onclick: function () { toggleReact(p, e); } }, icon(REACT[e].icon), h("span", { class: "rx-n", text: String(ids.length) }));
     });
     RX_SEEN[p.id] = 1;
     var key = t ? t.id : s.id;
@@ -363,17 +365,13 @@
   }
 
   // a click likes; resting on the button (or a long press) opens the other reactions.
-  // A member who clicks "לייק" to reach the list, and then picks another mark from it, meant only that mark: the like given a moment
-  // before by that click is taken back, so each mark counts only as itself (a member's report, 18.11.2026: "חידוש" counted a like too)
-  var likeJust = null;   // { pid, t }: a like given just now by the like button
+  // every other mark counts in the number of likes too (Moshe 18.11.2026): see `likers` in the chips above
   function likeButton(p, likedMe) {
     var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
       var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
       return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label,
         onclick: function (ev) {
           ev.stopPropagation();
-          var j = likeJust; likeJust = null;
-          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && ((p.reactions || {})["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
           toggleReact(p, e);
         } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
     }));
@@ -384,7 +382,6 @@
       title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () {
         if (longPressed) { longPressed = false; return; }
-        likeJust = likedMe ? null : { pid: p.id, t: Date.now() };
         toggleReact(p, "👍");
       },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },

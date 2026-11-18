@@ -11975,17 +11975,15 @@ function renderThreadBody(s, t) {
   }
 
   // a click likes; resting on the button (or a long press) opens the other reactions.
-  // A member who clicks "לייק" to reach the list, and then picks another mark from it, meant only that mark: the like given a moment
-  // before by that click is taken back, so each mark counts only as itself (a member's report, 18.11.2026: "חידוש" counted a like too)
-  var likeJust = null;   // { pid, t }: a like given just now by the like button
+  // Every other mark counts as a like too (Moshe 18.11.2026): choosing it likes the message as well, if not liked yet
   function likeButton(p, likedMe) {
     var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
       var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
       return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label,
         onclick: function (ev) {
           ev.stopPropagation();
-          var j = likeJust; likeJust = null;
-          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && ((p.reactions || {})["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
+          // Moshe 18.11.2026: another mark counts as a like too, so choosing it also likes the message (when not liked yet)
+          if (e !== "👍" && !on && ((p.reactions || {})["👍"] || []).indexOf(state.me) === -1) toggleReact(p, "👍");
           toggleReact(p, e);
         } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
     }));
@@ -11996,7 +11994,6 @@ function renderThreadBody(s, t) {
       title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () {
         if (longPressed) { longPressed = false; return; }
-        likeJust = likedMe ? null : { pid: p.id, t: Date.now() };
         toggleReact(p, "👍");
       },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
