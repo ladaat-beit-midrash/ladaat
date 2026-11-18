@@ -488,7 +488,7 @@
   var swAgain = null;   // set once the new-version card is shown: go() calls it, so a card put away with "אחר כך" returns on the next page
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     // Moshe 18.11.2026 (a member: the reload felt like signing in again): a page in front of the member never reloads by itself. A small
-    // quiet card at the bottom right, "גרסה חדשה מחכה" with "רענון", waits for the member's click, like a gentle F5. A page in the background (hidden)
+    // quiet slip of paper at the bottom right, "נוסף משהו חדש באתר" with "לרענן", waits for the member's click, like a gentle F5. A page in the background (hidden)
     // still loads the new version alone, when nothing is on its way to the database; one that goes to the background later does the same
     var swHad = !!navigator.serviceWorker.controller, swReload = false, swBtn = null;
     var swHidden = function () {
@@ -499,23 +499,21 @@
     };
     var swOffer = function () {
       if (swBtn || !document.body) return;
-      // Moshe 18.11.2026: a small card at the bottom right, deep blue with a touch of gold, that invites the click without nagging:
-      // one gentle entrance and one slow glow of its icon (none when motion is off). "אחר כך" puts it away until the next page change
-      var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
-      svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.8h-3.8"); svg.appendChild(path);
-      var mark = document.createElement("span"); mark.className = "vn-mark"; mark.appendChild(svg);
-      var words = document.createElement("span"); words.className = "vn-words";
-      var head = document.createElement("b"); head.textContent = "גרסה חדשה מחכה";
-      var sub = document.createElement("small"); sub.textContent = "מה שכתבת נשמר";
-      words.append(head, sub);
-      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "vn-go"; go1.textContent = "רענון"; go1.title = "טעינת הגרסה החדשה של האתר";
+      // Moshe 18.11.2026: a small slip of paper at the bottom right, in the site's own language (a gold hairline, ❦, the display font), not a
+      // widget: one quiet rise as it comes, nothing more. "אחר כך" puts it away until the next page change
+      var rule = document.createElement("span"); rule.className = "vn-rule"; rule.setAttribute("aria-hidden", "true");
+      var line = document.createElement("p"); line.className = "vn-line";
+      var orn = document.createElement("span"); orn.className = "vn-orn"; orn.setAttribute("aria-hidden", "true"); orn.textContent = "❦\uFE0E";
+      line.append(orn, "נוסף משהו חדש באתר");
+      var sub = document.createElement("small"); sub.className = "vn-sub"; sub.textContent = "מה שכתבת נשמר.";
+      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "btn sm vn-go"; go1.textContent = "לרענן"; go1.title = "טעינת האתר מחדש, עם מה שנוסף";
       var later = document.createElement("button"); later.type = "button"; later.className = "vn-later"; later.textContent = "אחר כך";
       go1.addEventListener("click", function () { go1.disabled = true; location.reload(); });
       later.addEventListener("click", function () { swBtn.classList.add("away"); setTimeout(function () { if (swBtn.classList.contains("away")) swBtn.hidden = true; }, 260); });
       var acts = document.createElement("span"); acts.className = "vn-acts"; acts.append(go1, later);
       swBtn = document.createElement("div");
       swBtn.className = "ver-new"; swBtn.setAttribute("role", "status"); swBtn.setAttribute("aria-live", "polite");
-      swBtn.append(mark, words, acts);
+      swBtn.append(rule, line, sub, acts);
       document.body.appendChild(swBtn);
       // the next page change brings it back, with its entrance once more
       swAgain = function () { if (!swBtn.hidden) return; swBtn.classList.remove("away"); swBtn.hidden = false; swBtn.style.animation = "none"; void swBtn.offsetWidth; swBtn.style.animation = ""; };

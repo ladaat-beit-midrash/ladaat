@@ -1946,33 +1946,24 @@ td.num { font-variant-numeric: tabular-nums; }
 .offline-note .wait { color: var(--ink); }
 .send-mark .waiting { color: var(--muted); font-style: italic; }
 @media print { .offline-note { display: none; } }
-/* a new version of the site is ready (01-core-switches: swOffer; Moshe 18.11.2026): a small card at the bottom right, deep blue with a touch of
-   gold. One gentle entrance and one slow glow of the renewal mark; nothing loops. "אחר כך" (.away) puts it away until the next page */
+/* a new version of the site is ready (01-core-switches: swOffer; Moshe 18.11.2026): a small slip of paper at the bottom right, in the site's
+   own language: warm paper, a gold hairline, ❦ and the display font, the site's own button. One quiet rise; "אחר כך" (.away) puts it away */
 .ver-new { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); inset-inline-start: calc(22px + env(safe-area-inset-right, 0px)); z-index: 60;
-  display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: var(--r-l);
-  background: linear-gradient(160deg, #22374f, #1a2b3e); color: #eef3f7; border: 1px solid rgb(234 217 176 / .28);
-  box-shadow: 0 1px 0 rgb(234 217 176 / .14) inset, var(--sh-2); font-family: var(--f-body); line-height: 1.25;
-  animation: vn-rise .62s var(--m-out) both; transition: opacity .24s ease, transform .24s ease; }
-.ver-new.away { opacity: 0; transform: translateY(8px); }
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 230px; padding: 14px 20px 13px;
+  background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-s);
+  box-shadow: var(--sh-1); animation: vn-rise .4s ease-out both; transition: opacity .24s ease, transform .24s ease; }
+.ver-new.away { opacity: 0; transform: translateY(6px); }
 .ver-new[hidden] { display: none; }
-.ver-new .vn-mark { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgb(234 217 176 / .55); color: #ead9b0;
-  animation: vn-glow 2.2s ease-in-out .7s 1 both; }
-.ver-new .vn-mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ver-new .vn-words { display: grid; gap: 2px; white-space: nowrap; }
-.ver-new .vn-words b { font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; letter-spacing: .01em; color: #f4ead2; }
-.ver-new .vn-words small { font-size: .74rem; color: #a9b8c9; }
-.ver-new .vn-acts { display: flex; align-items: center; gap: 4px; margin-inline-start: 6px; }
-.ver-new button { font: inherit; cursor: pointer; border-radius: var(--r-pill); white-space: nowrap; }
-.ver-new .vn-go { border: none; padding: 6px 14px; background: #ead9b0; color: #1d2f43; font-size: .82rem; font-weight: 700; transition: background .2s ease; }
-.ver-new .vn-go:hover, .ver-new .vn-go:focus-visible { background: #f4e6c2; }
-.ver-new .vn-later { border: none; padding: 6px 8px; background: none; color: #a9b8c9; font-size: .76rem; }
-.ver-new .vn-later:hover, .ver-new .vn-later:focus-visible { color: #eef3f7; }
-.ver-new button:focus-visible { outline: 2px solid #ead9b0; outline-offset: 2px; }
-@keyframes vn-rise { from { opacity: 0; transform: translateY(14px); } }
-@keyframes vn-glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(234 217 176 / 0); } 45% { box-shadow: 0 0 0 7px rgb(234 217 176 / .14), 0 0 18px 2px rgb(234 217 176 / .22); } }
-@media (prefers-reduced-motion: reduce) { .ver-new, .ver-new .vn-mark { animation: none; } .ver-new { transition: none; } }
-.sw-still .ver-new, .sw-still .ver-new .vn-mark { animation: none; }
-.sw-still .ver-new { transition: none; }
+.ver-new .vn-rule { display: block; width: 44px; height: 1px; margin-bottom: 6px; background: linear-gradient(90deg, transparent, var(--gilt), transparent); }
+.ver-new .vn-line { margin: 0; font-family: var(--f-display); font-size: 1.08rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.ver-new .vn-orn { color: var(--gilt); font-family: var(--f-display); font-weight: 400; font-variant-emoji: text; margin-inline-end: 7px; }
+.ver-new .vn-sub { font-size: .8rem; color: var(--muted); }
+.ver-new .vn-acts { display: flex; align-items: center; gap: 14px; margin-top: 9px; }
+.ver-new .vn-later { border: none; background: none; padding: 2px 0; font: inherit; font-size: .84rem; color: var(--muted); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--muted) 35%, transparent); text-underline-offset: 3px; }
+.ver-new .vn-later:hover, .ver-new .vn-later:focus-visible { color: var(--accent); }
+@keyframes vn-rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ver-new { animation: none; transition: none; } }
+.sw-still .ver-new { animation: none; transition: none; }
 @media print { .ver-new { display: none; } }
 /* chat, dense and whatsapp-like, in the site's colours */
 .chat-panel .bubbles { gap: 2px; padding: 12px 14px; background: color-mix(in srgb, var(--sunk) 70%, var(--bg)); }
@@ -4532,7 +4523,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   var swAgain = null;   // set once the new-version card is shown: go() calls it, so a card put away with "אחר כך" returns on the next page
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
     // Moshe 18.11.2026 (a member: the reload felt like signing in again): a page in front of the member never reloads by itself. A small
-    // quiet card at the bottom right, "גרסה חדשה מחכה" with "רענון", waits for the member's click, like a gentle F5. A page in the background (hidden)
+    // quiet slip of paper at the bottom right, "נוסף משהו חדש באתר" with "לרענן", waits for the member's click, like a gentle F5. A page in the background (hidden)
     // still loads the new version alone, when nothing is on its way to the database; one that goes to the background later does the same
     var swHad = !!navigator.serviceWorker.controller, swReload = false, swBtn = null;
     var swHidden = function () {
@@ -4543,23 +4534,21 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     };
     var swOffer = function () {
       if (swBtn || !document.body) return;
-      // Moshe 18.11.2026: a small card at the bottom right, deep blue with a touch of gold, that invites the click without nagging:
-      // one gentle entrance and one slow glow of its icon (none when motion is off). "אחר כך" puts it away until the next page change
-      var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), path = document.createElementNS(NS, "path");
-      svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", "M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v3.8h-3.8"); svg.appendChild(path);
-      var mark = document.createElement("span"); mark.className = "vn-mark"; mark.appendChild(svg);
-      var words = document.createElement("span"); words.className = "vn-words";
-      var head = document.createElement("b"); head.textContent = "גרסה חדשה מחכה";
-      var sub = document.createElement("small"); sub.textContent = "מה שכתבת נשמר";
-      words.append(head, sub);
-      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "vn-go"; go1.textContent = "רענון"; go1.title = "טעינת הגרסה החדשה של האתר";
+      // Moshe 18.11.2026: a small slip of paper at the bottom right, in the site's own language (a gold hairline, ❦, the display font), not a
+      // widget: one quiet rise as it comes, nothing more. "אחר כך" puts it away until the next page change
+      var rule = document.createElement("span"); rule.className = "vn-rule"; rule.setAttribute("aria-hidden", "true");
+      var line = document.createElement("p"); line.className = "vn-line";
+      var orn = document.createElement("span"); orn.className = "vn-orn"; orn.setAttribute("aria-hidden", "true"); orn.textContent = "❦\uFE0E";
+      line.append(orn, "נוסף משהו חדש באתר");
+      var sub = document.createElement("small"); sub.className = "vn-sub"; sub.textContent = "מה שכתבת נשמר.";
+      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "btn sm vn-go"; go1.textContent = "לרענן"; go1.title = "טעינת האתר מחדש, עם מה שנוסף";
       var later = document.createElement("button"); later.type = "button"; later.className = "vn-later"; later.textContent = "אחר כך";
       go1.addEventListener("click", function () { go1.disabled = true; location.reload(); });
       later.addEventListener("click", function () { swBtn.classList.add("away"); setTimeout(function () { if (swBtn.classList.contains("away")) swBtn.hidden = true; }, 260); });
       var acts = document.createElement("span"); acts.className = "vn-acts"; acts.append(go1, later);
       swBtn = document.createElement("div");
       swBtn.className = "ver-new"; swBtn.setAttribute("role", "status"); swBtn.setAttribute("aria-live", "polite");
-      swBtn.append(mark, words, acts);
+      swBtn.append(rule, line, sub, acts);
       document.body.appendChild(swBtn);
       // the next page change brings it back, with its entrance once more
       swAgain = function () { if (!swBtn.hidden) return; swBtn.classList.remove("away"); swBtn.hidden = false; swBtn.style.animation = "none"; void swBtn.offsetWidth; swBtn.style.animation = ""; };
