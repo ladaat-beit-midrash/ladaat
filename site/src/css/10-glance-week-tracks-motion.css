@@ -318,10 +318,19 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 @media (prefers-reduced-motion: reduce) { .fold-body, .fold .chev { transition: none; } .fold:not(.open) .fold-body > * { transition: none; } }
 /* reading a thread: the progress line (LX_PROGRESS) and the floating title strip (LX_STICKY) hang from a zero-height bar at the top of the page */
 #lx-bar { position: sticky; top: 0; height: 0; z-index: 9; pointer-events: none; }
-#lx-bar .lx-prog { --p: 0; position: fixed; width: 4px; z-index: 2; border-radius: var(--r-pill); opacity: 0; transition: opacity .25s ease;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #7fa6cf) 0 calc(var(--p) * 100%), color-mix(in srgb, var(--accent) 12%, transparent) calc(var(--p) * 100%) 100%);
+#lx-bar .lx-prog { --p: 0; --u: 1; position: fixed; width: 4px; z-index: 2; border-radius: var(--r-pill); opacity: 0; transition: opacity .25s ease;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 55%, #7fa6cf) 0 calc(var(--p) * 100%), color-mix(in srgb, var(--accent) 12%, transparent) calc(var(--p) * 100%) calc(max(var(--p), var(--u)) * 100%),
+    #c9a46a calc(max(var(--p), var(--u)) * 100%) 100%);
   box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 18%, transparent); }
 #lx-bar.on .lx-prog { opacity: 1; }
+/* the unread stretch of the line (01-core-switches): the line itself takes the site's gold there; this is only its place for the pointer, with
+   a small quiet word */
+#lx-bar .lx-unr { position: fixed; width: 14px; z-index: 3; pointer-events: auto; cursor: default; }
+#lx-bar .lx-unr[hidden], #lx-bar:not(.on) .lx-unr { display: none; }
+#lx-bar .lx-unr span { position: absolute; top: 0; left: 20px; white-space: nowrap; padding: 2px 8px 3px; border-radius: var(--r-s); font-size: .74rem; color: var(--muted);
+  background: color-mix(in srgb, var(--leaf-soft) 30%, var(--surface)); border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); opacity: 0;
+  pointer-events: none; transition: opacity .18s ease; }
+#lx-bar .lx-unr:hover span { opacity: 1; }
 #lx-bar .lx-ttl { position: absolute; top: 0; height: 42px; line-height: 42px; padding: 0 20px; box-sizing: border-box; direction: rtl; text-align: start;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; color: var(--ink);
   background: color-mix(in srgb, var(--surface) 80%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);

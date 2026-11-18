@@ -390,10 +390,13 @@
   if (LX_PROGRESS || LX_STICKY) (function () {
     var sc = document.getElementById("scroller"), mainEl = document.getElementById("main");
     if (!sc || !mainEl) return;
-    var bar = document.createElement("div"), prog = document.createElement("div"), ttl = document.createElement("div");
+    var bar = document.createElement("div"), prog = document.createElement("div"), ttl = document.createElement("div"), unr = document.createElement("div");
     bar.id = "lx-bar"; prog.className = "lx-prog"; ttl.className = "lx-ttl"; prog.setAttribute("aria-hidden", "true"); ttl.setAttribute("aria-hidden", "true");
     if (LX_STICKY) bar.appendChild(ttl);
-    if (LX_PROGRESS) bar.appendChild(prog);
+    // the unread part (Moshe 18.11.2026): from where the first message not read yet stands, the line takes another colour, and the pointer
+    // on that stretch says so. No mark of its own beside the messages
+    unr.className = "lx-unr"; unr.hidden = true; unr.appendChild(document.createElement("span"));
+    if (LX_PROGRESS) { bar.appendChild(prog); bar.appendChild(unr); }
     // "הבאה שלא נקראה" (Moshe 12.11.2026): a small pill at the strip's far end, "3 שלא נקראו · הבאה ↓", and the key n. It only moves the reader
     // down to the next unread message; the messages keep their order, by the time they were written
     var nx = document.createElement("button"); nx.type = "button"; nx.className = "lx-next"; nx.hidden = true; bar.appendChild(nx);
@@ -430,12 +433,23 @@
         if (nx.textContent !== lbl) { nx.textContent = lbl; nx.title = "מעבר להודעה הבאה שלא קראת (מקש n)"; }
         nx.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10) + "px";
       }
-      if (!h2) { bar.classList.remove("stuck"); return; }
+      if (!h2) { bar.classList.remove("stuck"); unr.hidden = true; return; }
       var max = sc.scrollHeight - sc.clientHeight;
       var sr = sc.getBoundingClientRect(), hr = h2.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), br = bar.getBoundingClientRect();
       // the reading line stands upright at the outer (left) edge of the thread column and fills from the top down
       prog.style.setProperty("--p", (max > 0 ? Math.min(1, sc.scrollTop / max) : 0).toFixed(4));
-      prog.style.top = (sr.top + 18) + "px"; prog.style.height = Math.max(80, sc.clientHeight - 36) + "px"; prog.style.left = Math.max(6, mr.left - 16) + "px";
+      var pTop = sr.top + 18, pH = Math.max(80, sc.clientHeight - 36), pLeft = Math.max(6, mr.left - 16);
+      prog.style.top = pTop + "px"; prog.style.height = pH + "px"; prog.style.left = pLeft + "px";
+      // where the unread part starts on the line: the place in the scroll at which its first message reaches the reading line
+      var un = [].slice.call(mainEl.querySelectorAll(".posts .post.unread, .article.unread")), u = 1;
+      if (un.length && max > 0) u = Math.max(0, Math.min(1, (un[0].getBoundingClientRect().top - sr.top + sc.scrollTop - sc.clientHeight * .45) / max));
+      prog.style.setProperty("--u", u.toFixed(4));
+      unr.hidden = !(un.length && u < 1);
+      if (!unr.hidden) {
+        unr.style.top = (pTop + u * pH) + "px"; unr.style.height = Math.max(14, (1 - u) * pH) + "px"; unr.style.left = (pLeft - 5) + "px";
+        var ul = un.length === 1 ? "מכאן הודעה שלא נקראה" : "מכאן הודעות שלא נקראו";   // no number: the pill above counts what is still ahead
+        if (unr.firstChild.textContent !== ul) unr.firstChild.textContent = ul;
+      }
       var stuck = hr.bottom < sr.top + 4;
       if (stuck) { ttl.textContent = h2.textContent; ttl.style.left = (mr.left - br.left) + "px"; ttl.style.width = mr.width + "px"; }
       bar.classList.toggle("stuck", stuck);
