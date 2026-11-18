@@ -3812,17 +3812,21 @@ html body .modal .btn { border-radius: var(--r-s); }
 #main .chat-panel { background: color-mix(in srgb, var(--accent) 4%, var(--bg)); border-radius: var(--r-l); overflow: hidden; }
 .chat-panel .bubble { margin-top: 10px; }
 .chat-panel .bubble.cont { margin-top: 2px; }
-.chat-panel .bubble .bx { position: relative; padding: 6px 10px 4px; border: 0 !important; border-radius: 12px; background: var(--surface);
-  box-shadow: 0 1px .5px rgb(15 35 64 / .13) !important; }
+/* the bubble's shadow is a drop-shadow (filter), so the tail carries the same shadow and joins the bubble without a seam (Moshe's report,
+   18.11.2026: the tail was flat beside a shaded bubble, and on my own bubbles the triangle was drawn the wrong way, touching at one point) */
+.chat-panel .bubble .bx { position: relative; padding: 6px 10px 4px; border: 0 !important; border-radius: 12px !important; background: var(--surface);
+  box-shadow: none !important; filter: drop-shadow(0 1px .5px rgb(15 35 64 / .16)); }
+.chat-panel .bubble.menu-on .bx { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent) !important; }
 .chat-panel .bubble.mine .bx { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
-/* the tail, on the first bubble of a series: on the side of the speaker */
-.chat-panel .bubble:not(.cont) .bx::before { content: ""; position: absolute; top: 0; width: 9px; height: 12px; background: inherit; }
+/* the tail, on the first bubble of a series, on the speaker's side, in the bubble's own colour. The site is right to left: the others speak
+   from the right (their avatar), my own bubbles from the left. The corner under the tail is square; the other three stay round. The tail
+   overlaps the bubble by one pixel, so no hairline shows at any zoom */
+.chat-panel .bubble:not(.cont) .bx::before { content: ""; position: absolute; top: 0; width: 10px; height: 12px; background: inherit; }
 .chat-panel .bubble.theirs { gap: 12px; }
-.chat-panel .bubble.theirs:not(.cont) .bx { border-start-start-radius: 0; }
-.chat-panel .bubble.theirs:not(.cont) .bx::before { inset-inline-start: -8px; }
-.chat-panel .bubble.mine:not(.cont) .bx { border-start-end-radius: 0; }
-.chat-panel .bubble.mine:not(.cont) .bx::before { inset-inline-end: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
-.chat-panel .bubble.theirs:not(.cont) .bx::before { clip-path: polygon(100% 0, 0 0, 0 100%); }
+.chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 12px 0 12px 12px !important; }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { right: -9px; left: auto; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.chat-panel .bubble.mine:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
+.chat-panel .bubble.mine:not(.cont) .bx::before { left: -9px; right: auto; clip-path: polygon(0 0, 100% 0, 100% 100%); }
 /* the time and the checks, small in the lower corner */
 .chat-panel .bubble .tm { margin-top: 1px; gap: 3px; }
 .chat-panel .bubble .tm time { font-size: .64rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
