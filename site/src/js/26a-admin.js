@@ -431,7 +431,7 @@
     if (!ui.peekLogged[s.id]) { ui.peekLogged[s.id] = true; adminLog("צפה במרחב הפרטי ״" + spaceTitleNeutral(s) + "״"); save(); }
     function msg(p) {
       return h("div", { class: "peek-msg" },
-        avatar(p.author === AI ? state.me : p.author, "sm"),
+        avatar(p.author, "sm"),
         h("div", { style: "flex:1;min-width:0" },
           h("div", { class: "row", style: "gap:8px" }, h("b", { text: p.author === AI ? aiCfg().name : user(p.author).name }), h("span", { class: "where", text: dfmt.format(p.ts) + " · " + hm(p.ts) })),
           p.deleted ? h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: "ההודעה נמחקה." }) : [bodyEl(p.text), sourcesEl(p), attachmentsEl(p)]));

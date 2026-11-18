@@ -18,10 +18,12 @@
   }
   function guardCount() { guardRpc("guard_open_count").then(function (n) { var was = GUARD.count; GUARD.count = n || 0; if (was !== GUARD.count) render(); }, function () {}); }
   function guardLoad() {
-    GUARD.list = null;
+    // one request at a time; an answer for a tab no longer shown is dropped
+    var my = GUARD.req = (GUARD.req || 0) + 1;
+    GUARD.list = null; GUARD.loading = true;
     guardRpc("guard_queue", { p_status: GUARD.tab === "done" ? "done" : "open", p_lim: 150 })
-      .then(function (rows) { GUARD.list = rows || []; if (ui.space === "__guard") renderMain(); },
-        function (e) { GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסה שוב בעוד רגע.")); });
+      .then(function (rows) { if (my !== GUARD.req) return; GUARD.loading = false; GUARD.list = rows || []; if (ui.space === "__guard") renderMain(); },
+        function (e) { if (my !== GUARD.req) return; GUARD.loading = false; GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסה שוב בעוד רגע.")); });
     if (isAdmin()) guardRpc("guard_committee_list").then(function (rows) { GUARD.committee = rows || []; if (ui.space === "__guard") renderMain(); }, function () { GUARD.committee = []; });
   }
   // open the committee's screen, on a tab ("open" or "committee"), from the admin page, the side bar or a notice
@@ -107,7 +109,7 @@
   function renderGuard() {
     if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
     if (GUARD.tab === "committee" && !isAdmin()) GUARD.tab = "open";
-    if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null) guardLoad();
+    if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null && !GUARD.loading) guardLoad();
     var list = GUARD.list || [];
     var main = list.filter(function (x) { return x.status !== "open" || x.level >= 2 || x.kind !== "flag"; });
     var watch = list.filter(function (x) { return x.status === "open" && x.kind === "flag" && x.level < 2; });

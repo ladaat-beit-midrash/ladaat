@@ -41,7 +41,8 @@
   function aiOn(s) {
     if (!FEATURES.ai) return false;
     var c = aiCfg();
-    return c.enabled && c.users[state.me] !== false && (!s || c.spaces[s.id] !== false);
+    // a private chat is never sent to any model (מבנה-AI.md ז1), with or without consent
+    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !(s.kind === "chat" && !s.public)));
   }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }

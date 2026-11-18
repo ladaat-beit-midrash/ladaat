@@ -113,7 +113,8 @@ async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], s
   const names = [...new Set((ppl || []).map((r: any) => String(r.name || "").trim()).filter((x: string) => x.length >= 3))]
     .sort((x: string, y: string) => y.length - x.length) as string[];
   const tags: Record<string, string> = {};
-  let n = 0;
+  // labels the browser already put in ("חבר 3"...) keep their numbers: the new ones start after the highest, so two names never share a label
+  let n = Math.max(0, ...[system, ...turns.map((t) => t.content)].flatMap((s) => [...String(s || "").matchAll(/חבר (\d{1,4})/g)].map((m) => Number(m[1]))));
   const mask = (s: string) => names.reduce((t, nm) => t.includes(nm) ? t.split(nm).join(tags[nm] = tags[nm] || "חבר " + (++n)) : t, String(s || ""));
   const msgs = [{ role: "system", content: mask(system) + (json ? "\n\nReturn only valid JSON, with no other text." : "") },
     ...turns.map((t) => ({ role: t.role === "assistant" ? "assistant" : "user", content: mask(t.content) }))];
@@ -135,11 +136,13 @@ async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], s
     } catch { status = 0; }
     const tin = body?.usage?.prompt_tokens ?? 0, tout = body?.usage?.completion_tokens ?? 0, text = String(body?.choices?.[0]?.message?.content ?? "").trim();
     if (prov === "cerebras") {
-      await admin.rpc("aiteam_settle", { b: "cerebras", delta: (status === 200 ? (tin / 1e6) * ROUTER_USD_PER_M.in + (tout / 1e6) * ROUTER_USD_PER_M.out : 0) - est });
+      // a call cut off on the way (status 0) may still have been counted by Cerebras: its reservation stays
+      if (status) await admin.rpc("aiteam_settle", { b: "cerebras", delta: (status === 200 ? (tin / 1e6) * ROUTER_USD_PER_M.in + (tout / 1e6) * ROUTER_USD_PER_M.out : 0) - est });
       if (status === 402 || (status >= 400 && ROUTER_BILLING.test(JSON.stringify(body)))) await admin.rpc("aiteam_stop", { b: "cerebras", why: "ai router: " + status });
     }
     // the names come back in the answer: masking is only for the model outside; the member sees them anyway (open material)
-    if (status === 200 && text) return { text: Object.entries(tags).reduce((s, [nm, tg]) => s.split(tg).join(nm), text), tin, tout, via: prov + ":" + id };
+    // the longest label first, so "חבר 1" never eats the start of "חבר 12"
+    if (status === 200 && text) return { text: Object.entries(tags).sort((x, y) => y[1].length - x[1].length).reduce((s, [nm, tg]) => s.split(tg).join(nm), text), tin, tout, via: prov + ":" + id };
   }
   throw new AIError("router", "no model elsewhere answered");
 }
@@ -565,7 +568,9 @@ Deno.serve(async (req) => {
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
     if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
     if (spaces.length) {
-      const { data: rows } = await admin.from("spaces").select("id, is_public, married_only").in("id", spaces);
+      const { data: rows } = await admin.from("spaces").select("id, kind, is_public, married_only").in("id", spaces);
+      // a private chat never goes to any model, not even with consent (מבנה-AI.md ז1)
+      if ((rows || []).some((r: any) => r.kind === "chat" && !r.is_public)) return reply({ error: "שיחה פרטית לא נשלחת לעוזר.", code: "private_chat" }, 403);
       const priv = (rows || []).filter((r: any) => !r.is_public);
       openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
       if ((rows || []).length !== spaces.length) return reply({ error: "בקשה לא תקינה" }, 400);
@@ -613,7 +618,7 @@ Deno.serve(async (req) => {
       }
     } else {
       const cap = chosenGemini ? MAX_CHOSEN[kind] : MAX_FREE[kind];
-      if (cap && size > cap * 1.2) return reply({ error: "הטקסט ארוך מדי לבקשה הזו. " + (chosenGemini ? "אפשר לבחור ב-Claude, או לקצר." : "") }, 400);
+      if (cap && size > cap * 1.2) return reply({ error: "הטקסט ארוך מדי לבקשה הזו. " + (chosenGemini ? "אפשר לבחור ב-Claude, או לקצר." : ""), code: "too_big" }, 400);
     }
     // the free quota is checked by the gate (update-89) right before the call itself: a cap for the whole site, a share kept for the automatic
     // tasks and a cap on them, the model's own limits, and a cap for each member. The automatic tasks pass the member's own cap only for the
@@ -687,6 +692,18 @@ Deno.serve(async (req) => {
         to_member: r.id, kind: "admin", text: "נציג ה-AI מציע לבדוק הודעה" + (why ? ": " + why : ""),
         target: { s: p.space, t: isId(p.thread) ? p.thread : undefined, p: p.id },
       })));
+    }
+    // ״שאלות פתוחות״ (Moshe 18.11.2026): a discussion where the check of "faces" found clearly different voices gets that tag, for everyone.
+    // Written here from the model's own answer, never on the browser's word; only a discussion the member reads, in an open forum.
+    // Off until the management turns it on (settings.ai.openQuestions = true)
+    if (kind === "faces" && c.openQuestions === true && data?.distinct === true && body.post && isId(body.post.thread) && openOnly) {
+      const { data: th } = await asMe.from("threads").select("id, tags").eq("id", body.post.thread).maybeSingle();
+      const OPEN_Q = "שאלות פתוחות";
+      if (th && !(th.tags || []).includes(OPEN_Q)) {
+        await admin.from("categories").upsert({ name: OPEN_Q, sort: 900 }, { onConflict: "name", ignoreDuplicates: true });
+        await admin.from("threads").update({ tags: [...(th.tags || []), OPEN_Q] }).eq("id", th.id);
+        out.openQ = true;
+      }
     }
     if (cacheKey && a.text.trim()) await admin.from("ai_cache").upsert({ key: cacheKey, text: a.text, provider: route });
     return reply(out);

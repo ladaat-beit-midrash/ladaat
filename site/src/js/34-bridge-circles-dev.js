@@ -22,7 +22,7 @@
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { bridgeData = null; go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "גשר מייל" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      h("p", { class: "legend", text: "החבר מקבל בכתובת המייל שבפרופיל שלו את ההודעות החדשות במרחבים שלו, ומשיב להן במייל כדי שהתשובה תתפרסם באתר בשמו, ושימו לב שתוכן הצ'אטים הפרטיים שלו מגיע לתיבת המייל שלו." }),
+      h("p", { class: "legend", text: "החבר מקבל בכתובת המייל שבפרופיל שלו את ההודעות החדשות במרחבים שלו, ומשיב להן במייל כדי שהתשובה תתפרסם באתר בשמו. שים לב: תוכן הצ'אטים הפרטיים שלו מגיע לתיבת המייל שלו." }),
       !d ? h("div", { class: "panel" }, skel(3)) : h("div", { class: "panel" }, h("ul", { class: "inv-list" }, members.map(function (u) {
         return h("li", null,
           h("div", { style: "flex:1;min-width:0" }, h("b", { text: u.name })),
@@ -258,6 +258,7 @@
       form.querySelectorAll("input[data-feat]").forEach(function (i) { var f = c.features[i.dataset.feat] = c.features[i.dataset.feat] || {}; f.on = i.checked; });
       form.querySelectorAll("input[data-auto]").forEach(function (i) { var f = c.features[i.dataset.auto] = c.features[i.dataset.auto] || {}; f.auto = i.checked; });
       [["daily", limDaily], ["reserve", limReserve], ["perMinute", limMinute]].forEach(function (x) {
+        if (!String(x[1].value).trim()) return;   // an empty field keeps the limit as it was, never 0
         var v = Math.round(Number(x[1].value)); if (v >= 0 && v < 100000) c.limits[x[0]] = v;
       });
       // the member's share: empty is automatic (update-126); a number is the management's own, fixed
@@ -427,7 +428,7 @@
       ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת ועוד בביצוע" }),
         h("ul", { class: "guides" }, ideas.map(function (i) {
           return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + " · אצל המנהל, בביצוע" })),
-            h("button", { class: "x", type: "button", onclick: function () { state.aiIdeas = ideas.filter(function (x) { return x.id !== i.id; }); save(); render(); } }, "הסרה"));
+            h("button", { class: "x", type: "button", onclick: function () { state.aiIdeas = (state.aiIdeas || []).filter(function (x) { return x.id !== i.id; }); save(); render(); } }, "הסרה"));
         }))) : null,
       h("div", { class: "row" },
         h("h4", { style: "flex:1", text: "הצעות שממתינות לאישור" }),

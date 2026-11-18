@@ -105,8 +105,9 @@
     var log = (on ? "מחק את " : "החזיר את ") + label + " ״" + title + "״";
     // leave the removed item before it disappears
     if (on && (what === "thread" ? ui.thread === id || ui.peekThread === id : ui.space === id || ui.peek === id)) {
-      ui.thread = null; ui.peekThread = null; ui.peek = null; ui.space = isAdmin() ? "__spaces" : "__home";
-      if (what === "thread") ui.space = "__home";
+      // a discussion: back to the forum (or the private-space viewer) it was in; a space: out of it
+      if (what === "thread") { if (ui.peekThread === id) ui.peekThread = null; else ui.thread = null; }
+      else { ui.thread = null; ui.peekThread = null; ui.peek = null; ui.space = isAdmin() ? "__spaces" : "__home"; }
     }
     if (LIVE) {
       window.LADAAT_DB.hide(what, id, on).then(function () {

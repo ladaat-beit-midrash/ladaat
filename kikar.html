@@ -12736,7 +12736,8 @@ function renderThreadBody(s, t) {
   function aiOn(s) {
     if (!FEATURES.ai) return false;
     var c = aiCfg();
-    return c.enabled && c.users[state.me] !== false && (!s || c.spaces[s.id] !== false);
+    // a private chat is never sent to any model (מבנה-AI.md ז1), with or without consent
+    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !(s.kind === "chat" && !s.public)));
   }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
@@ -13143,7 +13144,7 @@ function renderThreadBody(s, t) {
     }).map(function (t) { return { id: t.id, title: t.title, days: Math.round((now - t.ts) / DAY), tags: t.tags || [] }; });
     var last = {};
     state.spaces.forEach(function (s) { itemsOfSpace(s).forEach(function (p) { last[p.author] = Math.max(last[p.author] || 0, p.ts); }); });
-    var inactive = state.users.filter(function (u) { return (last[u.id] || 0) < now - 21 * DAY; }).map(function (u) { return u.id; });
+    var inactive = state.users.filter(function (u) { return u.id !== AI && u.id !== TEST_ACCOUNT && (last[u.id] || 0) < now - 21 * DAY; }).map(function (u) { return u.id; });
     var popular = openThreads.map(function (t) { return { id: t.id, title: t.title, pinned: !!t.pinned, tags: t.tags || [], n: t.posts.filter(function (p) { return p.ts >= now - 14 * DAY; }).length }; })
       .filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
     var untagged = openThreads.filter(function (t) { return !(t.tags || []).length; }).slice(0, 15).map(function (t) { return { id: t.id, title: t.title }; });
@@ -13181,6 +13182,8 @@ function renderThreadBody(s, t) {
       "שגיאות שהאתר נתקל בהן השבוע אצל חברים: " + (st.errors.map(function (e) { return e.message + " (" + e.n + " פעמים)"; }).join("; ") || "אין");
     var mask = Object.assign({}, aiMask || {}), byLabel = {};
     Object.keys(mask).forEach(function (id) { byLabel[mask[id]] = id; });
+    // names not masked (maskNames off): the model answers with the names themselves
+    if (!aiMask) st.inactive.forEach(function (id) { var n = user(id).name; if (n) byLabel[n] = id; });
     var names = {}; Object.keys(mask).forEach(function (id) { names[mask[id]] = user(id).name; });
     var plain = function (s) { return Object.keys(names).length ? unmaskText(s, names) : String(s || ""); };
     ui.advising = true; if (!quiet) renderMain();
@@ -13582,7 +13585,7 @@ function renderThreadBody(s, t) {
       : e && e.code === "not_granted" ? "לא ניתנה הרשאה לעוזר ה-AI בדף הזה."
       : e && e.code === "invalid_json" ? "התשובה לא הגיעה בפורמט הנכון. נסה שוב."
       : e && e.code === "no_credits" ? "אין מספיק קרדיטים. אפשר לקנות בדף הקרדיטים."
-      : e && (e.code === "free_quota" || e.code === "not_configured") ? e.message
+      : e && (e.code === "free_quota" || e.code === "not_configured" || e.code === "model_day" || e.code === "too_big" || e.code === "private_chat") ? e.message
       : "לא הצלחתי לענות כרגע. נסה שוב בעוד רגע.";
   }
   function needSample() {
@@ -13598,6 +13601,8 @@ function renderThreadBody(s, t) {
     var t = ui.thread ? thread(ui.thread) : null;
     return { s: s, t: t, key: t ? "t:" + t.id : "s:" + s.id, label: t ? "השרשור \"" + t.title + "\"" : spaceTitle(s) };
   }
+  // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
+  function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
   function chatLog(key) {
     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
     return all[key] = all[key] || [];
@@ -13702,7 +13707,7 @@ function renderThreadBody(s, t) {
     if (!ok) return aiGate("ask", [ctx.s], function (c) { askHelper(ctx, question, { consent: c }); });
     if (!charge("ask")) return;
     var log = chatLog(ctx.key);
-    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : itemsOfSpace(ctx.s).slice(-60);
+    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : byTime(itemsOfSpace(ctx.s)).slice(-60);
     aiBegin();
     var rules =
       // the voice and the ground rules come from the server (PROMPTS.base and .ask in ai/index.ts); here only the task (15.11.2026)
@@ -13787,7 +13792,7 @@ function renderThreadBody(s, t) {
   function summaryMaterial(ctx, scope, days) {
     var since = Date.now() - days * DAY;
     if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
-    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(canSee);
+    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s); });
     var parts = [];
     spaces.forEach(function (s) {
       if (s.kind === "chat") {
@@ -13808,7 +13813,7 @@ function renderThreadBody(s, t) {
     var sum = ui.sum;
     if (sum.busy || !needSample()) return;
     var scope = sum.scope, days = sum.days, key = sum.key;
-    var from = scope === "all" ? state.spaces.filter(canSee) : [ctx.s];
+    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s); }) : [ctx.s];
     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
     aiBegin();
     var material = summaryMaterial(ctx, scope, days);
@@ -13844,7 +13849,7 @@ function renderThreadBody(s, t) {
     var open = state.spaces.filter(function (s) { return s.public; });
     aiBegin();
     var blocks = open.map(function (s) {
-      var items = itemsOfSpace(s).filter(function (p) { return p.ts >= since; });
+      var items = byTime(itemsOfSpace(s).filter(function (p) { return p.ts >= since; }));
       if (!items.length) return "";
       var titles = s.kind === "forum" ? threadsOf(s.id).map(function (t) { return t.title; }).join(" | ") : "";
       var text = transcript(items, 80);
@@ -15146,7 +15151,7 @@ function renderThreadBody(s, t) {
     if (!ui.peekLogged[s.id]) { ui.peekLogged[s.id] = true; adminLog("צפה במרחב הפרטי ״" + spaceTitleNeutral(s) + "״"); save(); }
     function msg(p) {
       return h("div", { class: "peek-msg" },
-        avatar(p.author === AI ? state.me : p.author, "sm"),
+        avatar(p.author, "sm"),
         h("div", { style: "flex:1;min-width:0" },
           h("div", { class: "row", style: "gap:8px" }, h("b", { text: p.author === AI ? aiCfg().name : user(p.author).name }), h("span", { class: "where", text: dfmt.format(p.ts) + " · " + hm(p.ts) })),
           p.deleted ? h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: "ההודעה נמחקה." }) : [bodyEl(p.text), sourcesEl(p), attachmentsEl(p)]));
@@ -18803,8 +18808,9 @@ function renderThreadBody(s, t) {
     var log = (on ? "מחק את " : "החזיר את ") + label + " ״" + title + "״";
     // leave the removed item before it disappears
     if (on && (what === "thread" ? ui.thread === id || ui.peekThread === id : ui.space === id || ui.peek === id)) {
-      ui.thread = null; ui.peekThread = null; ui.peek = null; ui.space = isAdmin() ? "__spaces" : "__home";
-      if (what === "thread") ui.space = "__home";
+      // a discussion: back to the forum (or the private-space viewer) it was in; a space: out of it
+      if (what === "thread") { if (ui.peekThread === id) ui.peekThread = null; else ui.thread = null; }
+      else { ui.thread = null; ui.peekThread = null; ui.peek = null; ui.space = isAdmin() ? "__spaces" : "__home"; }
     }
     if (LIVE) {
       window.LADAAT_DB.hide(what, id, on).then(function () {
@@ -18898,10 +18904,12 @@ function renderThreadBody(s, t) {
   }
   function guardCount() { guardRpc("guard_open_count").then(function (n) { var was = GUARD.count; GUARD.count = n || 0; if (was !== GUARD.count) render(); }, function () {}); }
   function guardLoad() {
-    GUARD.list = null;
+    // one request at a time; an answer for a tab no longer shown is dropped
+    var my = GUARD.req = (GUARD.req || 0) + 1;
+    GUARD.list = null; GUARD.loading = true;
     guardRpc("guard_queue", { p_status: GUARD.tab === "done" ? "done" : "open", p_lim: 150 })
-      .then(function (rows) { GUARD.list = rows || []; if (ui.space === "__guard") renderMain(); },
-        function (e) { GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסה שוב בעוד רגע.")); });
+      .then(function (rows) { if (my !== GUARD.req) return; GUARD.loading = false; GUARD.list = rows || []; if (ui.space === "__guard") renderMain(); },
+        function (e) { if (my !== GUARD.req) return; GUARD.loading = false; GUARD.list = []; if (ui.space === "__guard") renderMain(); toast(calmErr(e, "guard queue", "לא הצלחנו לקרוא את התור. נסה שוב בעוד רגע.")); });
     if (isAdmin()) guardRpc("guard_committee_list").then(function (rows) { GUARD.committee = rows || []; if (ui.space === "__guard") renderMain(); }, function () { GUARD.committee = []; });
   }
   // open the committee's screen, on a tab ("open" or "committee"), from the admin page, the side bar or a notice
@@ -18987,7 +18995,7 @@ function renderThreadBody(s, t) {
   function renderGuard() {
     if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
     if (GUARD.tab === "committee" && !isAdmin()) GUARD.tab = "open";
-    if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null) guardLoad();
+    if (GUARD.tab === "committee" ? GUARD.committee === null : GUARD.list === null && !GUARD.loading) guardLoad();
     var list = GUARD.list || [];
     var main = list.filter(function (x) { return x.status !== "open" || x.level >= 2 || x.kind !== "flag"; });
     var watch = list.filter(function (x) { return x.status === "open" && x.kind === "flag" && x.level < 2; });
@@ -19126,7 +19134,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { bridgeData = null; go("__admin"); } }, "→ לניהול"),
         h("h2", { text: "גשר מייל" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      h("p", { class: "legend", text: "החבר מקבל בכתובת המייל שבפרופיל שלו את ההודעות החדשות במרחבים שלו, ומשיב להן במייל כדי שהתשובה תתפרסם באתר בשמו, ושימו לב שתוכן הצ'אטים הפרטיים שלו מגיע לתיבת המייל שלו." }),
+      h("p", { class: "legend", text: "החבר מקבל בכתובת המייל שבפרופיל שלו את ההודעות החדשות במרחבים שלו, ומשיב להן במייל כדי שהתשובה תתפרסם באתר בשמו. שים לב: תוכן הצ'אטים הפרטיים שלו מגיע לתיבת המייל שלו." }),
       !d ? h("div", { class: "panel" }, skel(3)) : h("div", { class: "panel" }, h("ul", { class: "inv-list" }, members.map(function (u) {
         return h("li", null,
           h("div", { style: "flex:1;min-width:0" }, h("b", { text: u.name })),
@@ -19362,6 +19370,7 @@ function renderThreadBody(s, t) {
       form.querySelectorAll("input[data-feat]").forEach(function (i) { var f = c.features[i.dataset.feat] = c.features[i.dataset.feat] || {}; f.on = i.checked; });
       form.querySelectorAll("input[data-auto]").forEach(function (i) { var f = c.features[i.dataset.auto] = c.features[i.dataset.auto] || {}; f.auto = i.checked; });
       [["daily", limDaily], ["reserve", limReserve], ["perMinute", limMinute]].forEach(function (x) {
+        if (!String(x[1].value).trim()) return;   // an empty field keeps the limit as it was, never 0
         var v = Math.round(Number(x[1].value)); if (v >= 0 && v < 100000) c.limits[x[0]] = v;
       });
       // the member's share: empty is automatic (update-126); a number is the management's own, fixed
@@ -19531,7 +19540,7 @@ function renderThreadBody(s, t) {
       ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת ועוד בביצוע" }),
         h("ul", { class: "guides" }, ideas.map(function (i) {
           return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + " · אצל המנהל, בביצוע" })),
-            h("button", { class: "x", type: "button", onclick: function () { state.aiIdeas = ideas.filter(function (x) { return x.id !== i.id; }); save(); render(); } }, "הסרה"));
+            h("button", { class: "x", type: "button", onclick: function () { state.aiIdeas = (state.aiIdeas || []).filter(function (x) { return x.id !== i.id; }); save(); render(); } }, "הסרה"));
         }))) : null,
       h("div", { class: "row" },
         h("h4", { style: "flex:1", text: "הצעות שממתינות לאישור" }),

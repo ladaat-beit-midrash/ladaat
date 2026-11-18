@@ -20,7 +20,7 @@
     }).map(function (t) { return { id: t.id, title: t.title, days: Math.round((now - t.ts) / DAY), tags: t.tags || [] }; });
     var last = {};
     state.spaces.forEach(function (s) { itemsOfSpace(s).forEach(function (p) { last[p.author] = Math.max(last[p.author] || 0, p.ts); }); });
-    var inactive = state.users.filter(function (u) { return (last[u.id] || 0) < now - 21 * DAY; }).map(function (u) { return u.id; });
+    var inactive = state.users.filter(function (u) { return u.id !== AI && u.id !== TEST_ACCOUNT && (last[u.id] || 0) < now - 21 * DAY; }).map(function (u) { return u.id; });
     var popular = openThreads.map(function (t) { return { id: t.id, title: t.title, pinned: !!t.pinned, tags: t.tags || [], n: t.posts.filter(function (p) { return p.ts >= now - 14 * DAY; }).length }; })
       .filter(function (x) { return x.n; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 8);
     var untagged = openThreads.filter(function (t) { return !(t.tags || []).length; }).slice(0, 15).map(function (t) { return { id: t.id, title: t.title }; });
@@ -58,6 +58,8 @@
       "שגיאות שהאתר נתקל בהן השבוע אצל חברים: " + (st.errors.map(function (e) { return e.message + " (" + e.n + " פעמים)"; }).join("; ") || "אין");
     var mask = Object.assign({}, aiMask || {}), byLabel = {};
     Object.keys(mask).forEach(function (id) { byLabel[mask[id]] = id; });
+    // names not masked (maskNames off): the model answers with the names themselves
+    if (!aiMask) st.inactive.forEach(function (id) { var n = user(id).name; if (n) byLabel[n] = id; });
     var names = {}; Object.keys(mask).forEach(function (id) { names[mask[id]] = user(id).name; });
     var plain = function (s) { return Object.keys(names).length ? unmaskText(s, names) : String(s || ""); };
     ui.advising = true; if (!quiet) renderMain();
@@ -459,7 +461,7 @@
       : e && e.code === "not_granted" ? "לא ניתנה הרשאה לעוזר ה-AI בדף הזה."
       : e && e.code === "invalid_json" ? "התשובה לא הגיעה בפורמט הנכון. נסה שוב."
       : e && e.code === "no_credits" ? "אין מספיק קרדיטים. אפשר לקנות בדף הקרדיטים."
-      : e && (e.code === "free_quota" || e.code === "not_configured") ? e.message
+      : e && (e.code === "free_quota" || e.code === "not_configured" || e.code === "model_day" || e.code === "too_big" || e.code === "private_chat") ? e.message
       : "לא הצלחתי לענות כרגע. נסה שוב בעוד רגע.";
   }
   function needSample() {

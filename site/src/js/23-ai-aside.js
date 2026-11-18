@@ -5,6 +5,8 @@
     var t = ui.thread ? thread(ui.thread) : null;
     return { s: s, t: t, key: t ? "t:" + t.id : "s:" + s.id, label: t ? "השרשור \"" + t.title + "\"" : spaceTitle(s) };
   }
+  // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
+  function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
   function chatLog(key) {
     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
     return all[key] = all[key] || [];
@@ -109,7 +111,7 @@
     if (!ok) return aiGate("ask", [ctx.s], function (c) { askHelper(ctx, question, { consent: c }); });
     if (!charge("ask")) return;
     var log = chatLog(ctx.key);
-    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : itemsOfSpace(ctx.s).slice(-60);
+    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : byTime(itemsOfSpace(ctx.s)).slice(-60);
     aiBegin();
     var rules =
       // the voice and the ground rules come from the server (PROMPTS.base and .ask in ai/index.ts); here only the task (15.11.2026)
@@ -194,7 +196,7 @@
   function summaryMaterial(ctx, scope, days) {
     var since = Date.now() - days * DAY;
     if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
-    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(canSee);
+    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s); });
     var parts = [];
     spaces.forEach(function (s) {
       if (s.kind === "chat") {
@@ -215,7 +217,7 @@
     var sum = ui.sum;
     if (sum.busy || !needSample()) return;
     var scope = sum.scope, days = sum.days, key = sum.key;
-    var from = scope === "all" ? state.spaces.filter(canSee) : [ctx.s];
+    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s); }) : [ctx.s];
     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
     aiBegin();
     var material = summaryMaterial(ctx, scope, days);
@@ -251,7 +253,7 @@
     var open = state.spaces.filter(function (s) { return s.public; });
     aiBegin();
     var blocks = open.map(function (s) {
-      var items = itemsOfSpace(s).filter(function (p) { return p.ts >= since; });
+      var items = byTime(itemsOfSpace(s).filter(function (p) { return p.ts >= since; }));
       if (!items.length) return "";
       var titles = s.kind === "forum" ? threadsOf(s.id).map(function (t) { return t.title; }).join(" | ") : "";
       var text = transcript(items, 80);
