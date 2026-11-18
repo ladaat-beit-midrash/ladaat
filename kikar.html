@@ -17630,12 +17630,15 @@ function renderThreadBody(s, t) {
     var tagRe = new RegExp("@(" + tags.map(escRe).join("|") + ")(?![A-Za-z\u05D0-\u05EA])", "gi");
     var tagged = tagRe.test(text), called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
     tagRe.lastIndex = 0;
-    if (!tagged && !called) return false;
+    // a reply to one of its own messages addresses it too (Moshe 18.11.2026), in a discussion and in a chat
+    var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
+    if (!tagged && !called && !mine) return false;
     if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
     if (!c.allowPublic || !aiUse("post", s)) return false;
     var request = text.replace(tagRe, " ");
-    if (!tagged) request = request.slice(name.length);
+    if (!tagged && called) request = request.slice(name.length);
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "(החבר רק קרא לך בשמך, בלי בקשה. ענה בשורה אחת חמה, למשל ״כאן. במה אפשר לעזור?״, ואל תענה על הודעות קודמות.)";
+    if (mine) request += "\n(זו תגובה להודעה שלך: «" + snippet(plain(mine.text), 400) + "»)";
     if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }   // with the per-request routing, always (triageOn)
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
