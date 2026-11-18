@@ -7157,7 +7157,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       slots: { thread: "lib-dark", __articles: "lib-old", proposals: "cont-birds-sea", chat: "lake-mist", __events: "desert-dusk", __home: "paint-sunset", __guide: "cont-birds-sun", __saved: "sky-sun", __unread: "cont-birds-mtn", __glance: "nat-sea", __chavruta: "sky-pink", forum: "lake-dusk" } },
     stone: { name: "אבן וירושלים", months: [12, 1], re: /ארץ ישראל|הארץ|ירושלים|כותל|אבני|מקדש|חומה|עיר|אורות הארץ/g, hero: "olive-grove", veil: ["30 36 52", "34 40 56"], gold: [.32, .2],
       slots: { thread: "lib-vault", __articles: "book-old", proposals: "desert-dusk", chat: "nat-stream", __events: "city-wall", __home: "paint-sunset", __guide: "olive-tree", __saved: "olive-grove", __unread: "cont-birds-sun", __glance: "paint-lake", __chavruta: "paint-lake2", forum: "nat-peaks" } },
-    // the themes below wait for Moshe's approval (hold: true): they are left out of the monthly choice until the flag is removed (THEME_FORCE still shows them)
+    // the themes below take part in the monthly choice like the rest (Moshe 18.11.2026: all 13 stay); a theme given hold: true would be left out of it (THEME_FORCE still shows it)
     blossom: { name: "פריחה ואביב", months: [7, 8], re: /פריח|אביב|שקד|ניצן|פרח|ורד|נטיעה|התעוררות|פסח/g, hero: "orchard-bloom", veil: ["26 42 66", "28 48 70"], gold: [.26, .14],
       slots: { thread: "lib-large", __articles: "lib-spiral", proposals: "bl-almond", chat: "nat-brook", __events: "orchard-bloom", __home: "bl-white", __guide: "bl-pink", __saved: "garden-tree", __unread: "nat-blossom", __glance: "orchard-white", __chavruta: "nat-flowers", forum: "meadow-tree" } },
     forest: { name: "יער וצל ירוק", months: [5, 9], re: /יער|צל|עצים|אילן|ענפ|שורשי|ירוק|סוכה|סוכות|סבך|חורש/g, hero: "forest-path", veil: ["16 38 54", "18 44 56"], gold: [.24, .12],
@@ -9079,7 +9079,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];
-    var names = ids.map(function (id) { return user(id).name; }), line = names.length === 1 ? names[0] + " בירך אותך" :
+    var names = ids.filter(function (id) { return state.users.some(function (u) { return u.id === id; }); }).map(function (id) { return user(id).name; }), line = !names.length ? "חברי בית המדרש בירכו אותך" : names.length === 1 ? names[0] + " בירך אותך" :
       names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " בירכו אותך";
     return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא" },
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
@@ -9955,6 +9955,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       var ts = when.value ? new Date(when.value).getTime() : NaN;
       if (!title.value.trim()) { err.textContent = S("תן לסיום שם."); return; }
       if (isNaN(ts)) { err.textContent = "בחר תאריך ושעה."; return; }
+      // a date that already passed is not blocked (a siyum may be recorded afterwards), only asked about once (Moshe 18.11.2026)
+      if (ts < Date.now() && m.pastOk !== ts) { m.pastOk = ts; err.textContent = "התאריך כבר עבר. לשמור בכל זאת? לחיצה נוספת תשמור."; return; }
       if (!place.value.trim()) { err.textContent = S("כתוב איפה הסיום מתקיים."); return; }
       if (m.aud === "some" && !m.picked.length) { err.textContent = "בחר לפחות חבר אחד להזמנה."; return; }
       var ev = { id: uid("e"), title: title.value.trim(), ts: ts, place: place.value.trim(), desc: desc.value.trim(), by: state.me, going: [state.me] };

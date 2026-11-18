@@ -381,7 +381,7 @@
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];
-    var names = ids.map(function (id) { return user(id).name; }), line = names.length === 1 ? names[0] + " בירך אותך" :
+    var names = ids.filter(function (id) { return state.users.some(function (u) { return u.id === id; }); }).map(function (id) { return user(id).name; }), line = !names.length ? "חברי בית המדרש בירכו אותך" : names.length === 1 ? names[0] + " בירך אותך" :
       names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " בירכו אותך";
     return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא" },
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),

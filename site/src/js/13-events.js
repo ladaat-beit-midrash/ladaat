@@ -223,6 +223,8 @@
       var ts = when.value ? new Date(when.value).getTime() : NaN;
       if (!title.value.trim()) { err.textContent = S("תן לסיום שם."); return; }
       if (isNaN(ts)) { err.textContent = "בחר תאריך ושעה."; return; }
+      // a date that already passed is not blocked (a siyum may be recorded afterwards), only asked about once (Moshe 18.11.2026)
+      if (ts < Date.now() && m.pastOk !== ts) { m.pastOk = ts; err.textContent = "התאריך כבר עבר. לשמור בכל זאת? לחיצה נוספת תשמור."; return; }
       if (!place.value.trim()) { err.textContent = S("כתוב איפה הסיום מתקיים."); return; }
       if (m.aud === "some" && !m.picked.length) { err.textContent = "בחר לפחות חבר אחד להזמנה."; return; }
       var ev = { id: uid("e"), title: title.value.trim(), ts: ts, place: place.value.trim(), desc: desc.value.trim(), by: state.me, going: [state.me] };
