@@ -98,7 +98,7 @@
     var key = app.status === "approved" ? "app.approved" : app.status === "paused" ? "app.paused" : app.status === "declined" ? "app.declined" : "app.pending";
     var answered = app.recommenders.filter(function (r) { return r.status !== "pending"; }).length;
     return h("div", { class: "gate-card center app-status app-" + app.status },
-      h("h2", { text: app.status === "approved" ? "ברוכים הבאים" : app.status === "pending" ? "הבקשה התקבלה" : "מצב הבקשה" }),
+      h("h2", { text: app.status === "approved" ? "ברוך הבא" : app.status === "pending" ? "הבקשה התקבלה" : "מצב הבקשה" }),
       app.name ? h("p", { class: "app-name", text: app.name }) : null,
       h("p", { class: "app-msg", text: T(key) }),
       app.status === "pending" ? h("div", { class: "app-steps" },
@@ -118,7 +118,11 @@
   function recommendModal(m) {
     var app = (state.applications || []).find(function (a) { return a.id === m.appId; });
     if (!app) return h("div", { class: "modal" }, h("p", { text: "הבקשה כבר אינה פעילה." }));
-    var rec = app.recommenders.find(function (r) { return r.id === state.me; });
+    var rec = (app.recommenders || []).find(function (r) { return r.id === state.me; });
+    // opened from a letter in "המיילים שלי" (31) after the answer was given, or by a member who is not asked: no form to send twice, no crash on rec
+    if (!rec || rec.status !== "pending" || app.status !== "pending") return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בקשת המלצה" },
+      h("p", { text: !rec ? "בקשת ההמלצה הזו מיועדת לחבר אחר." : app.status !== "pending" ? "הבקשה כבר אינה פעילה." : "כבר השבת על בקשת ההמלצה הזו. תודה." }),
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
     function later() { (ui.recLater = ui.recLater || {})[app.id] = true; closeModal(); }
     if (!m.step) return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בקשת המלצה" },
       h("h3", { text: "בקשת המלצה" }),
