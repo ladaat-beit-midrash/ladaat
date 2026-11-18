@@ -105,7 +105,13 @@
 .dock-sw-empty { padding: 8px 10px; font-size: .84rem; color: var(--muted); }
 .dock-head .act { color: var(--head-ink) !important; }
 .dock-panel > .panel { border: none; border-radius: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; box-shadow: none; }
-.dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); }
+.dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); overscroll-behavior: contain; }
+/* the floating chat holds still (18.11.2026): a move between pages takes it as its own layer and does not cross-fade it with the page under
+   it, and moving it to another talk only fades its contents (dock-swap), the panel itself does not pop up again */
+html.luxe .dock-panel:not(.genie-out) { view-transition-name: lx-dock; }
+::view-transition-group(lx-dock), ::view-transition-new(lx-dock) { animation: none; }
+::view-transition-old(lx-dock) { display: none; }
+.dock-panel.dock-swap { animation: none !important; }
 .dock-panel .bubble { max-width: 88%; }
 .dock-panel .composer { padding: 10px 12px; }
 .dock-panel .composer textarea { min-height: 44px; }

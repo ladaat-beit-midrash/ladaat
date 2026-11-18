@@ -1306,7 +1306,13 @@ html.sw-still #main > .adm *, html.sw-still #main > .adm > * { animation: none !
 .dock-sw-empty { padding: 8px 10px; font-size: .84rem; color: var(--muted); }
 .dock-head .act { color: var(--head-ink) !important; }
 .dock-panel > .panel { border: none; border-radius: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; box-shadow: none; }
-.dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); }
+.dock-panel .bubbles { flex: 1; overflow: auto; padding: 14px; background: var(--bg); overscroll-behavior: contain; }
+/* the floating chat holds still (18.11.2026): a move between pages takes it as its own layer and does not cross-fade it with the page under
+   it, and moving it to another talk only fades its contents (dock-swap), the panel itself does not pop up again */
+html.luxe .dock-panel:not(.genie-out) { view-transition-name: lx-dock; }
+::view-transition-group(lx-dock), ::view-transition-new(lx-dock) { animation: none; }
+::view-transition-old(lx-dock) { display: none; }
+.dock-panel.dock-swap { animation: none !important; }
 .dock-panel .bubble { max-width: 88%; }
 .dock-panel .composer { padding: 10px 12px; }
 .dock-panel .composer textarea { min-height: 44px; }
@@ -7870,8 +7876,48 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     });
   }
   window.addEventListener("focus", readOnFocus);
+  // A long talk in the side panel draws its last 60 messages; scrolling up near the top lays the 60 before them above, in place (the message
+  // being read stays where it is), until the whole talk the page holds is drawn, and then "הודעות קודמות" reads older ones from the server.
+  // ui.dockWin: the talk and the first message drawn (from: null = all of it). A new talk, or the panel closed, starts again from the end
+  var DOCK_WIN = 60;
+  function dockStart(s) {
+    var ms = s.messages || [], w = ui.dockWin;
+    if (!w || w.s !== s.id) {
+      w = ui.dockWin = { s: s.id, from: ms.length > DOCK_WIN ? ms[ms.length - DOCK_WIN].id : null };
+    }
+    if (w.from == null) return 0;
+    for (var i = ms.length - 1; i >= 0; i--) if (ms[i].id === w.from) return i;
+    // the first message drawn is gone (deleted): the same number of messages from the end
+    w.from = ms.length > DOCK_WIN ? ms[ms.length - DOCK_WIN].id : null;
+    return w.from == null ? 0 : ms.length - DOCK_WIN;
+  }
+  function dockReveal(toId) {
+    var s = dockSpaceObj(); if (!s || !ui.dockOpen) return false;
+    var at = dockStart(s); if (!at) return false;
+    var to = Math.max(0, at - DOCK_WIN);
+    if (toId) { var k = s.messages.findIndex(function (m) { return m.id === toId; }); if (k === -1 || k >= at) return false; to = Math.max(0, k - 5); }
+    ui.dockWin.from = to ? s.messages[to].id : null;
+    renderDock();
+    return true;
+  }
+  function dockScroll(e) {
+    if (e.target.scrollTop > 240 || dockScroll.busy) return;
+    dockScroll.busy = true;
+    requestAnimationFrame(function () { dockScroll.busy = false; dockReveal(); });
+  }
+  // a quoted message older than the drawn part: it is drawn first, so the jump to it (flash) finds it
+  function dockQuoteJump(e) {
+    if (e.type === "keydown" && e.key !== "Enter") return;
+    var q = e.target.closest && e.target.closest("#bubbles-dock .q.jump"), b = q && q.closest(".bubble"), s = b && dockSpaceObj();
+    if (!s) return;
+    var id = b.getAttribute("data-post"), m = s.messages.find(function (x) { return x.id === id; });
+    if (m && m.replyTo && !document.getElementById("post-" + m.replyTo)) dockReveal(m.replyTo);
+  }
+  document.addEventListener("click", dockQuoteJump, true);
+  document.addEventListener("keydown", dockQuoteJump, true);
   function closeDock() {
     var ds = dockSpaceObj();
+    ui.dockWin = null;
     ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
     ui.dockSpace = null; renderDock(); renderSide();
   }
@@ -7959,21 +8005,23 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
         : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
       dockSwitchMenu(s));
+    head.__sig = head.outerHTML; head.__s = s; fab.__sig = fab.outerHTML;
     var was = dock.querySelector(".dock-panel:not(.genie-out)");
-    // the same chat still open: the panel itself stays (no new pop-up, no jump), only its contents are renewed, and the scroll place and the cursor are kept
+    // the same chat still open (every drawing of the page passes here): the panel, its list, its place and the writing box stay; only what
+    // changed is put in (dockSync). Before 18.11.2026 the whole panel was built again on every click on the page, about a second on a long talk
     if (ui.dockOpen && was && was.getAttribute("data-s") === s.id) {
-      var ob = was.querySelector(".bubbles"), stick = !ob || ob.scrollHeight - ob.scrollTop - ob.clientHeight < 40, oy = ob ? ob.scrollTop : 0;
       var a = document.activeElement, at = a && was.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-      was.setAttribute("aria-label", title);
-      was.replaceChildren(head, renderChat(s, true));
-      var nb = was.querySelector(".bubbles"); if (nb) { nb.scrollTop = stick ? nb.scrollHeight : oy; if (stick) keepAtEnd(nb, nb); }
-      if (at) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
-      var oldFab = dock.querySelector(".fab"); if (oldFab) oldFab.replaceWith(fab); else dock.appendChild(fab);
+      if (was.getAttribute("aria-label") !== title) was.setAttribute("aria-label", title);
+      dockSync(was, s, head);
+      if (at && !a.isConnected) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
+      var oldFab = dock.querySelector(".fab");
+      if (!oldFab) dock.appendChild(fab); else if (oldFab.__sig !== fab.__sig) oldFab.replaceWith(fab);
+      applyPops();
       return;
     }
     var panel = ui.dockOpen ? h("section", { class: "dock-panel", "data-s": s.id, "aria-label": title }, head, renderChat(s, true)) : null;
     dock.replaceChildren(panel || document.createTextNode(""), fab);
-    if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
+    if (panel) { var b = panel.querySelector(".bubbles"); if (b) { b.scrollTop = b.scrollHeight; keepAtEnd(b, b); } }
     // the panel moved to another talk: its contents cross-fade quietly, the panel itself stays still
     if (panel && was && !STILL) panel.classList.add("dock-swap");
     // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
@@ -7981,15 +8029,25 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     applyPops();   // a mark given in the side panel keeps its motion through the panel's own redraws
   }
   // a message that arrives while the member writes in the side panel or in the main window: only the list of messages in the panel is replaced
+  // the open panel brought up to date in place: the head only when it changed, the list merged (mergeList, 18-chat: only new or changed
+  // bubbles go in, the reader keeps his place), the "מקליד…" line refilled, and the writing bar kept unless what it shows changed (a reply
+  // line, an attachment); a live update (head null) never touches the bar, the member may be typing in it
+  function dockSync(was, s, head) {
+    var fresh = renderChat(s, true), op = was.querySelector(":scope > .chat-panel");
+    if (head) { var oh = was.querySelector(":scope > .dock-head"); if (!oh) was.prepend(head); else if (oh.__sig !== head.__sig || oh.__s !== s) oh.replaceWith(head); }
+    if (!op) { was.appendChild(fresh); return; }
+    var list = op.querySelector(":scope > .bubbles"), nl = fresh.querySelector(":scope > .bubbles");
+    if (list && nl) keepPlace(list, function () { mergeList(list, nl); });
+    var tn = op.querySelector(":scope > .typing-note"); if (tn) typingFill(tn, s);
+    var ob = op.lastElementChild, nb = fresh.lastElementChild;
+    if (head && ob && nb && ob !== list && ob !== tn && ob.__sig !== nb.__sig) ob.replaceWith(nb);
+  }
   function softDock() {
     if (!ui.dockOpen) return false;
-    var s = dockSpaceObj(), list = document.getElementById("bubbles-dock");
-    if (!s || !list) return false;
+    var s = dockSpaceObj(), was = document.querySelector("#dock .dock-panel:not(.genie-out)");
+    if (!s || !was || was.getAttribute("data-s") !== s.id || !document.getElementById("bubbles-dock")) return false;
     try {
-      var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40, y = list.scrollTop;
-      var fresh = renderChat(s, true).querySelector("#bubbles-dock"); list.replaceWith(fresh);
-      fresh.scrollTop = stick ? fresh.scrollHeight : y; if (stick) keepAtEnd(fresh, fresh);
-      paintTyping(s.id);
+      dockSync(was, s, null);
       // the panel is on the screen, so what arrives in it is read
       var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
       if (!document.hidden && document.hasFocus() && last > readTs(keyOf(s)) && ui.unreadHold !== keyOf(s)) markRead(keyOf(s));
@@ -9626,7 +9684,9 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       return wd + ", " + gem(d) + " " + m.replace(/^ב?/, "ב") + " " + gem(y % 1000);
     } catch (e) { return new Intl.DateTimeFormat("he", { weekday: "long", day: "numeric", month: "long" }).format(new Date(ts)); }
   }
-  function hm(ts) { return new Intl.DateTimeFormat("he", { hour: "2-digit", minute: "2-digit" }).format(new Date(ts)); }
+  // one formatter for every time on the page: building a new one for each message cost about a third of a long chat's drawing (18.11.2026)
+  var HM_FMT = new Intl.DateTimeFormat("he", { hour: "2-digit", minute: "2-digit" });
+  function hm(ts) { return HM_FMT.format(new Date(ts)); }
 
   // ---------- events with RSVP ----------
   // upcoming events the member has not seen yet on the events page; the seen list lives in this browser only
@@ -11831,9 +11891,10 @@ function renderThreadBody(s, t) {
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
     var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
-    var freshPanel = renderChat(s, inDock), fresh = freshPanel.querySelector("#" + list.id); if (!fresh) return false;
+    var freshPanel = renderChat(s, inDock), nl = freshPanel.querySelector("#" + list.id); if (!nl) return false;
     var oldPanel = list.closest(".chat-panel");
-    list.replaceWith(fresh);
+    // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
+    mergeList(list, nl); var fresh = list;
     // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
     // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
     var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
@@ -11841,7 +11902,7 @@ function renderThreadBody(s, t) {
       oldBar.replaceWith(newBar);
       var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
     }
-    if (inDock) { sc = fresh; fresh.scrollTop = y; } else sc.scrollTo({ top: y, behavior: "instant" });   // in the side panel the list is its own scroller: the new one
+    if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
     if (atEnd) {
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
       sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
@@ -12060,8 +12121,43 @@ function renderThreadBody(s, t) {
     }));
   }
   function renderChat(s, inDock) { return quietFirst((inDock ? "d:" : "m:") + s.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderChatList(s, inDock); } finally { mentionPlace = was; } }); }
+  // ----- a talk drawn anew is laid over the list on the screen, not instead of it (18.11.2026, Moshe: the floating chat jumped and stuck) -----
+  // Each bubble keeps, from when it was drawn, the message and talk it shows and its whole markup (__sig). A bubble drawn anew that is the
+  // same message, the same talk and the same markup is the one already on the screen: it stays as it is, with its loaded pictures, and only
+  // what really changed goes in. The list element (in the side panel, the scroller itself) stays, so the place in it is never lost.
+  // Measured on a talk of 300 messages: a live message froze the page for about a second, and every click on the page redrew the panel whole.
+  function bubbleSig(el, m, s) { el.__m = m; el.__s = s; el.__sig = el.outerHTML.replace(/ fresh"/, '"'); return el; }
+  function mergeList(list, fresh) {
+    var byId = {}, byHtml = {};
+    [].forEach.call(list.children, function (c) {
+      if (c.__sig != null) byId[c.id] = c;
+      else { var k = c.outerHTML; (byHtml[k] = byHtml[k] || []).push(c); }
+    });
+    var kids = [].map.call(fresh.children, function (c) {
+      if (c.__sig != null) { var o = byId[c.id]; return o && o.__sig === c.__sig && o.__m === c.__m && o.__s === c.__s ? o : c; }
+      var same = byHtml[c.outerHTML]; return same && same.length ? same.shift() : c;   // a day line, the "new messages" line, "older messages"
+    });
+    var cur = list.firstChild;
+    kids.forEach(function (k) { if (cur === k) { cur = cur.nextSibling; return; } list.insertBefore(k, cur); });
+    while (cur) { var nx = cur.nextSibling; list.removeChild(cur); cur = nx; }
+  }
+  // a list that is its own scroller (the side panel) keeps its place through fn: a reader at its end stays at the end (and pictures that load
+  // later keep it there); anyone else stays on the same message, at the same height
+  function keepPlace(sc, fn) {
+    var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40, top = sc.getBoundingClientRect().top, a = null, off = 0;
+    if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
+    fn();
+    if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTop = sc.scrollHeight; keepAtEnd(sc, sc); }
+    else if (a) {
+      var b = a.isConnected ? a : sc.querySelector('[id="' + a.id + '"]');
+      if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
+    }
+    return atEnd;
+  }
   function renderChatList(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
+    // the side panel draws the last messages of a long talk only (dockStart, 09-chat-dock), more as the member scrolls up
+    var start = inDock ? dockStart(s) : 0, shown = start ? s.messages.slice(start) : s.messages;
     var key = keyOf(s, null), seen = seenTs(key), divided = false;
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
     // which arrive on the live connection (update-48.sql lets a chat partner see them): nothing is polled. While this chat is open, the member's own
@@ -12081,8 +12177,8 @@ function renderThreadBody(s, t) {
     // the day line as in a messaging app (Moshe 12.11.2026): "היום", "אתמול", or the day and date
     function dayName(ts) { var d = new Date(ts).toDateString(), now = new Date(); if (d === now.toDateString()) return "היום"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "אתמול" : dayFmt.format(ts); }
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, olderChatLine(s), s.messages.length ? s.messages.map(function (m, i) {
-        var mine = m.author === state.me;
+      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
+        var i = j + start, mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
         var cont = !newDay && prev && prev.author === m.author && m.ts - prev.ts < 5 * 60000;
@@ -12092,7 +12188,7 @@ function renderThreadBody(s, t) {
         if (!divided && isNew(m, key, seen)) { divided = true; divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
@@ -12113,11 +12209,15 @@ function renderThreadBody(s, t) {
             ),
             chatReactions(s, m),
             hoverReacts(m)
-          ))];
+          )), m, s)];
       }) : h("div", { class: "empty", text: "עוד אין הודעות. כתוב משהו כדי להתחיל." })),
       typingFill(h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite" }), s),
-      h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock))
+      barSig(h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock)))
     );
+  }
+  // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one
+  // on the screen, with the cursor, the selection and the half-typed word in it
+  function barSig(el) { el.__sig = el.outerHTML; return el;
   }
 
   function draftInput(tag, id, placeholder, extra) {
@@ -17866,10 +17966,12 @@ function renderThreadBody(s, t) {
       var list = document.getElementById("bubbles"), t = s.kind === "forum" && ui.thread && thread(ui.thread);
       if (list && s.kind === "chat") {
         var near = sc ? sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140 : false, own = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
-        var fresh = renderChat(s).querySelector("#bubbles"); list.replaceWith(fresh);
-        if (own) fresh.scrollTop = fresh.scrollHeight;
+        // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat)
+        mergeList(list, renderChat(s).querySelector("#bubbles"));
+        if (own && list.scrollHeight - list.scrollTop - list.clientHeight > 1) list.scrollTop = list.scrollHeight;
         // the page keeps its place at once (no smooth glide), so a live redraw never shows as a movement
-        if (sc) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
+        var want = near ? sc.scrollHeight - sc.clientHeight : y;
+        if (sc && Math.abs(sc.scrollTop - want) >= 1) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
         return true;
       }
       var posts = document.querySelector(".main .posts");

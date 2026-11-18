@@ -36,10 +36,12 @@
       var list = document.getElementById("bubbles"), t = s.kind === "forum" && ui.thread && thread(ui.thread);
       if (list && s.kind === "chat") {
         var near = sc ? sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140 : false, own = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
-        var fresh = renderChat(s).querySelector("#bubbles"); list.replaceWith(fresh);
-        if (own) fresh.scrollTop = fresh.scrollHeight;
+        // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat)
+        mergeList(list, renderChat(s).querySelector("#bubbles"));
+        if (own && list.scrollHeight - list.scrollTop - list.clientHeight > 1) list.scrollTop = list.scrollHeight;
         // the page keeps its place at once (no smooth glide), so a live redraw never shows as a movement
-        if (sc) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
+        var want = near ? sc.scrollHeight - sc.clientHeight : y;
+        if (sc && Math.abs(sc.scrollTop - want) >= 1) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
         return true;
       }
       var posts = document.querySelector(".main .posts");

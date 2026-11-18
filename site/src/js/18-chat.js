@@ -29,9 +29,10 @@
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
     var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
-    var freshPanel = renderChat(s, inDock), fresh = freshPanel.querySelector("#" + list.id); if (!fresh) return false;
+    var freshPanel = renderChat(s, inDock), nl = freshPanel.querySelector("#" + list.id); if (!nl) return false;
     var oldPanel = list.closest(".chat-panel");
-    list.replaceWith(fresh);
+    // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
+    mergeList(list, nl); var fresh = list;
     // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
     // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
     var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
@@ -39,7 +40,7 @@
       oldBar.replaceWith(newBar);
       var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
     }
-    if (inDock) { sc = fresh; fresh.scrollTop = y; } else sc.scrollTo({ top: y, behavior: "instant" });   // in the side panel the list is its own scroller: the new one
+    if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
     if (atEnd) {
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
       sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
@@ -258,8 +259,43 @@
     }));
   }
   function renderChat(s, inDock) { return quietFirst((inDock ? "d:" : "m:") + s.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderChatList(s, inDock); } finally { mentionPlace = was; } }); }
+  // ----- a talk drawn anew is laid over the list on the screen, not instead of it (18.11.2026, Moshe: the floating chat jumped and stuck) -----
+  // Each bubble keeps, from when it was drawn, the message and talk it shows and its whole markup (__sig). A bubble drawn anew that is the
+  // same message, the same talk and the same markup is the one already on the screen: it stays as it is, with its loaded pictures, and only
+  // what really changed goes in. The list element (in the side panel, the scroller itself) stays, so the place in it is never lost.
+  // Measured on a talk of 300 messages: a live message froze the page for about a second, and every click on the page redrew the panel whole.
+  function bubbleSig(el, m, s) { el.__m = m; el.__s = s; el.__sig = el.outerHTML.replace(/ fresh"/, '"'); return el; }
+  function mergeList(list, fresh) {
+    var byId = {}, byHtml = {};
+    [].forEach.call(list.children, function (c) {
+      if (c.__sig != null) byId[c.id] = c;
+      else { var k = c.outerHTML; (byHtml[k] = byHtml[k] || []).push(c); }
+    });
+    var kids = [].map.call(fresh.children, function (c) {
+      if (c.__sig != null) { var o = byId[c.id]; return o && o.__sig === c.__sig && o.__m === c.__m && o.__s === c.__s ? o : c; }
+      var same = byHtml[c.outerHTML]; return same && same.length ? same.shift() : c;   // a day line, the "new messages" line, "older messages"
+    });
+    var cur = list.firstChild;
+    kids.forEach(function (k) { if (cur === k) { cur = cur.nextSibling; return; } list.insertBefore(k, cur); });
+    while (cur) { var nx = cur.nextSibling; list.removeChild(cur); cur = nx; }
+  }
+  // a list that is its own scroller (the side panel) keeps its place through fn: a reader at its end stays at the end (and pictures that load
+  // later keep it there); anyone else stays on the same message, at the same height
+  function keepPlace(sc, fn) {
+    var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40, top = sc.getBoundingClientRect().top, a = null, off = 0;
+    if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
+    fn();
+    if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTop = sc.scrollHeight; keepAtEnd(sc, sc); }
+    else if (a) {
+      var b = a.isConnected ? a : sc.querySelector('[id="' + a.id + '"]');
+      if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
+    }
+    return atEnd;
+  }
   function renderChatList(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
+    // the side panel draws the last messages of a long talk only (dockStart, 09-chat-dock), more as the member scrolls up
+    var start = inDock ? dockStart(s) : 0, shown = start ? s.messages.slice(start) : s.messages;
     var key = keyOf(s, null), seen = seenTs(key), divided = false;
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
     // which arrive on the live connection (update-48.sql lets a chat partner see them): nothing is polled. While this chat is open, the member's own
@@ -279,8 +315,8 @@
     // the day line as in a messaging app (Moshe 12.11.2026): "היום", "אתמול", or the day and date
     function dayName(ts) { var d = new Date(ts).toDateString(), now = new Date(); if (d === now.toDateString()) return "היום"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "אתמול" : dayFmt.format(ts); }
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles" }, olderChatLine(s), s.messages.length ? s.messages.map(function (m, i) {
-        var mine = m.author === state.me;
+      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
+        var i = j + start, mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
         var cont = !newDay && prev && prev.author === m.author && m.ts - prev.ts < 5 * 60000;
@@ -290,7 +326,7 @@
         if (!divided && isNew(m, key, seen)) { divided = true; divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
@@ -311,11 +347,15 @@
             ),
             chatReactions(s, m),
             hoverReacts(m)
-          ))];
+          )), m, s)];
       }) : h("div", { class: "empty", text: "עוד אין הודעות. כתוב משהו כדי להתחיל." })),
       typingFill(h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite" }), s),
-      h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock))
+      barSig(h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock)))
     );
+  }
+  // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one
+  // on the screen, with the cursor, the selection and the half-typed word in it
+  function barSig(el) { el.__sig = el.outerHTML; return el;
   }
 
   function draftInput(tag, id, placeholder, extra) {

@@ -20,8 +20,48 @@
     });
   }
   window.addEventListener("focus", readOnFocus);
+  // A long talk in the side panel draws its last 60 messages; scrolling up near the top lays the 60 before them above, in place (the message
+  // being read stays where it is), until the whole talk the page holds is drawn, and then "הודעות קודמות" reads older ones from the server.
+  // ui.dockWin: the talk and the first message drawn (from: null = all of it). A new talk, or the panel closed, starts again from the end
+  var DOCK_WIN = 60;
+  function dockStart(s) {
+    var ms = s.messages || [], w = ui.dockWin;
+    if (!w || w.s !== s.id) {
+      w = ui.dockWin = { s: s.id, from: ms.length > DOCK_WIN ? ms[ms.length - DOCK_WIN].id : null };
+    }
+    if (w.from == null) return 0;
+    for (var i = ms.length - 1; i >= 0; i--) if (ms[i].id === w.from) return i;
+    // the first message drawn is gone (deleted): the same number of messages from the end
+    w.from = ms.length > DOCK_WIN ? ms[ms.length - DOCK_WIN].id : null;
+    return w.from == null ? 0 : ms.length - DOCK_WIN;
+  }
+  function dockReveal(toId) {
+    var s = dockSpaceObj(); if (!s || !ui.dockOpen) return false;
+    var at = dockStart(s); if (!at) return false;
+    var to = Math.max(0, at - DOCK_WIN);
+    if (toId) { var k = s.messages.findIndex(function (m) { return m.id === toId; }); if (k === -1 || k >= at) return false; to = Math.max(0, k - 5); }
+    ui.dockWin.from = to ? s.messages[to].id : null;
+    renderDock();
+    return true;
+  }
+  function dockScroll(e) {
+    if (e.target.scrollTop > 240 || dockScroll.busy) return;
+    dockScroll.busy = true;
+    requestAnimationFrame(function () { dockScroll.busy = false; dockReveal(); });
+  }
+  // a quoted message older than the drawn part: it is drawn first, so the jump to it (flash) finds it
+  function dockQuoteJump(e) {
+    if (e.type === "keydown" && e.key !== "Enter") return;
+    var q = e.target.closest && e.target.closest("#bubbles-dock .q.jump"), b = q && q.closest(".bubble"), s = b && dockSpaceObj();
+    if (!s) return;
+    var id = b.getAttribute("data-post"), m = s.messages.find(function (x) { return x.id === id; });
+    if (m && m.replyTo && !document.getElementById("post-" + m.replyTo)) dockReveal(m.replyTo);
+  }
+  document.addEventListener("click", dockQuoteJump, true);
+  document.addEventListener("keydown", dockQuoteJump, true);
   function closeDock() {
     var ds = dockSpaceObj();
+    ui.dockWin = null;
     ui.dockOpen = false; if (ds) delete ui.seen[keyOf(ds)];
     ui.dockSpace = null; renderDock(); renderSide();
   }
@@ -109,21 +149,23 @@
       s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
         : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
       dockSwitchMenu(s));
+    head.__sig = head.outerHTML; head.__s = s; fab.__sig = fab.outerHTML;
     var was = dock.querySelector(".dock-panel:not(.genie-out)");
-    // the same chat still open: the panel itself stays (no new pop-up, no jump), only its contents are renewed, and the scroll place and the cursor are kept
+    // the same chat still open (every drawing of the page passes here): the panel, its list, its place and the writing box stay; only what
+    // changed is put in (dockSync). Before 18.11.2026 the whole panel was built again on every click on the page, about a second on a long talk
     if (ui.dockOpen && was && was.getAttribute("data-s") === s.id) {
-      var ob = was.querySelector(".bubbles"), stick = !ob || ob.scrollHeight - ob.scrollTop - ob.clientHeight < 40, oy = ob ? ob.scrollTop : 0;
       var a = document.activeElement, at = a && was.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null;
-      was.setAttribute("aria-label", title);
-      was.replaceChildren(head, renderChat(s, true));
-      var nb = was.querySelector(".bubbles"); if (nb) { nb.scrollTop = stick ? nb.scrollHeight : oy; if (stick) keepAtEnd(nb, nb); }
-      if (at) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
-      var oldFab = dock.querySelector(".fab"); if (oldFab) oldFab.replaceWith(fab); else dock.appendChild(fab);
+      if (was.getAttribute("aria-label") !== title) was.setAttribute("aria-label", title);
+      dockSync(was, s, head);
+      if (at && !a.isConnected) { var el = document.getElementById(at.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(at.s, at.e); } catch (e) {} } }
+      var oldFab = dock.querySelector(".fab");
+      if (!oldFab) dock.appendChild(fab); else if (oldFab.__sig !== fab.__sig) oldFab.replaceWith(fab);
+      applyPops();
       return;
     }
     var panel = ui.dockOpen ? h("section", { class: "dock-panel", "data-s": s.id, "aria-label": title }, head, renderChat(s, true)) : null;
     dock.replaceChildren(panel || document.createTextNode(""), fab);
-    if (panel) { var b = panel.querySelector(".bubbles"); if (b) b.scrollTop = b.scrollHeight; }
+    if (panel) { var b = panel.querySelector(".bubbles"); if (b) { b.scrollTop = b.scrollHeight; keepAtEnd(b, b); } }
     // the panel moved to another talk: its contents cross-fade quietly, the panel itself stays still
     if (panel && was && !STILL) panel.classList.add("dock-swap");
     // the genie runs only when the chat actually opens or closes, not when an open chat is redrawn
@@ -131,15 +173,25 @@
     applyPops();   // a mark given in the side panel keeps its motion through the panel's own redraws
   }
   // a message that arrives while the member writes in the side panel or in the main window: only the list of messages in the panel is replaced
+  // the open panel brought up to date in place: the head only when it changed, the list merged (mergeList, 18-chat: only new or changed
+  // bubbles go in, the reader keeps his place), the "מקליד…" line refilled, and the writing bar kept unless what it shows changed (a reply
+  // line, an attachment); a live update (head null) never touches the bar, the member may be typing in it
+  function dockSync(was, s, head) {
+    var fresh = renderChat(s, true), op = was.querySelector(":scope > .chat-panel");
+    if (head) { var oh = was.querySelector(":scope > .dock-head"); if (!oh) was.prepend(head); else if (oh.__sig !== head.__sig || oh.__s !== s) oh.replaceWith(head); }
+    if (!op) { was.appendChild(fresh); return; }
+    var list = op.querySelector(":scope > .bubbles"), nl = fresh.querySelector(":scope > .bubbles");
+    if (list && nl) keepPlace(list, function () { mergeList(list, nl); });
+    var tn = op.querySelector(":scope > .typing-note"); if (tn) typingFill(tn, s);
+    var ob = op.lastElementChild, nb = fresh.lastElementChild;
+    if (head && ob && nb && ob !== list && ob !== tn && ob.__sig !== nb.__sig) ob.replaceWith(nb);
+  }
   function softDock() {
     if (!ui.dockOpen) return false;
-    var s = dockSpaceObj(), list = document.getElementById("bubbles-dock");
-    if (!s || !list) return false;
+    var s = dockSpaceObj(), was = document.querySelector("#dock .dock-panel:not(.genie-out)");
+    if (!s || !was || was.getAttribute("data-s") !== s.id || !document.getElementById("bubbles-dock")) return false;
     try {
-      var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 40, y = list.scrollTop;
-      var fresh = renderChat(s, true).querySelector("#bubbles-dock"); list.replaceWith(fresh);
-      fresh.scrollTop = stick ? fresh.scrollHeight : y; if (stick) keepAtEnd(fresh, fresh);
-      paintTyping(s.id);
+      dockSync(was, s, null);
       // the panel is on the screen, so what arrives in it is read
       var last = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > last) last = m.ts; });
       if (!document.hidden && document.hasFocus() && last > readTs(keyOf(s)) && ui.unreadHold !== keyOf(s)) markRead(keyOf(s));

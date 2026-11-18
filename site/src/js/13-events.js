@@ -17,7 +17,9 @@
       return wd + ", " + gem(d) + " " + m.replace(/^ב?/, "ב") + " " + gem(y % 1000);
     } catch (e) { return new Intl.DateTimeFormat("he", { weekday: "long", day: "numeric", month: "long" }).format(new Date(ts)); }
   }
-  function hm(ts) { return new Intl.DateTimeFormat("he", { hour: "2-digit", minute: "2-digit" }).format(new Date(ts)); }
+  // one formatter for every time on the page: building a new one for each message cost about a third of a long chat's drawing (18.11.2026)
+  var HM_FMT = new Intl.DateTimeFormat("he", { hour: "2-digit", minute: "2-digit" });
+  function hm(ts) { return HM_FMT.format(new Date(ts)); }
 
   // ---------- events with RSVP ----------
   // upcoming events the member has not seen yet on the events page; the seen list lives in this browser only
