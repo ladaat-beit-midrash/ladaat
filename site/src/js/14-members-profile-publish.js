@@ -10,7 +10,8 @@
   }
   function renderMembers() {
     var likes = likesReceived();
-    var people = state.users.slice().sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
+    // a member the management removed (update-66) is no longer one of the members
+    var people = state.users.filter(function (u) { return !u.removed; }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
     // three cards to a row, each as wide as a third of the area allows (460 x 263 is the card's full size)
     function fit(grid) {
       if (!grid.isConnected) return;
@@ -32,7 +33,7 @@
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "חברי בית המדרש" }),
-        h("span", { class: "chip pub", text: state.users.length + " חברים" })),
+        h("span", { class: "chip pub", text: people.length + " חברים" })),
       grid);
   }
 
@@ -241,7 +242,7 @@
   // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
   function favoritesPanel() {
     var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
-    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !m[u.id] && !blockLevel(u.id); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !m[u.id] && !blockLevel(u.id); });
     var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
     return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
       h("p", { class: "sub", text: "חברים שסימנת כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),

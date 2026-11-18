@@ -59,7 +59,7 @@
             } }, n.busy ? "שולח…" : "אישור ושליחה ל-" + r.count + " נמענים"),
             h("button", { class: "btn quiet", type: "button", disabled: n.busy, onclick: function () { n.step = "edit"; n.msg = ""; renderMain(); } }, "חזרה לעריכה")))));
     }
-    var members = state.users.filter(function (u) { return u.id !== AI && NOTICE_EMAIL.test(String(u.email || "").trim()); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
+    var members = state.users.filter(function (u) { return u.id !== AI && !u.removed && NOTICE_EMAIL.test(String(u.email || "").trim()); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
     var counter = h("span", { class: "where", text: "" });
     function recount() { readFields(); var rr = noticeRecipients(n); counter.textContent = rr.count + " נמענים" + (rr.bad.length ? " · כתובת לא תקינה: " + rr.bad.slice(0, 3).join(", ") : ""); }
     var list = h("ul", { class: "inv-list", style: "max-height:280px;overflow:auto" }, members.map(function (u) {
@@ -291,7 +291,7 @@
       h("div", { class: "ledger-status " + (ok ? "ok" : "bad") },
         h("b", { text: ok ? "הקופה מאוזנת" : "הקופה בחוסר" }),
         h("span", { text: ratio == null ? "עדיין לא היה שימוש בעוזר." : "על כל שקל שבית המדרש שילם על AI נגבו מהחברים " + ratio.toFixed(2) + " ₪. כל פעולה מחויבת לפחות בעלותה ועוד " + marginPct() + "%, מעוגל כלפי מעלה, כך שהקופה לא יכולה להיכנס להפסד. אם הגבייה מתקרבת לעלות, המרווח עולה מעצמו." })),
-      pricesStale() ? h("p", { class: "credits-need", text: "המחירים לא נבדקו מאז " + dfmt.format(b.checked) + ". בדוק את מחירי אנתרופיק ואת שער הדולר, עדכנו ולחצו ״המחירים נבדקו היום״." }) : null,
+      pricesStale() ? h("p", { class: "credits-need", text: "המחירים לא נבדקו מאז " + dfmt.format(b.checked) + ". בדוק את מחירי אנתרופיק ואת שער הדולר, עדכן ולחץ ״המחירים נבדקו היום״." }) : null,
       h("div", { class: "stats" },
         stat(nis(L.paid), "שילמו החברים על קרדיטים"),
         stat(nis(L.cost), "שילם בית המדרש על AI בפועל"),
@@ -300,13 +300,13 @@
         L.debt ? stat(nis(L.debt), "יתרות שליליות, ייגבו ברכישה הבאה") : null),
       h("div", { class: "panel" }, h("h4", null, "מכסת הקרדיטים"),
         h("form", { class: "main", style: "gap:12px;padding:0 16px 16px", onsubmit: addPool },
-          pl && pl.credits <= 0 ? h("p", { class: "credits-need", text: "המכסה אזלה: החברים לא יכולים לקנות קרדיטים עד שתוסיפו." }) :
+          pl && pl.credits <= 0 ? h("p", { class: "credits-need", text: "המכסה אזלה: החברים לא יכולים לקנות קרדיטים עד שתוסיף." }) :
           poolLow(pl) ? h("p", { class: "credits-need", text: "המכסה מתקרבת לסוף." }) : null,
           h("span", { class: "legend", text: pl ? "נשארו למכירה " + pl.credits + " קרדיטים (" + nis(pl.credits * b.agorot / 100) + ")." : "עדיין לא הוגדרה מכסה, ולכן המכירה לא מוגבלת. כדאי להגדיר אותה." }),
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
             h("button", { class: "btn", type: "submit" }, "הוספה למכסה")),
-          h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ והנהלה מקבלת התראה." }),
+          h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
           h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
         h("div", { class: "prepay" + (ppLeft ? "" : " done") },

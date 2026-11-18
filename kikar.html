@@ -9951,7 +9951,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   }
   function renderMembers() {
     var likes = likesReceived();
-    var people = state.users.slice().sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
+    // a member the management removed (update-66) is no longer one of the members
+    var people = state.users.filter(function (u) { return !u.removed; }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
     // three cards to a row, each as wide as a third of the area allows (460 x 263 is the card's full size)
     function fit(grid) {
       if (!grid.isConnected) return;
@@ -9973,7 +9974,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "חברי בית המדרש" }),
-        h("span", { class: "chip pub", text: state.users.length + " חברים" })),
+        h("span", { class: "chip pub", text: people.length + " חברים" })),
       grid);
   }
 
@@ -10182,7 +10183,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
   function favoritesPanel() {
     var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
-    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !m[u.id] && !blockLevel(u.id); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !m[u.id] && !blockLevel(u.id); });
     var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
     return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
       h("p", { class: "sub", text: "חברים שסימנת כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),
@@ -14041,7 +14042,12 @@ function renderThreadBody(s, t) {
     var c = window.LADAAT_DB.client;
     (isAdmin() ? c.from("credit_pool").select("*").maybeSingle().then(function (r) { return r.data ? { credits: r.data.credits, last: r.data.last_topup } : null; })
       : c.rpc("credit_pool_left").then(function (r) { return r.data == null ? null : { credits: r.data, last: 0 }; }))
-      .then(function (p) { ui.pool = p; render(); });
+      .then(function (p) {
+        // the credits page is built once per visit (renderMain keeps it): when the answer turns "sold out" on or off, it is built again
+        var out = function (x) { return !!x && x.credits < CREDIT_PACKS[0][0]; };
+        if (out(p) !== out(ui.pool)) ui.creditsEl = null;
+        ui.pool = p; render();
+      }, function () {});
   }
   function poolLow(p) { return p && p.last > 0 && p.credits < p.last * 0.2; }
   function paypalId() { return (window.LADAAT_CONFIG || {}).paypalClientId || ""; }
@@ -14074,7 +14080,8 @@ function renderThreadBody(s, t) {
         onApprove: function (data) {
           return payServer({ action: "capture", orderID: data.orderID }).then(function (d) {
             state.credits[state.me] = d.balance;
-            (state.purchases = state.purchases || []).push({ user: state.me, amount: d.credits, nis: chosen()[1], ts: Date.now() });
+            // the sum the server charged for, not the package on screen now (the member may have picked another while PayPal's window was open)
+            (state.purchases = state.purchases || []).push({ user: state.me, amount: d.credits, nis: Math.round(d.credits * billing().agorot) / 100, ts: Date.now() });
             render(); toast("תודה, נוספו " + d.credits + " קרדיטים");
           });
         },
@@ -15218,7 +15225,7 @@ function renderThreadBody(s, t) {
             } }, n.busy ? "שולח…" : "אישור ושליחה ל-" + r.count + " נמענים"),
             h("button", { class: "btn quiet", type: "button", disabled: n.busy, onclick: function () { n.step = "edit"; n.msg = ""; renderMain(); } }, "חזרה לעריכה")))));
     }
-    var members = state.users.filter(function (u) { return u.id !== AI && NOTICE_EMAIL.test(String(u.email || "").trim()); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
+    var members = state.users.filter(function (u) { return u.id !== AI && !u.removed && NOTICE_EMAIL.test(String(u.email || "").trim()); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
     var counter = h("span", { class: "where", text: "" });
     function recount() { readFields(); var rr = noticeRecipients(n); counter.textContent = rr.count + " נמענים" + (rr.bad.length ? " · כתובת לא תקינה: " + rr.bad.slice(0, 3).join(", ") : ""); }
     var list = h("ul", { class: "inv-list", style: "max-height:280px;overflow:auto" }, members.map(function (u) {
@@ -15450,7 +15457,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "ledger-status " + (ok ? "ok" : "bad") },
         h("b", { text: ok ? "הקופה מאוזנת" : "הקופה בחוסר" }),
         h("span", { text: ratio == null ? "עדיין לא היה שימוש בעוזר." : "על כל שקל שבית המדרש שילם על AI נגבו מהחברים " + ratio.toFixed(2) + " ₪. כל פעולה מחויבת לפחות בעלותה ועוד " + marginPct() + "%, מעוגל כלפי מעלה, כך שהקופה לא יכולה להיכנס להפסד. אם הגבייה מתקרבת לעלות, המרווח עולה מעצמו." })),
-      pricesStale() ? h("p", { class: "credits-need", text: "המחירים לא נבדקו מאז " + dfmt.format(b.checked) + ". בדוק את מחירי אנתרופיק ואת שער הדולר, עדכנו ולחצו ״המחירים נבדקו היום״." }) : null,
+      pricesStale() ? h("p", { class: "credits-need", text: "המחירים לא נבדקו מאז " + dfmt.format(b.checked) + ". בדוק את מחירי אנתרופיק ואת שער הדולר, עדכן ולחץ ״המחירים נבדקו היום״." }) : null,
       h("div", { class: "stats" },
         stat(nis(L.paid), "שילמו החברים על קרדיטים"),
         stat(nis(L.cost), "שילם בית המדרש על AI בפועל"),
@@ -15459,13 +15466,13 @@ function renderThreadBody(s, t) {
         L.debt ? stat(nis(L.debt), "יתרות שליליות, ייגבו ברכישה הבאה") : null),
       h("div", { class: "panel" }, h("h4", null, "מכסת הקרדיטים"),
         h("form", { class: "main", style: "gap:12px;padding:0 16px 16px", onsubmit: addPool },
-          pl && pl.credits <= 0 ? h("p", { class: "credits-need", text: "המכסה אזלה: החברים לא יכולים לקנות קרדיטים עד שתוסיפו." }) :
+          pl && pl.credits <= 0 ? h("p", { class: "credits-need", text: "המכסה אזלה: החברים לא יכולים לקנות קרדיטים עד שתוסיף." }) :
           poolLow(pl) ? h("p", { class: "credits-need", text: "המכסה מתקרבת לסוף." }) : null,
           h("span", { class: "legend", text: pl ? "נשארו למכירה " + pl.credits + " קרדיטים (" + nis(pl.credits * b.agorot / 100) + ")." : "עדיין לא הוגדרה מכסה, ולכן המכירה לא מוגבלת. כדאי להגדיר אותה." }),
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
             h("button", { class: "btn", type: "submit" }, "הוספה למכסה")),
-          h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ והנהלה מקבלת התראה." }),
+          h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
           h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
         h("div", { class: "prepay" + (ppLeft ? "" : " done") },

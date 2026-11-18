@@ -156,7 +156,12 @@
     var c = window.LADAAT_DB.client;
     (isAdmin() ? c.from("credit_pool").select("*").maybeSingle().then(function (r) { return r.data ? { credits: r.data.credits, last: r.data.last_topup } : null; })
       : c.rpc("credit_pool_left").then(function (r) { return r.data == null ? null : { credits: r.data, last: 0 }; }))
-      .then(function (p) { ui.pool = p; render(); });
+      .then(function (p) {
+        // the credits page is built once per visit (renderMain keeps it): when the answer turns "sold out" on or off, it is built again
+        var out = function (x) { return !!x && x.credits < CREDIT_PACKS[0][0]; };
+        if (out(p) !== out(ui.pool)) ui.creditsEl = null;
+        ui.pool = p; render();
+      }, function () {});
   }
   function poolLow(p) { return p && p.last > 0 && p.credits < p.last * 0.2; }
   function paypalId() { return (window.LADAAT_CONFIG || {}).paypalClientId || ""; }
@@ -189,7 +194,8 @@
         onApprove: function (data) {
           return payServer({ action: "capture", orderID: data.orderID }).then(function (d) {
             state.credits[state.me] = d.balance;
-            (state.purchases = state.purchases || []).push({ user: state.me, amount: d.credits, nis: chosen()[1], ts: Date.now() });
+            // the sum the server charged for, not the package on screen now (the member may have picked another while PayPal's window was open)
+            (state.purchases = state.purchases || []).push({ user: state.me, amount: d.credits, nis: Math.round(d.credits * billing().agorot) / 100, ts: Date.now() });
             render(); toast("תודה, נוספו " + d.credits + " קרדיטים");
           });
         },
