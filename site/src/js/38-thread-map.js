@@ -33,8 +33,11 @@
     tmBuild();
     var sr = sc.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), H = sc.scrollHeight || 1, un = 0;
     var top = sr.top + 86, height = Math.max(120, sr.height - 86 - 60);
-    tm.el.style.top = top + "px"; tm.el.style.height = height + "px"; var colLeft = posts.reduce(function (m, el) { return Math.min(m, el.getBoundingClientRect().left); }, mr.left + mr.width);   // beside the widest message, clear of the flag at the screen's edge
-    tm.el.style.left = Math.max(48, colLeft - 34) + "px";
+    tm.el.style.top = top + "px"; tm.el.style.height = height + "px";
+    // beside the words of the discussion: a message with a file is as wide as the column, so it is not measured (the rail may cross the empty
+    // middle of such a card, never words)
+    var colLeft = posts.reduce(function (m, el) { return el.querySelector(".att-doc, .att-pdf") ? m : Math.min(m, el.getBoundingClientRect().left); }, mr.left + mr.width);
+    tm.el.style.left = Math.max(48, (colLeft < mr.left + mr.width ? colLeft : mr.left + 60) - 32) + "px";
     var kids = posts.map(function (el, i) {
       var y = el.getBoundingClientRect().top - sr.top + sc.scrollTop, isUn = el.classList.contains("unread");
       if (isUn) un++;
