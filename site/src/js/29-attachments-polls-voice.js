@@ -161,7 +161,8 @@
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
           onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
-        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { list.splice(i, 1); renderMain(); } }, "✕"));
+        // by the file itself: an upload that failed meanwhile may have moved the others in the list
+        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
     }));
   }
   function dataToBlobUrl(data) {
@@ -316,29 +317,31 @@
 
   // ---------- polls ----------
   function pollForm(key) {
-    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?" });
+    // what was typed is kept for the visit (ui.pollVals): the page is drawn again while the member writes (a file finished uploading,
+    // another button in the box, a live update), and the question and answers stay
+    ui.pollVals = ui.pollVals || {};
+    var vals = ui.pollVals[key] = ui.pollVals[key] || { q: "", o: [] };
+    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?", oninput: function () { vals.q = q.value; } });
+    q.value = vals.q;
     // one field per answer: א, ב, ג to start, more on request
     var LETTERS = "אבגדהוזח";
     ui.pollN = ui.pollN || {};
     var n = ui.pollN[key] || 3;
     var fields = [];
-    for (var i = 0; i < n; i++) fields.push(h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳" }));
+    for (var i = 0; i < n; i++) (function (i) {
+      var f = h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { vals.o[i] = f.value; } });
+      f.value = vals.o[i] || ""; fields.push(f);
+    })(i);
     function addPoll() {
       var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
       if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return; }
-      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; renderMain();
+      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; delete ui.pollVals[key]; renderMain();
     }
     return h("div", { class: "src-form poll-form" }, q, fields,
       h("div", { class: "row" },
         n < LETTERS.length ? h("button", { class: "act", type: "button", onclick: function () {
-          // keep what was already typed when another field is added
-          var vals = fields.map(function (f) { return f.value; }), qv = q.value;
           ui.pollN[key] = n + 1; renderMain();
-          setTimeout(function () {
-            var qi = document.getElementById("poll-q-" + key); if (qi) qi.value = qv;
-            vals.forEach(function (v, j) { var f = document.getElementById("poll-o-" + key + "-" + j); if (f) f.value = v; });
-            var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus();
-          }, 0);
+          setTimeout(function () { var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus(); }, 0);
         } }, "＋ תשובה נוספת") : null,
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
@@ -352,25 +355,33 @@
   // answer or take the poll off. Once someone voted it stays as it is: the votes are kept by the answer's place, so a change would move them.
   // read() gives the new poll, null to take it off, or false when it is not complete (a question and two answers)
   function pollEditor(p) {
-    var LETTERS = "אבגדהוזח", off = false;
-    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה" }); q.value = p.poll.q;
-    function optIn(v, i) { var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳" }); f.value = v || ""; return f; }
-    var fields = p.poll.opts.map(function (o, i) { return optIn(o.t, i); });
+    var LETTERS = "אבגדהוזח";
+    // the changes are kept while the edit form is drawn again (a live update, another button): ui.pollEd, for this message and this poll
+    var base = JSON.stringify([p.poll.q, p.poll.opts.map(function (o) { return o.t; })]);
+    var ed = ui.pollEd && ui.pollEd.pid === p.id && ui.pollEd.base === base ? ui.pollEd
+      : (ui.pollEd = { pid: p.id, base: base, q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }), off: false });
+    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה", oninput: function () { ed.q = q.value; } }); q.value = ed.q;
+    function optIn(v, i) {
+      var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { ed.opts[i] = f.value; } });
+      f.value = v || ""; return f;
+    }
+    var fields = ed.opts.map(function (t, i) { return optIn(t, i); });
     var list = h("div", { class: "poll-fields" }, fields);
     var more = h("button", { class: "act", type: "button", onclick: function () {
       if (fields.length >= LETTERS.length) return;
-      var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
+      ed.opts.push(""); var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
       if (fields.length >= LETTERS.length) more.remove();
     } }, "＋ תשובה נוספת");
+    function paintOff() { box.classList.toggle("poll-off", ed.off); [q].concat(fields).forEach(function (f) { f.disabled = ed.off; }); }
     var box = h("div", { class: "src-form poll-form poll-edit" }, h("b", { class: "poll-q", text: "הסקר (עוד לא הצביעו בו, אז אפשר לשנות)" }), q, list,
       h("div", { class: "row" }, fields.length < LETTERS.length ? more : null, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function (e) {
-          off = !off; box.classList.toggle("poll-off", off);
-          [q].concat(fields).forEach(function (f) { f.disabled = off; });
-          e.currentTarget.textContent = off ? "החזרת הסקר" : "הסרת הסקר";
-        } }, "הסרת הסקר")));
+          ed.off = !ed.off; paintOff();
+          e.currentTarget.textContent = ed.off ? "החזרת הסקר" : "הסרת הסקר";
+        } }, ed.off ? "החזרת הסקר" : "הסרת הסקר")));
+    paintOff();
     return { el: box, read: function () {
-      if (off) return null;
+      if (ed.off) return null;
       var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
       if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return false; }
       return { q: q.value.trim(), opts: opts };
@@ -430,15 +441,19 @@
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
     ui.aiReq = ui.aiReq || {};
-    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
   }
   function aiReqForm(s, t, key) {
     var rep = ui.reply[key];
-    var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?" });
-    setTimeout(function () { ta.focus(); }, 0);
+    // the request stays while the page is drawn again (ui.aiReqText), and the cursor moves here only when the box opens, not on every drawing
+    ui.aiReqText = ui.aiReqText || {};
+    var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?",
+      oninput: function () { ui.aiReqText[key] = ta.value; } });
+    ta.value = ui.aiReqText[key] || "";
+    if (ui.aiReqShown !== key) { ui.aiReqShown = key; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
     function send() {
       var r = ta.value.trim(); if (!r) { ta.focus(); return; }
-      ui.aiReq[key] = false;
+      ui.aiReq[key] = false; delete ui.aiReqText[key]; ui.aiReqShown = null;
       askPublic(s, t, r, rep ? rep.to : null);
       delete ui.reply[key];
     }
@@ -448,7 +463,7 @@
       h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
       ta, engineSeg(),
       h("div", { class: "row end" },
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; renderMain(); } }, "ביטול"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
   }
   function askPublic(s, t, request, replyToId, ok) {

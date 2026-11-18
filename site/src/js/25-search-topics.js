@@ -25,7 +25,8 @@
   function threadRow(t, q) {
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
-    var replies = Math.max(0, t.posts.length - 1);
+    // the same count as the discussion's own head: deleted messages and ones still on their way are not replies
+    var replies = t.posts.filter(function (p, i) { return i > 0 && !p.deleted && !p.pending; }).length;
     return h("li", null, h("div", { class: "thread-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
       onclick: function () { go(s.id, t.id); }, onkeydown: function (e) { if (e.key === "Enter") go(s.id, t.id); } },
       h("span", { class: "t" },

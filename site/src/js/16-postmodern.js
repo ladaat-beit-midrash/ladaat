@@ -76,7 +76,8 @@
       if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); }
     });
-    setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40);
+    // the cursor comes here once, when the note opens; a later drawing (a live update, a click elsewhere) does not pull it back from another box
+    if (!d.focused) { d.focused = true; setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40); }
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, mentionFor(ta, mentionPlace), ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
@@ -221,15 +222,20 @@
   function heartEl(t, p) {
     if (!t || p.deleted || p.pending) return null;
     var mine = p.author === state.me, opener = t.posts[0] === p;
+    if (ui.heartEdit !== p.id && ui.heartVal && ui.heartVal.id === p.id) ui.heartVal = null;   // closed some other way: the next opening starts fresh
     if (ui.heartEdit === p.id && mine) {
-      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…" });
-      inp.value = p.heart || "";
+      // what is typed stays while the page is drawn again (ui.heartVal), and the cursor comes here only when the line opens
+      var hv = ui.heartVal && ui.heartVal.id === p.id ? ui.heartVal : (ui.heartVal = { id: p.id, v: p.heart || "", fresh: true });
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…", oninput: function () { hv.v = inp.value; } });
+      inp.value = hv.v;
       var done = function (keep) {
+        var fx = findPost(p.id), now = fx && fx.list && fx.list.find(function (q) { return q.id === p.id; });
+        if (now) p = now;   // the message as it is now: the page may have been drawn again from new data meanwhile
         if (keep) { var v = inp.value.trim(); if (v) p.heart = v.slice(0, 240); else delete p.heart; save(); }
-        ui.heartEdit = null; renderMain();
+        ui.heartEdit = null; ui.heartVal = null; renderMain();
       };
       inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") { e.stopPropagation(); done(false); } });
-      setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30);
+      if (hv.fresh) { hv.fresh = false; setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30); }
       return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp,
         h("div", { class: "heart-row" }, h("span", { text: "רשות, לא חובה · עד 240 תווים" }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
@@ -498,10 +504,13 @@
     var hit = ui.relCache[t.id];
     if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
     if (LIVE) {
-      relatedLive(t).then(function (items) {
-        ui.relCache[t.id] = { at: Date.now(), items: items };
-        if (document.body.contains(box)) paint(items);
+      // one question to the server at a time: the page is drawn many times while the answer is on its way, and each drawing waits for the same one
+      ui.relAsk = ui.relAsk || {};
+      var ask = ui.relAsk[t.id] = ui.relAsk[t.id] || relatedLive(t).then(function (items) {
+        ui.relCache[t.id] = { at: Date.now(), items: items }; delete ui.relAsk[t.id];
+        return items;
       });
+      ask.then(function (items) { if (document.body.contains(box)) paint(items); });
       return box;
     }
     corpusNow().then(function (all) {

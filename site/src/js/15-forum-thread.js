@@ -98,7 +98,8 @@ function renderThreadBody(s, t) {
           TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
-            h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
+            // the replies: every live message but the opening one (a deleted opening message is not taken off a second time)
+            h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return p !== t.posts[0] && !p.deleted && !p.pending; }).length) })),
           h("span", { class: "spacer" }),
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red

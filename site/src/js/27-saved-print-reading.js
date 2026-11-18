@@ -187,7 +187,8 @@
       });
     }
     input.addEventListener("input", run);
-    setTimeout(function () { run(); input.focus(); }, 0);
+    // the cursor comes here when the search opens (the ⋯ menu's button puts it there); a later drawing of the page leaves it where the member is
+    setTimeout(run, 0);
     return h("div", { class: "panel ts-box" },
       h("div", { class: "row" }, input, h("button", { class: "act", type: "button", onclick: function () { ui.tsOpen = null; ui.tsQ = ""; renderMain(); } }, "סגירה")),
       count, out);

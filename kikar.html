@@ -10779,7 +10779,8 @@ function renderThreadBody(s, t) {
           TEIKU && t.teiku ? h("span", { class: "teiku-chip", text: "תיקו" }) : null,
           h("span", { class: "th-sub" }, isArticle ? null : h("span", { text: "נפתח בידי " + user(t.author).name }),
             h("time", { text: hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(t.ts), title: fullWhen(t.ts) }),
-            h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return !p.deleted && !p.pending; }).length - (isArticle ? 0 : 1)) })),
+            // the replies: every live message but the opening one (a deleted opening message is not taken off a second time)
+            h("span", { text: (function (n) { return n === 0 ? "עוד אין תגובות" : n === 1 ? "תגובה אחת" : n + " תגובות"; })(posts.filter(function (p) { return p !== t.posts[0] && !p.deleted && !p.pending; }).length) })),
           h("span", { class: "spacer" }),
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
@@ -10969,7 +10970,8 @@ function renderThreadBody(s, t) {
       if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); }
     });
-    setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40);
+    // the cursor comes here once, when the note opens; a later drawing (a live update, a click elsewhere) does not pull it back from another box
+    if (!d.focused) { d.focused = true; setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40); }
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, mentionFor(ta, mentionPlace), ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
@@ -11114,15 +11116,20 @@ function renderThreadBody(s, t) {
   function heartEl(t, p) {
     if (!t || p.deleted || p.pending) return null;
     var mine = p.author === state.me, opener = t.posts[0] === p;
+    if (ui.heartEdit !== p.id && ui.heartVal && ui.heartVal.id === p.id) ui.heartVal = null;   // closed some other way: the next opening starts fresh
     if (ui.heartEdit === p.id && mine) {
-      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…" });
-      inp.value = p.heart || "";
+      // what is typed stays while the page is drawn again (ui.heartVal), and the cursor comes here only when the line opens
+      var hv = ui.heartVal && ui.heartVal.id === p.id ? ui.heartVal : (ui.heartVal = { id: p.id, v: p.heart || "", fresh: true });
+      var inp = h("input", { class: "heart-in", type: "text", maxlength: "240", "aria-label": "איך זה נוגע בי", placeholder: "שורה אחת: איך זה נוגע בך…", oninput: function () { hv.v = inp.value; } });
+      inp.value = hv.v;
       var done = function (keep) {
+        var fx = findPost(p.id), now = fx && fx.list && fx.list.find(function (q) { return q.id === p.id; });
+        if (now) p = now;   // the message as it is now: the page may have been drawn again from new data meanwhile
         if (keep) { var v = inp.value.trim(); if (v) p.heart = v.slice(0, 240); else delete p.heart; save(); }
-        ui.heartEdit = null; renderMain();
+        ui.heartEdit = null; ui.heartVal = null; renderMain();
       };
       inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); done(true); } if (e.key === "Escape") { e.stopPropagation(); done(false); } });
-      setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30);
+      if (hv.fresh) { hv.fresh = false; setTimeout(function () { if (document.body.contains(inp)) inp.focus(); }, 30); }
       return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp,
         h("div", { class: "heart-row" }, h("span", { text: "רשות, לא חובה · עד 240 תווים" }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
@@ -11391,10 +11398,13 @@ function renderThreadBody(s, t) {
     var hit = ui.relCache[t.id];
     if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
     if (LIVE) {
-      relatedLive(t).then(function (items) {
-        ui.relCache[t.id] = { at: Date.now(), items: items };
-        if (document.body.contains(box)) paint(items);
+      // one question to the server at a time: the page is drawn many times while the answer is on its way, and each drawing waits for the same one
+      ui.relAsk = ui.relAsk || {};
+      var ask = ui.relAsk[t.id] = ui.relAsk[t.id] || relatedLive(t).then(function (items) {
+        ui.relCache[t.id] = { at: Date.now(), items: items }; delete ui.relAsk[t.id];
+        return items;
       });
+      ask.then(function (items) { if (document.body.contains(box)) paint(items); });
       return box;
     }
     corpusNow().then(function (all) {
@@ -14302,7 +14312,8 @@ function renderThreadBody(s, t) {
   function threadRow(t, q) {
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
-    var replies = Math.max(0, t.posts.length - 1);
+    // the same count as the discussion's own head: deleted messages and ones still on their way are not replies
+    var replies = t.posts.filter(function (p, i) { return i > 0 && !p.deleted && !p.pending; }).length;
     return h("li", null, h("div", { class: "thread-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
       onclick: function () { go(s.id, t.id); }, onkeydown: function (e) { if (e.key === "Enter") go(s.id, t.id); } },
       h("span", { class: "t" },
@@ -15830,7 +15841,8 @@ function renderThreadBody(s, t) {
       });
     }
     input.addEventListener("input", run);
-    setTimeout(function () { run(); input.focus(); }, 0);
+    // the cursor comes here when the search opens (the ⋯ menu's button puts it there); a later drawing of the page leaves it where the member is
+    setTimeout(run, 0);
     return h("div", { class: "panel ts-box" },
       h("div", { class: "row" }, input, h("button", { class: "act", type: "button", onclick: function () { ui.tsOpen = null; ui.tsQ = ""; renderMain(); } }, "סגירה")),
       count, out);
@@ -16921,7 +16933,8 @@ function renderThreadBody(s, t) {
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
           onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
-        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { list.splice(i, 1); renderMain(); } }, "✕"));
+        // by the file itself: an upload that failed meanwhile may have moved the others in the list
+        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
     }));
   }
   function dataToBlobUrl(data) {
@@ -17076,29 +17089,31 @@ function renderThreadBody(s, t) {
 
   // ---------- polls ----------
   function pollForm(key) {
-    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?" });
+    // what was typed is kept for the visit (ui.pollVals): the page is drawn again while the member writes (a file finished uploading,
+    // another button in the box, a live update), and the question and answers stay
+    ui.pollVals = ui.pollVals || {};
+    var vals = ui.pollVals[key] = ui.pollVals[key] || { q: "", o: [] };
+    var q = h("input", { id: "poll-q-" + key, type: "text", placeholder: "השאלה, למשל: באיזו שעה נוח לך?", oninput: function () { vals.q = q.value; } });
+    q.value = vals.q;
     // one field per answer: א, ב, ג to start, more on request
     var LETTERS = "אבגדהוזח";
     ui.pollN = ui.pollN || {};
     var n = ui.pollN[key] || 3;
     var fields = [];
-    for (var i = 0; i < n; i++) fields.push(h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳" }));
+    for (var i = 0; i < n; i++) (function (i) {
+      var f = h("input", { id: "poll-o-" + key + "-" + i, type: "text", class: "poll-opt", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { vals.o[i] = f.value; } });
+      f.value = vals.o[i] || ""; fields.push(f);
+    })(i);
     function addPoll() {
       var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
       if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return; }
-      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; renderMain();
+      ui.poll[key] = { q: q.value.trim(), opts: opts }; ui.pollOpen[key] = false; delete ui.pollN[key]; delete ui.pollVals[key]; renderMain();
     }
     return h("div", { class: "src-form poll-form" }, q, fields,
       h("div", { class: "row" },
         n < LETTERS.length ? h("button", { class: "act", type: "button", onclick: function () {
-          // keep what was already typed when another field is added
-          var vals = fields.map(function (f) { return f.value; }), qv = q.value;
           ui.pollN[key] = n + 1; renderMain();
-          setTimeout(function () {
-            var qi = document.getElementById("poll-q-" + key); if (qi) qi.value = qv;
-            vals.forEach(function (v, j) { var f = document.getElementById("poll-o-" + key + "-" + j); if (f) f.value = v; });
-            var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus();
-          }, 0);
+          setTimeout(function () { var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus(); }, 0);
         } }, "＋ תשובה נוספת") : null,
         h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
@@ -17112,25 +17127,33 @@ function renderThreadBody(s, t) {
   // answer or take the poll off. Once someone voted it stays as it is: the votes are kept by the answer's place, so a change would move them.
   // read() gives the new poll, null to take it off, or false when it is not complete (a question and two answers)
   function pollEditor(p) {
-    var LETTERS = "אבגדהוזח", off = false;
-    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה" }); q.value = p.poll.q;
-    function optIn(v, i) { var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳" }); f.value = v || ""; return f; }
-    var fields = p.poll.opts.map(function (o, i) { return optIn(o.t, i); });
+    var LETTERS = "אבגדהוזח";
+    // the changes are kept while the edit form is drawn again (a live update, another button): ui.pollEd, for this message and this poll
+    var base = JSON.stringify([p.poll.q, p.poll.opts.map(function (o) { return o.t; })]);
+    var ed = ui.pollEd && ui.pollEd.pid === p.id && ui.pollEd.base === base ? ui.pollEd
+      : (ui.pollEd = { pid: p.id, base: base, q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }), off: false });
+    var q = h("input", { type: "text", "aria-label": "שאלת הסקר", placeholder: "השאלה", oninput: function () { ed.q = q.value; } }); q.value = ed.q;
+    function optIn(v, i) {
+      var f = h("input", { type: "text", class: "poll-opt", "aria-label": "תשובה " + LETTERS.charAt(i) + "׳", placeholder: "תשובה " + LETTERS.charAt(i) + "׳", oninput: function () { ed.opts[i] = f.value; } });
+      f.value = v || ""; return f;
+    }
+    var fields = ed.opts.map(function (t, i) { return optIn(t, i); });
     var list = h("div", { class: "poll-fields" }, fields);
     var more = h("button", { class: "act", type: "button", onclick: function () {
       if (fields.length >= LETTERS.length) return;
-      var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
+      ed.opts.push(""); var f = optIn("", fields.length); fields.push(f); list.appendChild(f); f.focus();
       if (fields.length >= LETTERS.length) more.remove();
     } }, "＋ תשובה נוספת");
+    function paintOff() { box.classList.toggle("poll-off", ed.off); [q].concat(fields).forEach(function (f) { f.disabled = ed.off; }); }
     var box = h("div", { class: "src-form poll-form poll-edit" }, h("b", { class: "poll-q", text: "הסקר (עוד לא הצביעו בו, אז אפשר לשנות)" }), q, list,
       h("div", { class: "row" }, fields.length < LETTERS.length ? more : null, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function (e) {
-          off = !off; box.classList.toggle("poll-off", off);
-          [q].concat(fields).forEach(function (f) { f.disabled = off; });
-          e.currentTarget.textContent = off ? "החזרת הסקר" : "הסרת הסקר";
-        } }, "הסרת הסקר")));
+          ed.off = !ed.off; paintOff();
+          e.currentTarget.textContent = ed.off ? "החזרת הסקר" : "הסרת הסקר";
+        } }, ed.off ? "החזרת הסקר" : "הסרת הסקר")));
+    paintOff();
     return { el: box, read: function () {
-      if (off) return null;
+      if (ed.off) return null;
       var opts = fields.map(function (f) { return f.value.trim(); }).filter(Boolean);
       if (!q.value.trim() || opts.length < 2) { toast("צריך שאלה ולפחות שתי תשובות"); return false; }
       return { q: q.value.trim(), opts: opts };
@@ -17190,15 +17213,19 @@ function renderThreadBody(s, t) {
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
     ui.aiReq = ui.aiReq || {};
-    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
   }
   function aiReqForm(s, t, key) {
     var rep = ui.reply[key];
-    var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?" });
-    setTimeout(function () { ta.focus(); }, 0);
+    // the request stays while the page is drawn again (ui.aiReqText), and the cursor moves here only when the box opens, not on every drawing
+    ui.aiReqText = ui.aiReqText || {};
+    var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?",
+      oninput: function () { ui.aiReqText[key] = ta.value; } });
+    ta.value = ui.aiReqText[key] || "";
+    if (ui.aiReqShown !== key) { ui.aiReqShown = key; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
     function send() {
       var r = ta.value.trim(); if (!r) { ta.focus(); return; }
-      ui.aiReq[key] = false;
+      ui.aiReq[key] = false; delete ui.aiReqText[key]; ui.aiReqShown = null;
       askPublic(s, t, r, rep ? rep.to : null);
       delete ui.reply[key];
     }
@@ -17208,7 +17235,7 @@ function renderThreadBody(s, t) {
       h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
       ta, engineSeg(),
       h("div", { class: "row end" },
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; renderMain(); } }, "ביטול"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
   }
   function askPublic(s, t, request, replyToId, ok) {
