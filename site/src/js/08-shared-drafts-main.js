@@ -6,8 +6,8 @@
     if (!SD.list && !SD.busy) {
       SD.busy = true;
       window.LADAAT_DB.client.from("shared_drafts").select("*").order("updated_at", { ascending: false }).then(function (r) {
-        SD.busy = false; SD.list = (r && !r.error && r.data) || []; if (ui.space === "__sdrafts" || ui.space === "__drafts") renderMain();
-      }, function () { SD.busy = false; SD.list = []; });
+        SD.busy = false; SD.list = (r && !r.error && r.data) || []; if (ui.space === "__sdrafts" || ui.space === "__drafts") renderMain(); if (ui.modal && ui.modal.kind === "sdShare") renderModal();
+      }, function () { SD.busy = false; SD.list = []; if (ui.modal && ui.modal.kind === "sdShare") renderModal(); });
     }
     return SD.list || [];
   }
@@ -24,6 +24,8 @@
   function sdShareModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
     var cur = m.sd ? sdAll().find(function (x) { return x.id === m.sd; }) : null;
+    var loading = !!(m.sd && LIVE && !cur && !SD.list);   // the list is still on its way: an update must not turn into a second copy
+    if (loading) return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה" }, h("p", { class: "legend", text: "טוען…" }));
     m.pick = m.pick || (cur ? cur.share_with.slice() : []);
     var q = h("input", { type: "search", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: m.q || "", oninput: function () { m.q = this.value; renderModal(); var i = document.querySelector(".modal input[type=search]"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
     var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
@@ -32,7 +34,7 @@
       if (!m.pick.length) { err.textContent = "צריך לבחור חבר אחד או שניים."; return; }
       if (!m.title && !m.body) { err.textContent = "הטיוטה ריקה. כדאי לכתוב משהו לפני השיתוף."; return; }
       var row = { title: (m.title || "").slice(0, 200), body: (m.body || "").slice(0, 20000), share_with: m.pick.slice(0, 2) };
-      function done(id) { if (m.onDone) m.onDone(id); closeModal(); renderMain(); toast(cur ? "הטיוטה המשותפת עודכנה" : "הטיוטה שותפה. " + m.pick.map(first).join(" ו") + " יקבלו התראה"); }
+      function done(id) { if (m.onDone) m.onDone(id); closeModal(); renderMain(); toast(cur ? "הטיוטה המשותפת עודכנה" : "הטיוטה שותפה. " + m.pick.map(first).join(" ו") + (m.pick.length === 1 ? " יקבל" : " יקבלו") + " התראה"); }
       if (!LIVE) {
         if (cur) { Object.assign(cur, row, { updated_at: new Date().toISOString() }); save(); done(cur.id); return; }
         var d = Object.assign({ id: uid("sd"), owner: state.me, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), notes: [] }, row);
@@ -42,7 +44,7 @@
       var db = window.LADAAT_DB.client, req = cur ? db.from("shared_drafts").update(row).eq("id", cur.id).select().single() : db.from("shared_drafts").insert(row).select().single();
       req.then(function (r) {
         if (r.error || !r.data) throw r.error || new Error("no row");
-        if (cur) Object.assign(cur, r.data); else (SD.list = SD.list || []).unshift(r.data);
+        if (cur) Object.assign(cur, r.data); else if (SD.list) SD.list.unshift(r.data);   // a list not loaded yet stays unloaded, so it later loads whole
         done(r.data.id);
       }).catch(function () { err.textContent = "לא נשמר. נסה שוב."; });
     }
@@ -88,7 +90,13 @@
       }).catch(function () { toast("ההערה לא נשמרה. נסה שוב."); });
     }
     function edit() {
-      var key = "general", m = {}; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }
+      var key = "general", m = {}, oldT = String(ui.drafts["nt-title-" + key] || "").trim(), oldB = String(ui.drafts["nt-body-" + key] || "").trim();
+      // a different text already waiting in the general forum is not replaced silently: the first click warns, a second one replaces it
+      if ((oldT || oldB) && (oldT !== String(open.title || "").trim() || oldB !== String(open.body || "").trim()) && ui.sdEditArm !== open.id) {
+        ui.sdEditArm = open.id; setTimeout(function () { if (ui.sdEditArm === open.id) ui.sdEditArm = null; }, 6000);
+        toast("יש לך טיוטה אחרת בכתיבה בפורום הכללי. לחיצה נוספת תחליף אותה בטיוטה הזו."); return;
+      }
+      ui.sdEditArm = null; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }
       ui.drafts["nt-title-" + key] = open.title; ui.drafts["nt-body-" + key] = open.body; m.sd = open.id; ui.drafts["nt-meta-" + key] = JSON.stringify(m); saveSoon();
       openPublish("general", "thread");
     }

@@ -250,7 +250,7 @@
       h("p", { class: "slow-text", text: lead ? lead.text : t.title }),
       t.abstract ? h("span", { class: "slow-src", text: t.abstract }) : null,
       h("div", { class: "row", style: "gap:10px" },
-        h("span", { class: "where", text: notes ? notes + " הערות של חברים" : "עוד לא נכתבו הערות. אפשר להיות הראשון." }),
+        h("span", { class: "where", text: notes ? (notes === 1 ? "הערה אחת של חבר" : notes + " הערות של חברים") : "עוד לא נכתבו הערות. אפשר להיות הראשון." }),
         h("span", { class: "spacer" }),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(t.spaceId, t.id); } }, "לקריאה ולהערות")));
   }

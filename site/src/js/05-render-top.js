@@ -179,7 +179,7 @@
     return h("li", null, h("button", { class: "bell-item" + (g.unread ? " fresh" : ""), type: "button", onclick: function (e) {
       // the notice that was opened fades softly out of the list first, then its place opens
       var li = e.currentTarget.closest("li");
-      function open() { if (after) after(); markNotesRead(g.ids); openNote(g.n); }
+      function open() { if (after) { after(); renderBell(); } markNotesRead(g.ids); openNote(g.n); }
       if (STILL || !li || !after) { open(); return; }
       e.stopPropagation(); li.classList.add("read-out"); setTimeout(open, 180);
     } },
@@ -281,7 +281,7 @@
     bb.addEventListener("click", function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();
-      clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (x) {}
+      try { if (saveT) { clearTimeout(saveT); saveT = null; save(); } else if (LIVE) saveLocal(); else save(); } catch (x) {}   // a save still waiting is sent now, so the reload below does not wipe it
       go("__home"); toTop();
       var mainEl = document.getElementById("main");
       if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
@@ -422,7 +422,7 @@
   var hist = { back: [], fwd: [] };
   function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
   function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag); }
-  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go(v.space, v.thread, null, true); if (v.space === "__topics") { ui.tag = v.tag; render(); } }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go(v.space, v.thread, null, true); }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
@@ -455,7 +455,7 @@
     if (last > readTs(k)) markRead(k);
   }
   function go(sid, tid, pid, fromHist) {
-    if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
+    if (!fromHist) { var cur = snap(); /* goProfile/openTopic set ui.profile/ui.tag before go: the page left keeps its own (go.at) */ if (go.at && go.at.space === cur.space) { cur.profile = go.at.profile; cur.tag = go.at.tag; } var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     if (flash.stop) flash.stop();   // a page change ends a landing that is still holding its place (going back must not be pulled forward again)
     // a place in the address (#m- a message, #t- a discussion, #n- an update: a mail, a pasted link, נדודים) has done its work once the page
@@ -467,7 +467,7 @@
     leaveRead(); ui.unreadHold = null;
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
-    if (sid !== "__topics") ui.tag = null;
+    if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
     var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;

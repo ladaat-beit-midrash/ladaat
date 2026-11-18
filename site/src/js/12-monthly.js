@@ -10,7 +10,7 @@
     var read = function () {
       return db.from("monthly_digests").select("period, data, hidden").order("period", { ascending: false }).limit(24).then(function (r) {
         MONTHLY.list = (r && r.data) || []; renderMain();
-      }, function () {});
+      }, function () { if (MONTHLY.list && !MONTHLY.list.length) MONTHLY.list = null; });   // a failed first read is tried again on the next drawing
     };
     // after the first read, the server is asked once per visit: it keeps Hebrew months ("5787-02") and returns the stored summary cheaply when it exists
     read().then(function () {

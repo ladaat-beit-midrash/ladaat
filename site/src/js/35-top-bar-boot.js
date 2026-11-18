@@ -4,7 +4,7 @@
     ui.reply = {}; ui.picker = null; ui.sum.text = ""; ui.sum.key = ""; ui.seen = {}; ui.netSel = null; ui.modal = null;
     ui.space = "__home"; ui.thread = null;
     render();
-    toast("עכשיו צופים כ" + me().name);
+    toast("עכשיו אתה צופה כ" + me().name);
   });
   document.getElementById("searchbtn").appendChild(icon("search"));
   document.getElementById("searchbtn").addEventListener("click", function () { openModal({ kind: "search" }); });

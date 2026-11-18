@@ -274,8 +274,8 @@
   document.addEventListener("keydown", function (e) {
     if (ui.tour == null) return;
     if (e.key === "Escape") endTour();
-    if (e.key === "ArrowLeft" && ui.tour < tourSteps().length - 1) { ui.tour++; renderTour(); }
-    if (e.key === "ArrowRight" && ui.tour > 0) { ui.tour--; renderTour(); }
+    if (e.key === "ArrowLeft" && ui.tour < tourSteps().length - 1) { ui.tour++; ui.tourBack = false; renderTour(); }
+    if (e.key === "ArrowRight" && ui.tour > 0) { ui.tour--; ui.tourBack = true; renderTour(); }
   });
 
   // ---------- the guide: every part of the site in a few words, with a way to try it ----------

@@ -1,7 +1,7 @@
   // ---------- "בית המדרש במבט" (GLANCE): public activity only, through publicItems(); every ranking and map node passes rankable() ----------
   var GL_PERIODS = [["week", "השבוע"], ["month", "החודש"], ["all", "מאז ומעולם"]];
   function glSince(per) { return per === "week" ? Date.now() - 7 * DAY : per === "month" ? Date.now() - 30 * DAY : 0; }
-  function glItems(since) { return publicItems().filter(function (x) { return x.p.ts >= since; }); }
+  function glItems(since) { return publicItems().filter(function (x) { return x.p.ts >= since && !isBlocked(x.p.author) && !(x.t && blockLevel(x.t.author) === "full"); }); }   // a member the viewer blocked is not quoted or ranked here
   function glParent(x) { return x.p.replyTo ? (x.t ? x.t.posts : x.s.messages || []).find(function (q) { return q.id === x.p.replyTo; }) : null; }
   function glLikes(p) { var n = 0, r = p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== p.author) n++; }); }); return n; }
   function glTagged(p) { var text = String(p.text || ""); return state.users.filter(function (u) { return u.id !== p.author && text.indexOf("@" + u.name) !== -1; }).map(function (u) { return u.id; }); }
@@ -159,7 +159,7 @@
       h("div", { class: "wk-figs" }, fig(figPosts, "הודעות"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
       h("div", { class: "wk-row" },
         // the hot discussion is shown by its opening message, so it never repeats the chiddush beside it
-        hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts[0] || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
+        hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts.find(function (q) { return !q.deleted; }) || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
         best && !CHIDDUSH_WEEK ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "חידוש השבוע" }), glPost(best, glLikes(best.p) + " סימונים")) : null,
         fresh.length ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הצטרפו השבוע" }),
           h("div", { class: "wk-faces" }, fresh.map(function (u) { return h("button", { type: "button", title: u.name, onclick: function () { openProfile(u.id); } }, avatar(u.id, "sm"), h("span", { text: first(u.id) })); }))) : null));
@@ -372,7 +372,7 @@
       h("span", { class: "mazal-kicker", text: "בשורה טובה בבית המדרש" }),
       h("h3", { class: "mazal-title", text: "מזל טוב" }),
       h("p", { class: "mazal-line", text: simchaLine(s) }),
-      h("p", { class: "mazal-sub", text: n ? "כבר איחלו " + n + " מחברי בית המדרש." : "היו הראשונים לאחל." }),
+      h("p", { class: "mazal-sub", text: n ? "כבר איחלו " + n + " מחברי בית המדרש." : "אפשר להיות הראשון לאחל." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :

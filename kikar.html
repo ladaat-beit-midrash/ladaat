@@ -6364,7 +6364,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     return h("li", null, h("button", { class: "bell-item" + (g.unread ? " fresh" : ""), type: "button", onclick: function (e) {
       // the notice that was opened fades softly out of the list first, then its place opens
       var li = e.currentTarget.closest("li");
-      function open() { if (after) after(); markNotesRead(g.ids); openNote(g.n); }
+      function open() { if (after) { after(); renderBell(); } markNotesRead(g.ids); openNote(g.n); }
       if (STILL || !li || !after) { open(); return; }
       e.stopPropagation(); li.classList.add("read-out"); setTimeout(open, 180);
     } },
@@ -6466,7 +6466,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     bb.addEventListener("click", function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();
-      clearTimeout(saveT); try { if (LIVE) saveLocal(); else save(); } catch (x) {}
+      try { if (saveT) { clearTimeout(saveT); saveT = null; save(); } else if (LIVE) saveLocal(); else save(); } catch (x) {}   // a save still waiting is sent now, so the reload below does not wipe it
       go("__home"); toTop();
       var mainEl = document.getElementById("main");
       if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
@@ -6607,7 +6607,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   var hist = { back: [], fwd: [] };
   function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
   function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag); }
-  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go(v.space, v.thread, null, true); if (v.space === "__topics") { ui.tag = v.tag; render(); } }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go(v.space, v.thread, null, true); }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
@@ -6640,7 +6640,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     if (last > readTs(k)) markRead(k);
   }
   function go(sid, tid, pid, fromHist) {
-    if (!fromHist) { var cur = snap(); var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
+    if (!fromHist) { var cur = snap(); /* goProfile/openTopic set ui.profile/ui.tag before go: the page left keeps its own (go.at) */ if (go.at && go.at.space === cur.space) { cur.profile = go.at.profile; cur.tag = go.at.tag; } var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     if (flash.stop) flash.stop();   // a page change ends a landing that is still holding its place (going back must not be pulled forward again)
     // a place in the address (#m- a message, #t- a discussion, #n- an update: a mail, a pasted link, נדודים) has done its work once the page
@@ -6652,7 +6652,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     leaveRead(); ui.unreadHold = null;
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
-    if (sid !== "__topics") ui.tag = null;
+    if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
     var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;
@@ -7439,7 +7439,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("p", { class: "slow-text", text: lead ? lead.text : t.title }),
       t.abstract ? h("span", { class: "slow-src", text: t.abstract }) : null,
       h("div", { class: "row", style: "gap:10px" },
-        h("span", { class: "where", text: notes ? notes + " הערות של חברים" : "עוד לא נכתבו הערות. אפשר להיות הראשון." }),
+        h("span", { class: "where", text: notes ? (notes === 1 ? "הערה אחת של חבר" : notes + " הערות של חברים") : "עוד לא נכתבו הערות. אפשר להיות הראשון." }),
         h("span", { class: "spacer" }),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(t.spaceId, t.id); } }, "לקריאה ולהערות")));
   }
@@ -7567,8 +7567,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     if (!SD.list && !SD.busy) {
       SD.busy = true;
       window.LADAAT_DB.client.from("shared_drafts").select("*").order("updated_at", { ascending: false }).then(function (r) {
-        SD.busy = false; SD.list = (r && !r.error && r.data) || []; if (ui.space === "__sdrafts" || ui.space === "__drafts") renderMain();
-      }, function () { SD.busy = false; SD.list = []; });
+        SD.busy = false; SD.list = (r && !r.error && r.data) || []; if (ui.space === "__sdrafts" || ui.space === "__drafts") renderMain(); if (ui.modal && ui.modal.kind === "sdShare") renderModal();
+      }, function () { SD.busy = false; SD.list = []; if (ui.modal && ui.modal.kind === "sdShare") renderModal(); });
     }
     return SD.list || [];
   }
@@ -7585,6 +7585,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   function sdShareModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
     var cur = m.sd ? sdAll().find(function (x) { return x.id === m.sd; }) : null;
+    var loading = !!(m.sd && LIVE && !cur && !SD.list);   // the list is still on its way: an update must not turn into a second copy
+    if (loading) return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה" }, h("p", { class: "legend", text: "טוען…" }));
     m.pick = m.pick || (cur ? cur.share_with.slice() : []);
     var q = h("input", { type: "search", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: m.q || "", oninput: function () { m.q = this.value; renderModal(); var i = document.querySelector(".modal input[type=search]"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
     var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
@@ -7593,7 +7595,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       if (!m.pick.length) { err.textContent = "צריך לבחור חבר אחד או שניים."; return; }
       if (!m.title && !m.body) { err.textContent = "הטיוטה ריקה. כדאי לכתוב משהו לפני השיתוף."; return; }
       var row = { title: (m.title || "").slice(0, 200), body: (m.body || "").slice(0, 20000), share_with: m.pick.slice(0, 2) };
-      function done(id) { if (m.onDone) m.onDone(id); closeModal(); renderMain(); toast(cur ? "הטיוטה המשותפת עודכנה" : "הטיוטה שותפה. " + m.pick.map(first).join(" ו") + " יקבלו התראה"); }
+      function done(id) { if (m.onDone) m.onDone(id); closeModal(); renderMain(); toast(cur ? "הטיוטה המשותפת עודכנה" : "הטיוטה שותפה. " + m.pick.map(first).join(" ו") + (m.pick.length === 1 ? " יקבל" : " יקבלו") + " התראה"); }
       if (!LIVE) {
         if (cur) { Object.assign(cur, row, { updated_at: new Date().toISOString() }); save(); done(cur.id); return; }
         var d = Object.assign({ id: uid("sd"), owner: state.me, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), notes: [] }, row);
@@ -7603,7 +7605,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       var db = window.LADAAT_DB.client, req = cur ? db.from("shared_drafts").update(row).eq("id", cur.id).select().single() : db.from("shared_drafts").insert(row).select().single();
       req.then(function (r) {
         if (r.error || !r.data) throw r.error || new Error("no row");
-        if (cur) Object.assign(cur, r.data); else (SD.list = SD.list || []).unshift(r.data);
+        if (cur) Object.assign(cur, r.data); else if (SD.list) SD.list.unshift(r.data);   // a list not loaded yet stays unloaded, so it later loads whole
         done(r.data.id);
       }).catch(function () { err.textContent = "לא נשמר. נסה שוב."; });
     }
@@ -7649,7 +7651,13 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       }).catch(function () { toast("ההערה לא נשמרה. נסה שוב."); });
     }
     function edit() {
-      var key = "general", m = {}; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }
+      var key = "general", m = {}, oldT = String(ui.drafts["nt-title-" + key] || "").trim(), oldB = String(ui.drafts["nt-body-" + key] || "").trim();
+      // a different text already waiting in the general forum is not replaced silently: the first click warns, a second one replaces it
+      if ((oldT || oldB) && (oldT !== String(open.title || "").trim() || oldB !== String(open.body || "").trim()) && ui.sdEditArm !== open.id) {
+        ui.sdEditArm = open.id; setTimeout(function () { if (ui.sdEditArm === open.id) ui.sdEditArm = null; }, 6000);
+        toast("יש לך טיוטה אחרת בכתיבה בפורום הכללי. לחיצה נוספת תחליף אותה בטיוטה הזו."); return;
+      }
+      ui.sdEditArm = null; try { m = JSON.parse(ui.drafts["nt-meta-" + key] || "{}") || {}; } catch (e0) { m = {}; }
       ui.drafts["nt-title-" + key] = open.title; ui.drafts["nt-body-" + key] = open.body; m.sd = open.id; ui.drafts["nt-meta-" + key] = JSON.stringify(m); saveSoon();
       openPublish("general", "thread");
     }
@@ -8441,8 +8449,8 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   document.addEventListener("keydown", function (e) {
     if (ui.tour == null) return;
     if (e.key === "Escape") endTour();
-    if (e.key === "ArrowLeft" && ui.tour < tourSteps().length - 1) { ui.tour++; renderTour(); }
-    if (e.key === "ArrowRight" && ui.tour > 0) { ui.tour--; renderTour(); }
+    if (e.key === "ArrowLeft" && ui.tour < tourSteps().length - 1) { ui.tour++; ui.tourBack = false; renderTour(); }
+    if (e.key === "ArrowRight" && ui.tour > 0) { ui.tour--; ui.tourBack = true; renderTour(); }
   });
 
   // ---------- the guide: every part of the site in a few words, with a way to try it ----------
@@ -8662,7 +8670,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   // ---------- "בית המדרש במבט" (GLANCE): public activity only, through publicItems(); every ranking and map node passes rankable() ----------
   var GL_PERIODS = [["week", "השבוע"], ["month", "החודש"], ["all", "מאז ומעולם"]];
   function glSince(per) { return per === "week" ? Date.now() - 7 * DAY : per === "month" ? Date.now() - 30 * DAY : 0; }
-  function glItems(since) { return publicItems().filter(function (x) { return x.p.ts >= since; }); }
+  function glItems(since) { return publicItems().filter(function (x) { return x.p.ts >= since && !isBlocked(x.p.author) && !(x.t && blockLevel(x.t.author) === "full"); }); }   // a member the viewer blocked is not quoted or ranked here
   function glParent(x) { return x.p.replyTo ? (x.t ? x.t.posts : x.s.messages || []).find(function (q) { return q.id === x.p.replyTo; }) : null; }
   function glLikes(p) { var n = 0, r = p.reactions || {}; Object.keys(r).forEach(function (e) { (r[e] || []).forEach(function (who) { if (who !== p.author) n++; }); }); return n; }
   function glTagged(p) { var text = String(p.text || ""); return state.users.filter(function (u) { return u.id !== p.author && text.indexOf("@" + u.name) !== -1; }).map(function (u) { return u.id; }); }
@@ -8820,7 +8828,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("div", { class: "wk-figs" }, fig(figPosts, "הודעות"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
       h("div", { class: "wk-row" },
         // the hot discussion is shown by its opening message, so it never repeats the chiddush beside it
-        hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts[0] || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
+        hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts.find(function (q) { return !q.deleted; }) || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
         best && !CHIDDUSH_WEEK ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "חידוש השבוע" }), glPost(best, glLikes(best.p) + " סימונים")) : null,
         fresh.length ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הצטרפו השבוע" }),
           h("div", { class: "wk-faces" }, fresh.map(function (u) { return h("button", { type: "button", title: u.name, onclick: function () { openProfile(u.id); } }, avatar(u.id, "sm"), h("span", { text: first(u.id) })); }))) : null));
@@ -9033,7 +9041,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       h("span", { class: "mazal-kicker", text: "בשורה טובה בבית המדרש" }),
       h("h3", { class: "mazal-title", text: "מזל טוב" }),
       h("p", { class: "mazal-line", text: simchaLine(s) }),
-      h("p", { class: "mazal-sub", text: n ? "כבר איחלו " + n + " מחברי בית המדרש." : "היו הראשונים לאחל." }),
+      h("p", { class: "mazal-sub", text: n ? "כבר איחלו " + n + " מחברי בית המדרש." : "אפשר להיות הראשון לאחל." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
@@ -9458,7 +9466,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var read = function () {
       return db.from("monthly_digests").select("period, data, hidden").order("period", { ascending: false }).limit(24).then(function (r) {
         MONTHLY.list = (r && r.data) || []; renderMain();
-      }, function () {});
+      }, function () { if (MONTHLY.list && !MONTHLY.list.length) MONTHLY.list = null; });   // a failed first read is tried again on the next drawing
     };
     // after the first read, the server is asked once per visit: it keeps Hebrew months ("5787-02") and returns the stored summary cheaply when it exists
     read().then(function () {
@@ -19738,7 +19746,7 @@ function renderThreadBody(s, t) {
     ui.reply = {}; ui.picker = null; ui.sum.text = ""; ui.sum.key = ""; ui.seen = {}; ui.netSel = null; ui.modal = null;
     ui.space = "__home"; ui.thread = null;
     render();
-    toast("עכשיו צופים כ" + me().name);
+    toast("עכשיו אתה צופה כ" + me().name);
   });
   document.getElementById("searchbtn").appendChild(icon("search"));
   document.getElementById("searchbtn").addEventListener("click", function () { openModal({ kind: "search" }); });
