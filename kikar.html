@@ -13918,7 +13918,9 @@ function renderThreadBody(s, t) {
     if (sum.scope === "auto" || !scopes.some(function (x) { return x[0] === sum.scope; })) sum.scope = scopes[0][0];
     if (!sum.kind) sum.kind = "full";
     var key = sum.scope + "|" + ctx.key + "|" + sum.days + "|" + (sum.scope === "thread" ? sum.kind : "");
-    if (sum.key !== key && !sum.busy) { sum.text = ""; sum.ai = false; sum.key = key; }
+    // a summary made for this place and period is kept for the visit (the member paid for it), also when it finished while they were elsewhere;
+    // kept per member, so another member signing in on this computer never sees it
+    if (sum.key !== key && !sum.busy) { var kept = (ui.sumDone || {})[state.me + "|" + key]; sum.text = kept || ""; sum.ai = !!kept; sum.key = key; }
     var out = h("div", { class: "sum-out" + (sum.text ? (sum.ai ? " ai-made" : "") : " idle"), id: "sum-out", "aria-live": "polite",
       text: sum.text || (sum.scope !== "thread" ? "הסיכום יפרט את הנושאים, ההחלטות, המחשבות והכיוונים בתקופה שבחרת."
         : sum.kind === "map" ? "מפת העמדות: סיכום קצר של הדיון לפי העמדות, המקורות שהובאו לכל עמדה, והשאלות שנשארו פתוחות."
@@ -14005,9 +14007,14 @@ function renderThreadBody(s, t) {
       if (sum.key !== key) return;
       sum.text = u.text; sum.ai = true; var el = document.getElementById("sum-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; }
     } })
-      .then(function (res) { if (sum.key === key) { sum.text = res.text; sum.ai = true; } })
-      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } })
-      .then(function () { sum.busy = false; renderAside(); });
+      .then(function (res) { (ui.sumDone = ui.sumDone || {})[state.me + "|" + key] = res.text; if (sum.key === key) { sum.text = res.text; sum.ai = true; } return true; })
+      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } return false; })
+      .then(function (done) {
+        sum.busy = false; renderAside();
+        // the member went on elsewhere while it was written: a quiet word where it waits
+        var here = ui.aiOpen && ui.aiTab === "sum" ? aiContext() : null;
+        if (done && (sum.key !== key || !here || here.key !== ctx.key)) toast("הסיכום של " + ctx.label + " מוכן. הוא מחכה בחלונית העוזר כשתחזור לשם.");
+      });
   }
 
   // ---------- AI self-learning (admin approves) ----------
