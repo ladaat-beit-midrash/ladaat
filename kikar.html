@@ -4017,19 +4017,21 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
 .bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
 .bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
 @media print { .bug-flag, .bf-bar, .bf-box { display: none !important; } }
-/* where the unread part of a discussion starts (Moshe 18.11.2026; 38-thread-map.js): one small thin mark at the left of the first message not
-   read yet, in the site's blue, and a small quiet word on the pointer */
+/* where the unread part of a discussion starts (Moshe 18.11.2026; 38-thread-map.js): at the left of the first message not read yet, a short
+   bar in the site's blue with a gold edge (seen at a glance), and from it a soft line along the whole unread stretch that fades out; on the
+   pointer, a small quiet word */
 .has-unread-start { position: relative; }
-.unread-start { position: absolute; left: -26px; top: 12px; width: 14px; height: 26px; cursor: default; }
-.unread-start::before { content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--accent); opacity: .7;
-  transition: opacity .18s ease; }
-.unread-start:hover::before { opacity: 1; }
-.unread-start .us-tip { position: absolute; right: 18px; top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 2px 8px 3px; border-radius: var(--r-s);
+.unread-start { position: absolute; left: -28px; top: 10px; width: 16px; min-height: 30px; cursor: default; pointer-events: none; }
+.unread-start::before { content: ""; position: absolute; left: 7px; top: 30px; bottom: 0; width: 2px; border-radius: 1px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent) 12%, transparent) 70%, transparent); }
+.unread-start .us-cap { position: absolute; left: 5px; top: 0; width: 6px; height: 30px; border-radius: 3px; background: var(--accent);
+  box-shadow: 0 0 0 1.5px #c9a46a, 0 0 8px 1px rgb(201 164 106 / .35); pointer-events: auto; }
+.unread-start .us-tip { position: absolute; right: 22px; top: 15px; transform: translateY(-50%); white-space: nowrap; padding: 2px 8px 3px; border-radius: var(--r-s);
   font-size: .74rem; font-weight: 400; color: var(--muted); background: color-mix(in srgb, var(--leaf-soft) 30%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.unread-start:hover .us-tip { opacity: 1; }
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); opacity: 0; transition: opacity .2s ease; }
+.unread-start .us-cap:hover + .us-tip { opacity: 1; }
 @media print { .unread-start { display: none !important; } }
-@media (prefers-reduced-motion: reduce) { .unread-start::before, .unread-start .us-tip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .unread-start .us-tip { transition: none; } }
 </style>
 
 <div dir="rtl" lang="he">
@@ -20522,7 +20524,8 @@ function renderThreadBody(s, t) {
   }
   // ---------- where the unread part of a discussion starts (Moshe 18.11.2026) ----------
   // The discussion map with a line for every message was taken down (Moshe: "תוריד אותו"). In its place: one small thin mark on the left of
-  // the discussion, at the height of the first message not read yet, and on the pointer a small quiet word. Nothing when the whole discussion
+  // the discussion, at the height of the first message not read yet, and on the pointer a small quiet word. Moshe: it must be seen at a glance:
+  // a short bar in the site's blue with a gold edge, and below it a soft line along the whole unread stretch, fading out. Nothing when the whole discussion
   // is new (the first message is unread) or nothing is; never in a chat
   var um = { t: 0 };
   function umDraw() {
@@ -20530,11 +20533,14 @@ function renderThreadBody(s, t) {
     var s = ui.thread && space(ui.space), posts = s && s.kind !== "chat" ? [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]")) : [];
     var i = posts.findIndex(function (el) { return el.classList.contains("unread"); }), at = i > 0 ? posts[i] : null;
     [].forEach.call(document.querySelectorAll("#main .unread-start"), function (m) { if (m.parentNode !== at) m.remove(); });
-    if (!at || at.querySelector(":scope > .unread-start")) return;
+    if (!at) return;
+    var last = posts[posts.length - 1], span = Math.max(30, Math.round(last.getBoundingClientRect().bottom - at.getBoundingClientRect().top - 12));
+    var have = at.querySelector(":scope > .unread-start");
+    if (have) { if (have.style.height !== span + "px") have.style.height = span + "px"; return; }
     var n = posts.length - i;
     at.classList.add("has-unread-start");
-    at.appendChild(h("span", { class: "unread-start", "aria-hidden": "true" },
-      h("span", { class: "us-tip", text: n === 1 ? "מכאן הודעה אחת שעוד לא קראת" : "מכאן " + n + " הודעות שעוד לא קראת" })));
+    at.appendChild(h("span", { class: "unread-start", "aria-hidden": "true", style: "height:" + span + "px" },
+      h("span", { class: "us-cap" }), h("span", { class: "us-tip", text: n === 1 ? "מכאן הודעה אחת שעוד לא קראת" : "מכאן " + n + " הודעות שעוד לא קראת" })));
   }
   function umSoon() { if (!um.t) um.t = setTimeout(umDraw, 140); }
   (function () {
@@ -20542,6 +20548,7 @@ function renderThreadBody(s, t) {
     if (!mainEl || !window.MutationObserver) return;
     // a mark already in its place changes nothing, so drawing it does not wake this observer in a loop
     new MutationObserver(umSoon).observe(mainEl, { childList: true, subtree: true });
+    window.addEventListener("resize", umSoon);
   })();
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
