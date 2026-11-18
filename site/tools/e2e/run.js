@@ -184,16 +184,16 @@ async function main() {
   // 3. the single member: reactions, and the married-only discussion stays out of the page
   const ps = await L.pageAs("single", { hash: reply ? "#t-" + tid : "" }).catch((e) => { ok("כניסה: רווק", false, e.message.split("\n")[0]); return null; });
   if (ps) {
-    if (reply) await step("סימונים: 💡 נספר גם כלייק", async () => {
+    if (reply) await step("סימונים: לייק ואז 💡 משאיר רק 💡", async () => {
       if (!(await openThread(ps, tid, title))) throw new Error("הדיון לא נפתח אצל הרווק");
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
       await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
-      // 💡 after the like: every other mark counts as a like too (Moshe 18.11.2026), so both stay
+      // each mark counts only as itself (dc28301 was reverted in fd3fbf7): 💡 picked within 8 seconds of the like replaces it (17: likeButton)
       await ps.waitForTimeout(600);
       await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
       await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
-      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.indexOf("💡") !== -1 && l.indexOf("👍") !== -1 && l; }, 8000);
-      ok("סימונים: 💡 נספר גם כלייק", !!rx, "במסד: " + JSON.stringify((await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji)));
+      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
+      ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx, "במסד: " + JSON.stringify((await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji)));
     }, ps);
     await step("נשואים: לא על המסך של הרווק", async () => {
       await ps.evaluate((t) => { location.hash = "#t-" + t; }, marriedT);
