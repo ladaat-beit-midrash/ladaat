@@ -627,7 +627,7 @@
     feather: "M4 19.5h16M12 19.5V11M12 11c0-3.5 2.5-6.5 6-6.5 0 3.5-3 6.5-6 6.5zM12 14c0-2.5-2-4.5-4.5-4.5 0 2.5 2 4.5 4.5 4.5z",
     people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2",
     // "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a small flag on its pole
-    flag: "M5 21V4M5 4h11l-2 4 2 4H5"
+    flag: "M6.5 21V3.5M6.5 5c2-1.2 4-1.2 6 0s4 1.2 5.5 0v7c-1.5 1.2-3.5 1.2-5.5 0s-4-1.2-6 0"
   };
   function icon(name, cls) {
     var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");

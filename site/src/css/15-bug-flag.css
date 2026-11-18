@@ -1,12 +1,20 @@
-/* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a thin tab at the left edge, almost transparent until the pointer comes */
-.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 58px; padding: 0; border: 0; border-radius: 0 9px 9px 0;
-  background: var(--accent); opacity: .28; cursor: pointer; display: grid; place-items: center;
-  transition: opacity var(--m-fast) var(--m-hover), width var(--m-fast) var(--m-hover); }
-.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; width: 32px; }
-.bug-flag .ic { width: 15px; height: 15px; fill: none; stroke: var(--head-ink); stroke-width: 1.7; }
-.bug-flag .bf-tip { position: absolute; left: 38px; white-space: nowrap; background: var(--ink); color: var(--surface); font-size: .78rem;
-  padding: 3px 9px; border-radius: var(--r-s); opacity: 0; pointer-events: none; transition: opacity .15s var(--m-hover); }
-.bug-flag:hover .bf-tip, .bug-flag:focus-visible .bf-tip { opacity: 1; }
+/* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026; restyled 18.11 like the new-version note): a slim tab of the site's paper at the
+   left edge, a hairline in the site's accent along its outer edge, a fine waving flag. Faint at rest; the pointer brightens it and shows the
+   words in the display font, on a small slip of the same paper */
+.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 24px; height: 58px; padding: 0; border: 1px solid var(--line); border-left: 0;
+  border-radius: 0 var(--r-s) var(--r-s) 0; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--accent);
+  opacity: .5; cursor: pointer; display: grid; place-items: center;
+  transition: opacity var(--m-fast) var(--m-hover), width var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.bug-flag::after { content: ""; position: absolute; right: -1px; top: 9px; bottom: 9px; width: 1px; background: linear-gradient(180deg, transparent, var(--gilt), transparent); opacity: .7; }
+.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; width: 29px; box-shadow: var(--sh-1); }
+.bug-flag .ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.bug-flag .bf-tip { position: absolute; left: 38px; white-space: nowrap; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: var(--sh-1); font-family: var(--f-display); font-weight: 700; font-size: .92rem;
+  padding: 4px 11px 5px; border-radius: var(--r-s); opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity .18s var(--m-hover), transform .18s var(--m-hover); }
+.bug-flag:hover .bf-tip, .bug-flag:focus-visible .bf-tip { opacity: 1; transform: none; }
+.bug-flag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bug-flag, .bug-flag .bf-tip { transition: none; } }
+.sw-still .bug-flag, .sw-still .bug-flag .bf-tip { transition: none; }
 .bug-flag[hidden], .bf-box[hidden] { display: none; }
 .bf-bar { position: fixed; top: 0; inset-inline: 0; z-index: 61; background: var(--accent); color: var(--head-ink); text-align: center;
   padding: 9px; font-size: .92rem; transform: translateY(-100%); visibility: hidden; transition: transform .2s var(--m-out), visibility 0s .2s; }

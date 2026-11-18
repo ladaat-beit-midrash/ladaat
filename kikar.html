@@ -3968,15 +3968,23 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .poll .poll-opt .poll-who { position: relative; flex-basis: 100%; font-size: .74rem; line-height: 1.45; color: var(--muted); text-align: start; font-weight: 400; }
 /* the home page under the picture (Moshe 15.11.2026): no full-width line above or below the inspiration */
 .insp-strip { border-top: 0 !important; border-bottom: 0 !important; }
-/* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a thin tab at the left edge, almost transparent until the pointer comes */
-.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 58px; padding: 0; border: 0; border-radius: 0 9px 9px 0;
-  background: var(--accent); opacity: .28; cursor: pointer; display: grid; place-items: center;
-  transition: opacity var(--m-fast) var(--m-hover), width var(--m-fast) var(--m-hover); }
-.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; width: 32px; }
-.bug-flag .ic { width: 15px; height: 15px; fill: none; stroke: var(--head-ink); stroke-width: 1.7; }
-.bug-flag .bf-tip { position: absolute; left: 38px; white-space: nowrap; background: var(--ink); color: var(--surface); font-size: .78rem;
-  padding: 3px 9px; border-radius: var(--r-s); opacity: 0; pointer-events: none; transition: opacity .15s var(--m-hover); }
-.bug-flag:hover .bf-tip, .bug-flag:focus-visible .bf-tip { opacity: 1; }
+/* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026; restyled 18.11 like the new-version note): a slim tab of the site's paper at the
+   left edge, a hairline in the site's accent along its outer edge, a fine waving flag. Faint at rest; the pointer brightens it and shows the
+   words in the display font, on a small slip of the same paper */
+.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 24px; height: 58px; padding: 0; border: 1px solid var(--line); border-left: 0;
+  border-radius: 0 var(--r-s) var(--r-s) 0; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--accent);
+  opacity: .5; cursor: pointer; display: grid; place-items: center;
+  transition: opacity var(--m-fast) var(--m-hover), width var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
+.bug-flag::after { content: ""; position: absolute; right: -1px; top: 9px; bottom: 9px; width: 1px; background: linear-gradient(180deg, transparent, var(--gilt), transparent); opacity: .7; }
+.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; width: 29px; box-shadow: var(--sh-1); }
+.bug-flag .ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.bug-flag .bf-tip { position: absolute; left: 38px; white-space: nowrap; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--ink);
+  border: 1px solid var(--line); box-shadow: var(--sh-1); font-family: var(--f-display); font-weight: 700; font-size: .92rem;
+  padding: 4px 11px 5px; border-radius: var(--r-s); opacity: 0; transform: translateX(-4px); pointer-events: none; transition: opacity .18s var(--m-hover), transform .18s var(--m-hover); }
+.bug-flag:hover .bf-tip, .bug-flag:focus-visible .bf-tip { opacity: 1; transform: none; }
+.bug-flag:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bug-flag, .bug-flag .bf-tip { transition: none; } }
+.sw-still .bug-flag, .sw-still .bug-flag .bf-tip { transition: none; }
 .bug-flag[hidden], .bf-box[hidden] { display: none; }
 .bf-bar { position: fixed; top: 0; inset-inline: 0; z-index: 61; background: var(--accent); color: var(--head-ink); text-align: center;
   padding: 9px; font-size: .92rem; transform: translateY(-100%); visibility: hidden; transition: transform .2s var(--m-out), visibility 0s .2s; }
@@ -4662,7 +4670,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     feather: "M4 19.5h16M12 19.5V11M12 11c0-3.5 2.5-6.5 6-6.5 0 3.5-3 6.5-6 6.5zM12 14c0-2.5-2-4.5-4.5-4.5 0 2.5 2 4.5 4.5 4.5z",
     people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.5-3.5 3.2-5.5 6.5-5.5s6 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.8c2 .7 3.3 2.5 3.6 5.2",
     // "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026): a small flag on its pole
-    flag: "M5 21V4M5 4h11l-2 4 2 4H5"
+    flag: "M6.5 21V3.5M6.5 5c2-1.2 4-1.2 6 0s4 1.2 5.5 0v7c-1.5 1.2-3.5 1.2-5.5 0s-4-1.2-6 0"
   };
   function icon(name, cls) {
     var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
