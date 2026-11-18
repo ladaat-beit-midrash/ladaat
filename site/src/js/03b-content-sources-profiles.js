@@ -559,6 +559,15 @@
     paintTyping(s.id);
     setTimeout(function () { paintTyping(s.id); }, TYPING_MS + 100);
   }
+  // the chats on the screen now (the main window and the side panel): a private chat's "מקליד…" is heard only on its own channel, and the
+  // database layer joins just these (update-162)
+  function typingSpaces() {
+    var out = [], main = ui.space && space(ui.space);
+    if (main && main.kind === "chat") out.push(main.id);
+    if (ui.dockOpen) out.push(ui.dockSpace || "lobby");
+    return out;
+  }
+  if (LIVE) window.LADAAT_DB.typingSpaces = typingSpaces;
   function setPresence(ids) {
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pres]"), function (el) { el.classList.toggle("on", isHere(el.getAttribute("data-pres"))); });

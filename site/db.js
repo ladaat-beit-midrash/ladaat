@@ -1879,10 +1879,11 @@
       if (wait <= 0) { hideAt = Date.now(); fullRead(); return; }
       if (!hideLater) hideLater = setTimeout(function () { hideLater = null; hideAt = Date.now(); fullRead(); }, wait);
     });
-    // "מקליד…" in a private chat: a small note on the same connection (nothing is stored); the page checks that the sender belongs to that chat
+    // "מקליד…" in the beit midrash chat, open to all: a small note on the same connection (nothing is stored); the page checks the sender.
+    // A private chat's note comes only on that chat's own channel (typingJoin), so one that claims a private chat here is ignored.
     channel.on("broadcast", { event: "typing" }, function (m) {
       var p = m && m.payload;
-      if (p && p.from && p.from !== meNow && p.space && window.LADAAT_DB.onTyping) try { window.LADAAT_DB.onTyping(p.from, idToSlug[p.space] || p.space); } catch (e) {}
+      if (p && p.from && p.from !== meNow && p.space && !privateChat(p.space) && window.LADAAT_DB.onTyping) try { window.LADAAT_DB.onTyping(p.from, idToSlug[p.space] || p.space); } catch (e) {}
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
@@ -1900,6 +1901,36 @@
       }
     });
   }
+  // "מקליד…" in a private chat (update-162, Moshe 18.11.2026): each private chat has its own private channel, "typing:<space id>", which only
+  // a member who may see that chat can join (rules on realtime.messages), so the note never reaches anyone outside the chat. Before, it went on
+  // the shared channel to every open page. A page joins only the chats on its screen (window.LADAAT_DB.typingSpaces: the main window and the
+  // side panel), and leaves them when they close, when the page goes to the background, or when its live connection is parked or signed out.
+  var typingChans = {}, typingFailAt = {};
+  function privateChat(id) { var sr = raw && raw.spaces && raw.spaces.get(String(id)); return !!(sr && sr.kind === "chat" && !sr.is_public); }
+  function typingLeave(id) { var c = typingChans[id]; if (!c) return; delete typingChans[id]; try { sb.removeChannel(c); } catch (e) {} }
+  function typingJoin(id) {
+    if (typingChans[id]) return typingChans[id];
+    if (Date.now() - (typingFailAt[id] || 0) < 60000) return null;   // refused a moment ago (not a member, or update-162 not run yet): not every second
+    var c = typingChans[id] = sb.channel("typing:" + id, { config: { private: true } });
+    c.on("broadcast", { event: "typing" }, function (m) {
+      var p = m && m.payload;
+      if (typingChans[id] !== c || !p || !p.from || p.from === meNow || !window.LADAAT_DB.onTyping) return;
+      try { window.LADAAT_DB.onTyping(p.from, idToSlug[id] || id); } catch (e) {}
+    });
+    c.subscribe(function (status) {
+      if (typingChans[id] === c && (status === "CHANNEL_ERROR" || status === "TIMED_OUT")) { typingFailAt[id] = Date.now(); typingLeave(id); }
+    });
+    return c;
+  }
+  function typingCheck() {
+    var want = {};
+    if (meNow && channel && !document.hidden && window.LADAAT_DB && window.LADAAT_DB.typingSpaces) {
+      try { (window.LADAAT_DB.typingSpaces() || []).forEach(function (k) { var id = String(spaceDbId(k)); if (privateChat(id)) want[id] = true; }); } catch (e) {}
+    }
+    Object.keys(typingChans).forEach(function (id) { if (!want[id]) typingLeave(id); });
+    Object.keys(want).forEach(typingJoin);
+  }
+  setInterval(typingCheck, 1500);
   // the network came back: one try at once, also while reading by the beat (a new network may let the connection through)
   window.addEventListener("online", function () { if (liveDown) { healTries = 0; healLive(true); } });
   window.addEventListener("offline", function () { if (outage) outage.offline = true; });
@@ -2167,7 +2198,14 @@
   window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
-    // the channel reaches every member online, so "מקליד…" is never sent from a married place (update-59.sql)
-    sendTyping: function (spaceKey) { var sr = raw && raw.spaces && raw.spaces.get(String(spaceDbId(spaceKey))); if (sr && sr.married_only) return; if (channel && meNow) try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: spaceDbId(spaceKey) } }); } catch (e) {} },
+    // a private chat's note goes only on that chat's own channel (update-162); the shared channel reaches every member online, so from it
+    // "מקליד…" is never sent from a married place (update-59.sql)
+    sendTyping: function (spaceKey) {
+      var id = String(spaceDbId(spaceKey)), sr = raw && raw.spaces && raw.spaces.get(id);
+      if (!sr || !meNow || !channel) return;
+      if (privateChat(id)) { var c = typingJoin(id); if (c) try { c.send({ type: "broadcast", event: "typing", payload: { from: meNow } }); } catch (e) {} return; }
+      if (sr.married_only) return;
+      try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: id } }); } catch (e) {}
+    },
     applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
 })();
