@@ -66,9 +66,11 @@
   // a trial, off until Moshe approves: one place for navigation (the right sidebar), the top bar keeps only the name and the actions
   var ONE_NAV = false;
   // FORUM_RECENT (a member's request, 18.11.2026): a quiet "אחרונות" beside the forum's list, the newest messages of all its discussions,
-  // newest first (14-members-profile-publish: recentPosts). Moshe approved it for the live site too (18.11.2026), with a clearer control;
-  // config.js forumRecent: false can still take it off
-  var FORUM_RECENT = !(window.LADAAT_CONFIG && window.LADAAT_CONFIG.forumRecent === false);
+  // newest first (14-members-profile-publish: recentPosts). Off on the live site again (Moshe 18.11.2026: the segmented control was not
+  // right); on only where config.js says forumRecent: true (the staging site), until Moshe picks one of the button options (RECENT_LOOK)
+  var FORUM_RECENT = !!(window.LADAAT_CONFIG && window.LADAAT_CONFIG.forumRecent === true);
+  // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
+  var RECENT_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.recentLook) || 1;
   // TRACKS: group study tracks (update-91.sql). A circle or a private forum picks a masechet or a sefer and a pace; one shared progress bar
   // and the order of who gives the next shiur. Moshe 12.11.2026: a switch in ניהול, "מסלולי לימוד קבוצתיים" (state.tracksOn, the setting
   // "study_tracks"), off until he opens it. On: the tracks show at the top of every circle and private forum, and as a quiet section in the right
