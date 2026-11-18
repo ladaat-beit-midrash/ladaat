@@ -1930,7 +1930,7 @@
     Object.keys(typingChans).forEach(function (id) { if (!want[id]) typingLeave(id); });
     Object.keys(want).forEach(typingJoin);
   }
-  setInterval(typingCheck, 1500);
+  if (typeof setInterval === "function") setInterval(typingCheck, 1500);   // the gate's checker runs this file without timers
   // the network came back: one try at once, also while reading by the beat (a new network may let the connection through)
   window.addEventListener("online", function () { if (liveDown) { healTries = 0; healLive(true); } });
   window.addEventListener("offline", function () { if (outage) outage.offline = true; });
