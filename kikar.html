@@ -18232,10 +18232,13 @@ function renderThreadBody(s, t) {
 
   // ---------- the real site: a session with the database ----------
   // after signing in, everything the member may see is read; changes by others arrive live
-  function startSession(id) {
+  function startSession(id, tries) {
+    tries = tries || 0;
+    var read = false;
     // the Shabbat times first, so the AI's automatic tasks know whether to wait; at most two seconds, because with no network the
     // library holds every request while it tries to renew an expired sign-in, and the site must open from its copy at once (13.11.2026)
     return Promise.race([loadQuiet(), new Promise(function (ok) { setTimeout(ok, 2000); })]).then(function () { return window.LADAAT_DB.load(id); }).then(function (st) {
+      read = true;
       if (!st) { window.LADAAT_DB.signOut(); toast("החשבון הזה עוד לא פעיל. פנה להנהלת בית המדרש."); return; }
       state = st; window.LADAAT_DB.remember(state); loadLocal(); enterAs(id);
       // the members this member blocked (private table, update-63.sql); the page is drawn again once they are known
@@ -18246,7 +18249,16 @@ function renderThreadBody(s, t) {
       window.LADAAT_DB.onPresence = setPresence;
       window.LADAAT_DB.onTyping = onTyping;
       window.LADAAT_DB.live(refreshLive);
-    }).catch(function (e) { toast(calmErr(e, "load", "לא הצלחנו לטעון את בית המדרש. נסה לרענן את הדף בעוד רגע.")); });
+    }).catch(function (e) {
+      // a passing failure of the first read (the server took too long, or answered 500): the member IS signed in, and until now
+      // stayed on the sign-in page with a toast. Now the read is tried again by itself, three times, at growing pauses (qa-e2e 18.11.2026)
+      var m = String((e && (e.code || "") + " " + (e.message || e)) || "");
+      if (!read && !state.me && tries < 3 && /57014|timeout|timed out|50[0234]|fetch|network|load failed|not_the_server/i.test(m)) {
+        if (!tries) toast("בית המדרש נטען לאט מהרגיל. עוד רגע…");
+        return new Promise(function (ok) { setTimeout(ok, 3000 * (tries + 1)); }).then(function () { return state.me ? null : startSession(id, tries + 1); });
+      }
+      toast(calmErr(e, "load", "לא הצלחנו לטעון את בית המדרש. נסה לרענן את הדף בעוד רגע."));
+    });
   }
   // full: read everything again; otherwise the page is rebuilt from the rows that already arrived
   var refreshWaiting = false, refreshFull = false;
