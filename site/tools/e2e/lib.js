@@ -99,4 +99,32 @@ async function closeOverlays(page, max = 8, settle = 1500) {
   return seen;
 }
 
-module.exports = { closeOverlays, STAGING_URL, REF, SB, anonKey, member, session, rest, launch, close, pageAs };
+// one run at a time on this computer: two runs together overload staging and fail each other. The lock is a file in משרד\זמני
+// with the run's process id; a run that finds it waits up to 2 minutes and says so. A lock whose process is gone, or older than
+// the longest run, is stale and is taken over. The file is removed when the run ends, however it ends.
+const LOCK = path.join(SITE, "..", "משרד", "זמני", "e2e-run.lock");
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+function lockHolder(LIMIT_MS) {
+  try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < LIMIT_MS + 60000 ? j : null; } catch (e) { return null; }
+}
+async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
+  fs.mkdirSync(path.dirname(LOCK), { recursive: true });
+  const until = Date.now() + 2 * 60 * 1000;
+  let said = false;
+  for (;;) {
+    if (!lockHolder(LIMIT_MS)) {
+      try { fs.rmSync(LOCK, { force: true }); fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: Date.now() }), { flag: "wx" }); break; }
+      catch (e) { if (e.code !== "EEXIST") throw e; }   // another run took it at the same moment: wait like for any other
+    }
+    if (Date.now() > until) throw new Error("ריצה אחרת של הבדיקות עדיין פעילה אחרי 2 דקות המתנה (" + LOCK + "). נסה שוב בעוד כמה דקות.");
+    if (!said) { const h = lockHolder(LIMIT_MS); console.log("ריצה אחרת של הבדיקות פעילה עכשיו" + (h ? " (התחילה לפני " + Math.round((Date.now() - h.at) / 1000) + " שניות)" : "") + ". מחכה שתסתיים, עד 2 דקות…"); said = true; }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  const free = () => { try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); if (j.pid === process.pid) fs.rmSync(LOCK, { force: true }); } catch (e) {} };
+  process.on("exit", free);
+  ["SIGINT", "SIGTERM", "SIGBREAK"].forEach((s) => process.on(s, () => process.exit(1)));
+  if (said) console.log("הריצה הקודמת הסתיימה. מתחילים.");
+}
+
+
+module.exports = { takeLock, closeOverlays, STAGING_URL, REF, SB, anonKey, member, session, rest, launch, close, pageAs };

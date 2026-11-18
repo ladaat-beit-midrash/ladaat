@@ -184,17 +184,16 @@ async function main() {
   // 3. the single member: reactions, and the married-only discussion stays out of the page
   const ps = await L.pageAs("single", { hash: reply ? "#t-" + tid : "" }).catch((e) => { ok("כניסה: רווק", false, e.message.split("\n")[0]); return null; });
   if (ps) {
-    if (reply) await step("סימונים: לייק ואז 💡 משאיר רק 💡", async () => {
+    if (reply) await step("סימונים: 💡 נספר גם כלייק", async () => {
       if (!(await openThread(ps, tid, title))) throw new Error("הדיון לא נפתח אצל הרווק");
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
       await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
-      // 💡 right after the like, as a member does: the site swaps the like for it only within 8 seconds of the like (17: likeButton),
-      // so waiting here for the database (slow on a busy staging) would test the clock rather than the swap
+      // 💡 after the like: every other mark counts as a like too (Moshe 18.11.2026), so both stay
       await ps.waitForTimeout(600);
       await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
       await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
-      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
-      ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx, "במסד: " + JSON.stringify((await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji)));
+      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.indexOf("💡") !== -1 && l.indexOf("👍") !== -1 && l; }, 8000);
+      ok("סימונים: 💡 נספר גם כלייק", !!rx, "במסד: " + JSON.stringify((await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji)));
     }, ps);
     await step("נשואים: לא על המסך של הרווק", async () => {
       await ps.evaluate((t) => { location.hash = "#t-" + t; }, marriedT);
@@ -206,36 +205,9 @@ async function main() {
   }
 }
 
-// one run at a time on this computer: two runs together overload staging and fail each other. The lock is a file in משרד\זמני
-// with the run's process id; a run that finds it waits up to 2 minutes and says so. A lock whose process is gone, or older than
-// the longest run, is stale and is taken over. The file is removed when the run ends, however it ends.
-const fs = require("fs");
-const LOCK = path.join(ROOT, "משרד", "זמני", "e2e-run.lock");
-const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
-function lockHolder() {
-  try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < LIMIT_MS + 60000 ? j : null; } catch (e) { return null; }
-}
-async function takeLock() {
-  fs.mkdirSync(path.dirname(LOCK), { recursive: true });
-  const until = Date.now() + 2 * 60 * 1000;
-  let said = false;
-  for (;;) {
-    if (!lockHolder()) {
-      try { fs.rmSync(LOCK, { force: true }); fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: Date.now() }), { flag: "wx" }); break; }
-      catch (e) { if (e.code !== "EEXIST") throw e; }   // another run took it at the same moment: wait like for any other
-    }
-    if (Date.now() > until) throw new Error("ריצה אחרת של הבדיקות עדיין פעילה אחרי 2 דקות המתנה (" + LOCK + "). נסה שוב בעוד כמה דקות.");
-    if (!said) { const h = lockHolder(); console.log("ריצה אחרת של הבדיקות פעילה עכשיו" + (h ? " (התחילה לפני " + Math.round((Date.now() - h.at) / 1000) + " שניות)" : "") + ". מחכה שתסתיים, עד 2 דקות…"); said = true; }
-    await new Promise((r) => setTimeout(r, 3000));
-  }
-  const free = () => { try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); if (j.pid === process.pid) fs.rmSync(LOCK, { force: true }); } catch (e) {} };
-  process.on("exit", free);
-  ["SIGINT", "SIGTERM", "SIGBREAK"].forEach((s) => process.on(s, () => process.exit(1)));
-  if (said) console.log("הריצה הקודמת הסתיימה. מתחילים.");
-}
-
+// one run at a time on this computer (lib.js: takeLock), shared with every other script that drives staging
 let guard;
-takeLock().then(() => {
+L.takeLock(LIMIT_MS).then(() => {
   guard = setTimeout(() => { console.error("\nהבדיקות לקחו יותר מ-" + LIMIT_MS / 60000 + " דקות: עצירה. ההעלאה לא תמשיך."); process.exit(1); }, LIMIT_MS);
   return main();
 }).then(async () => {
