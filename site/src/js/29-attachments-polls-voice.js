@@ -576,18 +576,39 @@
     tagRe.lastIndex = 0;
     // a reply to one of its own messages addresses it too (Moshe 18.11.2026), in a discussion and in a chat
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
-    if (!tagged && !called && !mine) return false;
+    var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
+    if (!tagged && !called && !mine && !room) return false;
     if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
-    if (!c.allowPublic || !aiUse("post", s)) return false;
+    if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
+    if (room && !aiOn(s)) return false;
+    // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
+    var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
+    if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }
     var request = text.replace(tagRe, " ");
     if (!tagged && called) request = request.slice(name.length);
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "(החבר רק קרא לך בשמך, בלי בקשה. ענה בשורה אחת חמה, למשל ״כאן. במה אפשר לעזור?״, ואל תענה על הודעות קודמות.)";
     if (mine) request += "\n(זו תגובה להודעה שלך: «" + snippet(plain(mine.text), 400) + "»)";
+    if (typeof directNet === "function") directNet();
     if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }   // with the per-request routing, always (triageOn)
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
     renderMain();
     return true;
+  }
+  // the recording is read once it is saved (the server reads it from the post), then the answer goes as with a written message
+  function aiVoiceAsk(s, t, p, f, typed) {
+    if (typeof directNet === "function") directNet();   // the message is sent now, so the server finds it
+    var tries = 0;
+    (function go() {
+      tries++;
+      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: f.path }).then(function (r) {
+        voiceSaved[f.path] = r.text;
+        askPublic(s, t, (typed ? typed + "\n" : "") + "(הודעה קולית, בתמלול:) " + String(r.text || "").slice(0, 4000), p.id);
+      }, function (e) {
+        if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
+        toast(calmErr(e, "voice to ai", "לא הצלחתי לשמוע את ההקלטה כרגע. אפשר לכתוב לי במילים."));
+      });
+    })();
   }
   function aiCheckPost(s, t, p) {
     aiAddressed(s, t, p);

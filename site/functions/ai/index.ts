@@ -317,12 +317,13 @@ const PROMPTS: Record<string, string> = {
     "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
     "החזר את הפסקה בלבד: בלי כותרת, בלי ברכה, בלי רשימות ובלי Markdown.\n" +
     "פשוט, כמו שחבר מספר לחבר: בלי ״התאפיין״, ״עמוקים״, ״מרתקים״. הסימון [ציטוט נבחר] הוא רק רמז למשקל: אל תזכיר אותו, את הוועדה או את הבחירה בטקסט עצמו.",
-  weekly_personal: "תפקידך: כותב פסקה אישית קצרה בראש המייל השבועי של חבר בבית המדרש ״לדעת״.\n" +
-    "אורך: 3 עד 4 משפטים, פסקה אחת.\n" +
-    "קיבלת רק מספרים על השבוע שלו (כמה הגיבו לו, תייגו אותו, סימנו את דבריו, כמה כתב), את כותרות הדיונים הציבוריים שבהם כתב, ואת הדיונים הציבוריים הפעילים של השבוע.\n" +
-    "כתוב בחום ובכבוד, בלשון בית מדרשית פשוטה, רק על פי הנתונים: בלי להמציא תוכן של דיון, בלי מחמאות מוגזמות, בלי סופרלטיבים ובלי סימני קריאה. אם כמעט לא היה לו שבוע פעיל, הזמן אותו בעדינות לאחד הדיונים הפעילים, בלי נזיפה.\n" +
-    "פנה אליו בגוף שני, ביחיד. לכל היותר מספר אחד בפסקה: העדף דבר אחד מוחשי (דיון שבו כתב, מי ענה לו) על פני רשימת מספרים.\n" +
-    "החזר את הפסקה בלבד: בלי ברכה בפתיחה (היא כבר כתובה במייל), בלי כותרת ובלי Markdown.",
+  // the personal addition under the general weekly summary (Moshe 18.11.2026): only what is his, never a repeat, and nothing when nothing is real
+  weekly_personal: "תפקידך: כותב תוספת אישית קצרה למייל השבועי של חבר בבית המדרש ״לדעת״. מעליה במייל כבר מופיע הסיכום הכללי של השבוע, שכל החברים מקבלים.\n" +
+    "קיבלת: את הסיכום הכללי, נתונים על השבוע שלו, ואת ההודעות של השבוע בדיונים הפתוחים שבהם כתב או שהוא עוקב אחריהם.\n" +
+    "כתוב רק מה שנוגע לו ואינו בסיכום הכללי: מה התחדש בדיון שלו או בדיון שהוא עוקב אחריו, מי ענה לו ובמה, שאלה שנשארה פתוחה אצלו. משפט עד שלושה, פסקה אחת.\n" +
+    "אל תחזור על שום דבר מהסיכום הכללי. בלי מילוי כללי (״היה שבוע עשיר״, ״המשך כך״), בלי מחמאות, בלי סופרלטיבים ובלי סימני קריאה. אל תמציא תוכן שאינו בהודעות.\n" +
+    "אם אין דבר ממשי שנוגע לו ואינו בסיכום הכללי, החזר text ריק. כשיש ספק, השאר ריק.\n" +
+    "פנה אליו בגוף שני, ביחיד, בלי ברכה בפתיחה, בלי כותרת ובלי Markdown. החזר JSON בלבד: {\"text\": \"...\"}.",
   // שאלת החודש (Moshe 15.11.2026): the answers of everyone to one question, laid out as a map of views, not decided
   // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): only the question whether a discussion holds clearly different ways to understand it
   faces: "תפקידך: לבדוק אם בדיון שלפניך יש שתי דרכים או יותר, שונות בבירור, להבין את השאלה או את הסוגיה, כל אחת בידי כותב אחר.\n" +
@@ -588,10 +589,12 @@ Deno.serve(async (req) => {
       // inner circle) is a private place like a closed forum: only with the member's consent, below (Moshe 18.11.2026)
       const chats = (rows || []).filter((r: any) => r.kind === "chat" && !r.is_public && !r.fixed).map((r: any) => r.id);
       if (chats.length) {
-        const { data: mem } = await admin.from("space_members").select("space_id").in("space_id", chats);
-        const n: Record<string, number> = {};
-        (mem || []).forEach((m: any) => { n[m.space_id] = (n[m.space_id] || 0) + 1; });
-        if (chats.some((id: string) => (n[id] || 0) <= 2)) return reply({ error: "שיחה פרטית בין שניים לא נשלחת לעוזר.", code: "private_chat" }, 403);
+        const { data: mem } = await admin.from("space_members").select("space_id, member_id").in("space_id", chats);
+        const n: Record<string, number> = {}, only: Record<string, string> = {};
+        (mem || []).forEach((m: any) => { n[m.space_id] = (n[m.space_id] || 0) + 1; only[m.space_id] = m.member_id; });
+        // the member's own chat with the representative (Moshe 18.11.2026): he is its only member, so nothing of anyone else is in it
+        const own = (id: string) => n[id] === 1 && only[id] === me;
+        if (chats.some((id: string) => (n[id] || 0) <= 2 && !own(id))) return reply({ error: "שיחה פרטית בין שניים לא נשלחת לעוזר.", code: "private_chat" }, 403);
       }
       const priv = (rows || []).filter((r: any) => !r.is_public);
       openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
@@ -770,10 +773,15 @@ Deno.serve(async (req) => {
         const { data: th } = await asMe.from("threads").select("id").eq("id", p.thread).maybeSingle();
         if (!th) return reply({ error: "אין לך גישה לדיון הזה" }, 403);
       }
-      const { error: pe } = await admin.from("posts").insert({
-        id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
-        text, reply_to: isId(p.replyTo) ? p.replyTo : null,
-      });
+      // the member's own message may still be on its way when the answer is ready (it is a reply to it): a short wait, twice, and then the
+      // answer goes in without the link to it rather than not at all
+      const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
+        text, reply_to: isId(p.replyTo) ? p.replyTo : null };
+      let { error: pe } = await admin.from("posts").insert(row);
+      for (let i = 0; pe && pe.code === "23503" && row.reply_to && i < 3; i++) {
+        if (i < 2) await wait(2500); else row.reply_to = null;
+        ({ error: pe } = await admin.from("posts").insert(row));
+      }
       if (pe) return reply({ error: "התשובה נכתבה אבל לא נשמרה בשרשור: " + pe.message }, 500);
       out.text = text;
     }
@@ -947,14 +955,35 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
   const gate = gateOf(admin, row.member_id, "weekly", c, { bg: true });
   const n = (k: string) => Number(row.counts?.[k] || 0);
   const list = (a: any) => (Array.isArray(a) ? a : []).map((x: any) => String(typeof x === "string" ? x : x?.title || "").slice(0, 120)).filter(Boolean).slice(0, 6);
-  const facts = "שם: " + (/^הרב/.test(row.title || "") ? "הרב " : "") + String(row.name || "").slice(0, 60) + "\n" +
-    "השבוע: הודעות שכתב " + Number(row.wrote || 0) + ", תגובות להודעות שלו " + n("reply") + ", תיוגים " + n("tag") + ", סימונים על דבריו " + n("like") +
-    ", כתיבה בדיונים שהוא עוקב אחריהם " + n("follow") + "\n" +
-    "דיונים ציבוריים שכתב בהם השבוע: " + (list(row.mine).join(" | ") || "אין") + "\n" +
-    "הדיונים הציבוריים הפעילים של השבוע: " + (list(row.hot).join(" | ") || "אין");
+  // his discussions: the open ones he wrote in this week (row.mine, titles) or follows, read through digest_source, so only open places,
+  // never a private one, a married-only place or tag, or a closed tag (the same rules as the general summary)
+  const to = new Date(), from = new Date(to.getTime() - 7 * 86400000);
+  const [{ data: src }, { data: fol }, { data: gen }] = await Promise.all([
+    admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() }),
+    admin.from("follows").select("thread_id").eq("member_id", row.member_id).eq("following", true),
+    admin.from("weekly_digests").select("data, hidden").gte("period", new Date(to.getTime() - 8 * 86400000).toISOString().slice(0, 10)).order("period", { ascending: false }).limit(1).maybeSingle()]);
+  const mineT = new Set(list(row.mine)), folT = new Set((fol || []).map((f: any) => String(f.thread_id)));
+  const by: Record<string, any> = {};
+  for (const r of src || []) {
+    if (!mineT.has(String(r.title || "").slice(0, 120)) && !folT.has(String(r.thread_id))) continue;
+    const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, posts: [] };
+    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " ").slice(0, 600));
+  }
+  let mine = "";
+  for (const t of Object.values(by) as any[]) { const block = "דיון: " + t.title + "\n" + t.posts.slice(-12).join("\n") + "\n\n"; if (mine.length + block.length <= 14000) mine += block; }
+  // nothing of his own this week: no addition, and nothing is asked of the model
+  if (!mine) {
+    await admin.from("weekly_personal").upsert({ member_id: row.member_id, period: row.period, text: "" }, { onConflict: "member_id,period", ignoreDuplicates: true });
+    return { member: row.member_id, empty: true };
+  }
+  const general = gen && !gen.hidden ? String(gen.data?.text || "") : "";
+  const facts = "שמו: " + (/^הרב/.test(row.title || "") ? "הרב " : "") + String(row.name || "").slice(0, 60) + "\n" +
+    "השבוע: הודעות שכתב " + Number(row.wrote || 0) + ", תגובות להודעות שלו " + n("reply") + ", תיוגים " + n("tag") + "\n\n" +
+    "הסיכום הכללי של השבוע (אל תחזור עליו):\n" + (general || "(אין)") + "\n\n" +
+    "ההודעות של השבוע בדיונים שלו:\n" + mine;
   const FOREIGN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
   const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
-  const ask = () => PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("weekly_personal", "gemini", false, c.prompts || {}), false, { ...b, gate });
+  const ask = () => PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("weekly_personal", "gemini", true, c.prompts || {}), true, { ...b, gate });
   let a: Answer;
   try { a = await ask(); } catch (e) {
     if (e instanceof AIError && e.code === "rate_limited") return { member: row.member_id, busy: true };
@@ -963,8 +992,10 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
   }
   if (FOREIGN.test(a.text)) { try { const a2 = await ask(); if (!FOREIGN.test(a2.text)) a = a2; } catch { /* keep the first */ } }
   await admin.rpc("ai_charge", { member: row.member_id, kind: "weekly", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
-  const text = a.text.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 900);
-  if (text.length < 30) return { member: row.member_id, bad: true };
+  let said = ""; try { said = String(parseJSON(a.text)?.text || ""); } catch { return { member: row.member_id, bad: true }; }
+  const text = said.replace(new RegExp(FOREIGN.source, "g"), "").replace(/[*#_`>]/g, "").replace(/\s+/g, " ").trim().slice(0, 700);
+  // an empty addition is kept too (the mail leaves it out), so the member is not asked about again this week
+  if (text && text.length < 20) return { member: row.member_id, bad: true };
   await admin.from("weekly_personal").upsert({ member_id: row.member_id, period: row.period, text }, { onConflict: "member_id,period", ignoreDuplicates: true });
   return { member: row.member_id, made: true, model };
 }

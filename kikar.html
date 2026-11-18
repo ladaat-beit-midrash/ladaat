@@ -12957,7 +12957,10 @@ function renderThreadBody(s, t) {
     // a private chat between two is never sent to any model (מבנה-AI.md ז1), with or without consent; a group chat goes only with consent
     return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !oneOnOne(s)));
   }
-  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2; }
+  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2 && !isAiChat(s); }
+  // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
+  // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
+  function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
   // Shabbat and Yom Tov in Jerusalem, candle-lighting to havdalah (update-11.sql): the AI does nothing on its own then
@@ -13011,8 +13014,9 @@ function renderThreadBody(s, t) {
   }
   // open spaces go without asking; a private forum or chat only after the member approves, each time
   function aiGate(kind, spaces, run) {
-    var priv = spaces.filter(function (s) { return s && !s.public; });
-    if (!priv.length) return run(false);
+    var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s); });
+    // his own chat with the representative is his consent already
+    if (!priv.length) return run(spaces.some(isAiChat));
     if (AI_AUTO.indexOf(kind) !== -1) return;
     openModal({ kind: "aiConsent", task: kind, where: priv, run: run });
   }
@@ -13827,6 +13831,12 @@ function renderThreadBody(s, t) {
   }
   // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
   function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
+  // the member's private chat with the representative: the one he has (also one the management opened, "עוזר AI"), or a new one
+  function aiChatOpen() {
+    var s = state.spaces.find(isAiChat);
+    if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }
+    ui.modal = null; renderModal(); go(s.id);
+  }
   function chatLog(key) {
     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
     return all[key] = all[key] || [];
@@ -14018,7 +14028,7 @@ function renderThreadBody(s, t) {
   function summaryMaterial(ctx, scope, days) {
     var since = Date.now() - days * DAY;
     if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
-    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s); });
+    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); });
     var parts = [];
     spaces.forEach(function (s) {
       if (s.kind === "chat") {
@@ -14039,7 +14049,7 @@ function renderThreadBody(s, t) {
     var sum = ui.sum;
     if (sum.busy || !needSample()) return;
     var scope = sum.scope, days = sum.days, key = sum.key;
-    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s); }) : [ctx.s];
+    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); }) : [ctx.s];
     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
     aiBegin();
     var material = summaryMaterial(ctx, scope, days);
@@ -17707,18 +17717,39 @@ function renderThreadBody(s, t) {
     tagRe.lastIndex = 0;
     // a reply to one of its own messages addresses it too (Moshe 18.11.2026), in a discussion and in a chat
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
-    if (!tagged && !called && !mine) return false;
+    var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
+    if (!tagged && !called && !mine && !room) return false;
     if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
-    if (!c.allowPublic || !aiUse("post", s)) return false;
+    if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
+    if (room && !aiOn(s)) return false;
+    // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
+    var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
+    if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }
     var request = text.replace(tagRe, " ");
     if (!tagged && called) request = request.slice(name.length);
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "(החבר רק קרא לך בשמך, בלי בקשה. ענה בשורה אחת חמה, למשל ״כאן. במה אפשר לעזור?״, ואל תענה על הודעות קודמות.)";
     if (mine) request += "\n(זו תגובה להודעה שלך: «" + snippet(plain(mine.text), 400) + "»)";
+    if (typeof directNet === "function") directNet();
     if (!t || freeAI("post")) { askPublic(s, t, request, p.id); return true; }   // with the per-request routing, always (triageOn)
     ui.aiReq = ui.aiReq || {}; ui.aiReqText = ui.aiReqText || {};
     ui.aiReq[t.id] = true; ui.aiReqText[t.id] = request; ui.aiReqShown = null;
     renderMain();
     return true;
+  }
+  // the recording is read once it is saved (the server reads it from the post), then the answer goes as with a written message
+  function aiVoiceAsk(s, t, p, f, typed) {
+    if (typeof directNet === "function") directNet();   // the message is sent now, so the server finds it
+    var tries = 0;
+    (function go() {
+      tries++;
+      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: f.path }).then(function (r) {
+        voiceSaved[f.path] = r.text;
+        askPublic(s, t, (typed ? typed + "\n" : "") + "(הודעה קולית, בתמלול:) " + String(r.text || "").slice(0, 4000), p.id);
+      }, function (e) {
+        if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
+        toast(calmErr(e, "voice to ai", "לא הצלחתי לשמוע את ההקלטה כרגע. אפשר לכתוב לי במילים."));
+      });
+    })();
   }
   function aiCheckPost(s, t, p) {
     aiAddressed(s, t, p);
@@ -19706,6 +19737,9 @@ function renderThreadBody(s, t) {
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
       h("h3", { text: title }), h("p", { text: intro }),
+      // a private chat with the AI representative (Moshe 18.11.2026): it answers every message there
+      m.kind === "chat" && FEATURES.ai && aiCfg().enabled && aiCfg().answerTag === true ? h("p", null,
+        h("button", { class: "btn ai sm", type: "button", onclick: aiChatOpen }, "✦ שיחה פרטית עם " + aiCfg().name)) : null,
       nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),

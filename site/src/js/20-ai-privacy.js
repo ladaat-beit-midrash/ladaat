@@ -44,7 +44,10 @@
     // a private chat between two is never sent to any model (מבנה-AI.md ז1), with or without consent; a group chat goes only with consent
     return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !oneOnOne(s)));
   }
-  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2; }
+  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2 && !isAiChat(s); }
+  // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
+  // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
+  function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
   // Shabbat and Yom Tov in Jerusalem, candle-lighting to havdalah (update-11.sql): the AI does nothing on its own then
@@ -98,8 +101,9 @@
   }
   // open spaces go without asking; a private forum or chat only after the member approves, each time
   function aiGate(kind, spaces, run) {
-    var priv = spaces.filter(function (s) { return s && !s.public; });
-    if (!priv.length) return run(false);
+    var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s); });
+    // his own chat with the representative is his consent already
+    if (!priv.length) return run(spaces.some(isAiChat));
     if (AI_AUTO.indexOf(kind) !== -1) return;
     openModal({ kind: "aiConsent", task: kind, where: priv, run: run });
   }

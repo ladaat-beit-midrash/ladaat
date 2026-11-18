@@ -7,6 +7,12 @@
   }
   // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
   function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
+  // the member's private chat with the representative: the one he has (also one the management opened, "עוזר AI"), or a new one
+  function aiChatOpen() {
+    var s = state.spaces.find(isAiChat);
+    if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }
+    ui.modal = null; renderModal(); go(s.id);
+  }
   function chatLog(key) {
     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
     return all[key] = all[key] || [];
@@ -198,7 +204,7 @@
   function summaryMaterial(ctx, scope, days) {
     var since = Date.now() - days * DAY;
     if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
-    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s); });
+    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); });
     var parts = [];
     spaces.forEach(function (s) {
       if (s.kind === "chat") {
@@ -219,7 +225,7 @@
     var sum = ui.sum;
     if (sum.busy || !needSample()) return;
     var scope = sum.scope, days = sum.days, key = sum.key;
-    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s); }) : [ctx.s];
+    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); }) : [ctx.s];
     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
     aiBegin();
     var material = summaryMaterial(ctx, scope, days);

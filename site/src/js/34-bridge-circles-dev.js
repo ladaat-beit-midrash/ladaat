@@ -155,6 +155,9 @@
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
       h("h3", { text: title }), h("p", { text: intro }),
+      // a private chat with the AI representative (Moshe 18.11.2026): it answers every message there
+      m.kind === "chat" && FEATURES.ai && aiCfg().enabled && aiCfg().answerTag === true ? h("p", null,
+        h("button", { class: "btn ai sm", type: "button", onclick: aiChatOpen }, "✦ שיחה פרטית עם " + aiCfg().name)) : null,
       nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
