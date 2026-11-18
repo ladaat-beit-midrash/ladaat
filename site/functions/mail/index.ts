@@ -469,7 +469,12 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct"].includes(mode)) return new Response("bad mode", { status: 400 });
+  // "direct" is refused without the vault key before anything else is said
+  if (mode === "direct") {
+    const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
+    if (!body.key || st.error) return reply({ error: "מפתח לא תקין" }, 403);
+  }
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const gmail = !!(GMAIL_USER && GMAIL_PASS);
   if (!gmail && !resendKey) return new Response("no mail account: set GMAIL_USER and GMAIL_APP_PASSWORD", { status: 500 });
@@ -568,6 +573,34 @@ Deno.serve(async (req) => {
     const bad = await deliver(mails);
     if (bad.length) await sb.rpc("notice_refund", { cnt: bad.length });
     return reply({ ok: true, sent: mails.length - bad.length, failed: bad.length, failedTo: bad.map((i) => list[i]), remaining: r.room });
+  }
+
+  // one mail from the site's own account (Moshe, 19.11: "כל ההודעות מטעם האתר צריכות להישלח מהמייל של לדעת"), for the management only:
+  // the vault key (site/tools/mail-direct.js reads it with the management's access key), never a member's sign-in. One address, a subject,
+  // plain text and an optional link, in the site's layout. Like notice: not on Shabbat or a holiday, inside the day's 95, written to admin_log.
+  // Without send:true it only checks (dry run).
+  if (mode === "direct") {
+    if (!gmail) return reply({ error: "שליחה ישירה דורשת את חשבון ה-Gmail של האתר" }, 500);
+    const { data: ad } = await sb.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle();
+    if (!ad?.id) return reply({ error: "לא נמצא מנהל" }, 500);
+    const b = body as { to?: unknown; link?: unknown };
+    const to = String(b.to ?? "").trim().toLowerCase();
+    if (to.length > 254 || !EMAIL.test(to)) return reply({ error: "כתובת לא תקינה" }, 400);
+    const subject = String(body.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 150), text = String(body.text ?? "").trim();
+    if (!subject) return reply({ error: "חסר נושא" }, 400);
+    if (!text || text.length > 8000) return reply({ error: text ? "הטקסט ארוך מדי (עד 8000 תווים)" : "חסר טקסט" }, 400);
+    const link = String(b.link ?? "").trim();
+    if (link && (link.length > 500 || !/^https:\/\/[^\s<>"]+$/.test(link))) return reply({ error: "קישור לא תקין (רק https)" }, 400);
+    const dry = body.send !== true;
+    const { data: r, error: re } = await sb.rpc("notice_reserve", { who: ad.id, cnt: 1, subj: subject, dry });
+    if (re) { console.error("notice_reserve", re.message); return reply({ error: "בדיקת המכסה נכשלה" }, 500); }
+    if (!r?.ok) return reply(r?.why === "quiet" ? { error: "עכשיו שבת או חג, ואין שולחים מיילים.", quiet: true } : { error: "המכסה של היום נגמרה", remaining: r?.room ?? 0 }, 409);
+    if (dry) return reply({ ok: true, dry: true, remaining: r.room });
+    const { data: mem } = await sb.from("profiles").select("id").eq("email", to).is("removed_at", null).maybeSingle();
+    const bad = await deliver([await personal(noticeLetter(to, subject, link ? text + "\n\n" + link : text), mem?.id)]);
+    if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
+    await sb.from("admin_log").insert({ by_member: ad.id, text: (bad.length ? "מייל ישיר נכשל" : "נשלח מייל ישיר") + " ל-" + to + ": ״" + subject.slice(0, 120) + "״" });
+    return reply(bad.length ? { error: "השליחה נכשלה", sent: 0 } : { ok: true, sent: 1, remaining: r.room });
   }
 
   if (mode === "bridge") {
