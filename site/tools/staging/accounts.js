@@ -25,6 +25,12 @@ const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 async function make(list) {
   const key = await serviceKey(), saved = fs.existsSync(OUT) ? JSON.parse(fs.readFileSync(OUT, "utf8")) : [];
   const made = [];
+  // a new account needs an approved application first (on_new_account): one per test address, written without the applications'
+  // own triggers (the 20-an-hour cap and the mail to the management); remove takes them away again
+  const fresh = list.filter((m) => !saved.some((x) => x.email === m.email));
+  for (let i = 0; i < fresh.length; i += 200) await sql(STAGING, `set session_replication_role = replica; insert into public.applications (name, email, bio, background, status, decided_at, prefs)
+    select x.name, x.email, 'חבר בדיקה', 'בדיקה', 'approved', now(), '{"ui":{"toured":true,"noTips":true,"aboutSeen":true,"aiToured":true}}'::jsonb from jsonb_to_recordset(${q(JSON.stringify(fresh.slice(i, i + 200).map((m) => ({ name: m.name, email: m.email }))))}::jsonb) x(name text, email text)
+    where not exists (select 1 from public.applications a where lower(a.email) = lower(x.email) and a.status = 'approved'); set session_replication_role = origin;`);
   for (const m of list) {
     if (saved.some((x) => x.email === m.email)) { made.push(saved.find((x) => x.email === m.email)); continue; }
     const password = "t-" + crypto.randomBytes(12).toString("base64url");
@@ -52,6 +58,7 @@ async function make(list) {
   else if (what === "remove") {
     const ids = (await sql(STAGING, `select id from auth.users where email like '%${DOMAIN}'`)).map((x) => x.id);
     if (ids.length) await sql(STAGING, `delete from public.profiles where id in (${ids.map(q).join(",")}); delete from auth.identities where user_id in (${ids.map(q).join(",")}); delete from auth.users where id in (${ids.map(q).join(",")});`);
+    await sql(STAGING, `delete from public.applications where email like '%${DOMAIN}'`);
     if (fs.existsSync(OUT)) fs.unlinkSync(OUT);
     console.log("הוסרו " + ids.length);
   }

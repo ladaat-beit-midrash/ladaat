@@ -1,0 +1,21 @@
+-- undo update-185: the reading rules go back to a function per row
+alter policy "see posts" on public.posts using (can_see_space(space_id));
+alter policy "closed tags hide posts" on public.posts using ((thread_id is null) or private.sees_thread(thread_id));
+alter policy "posts of removed threads are hidden" on public.posts using ((thread_id is null) or (not thread_hidden(thread_id)));
+alter policy "see threads" on public.threads using (can_see_space(space_id));
+alter policy "closed tags hide threads" on public.threads using (private.sees_tags(tags));
+alter policy "see reactions" on public.reactions using (exists (select 1 from posts p where p.id = reactions.post_id and can_see_space(p.space_id)));
+alter policy "see who is in my spaces" on public.space_members using (can_see_space(space_id));
+alter policy "see own spaces" on public.spaces using (can_see_space(id) or ((owner = (select auth.uid())) and (deleted_at is null) and private.marks_ok(married_only)));
+drop function if exists private.closed_threads();
+drop function if exists private.deleted_threads();
+drop function if exists private.closed_tags();
+drop function if exists private.visible_spaces();
+do $$ begin if exists (select 1 from pg_extension where extname = 'pg_cron') then execute 'select cron.unschedule(jobid) from cron.job where jobname = ''glance-refresh'''; end if; end $$;
+drop function if exists private.glance_refresh();
+drop function if exists public.glance_stats();
+alter function private.glance_compute() set schema public;
+alter function public.glance_compute() rename to glance_stats;
+revoke all on function public.glance_stats() from public, anon;
+grant execute on function public.glance_stats() to authenticated;
+drop table if exists private.glance_cache;

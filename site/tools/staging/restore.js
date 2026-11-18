@@ -4,9 +4,10 @@
 //   node site\tools\staging\restore.js <backup folder>             builds the structure on staging (an empty project)
 //   node site\tools\staging\restore.js <backup folder> --data      also loads the rows and compares the counts with the backup
 //   node site\tools\staging\restore.js --wipe                      removes every row and account from staging, for the demo data
+//   node site\tools\staging\restore.js --files <files mirror>       puts the monthly copy of the Storage files (backup.js --files, folder "קבצים") back into staging
 // What a backup does not hold and so is not restored: passwords (members set a new one), file contents, secrets, scheduled jobs.
 const fs = require("fs"), path = require("path"), readline = require("readline");
-const { STAGING, PRODUCTION, sql } = require("./api");
+const { STAGING, PRODUCTION, sql, api } = require("./api");
 
 const args = process.argv.slice(2), dir = args.find((a) => !a.startsWith("--")), PRINT = args.includes("--print"), DATA = args.includes("--data"), WIPE = args.includes("--wipe");
 const q = (n) => '"' + String(n).replace(/"/g, '""') + '"';
@@ -111,8 +112,30 @@ async function wipe() {
   console.log("הפרויקט ריק מנתונים");
 }
 
+// the files: every file of the mirror (<bucket>/<path>) is uploaded to the same bucket and path on staging, over what is there
+// (staging's service key, from the management API, held only in memory); then the count is compared with the mirror's index
+const MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", webm: "audio/webm", wav: "audio/wav", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+async function restoreFiles(mirror) {
+  const k = await api(STAGING, "/api-keys?reveal=true"), svc = (Array.isArray(k.body) ? k.body : []).find((x) => x.name === "service_role");
+  if (!svc || !svc.api_key) throw new Error("אין מפתח שירות לפרויקט הבדיקה");
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.startsWith(".") ? [] : [path.join(d, e.name)]));
+  const files = walk(mirror), t0 = Date.now();
+  let ok = 0, bytes = 0; const bad = [];
+  for (const file of files) {
+    const [bucket, ...rest] = path.relative(mirror, file).split(path.sep), name = rest.join("/"), buf = fs.readFileSync(file);
+    const r = await fetch("https://" + STAGING + ".supabase.co/storage/v1/object/" + encodeURIComponent(bucket) + "/" + rest.map(encodeURIComponent).join("/"), {
+      method: "POST", headers: { apikey: svc.api_key, Authorization: "Bearer " + svc.api_key, "x-upsert": "true", "Content-Type": MIME[(name.split(".").pop() || "").toLowerCase()] || "application/octet-stream" }, body: buf });
+    if (r.ok) { ok++; bytes += buf.length; } else bad.push(bucket + "/" + name + " " + r.status + " " + (await r.text()).slice(0, 80));
+  }
+  let index = {}; try { index = JSON.parse(fs.readFileSync(path.join(mirror, ".index.json"), "utf8")); } catch (e) {}
+  const want = Object.keys(index).filter((x) => x !== "__at").length;
+  console.log("קבצים: הועלו " + ok + " מתוך " + files.length + " (" + Math.round(bytes / 1e5) / 10 + "MB, " + Math.round((Date.now() - t0) / 1000) + " שניות)" + (want ? ", ברשימת המראה " + want : "") + (bad.length ? "\nנכשלו:\n  " + bad.join("\n  ") : ""));
+  return !bad.length;
+}
+
 (async () => {
   if (WIPE) return wipe();
+  if (args.includes("--files")) { if (!dir) throw new Error("צריך לתת את תיקיית הקבצים (קבצים)"); if (!(await restoreFiles(dir))) process.exit(1); return; }
   if (!dir) throw new Error("צריך לתת תיקיית גיבוי");
   // the rows only, into the structure already there (after --wipe): for a staging that already runs updates the live site does not have yet
   if (args.includes("--data-only")) { await loadRows(dir); if (!(await compare(dir))) process.exit(1); return; }
