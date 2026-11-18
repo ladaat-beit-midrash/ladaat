@@ -507,17 +507,29 @@
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
       "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (רקע בלבד: אל תענה על הודעות קודמות, אלא אם הבקשה מבקשת זאת):\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
-    var post = { id: uid("p"), author: AI, text: "כותב…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
+    var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;
     // the server saves the post in the AI's name (update-14.sql); the browser only shows it
-    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null }, strong: ok.strong === true || undefined });
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null }, strong: ok.strong === true || undefined, stream: LIVE || undefined });
+    var liveNames = aiCtx && aiCtx.names;   // the names go back into the words as they come, as in the final answer
     (t ? t.posts : s.messages).push(post);
+    // the bubble stays while the page is built anew (site/db.js keepAiLive), and the words come in as they are written (a Realtime broadcast on
+    // the channel of this answer's own id, from site/functions/ai)
+    (window.LADAAT_AI_LIVE = window.LADAAT_AI_LIVE || {})[post.id] = { post: post, s: s.id, t: t ? t.id : null, at: Date.now() };
+    var chan = null;
+    try {
+      if (LIVE && window.LADAAT_DB.client && window.LADAAT_DB.client.channel) chan = window.LADAAT_DB.client.channel("ai-" + post.id)
+        .on("broadcast", { event: "t" }, function (m) { var x = m && m.payload && m.payload.text; if (x && post.pending) { post.text = liveNames ? unmaskText(x, liveNames) : x; paint(); } }).subscribe();
+    } catch (e) { chan = null; }
+    function done() { delete window.LADAAT_AI_LIVE[post.id]; if (chan) { try { window.LADAAT_DB.client.removeChannel(chan); } catch (e) {} chan = null; } }
     render();
     setTimeout(function () { var el = document.getElementById("post-" + post.id); if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); }, 30);
+    // the words go into the bubble on the page, whichever object holds it now (a rebuilt page draws it from post.text as well)
     function paint() { var el = document.querySelector('[data-post="' + post.id + '"] .body'); if (el) el.textContent = post.text; }
     sample(prompt, { cache: false, onText: function (u) { if (u.text) { post.text = u.text; paint(); } } })
-      .then(function (res) { post.text = res.text; post.pending = false; save(); render(); toast("ההודעה של הנציג פורסמה " + (t ? "בשרשור" : "בצ'אט")); })
+      .then(function (res) { done(); post.text = res.text; post.pending = false; save(); render(); if (t) toast("ההודעה של הנציג פורסמה בשרשור"); })
       .catch(function (e) {
+        done();
         if (t) t.posts = t.posts.filter(function (x) { return x.id !== post.id; }); else s.messages = s.messages.filter(function (x) { return x.id !== post.id; });
         refund("post"); save(); render();
         if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok); else toast(aiError(e));

@@ -728,7 +728,20 @@
         wishes: (wishes[x.id] || []).map(function (w) { return w.member_id; }) };
     });
 
+    keepAiLive(st);
     return st;
+  }
+  // the representative's answers still being written (29-attachments-polls-voice, askPublic: window.LADAAT_AI_LIVE): the same bubble stays in its
+  // place when the page is built anew, until the saved row comes (the same id) or two minutes passed
+  function keepAiLive(st) {
+    var reg = window.LADAAT_AI_LIVE;
+    if (!reg) return;
+    Object.keys(reg).forEach(function (id) {
+      var e = reg[id];
+      if (Date.now() - e.at > 120000) { delete reg[id]; return; }
+      var list = e.t ? ((st.threads || []).find(function (t) { return t.id === e.t; }) || {}).posts : ((st.spaces || []).find(function (s) { return s.id === e.s; }) || {}).messages;
+      if (list && !list.some(function (x) { return x.id === id; })) list.push(e.post);
+    });
   }
 
   // ---------- phase 2b, step 4: search and unread counts by the server (config.js serverSearch; update-62.sql) ----------

@@ -188,10 +188,10 @@ async function takeGemini(g: Gate, model: string, tokens: number, again = true, 
 }
 // one request to Gemini, through the gate. The keys in turn: a key whose day (for this model) is used, or that Google answers with 429,
 // passes the turn to the next one; on the last key, one more try after a short pause (that try takes its own place)
-async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number): Promise<{ r: Response; j: any }> {
+async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number, onChunk?: (all: string) => void): Promise<{ r: Response; j: any }> {
   const keys = geminiKeys();
   if (!keys.length) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
-  const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+  const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + (onChunk ? ":streamGenerateContent?alt=sse" : ":generateContent"), {
     method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
   for (let i = 0; i < keys.length; i++) {
     const last = i === keys.length - 1, k = keys[i];
@@ -200,6 +200,25 @@ async function geminiFetch(g: Gate, model: string, payload: Record<string, unkno
     let r = await send(k.key);
     if ((r.status === 429 || r.status === 503) && !last) { await r.body?.cancel(); continue; }
     if (r.status === 429 || r.status === 503) { await r.body?.cancel(); await wait(5000); await takeGemini(g, model, tokens, true, k.n, keys.length); r = await send(k.key); }
+    if (onChunk && r.ok && r.body) {
+      // the stream: "data: {...}" lines, each with the next piece; the answer is put together as if it came at once
+      let all = "", usage: any = null, rest = "";
+      const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        rest += value;
+        const lines = rest.split("\n"); rest = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          let c: any = null; try { c = JSON.parse(line.slice(5)); } catch { continue; }
+          all += (c?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+          if (c?.usageMetadata) usage = c.usageMetadata;
+          try { onChunk(all); } catch { /* the live view never stops the answer */ }
+        }
+      }
+      return { r, j: { candidates: [{ content: { parts: [{ text: all }] } }], usageMetadata: usage || {} } };
+    }
     const j = await r.json().catch(() => ({}));
     if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
     if (!r.ok) throw new AIError("provider", "Gemini: " + (j?.error?.message || r.status));
@@ -364,9 +383,28 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
       method: "POST",
       headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
-        model: m.id, max_tokens: 4000, messages: turns, system,
+        model: m.id, max_tokens: 4000, messages: turns, system, ...(b.onChunk ? { stream: true } : {}),
       }),
     });
+    if (b.onChunk && r.ok && r.body) {
+      // the stream (server-sent events): pieces of text, and the tokens at the start and the end
+      let all = "", tin = 0, tout = 0, rest = "";
+      const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      for (;;) {
+        const { value, done } = await rd.read();
+        if (done) break;
+        rest += value;
+        const lines = rest.split("\n"); rest = lines.pop() || "";
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          let e: any = null; try { e = JSON.parse(line.slice(5)); } catch { continue; }
+          if (e?.type === "message_start") tin = e.message?.usage?.input_tokens || 0;
+          if (e?.type === "message_delta") tout = e.usage?.output_tokens || tout;
+          if (e?.type === "content_block_delta" && e.delta?.type === "text_delta") { all += e.delta.text || ""; try { b.onChunk(all); } catch { /* never stops it */ } }
+        }
+      }
+      return { text: all, tin, tout };
+    }
     const j = await r.json();
     if (r.status === 429 || r.status === 529) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
     if (!r.ok) throw new AIError("provider", "Anthropic: " + (j?.error?.message || r.status));
@@ -385,11 +423,49 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
       generationConfig: { maxOutputTokens: 4000, ...(json ? { responseMimeType: "application/json" } : {}) },
     };
     // input tokens, counted high: about one token for every three characters of Hebrew
-    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(payload.contents).length) / 3);
+    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(payload.contents).length) / 3, b.onChunk);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
     return { text, tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
   },
 };
+
+// ---------- the answer as it is written (Moshe 18.11.2026) ----------
+// The browser listens on a Realtime broadcast channel named after the id it gave the answer; the server sends the whole text so far, at most
+// about three times a second. What the final cleanup takes out (headings, bold marks, letters of another script) is taken out here too
+const LIVE_ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/g;
+function liveClean(t: string, chat: boolean) {
+  const x = t.replace(LIVE_ALIEN, "");
+  return chat ? x.replace(/^#{1,6}\s*/gm, "").replace(/\*\*/g, "") : x;
+}
+// the value of "text" in a JSON that is still being written, as far as it goes (a half escape at the end waits for the next piece)
+function partialText(raw: string): string | null {
+  const m = /"text"\s*:\s*"/.exec(raw);
+  if (!m) return null;
+  let out = "", i = m.index + m[0].length;
+  while (i < raw.length) {
+    const ch = raw[i];
+    if (ch === '"') break;
+    if (ch !== "\\") { out += ch; i++; continue; }
+    const nx = raw[i + 1];
+    if (nx === undefined) break;
+    if (nx === "u") { const hx = raw.slice(i + 2, i + 6); if (hx.length < 4) break; out += String.fromCharCode(parseInt(hx, 16)); i += 6; continue; }
+    out += nx === "n" ? "\n" : nx === "t" ? "\t" : nx; i += 2;
+  }
+  return out;
+}
+function liveSender(topic: string) {
+  const url = (Deno.env.get("SUPABASE_URL") || "") + "/realtime/v1/api/broadcast", key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  let last = 0, sent = "", timer: number | null = null, pending = "";
+  const post = (text: string) => { sent = text; last = Date.now();
+    fetch(url, { method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [{ topic, event: "t", payload: { text } }] }) }).then((r) => r.body?.cancel()).catch(() => {}); };
+  return (text: string) => {
+    if (!text || text === sent) return;
+    pending = text;
+    if (Date.now() - last >= 300) { if (timer) { clearTimeout(timer); timer = null; } post(pending); }
+    else if (!timer) timer = setTimeout(() => { timer = null; post(pending); }, 300 - (Date.now() - last));
+  };
+}
 
 // a JSON answer sometimes comes wrapped in ``` fences
 function parseJSON(text: string) {
@@ -666,6 +742,8 @@ Deno.serve(async (req) => {
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
     // the representative in a chat (no thread) speaks as in a chat: short and friendly (PROMPTS.postChat)
     const pkind = kind === "post" && body.post && typeof body.post === "object" && !isId(body.post.thread) ? "postChat" : kind;
+    // the answer as it is written: only for the representative's own message, on the channel of its id
+    const live = kind === "post" && body.stream === true && isId(body.post?.id) ? liveSender("ai-" + body.post.id) : null;
     // the guidelines the management approved (ai_guides) are readable by the management only, so a member's browser cannot add them to its
     // prompt as the management's own does: they are added here, for the whole site and for the places of this request (scan 18.11.2026)
     let guides = "";
@@ -697,7 +775,9 @@ Deno.serve(async (req) => {
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
-      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
+      // live: the "text" of the decision, once "do" says it is Gemini's own answer
+      const onChunk = live ? (all: string) => { const dm = /"do"\s*:\s*"(\w+)"/.exec(all); if (dm && dm[1] === "answer") { const pt = partialText(all); if (pt) live(liveClean(pt, pkind === "postChat")); } } : undefined;
+      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
       catch (e) { if (!(e instanceof AIError)) throw e; }
       // the light model sometimes slips letters of another script into a Hebrew word (seen 18.11: "ציפيت"): one more try, and then they are
       // taken out (the same check as the monthly texts)
@@ -732,7 +812,8 @@ Deno.serve(async (req) => {
       } else a = { ...a, text: own };
       if (!a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
-    if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk } : { ...b, gate }); }
+    const onPlain = live ? (all: string) => live(liveClean(all, pkind === "postChat")) : undefined;
+    if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk, onChunk: onPlain } : { ...b, gate, onChunk: onPlain }); }
     catch (e) {
       let err = e;
       if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
