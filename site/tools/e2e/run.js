@@ -1,0 +1,191 @@
+// לדעת · browser tests before every live deploy (regression suite)
+//
+// What it does: puts the last commit on STAGING, then signs in there as the test members and goes through the main flows
+// in a real (headless) Chrome or Edge. If any test fails, it exits with code 1, and site\deploy.ps1 stops before the live upload.
+//
+//   node site\tools\e2e\run.js                  staging from the last commit, then the tests (what deploy.ps1 runs)
+//   node site\tools\e2e\run.js --no-staging     only the tests, on staging as it is now
+//   set E2E_HEADED=1                            shows the browser
+//   set E2E_LOAD_MS=90000                       how long to wait for the page to load after sign-in (default 60000)
+//   .\site\deploy.ps1 -FromHead -SkipE2E        emergency only: deploys without the tests, and prints a warning
+//
+// Needs, once:  cd site\tools\e2e; npm install          (playwright-core only; it uses the Chrome or Edge already installed)
+//               node site\tools\staging\accounts.js people   (the test members: admin, married, single)
+// The test members' passwords are read inside lib.js only and are never printed. Everything runs on staging
+// (qhyjtqyjidvyjxcjhcnx); nothing touches the live site, and nothing pays: no payment is tested.
+// It leaves behind on staging one small discussion per run ("E2E ..."), and one fixed married-only discussion.
+// Target time: under 3 minutes (a staging deploy is about 40 seconds, the tests 1-2 minutes).
+const path = require("path"), crypto = require("crypto"), { spawnSync } = require("child_process");
+// npx itself, run by node with no shell in between (npx.cmd through a shell broke on the space in "Program Files")
+const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+const ROOT = path.resolve(__dirname, "..", "..", "..");
+const L = require("./lib.js");
+const GEN = "0f19b7f3-e78b-42fd-b09a-25fb470e6bd5";   // the general forum on staging ("בית המדרש")
+const LIMIT_MS = 4.5 * 60 * 1000;
+const started = Date.now();
+const results = [];
+const ok = (name, cond, extra) => { results.push({ name, pass: !!cond }); console.log((cond ? "  ✓ " : "  ✗ ") + name + (!cond && extra ? "  (" + String(extra).slice(0, 200) + ")" : "")); return !!cond; };
+const until = async (fn, ms = 15000) => { for (let t = 0; t < ms; t += 400) { try { const v = await fn(); if (v) return v; } catch (e) {} await new Promise((r) => setTimeout(r, 400)); } return null; };
+const enc = encodeURIComponent;
+
+// the staging site from the last commit. Every step runs without a shell; a failure names its real cause, and the deploy stops
+function deployStaging() {
+  console.log("אתר הבדיקה מתעדכן מה-commit האחרון…");
+  const run = (what, file, args, cwd) => {
+    const r = spawnSync(file, args, { cwd, encoding: "utf8", timeout: 180000 });
+    if (r.error || r.status !== 0) {
+      const tail = String((r.stderr || "") + (r.stdout || "")).trim().split(/\r?\n/).filter(Boolean).slice(-4).join(" | ");
+      throw new Error(what + " נכשל" + (r.error ? " (" + (r.error.code || r.error.message) + ")" : " (קוד " + r.status + ")") + (tail ? ": " + tail.slice(0, 300) : ""));
+    }
+  };
+  run("בניית אתר הבדיקה (site\\tools\\staging\\build.js)", process.execPath, [path.join(ROOT, "site", "tools", "staging", "build.js")], ROOT);
+  run("העלאת אתר הבדיקה (wrangler)", process.execPath, [NPX_CLI, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], path.join(ROOT, "site"));
+  console.log("  אתר הבדיקה עודכן (" + Math.round((Date.now() - started) / 1000) + " שניות)");
+}
+
+// before the tests: is staging's database answering at all? A busy or stuck staging (a load test, its REST layer down) is said as such,
+// so a stopped deploy is not mistaken for a broken site
+async function stagingAlive() {
+  const t = Date.now();
+  try {
+    const r = await L.rest("single", "categories?select=name&limit=1", { quick: true });
+    if (!r.ok) throw new Error("ענה " + r.status);
+  } catch (e) {
+    throw new Error("מסד הנתונים של אתר הבדיקה לא עונה (" + (e.message || e) + ", " + Math.round((Date.now() - t) / 1000) + " שניות). זו תקלה באתר הבדיקה עצמו (בדיקת עומס? שירות REST תקוע?), לא בהכרח באתר. אחרי שהוא חוזר: node site\\tools\\e2e\\run.js --no-staging. בחירום: -SkipE2E");
+  }
+  const secs = (Date.now() - t) / 1000;
+  if (secs > 8) console.log("  שים לב: אתר הבדיקה איטי מאוד כרגע (" + Math.round(secs) + " שניות לשאלה אחת). בדיקה שתיכשל עכשיו עלולה לנבוע מזה.");
+}
+
+// a step that throws counts as a failure, and the next step still runs
+async function step(name, fn) {
+  try { await fn(); } catch (e) { ok(name, false, (e.message || e).split("\n")[0]); }
+}
+
+async function marriedFixture() {
+  const title = "E2E לנשואים (קבוע, לא למחוק)";
+  let r = await L.rest("married", "threads?select=id&title=eq." + enc(title));
+  if (r.body && r.body[0]) return r.body[0].id;
+  const id = crypto.randomUUID(), mar = await L.session("married");
+  await L.rest("married", "threads", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id, space_id: GEN, kind: "thread", title, author: mar.id, tags: ["לנשואים"] }) });
+  await L.rest("married", "posts", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ space_id: GEN, thread_id: id, author: mar.id, text: "E2E-MARRIED-ONLY" }) });
+  return id;
+}
+
+async function main() {
+  if (!process.argv.includes("--no-staging")) deployStaging();
+  await stagingAlive();
+  console.log("בדיקות בדפדפן מול אתר הבדיקה:");
+
+  // 1. privacy of married-only content, straight through the database's rules as the single member sees them
+  let marriedT;
+  await step("נשואים: הדיון המסומן לא נראה לרווק", async () => {
+    marriedT = await marriedFixture();
+    const t = await L.rest("single", "threads?select=id&id=eq." + marriedT), p = await L.rest("single", "posts?select=id&thread_id=eq." + marriedT);
+    const s = await L.rest("single", "posts?select=id&text=like.*E2E-MARRIED-ONLY*");
+    const m = await L.rest("married", "posts?select=id&thread_id=eq." + marriedT);
+    ok("נשואים: הדיון המסומן לא נראה לרווק", t.body.length === 0 && p.body.length === 0 && s.body.length === 0, JSON.stringify([t.body, p.body, s.body]));
+    ok("נשואים: הנשוי כן רואה אותו", m.body.length === 1);
+  });
+
+  // 2. a fresh discussion for this run, opened by the management
+  const adm = await L.session("admin");
+  const tid = crypto.randomUUID(), opener = crypto.randomUUID();
+  const title = "E2E " + new Date().toISOString().slice(0, 16).replace("T", " ");
+  await L.rest("admin", "threads", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: tid, space_id: GEN, kind: "thread", title, author: adm.id }) });
+  await L.rest("admin", "posts", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: opener, space_id: GEN, thread_id: tid, author: adm.id, text: "פתיחת דיון הבדיקה. משפט שני לציטוט." }) });
+
+  // the management and the married member sign in at the same time
+  const [pa, pm] = await Promise.all([
+    L.pageAs("admin").catch((e) => { ok("כניסה: מנהל", false, e.message); return null; }),
+    L.pageAs("married", { hash: "#t-" + tid }).catch((e) => { ok("כניסה: נשוי", false, e.message); return null; }),
+  ]);
+  if (pa) {
+    ok("כניסה: מנהל, הסרגל מלא", await pa.evaluate(() => /ניהול/.test(document.getElementById("side").innerText)));
+    ok("מנהל: בלי שגיאות בקונסול", pa.errors.length === 0, pa.errors.join(" | "));
+    await pa.context().close();
+  }
+
+  let reply = null;
+  if (pm) {
+    const P = (id) => pm.locator('[data-post="' + id + '"]').first();
+    const NIQ = "בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים";
+    await step("פורום: תגובה עם ניקוד וטעמים", async () => {
+      await pm.locator('[id^="reply-"]').first().click({ timeout: 20000 });
+      await pm.keyboard.insertText("E2E תגובה " + NIQ);
+      await pm.keyboard.press("Control+Enter");
+      reply = await until(async () => (await L.rest("married", "posts?thread_id=eq." + tid + "&text=like.*E2E%20תגובה*")).body[0]);
+      ok("פורום: תגובה נשמרה במסד", !!reply);
+      ok("פורום: הניקוד והטעמים נשמרו", reply && reply.text.includes(NIQ));
+      ok("פורום: התגובה על המסך", await pm.evaluate((n) => document.getElementById("main").innerText.includes(n), NIQ));
+    }, pm);
+    let quoted = null;
+    await step("פורום: ציטוט", async () => {
+      await P(opener).hover(); await P(opener).locator('button:has-text("ציטוט")').click({ timeout: 10000 });
+      await pm.keyboard.insertText(" E2E ציטוט");
+      await pm.keyboard.press("Control+Enter");
+      quoted = await until(async () => (await L.rest("married", "posts?thread_id=eq." + tid + "&text=like.*E2E%20ציטוט*")).body[0]);
+      ok("פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה", quoted && quoted.quote && quoted.reply_to === opener);
+    }, pm);
+    await step("פורום: עריכה", async () => {
+      await P(reply.id).hover(); await P(reply.id).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
+      await P(reply.id).locator('button:has-text("עריכה")').click({ timeout: 10000 });
+      await pm.waitForTimeout(400); await pm.keyboard.press("Control+End"); await pm.keyboard.insertText(" E2E-נערך");
+      await P(reply.id).locator('button:has-text("שמירה")').first().click({ timeout: 10000 });
+      const e = await until(async () => { const r = (await L.rest("married", "posts?id=eq." + reply.id)).body[0]; return r && r.text.includes("E2E-נערך") && r; });
+      ok("פורום: עריכה נשמרה, והניקוד נשאר", e && e.text.includes(NIQ));
+    }, pm);
+    await step("פורום: העתקת הודעה", async () => {
+      await P(opener).hover(); await P(opener).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
+      await P(opener).locator('button:has-text("העתקת הודעה")').click({ timeout: 10000 });
+      const c = await pm.evaluate(() => navigator.clipboard.readText());
+      ok("פורום: העתקת הודעה (טקסט, כותב וקישור)", /פתיחת דיון הבדיקה/.test(c) && /מנהל בדיקה/.test(c) && /#m-/.test(c), c.slice(0, 120));
+    }, pm);
+    await step("פורום: העתקת הדיון", async () => {
+      await pm.locator('button:has-text("העתקת הדיון")').first().click({ timeout: 10000 });
+      const c = await pm.evaluate(() => navigator.clipboard.readText());
+      ok("פורום: העתקת הדיון (הכותרת וכל ההודעות)", c.includes(title) && c.includes("פתיחת דיון הבדיקה") && c.includes("E2E ציטוט"), c.slice(0, 120));
+    }, pm);
+    await step("פורום: מחיקה", async () => {
+      await P(quoted.id).hover(); await P(quoted.id).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
+      await P(quoted.id).locator('button:has-text("מחיקה")').first().click({ timeout: 10000 });
+      await P(quoted.id).locator('button:has-text("ללחוץ שוב למחיקה")').click({ timeout: 10000 });
+      ok("פורום: מחיקת הודעה של עצמי", await until(async () => { const r = (await L.rest("married", "posts?id=eq." + quoted.id)).body[0]; return !r || r.deleted; }));
+    }, pm);
+    ok("נשוי: בלי שגיאות בקונסול", pm.errors.length === 0, pm.errors.join(" | "));
+    await pm.context().close();
+  }
+
+  // 3. the single member: reactions, and the married-only discussion stays out of the page
+  const ps = await L.pageAs("single", { hash: reply ? "#t-" + tid : "" }).catch((e) => { ok("כניסה: רווק", false, e.message); return null; });
+  if (ps) {
+    if (reply) await step("סימונים: לייק ואז 💡 משאיר רק 💡", async () => {
+      const S = ps.locator('[data-post="' + reply.id + '"]').first();
+      await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
+      await until(async () => (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.length);
+      await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
+      await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
+      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
+      ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx);
+    }, ps);
+    await step("נשואים: לא על המסך של הרווק", async () => {
+      await ps.evaluate((t) => { location.hash = "#t-" + t; }, marriedT);
+      await ps.waitForTimeout(2500);
+      ok("נשואים: לא על המסך של הרווק", !(await ps.evaluate(() => /E2E-MARRIED-ONLY|E2E לנשואים/.test(document.body.innerText))));
+    });
+    ok("רווק: בלי שגיאות בקונסול", ps.errors.length === 0, ps.errors.join(" | "));
+    await ps.context().close();
+  }
+}
+
+const guard = setTimeout(() => { console.error("\nהבדיקות לקחו יותר מ-" + LIMIT_MS / 60000 + " דקות: עצירה. ההעלאה לא תמשיך."); process.exit(1); }, LIMIT_MS);
+main().then(async () => {
+  await L.close(); clearTimeout(guard);
+  const bad = results.filter((r) => !r.pass), secs = Math.round((Date.now() - started) / 1000);
+  if (!results.length || bad.length) { console.error("\n✗ " + bad.length + " מתוך " + results.length + " בדיקות נכשלו (" + secs + " שניות). ההעלאה לאתר החי נעצרת."); process.exit(1); }
+  console.log("\n✓ כל " + results.length + " הבדיקות עברו (" + secs + " שניות).");
+}, async (e) => {
+  await L.close(); clearTimeout(guard);
+  console.error("\n✗ הבדיקות לא רצו עד הסוף: " + (e.message || e).split("\n")[0] + "\nההעלאה לאתר החי נעצרת.");
+  process.exit(1);
+});

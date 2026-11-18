@@ -1,0 +1,6 @@
+{
+  "name": "ladaat-e2e",
+  "private": true,
+  "description": "browser tests against staging, run by site/tools/e2e/run.js (site/deploy.ps1 runs them before a live deploy)",
+  "dependencies": { "playwright-core": "1.56.1" }
+}

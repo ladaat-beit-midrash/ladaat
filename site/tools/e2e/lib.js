@@ -1,0 +1,99 @@
+// Shared helpers for the browser tests against STAGING (site/tools/e2e/run.js and the QA scripts).
+// The test members' passwords live in site/secrets-staging-accounts.json (git ignores it). They are read here, inside the
+// process, and only ever sent to staging's own sign-in; nothing here prints, logs or writes them anywhere.
+const fs = require("fs"), path = require("path");
+const { chromium } = require("playwright-core");
+const SITE = path.resolve(__dirname, "..", "..");
+const STAGING_URL = process.env.E2E_URL || "https://ladaat-staging.ml364412435.workers.dev";
+const REF = "qhyjtqyjidvyjxcjhcnx";
+const SB = "https://" + REF + ".supabase.co";
+
+// a request that the network drops on the way (a connection cut, a timeout) is tried again, up to three times
+async function fetchRetry(url, init, tries = 3, ms = 45000) {
+  for (let i = 1; ; i++) {
+    try { return await fetch(url, { ...init, signal: AbortSignal.timeout(ms) }); }
+    catch (e) { if (i >= tries) throw new Error("הרשת לא ענתה (" + ((e.cause && e.cause.code) || e.name) + ")"); await new Promise((r) => setTimeout(r, 1500 * i)); }
+  }
+}
+// the staging page's own public key (the same one every visitor's browser gets)
+function anonKey() {
+  const cfg = fs.readFileSync(path.join(SITE, "public-staging", "config.js"), "utf8");
+  const m = /supabaseKey:\s*"([^"]+)"/.exec(cfg);
+  if (!m || !cfg.includes(REF)) throw new Error("config.js של אתר הבדיקה לא נמצא או לא מצביע על פרויקט הבדיקה");
+  return m[1];
+}
+function accounts() {
+  const file = path.join(SITE, "secrets-staging-accounts.json");
+  if (!fs.existsSync(file)) throw new Error("אין חברי בדיקה: node site\\tools\\staging\\accounts.js people");
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+function member(role) {
+  const m = accounts().find((a) => a.role === role || a.email.startsWith(role + "@"));
+  if (!m) throw new Error("אין חבר בדיקה " + role);
+  return m;
+}
+// a session through staging's auth endpoint; the result is what supabase-js keeps in localStorage
+const sessions = {};
+// fresh: a page gets a sign-in of its own (one refresh token shared by two browsers makes the auth server revoke both)
+async function session(role, fresh) {
+  if (sessions[role] && !fresh) return sessions[role];
+  const m = member(role), key = anonKey();
+  const r = await fetchRetry(SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: m.email, password: m.password }) });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok || !s.access_token) throw new Error("הכניסה של " + role + " נכשלה (" + r.status + ")");
+  const out = { id: m.id, name: m.name, email: m.email, s };
+  if (!fresh) sessions[role] = out;
+  return out;
+}
+// REST as that member (RLS applies, exactly as in their browser)
+async function rest(role, p, init = {}) {
+  const { s } = await session(role);
+  const r = await fetchRetry(SB + "/rest/v1/" + p, { ...init, quick: undefined, headers: { apikey: anonKey(), Authorization: "Bearer " + s.access_token, "Content-Type": "application/json", Prefer: "return=representation", ...(init.headers || {}) } }, init.quick ? 2 : 3, init.quick ? 20000 : 45000);
+  const t = await r.text();
+  let body; try { body = JSON.parse(t); } catch { body = t; }
+  return { ok: r.ok, status: r.status, body };
+}
+
+function exe() {
+  const list = [process.env.E2E_BROWSER, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"];
+  const f = list.find((x) => x && fs.existsSync(x));
+  if (!f) throw new Error("לא נמצא Chrome או Edge במחשב (E2E_BROWSER=<נתיב>)");
+  return f;
+}
+let browser;
+async function launch() { return (browser = browser || (await chromium.launch({ executablePath: exe(), headless: process.env.E2E_HEADED ? false : true }))); }
+async function close() { if (browser) await browser.close().catch(() => {}); browser = null; }
+
+// a page signed in as the member: the session goes into localStorage before the site's script runs
+async function pageAs(role, opts = {}) {
+  const b = await launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: "he-IL", permissions: ["clipboard-read", "clipboard-write"] });
+  if (role) {
+    const { s } = await session(role, true);
+    await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem("e2e-set")) { localStorage.setItem(k, v); sessionStorage.setItem("e2e-set", "1"); } }, ["sb-" + REF + "-auth-token", JSON.stringify(s)]);
+  }
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on("pageerror", (e) => page.errors.push(String(e.message || e).slice(0, 300)));
+  page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text().slice(0, 300)); });
+  await page.goto(STAGING_URL + (opts.hash || ""), { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: +process.env.E2E_LOAD_MS || 60000 });
+  if (!opts.keepOverlays) page.closed = await closeOverlays(page);
+  return page;
+}
+// popups that come up by themselves after sign-in (ברוך הבא, an invitation, a tip): closed quietly, and their titles returned
+async function closeOverlays(page, max = 8) {
+  const seen = [];
+  await page.waitForTimeout(1500);
+  for (let i = 0; i < max; i++) {
+    const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.offsetParent !== null ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
+    if (!t) break;
+    seen.push(t);
+    const btn = page.locator('#overlay button:text-is("סגירה"), #overlay button:text-is("אחר כך"), #overlay button[aria-label="סגירה"]').first();
+    if (await btn.count()) await btn.click().catch(() => {}); else await page.keyboard.press("Escape");
+    await page.waitForTimeout(500);
+  }
+  return seen;
+}
+
+module.exports = { closeOverlays, STAGING_URL, REF, SB, anonKey, member, session, rest, launch, close, pageAs };

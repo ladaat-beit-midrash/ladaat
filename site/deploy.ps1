@@ -5,7 +5,10 @@
 #                                  unfinished changes of other sessions never go up. The copy is removed afterwards, even on failure.
 # Every run also tidies up: worktrees git no longer knows, and deploy-* copies older than a day. Before uploading, it checks
 # the free space on C: (under 500MB it stops, under 1.5GB it warns). The npm cache is left alone: wrangler needs it.
-param([switch]$FromHead)
+# Before the live upload, the browser tests run (site\tools\e2e\run.js, about 2-3 minutes): they put the last commit on STAGING,
+# sign in there as the test members, and go through the main flows. A failed test STOPS the deploy.
+#   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests, and says so in a warning.
+param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone)
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
@@ -34,13 +37,30 @@ function SpaceCheck {
 Tidy
 SpaceCheck
 
+# the browser tests, once per deploy, from the working folder (the test members and the staging key live only there, not in the clean copy)
+function E2E {
+  if ($E2EDone) { return }
+  if ($SkipE2E) {
+    Write-Warning "הבדיקות בדפדפן דולגו (-SkipE2E). זה רק לחירום: האתר עולה בלי שנבדק שהזרימות העיקריות עובדות. אחר כך הרץ: node site\tools\e2e\run.js --no-staging"
+    return
+  }
+  $e2e = Join-Path $root "site\tools\e2e"
+  if (-not (Test-Path -LiteralPath (Join-Path $e2e "node_modules\playwright-core"))) {
+    Push-Location $e2e
+    try { & "C:\Program Files\nodejs\npm.cmd" install --no-audit --no-fund 2>&1 | Out-Null } finally { Pop-Location }
+  }
+  & node (Join-Path $e2e "run.js")
+  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הבדיקות בדפדפן לא עברו, או שאתר הבדיקה לא זמין. הסיבה כתובה למעלה. בחירום בלבד: -SkipE2E" }
+}
+
 if ($FromHead) {
+  E2E
   $wt = Join-Path $temp ("deploy-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
   $here = Get-Location
   try {
     & git -C $root worktree add --detach $wt HEAD 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "the clean copy of the last commit could not be made" }
-    & (Join-Path $wt "site\deploy.ps1")
+    & (Join-Path $wt "site\deploy.ps1") -E2EDone
   }
   finally {
     Set-Location $here
@@ -51,6 +71,7 @@ if ($FromHead) {
   return
 }
 
+E2E
 # build first: the checker reads site\public, which a clean copy of the last commit (-FromHead) does not have yet
 & (Join-Path $PSScriptRoot "build.ps1") | Out-Null
 & node (Join-Path $PSScriptRoot "tools\gate.js")
