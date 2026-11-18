@@ -9761,7 +9761,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
           e.desc ? h("p", { text: e.desc }) : null,
           h("div", { class: "row" },
             going.length ? avatars(going) : null,
-            h("span", { class: "where", text: (going.length ? going.length + " אישרו הגעה" : "עוד אין אישורי הגעה") + (maybe.length ? " · " + maybe.length + " עוד לא יודעים" : "") + (notGoing.length ? " · " + notGoing.length + " לא יוכלו" : "") }),
+            h("span", { class: "where", text: (going.length ? (going.length === 1 ? "חבר אחד אישר הגעה" : going.length + " אישרו הגעה") : "עוד אין אישורי הגעה") + (maybe.length ? " · " + (maybe.length === 1 ? "אחד עוד לא יודע" : maybe.length + " עוד לא יודעים") : "") + (notGoing.length ? " · " + (notGoing.length === 1 ? "אחד לא יוכל" : notGoing.length + " לא יוכלו") : "") }),
             h("span", { class: "spacer" }),
             !isPast ? h("div", { class: "rsvp", role: "group", "aria-label": "האם תגיע?" },
               h("button", { class: "rsvp-btn" + (mine ? " on yes" : ""), type: "button", "aria-pressed": mine ? "true" : "false", onclick: function () { answer("going"); } }, mine ? "✓ מגיע" : "מגיע"),
@@ -9774,7 +9774,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
             sourcesEl({ sources: e.sheet.srcs || [] }),
             aiNote(),
             e.by === state.me || isAdmin() ? h("div", { class: "row end" }, armBtn("evsheet-" + e.id, "הסרת הדף", "ללחוץ שוב להסרה", function () {
-              eventSheet(e, null).then(function () { toast("הדף הוסר מה" + S("סיום")); });
+              eventSheet(e, null).then(function () { toast("הדף הוסר מה" + S("סיום")); }, function () { toast("הדף לא הוסר. נסה שוב."); });
             }, "act")) : null) : null,
           !isPast && aiUse("sheet", null) && (e.by === state.me || isAdmin()) ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", onclick: function () { openModal({ kind: "sheet", topic: e.title, about: e.desc, invited: e.invited, eventId: e.id }); } }, e.sheet ? "✦ הכנת דף מקורות חדש" : S("✦ הכנת דף מקורות לסיום"))) : null,
           isAdmin() || e.by === state.me ? h("div", { class: "row end" }, armBtn("event-" + e.id, S("מחיקת הסיום"), "ללחוץ שוב למחיקה", function () {
@@ -9842,7 +9842,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
     var about = h("textarea", { id: "sh-about", rows: 2, placeholder: "על מה רוצים להתמקד, מה כבר ידוע (לא חובה)" });
     // the meeting's title and description fill the fields once, and stay there when the window is drawn again
     if (!m.started) { if (m.topic) topic.value = m.topic; about.value = m.about || ""; m.topicDraft = topic.value; m.aboutDraft = about.value; m.started = true; }
-    else { topic.value = m.topicV || m.topicDraft || ""; about.value = m.aboutV || m.aboutDraft || ""; }
+    else { topic.value = m.topicDraft != null ? m.topicDraft : (m.topicV || ""); about.value = m.aboutDraft != null ? m.aboutDraft : (m.aboutV || ""); }   // what was typed last stays
     topic.oninput = function () { m.topicDraft = topic.value; }; about.oninput = function () { m.aboutDraft = about.value; };
     var out = h("div", { id: "sheet-out", class: "sum-out" + (m.text ? (m.ai ? " ai-made" : "") : " idle"), "aria-live": "polite", text: m.text || "דף המקורות יופיע כאן: מקורות לפי הסדר (עם מראה מקום), שורה קצרה על כל מקור, ושאלות לדיון." });
     var err = h("div", { class: "err", "aria-live": "polite" });
@@ -9856,10 +9856,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         "הנושא: " + m.topicV + "\n" + (m.aboutV ? "דגשים: " + m.aboutV + "\n" : "") + "\n" +
         "מבנה הדף:\nכותרת\nמקורות: 6 עד 10 מקורות לפי סדר הלימוד. לכל מקור: מראה מקום מדויק בשורה נפרדת, ומתחתיה שורה אחת על מה ללמוד ממנו. אל תצטט את לשון המקור ואל תמציא מקורות; אם אינך בטוח במראה מקום, כתוב ״לבדוק:״ לפניו.\nשאלות לדיון: 4 עד 6 שאלות פתוחות.\n" +
         "כתוב בעברית, כל כותרת בשורה נפרדת ותבליטים שמתחילים ב-•. בלי Markdown.";
-      m.busy = true; m.ai = false; m.text = "מכין את הדף…"; renderModal();
+      m.busy = true; m.ai = false; m.failed = false; m.text = "מכין את הדף…"; renderModal();
       sample(prompt, { cache: false, onText: function (u) { m.text = u.text; m.ai = true; var el = document.getElementById("sheet-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; } } })
         .then(function (r) { m.text = r.text; m.ai = true; })
-        .catch(function (e2) { refund("sheet"); m.ai = false; m.text = aiError(e2); })
+        .catch(function (e2) { refund("sheet"); m.ai = false; m.failed = true; m.text = aiError(e2); })
         .then(function () { m.busy = false; if (ui.modal === m) renderModal(); });
     }
     function toDraft() {
@@ -9894,6 +9894,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
       err, out,
       // the exact text of a source, from the library, added at the end of the sheet
       m.busy ? null : libPicker(m.lib = m.lib || {}, renderModal, function (src) {
+        if (m.failed) { m.text = ""; m.failed = false; }   // a source added after a failed try starts the sheet clean
         m.text = (m.text ? m.text + "\n\n" : "") + src.ref + "\n" + src.text + "\n(" + LIB_CREDIT + ")";
         // the sheet's text carries the passage; the post also gets a link that opens it in full inside the site
         (m.srcs = m.srcs || []).push(Object.assign({}, src, { text: "" }));
@@ -9903,7 +9904,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
         m.text && !m.busy ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           try { navigator.clipboard.writeText(m.text).then(function () { toast("הדף הועתק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
         } }, "העתקה") : null,
-        m.text && !m.busy ? (m.eventId
+        m.text && !m.failed && !m.busy ? (m.eventId   // an error message is never attached, sent or moved to a draft
           ? h("button", { class: "btn sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
           : m.aud === "some"
           ? h("button", { class: "btn quiet sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
