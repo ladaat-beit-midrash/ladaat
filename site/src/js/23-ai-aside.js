@@ -262,6 +262,9 @@
     }).filter(Boolean).join("\n\n");
     var current = state.guides.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
     var pending = state.proposals.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
+    // what the management rejected (update-155), the newest 40: never suggested again
+    var rejected = (state.proposalsRejected || []).slice().sort(function (a, b) { return (b.rejected || b.ts) - (a.rejected || a.ts); }).slice(0, 40);
+    var rejText = rejected.map(function (g) { return "• " + g.text; }).join("\n") || "(אין)";
     var prompt =
       "אתה לומד את בית המדרש כדי להתאים את עצמך אליו.\n" +
       "קרא את הפעילות האחרונה בכל מרחב, ולמד את השפה, הסגנון, הכיוון ודרך הדיון: של בית המדרש כולו, ושל כל פורום בנפרד.\n" +
@@ -275,8 +278,24 @@
       "בנוסף, הצע עד שלושה רעיונות לשיפור ולייעול של האופן שבו אתה משרת את הקהילה (ideas), למשל סוג סיכום שכדאי להציע, פורום שבו כדאי להפעיל או לכבות אותך, או שינוי בפרופיל שלך. ההנהלה תאשר או תדחה.\n\n" +
       "הפרופיל הנוכחי שלך: " + (aiCfg().profile || "(אין)") + "\nהסגנון הנוכחי: " + (aiCfg().style || "(אין)") + "\n\n" +
       "הנחיות מאושרות קיימות:\n" + current + "\n\nהנחיות שממתינות לאישור:\n" + pending + "\n\n" +
+      "הצעות שההנהלה דחתה. אל תציע אותן שוב, ולא הצעות דומות להן:\n" + rejText + "\n\n" +
+      "רעיונות שכבר אושרו:\n" + ((state.aiIdeas || []).map(function (i) { return "• " + i.text; }).join("\n") || "(אין)") + "\n\n" +
       "החזר JSON בלבד בצורה הזו:\n{\"proposals\":[{\"scope\":\"all\",\"text\":\"...\",\"reason\":\"...\"}],\"ideas\":[{\"text\":\"...\",\"reason\":\"...\"}]}\n\n" +
       "הפעילות:\n" + blocks;
+    // a new suggestion that is almost the same text as one rejected, waiting, approved, or an idea (done or not) is dropped
+    function norm(x) { return String(x || "").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EAA-Za-z0-9]+/g, " ").trim().toLowerCase(); }
+    var known = {};
+    [state.proposals, state.proposalsRejected, state.guides, state.aiIdeas].forEach(function (xs) { (xs || []).forEach(function (x) { var k = norm(x.text); if (k) known[k] = 1; }); });
+    function words(k) { return k.split(" ").filter(function (w) { return w.length > 1; }); }
+    function seen(text) {
+      var k = norm(text); if (!k) return true;
+      if (known[k]) return true;
+      // near-identical: nine of ten words the same as a known one
+      var a = words(k);
+      return Object.keys(known).some(function (o) { var b = words(o), n = 0; if (!a.length || !b.length) return false;
+        a.forEach(function (w) { if (b.indexOf(w) !== -1) n++; }); return n / Math.max(a.length, b.length) >= 0.9; });
+    }
+    aiCfg().lastLearn = Date.now();
     ui.learning = true; if (!quiet) renderModal();
     aiSend(open, false);
     sample.json(prompt, { cache: false })
@@ -287,17 +306,19 @@
         list.forEach(function (p) {
           var sc = String(p && p.scope || "");
           var text = String(p && p.text || "").trim();
-          if (!text || (sc !== "all" && !space(sc))) return;
+          if (!text || (sc !== "all" && !space(sc)) || seen(text)) return;
+          known[norm(text)] = 1;
           state.proposals.push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
           added++;
         });
         ideas.slice(0, 3).forEach(function (p) {
-          var text = String(p && p.text || "").trim(); if (!text) return;
+          var text = String(p && p.text || "").trim(); if (!text || seen(text)) return;
+          known[norm(text)] = 1;
           state.proposals.push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
           added++;
         });
         save();
-        if (!quiet || added) toast(added ? "נציג ה-AI הגיש " + added + " הצעות לאישורך" : "לא נמצאו הצעות חדשות");
+        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות לאישורך" : "לא נמצאו הצעות חדשות");
       })
       .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
       .then(function () { ui.learning = false; render(); });

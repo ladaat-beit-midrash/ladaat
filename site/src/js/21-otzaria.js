@@ -299,7 +299,12 @@
     function due(k, hours) { return aiAuto(k) && freeAI(k) && Date.now() - (runs[k] || 0) > hours * 3600000; }
     // the advisor's week is counted from its last suggestions, which every admin sees, so two admins don't both run it
     var lastAdvice = (state.advice || []).reduce(function (m, a) { return Math.max(m, a.ts || 0); }, runs.advise || 0);
-    var todo = due("tags", 12) ? "tags" : due("learn", 24 * 7) ? "learn"
+    // learning, once a week for the whole site (Moshe 18.11.2026): counted from aiCfg().lastLearn, kept in the settings every admin reads, and
+    // from the newest suggestion, guideline or idea, so another computer or browser of an admin never runs its own week
+    var lastLearn = Math.max(Number(aiCfg().lastLearn) || 0, newestOf(state.proposals), newestOf(state.proposalsRejected), newestOf(state.aiIdeas),
+      newestOf((state.guides || []).filter(function (g) { return g.learned; })));
+    function newestOf(xs) { return (xs || []).reduce(function (m, x) { return Math.max(m, x.ts || 0); }, 0); }
+    var todo = due("tags", 12) ? "tags" : aiAuto("learn") && freeAI("learn") && Date.now() - lastLearn > 7 * DAY ? "learn"
       : aiAuto("advise") && freeAI("advise") && Date.now() - lastAdvice > 7 * DAY ? "advise" : null;
     if (!todo) return;
     runs[todo] = Date.now();

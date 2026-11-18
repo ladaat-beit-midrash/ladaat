@@ -367,7 +367,10 @@
         p.reason ? h("small", { text: "למה: " + p.reason }) : null,
         h("div", { class: "row end" },
           h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; }); save(); render();
+            // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
+            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
+            (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
+            save(); render();
           } }, "דחייה"),
           h("button", { class: "btn ai sm", type: "button", onclick: function () {
             var text = ta.value.trim(); if (!text) return;
