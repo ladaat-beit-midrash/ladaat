@@ -692,6 +692,26 @@
           h("span", { class: "insp-text", text: snippet(inspText(t), 200) }), t.abstract ? h("span", { class: "insp-src", text: "— " + t.abstract }) : null);
       })));
   }
+  // "אחרונות" (FORUM_RECENT): the newest messages of the discussions in view (the filters above still apply), newest first: a few words of each,
+  // who wrote it, in which discussion and when. A click opens the message in its discussion
+  function recentPosts(s, threads) {
+    var xs = [];
+    threads.forEach(function (t) { t.posts.forEach(function (p) { if (!p.deleted && !p.pending && !isBlocked(p.author)) xs.push({ t: t, p: p }); }); });
+    xs.sort(function (a, b) { return b.p.ts - a.p.ts; });
+    xs = xs.slice(0, 40);
+    if (!xs.length) return h("div", { class: "panel" }, h("div", { class: "empty", text: "עוד לא נכתבו כאן הודעות." }));
+    return h("div", { class: "panel" }, h("ul", { class: "threads recent-posts" }, xs.map(function (x) {
+      var open = function () { go(s.id, x.t.id, x.p.id); };
+      return h("li", null, h("div", { class: "thread-row", role: "button", tabindex: "0", onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+        h("span", { class: "t" },
+          h("span", { class: "row", style: "gap:8px" },
+            h("b", { text: user(x.p.author).name }),
+            h("span", { class: "where", text: (x.t.kind === "article" ? "במאמר" : "ב" + W("דיון", "חידוש")) + " ״" + snippet(x.t.title, 70) + "״" }),
+            h("span", { class: "spacer" }),
+            h("span", { class: "where", title: new Date(x.p.ts).toLocaleString("he-IL"), text: ago(x.p.ts) })),
+          h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 220) })))));
+    })));
+  }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
@@ -715,9 +735,14 @@
       [["all", "הכול"], ["disc", "דיונים"], ["articles", "מאמרים"], ["insp", "השראות"]].map(function (x) {
         return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { if (x[0] === "insp" && INSP_PAGE) { go("__insp"); return; } ui.forumTab = x[0]; ui.tag = null; ui.flavorFilter = null; renderMain(); } }, x[1]);
       }));
+    var recent = FORUM_RECENT && tab !== "insp" && !!ui.forumRecent;
     return h("div", { class: "main" },
       tabBar,
-      h("div", { class: "row" }, h("span", { class: "spacer" }),
+      h("div", { class: "row" },
+        FORUM_RECENT && tab !== "insp" ? h("span", { class: "tagbar recent-switch", role: "group", "aria-label": "סדר התצוגה" },
+          h("button", { class: "tag-btn", type: "button", "aria-pressed": recent ? "false" : "true", onclick: function () { ui.forumRecent = false; renderMain(); } }, "דיונים"),
+          h("button", { class: "tag-btn", type: "button", "aria-pressed": recent ? "true" : "false", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", onclick: function () { ui.forumRecent = true; renderMain(); } }, "אחרונות")) : null,
+        h("span", { class: "spacer" }),
         h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
@@ -730,7 +755,7 @@
           return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
         })) : null,
       tab === "insp" ? lineAddLine() : null,
-      tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
+      tab === "insp" ? inspirationList(list) : recent ? recentPosts(s, list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads" }, list.map(function (t) {
           return threadRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
