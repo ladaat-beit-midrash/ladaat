@@ -301,7 +301,7 @@
     var lastAdvice = (state.advice || []).reduce(function (m, a) { return Math.max(m, a.ts || 0); }, runs.advise || 0);
     // learning, once a week for the whole site (Moshe 18.11.2026): counted from aiCfg().lastLearn, kept in the settings every admin reads, and
     // from the newest suggestion, guideline or idea, so another computer or browser of an admin never runs its own week
-    var lastLearn = Math.max(Number(aiCfg().lastLearn) || 0, newestOf(state.proposals), newestOf(state.proposalsRejected), newestOf(state.aiIdeas),
+    var lastLearn = Math.max(Number(aiCfg().lastLearn) || 0, newestOf(state.proposals), newestOf(state.proposalsPending), newestOf(state.proposalsRejected), newestOf(state.aiIdeas),
       newestOf((state.guides || []).filter(function (g) { return g.learned; })));
     function newestOf(xs) { return (xs || []).reduce(function (m, x) { return Math.max(m, x.ts || 0); }, 0); }
     var todo = due("tags", 12) ? "tags" : aiAuto("learn") && freeAI("learn") && Date.now() - lastLearn > 7 * DAY ? "learn"

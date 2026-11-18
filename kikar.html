@@ -13318,7 +13318,7 @@ function renderThreadBody(s, t) {
     var lastAdvice = (state.advice || []).reduce(function (m, a) { return Math.max(m, a.ts || 0); }, runs.advise || 0);
     // learning, once a week for the whole site (Moshe 18.11.2026): counted from aiCfg().lastLearn, kept in the settings every admin reads, and
     // from the newest suggestion, guideline or idea, so another computer or browser of an admin never runs its own week
-    var lastLearn = Math.max(Number(aiCfg().lastLearn) || 0, newestOf(state.proposals), newestOf(state.proposalsRejected), newestOf(state.aiIdeas),
+    var lastLearn = Math.max(Number(aiCfg().lastLearn) || 0, newestOf(state.proposals), newestOf(state.proposalsPending), newestOf(state.proposalsRejected), newestOf(state.aiIdeas),
       newestOf((state.guides || []).filter(function (g) { return g.learned; })));
     function newestOf(xs) { return (xs || []).reduce(function (m, x) { return Math.max(m, x.ts || 0); }, 0); }
     var todo = due("tags", 12) ? "tags" : aiAuto("learn") && freeAI("learn") && Date.now() - lastLearn > 7 * DAY ? "learn"
@@ -14071,7 +14071,7 @@ function renderThreadBody(s, t) {
       return "### מזהה: " + s.id + " · " + whereText(s) + (titles ? "\nשרשורים: " + titles : "") + "\n" + text;
     }).filter(Boolean).join("\n\n");
     var current = state.guides.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
-    var pending = state.proposals.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
+    var pending = (state.proposals || []).concat(state.proposalsPending || []).map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
     // what the management rejected (update-155), the newest 40: never suggested again
     var rejected = (state.proposalsRejected || []).slice().sort(function (a, b) { return (b.rejected || b.ts) - (a.rejected || a.ts); }).slice(0, 40);
     var rejText = rejected.map(function (g) { return "• " + g.text; }).join("\n") || "(אין)";
@@ -14089,21 +14089,23 @@ function renderThreadBody(s, t) {
       "הפרופיל הנוכחי שלך: " + (aiCfg().profile || "(אין)") + "\nהסגנון הנוכחי: " + (aiCfg().style || "(אין)") + "\n\n" +
       "הנחיות מאושרות קיימות:\n" + current + "\n\nהנחיות שממתינות לאישור:\n" + pending + "\n\n" +
       "הצעות שההנהלה דחתה. אל תציע אותן שוב, ולא הצעות דומות להן:\n" + rejText + "\n\n" +
+      "כבר קיים באתר, ואין להציע שוב: סיכום שבועי וחודשי, התגית ״שאלות פתוחות״, מקורות רק לפי בקשה, תשובות קצרות וחברותיות בצ'אט, טון לפי ההקשר, תשובה לתיוג ולתגובה, העברת תקלות להנהלה.\n\n" +
       "רעיונות שכבר אושרו:\n" + ((state.aiIdeas || []).map(function (i) { return "• " + i.text; }).join("\n") || "(אין)") + "\n\n" +
       "החזר JSON בלבד בצורה הזו:\n{\"proposals\":[{\"scope\":\"all\",\"text\":\"...\",\"reason\":\"...\"}],\"ideas\":[{\"text\":\"...\",\"reason\":\"...\"}]}\n\n" +
       "הפעילות:\n" + blocks;
     // a new suggestion that is almost the same text as one rejected, waiting, approved, or an idea (done or not) is dropped
     function norm(x) { return String(x || "").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EAA-Za-z0-9]+/g, " ").trim().toLowerCase(); }
     var known = {};
-    [state.proposals, state.proposalsRejected, state.guides, state.aiIdeas].forEach(function (xs) { (xs || []).forEach(function (x) { var k = norm(x.text); if (k) known[k] = 1; }); });
+    [state.proposals, state.proposalsPending, state.proposalsRejected, state.guides, state.aiIdeas].forEach(function (xs) { (xs || []).forEach(function (x) { var k = norm(x.text); if (k) known[k] = 1; }); });
     function words(k) { return k.split(" ").filter(function (w) { return w.length > 1; }); }
     function seen(text) {
       var k = norm(text); if (!k) return true;
       if (known[k]) return true;
-      // near-identical: nine of ten words the same as a known one
+      // a repeat: most of its words are in a known one (a rewording of a guideline or an idea), or it is about something the site already has
       var a = words(k);
+      if (/סיכום שבועי|סיכום חודשי|שאלות פתוחות|בצ'אט.*(קצר|קליל|חבר)|(קצר|קליל).*בצ'אט|מקורות? (רק )?(לפי|כש)/.test(String(text))) return true;
       return Object.keys(known).some(function (o) { var b = words(o), n = 0; if (!a.length || !b.length) return false;
-        a.forEach(function (w) { if (b.indexOf(w) !== -1) n++; }); return n / Math.max(a.length, b.length) >= 0.9; });
+        a.forEach(function (w) { if (b.indexOf(w) !== -1) n++; }); return n / Math.min(a.length, b.length) >= 0.7; });
     }
     aiCfg().lastLearn = Date.now();
     ui.learning = true; if (!quiet) renderModal();
@@ -14118,17 +14120,17 @@ function renderThreadBody(s, t) {
           var text = String(p && p.text || "").trim();
           if (!text || (sc !== "all" && !space(sc)) || seen(text)) return;
           known[norm(text)] = 1;
-          state.proposals.push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+          (state.proposalsPending = state.proposalsPending || []).push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
           added++;
         });
         ideas.slice(0, 3).forEach(function (p) {
           var text = String(p && p.text || "").trim(); if (!text || seen(text)) return;
           known[norm(text)] = 1;
-          state.proposals.push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+          (state.proposalsPending = state.proposalsPending || []).push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
           added++;
         });
         save();
-        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות לאישורך" : "לא נמצאו הצעות חדשות");
+        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
       })
       .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
       .then(function () { ui.learning = false; render(); });
@@ -15054,7 +15056,9 @@ function renderThreadBody(s, t) {
 
   // ---------- admin hub: everything waiting for the admin, in one place ----------
   function adminPending() {
-    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew()
+    // only what waits for Moshe himself (18.11.2026): joining requests, the suggestions the manager passed on, the advisor's, and the committee's
+    // decisions. Members' contacts, bug groups, tag suggestions and quiet members go to the manager by the site check; their pages still show them
+    return appsWaiting() + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0)
       + ((GUARD && GUARD.count) || 0);   // ועדת רוח האתר: what waits for a decision (the chip, the sidebar badge and "ממתין לאישורך" agree)
   }
 
@@ -15372,7 +15376,9 @@ function renderThreadBody(s, t) {
     }
     // what waits for a decision stays one click away on the top page
     var waiting = [];
-    (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick) waiting.push(k); }); })(tree);
+    // the same as adminPending: what the manager handles keeps its count on its own card, not among "ממתין לאישורך"
+    var MANAGER = ["חברים שהפסיקו לכתוב", "פניות להנהלה", "עוזר באגים", "תגיות שהציע נציג ה-AI"];
+    (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick && MANAGER.indexOf(k.title) === -1) waiting.push(k); }); })(tree);
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
         path.length ? h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול") : null,

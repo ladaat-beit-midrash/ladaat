@@ -87,7 +87,9 @@
 
   // ---------- admin hub: everything waiting for the admin, in one place ----------
   function adminPending() {
-    return inactiveWaiting().length + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0) + state.threads.filter(function (t) { return t.tagSuggest; }).length + appsWaiting() + contactsNew() + bugsNew()
+    // only what waits for Moshe himself (18.11.2026): joining requests, the suggestions the manager passed on, the advisor's, and the committee's
+    // decisions. Members' contacts, bug groups, tag suggestions and quiet members go to the manager by the site check; their pages still show them
+    return appsWaiting() + (FEATURES.ai ? state.proposals.length + adviceNew().length : 0)
       + ((GUARD && GUARD.count) || 0);   // ועדת רוח האתר: what waits for a decision (the chip, the sidebar badge and "ממתין לאישורך" agree)
   }
 
@@ -405,7 +407,9 @@
     }
     // what waits for a decision stays one click away on the top page
     var waiting = [];
-    (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick) waiting.push(k); }); })(tree);
+    // the same as adminPending: what the manager handles keeps its count on its own card, not among "ממתין לאישורך"
+    var MANAGER = ["חברים שהפסיקו לכתוב", "פניות להנהלה", "עוזר באגים", "תגיות שהציע נציג ה-AI"];
+    (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick && MANAGER.indexOf(k.title) === -1) waiting.push(k); }); })(tree);
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
         path.length ? h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול") : null,

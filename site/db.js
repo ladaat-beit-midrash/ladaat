@@ -576,7 +576,7 @@
       unread: unreadNow ? { at: unreadNow.at, n: Object.keys(unreadNow.n).reduce(function (o, k) { o[k.replace(/^s:(.+)$/, function (_, id) { return "s:" + (idToSlug[id] || id); })] = unreadNow.n[k]; return o; }, {}) } : undefined,
       me: meId, users: [], prefs: {}, spaces: [], threads: [], categories: cats.map(function (c) { return c.name; }),
       events: [], chavruta: [], notes: [], reads: {}, follows: {}, unfollowed: {}, credits: {}, purchases: [], aiUsage: [],
-      contacts: [], applications: [], invitations: [], adminLog: [], texts: {}, guides: [], proposals: [], proposalsRejected: [], aiIdeas: [],
+      contacts: [], applications: [], invitations: [], adminLog: [], texts: {}, guides: [], proposals: [], proposalsPending: [], proposalsRejected: [], aiIdeas: [],
       outbox: [], aiChats: {}, drafts: {}, toured: {}, tips: {}, noTips: {}, aboutSeen: {}, notesSeen: {}, tagsMoadim: true,
       simchas: [], simchasSeen: {}, aiToured: {}
     };
@@ -704,7 +704,8 @@
       adminRows[3].forEach(function (g) { st.guides.push({ id: g.id, scope: g.scope === "all" ? "all" : key(g.scope), text: g.text, learned: g.learned, author: g.author, ts: T(g.created_at) }); });
       // a rejected suggestion stays (update-155), apart: only the learning reads it, so it is never suggested again
       adminRows[4].forEach(function (p) { var x = { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : key(p.scope), text: p.text, reason: p.reason || "", ts: T(p.created_at) };
-        if (p.status === "rejected") { x.rejected = T(p.decided_at) || x.ts; st.proposalsRejected.push(x); } else st.proposals.push(x); });
+        // 'pending' waits for the manager (update-156) and is not shown to the management; 'review' is what the manager passed on
+        if (p.status === "rejected") { x.rejected = T(p.decided_at) || x.ts; st.proposalsRejected.push(x); } else if (p.status === "pending") st.proposalsPending.push(x); else st.proposals.push(x); });
       adminRows[5].forEach(function (i) { st.aiIdeas.push({ id: i.id, text: i.text, reason: i.reason || "", sent: T(i.sent_at), done: T(i.done_at), ts: T(i.created_at) }); });
       st.advice = adminRows[6].map(function (a) { return { id: a.id, kind: a.kind, title: a.title, why: a.why || "", action: a.action || null, status: a.status, by: a.decided_by || null, decided: T(a.decided_at), ts: T(a.created_at) }; });
       // the silences waiting for the management, newest first (update-66.sql)
@@ -1021,7 +1022,8 @@
       if (st.issue) add("settings", "issue", { key: "issue", value: st.issue });
       if (st.inactiveCfg) add("settings", "inactive", { key: "inactive", value: st.inactiveCfg });
       st.guides.forEach(function (g) { add("ai_guides", g.id, { id: g.id, scope: g.scope === "all" ? "all" : spaceDbId(g.scope), text: g.text, learned: !!g.learned, author: g.author || null, created_at: ISO(g.ts) }); });
-      st.proposals.forEach(function (p) { add("ai_proposals", p.id, { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : spaceDbId(p.scope), text: p.text, reason: p.reason || "", created_at: ISO(p.ts) }); });
+      st.proposals.forEach(function (p) { add("ai_proposals", p.id, { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : spaceDbId(p.scope), text: p.text, reason: p.reason || "", created_at: ISO(p.ts), status: "review" }); });
+      (st.proposalsPending || []).forEach(function (p) { add("ai_proposals", p.id, { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : spaceDbId(p.scope), text: p.text, reason: p.reason || "", created_at: ISO(p.ts), status: "pending" }); });
       (st.proposalsRejected || []).forEach(function (p) { add("ai_proposals", p.id, { id: p.id, kind: p.kind, scope: p.scope === "all" ? "all" : spaceDbId(p.scope), text: p.text, reason: p.reason || "", created_at: ISO(p.ts),
         status: "rejected", decided_at: ISO(p.rejected) }); });
       st.aiIdeas.forEach(function (i) { add("ai_ideas", i.id, { id: i.id, text: i.text, reason: i.reason || "", sent_at: ISO(i.sent), done_at: ISO(i.done), created_at: ISO(i.ts) }); });
