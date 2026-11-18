@@ -403,6 +403,8 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
           if (e?.type === "content_block_delta" && e.delta?.type === "text_delta") { all += e.delta.text || ""; try { b.onChunk(all); } catch { /* never stops it */ } }
         }
       }
+      // no words came through the stream: once more, the plain way
+      if (!all.trim()) return PROVIDERS.claude(turns, system, json, { ...b, onChunk: undefined });
       return { text: all, tin, tout };
     }
     const j = await r.json();
@@ -425,6 +427,8 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     // input tokens, counted high: about one token for every three characters of Hebrew
     const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(payload.contents).length) / 3, b.onChunk);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    // a stream that brought no words (a format the reader did not know): once more, the plain way, so the answer never depends on the live view
+    if (b.onChunk && !text.trim()) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
     return { text, tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
   },
 };
