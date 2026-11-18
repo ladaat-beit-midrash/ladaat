@@ -541,25 +541,43 @@
       if (!groups[x.key]) { groups[x.key] = { s: x.s, t: x.t, list: [] }; order.push(x.key); }
       groups[x.key].list.push(x);
     });
-    order.sort(function (a, b) { return groups[b].list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, 0) - groups[a].list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, 0); });
-    var total = order.reduce(function (n, k) { return n + groups[k].list.length; }, 0);
+    // the same count as the sidebar's "לא נקראו" (spaceNew/countNew): with the small sign-in the page holds only the last days, and the
+    // server counts older unread messages too. A place counted above what the page holds is listed with "ועוד…", so the number always
+    // leads somewhere, and "סימון הכול כנקרא" reaches it too (a member's report, 18.11.2026: a badge of 1 and an empty page)
+    var places = [];
+    state.spaces.filter(canSee).forEach(function (s) {
+      if (s.kind === "chat") places.push({ s: s, t: null, key: "s:" + s.id, n: countNew(s.messages || [], "s:" + s.id) });
+      else threadsOf(s.id).forEach(function (t) { places.push({ s: s, t: t, key: "t:" + t.id, n: threadNew(t) }); });
+    });
+    places.forEach(function (pl) {
+      var have = groups[pl.key] ? groups[pl.key].list.length : 0;
+      if (pl.n <= have) return;
+      if (!groups[pl.key]) { groups[pl.key] = { s: pl.s, t: pl.t, list: [] }; order.push(pl.key); }
+      groups[pl.key].more = pl.n - have;
+    });
+    function lastOf(g) { return g.list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, g.t ? lastTs(g.t) || 0 : 0); }
+    order.sort(function (a, b) { return lastOf(groups[b]) - lastOf(groups[a]); });
+    var total = order.reduce(function (n, k) { return n + groups[k].list.length + (groups[k].more || 0); }, 0);
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
         h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-          allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });
+          var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
           save(); go("__home"); toast("הכול סומן כנקרא");
         } }, "סימון הכול כנקרא") : null),
       order.length ? order.map(function (k) {
-        var g = groups[k];
+        var g = groups[k], more = g.more || 0;
         g.list.sort(function (a, b) { return a.p.ts - b.p.ts; });
+        var open = function () { go(g.s.id, g.t ? g.t.id : null, g.list.length ? g.list[0].p.id : null); };
         return h("div", { class: "panel" },
-          h("h4", null, h("button", { class: "unread-place", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null, g.list[0].p.id); } },
-            g.t ? g.t.title : spaceTitle(g.s), h("span", { class: "new-pill", text: g.list.length + " חדשות" }),
+          h("h4", null, h("button", { class: "unread-place", type: "button", onclick: open },
+            g.t ? g.t.title : spaceTitle(g.s), h("span", { class: "new-pill", text: (g.list.length + more) + " חדשות" }),
             h("span", { class: "where", text: g.t ? spaceTitle(g.s) : "צ'אט" }))),
-          h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })));
+          g.list.length ? h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })) : null,
+          more ? h("p", { style: "margin:0;padding:4px 16px 12px" }, h("button", { class: "act", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
+            (g.list.length ? "ועוד " : "") + (more === 1 ? "הודעה אחת" : more + " הודעות") + " מלפני כמה ימים · לפתיחה")) : null);
       }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לבית המדרש", function () { go("__home"); }));
   }
 

@@ -375,7 +375,7 @@
     (state.reads[state.me] = state.reads[state.me] || {})[key] = ts; ui.unreadHold = key;
     saveDirect(function () { return [window.LADAAT_DB.rows.read(key, ts)]; });
   }
-  function isNew(p, key, ts) { return p.author !== state.me && p.ts > (ts == null ? readTs(key) : ts); }
+  function isNew(p, key, ts) { return p.author !== state.me && !p.deleted && p.ts > (ts == null ? readTs(key) : ts); }   // a deleted message (its empty place) is never new
   // With the small sign-in (config smallSignIn) the page holds only the last days, so the server counts what is unread (state.unread,
   // update-62.sql), as it was at the sign-in; what arrived since is added here, and a read mark made since makes the page's own count the answer
   function countNew(items, key) {
