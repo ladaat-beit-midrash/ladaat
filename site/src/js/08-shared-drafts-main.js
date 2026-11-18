@@ -255,7 +255,7 @@
       var below = e.target.parentNode && e.target.parentNode.querySelector("[data-post]");
       var anchor = below ? { id: below.id, top: below.getBoundingClientRect().top } : null;
       b.click();
-      if (anchor) keepPlace(anchor);
+      if (anchor) keepAnchor(anchor);
     });
   }, { rootMargin: "200px 0px" }) : null;
   function scrollerOf(el) {
@@ -263,7 +263,9 @@
     return document.scrollingElement;
   }
   // for three seconds, the anchor message is put back where it was each time the list is drawn again above it
-  function keepPlace(anchor) {
+  // its own name: 18-chat.js has a keepPlace(sc, fn) of its own, and the later one replaced this one in the joined page, so an older-messages
+  // load got the chat's version with this anchor as its "scroller" (sc.getBoundingClientRect is not a function, Moshe's report 18.11.2026)
+  function keepAnchor(anchor) {
     var until = Date.now() + 3000;
     (function frame() {
       var el = document.getElementById(anchor.id);
