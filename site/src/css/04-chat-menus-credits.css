@@ -85,7 +85,7 @@
 /* a Word file in a message: a card as wide as a PDF, a small blue "W", the name and size, and "הורדה" */
 /* a PDF or Word file (Moshe 18.11.2026, in the paper-note language of the site): a small card of the site's paper, a fine page with a folded
    corner and a hairline in the site's accent, "PDF" or "W" small inside, the name in the display font, the size quieter, and "הורדה" as a
-   quiet link with its icon (29-attachments-polls-voice: docxCard) */
+   small button with a thin line, like the sidebar's "＋ פורום חדש" (29-attachments-polls-voice: docxCard) */
 .att-doc { flex-basis: 100%; width: 100%; flex: none; display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 12px; border: 1px solid var(--line);
   border-radius: var(--r-s); background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); box-sizing: border-box; }
 .att-doc-ic { position: relative; flex: none; width: 30px; height: 38px; box-sizing: border-box; display: grid; place-items: center; padding-top: 6px;
@@ -98,11 +98,11 @@
 .att-doc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .att-doc-t b { font-family: var(--f-display); font-weight: 700; font-size: 1.02rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-doc-t .where { font-size: .76rem; color: var(--muted); }
-.att-doc > .btn.quiet { flex: none; border-radius: 0; display: inline-flex; align-items: center; gap: 5px; padding: 4px 2px; border: 0; background: none; box-shadow: none;
-  color: var(--accent); font-weight: 500; font-size: .84rem; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 30%, transparent);
-  text-underline-offset: 3px; }
-.att-doc > .btn.quiet:hover, .att-doc > .btn.quiet:focus-visible { background: none; color: var(--ink); text-decoration-color: currentColor; }
-.att-doc > .btn.quiet .ic { width: 15px; height: 15px; }
+.att-doc > .btn.quiet { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px 0 9px; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); border-radius: var(--r-s); background: transparent; box-shadow: none;
+  color: var(--accent); font-weight: 600; font-size: .8rem; text-decoration: none; }
+.att-doc > .btn.quiet:hover, .att-doc > .btn.quiet:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); }
+.att-doc > .btn.quiet .ic { width: 14px; height: 14px; }
 #main .posts .post:has(.att-doc) { max-width: none !important; }
 /* a PDF in a message takes the whole width of the discussion column, while the words of the message keep their reading width (Moshe 12.11.2026) */
 #main .posts .post:has(.att-pdf) { max-width: none !important; }
