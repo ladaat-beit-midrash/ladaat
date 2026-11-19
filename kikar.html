@@ -11751,7 +11751,8 @@ function renderThreadBody(s, t) {
       if (!items.length) { box.hidden = true; return; }
       box.hidden = false;
       var anyAi = items.some(function (r) { return r.ai; });
-      box.replaceChildren(ornRule(), h("div", { class: "remind-h", text: "דיונים קרובים" }),
+      // replaceChildren is the browser's own and writes a null as the word "null" (h() skips it): the parts go through a filter first
+      box.replaceChildren.apply(box, [ornRule(), h("div", { class: "remind-h", text: "דיונים קרובים" }),
         h("div", { class: "remind-g" }, items.map(function (r) {
           return h("button", { class: "remind-i", type: "button", onclick: function () { ui.wandered = null; openCorpusThread(r.c); } },
             h("div", { class: "remind-t", text: r.c.title }),
@@ -11760,7 +11761,7 @@ function renderThreadBody(s, t) {
             (function (d, n) { var bits = [d ? hebFmt({ month: "long", year: "numeric" }).format(d) : "", n > 0 ? (n === 1 ? "הודעה אחת" : n + " הודעות") : ""].filter(Boolean);
               return bits.length ? h("div", { class: "remind-d", text: bits.join(" · ") }) : null; })(r.c.last || r.c.ts, r.c.n));
         })),
-        anyAi ? aiNote() : null);
+        anyAi ? aiNote() : null].filter(Boolean));
     }
     var hit = ui.relCache[t.id];
     if (hit && Date.now() - hit.at < 600000) { paint(hit.items); return box; }
