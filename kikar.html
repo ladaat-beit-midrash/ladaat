@@ -15502,38 +15502,42 @@ function renderThreadBody(s, t) {
     var ai = FEATURES.ai, aiWait = ai ? (state.proposals || []).length + adviceNew().length : 0;
     // a tile: a name, one line for what is inside, and a small number only when something there waits for Moshe (Moshe 19.11.2026)
     function K(title, desc, onclick, count, show) { return show === false ? null : { title: title, desc: desc, onclick: onclick, count: count || 0 }; }
+    // the same domains and tiles as the management had before 19.11.2026 (its folders), all in sight, nothing behind "עוד"
     var sections = [
-      { title: "חברים", tiles: [
+      LIVE ? { title: gName("committee"), tiles: [
+        K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
+        K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })] } : null,
+      { title: "חברים וקבלה", tiles: [
         K("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", function () { go("__applications"); }, appsWaiting()),
-        K("הזמנות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
+        K("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
         K("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", function () { go("__inner"); }),
         K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
-        K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); })] },
+        K("מייל לחברים", "מייל חופשי מכתובת האתר, לחברים שנבחרו", function () { ui.notice = null; go("__notice"); }),
+        K("גשר מייל", "חבר שמגיע לאתר רק דרך המייל, ומשיב משם", function () { bridgeData = null; go("__bridge"); })] },
       { title: "תוכן ובית המדרש", tiles: [
-        K(gName("committee"), "מה שהוועדה בודקת, ובחירת חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0, LIVE),
         K("תוכן ודיווחים", "הודעות שדווחו, ותגיות שהציע הנציג", function () { go("__mod"); }),
+        K("שרשורים שנמחקו", "מה שנמחק בשקט, עם אפשרות לשחזר", function () { hiddenList = null; go("__hidden"); }),
         K("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", function () { go("__tags"); }, 0, !!FEATURES.tags),
         K("הסוגיה שעל הפרק", state.issue && state.issue.on ? "פועלת עכשיו בדף הבית" : "כבויה כרגע. בחירת סוגיה לדף הבית", function () { go("__issue"); }),
         K("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, 0, !!STUDY_ON),
         K("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, 0, SLOW_READING),
         K("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, 0, MONTH_LINE),
-        K("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", function () { go("__spaces"); }),
-        K("שרשורים שנמחקו", "מה שנמחק בשקט, עם אפשרות לשחזר", function () { hiddenList = null; go("__hidden"); })] },
-      ai ? { title: "AI וקרדיטים", tiles: [
+        K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
+        K("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", function () { go("__spaces"); })] },
+      { title: "פניות ותקלות", tiles: [
+        K("פניות להנהלה", "דיווחי תקלות, בקשות והצעות מהחברים. המנהל עונה ומסמן", function () { go("__inbox"); }),
+        K("עוזר באגים", "תקלות שהאתר נתקל בהן אצל חברים. המנהל מתקן", function () { go("__bugs"); })] },
+      ai ? { title: "בינה מלאכותית", tiles: [
         K("יועץ ה-AI", "ההצעות של היועץ ושל הנציג, וסקירה עכשיו", function () { go("__advice"); }, aiWait),
-        K("נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
-        K("קרדיטים ותשלומים", pricesStale() ? "המחירים לא נבדקו יותר מחודש. כדאי לעדכן" : "כמה שילמו החברים, כמה עלה, ומצב המרווח", function () { go("__ledger"); })] } : null,
-      { title: "פניות ודואר", tiles: [
-        K("פניות להנהלה", "מה שהחברים כתבו. המנהל עונה ומסמן", function () { go("__inbox"); }),
-        K("עוזר באגים", "תקלות שהאתר נתקל בהן אצל חברים. המנהל מתקן", function () { go("__bugs"); }),
-        K("מייל לחברים", "מייל חופשי מכתובת האתר, לחברים שנבחרו", function () { ui.notice = null; go("__notice"); }),
-        K("גשר מייל", "חבר שמגיע לאתר רק דרך המייל, ומשיב משם", function () { bridgeData = null; go("__bridge"); })] },
-      { title: "האתר", tiles: [
+        K("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
+        K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+        K("קופת הקרדיטים", pricesStale() ? "המחירים לא נבדקו יותר מחודש. כדאי לעדכן" : "כמה שילמו החברים, כמה עלה, ומצב המרווח", function () { go("__ledger"); })] } : null,
+      { title: "האתר עצמו", tiles: [
         K("השבוע בבית המדרש", "סיכום השבוע: מי הצטרף, מה נכתב, ומה תוקן", function () { go("__week"); toTop(); }),
         K("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); }),
-        K("הגדרות", "מתגים: מה מוצג לחברים ומה עוד בניסוי", function () { ui.admSwitches = !ui.admSwitches; renderMain(); }),
-        K("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", function () { go("__log"); })], switches: true }
+        K("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", function () { go("__log"); }),
+        K("הגדרות האתר", ui.admSwitches ? "המתגים פתוחים למטה" : "מתגים: מה מוצג לחברים ומה עוד בניסוי", function () { ui.admSwitches = !ui.admSwitches; renderMain(); })], switches: true }
     ].filter(Boolean);
     function tile(t) {
       return h("button", { class: "adm-tile", type: "button", onclick: t.onclick },
@@ -15546,15 +15550,15 @@ function renderThreadBody(s, t) {
       h("section", { class: "adm-sec" },
         h("h3", { class: "disc-head", text: "מחכה להחלטה שלך" + (dec.length ? " (" + dec.length + ")" : "") }),
         decisionsEl(dec)),
+      h("section", { class: "adm-sec" },
+        h("div", { class: "adm-sec-head" }, h("h3", { class: "disc-head", text: "מה המנהל טיפל בו השבוע" }),
+          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא ›")),
+        handledEl(3)),
       sections.map(function (s) {
         return h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: s.title }),
           h("div", { class: "adm-tiles" }, s.tiles.filter(Boolean).map(tile)),
           s.switches && ui.admSwitches ? adminSwitches() : null);
-      }),
-      h("section", { class: "adm-sec" },
-        h("div", { class: "adm-sec-head" }, h("h3", { class: "disc-head", text: "מה המנהל טיפל בו השבוע" }),
-          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא ›")),
-        handledEl(3)));
+      }));
   }
   function adminSwitches() {
     function sw(id, on, onText, offText, label, set) {
