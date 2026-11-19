@@ -180,9 +180,9 @@
           h("b", { class: "ml-admin-text", text: x.text }),
           h("div", { class: "where", text: x.source + " · הוסיף " + user(x.created_by).name + (x.created_at ? " · " + ago(new Date(x.created_at).getTime()) : "") })),
         x.status === "rejected"
-          ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("החזיר לסבב משפט: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "approved" }, "המשפט חזר לסבב"); } }, "החזרה לסבב")
-          : h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("הסתיר משפט מהסבב: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "rejected" }, "המשפט הוסתר"); } }, "הסתרה"),
-        h("button", { class: "btn quiet sm danger" + (ui.lineDel === x.id ? " armed" : ""), type: "button", onclick: function () {
+          ? h("button", { class: "act", type: "button", onclick: function () { adminLog("החזיר לסבב משפט: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "approved" }, "המשפט חזר לסבב"); } }, icon("reply"), "החזרה לסבב")
+          : h("button", { class: "act", type: "button", onclick: function () { adminLog("הסתיר משפט מהסבב: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "rejected" }, "המשפט הוסתר"); } }, icon("eye"), "הסתרה"),
+        h("button", { class: "act danger" + (ui.lineDel === x.id ? " armed" : ""), type: "button", onclick: function () {
           if (ui.lineDel !== x.id) { ui.lineDel = x.id; renderMain(); return; }
           ui.lineDel = null; adminLog("מחק משפט: ״" + snippet(x.text, 60) + "״"); linesRemove(x);
         } }, ui.lineDel === x.id ? "ללחוץ שוב למחיקה" : "מחיקה"));

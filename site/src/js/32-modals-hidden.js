@@ -177,7 +177,7 @@
           h("div", { style: "flex:1;min-width:0" },
             h("b", { text: x.title || (x.what === "space" ? "צ'אט פרטי" : "שרשור") }),
             h("div", { class: "where", text: where(x) + " · נמחק " + ago(x.at) + (x.by ? " על ידי " + user(x.by).name : "") })),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setHidden(x.what, x.id, x.title || "", false); if (!LIVE) { hiddenList = null; renderMain(); } } }, "שחזור"));
+          h("button", { class: "act", type: "button", onclick: function () { setHidden(x.what, x.id, x.title || "", false); if (!LIVE) { hiddenList = null; renderMain(); } } }, icon("reply"), "שחזור"));
       }))) : h("div", { class: "panel empty", text: "לא נמחק דבר." }));
   }
 

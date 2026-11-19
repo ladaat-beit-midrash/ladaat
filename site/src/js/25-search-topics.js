@@ -398,7 +398,7 @@
         h("h2", { text: "ניהול תוכן" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("div", { class: "panel" }, h("h4", null, "תוויות נושא שממתינות לאישור (" + pending.length + ")"),
         h("p", { class: "sub", text: "תוויות שהציעו הכותבים או נציג ה-AI. הן מופיעות לציבור רק אחרי אישור." }),
-        h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
+        h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
           ui.tagging ? "מסווג…" : "✦ הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
         pending.length ? h("ul", { class: "guides props", style: "padding:0 16px 16px" }, pending.map(function (t) {
           var opts = state.categories.concat(t.tagSuggest.tags.filter(function (g) { return state.categories.indexOf(g) === -1; }));
@@ -412,12 +412,12 @@
             t.tagSuggest.reason ? h("small", { text: "למה: " + t.tagSuggest.reason }) : null,
             picks,
             h("div", { class: "row end" },
-              h("button", { class: "btn quiet sm", type: "button", onclick: function () { delete t.tagSuggest; save(); render(); } }, "דחייה"),
-              h("button", { class: "btn sm", type: "button", onclick: function () {
+              h("button", { class: "act", type: "button", onclick: function () { delete t.tagSuggest; save(); render(); } }, icon("close"), "דחייה"),
+              h("button", { class: "act", type: "button", onclick: function () {
                 t.tags = [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; });
                 t.tags.forEach(function (g) { if (state.categories.indexOf(g) === -1) state.categories.push(g); });
                 adminLog("אישר תגיות לשרשור ״" + t.title + "״: " + t.tags.join(", ")); delete t.tagSuggest; save(); render(); toast("התוויות אושרו ופורסמו");
-              } }, "אישור ופרסום")));
+              } }, icon("tick"), "אישור ופרסום")));
         })) : h("div", { class: "empty", text: "אין תוויות שממתינות לאישור." })),
       h("div", { class: "panel" }, h("h4", null, "הודעות שדווחו (" + reported.length + ")"),
         reported.length ? h("ul", { class: "feed" }, reported.map(function (x) {
@@ -428,13 +428,13 @@
                 h("span", { class: "where", text: "דיווחו: " + x.p.reports.map(first).join(", ") + " · " + (x.t ? x.t.title + " · " : "") + spaceTitleNeutral(x.s) }),
                 bodyEl(snippet(x.p.text, 200)))),
             h("div", { class: "row", style: "padding:12px 16px;flex-wrap:nowrap" },
-              h("button", { class: "btn quiet sm", type: "button", onclick: function () { x.p.reports = []; save(); render(); toast("הדיווח נסגר"); } }, "השארה"),
-              h("button", { class: "btn sm", type: "button", style: "background:var(--danger)", onclick: function () {
+              h("button", { class: "act", type: "button", onclick: function () { x.p.reports = []; save(); render(); toast("הדיווח נסגר"); } }, icon("tick"), "השארה"),
+              h("button", { class: "act danger", type: "button", onclick: function () {
                 x.p.deleted = true; x.p.deletedBy = state.me; x.p.text = ""; x.p.sources = []; x.p.reactions = {}; x.p.reports = [];
                 adminLog("הסיר הודעה של " + user(x.p.author).name + " שדווחה" + (x.t ? " בדיון ״" + x.t.title + "״" : "")); save(); render(); toast("ההודעה הוסרה");
-              } }, "הסרה")));
+              } }, icon("trash"), "הסרה")));
         })) : h("div", { class: "empty", text: "אין דיווחים פתוחים." })),
-      h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", onclick: function () { go("__tags"); } }, "עריכת רשימת התגיות"))
+      h("div", { class: "row" }, h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__tags"); } }, "עריכת רשימת התגיות"))
     );
   }
 

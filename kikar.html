@@ -7999,9 +7999,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           h("b", { class: "ml-admin-text", text: x.text }),
           h("div", { class: "where", text: x.source + " · הוסיף " + user(x.created_by).name + (x.created_at ? " · " + ago(new Date(x.created_at).getTime()) : "") })),
         x.status === "rejected"
-          ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("החזיר לסבב משפט: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "approved" }, "המשפט חזר לסבב"); } }, "החזרה לסבב")
-          : h("button", { class: "btn quiet sm", type: "button", onclick: function () { adminLog("הסתיר משפט מהסבב: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "rejected" }, "המשפט הוסתר"); } }, "הסתרה"),
-        h("button", { class: "btn quiet sm danger" + (ui.lineDel === x.id ? " armed" : ""), type: "button", onclick: function () {
+          ? h("button", { class: "act", type: "button", onclick: function () { adminLog("החזיר לסבב משפט: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "approved" }, "המשפט חזר לסבב"); } }, icon("reply"), "החזרה לסבב")
+          : h("button", { class: "act", type: "button", onclick: function () { adminLog("הסתיר משפט מהסבב: ״" + snippet(x.text, 60) + "״"); linesSet(x, { status: "rejected" }, "המשפט הוסתר"); } }, icon("eye"), "הסתרה"),
+        h("button", { class: "act danger" + (ui.lineDel === x.id ? " armed" : ""), type: "button", onclick: function () {
           if (ui.lineDel !== x.id) { ui.lineDel = x.id; renderMain(); return; }
           ui.lineDel = null; adminLog("מחק משפט: ״" + snippet(x.text, 60) + "״"); linesRemove(x);
         } }, ui.lineDel === x.id ? "ללחוץ שוב למחיקה" : "מחיקה"));
@@ -15164,7 +15164,7 @@ function renderThreadBody(s, t) {
         h("h2", { text: "ניהול תוכן" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("div", { class: "panel" }, h("h4", null, "תוויות נושא שממתינות לאישור (" + pending.length + ")"),
         h("p", { class: "sub", text: "תוויות שהציעו הכותבים או נציג ה-AI. הן מופיעות לציבור רק אחרי אישור." }),
-        h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
+        h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
           ui.tagging ? "מסווג…" : "✦ הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
         pending.length ? h("ul", { class: "guides props", style: "padding:0 16px 16px" }, pending.map(function (t) {
           var opts = state.categories.concat(t.tagSuggest.tags.filter(function (g) { return state.categories.indexOf(g) === -1; }));
@@ -15178,12 +15178,12 @@ function renderThreadBody(s, t) {
             t.tagSuggest.reason ? h("small", { text: "למה: " + t.tagSuggest.reason }) : null,
             picks,
             h("div", { class: "row end" },
-              h("button", { class: "btn quiet sm", type: "button", onclick: function () { delete t.tagSuggest; save(); render(); } }, "דחייה"),
-              h("button", { class: "btn sm", type: "button", onclick: function () {
+              h("button", { class: "act", type: "button", onclick: function () { delete t.tagSuggest; save(); render(); } }, icon("close"), "דחייה"),
+              h("button", { class: "act", type: "button", onclick: function () {
                 t.tags = [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; });
                 t.tags.forEach(function (g) { if (state.categories.indexOf(g) === -1) state.categories.push(g); });
                 adminLog("אישר תגיות לשרשור ״" + t.title + "״: " + t.tags.join(", ")); delete t.tagSuggest; save(); render(); toast("התוויות אושרו ופורסמו");
-              } }, "אישור ופרסום")));
+              } }, icon("tick"), "אישור ופרסום")));
         })) : h("div", { class: "empty", text: "אין תוויות שממתינות לאישור." })),
       h("div", { class: "panel" }, h("h4", null, "הודעות שדווחו (" + reported.length + ")"),
         reported.length ? h("ul", { class: "feed" }, reported.map(function (x) {
@@ -15194,13 +15194,13 @@ function renderThreadBody(s, t) {
                 h("span", { class: "where", text: "דיווחו: " + x.p.reports.map(first).join(", ") + " · " + (x.t ? x.t.title + " · " : "") + spaceTitleNeutral(x.s) }),
                 bodyEl(snippet(x.p.text, 200)))),
             h("div", { class: "row", style: "padding:12px 16px;flex-wrap:nowrap" },
-              h("button", { class: "btn quiet sm", type: "button", onclick: function () { x.p.reports = []; save(); render(); toast("הדיווח נסגר"); } }, "השארה"),
-              h("button", { class: "btn sm", type: "button", style: "background:var(--danger)", onclick: function () {
+              h("button", { class: "act", type: "button", onclick: function () { x.p.reports = []; save(); render(); toast("הדיווח נסגר"); } }, icon("tick"), "השארה"),
+              h("button", { class: "act danger", type: "button", onclick: function () {
                 x.p.deleted = true; x.p.deletedBy = state.me; x.p.text = ""; x.p.sources = []; x.p.reactions = {}; x.p.reports = [];
                 adminLog("הסיר הודעה של " + user(x.p.author).name + " שדווחה" + (x.t ? " בדיון ״" + x.t.title + "״" : "")); save(); render(); toast("ההודעה הוסרה");
-              } }, "הסרה")));
+              } }, icon("trash"), "הסרה")));
         })) : h("div", { class: "empty", text: "אין דיווחים פתוחים." })),
-      h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", onclick: function () { go("__tags"); } }, "עריכת רשימת התגיות"))
+      h("div", { class: "row" }, h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__tags"); } }, "עריכת רשימת התגיות"))
     );
   }
 
@@ -18689,9 +18689,9 @@ function renderThreadBody(s, t) {
               r.note ? h("p", null, h("b", { text: "הערות: " }), r.note) : null);
           })),
           app.status !== "approved" ? h("div", { class: "row end" },
-            app.status !== "declined" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "declined"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("דחה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה נדחתה"); } }, "דחייה") : null,
-            app.status !== "paused" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { app.status = "paused"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("השהה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה הושהתה"); } }, "השהיה") : null,
-            h("button", { class: "btn sm", type: "button", onclick: function () { approveApp(app); adminLog("אישר את הצטרפותו של " + app.name); save(); render(); toast(app.name + " צורף לבית המדרש"); } }, "אישור והצטרפות")) : null);
+            app.status !== "declined" ? h("button", { class: "act", type: "button", onclick: function () { app.status = "declined"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("דחה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה נדחתה"); } }, icon("close"), "דחייה") : null,
+            app.status !== "paused" ? h("button", { class: "act", type: "button", onclick: function () { app.status = "paused"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("השהה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה הושהתה"); } }, icon("cal"), "השהיה") : null,
+            h("button", { class: "act", type: "button", onclick: function () { approveApp(app); adminLog("אישר את הצטרפותו של " + app.name); save(); render(); toast(app.name + " צורף לבית המדרש"); } }, icon("tick"), "אישור והצטרפות")) : null);
       }) : h("div", { class: "panel empty", text: "אין בקשות הצטרפות." }));
   }
 
@@ -19741,7 +19741,7 @@ function renderThreadBody(s, t) {
           h("div", { style: "flex:1;min-width:0" },
             h("b", { text: x.title || (x.what === "space" ? "צ'אט פרטי" : "שרשור") }),
             h("div", { class: "where", text: where(x) + " · נמחק " + ago(x.at) + (x.by ? " על ידי " + user(x.by).name : "") })),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { setHidden(x.what, x.id, x.title || "", false); if (!LIVE) { hiddenList = null; renderMain(); } } }, "שחזור"));
+          h("button", { class: "act", type: "button", onclick: function () { setHidden(x.what, x.id, x.title || "", false); if (!LIVE) { hiddenList = null; renderMain(); } } }, icon("reply"), "שחזור"));
       }))) : h("div", { class: "panel empty", text: "לא נמחק דבר." }));
   }
 
