@@ -606,7 +606,7 @@
     // the management (Moshe 12.11.2026): three fine sliders with their knobs, in place of the gear
     gear: "M4 8h10M18 8h2M16 6.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM4 16h2M10 16h10M8 14.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z",
     // the guide: a question mark in a ring, so it is not the book of "חברותא"
-    guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6M12 16.8v.2",
+    guide: "M12 22V2.5M12 4.5h6.5L21 7.5l-2.5 3H12M12 12.5H5.5L3 15.5l2.5 3H12",   // a signpost, "showing the way" (Moshe chose it, 19.11.2026)
     // the sidebar's places (Moshe 12.11.2026, one family of thin line icons in place of the mixed signs)
     home: "M4 11l8-6 8 6v8.5H4zM10 19.5V14h4v5.5",
     lock: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
