@@ -18001,7 +18001,7 @@ function renderThreadBody(s, t) {
     clearTimeout(toastTimer);
     var box = h("div", { class: "toast", role: "status" },
       "הבקשה הזו צריכה את המודל החזק: כ-" + price("post") + " קרדיטים. לכתוב? ",
-      h("button", { class: "btn ai sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }); } }, "כן"),
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }); } }, "כן"),
       " ",
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); } }, "לא"));
     document.body.appendChild(box);
