@@ -1654,10 +1654,23 @@ mark { background: var(--lock-soft); color: inherit; border-radius: var(--r-s); 
 .fs-preview { margin: 10px 0 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface));
   font-size: calc(1rem * var(--fs-k, 1)); line-height: 1.7; color: var(--ink); }
 :is(html.sw-fs-s, html.sw-fs-l, html.sw-fs-xl) :is(.composer textarea, textarea[id^="reply-"], .aside-body) { font-size: calc(.95rem * var(--fs-k)) !important; }
-/* the monthly question: a small quiet window */
-.idea-modal { max-width: 440px; gap: 10px; }
+/* the monthly question: a small quiet window, in the paper-note language (Moshe 19.11.2026: the frame was too blunt): the site's paper, a
+   thin line, a very soft shadow, generous margins; the box and the two buttons with a thin line too */
+.modal.idea-modal { max-width: 440px; gap: 12px; padding: 30px 32px 24px !important; border: 1px solid var(--line); border-radius: var(--r-m) !important; clip-path: none;
+  background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); box-shadow: 0 1px 2px rgb(15 35 64 / .05), 0 14px 36px -20px rgb(15 35 64 / .28) !important; }
 .idea-modal .idea-q { margin: 0; font-family: var(--f-display); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
-.idea-modal textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.idea-modal textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1px solid var(--line) !important; border-radius: var(--r-s);
+  background: var(--surface); box-shadow: none !important; outline: none; font: inherit; line-height: 1.6; }
+html .modal.idea-modal textarea:focus, html .modal.idea-modal textarea:focus-visible { outline: none !important; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent) !important; }
+.idea-modal .row.end .btn { height: 28px; padding: 0 12px; border-radius: var(--r-s); font-size: .84rem; font-weight: 600; box-shadow: none;
+  background: transparent; color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+.idea-modal .row.end .btn[type=submit] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.idea-modal .row.end .btn:hover, .idea-modal .row.end .btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+/* the wording offer under a new discussion (29-attachments-polls-voice: ״עזור לי לנסח״): a small note of the site's paper with a thin line */
+.phrase-offer { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); font-size: .92rem; line-height: 1.6; }
+.phrase-offer b { font-weight: 600; color: var(--muted); }
+.phrase-offer .row { gap: 8px; margin-top: 4px; }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
