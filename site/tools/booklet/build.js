@@ -235,7 +235,8 @@ ${chapters.map((c, i) => `@page c${i} {
   @bottom-center { content: counter(page, hebrew); font: 500 8.4pt "Frank Ruhl Libre"; color: #2a4766; letter-spacing: .08em; vertical-align: top; padding-top: 6mm; } }
 @page c${i}:right { @top-center { content: "${book.replace(/"/g, "\\\"")}"; } }
 @page c${i}:left { @top-center { content: "${c.head.replace(/"/g, "\\\"")}"; } }`).join("\n")}
-:root { --ink: #1b2631; --soft: #5e6a76; --faint: #98a2ac; --blue: #23405e; --hair: #b9c4ce; }
+/* כחול עם נגיעות זהב, כמו באתר (כללי-עיצוב.md, סעיף 5): הכחול לשמות, למספרים ולכותרות, הזהב לקישוטים ולקווים הדקים בלבד */
+:root { --ink: #1b2631; --soft: #5e6a76; --faint: #98a2ac; --blue: #23405e; --hair: #b9c4ce; --gold: #b08d45; --gold-hair: #d8c79f; }
 * { box-sizing: border-box; }
 html { direction: rtl; }
 body { margin: 0; font-family: "Frank Ruhl Libre", serif; font-size: 10.5pt; line-height: 1.66; color: var(--ink); font-kerning: normal; font-variant-ligatures: common-ligatures; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -253,8 +254,8 @@ body { margin: 0; font-family: "Frank Ruhl Libre", serif; font-size: 10.5pt; lin
 .cover .year { margin-top: .5mm; font-size: 10pt; color: var(--soft); letter-spacing: .14em; }
 .cover .issue { position: absolute; bottom: 20mm; left: 0; right: 0; font-size: 7.8pt; letter-spacing: .3em; color: var(--faint); }
 
-.rule { display: flex; align-items: center; justify-content: center; gap: 3mm; color: var(--blue); font-size: 9pt; line-height: 1; }
-.rule::before, .rule::after { content: ""; width: 13mm; border-top: .45pt solid var(--hair); }
+.rule { display: flex; align-items: center; justify-content: center; gap: 3mm; color: var(--gold); font-size: 9pt; line-height: 1; }
+.rule::before, .rule::after { content: ""; width: 13mm; border-top: .45pt solid var(--gold-hair); }
 
 /* המוטו ותוכן העניינים */
 .front { page: front; break-after: page; }
@@ -309,7 +310,7 @@ blockquote.bq { margin: 6mm 7mm 2mm; text-align: center; break-inside: avoid; }
 .bq .q { font-family: "Frank Ruhl Libre"; font-size: 11.2pt; line-height: 2; color: var(--ink); }
 .bq cite { display: block; margin-top: 2mm; font-style: normal; font-size: 8pt; color: var(--soft); letter-spacing: .08em; }
 /* הקישוט שבסוף פרק נשאר צמוד לשורות האחרונות, ולא יורד לבדו לעמוד חדש */
-.fin { text-align: center; color: var(--blue); font-size: 10pt; margin-top: 6mm; break-before: avoid; }
+.fin { text-align: center; color: var(--gold); font-size: 10pt; margin-top: 6mm; break-before: avoid; }
 .chap p { widows: 3; }
 
 .blank { page: front; break-before: page; height: 1px; }
