@@ -177,7 +177,7 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
 }
 
 const button = (href: string, text: string) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 0;"><tr>
-<td bgcolor="${C.accent}" style="border-radius:6px;background:${C.accent};"><a href="${esc(href)}" style="display:inline-block;padding:11px 28px;font-family:${SERIF};font-weight:700;font-size:17px;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(text)}</a></td>
+<td style="border:1px solid ${C.accent};border-radius:6px;"><a href="${esc(href)}" style="display:inline-block;padding:8px 22px;font-family:${SERIF};font-size:16px;color:${C.accent};text-decoration:none;border-radius:6px;">${esc(text)}</a></td>
 </tr></table>`;
 
 // an invitation: the text the management wrote, line by line, justified. The join link becomes the button,
