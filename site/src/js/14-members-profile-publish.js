@@ -133,7 +133,9 @@
         h("div", { class: "field" }, "גודל האות בהודעות ובמאמרים",
           h("div", { class: "seg", role: "group", "aria-label": "גודל האות" }, sizes.map(function (x) {
             return h("button", { type: "button", "aria-pressed": (pref.font || "m") === x[0] ? "true" : "false", onclick: function () { pref.font = x[0]; change(); renderMain(); } }, x[1]);
-          }))),
+          })),
+          // how the words will look, at once (Moshe 18.11.2026): the same size the messages, the articles and the chats take
+          h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." })),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,

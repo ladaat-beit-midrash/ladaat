@@ -213,3 +213,20 @@ mark { background: var(--lock-soft); color: inherit; border-radius: var(--r-s); 
 .edit-box > input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); }
 .edit-box textarea { width: 100%; min-height: 80px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--r-s); background: var(--bg); font-family: var(--f-display); font-size: 1.02rem; }
 .report-flag { font-size: .72rem; font-weight: 700; color: var(--danger); }
+/* the size of the letters (Moshe 18.11.2026): four small "א" in the account menu, a live preview in the settings, and the same size in the
+   writing boxes and the AI panel as in the messages (11-paper-card-controls-thread: --fs-k) */
+.me-fs { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 8px; }
+.me-fs .me-l { font-size: .86rem; color: var(--muted); }
+.me-fs-row { display: inline-flex; align-items: flex-end; gap: 3px; }
+.me-fs-b { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: none; cursor: pointer;
+  font-family: var(--f-display); font-weight: 700; color: var(--muted); line-height: 1; }
+.me-fs-b.fs-s { font-size: .8rem; } .me-fs-b.fs-m { font-size: .95rem; } .me-fs-b.fs-l { font-size: 1.12rem; } .me-fs-b.fs-xl { font-size: 1.3rem; }
+.me-fs-b:hover, .me-fs-b:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.me-fs-b[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.fs-preview { margin: 10px 0 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface));
+  font-size: calc(1rem * var(--fs-k, 1)); line-height: 1.7; color: var(--ink); }
+:is(html.sw-fs-s, html.sw-fs-l, html.sw-fs-xl) :is(.composer textarea, textarea[id^="reply-"], .aside-body) { font-size: calc(.95rem * var(--fs-k)) !important; }
+/* the monthly question: a small quiet window */
+.idea-modal { max-width: 440px; gap: 10px; }
+.idea-modal .idea-q { margin: 0; font-family: var(--f-display); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.idea-modal textarea { width: 100%; box-sizing: border-box; resize: vertical; }

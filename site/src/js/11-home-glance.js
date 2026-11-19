@@ -377,6 +377,31 @@
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
         h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
   }
+  // the monthly question (Moshe 18.11.2026): one small window, once a month, asking for an efficiency suggestion; the answer goes to the
+  // management as a contact of type "idea" (the manager's site check reads them)
+  function askIdea() {}
+  function askIdeaMonth() { return new Date().toISOString().slice(0, 7); }
+  function askIdeaDue() {
+    if (!state || !state.me || DEMO_SITE || quietNow() || !me().joined || Date.now() - me().joined < 2 * DAY) return false;
+    return prefsOf(state.me).ideaAsk !== askIdeaMonth();
+  }
+  function askIdeaModal(m) {
+    var ta = h("textarea", { id: "idea-text", rows: 3, maxlength: "1500", placeholder: "במשפט או שניים" });
+    ta.value = m.text || ""; ta.oninput = function () { m.text = ta.value; };
+    setTimeout(function () { ta.focus(); }, 0);
+    function send(e) {
+      e.preventDefault(); var t = cleanPaste(ta.value).trim(); if (!t) { ta.focus(); return; }
+      (state.contacts = state.contacts || []).push({ id: uid("ct"), by: state.me, type: "idea", subject: "הצעת ייעול (השאלה החודשית)", text: t, ts: Date.now(), status: "new" });
+      save(); closeModal(); toast("תודה. ההצעה הגיעה להנהלה.");
+    }
+    return h("form", { class: "modal idea-modal", role: "dialog", "aria-modal": "true", "aria-label": "הצעת ייעול", onsubmit: send },
+      h("h3", { class: "idea-q", text: "איזו הצעת ייעול יש לך לאתר?" }),
+      h("p", { class: "legend", text: "משהו שיכול לעבוד פשוט יותר, מהר יותר או נוח יותר. ההצעה מגיעה להנהלה בלבד." }),
+      ta,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: closeModal }, "לא עכשיו"),
+        h("button", { class: "btn sm", type: "submit" }, "שליחה")));
+  }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];

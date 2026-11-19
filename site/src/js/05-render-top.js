@@ -66,6 +66,13 @@
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
     if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // once a month, a quiet question (Moshe 18.11.2026): "איזו הצעת ייעול יש לך לאתר?", after half a minute on the site; never on Shabbat or
+    // Yom Tov, never in a new member's first days, never over writing or another window; once shown, not again that month (prefs.ideaAsk)
+    if (!askIdea.t && askIdeaDue()) askIdea.t = setTimeout(function () {
+      var w2 = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue()) { askIdea.t = 0; return; }
+      prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
+    }, 30000);
     // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
     if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
       var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
@@ -263,6 +270,13 @@
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
+        // the size of the letters, right here (Moshe 18.11.2026): the same four sizes as the settings, kept in the account
+        PERSONAL_SETTINGS ? h("div", { class: "me-fs", role: "group", "aria-label": "גודל האות" }, h("span", { class: "me-l", text: "גודל האות" }),
+          h("span", { class: "me-fs-row" }, [["s", "קטן"], ["m", "רגיל"], ["l", "גדול"], ["xl", "גדול מאוד"]].map(function (x, i) {
+            var cur = prefsOf(state.me).font || "m";
+            return h("button", { type: "button", class: "me-fs-b fs-" + x[0], title: x[1], "aria-label": x[1], "aria-pressed": cur === x[0] ? "true" : "false",
+              onclick: function () { prefsOf(state.me).font = x[0]; save(); applyPersonal(); renderMe(); var b2 = document.querySelector(".me-fs-b.fs-" + x[0]); if (b2) b2.focus(); } }, "א");
+          }))) : null,
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
     slot.appendChild(panel);
@@ -478,6 +492,10 @@
   }
   // coming back to the window: what came in while it was away is read now, if it is there in front of the member
   function readOnReturn() { if (readOnScreen()) renderSide(); }
+  // the place in an open discussion goes to the server when the window goes to the background or closes (stopSave), for the other devices
+  function stopToServer() { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) stopSave(ui.thread, true); }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stopToServer(); });
+  window.addEventListener("pagehide", stopToServer);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(readOnReturn, 400); });
   window.addEventListener("focus", function () { setTimeout(readOnReturn, 400); });
   function go(sid, tid, pid, fromHist) {
@@ -488,7 +506,7 @@
     // moves: it leaves the address quietly (no new history step, no hashchange), so a reload does not bring the old place back
     if (/^#(m|t|n)-/.test(location.hash || "")) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {} }
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
-    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread); } }
+    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread, true); } }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)

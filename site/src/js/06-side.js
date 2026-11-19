@@ -79,8 +79,15 @@
   // the page above it can grow), and whether they had reached its end. In this browser only, the last 200 discussions
   function stopKey() { return "lx-stop:" + (state && state.me || ""); }
   function stopAll() { try { var o = JSON.parse(localStorage.getItem(stopKey()) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
-  function stopGet(tid) { var r = stopAll()[tid]; return r && r.p ? r : null; }
-  function stopSave(tid) {
+  // across devices (Moshe 18.11.2026): the stop is also kept in the member's prefs on the server (prefs.stops, the last 60), written when the
+  // discussion is left or the window goes to the background; the newer of the two wins, so the computer, another browser and the installed
+  // app open at the same place. The read marks it leans on are on the server already
+  function stopGet(tid) {
+    var r = stopAll()[tid], sv = state && state.me ? (prefsOf(state.me).stops || {})[tid] : null;
+    if (sv && sv.p && (!r || !r.p || (sv.ts || 0) > (r.ts || 0))) r = sv;
+    return r && r.p ? r : null;
+  }
+  function stopSave(tid, server) {
     var sc = document.getElementById("scroller"), posts = [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]"));
     if (!tid || !sc || !posts.length) return;
     // the message that stands at the reading line (a third of the way down the screen)
@@ -91,6 +98,13 @@
     var ks = Object.keys(o);
     if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
     try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
+    if (server && state && state.me) {
+      var pr = prefsOf(state.me), sv = pr.stops = pr.stops || {}, was = sv[tid];
+      if (was && was.p === o[tid].p && was.end === o[tid].end) return;   // nothing new to send
+      sv[tid] = o[tid];
+      var sk = Object.keys(sv); if (sk.length > 60) sk.sort(function (a, b) { return (sv[a].ts || 0) - (sv[b].ts || 0); }).slice(0, sk.length - 60).forEach(function (k) { delete sv[k]; });
+      saveSoon();
+    }
   }
   // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
   // until the member moves to another page; put into the page already drawn at once

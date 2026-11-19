@@ -1596,6 +1596,23 @@ mark { background: var(--lock-soft); color: inherit; border-radius: var(--r-s); 
 .edit-box > input[type="text"] { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); }
 .edit-box textarea { width: 100%; min-height: 80px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: var(--r-s); background: var(--bg); font-family: var(--f-display); font-size: 1.02rem; }
 .report-flag { font-size: .72rem; font-weight: 700; color: var(--danger); }
+/* the size of the letters (Moshe 18.11.2026): four small "א" in the account menu, a live preview in the settings, and the same size in the
+   writing boxes and the AI panel as in the messages (11-paper-card-controls-thread: --fs-k) */
+.me-fs { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 8px; }
+.me-fs .me-l { font-size: .86rem; color: var(--muted); }
+.me-fs-row { display: inline-flex; align-items: flex-end; gap: 3px; }
+.me-fs-b { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--r-s); background: none; cursor: pointer;
+  font-family: var(--f-display); font-weight: 700; color: var(--muted); line-height: 1; }
+.me-fs-b.fs-s { font-size: .8rem; } .me-fs-b.fs-m { font-size: .95rem; } .me-fs-b.fs-l { font-size: 1.12rem; } .me-fs-b.fs-xl { font-size: 1.3rem; }
+.me-fs-b:hover, .me-fs-b:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.me-fs-b[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.fs-preview { margin: 10px 0 2px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-s); background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface));
+  font-size: calc(1rem * var(--fs-k, 1)); line-height: 1.7; color: var(--ink); }
+:is(html.sw-fs-s, html.sw-fs-l, html.sw-fs-xl) :is(.composer textarea, textarea[id^="reply-"], .aside-body) { font-size: calc(.95rem * var(--fs-k)) !important; }
+/* the monthly question: a small quiet window */
+.idea-modal { max-width: 440px; gap: 10px; }
+.idea-modal .idea-q { margin: 0; font-family: var(--f-display); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.idea-modal textarea { width: 100%; box-sizing: border-box; resize: vertical; }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
@@ -6290,6 +6307,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
     if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    // once a month, a quiet question (Moshe 18.11.2026): "איזו הצעת ייעול יש לך לאתר?", after half a minute on the site; never on Shabbat or
+    // Yom Tov, never in a new member's first days, never over writing or another window; once shown, not again that month (prefs.ideaAsk)
+    if (!askIdea.t && askIdeaDue()) askIdea.t = setTimeout(function () {
+      var w2 = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue()) { askIdea.t = 0; return; }
+      prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
+    }, 30000);
     // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
     if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
       var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
@@ -6487,6 +6511,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
+        // the size of the letters, right here (Moshe 18.11.2026): the same four sizes as the settings, kept in the account
+        PERSONAL_SETTINGS ? h("div", { class: "me-fs", role: "group", "aria-label": "גודל האות" }, h("span", { class: "me-l", text: "גודל האות" }),
+          h("span", { class: "me-fs-row" }, [["s", "קטן"], ["m", "רגיל"], ["l", "גדול"], ["xl", "גדול מאוד"]].map(function (x, i) {
+            var cur = prefsOf(state.me).font || "m";
+            return h("button", { type: "button", class: "me-fs-b fs-" + x[0], title: x[1], "aria-label": x[1], "aria-pressed": cur === x[0] ? "true" : "false",
+              onclick: function () { prefsOf(state.me).font = x[0]; save(); applyPersonal(); renderMe(); var b2 = document.querySelector(".me-fs-b.fs-" + x[0]); if (b2) b2.focus(); } }, "א");
+          }))) : null,
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
     slot.appendChild(panel);
@@ -6702,6 +6733,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   }
   // coming back to the window: what came in while it was away is read now, if it is there in front of the member
   function readOnReturn() { if (readOnScreen()) renderSide(); }
+  // the place in an open discussion goes to the server when the window goes to the background or closes (stopSave), for the other devices
+  function stopToServer() { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) stopSave(ui.thread, true); }
+  document.addEventListener("visibilitychange", function () { if (document.hidden) stopToServer(); });
+  window.addEventListener("pagehide", stopToServer);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(readOnReturn, 400); });
   window.addEventListener("focus", function () { setTimeout(readOnReturn, 400); });
   function go(sid, tid, pid, fromHist) {
@@ -6712,7 +6747,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // moves: it leaves the address quietly (no new history step, no hashchange), so a reload does not bring the old place back
     if (/^#(m|t|n)-/.test(location.hash || "")) { try { history.replaceState(history.state, "", location.pathname + location.search); } catch (e) {} }
     var leftThread = ui.thread;   // a discussion being left for its list shrinks back into its own row there
-    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread); } }
+    if (leftThread && leftThread !== tid) { clearTimeout(recentY.t); var lsc = document.getElementById("scroller"), ls = space(ui.space); if (lsc && ls && ls.kind !== "chat") { recentY(leftThread, Math.round(lsc.scrollTop)); stopSave(leftThread, true); } }
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
@@ -6877,8 +6912,15 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // the page above it can grow), and whether they had reached its end. In this browser only, the last 200 discussions
   function stopKey() { return "lx-stop:" + (state && state.me || ""); }
   function stopAll() { try { var o = JSON.parse(localStorage.getItem(stopKey()) || "{}"); return o && typeof o === "object" && !Array.isArray(o) ? o : {}; } catch (e) { return {}; } }
-  function stopGet(tid) { var r = stopAll()[tid]; return r && r.p ? r : null; }
-  function stopSave(tid) {
+  // across devices (Moshe 18.11.2026): the stop is also kept in the member's prefs on the server (prefs.stops, the last 60), written when the
+  // discussion is left or the window goes to the background; the newer of the two wins, so the computer, another browser and the installed
+  // app open at the same place. The read marks it leans on are on the server already
+  function stopGet(tid) {
+    var r = stopAll()[tid], sv = state && state.me ? (prefsOf(state.me).stops || {})[tid] : null;
+    if (sv && sv.p && (!r || !r.p || (sv.ts || 0) > (r.ts || 0))) r = sv;
+    return r && r.p ? r : null;
+  }
+  function stopSave(tid, server) {
     var sc = document.getElementById("scroller"), posts = [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]"));
     if (!tid || !sc || !posts.length) return;
     // the message that stands at the reading line (a third of the way down the screen)
@@ -6889,6 +6931,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var ks = Object.keys(o);
     if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
     try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
+    if (server && state && state.me) {
+      var pr = prefsOf(state.me), sv = pr.stops = pr.stops || {}, was = sv[tid];
+      if (was && was.p === o[tid].p && was.end === o[tid].end) return;   // nothing new to send
+      sv[tid] = o[tid];
+      var sk = Object.keys(sv); if (sk.length > 60) sk.sort(function (a, b) { return (sv[a].ts || 0) - (sv[b].ts || 0); }).slice(0, sk.length - 60).forEach(function (k) { delete sv[k]; });
+      saveSoon();
+    }
   }
   // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
   // until the member moves to another page; put into the page already drawn at once
@@ -9121,6 +9170,31 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         done ? h("button", { class: "btn", type: "button", disabled: true }, "איחלת") :
         h("button", { class: "btn mazal-btn", type: "button", onclick: function () { wish(s); closeModal(); toast("האיחול נשלח ל" + user(s.member).name); if (ui.space === "__glance") renderMain(); } }, "מזל טוב!")));
   }
+  // the monthly question (Moshe 18.11.2026): one small window, once a month, asking for an efficiency suggestion; the answer goes to the
+  // management as a contact of type "idea" (the manager's site check reads them)
+  function askIdea() {}
+  function askIdeaMonth() { return new Date().toISOString().slice(0, 7); }
+  function askIdeaDue() {
+    if (!state || !state.me || DEMO_SITE || quietNow() || !me().joined || Date.now() - me().joined < 2 * DAY) return false;
+    return prefsOf(state.me).ideaAsk !== askIdeaMonth();
+  }
+  function askIdeaModal(m) {
+    var ta = h("textarea", { id: "idea-text", rows: 3, maxlength: "1500", placeholder: "במשפט או שניים" });
+    ta.value = m.text || ""; ta.oninput = function () { m.text = ta.value; };
+    setTimeout(function () { ta.focus(); }, 0);
+    function send(e) {
+      e.preventDefault(); var t = cleanPaste(ta.value).trim(); if (!t) { ta.focus(); return; }
+      (state.contacts = state.contacts || []).push({ id: uid("ct"), by: state.me, type: "idea", subject: "הצעת ייעול (השאלה החודשית)", text: t, ts: Date.now(), status: "new" });
+      save(); closeModal(); toast("תודה. ההצעה הגיעה להנהלה.");
+    }
+    return h("form", { class: "modal idea-modal", role: "dialog", "aria-modal": "true", "aria-label": "הצעת ייעול", onsubmit: send },
+      h("h3", { class: "idea-q", text: "איזו הצעת ייעול יש לך לאתר?" }),
+      h("p", { class: "legend", text: "משהו שיכול לעבוד פשוט יותר, מהר יותר או נוח יותר. ההצעה מגיעה להנהלה בלבד." }),
+      ta,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: closeModal }, "לא עכשיו"),
+        h("button", { class: "btn sm", type: "submit" }, "שליחה")));
+  }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];
@@ -10177,7 +10251,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("div", { class: "field" }, "גודל האות בהודעות ובמאמרים",
           h("div", { class: "seg", role: "group", "aria-label": "גודל האות" }, sizes.map(function (x) {
             return h("button", { type: "button", "aria-pressed": (pref.font || "m") === x[0] ? "true" : "false", onclick: function () { pref.font = x[0]; change(); renderMain(); } }, x[1]);
-          }))),
+          })),
+          // how the words will look, at once (Moshe 18.11.2026): the same size the messages, the articles and the chats take
+          h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." })),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
@@ -19170,7 +19246,7 @@ function renderThreadBody(s, t) {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded") closeModal(); } }, box);
     document.body.appendChild(overlay);
