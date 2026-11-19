@@ -31,12 +31,12 @@
     if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
     list.push(a); renderMain();
-    var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file);
+    var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file), sent = null;
     ready.then(function (blob) {
       if (blob.size > MAX_FILE) throw { big: true };
-      a.type = blob.type || a.type; a.size = blob.size;
+      a.type = blob.type || a.type; a.size = blob.size; sent = blob;
       return window.LADAAT_DB.uploadFile(attSpace(key), blob, a.type);
-    }).then(function (path) { a.path = path; delete a.uploading; renderMain(); }, function (e) {
+    }).then(function (path) { a.path = path; delete a.uploading; renderMain(); fileTextPrime(path, sent, a.type); }, function (e) {
       var i = list.indexOf(a); if (i !== -1) list.splice(i, 1);
       renderMain();
       toast(e && e.big ? "הקובץ גדול מדי (עד 20MB)." : e && e.unreadable ? "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG." : "העלאת הקובץ לא הצליחה. נסה שוב.");

@@ -120,7 +120,11 @@
       box.busy = false;
       if (got == null) { box.failed = true; box.done = true; }
       else if (got.blocked) { box.blocked = true; box.done = true; box.items = box.items || []; }
-      else { box.items = (box.items || []).concat(got); if (got.length < 50) box.done = true; }
+      else {
+        box.items = (box.items || []).concat(got); if (got.length < 50) box.done = true;
+        // a message found by the words of its attached file shows which file, and the piece around them (38)
+        fileSnippets(got, box.q).then(function () { if (ui.srv === box && ui.space === "__search") renderMain(); });
+      }
       if (ui.srv === box && ui.space === "__search") renderMain();
     });
   }
@@ -313,6 +317,7 @@
       threads.sort(function (a, b) { return tex[b.id] - tex[a.id] || threadScore(b) - threadScore(a); });
     }
     function excerpt(x) {
+      if (x.p.fileHit) return "בקובץ: " + x.p.fileHit.name + " · " + x.p.fileHit.snippet;
       var src = (x.p.sources || []).find(function (y) { return (y.ref + " " + y.text).toLowerCase().indexOf(ql) !== -1; });
       var ptxt = plain(x.p.text);
       var text = ptxt.toLowerCase().indexOf(ql) !== -1 ? ptxt : src ? "מקור: " + src.ref + " · " + src.text : ptxt;
