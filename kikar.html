@@ -1679,13 +1679,12 @@ html .modal.idea-modal textarea:focus, html .modal.idea-modal textarea:focus-vis
 .main.glance > .head .btn.quiet.sm:hover, .main.glance > .head .btn.quiet.sm:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .main.glance > .head .btn.quiet.sm[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 /* one bubble over selected words (Moshe 19.11.2026; 16-postmodern: mn-pill, 01-core-switches: lx-quote): the site's paper, a thin line, a soft
-   shadow and a small point toward the words; "ציטוט" on the right, "הערה בשוליים" on the left, a thin line between. No motion of its own */
-body .mn-pill.sel-bubble, body .lx-quote { display: inline-flex; align-items: stretch; padding: 0; border: 1px solid var(--line); border-radius: var(--r-s);
+   shadow, round ends (Moshe 19.11.2026: no point, rounder); "ציטוט" on the right, "הערה בשוליים" on the left, a thin line between. No motion of its own */
+body .mn-pill.sel-bubble, body .lx-quote { display: inline-flex; align-items: stretch; padding: 0; border: 1px solid var(--line); border-radius: var(--r-pill);
   background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); box-shadow: 0 1px 2px rgb(15 35 64 / .06), 0 8px 22px -12px rgb(15 35 64 / .3); animation: none !important; }
-body .mn-pill.sel-bubble::after, body .lx-quote::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: inherit;
-  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+body .mn-pill.sel-bubble::after, body .lx-quote::after { content: none; }   /* no point (Moshe 19.11.2026) */
 body .mn-pill.sel-bubble button { border: 0; border-radius: 0; background: none; padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); cursor: pointer; }
-body .mn-pill.sel-bubble button:first-child { border-radius: 0 var(--r-s) var(--r-s) 0; } body .mn-pill.sel-bubble button:last-child { border-radius: var(--r-s) 0 0 var(--r-s); }
+body .mn-pill.sel-bubble button:first-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; padding-inline-start: 16px; } body .mn-pill.sel-bubble button:last-child { border-radius: var(--r-pill) 0 0 var(--r-pill); padding-inline-end: 16px; }
 body .mn-pill.sel-bubble button:hover, body .mn-pill.sel-bubble button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 body .mn-pill.sel-bubble .sb-sep { width: 1px; margin: 7px 0; background: var(--line); }
 body .lx-quote { padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); }
