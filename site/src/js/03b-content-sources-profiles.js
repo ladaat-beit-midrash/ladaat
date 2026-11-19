@@ -190,7 +190,49 @@
               return h("button", { type: "button", title: snippet(p.text || "", 120), onclick: function () { closeModal(); go(s.id, t.id, p.id); } }, user(p.author).name + " · " + day.format(p.ts));
             })));
       })) : null,
+      threadSourcesMore(s, t, list),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
+  }
+  // ״מקורות שכדאי להכיר״ (משה 19.11.2026): שניים או שלושה מקורות שעוד לא הובאו, מהמשימה tsrc. התשובה נשמרת לכל הדיון בשרת (כמו faces).
+  // מוצג רק מקור שקיים בקטלוג של אוצריא (otzResolve): מראה מקום שלא נמצא שם יורד, כך שמקור מומצא לא מגיע לחבר.
+  // תוכן לנשואים: התשובה נשארת אצל מי ששאל, והמטמון נפתח רק למי שמחזיק באותו תוכן בדיוק
+  function threadSourcesMore(s, t, have) {
+    if (!FEATURES.ai) return null;
+    var V = ui.tsrcAI = ui.tsrcAI || {}, v = V[t.id];
+    // the demonstration (kikar.html without login) shows how it looks, with a fixed example
+    if (!LIVE && !v) v = V[t.id] = { items: [{ ref: "ברכות ח ע״א", why: "על לימוד בציבור ועל ״המתפלל עם הציבור״, שהדיון נוגע בו." },
+      { ref: "רמב״ם הלכות תלמוד תורה פרק א הלכה ח", why: "חובת לימוד התורה לכל אדם, עני ועשיר, בריא וחולה." }] };
+    if (LIVE && (!sample || !aiUse("tsrc", s))) return null;
+    if (!v) {
+      v = V[t.id] = { busy: true };
+      (function ask(ok) {
+        if (!ok) return aiGate("tsrc", [s], function (cs) { ask({ consent: cs }); });
+        if (!charge("tsrc")) { v.busy = false; v.none = true; return; }
+        aiBegin();
+        var live = t.posts.filter(function (p) { return !p.deleted && !p.pending; }).slice(0, 40);
+        var input = "נושא הדיון: " + t.title + "\n\nהמקורות שכבר הובאו: " + (have.map(function (e) { return e.ref; }).join(", ") || "אין") +
+          "\n\nהדיון:\n" + live.map(function (p) { return "— " + aiName(p.author) + ": " + aiText(plain(p.text || "")).slice(0, 1200); }).join("\n");
+        aiSend([s], ok.consent);
+        Promise.all([sample.json(input.slice(0, 38000), { cache: false }), otzCatalog()]).then(function (r) {
+          var cat = r[1], seen = {};
+          have.forEach(function (e) { seen[otzNorm(e.ref)] = 1; });
+          var list = (r[0] && Array.isArray(r[0].sources) ? r[0].sources : []).map(function (x) { return { ref: String(x && x.ref || "").trim().slice(0, 120), why: String(x && x.why || "").trim().slice(0, 240) }; })
+            .filter(function (x) { return x.ref && !seen[otzNorm(x.ref)] && cat && otzResolve(cat, x.ref); }).slice(0, 3);
+          V[t.id] = list.length ? { items: list } : { none: true };
+        }, function () { refund("tsrc"); V[t.id] = { none: true }; }).then(function () { if (ui.modal && ui.modal.kind === "threadSources") renderModal(); });
+      })();
+    }
+    return h("div", { class: "tsrc-more" },
+      h("h4", { text: "מקורות שכדאי להכיר" }),
+      v.busy ? h("p", { class: "legend", text: "מחפש מקורות…" })
+      : v.none ? h("p", { class: "legend", text: "לא נמצא כרגע מקור שאפשר לסמוך עליו." })
+      : [h("ol", { class: "tsrc-list" }, v.items.map(function (e) {
+          return h("li", null,
+            h("div", { class: "tsrc-ref" },
+              h("button", { class: "tsrc-open", type: "button", title: "פתיחת המקור", onclick: function () { openModal({ kind: "source", src: { ref: e.ref } }); } }, e.ref),
+              otzariaLink(e.ref)),
+            e.why ? h("div", { class: "tsrc-who", text: e.why }) : null);
+        })), aiNote()]);
   }
   function sourcesEl(p) {
     return (p.sources || []).map(function (x) {

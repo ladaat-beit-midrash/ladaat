@@ -26,7 +26,7 @@ type Answer = { text: string; tin: number; tout: number };
 
 // the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
 const ROUTES: Record<string, string> = {
-  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini",
+  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini",
   ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
 };
 const KINDS = Object.keys(ROUTES);
@@ -35,7 +35,7 @@ const ADMIN_KINDS = ["learn", "tags", "advise"];
 const AUTO_KINDS = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
 // the longest prompt each free task may send, so the free key cannot become anyone's general chatbot
 // daf and chazara carry the real text of the dafim from the Otzaria library (site/functions/sources)
-const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000, views: 60000, chorus: 20000, faces: 40000 };
+const MAX_FREE: Record<string, number> = { title: 8000, flag: 6000, daf: 30000, chazara: 40000, tags: 80000, learn: 200000, advise: 60000, invite: 6000, monthly: 160000, views: 60000, chorus: 20000, faces: 40000, tsrc: 40000 };
 // the longest prompt for a task that is normally Claude's but that the member chose to send to Gemini (the same cap idea as MAX_FREE)
 const MAX_CHOSEN: Record<string, number> = { ask: 60000, post: 60000, summary: 120000, sheet: 60000, digest: 60000, dafdeep: 60000 };
 // autoDaily (update-89): the most the tasks that run by themselves (flag, tags, the weekly and monthly texts...) may take in a day,
@@ -68,7 +68,7 @@ function modelLimits(model: string, c: any) {
 // the members' questions on the strong model (Moshe 15.11.2026): only while the strong model's day, on all keys, has room past the share
 // kept for the guard and the monthly texts (settings.ai.askStrongKeep: a share 0..1, 0.6 by default). Counted like guard_model_used (Google's
 // day starts at midnight in California)
-const MEMBER_STRONG = ["ask"];
+const MEMBER_STRONG = ["ask", "tsrc"];
 async function memberStrong(admin: any, c: any): Promise<string | null> {
   const strong = /^[a-z0-9.\-]+$/.test(c.askModel || "") ? c.askModel : "gemini-3.6-flash";
   const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
@@ -336,6 +336,12 @@ const PROMPTS: Record<string, string> = {
     "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
     "החזר את הפסקה בלבד: בלי כותרת, בלי ברכה, בלי רשימות ובלי Markdown.\n" +
     "פשוט, כמו שחבר מספר לחבר: בלי ״התאפיין״, ״עמוקים״, ״מרתקים״. הסימון [ציטוט נבחר] הוא רק רמז למשקל: אל תזכיר אותו, את הוועדה או את הבחירה בטקסט עצמו.",
+  // ״מקורות שכדאי להכיר״ בדיון (משה 19.11.2026): שניים או שלושה מקורות מאוצריא, רק כשבטוחים. הדפדפן מראה רק מקור שקיים בקטלוג של אוצריא
+  tsrc: "תפקידך: להציע לחברי בית המדרש שניים או שלושה מקורות שכדאי להכיר בנושא הדיון שלפניך, שעוד לא הובאו בו.\n" +
+    "רק מקורות שאתה בטוח בהם לגמרי, עם מראה מקום מדויק בכתיב רגיל: ״ברכות ח ע״א״, ״רמב״ם הלכות תפילה פרק ד הלכה טו״, ״שולחן ערוך אורח חיים סימן צח״, ״משנה ברכות פרק ב משנה א״.\n" +
+    "לכל מקור משפט אחד קצר: למה הוא נוגע לדיון. בלי ציטוט, בלי פירוש ארוך.\n" +
+    "כשאינך בטוח במראה מקום, אל תכלול אותו. עדיף מקור אחד בטוח משלושה מפוקפקים, ועדיף רשימה ריקה ממקור מומצא.\n" +
+    "החזר JSON בלבד: {\"sources\": [{\"ref\": \"מראה המקום\", \"why\": \"משפט אחד\"}]}.",
   // the representative's welcome to a new member (Moshe 19.11.2026; update-157)
   welcome: "תפקידך: נציג ה-AI של בית המדרש ״לדעת״, הכותב הודעת ברוך הבא לחבר חדש, בשיחה פרטית שלו איתך, כמה ימים אחרי שהצטרף.\n" +
     "כתוב שתי שורות קצרות, חמות וטבעיות, ביחיד, בגובה העיניים: ברכה פשוטה, ואמירה כנה שאתה עוזר AI ושאפשר לכתוב לך כאן כל שאלה, בקשה או הערה על האתר.\n" +
@@ -713,7 +719,7 @@ Deno.serve(async (req) => {
 
     // a task made once for everyone (the daily review questions) comes from the cache. The key is a fingerprint of the request itself,
     // never a name the browser sends: a member can only ever store the honest answer to that very request
-    const cacheKey = ["chazara", "views", "faces"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+    const cacheKey = ["chazara", "views", "faces", "tsrc"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
       new TextEncoder().encode(systemFor(kind, "gemini", !!body.json, c.prompts || {}) + "\u0000" + JSON.stringify(turns))))].map((x) => x.toString(16).padStart(2, "0")).join("") : null;
     if (cacheKey) {
       const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
