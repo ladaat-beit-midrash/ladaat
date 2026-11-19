@@ -336,6 +336,11 @@ const PROMPTS: Record<string, string> = {
     "רק מה שנכתב בדיונים, בנאמנות, בלי דעה משלך ובלי להכריע במחלוקת. שמות רק כפי שהם מופיעים בחומר. לשון בית מדרשית, מכובדת ופשוטה, בלי סופרלטיבים ובלי סימני קריאה.\n" +
     "החזר את הפסקה בלבד: בלי כותרת, בלי ברכה, בלי רשימות ובלי Markdown.\n" +
     "פשוט, כמו שחבר מספר לחבר: בלי ״התאפיין״, ״עמוקים״, ״מרתקים״. הסימון [ציטוט נבחר] הוא רק רמז למשקל: אל תזכיר אותו, את הוועדה או את הבחירה בטקסט עצמו.",
+  // the representative's welcome to a new member (Moshe 19.11.2026; update-157)
+  welcome: "תפקידך: נציג ה-AI של בית המדרש ״לדעת״, הכותב הודעת ברוך הבא לחבר חדש, בשיחה פרטית שלו איתך, כמה ימים אחרי שהצטרף.\n" +
+    "כתוב שתי שורות קצרות, חמות וטבעיות, ביחיד, בגובה העיניים: ברכה פשוטה, ואמירה כנה שאתה עוזר AI ושאפשר לכתוב לך כאן כל שאלה, בקשה או הערה על האתר.\n" +
+    "בחר דיון פתוח אחד מהרשימה שכדאי לו להציץ בו: לפי מה שכתב על עצמו או מה שהוא לומד, ואם אין קשר ברור, את הפעיל ביותר. אל תכתוב את שם הדיון או קישור בטקסט: הם מתווספים לבד.\n" +
+    "בלי מליצה, בלי סימני קריאה, בלי ״ברוכים הבאים״ ברבים, בלי להמציא שום פרט עליו. החזר JSON בלבד: {\"text\": \"שתי השורות\", \"thread\": \"מזהה הדיון שבחרת\"}.",
   // the personal addition under the general weekly summary (Moshe 18.11.2026): only what is his, never a repeat, and nothing when nothing is real
   weekly_personal: "תפקידך: כותב תוספת אישית קצרה למייל השבועי של חבר בבית המדרש ״לדעת״. מעליה במייל כבר מופיע הסיכום הכללי של השבוע, שכל החברים מקבלים.\n" +
     "קיבלת: את הסיכום הכללי, נתונים על השבוע שלו, ואת ההודעות של השבוע בדיונים הפתוחים שבהם כתב או שהוא עוקב אחריהם.\n" +
@@ -581,6 +586,15 @@ Deno.serve(async (req) => {
         const pairs = await mindHeart(rows || [], await quoteThreads(admin), (system, user) => PROVIDERS.gemini([{ role: "user", content: user }], system, true, { ...b3, geminiModel: strong3, gate: gate3 }),
           (x) => ad3?.id ? admin.rpc("ai_charge", { member: ad3.id, kind: "weekly", credits: 0, usd: 0, tin: x.tin, tout: x.tout, provider: "gemini" }) : Promise.resolve());
         return reply({ days, messages: (rows || []).length, pairs });
+      }
+      // the representative's welcome to new members (update-157, welcome_call): a few at a time, from the database with the vault key
+      if (peek?.kind === "welcome" && typeof peek.key === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const job = welcomeRun(admin, peek.key);
+        // deno-lint-ignore no-explicit-any
+        (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
+        return reply({ started: true });
       }
       // the watcher's runs (update-99, guard_call): sweep, night, week
       if (peek?.kind === "guard_run" && typeof peek.key === "string" && ["sweep", "night", "week"].includes(peek.mode)) {
@@ -1268,6 +1282,61 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     }
   }
   return { period, made: made.length, failed: failed.length, left: Math.max(0, (due || []).length - made.length - failed.length), stop: stop || undefined };
+}
+
+// ---------- the welcome (Moshe 19.11.2026; update-157) ----------
+// Once for each new member: two warm lines in his own "עוזר AI" chat (made when he has none), honest that it is an AI, and one open discussion
+// worth a look, chosen by what he wrote about himself or the liveliest one. The discussions come from digest_source only (open places, never
+// married-only content or a closed tag). Gemini's free tier, as a job in the background; a member whose text failed waits for the next hour
+const WELCOME_SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+async function welcomeRun(admin: any, key: string): Promise<void> {
+  try {
+    const { data: rows, error } = await admin.rpc("welcome_due", { key, n: 3 });
+    if (error || !rows?.length) return;
+    const [{ data: sb }, { data: sa }, { data: ad }] = await Promise.all([
+      admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle(),
+      admin.from("profiles").select("id").eq("is_admin", true).order("joined_at").limit(1).maybeSingle()]);
+    const b = sb?.value || {}, c = sa?.value || {};
+    if (c.enabled === false || c.features?.welcome?.on === false || !ad?.id) return;
+    // the open discussions of the last two weeks, the liveliest first
+    const to = new Date(), from = new Date(to.getTime() - 14 * 86400000);
+    const { data: src } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
+    const by: Record<string, { id: string; title: string; n: number }> = {};
+    for (const r of src || []) { const t = by[r.thread_id] = by[r.thread_id] || { id: String(r.thread_id), title: String(r.title || ""), n: 0 }; t.n++; }
+    const open = Object.values(by).filter((t) => t.title).sort((x, y) => y.n - x.n).slice(0, 10);
+    const gate = gateOf(admin, ad.id, "welcome", c, { bg: true });
+    const ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/g;
+    for (const m of rows) {
+      const facts = "החבר החדש: " + String(m.name || "").slice(0, 60) + (m.title ? " (" + String(m.title).slice(0, 80) + ")" : "") + "\n" +
+        "מה שכתב על עצמו: " + (String(m.bio || "").trim().slice(0, 600) || "(לא כתב)") + "\n" +
+        "מה הוא לומד עכשיו: " + (String(m.learning_now || "").trim().slice(0, 200) || "(לא כתב)") + "\n\n" +
+        "דיונים פתוחים בבית המדרש (מזהה · כותרת · הודעות בשבועיים):\n" + (open.map((t) => t.id + " · " + t.title + " · " + t.n).join("\n") || "(אין)");
+      let d: any = null, tin = 0, tout = 0;
+      try {
+        const a = await PROVIDERS.gemini([{ role: "user", content: facts }], systemFor("welcome", "gemini", true, c.prompts || {}), true, { ...b, gate });
+        tin = a.tin; tout = a.tout; d = parseJSON(a.text);
+      } catch (e) { if (e instanceof AIError && ["free_quota", "model_day", "rate_limited"].includes(e.code)) return; continue; }
+      await admin.rpc("ai_charge", { member: ad.id, kind: "welcome", credits: 0, usd: 0, tin, tout, provider: "gemini" });
+      const lines = String(d?.text || "").replace(ALIEN, "").replace(/[*#_`>]/g, "").trim().slice(0, 500);
+      if (lines.length < 20) continue;
+      const pick = open.find((t) => t.id === String(d?.thread || "")) || open[0];
+      // when the lines already name the discussion, only its link is added
+      const named = !!pick && lines.includes(pick.title);
+      const text = lines + (pick ? (named ? "\n" : "\n\nאולי יעניין אותך: ״" + pick.title + "״\n") + WELCOME_SITE + "#t-" + pick.id : "");
+      // his own chat with the representative, or a new one (the management's way: owned by the management, he its only member)
+      let space = m.space_id as string | null;
+      if (!space) {
+        const { data: ns, error: se } = await admin.from("spaces").insert({ kind: "chat", is_public: false, name: "עוזר AI", owner: ad.id }).select("id").single();
+        if (se || !ns) continue;
+        space = ns.id;
+        const { error: me } = await admin.from("space_members").insert({ space_id: space, member_id: m.member_id });
+        if (me) continue;
+      }
+      const { data: po, error: pe } = await admin.from("posts").insert({ space_id: space, thread_id: null, author: null, by_ai: true, asked_by: ad.id, text }).select("id").single();
+      if (pe || !po) continue;
+      await admin.from("ai_welcome").insert({ member_id: m.member_id, space_id: space, post_id: po.id });
+    }
+  } catch (e) { console.error("welcome", String((e as Error).message || e)); }
 }
 
 // ---------- GUARD-BEGIN: the watcher (משרד/רוח). Its prompts and fixed examples are copied word for word from משרד/רוח/הנחיות-משגיח.md ----------
