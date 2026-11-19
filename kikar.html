@@ -11101,7 +11101,7 @@ function renderThreadBody(s, t) {
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
           followBtn(t), saveBtn(t, null), copyThreadBtn(s, t),
           // ״מקורות של הדיון״ (משה 19.11.2026): המקורות שהובאו בדיון, ומקורות שכדאי להכיר
-          THREAD_SOURCES && s.kind === "forum" && t.kind !== "inspiration" ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות של הדיון") : null,
+          THREAD_SOURCES && s.kind === "forum" && t.kind !== "inspiration" ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות של הדיון") : null,
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
@@ -17867,7 +17867,7 @@ function renderThreadBody(s, t) {
   // זו הצעה בלבד: החבר רואה אותה ולוחץ ״להחליף״ (הכותרת והפסקה הראשונה מתחלפות) או ״לא״. בחינם, ב-Gemini (המשימה title)
   function phraseBox(s, titleId, bodyId, err) {
     var P = ui.phrase = ui.phrase || {}, v = P[titleId];
-    var btn = h("button", { class: "btn sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
+    var btn = h("button", { class: "btn quiet sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
     if (!v || !v.title) return h("div", { class: "row" }, btn);
     return h("div", { class: "phrase-offer" },
       h("div", { class: "legend", text: "הצעת ניסוח. התוכן והטענות שלך לא השתנו." }),
