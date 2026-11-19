@@ -150,12 +150,15 @@
     var marks = (allWeek || xs).reduce(function (n, x) { return n + glLikes(x.p); }, 0);
     var figPosts = (allWeek || xs).length, writers = Object.keys(people).length;
     if (srvWeek && srvWeek.totals) { figPosts = srvWeek.totals.posts; threadsNew = srvWeek.totals.threads; marks = srvWeek.totals.marks; writers = srvWeek.totals.writers; }
-    function fig(n, label) { return h("div", { class: "wk-fig" }, h("b", { text: String(n) }), h("span", { text: label })); }
+    // the figures are the server's, for the last seven days (a member's report, 18.11.2026: "85 הודעות כבר חודש"): until it answers they wait ("…")
+    // instead of a count of the few days this page holds, and the words and the title say which days
+    var wait = glWaiting(), per = "בשבעת הימים האחרונים, בכל המרחבים";
+    function fig(n, label) { return h("div", { class: "wk-fig", title: per }, h("b", { text: wait ? "…" : String(n) }), h("span", { text: label })); }
     if (glCfg("week").hidden) return null;
     var wtx = glText("week", "השבוע בבית המדרש", "");
     return h("section", { class: "wk-card" },
       h("div", { class: "wk-head" }, h("span", { class: "wk-kicker", text: wtx.title }), wtx.sub ? h("p", { class: "wk-sub", text: wtx.sub }) : null, h("h3", { text: figPosts ? "שבוע של תורה" : "שבוע שקט" })),
-      h("div", { class: "wk-figs" }, fig(figPosts, "הודעות"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
+      h("div", { class: "wk-figs" }, fig(figPosts, "הודעות השבוע"), fig(threadsNew, "דיונים חדשים"), fig(writers, "חברים כתבו"), fig(marks, "סימונים")),
       h("div", { class: "wk-row" },
         // the hot discussion is shown by its opening message, so it never repeats the chiddush beside it
         hot ? h("div", { class: "wk-part" }, h("span", { class: "wk-label", text: "הדיון החם" }), glPost({ p: hot.x.t.posts.find(function (q) { return !q.deleted; }) || hot.x.p, s: hot.x.s, t: hot.x.t }, hot.n + " הודעות השבוע")) : null,
