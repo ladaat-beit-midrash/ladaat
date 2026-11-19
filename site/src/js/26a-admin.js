@@ -380,7 +380,8 @@
   }
   function weekData() {
     if (!LIVE) return weekDemo();
-    if (!WEEK.busy && (!WEEK.data || Date.now() - WEEK.at > 10 * 60000) && window.LADAAT_DB && window.LADAAT_DB.client) {
+    // asked again only after ten minutes, also after a failure (otherwise a missing admin_week would ask on every drawing)
+    if (!WEEK.busy && (!WEEK.at || Date.now() - WEEK.at > 10 * 60000) && window.LADAAT_DB && window.LADAAT_DB.client) {
       WEEK.busy = true;
       window.LADAAT_DB.client.rpc("admin_week", {}).then(function (r) {
         WEEK.busy = false; WEEK.at = Date.now();
