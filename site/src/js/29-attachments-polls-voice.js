@@ -553,7 +553,7 @@
   // זו הצעה בלבד: החבר רואה אותה ולוחץ ״להחליף״ (הכותרת והפסקה הראשונה מתחלפות) או ״לא״. בחינם, ב-Gemini (המשימה title)
   function phraseBox(s, titleId, bodyId, err) {
     var P = ui.phrase = ui.phrase || {}, v = P[titleId];
-    var btn = h("button", { class: "btn quiet sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
+    var btn = h("button", { class: "btn sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
     if (!v || !v.title) return h("div", { class: "row" }, btn);
     return h("div", { class: "phrase-offer" },
       h("div", { class: "legend", text: "הצעת ניסוח. התוכן והטענות שלך לא השתנו." }),

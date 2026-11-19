@@ -60,7 +60,7 @@
 .adm-calm { color: var(--muted); font-size: .94rem; padding: 6px 2px; }
 .adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: var(--surface); color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
 .adm-tool:hover, .adm-tool:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
-.dec-list, .adm-groups, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
+.dec-list, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
 .dec-list { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
 .dec + .dec { border-top: 1px solid var(--line); }
 .dec-line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
@@ -73,14 +73,14 @@
 .handled li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: .94rem; }
 .handled li::before { content: "✓"; color: var(--accent); font-size: .8rem; }
 .handled .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.adm-group { display: grid; grid-template-columns: 270px 1fr; gap: 6px 18px; padding: 12px 0; align-items: start; }
-.adm-group + .adm-group { border-top: 1px solid var(--line); }
-.adm-gname { display: flex; flex-direction: column; gap: 2px; }
-.adm-gname b { font-family: var(--f-display); font-size: 1.05rem; color: var(--accent); }
-.adm-gname span { color: var(--muted); font-size: .84rem; line-height: 1.5; }
-.adm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 2px; }
-.adm-more { font-size: .84rem; }
-.adm-group .admin-prefs { grid-column: 1 / -1; margin: 6px 0 0; }
+.adm-sub { margin: 0 0 8px; font-family: var(--f-display); font-size: 1rem; font-weight: 600; color: var(--muted); }
+.adm-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.adm-tile { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: start; min-height: 84px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
+.adm-tile:hover, .adm-tile:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.adm-tile b { font-family: var(--f-display); font-size: 1.02rem; color: var(--accent); padding-inline-end: 26px; }
+.adm-tile .adm-desc { color: var(--muted); font-size: .82rem; line-height: 1.5; }
+.adm-tile .adm-count { position: absolute; top: 10px; inset-inline-end: 12px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--surface); font-size: .74rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.adm-sec .admin-prefs { margin-top: 10px; }
 /* "השבוע בבית המדרש" */
 .wk-note { background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--gilt); border-radius: var(--r-m); padding: 14px 18px; margin-bottom: 18px; line-height: 1.75; }
 .wk-note.empty { color: var(--muted); border-inline-start-color: var(--line); }
