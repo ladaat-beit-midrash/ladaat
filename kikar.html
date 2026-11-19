@@ -15354,8 +15354,12 @@ function renderThreadBody(s, t) {
     if (/:\d+ · /.test(pl) || /^promise · /.test(pl)) return { title: "תקלה בקוד האתר", what: "משהו באתר נשבר בדפדפן של חבר, ולרוב הדף ממשיך לעבוד חלקית. הבדיקה היומית קוראת זאת ומתקנת." };
     return null;
   }
+  // "תקלות ותיקונים" (Moshe 19.11.2026): everything about faults in one window. The members' reports of a fault (contacts of type bug, also the
+  // flag's, with its screenshot), the faults the site met by itself (bug_marks), and what was fixed. The other contacts stay in "פניות להנהלה"
   function renderBugs() {
     var list = bugList(), open = list.filter(function (b) { return b.status !== "resolved"; }), done = list.filter(function (b) { return b.status === "resolved"; });
+    var reports = (state.contacts || []).filter(function (c) { return c.type === "bug"; }).sort(function (a, b) { return b.ts - a.ts; });
+    var repOpen = reports.filter(function (c) { return c.status === "new"; }), repDone = reports.filter(function (c) { return c.status !== "new"; });
     function row(b) {
       var info = bugInfo(b);
       return h("li", null,
@@ -15371,13 +15375,21 @@ function renderThreadBody(s, t) {
           save(); renderMain();
         } }, icon(b.status === "resolved" ? "reply" : "tick"), b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
     }
+    // what was fixed: the members' reports and the site's own faults together, newest first
+    var fixed = repDone.map(function (c) { return { ts: c.handledAt || c.ts, el: contactItem(c) }; })
+      .concat(done.map(function (b) { return { ts: b.resolvedAt || b.last, el: h("div", { class: "panel" }, h("ul", { class: "inv-list" }, row(b))) }; }))
+      .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 30);
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
-        h("h2", { text: "עוזר באגים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      h("p", { class: "legend", text: "התקלות שהאתר נתקל בהן אצל חברים, ומשימות מתוזמנות שנכשלו, מקובצות לפי סוג. בכל לילה נבדק מה חדש ומה חזר אחרי שסומן כטופל, ובדיקה יומית קוראת את הרשימה הזו ומתקנת את הקוד." }),
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+        h("h2", { text: "תקלות ותיקונים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      h("p", { class: "legend", text: "כל מה שקשור לתקלות, בחלון אחד: מה שחברים דיווחו, מה שהאתר נתקל בו בעצמו, ומה כבר תוקן. המנהל קורא כאן, מתקן, ומסמן." }),
+      h("h3", { class: "disc-head", text: "דיווחים של חברים" + (repOpen.length ? " (" + repOpen.length + ")" : "") }),
+      repOpen.length ? repOpen.map(contactItem) : h("div", { class: "panel empty", text: "אין דיווחים פתוחים." }),
+      h("h3", { class: "disc-head", text: "תקלות שהאתר נתקל בהן" + (open.length ? " (" + open.length + ")" : "") }),
+      h("p", { class: "legend", text: "תקלות אצל חברים ומשימות מתוזמנות שנכשלו, מקובצות לפי סוג. בכל לילה נבדק מה חדש ומה חזר אחרי שסומן כטופל." }),
       open.length ? h("div", { class: "panel" }, h("ul", { class: "inv-list" }, open.map(row))) : h("div", { class: "panel empty", text: "אין תקלות פתוחות." }),
-      done.length ? [h("h3", { class: "disc-head", text: "טופלו" }), h("div", { class: "panel" }, h("ul", { class: "inv-list" }, done.slice(0, 30).map(row)))] : null);
+      fixed.length ? [h("h3", { class: "disc-head", text: "מה תוקן" }), fixed.map(function (x) { return x.el; })] : null);
   }
 
   // ---------- writing to the management: a bug, a request, a suggestion ----------
@@ -15444,32 +15456,39 @@ function renderThreadBody(s, t) {
     wrap.appendChild(link);
     return wrap;
   }
+  // one contact, as a card: in "פניות להנהלה", and a report of a fault in "תקלות ותיקונים"
+  function contactItem(c) {
+    return h("div", { class: "panel inbox-item" + (c.status === "new" ? " new" : "") },
+      h("div", { class: "row", style: "gap:10px" }, avatar(c.by),
+        h("div", { style: "flex:1;min-width:0" },
+          h("div", { class: "row", style: "gap:8px" }, nameBtn(c.by), h("span", { class: "ct-badge ct-" + c.type, text: contactLabel(c.type) }),
+            c.status === "new" ? h("span", { class: "new-chip", text: "חדשה" }) : h("span", { class: "where", text: "טופלה " + ago(c.handledAt) })),
+          h("div", { class: "where", text: dfmt.format(c.ts) + " · " + ago(c.ts) }))),
+      c.subject ? h("b", { class: "inbox-subj", text: cleanPaste(c.subject) }) : null,
+      bodyEl(cleanPaste(c.text)),
+      c.type === "bug" ? inboxShot(c) : null,
+      h("div", { class: "row end" },
+        h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
+        c.status === "new"
+          ? h("button", { class: "act", type: "button", onclick: function () {
+              c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
+              if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
+              adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
+            } }, icon("tick"), "סימון כטופלה")
+          : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, icon("reply"), "החזרה לפתוחות")));
+  }
   function renderInbox() {
-    var all = (state.contacts || []).slice().sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
+    // a report of a fault lives in "תקלות ותיקונים" (Moshe 19.11.2026); here the requests, suggestions and the rest
+    var all = (state.contacts || []).filter(function (c) { return c.type !== "bug"; })
+      .sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
+    var fresh = all.filter(function (c) { return c.status === "new"; }).length;
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
-        h("h2", { text: "פניות להנהלה" }), h("span", { class: "chip lock", text: contactsNew() + " חדשות" })),
-      all.length ? all.map(function (c) {
-        return h("div", { class: "panel inbox-item" + (c.status === "new" ? " new" : "") },
-          h("div", { class: "row", style: "gap:10px" }, avatar(c.by),
-            h("div", { style: "flex:1;min-width:0" },
-              h("div", { class: "row", style: "gap:8px" }, nameBtn(c.by), h("span", { class: "ct-badge ct-" + c.type, text: contactLabel(c.type) }),
-                c.status === "new" ? h("span", { class: "new-chip", text: "חדשה" }) : h("span", { class: "where", text: "טופלה " + ago(c.handledAt) })),
-              h("div", { class: "where", text: dfmt.format(c.ts) + " · " + ago(c.ts) }))),
-          c.subject ? h("b", { class: "inbox-subj", text: cleanPaste(c.subject) }) : null,
-          bodyEl(cleanPaste(c.text)),
-          c.type === "bug" ? inboxShot(c) : null,
-          h("div", { class: "row end" },
-            h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
-            c.status === "new"
-              ? h("button", { class: "act", type: "button", onclick: function () {
-                  c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
-                  if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
-                  adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
-                } }, icon("tick"), "סימון כטופלה")
-              : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, "החזרה לפתוחות")));
-      }) : h("div", { class: "panel empty", text: "אין פניות עדיין." }));
+        h("h2", { text: "פניות להנהלה" }), h("span", { class: "chip lock", text: fresh ? fresh + " חדשות" : "אין חדשות" })),
+      h("p", { class: "legend" }, "בקשות, המלצות ושאר מה שהחברים כותבים להנהלה. דיווחים על תקלות נמצאים ב",
+        h("button", { class: "act", type: "button", onclick: function () { go("__bugs"); } }, "תקלות ותיקונים"), "."),
+      all.length ? all.map(contactItem) : h("div", { class: "panel empty", text: "אין פניות עדיין." }));
   }
   function appsWaiting() { return (state.applications || []).filter(function (a) { return a.status === "pending"; }).length;
   }
@@ -15662,11 +15681,12 @@ function renderThreadBody(s, t) {
         K("יועץ ה-AI", "ההצעות של היועץ ושל הנציג, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
         K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); })], ai),
-      F("mail", "דואר ופניות", "מיילים לחברים, גשר המייל, ומה שהחברים כותבים להנהלה", [
+      F("faults", "תקלות ופניות", "מה שהחברים כותבים להנהלה, והתקלות באתר ומה שתוקן", [
+        K("תקלות ותיקונים", "דיווחי החברים על תקלות, מה שהאתר נתקל בו, ומה כבר תוקן. בחלון אחד", function () { go("__bugs"); }),
+        K("פניות להנהלה", "בקשות והמלצות מהחברים. המנהל עונה ומסמן", function () { go("__inbox"); })]),
+      F("mail", "דואר", "מיילים לחברים, וגשר המייל למי שמגיע רק משם", [
         K("מייל לחברים", "מייל חופשי מכתובת האתר, לחברים שנבחרו", function () { ui.notice = null; go("__notice"); }),
-        K("גשר מייל", "חבר שמגיע לאתר רק דרך המייל, ומשיב משם", function () { bridgeData = null; go("__bridge"); }),
-        K("פניות להנהלה", "דיווחי תקלות, בקשות והצעות מהחברים. המנהל עונה ומסמן", function () { go("__inbox"); }),
-        K("עוזר באגים", "תקלות שהאתר נתקל בהן אצל חברים. המנהל מתקן", function () { go("__bugs"); })]),
+        K("גשר מייל", "חבר שמגיע לאתר רק דרך המייל, ומשיב משם", function () { bridgeData = null; go("__bridge"); })]),
       ai ? K("כספים", pricesStale() ? "קופת הקרדיטים. המחירים לא נבדקו יותר מחודש" : "קופת הקרדיטים: כמה שילמו החברים, כמה עלה, ומצב המרווח", function () { go("__ledger"); }) : null,
       F("site", "אתר והגדרות", "השבוע בבית המדרש, הטקסטים, המתגים ויומן הפעולות", [
         K("השבוע בבית המדרש", "סיכום השבוע: מי הצטרף, מה נכתב, ומה תוקן", function () { go("__week"); toTop(); }),
