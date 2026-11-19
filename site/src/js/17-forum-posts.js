@@ -369,22 +369,24 @@
   function likeButton(p, likedMe) {
     var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
       var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
-      return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label,
+      return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label, "data-rx": e,
         onclick: function (ev) {
           ev.stopPropagation();
-          var j = likeJust; likeJust = null;
-          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && ((p.reactions || {})["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
+          var j = likeJust, cur = postNow(p), r = cur.reactions || {}; likeJust = null; on = (r[e] || []).indexOf(state.me) !== -1;
+          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && (r["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
           toggleReact(p, e);
         } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
     }));
     var showT, hideT, pressT, longPressed = false;
-    function show() { clearTimeout(hideT); pop.hidden = false; }
+    // the list shows the marks as they are now, each time it opens
+    function show() { clearTimeout(hideT); var r = postNow(p).reactions || {}; pop.querySelectorAll("button[data-rx]").forEach(function (b) { b.classList.toggle("on", (r[b.getAttribute("data-rx")] || []).indexOf(state.me) !== -1); }); pop.hidden = false; }
     function hide() { clearTimeout(showT); hideT = setTimeout(function () { pop.hidden = true; }, 220); }
     var btn = h("button", { class: "act like-btn", type: "button", "aria-pressed": likedMe ? "true" : "false", "aria-haspopup": "menu", "data-rx": "👍",
       title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () {
         if (longPressed) { longPressed = false; return; }
-        likeJust = likedMe ? null : { pid: p.id, t: Date.now() };
+        var mineNow = ((postNow(p).reactions || {})["👍"] || []).indexOf(state.me) !== -1;
+        likeJust = mineNow ? null : { pid: p.id, t: Date.now() };
         toggleReact(p, "👍");
       },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
@@ -433,7 +435,11 @@
     }
   }
 
+  // the message as it is now, by its id: a live redraw may have replaced the state since the button was drawn, and a mark made on the old
+  // copy was decided by the old marks and kept on a copy no one sees ("הלייק לא נכתב, ו׳מסכים׳ עולה ונעלם", a member's report, 18.11.2026)
+  function postNow(p) { var c = p && findPost(p.id), q = c && c.list.find(function (x) { return x.id === p.id; }); return q || p; }
   function toggleReact(p, e) {
+    p = postNow(p);
     p.reactions = p.reactions || {};
     var arr = p.reactions[e] = p.reactions[e] || [];
     var i = arr.indexOf(state.me);

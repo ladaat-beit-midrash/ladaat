@@ -9,7 +9,7 @@
     if (!keys.length) return null;
     return h("div", { class: "react-pills" }, keys.map(function (e) {
       var info = reactInfo(e), mine = r[e].indexOf(state.me) !== -1;
-      var who = info.label + ": " + r[e].map(function (id) { return first(id); }).join(", ");
+      var who = info.label + ": " + r[e].map(function (id) { return user(id).name; }).join(", ");   // the full name: two members may share a first name
       return h("button", { class: "react-pill" + (mine ? " mine" : "") + rxTick(m, e, r[e].length, mine), type: "button", title: who, "aria-label": who, "aria-pressed": mine ? "true" : "false", "data-rx": e,
         onclick: function (ev) { ev.stopPropagation(); toggleReact(m, e); } },
         icon(info.icon), r[e].length > 1 ? h("span", { class: "rx-n", text: String(r[e].length) }) : null);

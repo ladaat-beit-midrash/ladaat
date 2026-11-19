@@ -247,9 +247,10 @@
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
-      var n = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1 && threadNew(t) > 0; }).length;
+      // how many discussions the topic holds, always (Moshe 19.11.2026); the ones with new messages make it blue, and the title says how many
+      var all = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }), n = all.filter(function (t) { return threadNew(t) > 0; }).length;
       return h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__topics" && ui.tag === c ? "true" : "false",
-        onclick: function () { openTopic(c); } }, mark("·"), h("span", { class: "nm", text: c }), n ? h("span", { class: "ct ct-new", title: n === 1 ? "דיון אחד עם הודעות חדשות" : n + " דיונים עם הודעות חדשות", text: String(n) }) : null));
+        onclick: function () { openTopic(c); } }, mark("·"), h("span", { class: "nm", text: c }), all.length ? h("span", { class: "ct" + (n ? " ct-new" : ""), title: (all.length === 1 ? "דיון אחד" : all.length + " דיונים") + (n ? (n === 1 ? ", באחד מהם הודעות חדשות" : ", ב-" + n + " מהם הודעות חדשות") : ""), text: String(all.length) }) : null));
     }));
     // with HIST_FLOAT the back and forward capsule sits at the top of this panel and stays there while the list scrolls
     var histEl = histNode();
