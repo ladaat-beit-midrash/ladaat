@@ -270,7 +270,7 @@ const PROMPTS: Record<string, string> = {
     "אל תניח שהשואל כתב את ההודעות שבדיון: על דברי כותב דבר בשמו (״משה לודמיר מציע…״), ו״אתה״ שמור לשואל ולמה שהדברים אומרים לו.",
   post: "תפקידך: נציג ה-AI של בית המדרש, הכותב הודעה גלויה בשרשור לבקשת אחד החברים, לעיני כל המשתתפים.\n" +
     "אורך: עד 200 מילים, אלא אם ביקשו יותר.\n" +
-    "מבנה: פנייה עניינית לכלל המשתתפים. מותרת כותרת אחת בשורה שמתחילה ב-##, ותבליטים שמתחילים ב-•.\n" +
+    "מבנה: פנייה עניינית לכלל המשתתפים, בלי כותרת (בלי ##). מותרים תבליטים שמתחילים ב-•.\n" +
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
     "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
     "התאם את הטון להקשר: בפורום הנטייה היא ללשון בית המדרש, אבל שאלה קלה, תודה, שאלה טכנית או שאלה על האתר, ושיחת חולין, מקבלות תשובה קצרה וחברית, שורה עד שלוש, בלי כותרת.\n" +
@@ -898,7 +898,16 @@ Deno.serve(async (req) => {
     // a post in the AI's name, written here with the member who asked for it
     if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
       const p = body.post, raw = unmask(a.text, known).trim();
-      const text = pkind === "postChat" ? raw.replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim() : raw;
+      // בלי כותרות ובלי הדגשות, בצ'אט וגם בפורום (משה, 19.11.2026)
+      let text = raw.replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+      // התשובה מתייגת את מי ששאל (באג מיוסי, 18.11): ״@השם״ בראשה, ו-mentions, כמו תיוג של חבר. לא בשיחה הפרטית שלו עם הנציג
+      const tagBack = kind === "post" && !ownRoom;
+      let askerName = "";
+      if (tagBack) {
+        const { data: pr } = await admin.from("profiles").select("name").eq("id", me).maybeSingle();
+        askerName = String(pr?.name || "").trim();
+        if (askerName && !text.includes("@" + askerName)) text = "@" + askerName + " " + text;
+      }
       // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
       if (isId(p.thread)) {
         const { data: th } = await asMe.from("threads").select("id").eq("id", p.thread).maybeSingle();
@@ -907,13 +916,21 @@ Deno.serve(async (req) => {
       // the member's own message may still be on its way when the answer is ready (it is a reply to it): a short wait, twice, and then the
       // answer goes in without the link to it rather than not at all
       const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
-        text, reply_to: isId(p.replyTo) ? p.replyTo : null };
+        text, reply_to: isId(p.replyTo) ? p.replyTo : null, ...(tagBack && askerName ? { mentions: [me] } : {}) };
       let { error: pe } = await admin.from("posts").insert(row);
       for (let i = 0; pe && pe.code === "23503" && row.reply_to && i < 3; i++) {
         if (i < 2) await wait(2500); else row.reply_to = null;
         ({ error: pe } = await admin.from("posts").insert(row));
       }
       if (pe) return reply({ error: "התשובה נכתבה אבל לא נשמרה בשרשור: " + pe.message }, 500);
+      // ההתראה: ההודעות בשם ה-AI נכתבות בלי חבר מחובר, והטריגר של ההתראות (notes_on_post) מדלג עליהן, לכן היא נכתבת כאן
+      if (tagBack && askerName) {
+        let place = "";
+        if (isId(p.thread)) { const { data: th2 } = await admin.from("threads").select("title").eq("id", p.thread).maybeSingle(); place = th2?.title ? "בדיון ״" + th2.title + "״" : ""; }
+        if (!place) { const { data: sp2 } = await admin.from("spaces").select("name").eq("id", p.space).maybeSingle(); place = sp2?.name ? "ב" + sp2.name : "בצ'אט"; }
+        await admin.from("notifications").insert({ to_member: me, kind: "tag", text: "נציג ה-AI ענה לך " + place,
+          target: { s: p.space, ...(isId(p.thread) ? { t: p.thread } : {}), p: p.id } });
+      }
       out.text = text;
     }
     // a post that may not suit the beit midrash: the management is told, and nothing is removed
