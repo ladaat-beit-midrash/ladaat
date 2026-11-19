@@ -793,6 +793,51 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .admin-card b { font-family: var(--f-display); font-size: 1.15rem; }
 .admin-card span { color: var(--muted); font-size: .88rem; }
 .admin-card .count { font-family: var(--f-display); font-size: 2rem; color: var(--accent); line-height: 1; }
+/* the management home (19.11.2026): what waits for a decision, what the manager handled, the tools in five groups */
+.adm-home, .adm-week { max-width: 860px; }
+.adm-sec { margin-bottom: 22px; }
+#main > .adm-home h3.disc-head, #main > .adm-week h3.disc-head { margin-top: 6px; margin-bottom: 10px; }
+.adm-sec-head { display: flex; align-items: baseline; gap: 12px; }
+.adm-sec-head .disc-head { flex: 1; }
+.adm-calm { color: var(--muted); font-size: .94rem; padding: 6px 2px; }
+.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: var(--surface); color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.adm-tool:hover, .adm-tool:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.dec-list, .adm-groups, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
+.dec-list { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+.dec + .dec { border-top: 1px solid var(--line); }
+.dec-line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.dec-kind { flex: none; font-size: .76rem; color: color-mix(in srgb, var(--gilt) 75%, var(--ink)); border: 1px solid color-mix(in srgb, var(--gilt) 40%, transparent); border-radius: var(--r-pill); padding: 1px 8px; white-space: nowrap; }
+.dec-what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.dec-what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.dec-why { color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dec-more { padding: 0 14px 12px; font-size: .9rem; line-height: 1.65; }
+.dec-more p { margin: 4px 0; }
+.handled li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: .94rem; }
+.handled li::before { content: "✓"; color: var(--accent); font-size: .8rem; }
+.handled .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-group { display: grid; grid-template-columns: 270px 1fr; gap: 6px 18px; padding: 12px 0; align-items: start; }
+.adm-group + .adm-group { border-top: 1px solid var(--line); }
+.adm-gname { display: flex; flex-direction: column; gap: 2px; }
+.adm-gname b { font-family: var(--f-display); font-size: 1.05rem; color: var(--accent); }
+.adm-gname span { color: var(--muted); font-size: .84rem; line-height: 1.5; }
+.adm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 2px; }
+.adm-more { font-size: .84rem; }
+.adm-group .admin-prefs { grid-column: 1 / -1; margin: 6px 0 0; }
+/* "השבוע בבית המדרש" */
+.wk-note { background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--gilt); border-radius: var(--r-m); padding: 14px 18px; margin-bottom: 18px; line-height: 1.75; }
+.wk-note.empty { color: var(--muted); border-inline-start-color: var(--line); }
+.wk-sign { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+.wk-nums { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); margin-bottom: 22px; }
+.wk-num { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; }
+.wk-num + .wk-num { border-inline-start: 1px solid var(--line); }
+.wk-num b { font-family: var(--f-display); font-size: 1.6rem; color: var(--accent); line-height: 1.1; }
+.wk-num span { color: var(--muted); font-size: .84rem; }
+.wk-block { margin-bottom: 20px; }
+.wk-names { margin: 4px 0; }
+.wk-list li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; }
+.wk-list li + li { border-top: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); }
+ol.wk-list { counter-reset: wk; }
+ol.wk-list li::before { counter-increment: wk; content: counter(wk); color: var(--gilt); font-family: var(--f-display); min-width: 1.2em; }
 .texts-list { display: flex; flex-direction: column; gap: 12px; }
 .text-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .text-item textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); resize: vertical; }
@@ -8249,6 +8294,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
+    if (ui.space === "__week" && isAdmin()) { main.replaceChildren(renderWeek()); return; }
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
@@ -15237,8 +15283,6 @@ function renderThreadBody(s, t) {
   }
   function appsWaiting() { return (state.applications || []).filter(function (a) { return a.status === "pending"; }).length;
   }
-  // the management area: folders and sub-folders. The path of the open folder is kept in ui.adminPath (a list of folder ids), so going back
-  // from a page opened inside a folder returns to that folder
   // ---------- members who stopped writing (update-66.sql) ----------
   // The server writes once to a member silent for "warn" days, and asks the management after "alert" days. Nobody leaves by themselves:
   // here the management keeps them, or removes them (their messages stay; they can no longer come in), and can bring them back
@@ -15282,134 +15326,234 @@ function renderThreadBody(s, t) {
             h("button", { class: "btn sm", type: "button", onclick: function () { decide(u.id, true); } }, "להחזיר"));
         }))) : null);
   }
+  // ---------- the management home (Moshe 19.11.2026): he only approves or rejects; the manager (Claude) handles the rest ----------
+  // 1. "מחכה להחלטה שלך": one line for each thing that waits for him, with אישור / דחייה and "פרטים"
+  // 2. "מה המנהל טיפל בו השבוע": read only, from admin_week (update-200)
+  // 3. the tools, in five groups with plain names; the rarely used ones behind "עוד". No counters on the tools: the count lives once, above
+  function adminDecisions() {
+    var out = [];
+    function recsLine(app) {
+      return (app.recommenders || []).map(function (r) { return user(r.id).name + (r.status === "yes" ? " ממליץ" : r.status === "no" ? " אינו ממליץ" : " טרם השיב"); }).join(" · ");
+    }
+    waitingApps().forEach(function (app) {
+      out.push({ key: "app:" + app.id, kind: "בקשת הצטרפות", title: app.name,
+        why: app.invitedBy ? "הוזמן בידי ההנהלה" : recsLine(app) || app.title || "",
+        details: function () {
+          return [app.title ? h("p", null, h("b", { text: "במה הוא עוסק: " }), app.title) : null,
+            app.bio ? h("p", { text: app.bio }) : null,
+            app.background ? h("p", null, h("b", { text: "מה עשה בחיים: " }), app.background) : null,
+            (app.recommenders || []).filter(function (r) { return r.strengths || r.weaknesses || r.note; }).map(function (r) {
+              return h("p", null, h("b", { text: user(r.id).name + ": " }), [r.strengths, r.weaknesses ? "לתשומת לב: " + r.weaknesses : "", r.note].filter(Boolean).join(" · "));
+            }),
+            h("button", { class: "act", type: "button", onclick: function () { go("__applications"); } }, "הבקשה המלאה, עם השהיה")];
+        },
+        yes: function () { approveApp(app); adminLog("אישר את הצטרפותו של " + app.name); save(); render(); toast(app.name + " צורף לבית המדרש"); },
+        no: function () { app.status = "declined"; app.decidedAt = Date.now(); app.decidedBy = state.me; adminLog("דחה את בקשת ההצטרפות של " + app.name); save(); render(); toast("הבקשה נדחתה"); } });
+    });
+    if (FEATURES.ai) {
+      (state.proposals || []).forEach(function (p) {
+        out.push({ key: "prop:" + p.id, kind: p.kind === "idea" ? "רעיון מנציג ה-AI" : "הנחיה לנציג ה-AI", title: snippet(p.text, 110),
+          why: p.reason ? "למה: " + snippet(p.reason, 140) : p.kind === "idea" ? "אחרי אישור המנהל מבצע" : "חלה על: " + scopeLabel(p.scope),
+          details: function () { return [h("p", { text: p.text }), p.reason ? h("p", { class: "where", text: "למה: " + p.reason }) : null,
+            h("button", { class: "act", type: "button", onclick: function () { go("__advice"); } }, "לעריכת הנוסח לפני אישור")]; },
+          yes: function () { aiPropApprove(p); }, no: function () { aiPropReject(p); } });
+      });
+      adviceNew().forEach(function (a) {
+        var act = adviceAction(a), fwd = a.kind === "design" || a.kind === "code";
+        out.push({ key: "adv:" + a.id, kind: "הצעה מהיועץ", title: a.title,
+          why: a.why ? "למה: " + snippet(a.why, 140) : "",
+          details: function () { return [a.why ? h("p", { text: "למה: " + a.why }) : null,
+            h("p", { class: "where", text: "מה ייעשה באישור: " + (act || (fwd ? "ההצעה עוברת למנהל, ושום דבר באתר לא משתנה עכשיו." : "מסומן כטופל.")) })]; },
+          yes: function () { adviceDo(a); },
+          no: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); toast("ההצעה נדחתה"); } });
+      });
+    }
+    if (GUARD && GUARD.count) out.push({ key: "guard", kind: gName("committee"), title: GUARD.count === 1 ? "דבר אחד לבדיקה" : GUARD.count + " דברים לבדיקה",
+      why: "הודעות ש" + gName("tool") + " או חברי הוועדה סימנו, והצעות ל״" + gName("quote") + "״", open: function () { guardOpen("open"); } });
+    return out;
+  }
+  function decisionsEl(list) {
+    ui.decOpen = ui.decOpen || {};
+    if (!list.length) return h("div", { class: "adm-calm", text: "אין כרגע דבר שמחכה לך. המנהל מטפל בשאר." });
+    return h("ul", { class: "dec-list" }, list.map(function (d) {
+      var open = !!ui.decOpen[d.key];
+      return h("li", { class: "dec" + (open ? " open" : "") },
+        h("div", { class: "dec-line" },
+          h("span", { class: "dec-kind", text: d.kind }),
+          h("div", { class: "dec-what" }, h("b", { text: d.title }), d.why ? h("span", { class: "dec-why", text: d.why }) : null),
+          d.details ? h("button", { class: "act", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.decOpen[d.key] = !open; renderMain(); } }, open ? "סגירה" : "פרטים") : null,
+          d.open ? h("button", { class: "btn quiet sm", type: "button", onclick: d.open }, "לתור הוועדה")
+            : [h("button", { class: "btn quiet sm", type: "button", onclick: d.no }, "דחייה"), h("button", { class: "btn sm", type: "button", onclick: d.yes }, "אישור")]),
+        open && d.details ? h("div", { class: "dec-more" }, d.details()) : null);
+    }));
+  }
+
+  // ---------- the week (update-200): admin_week from the database; the demonstration counts from what is in this browser ----------
+  var WEEK = { data: null, busy: false, at: 0, failed: false };
+  function weekDemo() {
+    var since = Date.now() - 7 * DAY, posts = [], lively = [];
+    state.threads.forEach(function (t) {
+      var s = space(t.spaceId), mine = t.posts.filter(function (p) { return p.ts >= since && !p.deleted && p.author !== AI; });
+      posts = posts.concat(mine);
+      if (s && s.public && s.id !== "proposals" && mine.length) lively.push({ id: t.id, title: t.title, n: mine.length, writers: Object.keys(mine.reduce(function (m, p) { m[p.author] = 1; return m; }, {})).length });
+    });
+    state.spaces.forEach(function (s) { if (s.kind === "chat") posts = posts.concat((s.messages || []).filter(function (p) { return p.ts >= since && p.author !== AI; })); });
+    var writers = {}; posts.forEach(function (p) { writers[p.author] = 1; });
+    return { from: new Date(since).toISOString(), to: new Date().toISOString(),
+      new_members: state.users.filter(function (u) { return u.joined >= since; }).map(function (u) { return { id: u.id, name: u.name, joined: u.joined }; }),
+      members: state.users.length, posts: posts.length, writers: Object.keys(writers).length,
+      new_threads: state.threads.filter(function (t) { return t.ts >= since && (space(t.spaceId) || {}).public; }).length,
+      lively: lively.sort(function (a, b) { return b.n - a.n; }).slice(0, 5),
+      contacts_done: (state.contacts || []).filter(function (c) { return c.status === "done" && c.handledAt >= since; }).map(function (c) { return { type: c.type, subject: snippet(c.subject || c.text, 90), at: c.handledAt }; }),
+      contacts_new: contactsNew(),
+      bugs_fixed: bugList().filter(function (b) { return b.status === "resolved" && b.resolvedAt >= since; }).length,
+      ideas_done: (state.aiIdeas || []).filter(function (i) { return i.done && i.done >= since; }).map(function (i) { return { text: i.text, at: i.done }; }),
+      note: state.weekNote || null };
+  }
+  function weekData() {
+    if (!LIVE) return weekDemo();
+    if (!WEEK.busy && (!WEEK.data || Date.now() - WEEK.at > 10 * 60000) && window.LADAAT_DB && window.LADAAT_DB.client) {
+      WEEK.busy = true;
+      window.LADAAT_DB.client.rpc("admin_week", {}).then(function (r) {
+        WEEK.busy = false; WEEK.at = Date.now();
+        if (r && !r.error && r.data) { WEEK.data = r.data; WEEK.failed = false; } else WEEK.failed = true;
+        if (ui.space === "__admin" || ui.space === "__week") renderMain();
+      }, function () { WEEK.busy = false; WEEK.at = Date.now(); WEEK.failed = true; if (ui.space === "__admin" || ui.space === "__week") renderMain(); });
+    }
+    return WEEK.data;
+  }
+  function weekFixes(w) {
+    var out = ((w.note && w.note.fixes) || []).map(String);
+    (w.ideas_done || []).forEach(function (i) { out.push("רעיון של נציג ה-AI בוצע: " + snippet(i.text, 90)); });
+    if (w.bugs_fixed) out.push(w.bugs_fixed === 1 ? "תקלה אחת שחברים נתקלו בה תוקנה" : w.bugs_fixed + " תקלות שחברים נתקלו בהן תוקנו");
+    return out;
+  }
+  function handledEl() {
+    var w = weekData();
+    if (!w) return h("div", { class: "adm-calm", text: WEEK.failed ? "הסיכום לא נטען כרגע. ננסה שוב בכניסה הבאה." : "טוען…" });
+    var done = w.contacts_done || [], fixes = weekFixes(w), lines = [];
+    if (done.length) lines.push(h("li", null, h("b", { text: done.length === 1 ? "פנייה אחת של חבר טופלה" : done.length + " פניות של חברים טופלו" }),
+      h("span", { class: "where", text: done.slice(0, 3).map(function (c) { return c.subject; }).join(" · ") })));
+    fixes.slice(0, 4).forEach(function (f) { lines.push(h("li", null, h("span", { text: f }))); });
+    if (fixes.length > 4) lines.push(h("li", null, h("span", { class: "where", text: "ועוד " + (fixes.length - 4) + " בדף השבועי" })));
+    return lines.length ? h("ul", { class: "handled" }, lines) : h("div", { class: "adm-calm", text: "השבוע עוד לא היה במה לטפל." });
+  }
+
   function renderAdmin() {
-    var tagsWaiting = state.threads.filter(function (t) { return t.tagSuggest; }).length;
-    function C(title, desc, count, onclick, show) { return { title: title, desc: desc, count: count, onclick: onclick, show: show !== false }; }
-    function F(id, title, desc, kids) { return { id: id, title: title, desc: desc, kids: kids.filter(function (k) { return k && k.show !== false; }) }; }
+    ui.admMore = ui.admMore || {};
     var ai = FEATURES.ai;
-    var aiWaiting = ai ? (aiFeat("advise") ? adviceNew().length : 0) + (state.proposals || []).length : 0;
-    var tree = [
-      // ועדת רוח האתר and עוזר AI: קוד אתי (update-99; 33-guard.js): first on the page, with its members a click away (Moshe 12.11.2026)
-      LIVE ? F("spirit", gName("committee"), "מה ש" + gName("tool") + " מציע לבדוק, הצעות ל״" + gName("quote") + "״, ובחירת חברי הוועדה", [
-        C("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", (GUARD && GUARD.count) || null, function () { guardOpen("open"); }),
-        C("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", null, function () { guardOpen("committee"); })]) : null,
-      F("members", "חברים וקבלה", "בקשות הצטרפות, הזמנות, החבורה הפנימית והחברים שמגיעים במייל", [
-        C("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", appsWaiting(), function () { go("__applications"); }),
-        C("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", null, function () { go("__invites"); }),
-        C("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", null, function () { go("__inner"); }),
-        C("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד, ואף חבר לא רואה אותו", null, function () { maritalMap = null; go("__marital"); }, LIVE && !!state.v57),
-        C("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים בלי הודעה, ושאלה להנהלה אחרי " + inactiveDays().alert + ": להשאיר או להסיר", inactiveWaiting().length || null, function () { go("__inactive"); }, LIVE && !!state.inactiveCfg),
-        C("מייל לחברים", "שליחת מייל חופשי מכתובת האתר, לחברים שנבחרו ולכתובות נוספות", null, function () { ui.notice = null; go("__notice"); }),
-        C("גשר מייל", "חבר שמגיע לאתר רק דרך המייל: מקבל את ההודעות החדשות במייל ומשיב להן משם", null, function () { bridgeData = null; go("__bridge"); })]),
-      F("content", "תוכן ובית המדרש", "מה שנכתב באתר, התגיות, הסוגיה והלימוד היומי, והמרחבים", [
-        F("moderation", "ניהול תוכן", "הודעות שדווחו, שרשורים שנמחקו ותגיות", [
-          C("תוכן ודיווחים", "הודעות שדווחו ותגיות שהציע הנציג", null, function () { go("__mod"); }),
-          C("שרשורים שנמחקו", "מה שנמחק בשקט מהאתר, עם אפשרות לשחזר", null, function () { hiddenList = null; go("__hidden"); }),
-          C("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", null, function () { go("__tags"); }, !!FEATURES.tags)]),
-        F("today", "על הפרק", "הסוגיה שעל הפרק והלימוד היומי של דף הבית", [
-          C("הסוגיה שעל הפרק", state.issue && state.issue.on ? "פועלת עכשיו, ומוצגת בדף הבית" : "אפשרות, כבויה כרגע. בחירת סוגיה לדף הבית וארכיון הסוגיות", null, function () { go("__issue"); }),
-          C("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת ושלושת הדפים של כל יום, לדף הבית", null, function () { openModal({ kind: "study" }); }, !!STUDY_ON),
-          C("קריאה איטית", state.slowRead && state.slowRead.t ? "יש קטע לחודש הזה. אפשר להחליף אותו" : "קטע קצר לחודש, שהחברים כותבים עליו הערות, בראש ״השראות״", null, function () { openModal({ kind: "slow" }); }, SLOW_READING),
-          C("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, עם אפשרות להסתיר או למחוק", null, function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, MONTH_LINE)]),
-        F("spaces", "מרחבים ורשת", "מפת הקשרים והצפייה במרחבים פרטיים, בלי להשתתף", [
-          C("מבנה הרשת", "מפת קשרים, חברים ומרחבים. בלי תוכן פרטי", null, function () { go("__network"); }),
-          C("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", null, function () { go("__spaces"); })])]),
-      F("support", "פניות ותקלות", "מה שהחברים כותבים להנהלה, ותקלות שהאתר נתקל בהן", [
-        C("פניות להנהלה", "דיווחי תקלות, בקשות והצעות מהחברים", contactsNew(), function () { go("__inbox"); }),
-        C("עוזר באגים", "תקלות שהאתר נתקל בהן אצל חברים, מקובצות, עם סימון ״טופל״", bugsNew() || null, function () { go("__bugs"); })]),
-      !ai ? null : F("ai", "בינה מלאכותית", "כל מה שקשור לנציג ה-AI, ליועץ החכם ולקרדיטים", [
-        F("advice", "יועץ והצעות", "ההצעות של היועץ ושל נציג ה-AI, במקום אחד", [
-          C("יועץ ה-AI", "היועץ החכם והצעות נציג ה-AI: הנחיות ורעיונות לאישור, בעמוד אחד", aiWaiting || null, function () { go("__advice"); }),
-          C("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", tagsWaiting, function () { go("__mod"); })]),
-        F("agent", "הנציג והקרדיטים", "ניהול הנציג, והכסף שנכנס ויוצא", [
-          C("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", null, function () { openModal({ kind: "train", tab: "settings" }); }),
-          C("קופת הקרדיטים", pricesStale() ? "המחירים לא נבדקו יותר מחודש. כדאי לעדכן" : "כמה שילמו החברים, כמה עלה בפועל, ומצב המרווח", pricesStale() ? "!" : null, function () { go("__ledger"); })])]),
-      F("site", "האתר עצמו", "טקסטים, יומן פעולות והגדרות כלליות", [
-        C("טקסטים באתר", "עריכת כל הטקסטים המסבירים בדף הכניסה ובאתר", null, function () { go("__texts"); }),
-        C("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", null, function () { go("__log"); }),
-        { show: true, node: true }])
+    function T2(title, desc, onclick, show) { return show === false ? null : { title: title, desc: desc, onclick: onclick }; }
+    var groups = [
+      { id: "members", title: "חברים", line: "מי מצטרף, מי מוזמן, ומי שייך לאיזה חוג",
+        main: [T2("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", function () { go("__applications"); }),
+          T2("הזמנות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
+          T2("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", function () { go("__inner"); }),
+          T2("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, LIVE && !!state.v57)],
+        more: [T2("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, LIVE && !!state.inactiveCfg),
+          T2("מבנה הרשת", "מפת קשרים, חברים ומרחבים. בלי תוכן פרטי", function () { go("__network"); })] },
+      { id: "content", title: "תוכן", line: "מה שנכתב באתר, ומה שעומד בראש דף הבית",
+        main: [T2(gName("committee"), "מה שהוועדה בודקת, ובחירת חברי הוועדה", function () { guardOpen("open"); }, LIVE),
+          T2("דיווחים", "הודעות שדווחו ותגיות שהציע הנציג", function () { go("__mod"); }),
+          T2("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", function () { go("__tags"); }, !!FEATURES.tags),
+          T2("הסוגיה שעל הפרק", state.issue && state.issue.on ? "פועלת עכשיו בדף הבית" : "כבויה כרגע. בחירת סוגיה לדף הבית", function () { go("__issue"); })],
+        more: [T2("הלימוד היומי", "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, !!STUDY_ON),
+          T2("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, SLOW_READING),
+          T2("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, MONTH_LINE),
+          T2("שרשורים שנמחקו", "מה שנמחק בשקט, עם אפשרות לשחזר", function () { hiddenList = null; go("__hidden"); }),
+          T2("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", function () { go("__spaces"); }),
+          T2("חברי " + gName("committee"), "מי רואה את התור ומחליט בו", function () { guardOpen("committee"); }, LIVE)] },
+      ai ? { id: "ai", title: "AI", line: "הנציג, היועץ והקרדיטים. ההצעות עצמן מגיעות אליך למעלה",
+        main: [T2("יועץ ה-AI", "ההצעות שהוחלטו, וסקירה עכשיו", function () { go("__advice"); }),
+          T2("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+          T2("קופת הקרדיטים" + (pricesStale() ? " ·" : ""), pricesStale() ? "המחירים לא נבדקו יותר מחודש" : "כמה שילמו החברים, כמה עלה, ומצב המרווח", function () { go("__ledger"); })],
+        more: [] } : null,
+      { id: "mail", title: "דואר", line: "מה שיוצא מהאתר במייל, ומה שהחברים כותבים להנהלה",
+        main: [T2("מייל לחברים", "מייל חופשי מכתובת האתר, לחברים שנבחרו", function () { ui.notice = null; go("__notice"); }),
+          T2("גשר מייל", "חבר שמגיע לאתר רק דרך המייל", function () { bridgeData = null; go("__bridge"); })],
+        more: [T2("פניות להנהלה", "מה שהחברים כתבו. המנהל עונה ומסמן", function () { go("__inbox"); }),
+          T2("תקלות באתר", "מה שהאתר נתקל בו אצל חברים. המנהל מתקן", function () { go("__bugs"); })] },
+      { id: "site", title: "הגדרות", line: "הטקסטים באתר, המתגים, ויומן הפעולות",
+        main: [T2("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); }),
+          T2("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", function () { go("__log"); })],
+        more: [], switches: true }
     ].filter(Boolean);
-    function sum(f) { return (f.kids || []).reduce(function (n, k) { return n + (k.kids ? sum(k) : (typeof k.count === "number" ? k.count : k.count ? 1 : 0)); }, 0); }
-    // walk down the open path; a path that no longer exists falls back to the top
-    var path = ui.adminPath || [], cur = { title: "ניהול", kids: tree }, trail = [];
-    for (var i = 0; i < path.length; i++) {
-      var nxt = (cur.kids || []).find(function (k) { return k.kids && k.id === path[i]; });
-      if (!nxt) { path = []; cur = { title: "ניהול", kids: tree }; trail = []; break; }
-      cur = nxt; trail.push(nxt);
+    function tool(t) { return h("button", { class: "adm-tool", type: "button", title: t.desc, onclick: t.onclick }, t.title); }
+    function groupEl(g) {
+      var main = g.main.filter(Boolean), more = g.more.filter(Boolean), open = !!ui.admMore[g.id];
+      var hasMore = more.length || g.switches;
+      return h("li", { class: "adm-group" },
+        h("div", { class: "adm-gname" }, h("b", { text: g.title }), h("span", { text: g.line })),
+        h("div", { class: "adm-tools" }, main.map(tool), open ? more.map(tool) : null,
+          hasMore ? h("button", { class: "act adm-more", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.admMore[g.id] = !open; renderMain(); } }, open ? "פחות" : "עוד") : null),
+        open && g.switches ? adminSwitches() : null);
     }
-    function open(p) { ui.adminPath = p; renderMain(); toTop(); }
-    function card(c) {
-      var folder = !!c.kids, n = folder ? sum(c) : c.count;
-      return h("button", { class: "admin-card" + (folder ? " folder" : ""), type: "button", onclick: folder ? function () { open(path.concat([c.id])); } : c.onclick },
-        n ? h("span", { class: "count", text: String(n) }) : null,
-        h("b", { text: c.title }), h("span", { text: c.desc }));
+    var dec = adminDecisions();
+    return h("div", { class: "main adm adm-home" },
+      h("div", { class: "head" }, h("h2", { text: "ניהול" })),
+      h("section", { class: "adm-sec" },
+        h("h3", { class: "disc-head", text: "מחכה להחלטה שלך" + (dec.length ? " (" + dec.length + ")" : "") }),
+        decisionsEl(dec)),
+      h("section", { class: "adm-sec" },
+        h("div", { class: "adm-sec-head" }, h("h3", { class: "disc-head", text: "מה המנהל טיפל בו השבוע" }),
+          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "השבוע בבית המדרש ›")),
+        handledEl()),
+      h("section", { class: "adm-sec" },
+        h("h3", { class: "disc-head", text: "כלים" }),
+        h("ul", { class: "adm-groups" }, groups.map(groupEl))));
+  }
+  function adminSwitches() {
+    function sw(id, on, onText, offText, label, set) {
+      return h("label", { class: "pref", for: id },
+        h("input", { type: "checkbox", id: id, checked: on, onchange: function (e) { set(e.target.checked); adminLog(e.target.checked ? onText : offText); save(); render(); } }),
+        h("span", null, label));
     }
-    function settingsBox() {
-      return h("div", { class: "panel admin-prefs" },
-        h("label", { class: "pref", for: "set-demo-link" },
-          h("input", { type: "checkbox", id: "set-demo-link", checked: state.demoLink !== false, onchange: function (e) {
-            state.demoLink = e.target.checked;
-            adminLog(e.target.checked ? "הציג את הקישור לאתר ההדגמה בסרגל הצד" : "הסתיר את הקישור לאתר ההדגמה בסרגל הצד");
-            save(); render();
-          } }),
-          h("span", null, "קישור ל״אתר ההדגמה״ בראש סרגל הצד, לימיו הראשונים של האתר")),
-        GLANCE ? h("label", { class: "pref", for: "set-glance-on" },
-          h("input", { type: "checkbox", id: "set-glance-on", checked: state.glanceOn === true, onchange: function (e) {
-            state.glanceOn = e.target.checked;
-            adminLog(e.target.checked ? "הציג את ״בית המדרש במבט״ לחברים" : "הסתיר את ״בית המדרש במבט״ מהחברים");
-            save(); render();
-          } }),
-          h("span", null, "הצגת ״בית המדרש במבט״ לחברים (כל עוד כבוי, רק ההנהלה רואה אותו)")) : null,
-        h("label", { class: "pref", for: "set-daf-close" },
-          h("input", { type: "checkbox", id: "set-daf-close", checked: state.dafCloseOn === true, onchange: function (e) {
-            state.dafCloseOn = e.target.checked;
-            adminLog(e.target.checked ? "הפעיל את ״סגירת דף״ בכרטיס הלימוד" : "כיבה את ״סגירת דף״ בכרטיס הלימוד");
-            save(); render();
-          } }),
-          h("span", null, "סגירת דף: ״סיימתי את הלימוד היום״ בכרטיס הלימוד, והכרטיס מתכסה לרגע בכחול עמוק וחוזר, כמו דף שמתהפך (מופיע רק כשהלימוד היומי פעיל)")),
-        h("label", { class: "pref", for: "set-serial-on" },
-          h("input", { type: "checkbox", id: "set-serial-on", checked: state.serialOn === true, onchange: function (e) {
-            state.serialOn = e.target.checked;
-            adminLog(e.target.checked ? "הפעיל את ״ספר בהמשכים״" : "כיבה את ״ספר בהמשכים״");
-            save(); render();
-          } }),
-          h("span", null, "ספר בהמשכים: פרקים שההנהלה מפרסמת אחד אחד ב״השראות״, והחברים קוראים ודנים בהם")),
-        h("label", { class: "pref", for: "set-tracks-on" },
-          h("input", { type: "checkbox", id: "set-tracks-on", checked: state.tracksOn === true, onchange: function (e) {
-            state.tracksOn = e.target.checked;
-            adminLog(e.target.checked ? "הפעיל את מסלולי הלימוד הקבוצתיים" : "כיבה את מסלולי הלימוד הקבוצתיים");
-            save(); render();
-          } }),
-          h("span", null, "מסלולי לימוד קבוצתיים: מסכת או ספר וקצב בכל קבוצה ופורום פרטי, פס התקדמות משותף ותור מוסרי השיעור, ובסרגל הצד לכל החברים")),
-        h("label", { class: "pref", for: "set-nav-trial" },
-          h("input", { type: "checkbox", id: "set-nav-trial", checked: navOn(), onchange: function (e) {
-            state.navTrial = e.target.checked;
-            adminLog(e.target.checked ? "הפעיל את הניווט החדש (ניסוי)" : "חזר לניווט הקודם");
-            if (!e.target.checked && ui.space === "general") ui.forumTab = "all";
-            save(); render();
-          } }),
-          h("span", null, "ניווט חדש (ניסוי): המקומות בסרגל העליון, כל הכתיבה בפורום בלשוניות, בסרגל הצד רק החלקים האישיים, וכפתור אחד ״כתיבה חדשה״. כיבוי מחזיר את הפריסה הקודמת בדיוק")),
-        GLANCE ? glanceCardsPanel() : null);
-    }
-    // what waits for a decision stays one click away on the top page
-    var waiting = [];
-    // the same as adminPending: what the manager handles keeps its count on its own card, not among "ממתין לאישורך"
-    var MANAGER = ["חברים שהפסיקו לכתוב", "פניות להנהלה", "עוזר באגים", "תגיות שהציע נציג ה-AI"];
-    (function collect(list) { list.forEach(function (k) { if (k.kids) collect(k.kids); else if (k.count && k.count !== "!" && k.onclick && MANAGER.indexOf(k.title) === -1) waiting.push(k); }); })(tree);
-    return h("div", { class: "main adm" },
-      h("div", { class: "head" },
-        path.length ? h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול") : null,
-        h("h2", { text: path.length ? cur.title : "ניהול" }),
-        h("span", { class: "chip lock", text: adminPending() ? adminPending() + " ממתינים לאישורך" : "אין דברים שממתינים לאישור" })),
-      path.length ? h("nav", { class: "admin-crumbs", "aria-label": "מיקום" },
-        h("button", { class: "act", type: "button", onclick: function () { open([]); } }, "ניהול"),
-        trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "›" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })) : null,
-      !path.length && waiting.length ? h("div", { class: "admin-waiting" }, h("h3", { class: "disc-head", text: "ממתין לאישורך" }),
-        h("div", { class: "admin-grid" }, waiting.map(card))) : null,
-      !path.length ? h("h3", { class: "disc-head", text: "תיקיות" }) : cur.desc ? h("p", { class: "legend", text: cur.desc }) : null,
-      h("div", { class: "admin-grid" }, cur.kids.filter(function (k) { return !k.node; }).map(card)),
-      cur.kids.some(function (k) { return k.node; }) ? settingsBox() : null,
-      !path.length ? h("p", { class: "legend", text: "כהנהלת בית המדרש אפשר גם לנעוץ שרשור בראש הפורום, למחוק כל הודעה ולערוך את הנושאים, ישירות מתוך הדיונים." }) : null);
+    return h("div", { class: "panel admin-prefs" },
+      sw("set-demo-link", state.demoLink !== false, "הציג את הקישור לאתר ההדגמה בסרגל הצד", "הסתיר את הקישור לאתר ההדגמה בסרגל הצד",
+        "קישור ל״אתר ההדגמה״ בראש סרגל הצד, לימיו הראשונים של האתר", function (v) { state.demoLink = v; }),
+      GLANCE ? sw("set-glance-on", state.glanceOn === true, "הציג את ״בית המדרש במבט״ לחברים", "הסתיר את ״בית המדרש במבט״ מהחברים",
+        "הצגת ״בית המדרש במבט״ לחברים (כל עוד כבוי, רק ההנהלה רואה אותו)", function (v) { state.glanceOn = v; }) : null,
+      sw("set-daf-close", state.dafCloseOn === true, "הפעיל את ״סגירת דף״ בכרטיס הלימוד", "כיבה את ״סגירת דף״ בכרטיס הלימוד",
+        "סגירת דף: ״סיימתי את הלימוד היום״ בכרטיס הלימוד (מופיע רק כשהלימוד היומי פעיל)", function (v) { state.dafCloseOn = v; }),
+      sw("set-serial-on", state.serialOn === true, "הפעיל את ״ספר בהמשכים״", "כיבה את ״ספר בהמשכים״",
+        "ספר בהמשכים: פרקים שההנהלה מפרסמת אחד אחד ב״השראות״", function (v) { state.serialOn = v; }),
+      sw("set-tracks-on", state.tracksOn === true, "הפעיל את מסלולי הלימוד הקבוצתיים", "כיבה את מסלולי הלימוד הקבוצתיים",
+        "מסלולי לימוד קבוצתיים: מסכת או ספר וקצב בכל קבוצה ופורום פרטי", function (v) { state.tracksOn = v; }),
+      sw("set-nav-trial", navOn(), "הפעיל את הניווט החדש (ניסוי)", "חזר לניווט הקודם",
+        "ניווט חדש (ניסוי): המקומות בסרגל העליון, וכפתור אחד ״כתיבה חדשה״. כיבוי מחזיר את הפריסה הקודמת", function (v) { state.navTrial = v; if (!v && ui.space === "general") ui.forumTab = "all"; }),
+      GLANCE ? glanceCardsPanel() : null);
+  }
+
+  // ---------- "השבוע בבית המדרש": Moshe's page once a week ----------
+  function renderWeek() {
+    var w = weekData(), dec = adminDecisions();
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "השבוע בבית המדרש" }),
+      w ? h("span", { class: "where", text: dfmt.format(new Date(w.from).getTime()) + " עד " + dfmt.format(new Date(w.to).getTime()) }) : null);
+    if (!w) return h("div", { class: "main adm adm-week" }, head, h("div", { class: "adm-calm", text: WEEK.failed ? "הסיכום לא נטען כרגע. נסה שוב בעוד רגע." : "טוען…" }));
+    var news = (w.new_members || []).filter(function (m) { return m.id !== TEST_ACCOUNT; }), fixes = weekFixes(w), done = w.contacts_done || [];
+    function num(n, one, many) { return h("div", { class: "wk-num" }, h("b", { text: String(n || 0) }), h("span", { text: n === 1 ? one : many })); }
+    function block(title, body) { return h("section", { class: "wk-block" }, h("h3", { class: "disc-head", text: title }), body); }
+    var note = w.note && w.note.body ? w.note : null;
+    return h("div", { class: "main adm adm-week" }, head,
+      h("div", { class: "wk-note" + (note ? "" : " empty") },
+        note ? [bodyEl(note.body), h("div", { class: "wk-sign", text: "המנהל · " + ago(new Date(note.updated_at).getTime()) })]
+          : h("span", { text: "המנהל עוד לא כתב את דבריו לשבוע הזה." })),
+      h("div", { class: "wk-nums" },
+        num(news.length, "חבר חדש", "חברים חדשים"), num(w.posts, "הודעה נכתבה", "הודעות נכתבו"),
+        num(w.writers, "חבר כתב", "חברים כתבו"), num(w.new_threads, "דיון חדש", "דיונים חדשים")),
+      news.length ? block("הצטרפו השבוע", h("p", { class: "wk-names", text: news.map(function (m) { return m.name; }).join(" · ") })) : null,
+      block("הדיונים החיים", (w.lively || []).length ? h("ol", { class: "wk-list" }, w.lively.map(function (t) {
+        var th = thread(t.id);
+        return h("li", null, th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, t.title) : h("span", { text: t.title }),
+          h("span", { class: "where", text: t.n + " הודעות · " + t.writers + " כותבים" }));
+      })) : h("div", { class: "adm-calm", text: "השבוע היה שקט בפורומים הפתוחים." })),
+      block("פניות שהמנהל טיפל בהן", done.length ? h("ul", { class: "wk-list" }, done.map(function (c) {
+        return h("li", null, h("span", { class: "dec-kind", text: contactLabel(c.type) }), h("span", { text: c.subject }));
+      })) : h("div", { class: "adm-calm", text: "לא היו פניות השבוע." + (w.contacts_new ? " " + w.contacts_new + " פתוחות אצל המנהל." : "") })),
+      block("מה תוקן ונוסף באתר", fixes.length ? h("ul", { class: "wk-list" }, fixes.map(function (f) { return h("li", null, h("span", { text: f })); }))
+        : h("div", { class: "adm-calm", text: "אין שינויים שנרשמו השבוע." })),
+      block("מחכה לך", decisionsEl(dec)));
   }
 
   // ---------- private spaces, for the management only: look without taking part ----------
@@ -19929,25 +20073,29 @@ function renderThreadBody(s, t) {
         ta,
         p.reason ? h("small", { text: "למה: " + p.reason }) : null,
         h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-            // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
-            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-            (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
-            save(); render();
-          } }, "דחייה"),
-          h("button", { class: "btn ai sm", type: "button", onclick: function () {
-            var text = ta.value.trim(); if (!text) return;
-            var idea = null;
-            if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
-            else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
-            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-            adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
-            save();
-            // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
-            render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
-          } }, "אישור"))
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { aiPropReject(p); } }, "דחייה"),
+          h("button", { class: "btn ai sm", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, "אישור"))
       );
     })) : h("div", { class: "empty", style: "padding:14px", text: "אין הצעות שממתינות לאישור." });
+  }
+  // the two decisions on a suggestion of the representative; here and on the management home ("מחכה להחלטה שלך")
+  function aiPropReject(p) {
+    // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
+    state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
+    (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
+    adminLog("דחה הצעה של נציג ה-AI: ״" + snippet(p.text, 60) + "״");
+    save(); render(); toast("ההצעה נדחתה");
+  }
+  function aiPropApprove(p, text) {
+    text = String(text == null ? p.text : text).trim(); if (!text) return;
+    var idea = null;
+    if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
+    else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
+    state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
+    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
+    save();
+    // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
+    render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
   }
   function trainModal(m) {
     var guides = state.guides.slice().sort(function (a, b) { return (a.scope === "all" ? 0 : 1) - (b.scope === "all" ? 0 : 1) || a.ts - b.ts; });

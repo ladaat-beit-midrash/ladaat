@@ -345,25 +345,29 @@
         ta,
         p.reason ? h("small", { text: "למה: " + p.reason }) : null,
         h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-            // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
-            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-            (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
-            save(); render();
-          } }, "דחייה"),
-          h("button", { class: "btn ai sm", type: "button", onclick: function () {
-            var text = ta.value.trim(); if (!text) return;
-            var idea = null;
-            if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
-            else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
-            state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-            adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
-            save();
-            // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
-            render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
-          } }, "אישור"))
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { aiPropReject(p); } }, "דחייה"),
+          h("button", { class: "btn ai sm", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, "אישור"))
       );
     })) : h("div", { class: "empty", style: "padding:14px", text: "אין הצעות שממתינות לאישור." });
+  }
+  // the two decisions on a suggestion of the representative; here and on the management home ("מחכה להחלטה שלך")
+  function aiPropReject(p) {
+    // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
+    state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
+    (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
+    adminLog("דחה הצעה של נציג ה-AI: ״" + snippet(p.text, 60) + "״");
+    save(); render(); toast("ההצעה נדחתה");
+  }
+  function aiPropApprove(p, text) {
+    text = String(text == null ? p.text : text).trim(); if (!text) return;
+    var idea = null;
+    if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
+    else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
+    state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
+    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
+    save();
+    // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
+    render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
   }
   function trainModal(m) {
     var guides = state.guides.slice().sort(function (a, b) { return (a.scope === "all" ? 0 : 1) - (b.scope === "all" ? 0 : 1) || a.ts - b.ts; });

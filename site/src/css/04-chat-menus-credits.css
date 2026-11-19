@@ -51,6 +51,51 @@
 .admin-card b { font-family: var(--f-display); font-size: 1.15rem; }
 .admin-card span { color: var(--muted); font-size: .88rem; }
 .admin-card .count { font-family: var(--f-display); font-size: 2rem; color: var(--accent); line-height: 1; }
+/* the management home (19.11.2026): what waits for a decision, what the manager handled, the tools in five groups */
+.adm-home, .adm-week { max-width: 860px; }
+.adm-sec { margin-bottom: 22px; }
+#main > .adm-home h3.disc-head, #main > .adm-week h3.disc-head { margin-top: 6px; margin-bottom: 10px; }
+.adm-sec-head { display: flex; align-items: baseline; gap: 12px; }
+.adm-sec-head .disc-head { flex: 1; }
+.adm-calm { color: var(--muted); font-size: .94rem; padding: 6px 2px; }
+.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: var(--surface); color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.adm-tool:hover, .adm-tool:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.dec-list, .adm-groups, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
+.dec-list { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+.dec + .dec { border-top: 1px solid var(--line); }
+.dec-line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.dec-kind { flex: none; font-size: .76rem; color: color-mix(in srgb, var(--gilt) 75%, var(--ink)); border: 1px solid color-mix(in srgb, var(--gilt) 40%, transparent); border-radius: var(--r-pill); padding: 1px 8px; white-space: nowrap; }
+.dec-what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
+.dec-what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.dec-why { color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dec-more { padding: 0 14px 12px; font-size: .9rem; line-height: 1.65; }
+.dec-more p { margin: 4px 0; }
+.handled li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: .94rem; }
+.handled li::before { content: "✓"; color: var(--accent); font-size: .8rem; }
+.handled .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-group { display: grid; grid-template-columns: 270px 1fr; gap: 6px 18px; padding: 12px 0; align-items: start; }
+.adm-group + .adm-group { border-top: 1px solid var(--line); }
+.adm-gname { display: flex; flex-direction: column; gap: 2px; }
+.adm-gname b { font-family: var(--f-display); font-size: 1.05rem; color: var(--accent); }
+.adm-gname span { color: var(--muted); font-size: .84rem; line-height: 1.5; }
+.adm-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 2px; }
+.adm-more { font-size: .84rem; }
+.adm-group .admin-prefs { grid-column: 1 / -1; margin: 6px 0 0; }
+/* "השבוע בבית המדרש" */
+.wk-note { background: var(--surface); border: 1px solid var(--line); border-inline-start: 3px solid var(--gilt); border-radius: var(--r-m); padding: 14px 18px; margin-bottom: 18px; line-height: 1.75; }
+.wk-note.empty { color: var(--muted); border-inline-start-color: var(--line); }
+.wk-sign { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+.wk-nums { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); margin-bottom: 22px; }
+.wk-num { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; }
+.wk-num + .wk-num { border-inline-start: 1px solid var(--line); }
+.wk-num b { font-family: var(--f-display); font-size: 1.6rem; color: var(--accent); line-height: 1.1; }
+.wk-num span { color: var(--muted); font-size: .84rem; }
+.wk-block { margin-bottom: 20px; }
+.wk-names { margin: 4px 0; }
+.wk-list li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; }
+.wk-list li + li { border-top: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); }
+ol.wk-list { counter-reset: wk; }
+ol.wk-list li::before { counter-increment: wk; content: counter(wk); color: var(--gilt); font-family: var(--f-display); min-width: 1.2em; }
 .texts-list { display: flex; flex-direction: column; gap: 12px; }
 .text-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .text-item textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); resize: vertical; }
