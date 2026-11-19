@@ -2452,10 +2452,17 @@ html.sw-still.sw-moment * { animation: none !important; }
 @keyframes gulp { 40% { transform: scale(1.05); } to { transform: none; } }
 /* one blue palette (BLUE_ONLY): the gold, beige and purple accents left over from older looks become tones of the site's blue,
    and the coloured stripes on top of cards are gone. Danger red and other colours that carry a meaning stay */
-:root.blue-only { --gilt: #3d6a96; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
+/* 85/15 (Moshe 19.11.2026): blue with soft gold touches. --gilt is gold again, a quiet #a3814c, in the hairlines, the ❦ ornaments, the line over
+   headings, the new-version note and the flag; text, buttons and links stay blue */
+:root.blue-only { --gilt: #a3814c; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
   --quote: color-mix(in srgb, var(--accent) 5%, var(--surface)); --ai: var(--accent); --ai-soft: var(--accent-soft); --hd-line: #a9c6e3; }
-@media (prefers-color-scheme: dark) { :root.blue-only:not([data-theme="light"]) { --gilt: #8fb3d9; } }
-:root.blue-only[data-theme="dark"] { --gilt: #8fb3d9; }
+@media (prefers-color-scheme: dark) { :root.blue-only:not([data-theme="light"]) { --gilt: #c6a873; } }
+:root.blue-only[data-theme="dark"] { --gilt: #c6a873; }
+/* the gold stays in ornaments and hairlines only (85/15): words, headings, buttons and badges that took --gilt while it was blue stay blue */
+:root.blue-only :is(.side h3, .qshare .qs-kicker, .hovercard .hc-on, .member-card .title, .pinfo .title, .new-sep, .new-kicker, .tip-kicker, .tour-step,
+  .follow-btn[aria-pressed="true"], .preview-box .pv-h, .star-btn.on, .invite-modal .invite-kicker, .src .ref, .pin-chip, .mazal-modal .mazal-title,
+  .gift-modal .gift-num, .toast .toast-undo, .heart-lbl, .heart-add, .ct-badge.ct-idea, .dec-kind, .g-tag.gem, #main > .adm .head .chip.lock) { color: var(--accent); }
+:root.blue-only :is(.adm-tile.folder b, #main > .adm .admin-card.folder b)::after, :root.blue-only ol.wk-list li::before { color: var(--accent); }
 :root.blue-only #gate { --p-gilt: #3d6a96; }
 /* the composer: a plain surface with a hairline, a quiet small label, and the type tabs in the site's blue */
 :root.blue-only .new-card { background: var(--surface); border: 1px solid var(--line); border-top-width: 1px; border-top-color: var(--line); border-radius: var(--r-m);
@@ -3752,7 +3759,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 /* Moshe 12.11.2026, one look for the section headings across the site (option א): a clear gap above the heading and a short fine blue line over it,
    which stretches slowly when the pointer rests on its panel. One definition: the tokens below and this selector list. The line is drawn from the
    start of the text itself (the content box), so it stays aligned whatever padding a heading has; the right sidebar keeps its own ❦ dividers */
-:root { --h-gap: 30px; --h-line: color-mix(in srgb, var(--accent) 55%, transparent); --h-line-w: 34px; --h-line-w-on: 64px; }
+:root { --h-gap: 30px; --h-line: color-mix(in srgb, var(--gilt) 75%, transparent); --h-line-w: 34px; --h-line-w-on: 64px; }
 .panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h, .gd-start > h3, .gd-sec > h3, .ruach > h3 { margin-top: var(--h-gap); padding-top: 12px;
   background-image: linear-gradient(var(--h-line), var(--h-line)); background-repeat: no-repeat; background-origin: content-box; background-clip: border-box;
   background-size: var(--h-line-w) 1.5px; background-position: right 0 top -12px; transition: background-size .6s var(--m-out); }
@@ -4034,7 +4041,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .insp-strip { border-top: 0 !important; border-bottom: 0 !important; }
 /* "דיווח על תקלה" (Moshe approved the mockup, 18.11.2026; restyled 18.11 like the new-version note): a small half circle of the site's paper
    peeking out of the left edge, with a fine waving flag in it. Present at rest; the pointer adds a soft shadow, and a small quiet word appears beside it */
-.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 52px; padding: 0 3px 0 0; border: 1px solid color-mix(in srgb, var(--accent) 50%, var(--line));
+.bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 52px; padding: 0 3px 0 0; border: 1px solid color-mix(in srgb, var(--gilt) 65%, var(--line));
   border-left: 0; border-radius: 0 26px 26px 0; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent);
   opacity: 1; cursor: pointer; display: grid; place-items: center; animation: bf-breathe 2s ease-in-out .8s 1;
   transition: opacity var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }

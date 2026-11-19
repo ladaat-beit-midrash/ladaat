@@ -194,7 +194,7 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 /* Moshe 12.11.2026, one look for the section headings across the site (option א): a clear gap above the heading and a short fine blue line over it,
    which stretches slowly when the pointer rests on its panel. One definition: the tokens below and this selector list. The line is drawn from the
    start of the text itself (the content box), so it stays aligned whatever padding a heading has; the right sidebar keeps its own ❦ dividers */
-:root { --h-gap: 30px; --h-line: color-mix(in srgb, var(--accent) 55%, transparent); --h-line-w: 34px; --h-line-w-on: 64px; }
+:root { --h-gap: 30px; --h-line: color-mix(in srgb, var(--gilt) 75%, transparent); --h-line-w: 34px; --h-line-w-on: 64px; }
 .panel > h4, .mo-card .mo-sub, h3.disc-head, .wk h4, .sec-h, .gd-start > h3, .gd-sec > h3, .ruach > h3 { margin-top: var(--h-gap); padding-top: 12px;
   background-image: linear-gradient(var(--h-line), var(--h-line)); background-repeat: no-repeat; background-origin: content-box; background-clip: border-box;
   background-size: var(--h-line-w) 1.5px; background-position: right 0 top -12px; transition: background-size .6s var(--m-out); }

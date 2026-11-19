@@ -153,10 +153,17 @@ html.sw-still.sw-moment * { animation: none !important; }
 @keyframes gulp { 40% { transform: scale(1.05); } to { transform: none; } }
 /* one blue palette (BLUE_ONLY): the gold, beige and purple accents left over from older looks become tones of the site's blue,
    and the coloured stripes on top of cards are gone. Danger red and other colours that carry a meaning stay */
-:root.blue-only { --gilt: #3d6a96; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
+/* 85/15 (Moshe 19.11.2026): blue with soft gold touches. --gilt is gold again, a quiet #a3814c, in the hairlines, the ❦ ornaments, the line over
+   headings, the new-version note and the flag; text, buttons and links stay blue */
+:root.blue-only { --gilt: #a3814c; --leaf: var(--accent); --leaf-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
   --quote: color-mix(in srgb, var(--accent) 5%, var(--surface)); --ai: var(--accent); --ai-soft: var(--accent-soft); --hd-line: #a9c6e3; }
-@media (prefers-color-scheme: dark) { :root.blue-only:not([data-theme="light"]) { --gilt: #8fb3d9; } }
-:root.blue-only[data-theme="dark"] { --gilt: #8fb3d9; }
+@media (prefers-color-scheme: dark) { :root.blue-only:not([data-theme="light"]) { --gilt: #c6a873; } }
+:root.blue-only[data-theme="dark"] { --gilt: #c6a873; }
+/* the gold stays in ornaments and hairlines only (85/15): words, headings, buttons and badges that took --gilt while it was blue stay blue */
+:root.blue-only :is(.side h3, .qshare .qs-kicker, .hovercard .hc-on, .member-card .title, .pinfo .title, .new-sep, .new-kicker, .tip-kicker, .tour-step,
+  .follow-btn[aria-pressed="true"], .preview-box .pv-h, .star-btn.on, .invite-modal .invite-kicker, .src .ref, .pin-chip, .mazal-modal .mazal-title,
+  .gift-modal .gift-num, .toast .toast-undo, .heart-lbl, .heart-add, .ct-badge.ct-idea, .dec-kind, .g-tag.gem, #main > .adm .head .chip.lock) { color: var(--accent); }
+:root.blue-only :is(.adm-tile.folder b, #main > .adm .admin-card.folder b)::after, :root.blue-only ol.wk-list li::before { color: var(--accent); }
 :root.blue-only #gate { --p-gilt: #3d6a96; }
 /* the composer: a plain surface with a hairline, a quiet small label, and the type tabs in the site's blue */
 :root.blue-only .new-card { background: var(--surface); border: 1px solid var(--line); border-top-width: 1px; border-top-color: var(--line); border-radius: var(--r-m);
