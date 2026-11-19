@@ -418,7 +418,7 @@
         }))) : null,
       h("div", { class: "row" },
         h("h4", { style: "flex:1", text: "הצעות שממתינות לאישור" }),
-        h("button", { class: "btn ai sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "✦ ללמוד מהפורומים ולהציע הנחיות")),
+        h("button", { class: "btn quiet sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "✦ ללמוד מהפורומים ולהציע הנחיות")),
       propList,
       h("h4", { text: "הנחיות פעילות" }),
       guideList,

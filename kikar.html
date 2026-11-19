@@ -14102,7 +14102,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "row" },
         log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
         h("span", { class: "spacer" }),
-        h("button", { class: "btn ai sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
+        h("button", { class: "btn quiet sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
     return [body, foot];
   }
 
@@ -14222,7 +14222,7 @@ function renderThreadBody(s, t) {
         try { navigator.clipboard.writeText(sum.text).then(function () { toast("הסיכום הועתק"); }, selectOut); } catch (e) { selectOut(); }
       } }, "העתקה") : null,
       h("span", { class: "spacer" }),
-      h("button", { class: "btn ai sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
+      h("button", { class: "btn quiet sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
     return [body, foot];
   }
   function selectOut() {
@@ -17957,7 +17957,7 @@ function renderThreadBody(s, t) {
       ta, triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
-        h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
+        h("button", { class: "btn quiet sm", type: "button", onclick: send }, "שליחה לנציג")));
   }
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
@@ -20391,7 +20391,7 @@ function renderThreadBody(s, t) {
         }))) : null,
       h("div", { class: "row" },
         h("h4", { style: "flex:1", text: "הצעות שממתינות לאישור" }),
-        h("button", { class: "btn ai sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "✦ ללמוד מהפורומים ולהציע הנחיות")),
+        h("button", { class: "btn quiet sm", type: "button", disabled: ui.learning, onclick: function () { runLearning(false); } }, ui.learning ? "לומד את הפורומים…" : "✦ ללמוד מהפורומים ולהציע הנחיות")),
       propList,
       h("h4", { text: "הנחיות פעילות" }),
       guideList,

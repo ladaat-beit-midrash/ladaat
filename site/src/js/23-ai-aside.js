@@ -129,7 +129,7 @@
       h("div", { class: "row" },
         log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
         h("span", { class: "spacer" }),
-        h("button", { class: "btn ai sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
+        h("button", { class: "btn quiet sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
     return [body, foot];
   }
 
@@ -249,7 +249,7 @@
         try { navigator.clipboard.writeText(sum.text).then(function () { toast("הסיכום הועתק"); }, selectOut); } catch (e) { selectOut(); }
       } }, "העתקה") : null,
       h("span", { class: "spacer" }),
-      h("button", { class: "btn ai sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
+      h("button", { class: "btn quiet sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
     return [body, foot];
   }
   function selectOut() {

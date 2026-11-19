@@ -489,7 +489,7 @@
       ta, triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
-        h("button", { class: "btn ai sm", type: "button", onclick: send }, "שליחה לנציג")));
+        h("button", { class: "btn quiet sm", type: "button", onclick: send }, "שליחה לנציג")));
   }
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
