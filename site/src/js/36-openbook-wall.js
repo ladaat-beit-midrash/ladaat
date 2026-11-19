@@ -50,7 +50,9 @@
   // full beit midrash. Only what every member may read: open forums, never a private forum or a chat; a thread for married members only
   // reaches only married members (visibleThreads and canSee decide, as everywhere). Hidden text (||...||) never shows; the AI does not speak here.
   // The newest words (the last hour) come up more often. One wall for the page: it is kept between redraws, so the words do not start over.
-  var WALL_EVERY = 2300, WALL_DAYS = 30;
+  // Moshe 19.11.2026: fewer words at once, more room, and layers of depth: a near line large and clear, a far one small and faint, slower;
+  // a line may pass behind another, on purpose. A new line keeps away from where the last ones rose
+  var WALL_EVERY = 3400, WALL_DAYS = 30, WALL_MAX = 6, wallSpots = [];
   var wallBox = null, wallTimer = null, wallLast = {};
   // a quiet month falls back to the latest lines of any age (the same rules of who may read them)
   function wallPool(any) {
@@ -82,8 +84,13 @@
   function wallSpawn(field) {
     var x = wallPick(wallPool()); if (!x) return;
     Object.keys(wallLast).forEach(function (k) { if (Date.now() - wallLast[k] > 60000) delete wallLast[k]; });
-    var size = .92 + Math.random() * .5, left = 3 + Math.random() * 50;
-    var el = h("div", { class: "wall-word" + (Date.now() - x.ts < 3600000 ? " now" : ""), style: "inset-inline-start:" + left.toFixed(1) + "%;font-size:" + size.toFixed(2) + "rem;animation-duration:" + (11 + Math.random() * 5).toFixed(1) + "s" },
+    if (field.querySelectorAll(".wall-word").length >= WALL_MAX) return;
+    var layer = Math.random() < .3 ? 1 : Math.random() < .55 ? 2 : 3;   // 1 near, 2 middle, 3 far
+    var size = layer === 1 ? 1.28 + Math.random() * .14 : layer === 2 ? 1.02 + Math.random() * .1 : .84 + Math.random() * .08;
+    var left = 4, tries = 0;
+    do { left = 4 + Math.random() * 52; tries++; } while (tries < 14 && wallSpots.some(function (v) { return Math.abs(v - left) < 14; }));
+    wallSpots = wallSpots.concat(left).slice(-4);
+    var el = h("div", { class: "wall-word d" + layer + (Date.now() - x.ts < 3600000 ? " now" : ""), style: "inset-inline-start:" + left.toFixed(1) + "%;font-size:" + size.toFixed(2) + "rem;animation-duration:" + ((layer === 1 ? 13 : layer === 2 ? 16 : 20) + Math.random() * 3).toFixed(1) + "s" },
       h("span", { class: "ww-t", text: x.text }), h("span", { class: "ww-a", text: user(x.author).name }));
     el.addEventListener("animationend", function () { el.remove(); });
     field.appendChild(el);
@@ -109,7 +116,7 @@
     f.classList.remove("still"); f.querySelectorAll(".wall-line, .wall-empty").forEach(function (e) { e.remove(); });
     if (!wallPool().length) { f.replaceChildren(h("p", { class: "wall-empty", text: "עוד לא נכתבו כאן דברים בפורומים הפתוחים." })); return wallBox; }
     if (!wallTimer) {
-      for (var i = 0; i < 4; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 450);
+      for (var i = 0; i < 3; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 1100);
       wallTimer = setInterval(function () {
         if (!wallBox || !wallBox.isConnected) { clearInterval(wallTimer); wallTimer = null; return; }
         if (document.hidden) return;

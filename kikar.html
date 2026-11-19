@@ -1673,6 +1673,22 @@ html .modal.idea-modal textarea:focus, html .modal.idea-modal textarea:focus-vis
   background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); font-size: .92rem; line-height: 1.6; }
 .phrase-offer b { font-weight: 600; color: var(--muted); }
 .phrase-offer .row { gap: 8px; margin-top: 4px; }
+/* "בית המדרש במבט": the row of buttons at the head (Moshe 19.11.2026), small, light and clean, with a thin line */
+.main.glance > .head .btn.quiet.sm { height: 28px; display: inline-flex; align-items: center; gap: 5px; padding: 0 12px; border-radius: var(--r-s); box-shadow: none;
+  background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); font-size: .82rem; font-weight: 600; }
+.main.glance > .head .btn.quiet.sm:hover, .main.glance > .head .btn.quiet.sm:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.main.glance > .head .btn.quiet.sm[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 8%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+/* one bubble over selected words (Moshe 19.11.2026; 16-postmodern: mn-pill, 01-core-switches: lx-quote): the site's paper, a thin line, a soft
+   shadow and a small point toward the words; "ציטוט" on the right, "הערה בשוליים" on the left, a thin line between. No motion of its own */
+body .mn-pill.sel-bubble, body .lx-quote { display: inline-flex; align-items: stretch; padding: 0; border: 1px solid var(--line); border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); box-shadow: 0 1px 2px rgb(15 35 64 / .06), 0 8px 22px -12px rgb(15 35 64 / .3); animation: none !important; }
+body .mn-pill.sel-bubble::after, body .lx-quote::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 10px; height: 10px; background: inherit;
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: translateX(-50%) rotate(45deg); pointer-events: none; }
+body .mn-pill.sel-bubble button { border: 0; border-radius: 0; background: none; padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); cursor: pointer; }
+body .mn-pill.sel-bubble button:first-child { border-radius: 0 var(--r-s) var(--r-s) 0; } body .mn-pill.sel-bubble button:last-child { border-radius: var(--r-s) 0 0 var(--r-s); }
+body .mn-pill.sel-bubble button:hover, body .mn-pill.sel-bubble button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+body .mn-pill.sel-bubble .sb-sep { width: 1px; margin: 7px 0; background: var(--line); }
+body .lx-quote { padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
@@ -3943,6 +3959,14 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .wall-word .ww-a { font-size: .68rem; color: var(--muted); letter-spacing: .02em; }
 .wall-word.now .ww-a::before { content: "❦ "; color: var(--gold); }
 @keyframes wall-rise { 0% { opacity: 0; transform: translateY(0); } 14% { opacity: .95; } 62% { opacity: .75; } 100% { opacity: 0; transform: translateY(-330px); } }
+/* layers of depth (Moshe 19.11.2026): near lines large and clear in front, far ones small and faint behind; a line passing behind another
+   looks meant. Clean letters: no blur, a soft halo of the field's own colour keeps the near ones readable over the far */
+.wall-word { --o: .9; }
+.wall-word.d1 { --o: .95; z-index: 3; } .wall-word.d2 { --o: .66; z-index: 2; } .wall-word.d3 { --o: .3; z-index: 1; }
+.wall-word.d1 .ww-t { text-shadow: 0 0 10px color-mix(in srgb, var(--surface) 90%, transparent), 0 0 2px var(--surface); }
+.wall-word.d3 .ww-a { display: none; }
+.wall-word.d1, .wall-word.d2, .wall-word.d3 { animation-name: wall-rise-d; }
+@keyframes wall-rise-d { 0% { opacity: 0; transform: translateY(0); } 16% { opacity: var(--o); } 64% { opacity: calc(var(--o) * .8); } 100% { opacity: 0; transform: translateY(-330px); } }
 .wall-field.still { height: auto; min-height: 120px; padding: 14px 20px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; -webkit-mask-image: none; mask-image: none; }
 .wall-line { display: flex; flex-direction: column; gap: 2px; }
 .wall-line .ww-t { font-family: var(--f-display); color: var(--accent); font-size: .98rem; line-height: 1.4; }
@@ -4370,6 +4394,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
         var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
         if (!post) return hide();
+        if (typeof mnTarget === "function" && mnTarget(sel)) return hide();   // the margin-note bubble (16-postmodern) carries "ציטוט" itself
         var r = sel.getRangeAt(0).getBoundingClientRect();
         picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };
         pill.style.top = Math.max(8, r.top - 38) + "px"; pill.style.left = (r.left + r.width / 2) + "px"; pill.hidden = false;
@@ -11365,30 +11390,46 @@ function renderThreadBody(s, t) {
     if (!(window.CSS && CSS.highlights && window.Highlight)) return;
     if (r) CSS.highlights.set("mn-hot", new Highlight(r)); else CSS.highlights.delete("mn-hot");
   }
-  // selecting a sentence in an article or a long message offers "הערה בשוליים" just above it
+  // selecting a sentence in an article or a long message: one small bubble above it (Moshe 19.11.2026), "ציטוט" on its right and "הערה
+  // בשוליים" on its left, a thin line between them, a small point toward the words. Each does what it did. A short message keeps only
+  // "ציטוט" (01-core-switches: FLOAT_QUOTE), in the same look. The bubble goes as soon as the selection does
   function mnPillOff() { var p = document.getElementById("mn-pill"); if (p) p.remove(); }
+  // the selection a margin note may stand on, or null (01-core-switches asks too, so its lone "ציטוט" does not show under this bubble)
+  function mnTarget(sel) {
+    if (!state || !state.me || !sel || sel.isCollapsed || !sel.rangeCount) return null;
+    var el = function (n) { return n && (n.nodeType === 1 ? n : n.parentElement); };
+    var a = el(sel.anchorNode), b = a && a.closest(".body"), host = b && b.closest("[data-post]");
+    var f = el(sel.focusNode), txt = sel.toString().trim();
+    if (!host || !f || f.closest(".body") !== b || host.querySelector(".body") !== b || txt.length < 6 || txt.length > 600) return null;
+    var x = findPost(host.getAttribute("data-post")), p = x && x.t && x.t.posts.find(function (q) { return q.id === host.getAttribute("data-post"); });
+    if (!p || !mnOk(x.t, p)) return null;
+    return { x: x, p: p, txt: txt };
+  }
   document.addEventListener("mouseup", function (e) {
     if (e.target.closest && e.target.closest("#mn-pill")) return;
     setTimeout(function () {
       mnPillOff();
-      var sel = window.getSelection();
-      if (!state || !state.me || !sel || sel.isCollapsed || !sel.rangeCount) return;
-      var el = function (n) { return n && (n.nodeType === 1 ? n : n.parentElement); };
-      var a = el(sel.anchorNode), b = a && a.closest(".body"), host = b && b.closest("[data-post]");
-      var f = el(sel.focusNode), txt = sel.toString().trim();
-      if (!host || !f || f.closest(".body") !== b || host.querySelector(".body") !== b || txt.length < 6 || txt.length > 600) return;
-      var x = findPost(host.getAttribute("data-post")), p = x && x.t && x.t.posts.find(function (q) { return q.id === host.getAttribute("data-post"); });
-      if (!p || !mnOk(x.t, p)) return;
-      var rr = sel.getRangeAt(0).getBoundingClientRect();
-      var pill = h("div", { id: "mn-pill", class: "mn-pill", role: "toolbar" },
-        h("button", { type: "button", onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () {
+      var sel = window.getSelection(), m = mnTarget(sel); if (!m) return;
+      var rr = sel.getRangeAt(0).getBoundingClientRect(), keep = function (ev) { ev.preventDefault(); };
+      var quote = FLOAT_QUOTE && myPref("floatQuote") && !!ui.thread;
+      var pill = h("div", { id: "mn-pill", class: "mn-pill sel-bubble", role: "toolbar", "aria-label": "מה לעשות בקטע שסימנת" },
+        quote ? h("button", { type: "button", onmousedown: keep, onclick: function () {
+          mnPillOff(); lastSel = m.txt.slice(0, 6000); startReply(m.x.t ? m.x.t.id : m.x.s.id, m.p, true);
+        } }, "ציטוט") : null,
+        quote ? h("span", { class: "sb-sep", "aria-hidden": "true" }) : null,
+        h("button", { type: "button", onmousedown: keep, onclick: function () {
           mnPillOff(); window.getSelection().removeAllRanges();
-          ui.mnDraft = { post: p.id, quote: txt, text: "" }; renderMain();
+          ui.mnDraft = { post: m.p.id, quote: m.txt, text: "" }; renderMain();
         } }, "הערה בשוליים"));
       document.body.appendChild(pill);
-      pill.style.top = Math.max(8, rr.top - 42) + "px";
+      pill.style.top = Math.max(8, rr.top - 46) + "px";
       pill.style.left = Math.max(8, rr.left + rr.width / 2 - pill.offsetWidth / 2) + "px";
-    }, 10);
+    }, 0);
+  });
+  // the selection cleared (a click elsewhere, Escape, the keyboard): the bubble goes with it
+  document.addEventListener("selectionchange", function () {
+    var s = window.getSelection(); if (s && !s.isCollapsed) return;
+    mnPillOff(); var q = document.querySelector(".lx-quote"); if (q) q.hidden = true;
   });
   document.addEventListener("scroll", mnPillOff, true);
   window.addEventListener("resize", function () { if (document.querySelector(".mn-col.on")) mnLayout(); });
@@ -20402,7 +20443,9 @@ function renderThreadBody(s, t) {
   // full beit midrash. Only what every member may read: open forums, never a private forum or a chat; a thread for married members only
   // reaches only married members (visibleThreads and canSee decide, as everywhere). Hidden text (||...||) never shows; the AI does not speak here.
   // The newest words (the last hour) come up more often. One wall for the page: it is kept between redraws, so the words do not start over.
-  var WALL_EVERY = 2300, WALL_DAYS = 30;
+  // Moshe 19.11.2026: fewer words at once, more room, and layers of depth: a near line large and clear, a far one small and faint, slower;
+  // a line may pass behind another, on purpose. A new line keeps away from where the last ones rose
+  var WALL_EVERY = 3400, WALL_DAYS = 30, WALL_MAX = 6, wallSpots = [];
   var wallBox = null, wallTimer = null, wallLast = {};
   // a quiet month falls back to the latest lines of any age (the same rules of who may read them)
   function wallPool(any) {
@@ -20434,8 +20477,13 @@ function renderThreadBody(s, t) {
   function wallSpawn(field) {
     var x = wallPick(wallPool()); if (!x) return;
     Object.keys(wallLast).forEach(function (k) { if (Date.now() - wallLast[k] > 60000) delete wallLast[k]; });
-    var size = .92 + Math.random() * .5, left = 3 + Math.random() * 50;
-    var el = h("div", { class: "wall-word" + (Date.now() - x.ts < 3600000 ? " now" : ""), style: "inset-inline-start:" + left.toFixed(1) + "%;font-size:" + size.toFixed(2) + "rem;animation-duration:" + (11 + Math.random() * 5).toFixed(1) + "s" },
+    if (field.querySelectorAll(".wall-word").length >= WALL_MAX) return;
+    var layer = Math.random() < .3 ? 1 : Math.random() < .55 ? 2 : 3;   // 1 near, 2 middle, 3 far
+    var size = layer === 1 ? 1.28 + Math.random() * .14 : layer === 2 ? 1.02 + Math.random() * .1 : .84 + Math.random() * .08;
+    var left = 4, tries = 0;
+    do { left = 4 + Math.random() * 52; tries++; } while (tries < 14 && wallSpots.some(function (v) { return Math.abs(v - left) < 14; }));
+    wallSpots = wallSpots.concat(left).slice(-4);
+    var el = h("div", { class: "wall-word d" + layer + (Date.now() - x.ts < 3600000 ? " now" : ""), style: "inset-inline-start:" + left.toFixed(1) + "%;font-size:" + size.toFixed(2) + "rem;animation-duration:" + ((layer === 1 ? 13 : layer === 2 ? 16 : 20) + Math.random() * 3).toFixed(1) + "s" },
       h("span", { class: "ww-t", text: x.text }), h("span", { class: "ww-a", text: user(x.author).name }));
     el.addEventListener("animationend", function () { el.remove(); });
     field.appendChild(el);
@@ -20461,7 +20509,7 @@ function renderThreadBody(s, t) {
     f.classList.remove("still"); f.querySelectorAll(".wall-line, .wall-empty").forEach(function (e) { e.remove(); });
     if (!wallPool().length) { f.replaceChildren(h("p", { class: "wall-empty", text: "עוד לא נכתבו כאן דברים בפורומים הפתוחים." })); return wallBox; }
     if (!wallTimer) {
-      for (var i = 0; i < 4; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 450);
+      for (var i = 0; i < 3; i++) setTimeout(function () { if (wallBox && wallBox.isConnected) wallSpawn(f); }, i * 1100);
       wallTimer = setInterval(function () {
         if (!wallBox || !wallBox.isConnected) { clearInterval(wallTimer); wallTimer = null; return; }
         if (document.hidden) return;

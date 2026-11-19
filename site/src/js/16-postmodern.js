@@ -140,30 +140,46 @@
     if (!(window.CSS && CSS.highlights && window.Highlight)) return;
     if (r) CSS.highlights.set("mn-hot", new Highlight(r)); else CSS.highlights.delete("mn-hot");
   }
-  // selecting a sentence in an article or a long message offers "הערה בשוליים" just above it
+  // selecting a sentence in an article or a long message: one small bubble above it (Moshe 19.11.2026), "ציטוט" on its right and "הערה
+  // בשוליים" on its left, a thin line between them, a small point toward the words. Each does what it did. A short message keeps only
+  // "ציטוט" (01-core-switches: FLOAT_QUOTE), in the same look. The bubble goes as soon as the selection does
   function mnPillOff() { var p = document.getElementById("mn-pill"); if (p) p.remove(); }
+  // the selection a margin note may stand on, or null (01-core-switches asks too, so its lone "ציטוט" does not show under this bubble)
+  function mnTarget(sel) {
+    if (!state || !state.me || !sel || sel.isCollapsed || !sel.rangeCount) return null;
+    var el = function (n) { return n && (n.nodeType === 1 ? n : n.parentElement); };
+    var a = el(sel.anchorNode), b = a && a.closest(".body"), host = b && b.closest("[data-post]");
+    var f = el(sel.focusNode), txt = sel.toString().trim();
+    if (!host || !f || f.closest(".body") !== b || host.querySelector(".body") !== b || txt.length < 6 || txt.length > 600) return null;
+    var x = findPost(host.getAttribute("data-post")), p = x && x.t && x.t.posts.find(function (q) { return q.id === host.getAttribute("data-post"); });
+    if (!p || !mnOk(x.t, p)) return null;
+    return { x: x, p: p, txt: txt };
+  }
   document.addEventListener("mouseup", function (e) {
     if (e.target.closest && e.target.closest("#mn-pill")) return;
     setTimeout(function () {
       mnPillOff();
-      var sel = window.getSelection();
-      if (!state || !state.me || !sel || sel.isCollapsed || !sel.rangeCount) return;
-      var el = function (n) { return n && (n.nodeType === 1 ? n : n.parentElement); };
-      var a = el(sel.anchorNode), b = a && a.closest(".body"), host = b && b.closest("[data-post]");
-      var f = el(sel.focusNode), txt = sel.toString().trim();
-      if (!host || !f || f.closest(".body") !== b || host.querySelector(".body") !== b || txt.length < 6 || txt.length > 600) return;
-      var x = findPost(host.getAttribute("data-post")), p = x && x.t && x.t.posts.find(function (q) { return q.id === host.getAttribute("data-post"); });
-      if (!p || !mnOk(x.t, p)) return;
-      var rr = sel.getRangeAt(0).getBoundingClientRect();
-      var pill = h("div", { id: "mn-pill", class: "mn-pill", role: "toolbar" },
-        h("button", { type: "button", onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () {
+      var sel = window.getSelection(), m = mnTarget(sel); if (!m) return;
+      var rr = sel.getRangeAt(0).getBoundingClientRect(), keep = function (ev) { ev.preventDefault(); };
+      var quote = FLOAT_QUOTE && myPref("floatQuote") && !!ui.thread;
+      var pill = h("div", { id: "mn-pill", class: "mn-pill sel-bubble", role: "toolbar", "aria-label": "מה לעשות בקטע שסימנת" },
+        quote ? h("button", { type: "button", onmousedown: keep, onclick: function () {
+          mnPillOff(); lastSel = m.txt.slice(0, 6000); startReply(m.x.t ? m.x.t.id : m.x.s.id, m.p, true);
+        } }, "ציטוט") : null,
+        quote ? h("span", { class: "sb-sep", "aria-hidden": "true" }) : null,
+        h("button", { type: "button", onmousedown: keep, onclick: function () {
           mnPillOff(); window.getSelection().removeAllRanges();
-          ui.mnDraft = { post: p.id, quote: txt, text: "" }; renderMain();
+          ui.mnDraft = { post: m.p.id, quote: m.txt, text: "" }; renderMain();
         } }, "הערה בשוליים"));
       document.body.appendChild(pill);
-      pill.style.top = Math.max(8, rr.top - 42) + "px";
+      pill.style.top = Math.max(8, rr.top - 46) + "px";
       pill.style.left = Math.max(8, rr.left + rr.width / 2 - pill.offsetWidth / 2) + "px";
-    }, 10);
+    }, 0);
+  });
+  // the selection cleared (a click elsewhere, Escape, the keyboard): the bubble goes with it
+  document.addEventListener("selectionchange", function () {
+    var s = window.getSelection(); if (s && !s.isCollapsed) return;
+    mnPillOff(); var q = document.querySelector(".lx-quote"); if (q) q.hidden = true;
   });
   document.addEventListener("scroll", mnPillOff, true);
   window.addEventListener("resize", function () { if (document.querySelector(".mn-col.on")) mnLayout(); });

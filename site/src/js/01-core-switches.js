@@ -310,6 +310,7 @@
         var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
         var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
         if (!post) return hide();
+        if (typeof mnTarget === "function" && mnTarget(sel)) return hide();   // the margin-note bubble (16-postmodern) carries "ציטוט" itself
         var r = sel.getRangeAt(0).getBoundingClientRect();
         picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };
         pill.style.top = Math.max(8, r.top - 38) + "px"; pill.style.left = (r.left + r.width / 2) + "px"; pill.hidden = false;

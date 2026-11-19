@@ -32,6 +32,14 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .wall-word .ww-a { font-size: .68rem; color: var(--muted); letter-spacing: .02em; }
 .wall-word.now .ww-a::before { content: "❦ "; color: var(--gold); }
 @keyframes wall-rise { 0% { opacity: 0; transform: translateY(0); } 14% { opacity: .95; } 62% { opacity: .75; } 100% { opacity: 0; transform: translateY(-330px); } }
+/* layers of depth (Moshe 19.11.2026): near lines large and clear in front, far ones small and faint behind; a line passing behind another
+   looks meant. Clean letters: no blur, a soft halo of the field's own colour keeps the near ones readable over the far */
+.wall-word { --o: .9; }
+.wall-word.d1 { --o: .95; z-index: 3; } .wall-word.d2 { --o: .66; z-index: 2; } .wall-word.d3 { --o: .3; z-index: 1; }
+.wall-word.d1 .ww-t { text-shadow: 0 0 10px color-mix(in srgb, var(--surface) 90%, transparent), 0 0 2px var(--surface); }
+.wall-word.d3 .ww-a { display: none; }
+.wall-word.d1, .wall-word.d2, .wall-word.d3 { animation-name: wall-rise-d; }
+@keyframes wall-rise-d { 0% { opacity: 0; transform: translateY(0); } 16% { opacity: var(--o); } 64% { opacity: calc(var(--o) * .8); } 100% { opacity: 0; transform: translateY(-330px); } }
 .wall-field.still { height: auto; min-height: 120px; padding: 14px 20px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; -webkit-mask-image: none; mask-image: none; }
 .wall-line { display: flex; flex-direction: column; gap: 2px; }
 .wall-line .ww-t { font-family: var(--f-display); color: var(--accent); font-size: .98rem; line-height: 1.4; }
