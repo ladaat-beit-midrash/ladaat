@@ -1922,6 +1922,13 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .btn { border: none; border-radius: var(--r-s); padding: 8px 16px; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.ai { background: var(--ai); color: #fff; }
+/* "העיצוב העדין" (Moshe 19.11.2026; משרדעובדיםמשרד-מחלקות.md): a button is never filled, except the one main button inside a window (.overlay)
+   and on the entry page (.gate-card). Everywhere else a ".btn" is drawn small with a thin line, like "＋ פורום חדש"; the round send key of a
+   chat keeps its shape. Buttons in a row of actions are "act" (an icon and quiet words), in their own code */
+.btn:not(.quiet):not(.send-round):not(:where(.overlay, .modal, .gate-card) .btn) { background: transparent; color: var(--accent); box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 5px 12px; font-size: .86rem; font-weight: 600; }
+.btn.ai:not(.quiet):not(:where(.overlay, .modal, .gate-card) .btn) { color: var(--ai); border-color: color-mix(in srgb, var(--ai) 40%, var(--line)); }
+.btn:not(.quiet):not(.send-round):not(:where(.overlay, .modal, .gate-card) .btn):not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .btn.quiet { background: var(--surface); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); font-weight: 600; }
 .btn.sm { padding: 6px 12px; font-size: .88rem; }
 /* an icon inside a button takes the button's text color (the plain .ic stroke is accent, invisible on an accent button) */
@@ -10203,7 +10210,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           try { navigator.clipboard.writeText(m.text).then(function () { toast("הדף הועתק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
         } }, "העתקה") : null,
         m.text && !m.failed && !m.busy ? (m.eventId   // an error message is never attached, sent or moved to a draft
-          ? h("button", { class: "btn sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
+          ? h("button", { class: "btn quiet sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
           : m.aud === "some"
           ? h("button", { class: "btn quiet sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
           : h("button", { class: "btn quiet sm", type: "button", onclick: toDraft }, "העברה לטיוטת מאמר")) : null,
@@ -19489,7 +19496,7 @@ function renderThreadBody(s, t) {
         if (x.kind === "recommend") return h("li", { class: "mail-rec" }, h("b", { text: x.subject }), h("small", { text: "אל " + (u.email || "") + " · " + ago(x.ts) }),
           h("div", { class: "body", text: x.body }),
           h("div", { class: "row" },
-            h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "recommend", appId: x.appId, step: 2 }); } }, "לטופס ההמלצה באתר"),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "recommend", appId: x.appId, step: 2 }); } }, "לטופס ההמלצה באתר"),
             h("span", { class: "where", dir: "ltr", style: "font-size:.75rem;color:var(--muted);overflow-wrap:anywhere", text: x.link })));
         return h("li", null, h("b", { text: x.subject }), h("small", { text: "אל " + (u.email || "") + " · " + ago(x.ts) }), bodyEl(snippet(x.body, 220)));
       })) : h("div", { class: "empty", text: "עוד לא נשלחו אליך מיילים." });

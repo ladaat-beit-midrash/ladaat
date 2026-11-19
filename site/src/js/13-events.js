@@ -199,7 +199,7 @@
           try { navigator.clipboard.writeText(m.text).then(function () { toast("הדף הועתק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
         } }, "העתקה") : null,
         m.text && !m.failed && !m.busy ? (m.eventId   // an error message is never attached, sent or moved to a draft
-          ? h("button", { class: "btn sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
+          ? h("button", { class: "btn quiet sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
           : m.aud === "some"
           ? h("button", { class: "btn quiet sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
           : h("button", { class: "btn quiet sm", type: "button", onclick: toDraft }, "העברה לטיוטת מאמר")) : null,

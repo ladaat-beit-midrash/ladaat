@@ -606,7 +606,7 @@
         if (x.kind === "recommend") return h("li", { class: "mail-rec" }, h("b", { text: x.subject }), h("small", { text: "אל " + (u.email || "") + " · " + ago(x.ts) }),
           h("div", { class: "body", text: x.body }),
           h("div", { class: "row" },
-            h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "recommend", appId: x.appId, step: 2 }); } }, "לטופס ההמלצה באתר"),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "recommend", appId: x.appId, step: 2 }); } }, "לטופס ההמלצה באתר"),
             h("span", { class: "where", dir: "ltr", style: "font-size:.75rem;color:var(--muted);overflow-wrap:anywhere", text: x.link })));
         return h("li", null, h("b", { text: x.subject }), h("small", { text: "אל " + (u.email || "") + " · " + ago(x.ts) }), bodyEl(snippet(x.body, 220)));
       })) : h("div", { class: "empty", text: "עוד לא נשלחו אליך מיילים." });
