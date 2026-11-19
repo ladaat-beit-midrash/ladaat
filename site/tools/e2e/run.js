@@ -117,14 +117,16 @@ async function main() {
     ok("כניסה: מנהל, הסרגל מלא", await pa.evaluate(() => /ניהול/.test(document.getElementById("side").innerText)));
     // the style sheet in its own file (site/tools/page-split.js): the browser must read all of it. One broken spot stops the reading there,
     // and every rule after it is lost with no error in the console (18.11.2026). Its rules are counted against the CSS in the committed kikar.html
-    const kikar = spawnSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout || "";
+    // (the kikar.html of the commit staging was built from, named in its page: HEAD may have moved on since, 19.11.2026)
+    const built = await pa.evaluate(() => (document.querySelector('meta[name="ladaat-build"]') || {}).content || "HEAD");
+    const kikar = spawnSync("git", ["show", (/^[0-9a-f]{40}$/.test(built) ? built : "HEAD") + ":kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout || "";
     const css = kikar.slice(kikar.indexOf("<style>") + 7, kikar.indexOf("</style>"));
     const rules = await pa.evaluate((css) => {
       const link = [...document.styleSheets].find((s) => /\/app\/kikar\.[0-9a-f]+\.css$/.test(s.href || ""));
       const src = new CSSStyleSheet(); src.replaceSync(css);
       return { built: link ? link.cssRules.length : -1, source: src.cssRules.length };
     }, css);
-    ok("עיצוב: גיליון הסגנון נקרא כולו", css && rules.built === rules.source, "נקראו " + rules.built + " כללים מתוך " + rules.source);
+    ok("עיצוב: גיליון הסגנון נקרא כולו", css && rules.built === rules.source, "נקראו " + rules.built + " כללים מתוך " + rules.source + " (" + built.slice(0, 7) + ")");
     consoleOk("מנהל", pa);
     await pa.context().close();
   }
