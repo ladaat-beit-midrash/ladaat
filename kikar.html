@@ -6714,6 +6714,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function openFromHash() {
     // the management is hidden from view for now; it still opens from the address: ...#admin
     if (location.hash === "#admin") { if (state.me && isAdmin()) go("__admin"); return; }
+    // ״החוברות החודשיות״ from the address (the link in the mail to the members): …#booklets, for members only (39-booklets.js)
+    if (location.hash === "#booklets") { if (state.me) go("__booklets"); return; }
     // an invitation from the management: #inv-<invitation id> opens the joining form, without recommenders
     var iv = /^#inv-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
     if (iv) {
@@ -6824,7 +6826,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
-  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
+  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
     __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
   function histName(v) {
@@ -8119,7 +8121,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // Moshe 12.11.2026: the same air on every page of reading and of the member, not only home, forum and discussion.
     // Not the chats (their own look) and not the management's pages (work tools); the writing page keeps its form as it is
     var PAGES = { __events: 1, __glance: 1, __members: 1, __profile: 1, __insp: 1, __topics: 1, __search: 1, __saved: 1, __drafts: 1, __sdrafts: 1,
-      __unread: 1, __notes: 1, __path: 1, __chavruta: 1, __settings: 1, __guide: 1, __articles: 1 };
+      __unread: 1, __notes: 1, __path: 1, __chavruta: 1, __settings: 1, __guide: 1, __articles: 1, __booklets: 1 };
     var v = ui.space === "__home" ? "home" : sp && sp.kind === "forum" ? (ui.thread ? "thread" : "forum") : PAGES[ui.space] ? "page" : "";
     if (v) { if (m.getAttribute("data-air") !== v) m.setAttribute("data-air", v); } else if (m.hasAttribute("data-air")) m.removeAttribute("data-air");
   }
@@ -8367,6 +8369,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (ui.space === "__unread") { main.replaceChildren(renderUnread()); return; }
     if (ui.space === "__notes") { main.replaceChildren(renderNotes()); return; }
     if (ui.space === "__saved") { main.replaceChildren(renderSaved()); return; }
+    if (ui.space === "__booklets") { main.replaceChildren(renderBooklets()); return; }   // ״החוברות החודשיות״ (39-booklets.js)
     if (ui.space === "__drafts") { main.replaceChildren(renderDrafts()); return; }
     if (ui.space === "__sdrafts") { main.replaceChildren(renderSharedDrafts()); return; }
     if (ui.space === "__insp") { main.replaceChildren(renderInspPage()); return; }
@@ -9461,7 +9464,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         } }, "❦ ציטוטים נבחרים") : null,
         // "קיר בית המדרש" (Moshe 15.11.2026): the live wall of words, shown on request (36-openbook-wall.js)
         h("button", { class: "btn quiet sm gl-wall-btn", type: "button", "aria-pressed": ui.glanceWall ? "true" : "false", onclick: function () { ui.glanceWall = !ui.glanceWall; renderMain(); } }, ui.glanceWall ? "הסתרת הקיר" : "קיר בית המדרש"),
-        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
+        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null,
+        // ״החוברות החודשיות״ (39-booklets.js), like its neighbours in this row; while the newest booklet is a trial, it says so
+        (bookletsLoad(), h("button", { class: "btn quiet sm gl-booklets-btn", type: "button", onclick: function () { go("__booklets"); } }, bookletsTrial() ? "החוברות החודשיות · ניסיון" : "החוברות החודשיות"))),
       ui.glanceWall ? glanceWallEl() : null,
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,
@@ -20970,6 +20975,57 @@ function renderThreadBody(s, t) {
     }, function () {});
   }
   if (LIVE && !DEMO_SITE) fileIndexSoon(25000);
+  // ---------- ״החוברות החודשיות״ (Moshe 19.11.2026; update-211.sql) ----------
+  // Once a month a small printed booklet: what was said in the open discussions of the Hebrew month that ended (site\tools\booklet).
+  // For members only: the table booklets and the private bucket "booklets" are read by members alone, and a booklet opens through a
+  // signed link that works for an hour (fileUrl), never a public address. A booklet still marked trial says so here and on the
+  // button in ״בית המדרש במבט״ (Moshe: ״מודל ניסיון״). The page opens from the address too: …#booklets (for the mail to the members).
+  var booklets = { rows: null, busy: false, failed: false, at: 0 };
+  function bookletsLoad(force) {
+    // once per ten minutes at most (each drawing of ״במבט״ asks; a failed load is not tried again in a loop)
+    if (!LIVE || booklets.busy || (!force && Date.now() - booklets.at < 600000)) return;
+    booklets.busy = true; booklets.at = Date.now();
+    var done = function () { booklets.busy = false; if (ui.space === "__booklets" || ui.space === "__glance") renderMain(); };
+    window.LADAAT_DB.client.from("booklets").select("id, month_name, line, path, pages, trial, created_at").order("id", { ascending: false })
+      .then(function (r) { if (r.error) booklets.failed = true; else { booklets.rows = r.data || []; booklets.failed = false; } done(); },
+        function () { booklets.failed = true; done(); });
+  }
+  // a booklet still on trial: is the newest one so? (the button in ״במבט״ says it only then)
+  function bookletsTrial() { return !LIVE || !!(booklets.rows && booklets.rows[0] && booklets.rows[0].trial); }
+  function bookletName(b) { return "חוברת חודש " + b.month_name; }
+  function bookletOpen(b, download) {
+    if (!LIVE) { toast("בגרסת ההדגמה אין קובץ. באתר עצמו החוברת נפתחת כאן"); return; }
+    // the tab opens at the click itself (a tab opened later, after the link arrives, is blocked by the browser), then gets the link
+    var w = download ? null : window.open("", "_blank");
+    var ref = "booklets:" + b.path;
+    var p = download ? window.LADAAT_DB.fileDownloadUrl(ref, "לדעת - " + b.month_name.replace(/["״]/g, "") + ".pdf") : window.LADAAT_DB.fileUrl(ref);
+    p.then(function (u) {
+      if (w) { try { w.opener = null; } catch (e) {} w.location.href = u; } else location.href = u;
+    }, function () { if (w) w.close(); toast("החוברת לא נפתחה. נסה שוב בעוד רגע"); });
+  }
+  function renderBooklets() {
+    bookletsLoad();
+    // the demo (no server) shows how the page looks, with one booklet that has no file
+    var rows = LIVE ? booklets.rows : [{ id: "5787-02", month_name: "חשוון תשפ״ז", line: "מאמר החודש ״אותיות שמחפשות מקום״, שבעה דיונים, ההקבלות שביניהם ומראי מקומות", pages: 24, trial: true }];
+    function row(b) {
+      return h("li", null, h("div", { class: "feed-row booklet-row" },
+        h("span", { class: "t" },
+          h("span", { class: "row", style: "gap:6px" }, h("b", { text: bookletName(b) }), b.trial ? h("span", { class: "chip", text: "מודל ניסיון" }) : null),
+          b.line ? h("span", { class: "where", text: b.line }) : null,
+          h("span", { class: "where", text: [b.pages ? b.pages + " עמודים" : "", "A5, להדפסה"].filter(Boolean).join(" · ") })),
+        h("span", { class: "row", style: "gap:6px;flex:none;align-self:center" },
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { bookletOpen(b, false); } }, "קריאה"),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () { bookletOpen(b, true); } }, "הורדה"))));
+    }
+    return h("div", { class: "main" },
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go(glanceVisible() ? "__glance" : "__home"); } }, glanceVisible() ? "לבית המדרש במבט" : "לבית המדרש"),
+        h("h2", { text: "החוברות החודשיות" }), bookletsTrial() ? h("span", { class: "chip", text: "מודל ניסיון" }) : null),
+      h("p", { class: "legend", text: "פעם בחודש, חוברת קטנה להדפסה לשולחן שבת: מה נאמר בבית המדרש בחודש שעבר, מן הדיונים הפתוחים בלבד. הדברים מובאים בקיצור, עם ציטוטים קצרים של החברים כלשונם. החוברות לחברים בלבד." }),
+      rows && rows.length ? h("div", { class: "panel" }, h("ul", { class: "feed" }, rows.map(row)))
+        : booklets.failed ? h("p", { class: "legend", text: "הרשימה לא נטענה. נסה שוב בעוד רגע." })
+        : rows ? h("p", { class: "legend", text: "עוד אין כאן חוברות. הראשונה תופיע בסוף החודש." })
+        : h("p", { class: "legend", text: "טוען…" }));
+  }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();

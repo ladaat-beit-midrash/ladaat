@@ -330,6 +330,8 @@
   function openFromHash() {
     // the management is hidden from view for now; it still opens from the address: ...#admin
     if (location.hash === "#admin") { if (state.me && isAdmin()) go("__admin"); return; }
+    // ״החוברות החודשיות״ from the address (the link in the mail to the members): …#booklets, for members only (39-booklets.js)
+    if (location.hash === "#booklets") { if (state.me) go("__booklets"); return; }
     // an invitation from the management: #inv-<invitation id> opens the joining form, without recommenders
     var iv = /^#inv-([A-Za-z0-9._~-]+)$/.exec(location.hash || "");
     if (iv) {
@@ -440,7 +442,7 @@
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
-  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט",
+  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות",
     __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
   function histName(v) {

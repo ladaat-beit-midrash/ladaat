@@ -523,7 +523,9 @@
         } }, "❦ ציטוטים נבחרים") : null,
         // "קיר בית המדרש" (Moshe 15.11.2026): the live wall of words, shown on request (36-openbook-wall.js)
         h("button", { class: "btn quiet sm gl-wall-btn", type: "button", "aria-pressed": ui.glanceWall ? "true" : "false", onclick: function () { ui.glanceWall = !ui.glanceWall; renderMain(); } }, ui.glanceWall ? "הסתרת הקיר" : "קיר בית המדרש"),
-        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null),
+        MAZAL_TOV ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "simcha" }); } }, "מזל טוב!") : null,
+        // ״החוברות החודשיות״ (39-booklets.js), like its neighbours in this row; while the newest booklet is a trial, it says so
+        (bookletsLoad(), h("button", { class: "btn quiet sm gl-booklets-btn", type: "button", onclick: function () { go("__booklets"); } }, bookletsTrial() ? "החוברות החודשיות · ניסיון" : "החוברות החודשיות"))),
       ui.glanceWall ? glanceWallEl() : null,
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
       WEEK_CARD ? weekCard() : null,

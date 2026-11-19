@@ -216,6 +216,7 @@
     if (ui.space === "__unread") { main.replaceChildren(renderUnread()); return; }
     if (ui.space === "__notes") { main.replaceChildren(renderNotes()); return; }
     if (ui.space === "__saved") { main.replaceChildren(renderSaved()); return; }
+    if (ui.space === "__booklets") { main.replaceChildren(renderBooklets()); return; }   // ״החוברות החודשיות״ (39-booklets.js)
     if (ui.space === "__drafts") { main.replaceChildren(renderDrafts()); return; }
     if (ui.space === "__sdrafts") { main.replaceChildren(renderSharedDrafts()); return; }
     if (ui.space === "__insp") { main.replaceChildren(renderInspPage()); return; }

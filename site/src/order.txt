@@ -56,5 +56,6 @@ js/34-bridge-circles-dev.js
 js/36-openbook-wall.js
 js/37-bug-flag.js
 js/38-file-search.js
+js/39-booklets.js
 js/35-top-bar-boot.js
 shell/end.html
