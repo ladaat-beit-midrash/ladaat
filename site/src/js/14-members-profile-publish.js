@@ -497,8 +497,8 @@
       pv ? pv.box : null,
       DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
       // the title is suggested from what was written, so the button sits under the body and fills the title field above
-      aiUse("title", s) && kind !== "inspiration" ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", disabled: !!ui.aiTitle,
-        onclick: function () { suggestTitle(s, titleId, bodyId, err); } }, ui.aiTitle ? "מנסח כותרת…" : "✦ הצעת כותרת לפי מה שכתבת")) : null,
+      // ״עזור לי לנסח״ (משה 19.11.2026): כותרת וניסוח חד יותר של השאלה הפותחת, כהצעה שהחבר מקבל או לא (29: phraseBox)
+      aiUse("title", s) && kind !== "inspiration" ? phraseBox(s, titleId, bodyId, err) : null,
       (ui.src[srcKey] || []).length ? h("div", { class: "src-chips" }, ui.src[srcKey].map(function (x) { return h("span", { class: "src-chip", text: "מקור: " + x.ref }); })) : null,
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,

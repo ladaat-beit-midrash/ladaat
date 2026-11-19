@@ -686,6 +686,7 @@ Deno.serve(async (req) => {
     // privacy: every space the prompt was taken from must be one the member sees; a private one only with their approval
     const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
     let openOnly = true;   // only material open to all may go to a model outside Google (routeElsewhere)
+    let ownRoom = false;   // the request comes from the member's own private chat with the representative
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
     if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
     if (spaces.length) {
@@ -699,6 +700,7 @@ Deno.serve(async (req) => {
         (mem || []).forEach((m: any) => { n[m.space_id] = (n[m.space_id] || 0) + 1; only[m.space_id] = m.member_id; });
         // the member's own chat with the representative (Moshe 18.11.2026): he is its only member, so nothing of anyone else is in it
         const own = (id: string) => n[id] === 1 && only[id] === me;
+        ownRoom = !!body.post && chats.includes(body.post.space) && own(body.post.space);
         if (chats.some((id: string) => (n[id] || 0) <= 2 && !own(id))) return reply({ error: "שיחה פרטית בין שניים לא נשלחת לעוזר.", code: "private_chat" }, 403);
       }
       const priv = (rows || []).filter((r: any) => !r.is_public);
@@ -790,6 +792,7 @@ Deno.serve(async (req) => {
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
+      "• catchup: החבר שואל מה פספס או מה קרה מאז שהיה כאן (״מה פספסתי?״, ״מה חדש אצלי?״, ״מה קרה בדיונים שלי?״). text ריק.\n" +
       "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו או בהתנהגות שלך, גם בלשון ״תגדיר ש…״, ״תוסיף לאתר…״, ״תשנה ש…״ או ״מעכשיו תמיד…״. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.";
     if (triage) sys += TRIAGE_NOTE;
@@ -816,7 +819,7 @@ Deno.serve(async (req) => {
         d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
       }
       const own = String(d?.text || "").trim();
-      const what = ["answer", "strong", "reason", "site"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      const what = ["answer", "strong", "reason", "site", "catchup"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (what === "strong" || !d) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
       if (what === "site") {
         // a message for the management (Moshe 18.11.2026): it becomes a contact in the member's name, the queue that the manager's site check
@@ -834,6 +837,10 @@ Deno.serve(async (req) => {
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
         a = { ...a, text: "הבנתי, הועבר לטיפול." };
+      } else if (what === "catchup") {
+        // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
+        a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
+          : "את זה אספר לך בשיחה הפרטית שלנו (״עוזר AI״), כדי שמה שקורה בדיונים שלך יישאר אצלך." };
       } else if (what === "reason" && openOnly) {
         // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
         const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
@@ -1288,6 +1295,50 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     }
   }
   return { period, made: made.length, failed: failed.length, left: Math.max(0, (due || []).length - made.length - failed.length), stop: stop || undefined };
+}
+
+// ---------- ״מה פספסתי?״ (משה 19.11.2026) ----------
+// מה שנכתב בדיונים של החבר (שכתב בהם או שהוא עוקב אחריהם) אחרי הפעם האחרונה שקרא כל אחד מהם (reads), בידי אחרים. הקריאה היא בעיני
+// החבר עצמו (asMe), כך שמה שהוא לא רואה, כמו דיון לנשואים אצל רווק או פורום סגור, לא נכנס. רק דיונים בפורומים, בלי צ'אטים.
+// עד שלושה דיונים, שורה קצרה לכל אחד וקישור. כשלא נוסף כלום, שורה אחת שאומרת את זה
+async function catchUp(admin: any, asMe: any, me: string, b: any, gate: Gate, chat: boolean): Promise<string> {
+  const since90 = new Date(Date.now() - 90 * 86400000).toISOString(), since30 = Date.now() - 30 * 86400000;
+  const [{ data: wrote }, { data: fol }] = await Promise.all([
+    admin.from("posts").select("thread_id").eq("author", me).not("thread_id", "is", null).gte("created_at", since90).limit(1000),
+    admin.from("follows").select("thread_id").eq("member_id", me).eq("following", true).limit(500)]);
+  const ids = [...new Set([...(wrote || []), ...(fol || [])].map((r: any) => String(r.thread_id)).filter(isId))].slice(0, 300);
+  if (!ids.length) return "עוד אין דיונים שכתבת בהם או שאתה עוקב אחריהם, אז לא היה מה לפספס.";
+  const { data: rd } = await admin.from("reads").select("key, read_at").eq("member_id", me).in("key", ids.map((x) => "t:" + x));
+  const readAt: Record<string, number> = {};
+  (rd || []).forEach((r: any) => { readAt[String(r.key).slice(2)] = new Date(r.read_at).getTime(); });
+  const from = new Date(Math.max(since30, Math.min(...ids.map((x) => readAt[x] || since30)))).toISOString();
+  const { data: posts } = await asMe.from("posts").select("thread_id, author, by_ai, text, created_at, deleted, hidden_at")
+    .in("thread_id", ids).gt("created_at", from).order("created_at").limit(600);
+  const by: Record<string, any[]> = {};
+  for (const p of posts || []) {
+    const t = String(p.thread_id), at = new Date(p.created_at).getTime();
+    if (p.deleted || p.hidden_at || p.author === me || at <= (readAt[t] || since30)) continue;
+    (by[t] = by[t] || []).push(p);
+  }
+  const top = Object.entries(by).sort((x, y) => y[1].length - x[1].length).slice(0, 3);
+  if (!top.length) return "מאז שהיית כאן לא נוסף דבר בדיונים שלך.";
+  const { data: ths } = await asMe.from("threads").select("id, title").in("id", top.map(([t]) => t));
+  const title: Record<string, string> = {}; (ths || []).forEach((t: any) => { title[String(t.id)] = String(t.title || ""); });
+  const authors = [...new Set(top.flatMap(([, ps]) => ps.map((p: any) => p.author).filter(Boolean)))];
+  const { data: ppl } = authors.length ? await admin.from("profiles").select("id, name").in("id", authors) : { data: [] };
+  const nm: Record<string, string> = {}; (ppl || []).forEach((p: any) => { nm[String(p.id)] = String(p.name || "חבר"); });
+  const material = top.map(([t, ps]) => "מזהה: " + t + "\nדיון: " + (title[t] || "") + " (" + ps.length + " הודעות חדשות)\n" +
+    ps.slice(-6).map((p: any) => (p.by_ai ? "נציג ה-AI" : nm[String(p.author)] || "חבר") + ": " + String(p.text || "").replace(/\s+/g, " ").slice(0, 400)).join("\n")).join("\n\n");
+  let lines: Record<string, string> = {};
+  try {
+    const a = await PROVIDERS.gemini([{ role: "user", content: material }],
+      "כתוב לחבר שחזר לבית המדרש שורה אחת קצרה לכל דיון: מה התחדש בו מאז, מי כתב ובמה, בגובה העיניים וביחיד. בלי ״היה שבוע עשיר״ ובלי מחמאות, ואל תמציא דבר שאינו בהודעות. " +
+      "החזר JSON בלבד: {\"lines\": [{\"id\": \"מזהה הדיון\", \"line\": \"השורה\"}]}.", true, { ...b, gate });
+    const d = parseJSON(a.text);
+    (Array.isArray(d?.lines) ? d.lines : []).forEach((x: any) => { if (x && by[String(x.id)]) lines[String(x.id)] = String(x.line || "").replace(/[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ*#_`>]/g, "").trim().slice(0, 240); });
+  } catch { lines = {}; }
+  const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+  return "מאז שהיית כאן:\n" + top.map(([t, ps]) => "• " + (lines[t] || "״" + (title[t] || "דיון") + "״: " + (ps.length === 1 ? "הודעה חדשה אחת" : ps.length + " הודעות חדשות")) + "\n" + SITE + "#t-" + t).join("\n") + (chat ? "" : "");
 }
 
 // ---------- the welcome (Moshe 19.11.2026; update-157) ----------

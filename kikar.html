@@ -10703,8 +10703,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       pv ? pv.box : null,
       DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
       // the title is suggested from what was written, so the button sits under the body and fills the title field above
-      aiUse("title", s) && kind !== "inspiration" ? h("div", { class: "row" }, h("button", { class: "act ai-ask", type: "button", disabled: !!ui.aiTitle,
-        onclick: function () { suggestTitle(s, titleId, bodyId, err); } }, ui.aiTitle ? "מנסח כותרת…" : "✦ הצעת כותרת לפי מה שכתבת")) : null,
+      // ״עזור לי לנסח״ (משה 19.11.2026): כותרת וניסוח חד יותר של השאלה הפותחת, כהצעה שהחבר מקבל או לא (29: phraseBox)
+      aiUse("title", s) && kind !== "inspiration" ? phraseBox(s, titleId, bodyId, err) : null,
       (ui.src[srcKey] || []).length ? h("div", { class: "src-chips" }, ui.src[srcKey].map(function (x) { return h("span", { class: "src-chip", text: "מקור: " + x.ref }); })) : null,
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
@@ -17864,6 +17864,55 @@ function renderThreadBody(s, t) {
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); } }, "לא"));
     document.body.appendChild(box);
     toastTimer = setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 320); }, 15000);
+  }
+
+  // ״עזור לי לנסח״ (משה 19.11.2026): הנציג מציע כותרת ברורה וניסוח חד יותר של השאלה הפותחת (הפסקה הראשונה), בלי לגעת בתוכן ובטענות.
+  // זו הצעה בלבד: החבר רואה אותה ולוחץ ״להחליף״ (הכותרת והפסקה הראשונה מתחלפות) או ״לא״. בחינם, ב-Gemini (המשימה title)
+  function phraseBox(s, titleId, bodyId, err) {
+    var P = ui.phrase = ui.phrase || {}, v = P[titleId];
+    var btn = h("button", { class: "btn sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
+    if (!v || !v.title) return h("div", { class: "row" }, btn);
+    return h("div", { class: "phrase-offer" },
+      h("div", { class: "legend", text: "הצעת ניסוח. התוכן והטענות שלך לא השתנו." }),
+      h("div", null, h("b", { text: "כותרת: " }), h("span", { text: v.title })),
+      v.open ? h("div", null, h("b", { text: "השאלה הפותחת: " }), h("span", { text: v.open })) : null,
+      h("div", { class: "row" },
+        h("button", { class: "btn sm", type: "button", onclick: function () {
+          var t = document.getElementById(titleId), bd = document.getElementById(bodyId);
+          if (t) { t.value = v.title; ui.drafts[titleId] = v.title; }
+          if (bd && v.open) {
+            var parts = bd.value.split(/(\n\s*\n)/);
+            parts[0] = v.open; bd.value = parts.join(""); ui.drafts[bodyId] = bd.value;
+          }
+          delete P[titleId]; renderMain();
+        } }, "להחליף"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { delete P[titleId]; renderMain(); } }, "לא")));
+  }
+  function helpPhrase(s, titleId, bodyId, err, ok) {
+    var body = (document.getElementById(bodyId) || {}).value || "", P = ui.phrase = ui.phrase || {};
+    // the demonstration (kikar.html without login) shows how the offer looks, with a fixed example
+    if (!LIVE) { P[titleId] = { title: "לימוד בשעת הסעודה: מצווה או זלזול?", open: "האם מותר ללמוד בשעת הסעודה, או שיש בזה זלזול בברכה ובסעודה עצמה? אשמח לשמוע מקורות לכאן ולכאן." }; renderMain(); return; }
+    if ((P[titleId] && P[titleId].busy) || !needSample()) return;
+    if (body.trim().length < 20) { err.textContent = "כתוב קודם את מה שרצית לשאול, והנציג יציע לו ניסוח."; return; }
+    if (!ok) return aiGate("title", [s], function (c) { helpPhrase(s, titleId, bodyId, err, { consent: c }); });
+    if (!charge("title")) return;
+    aiBegin();
+    var first = body.trim().split(/\n\s*\n/)[0].slice(0, 1500);
+    var prompt = "חבר כותב דיון חדש בבית המדרש. הצע לו שני דברים, בלי לשנות את התוכן, את הטענות או את העמדה שלו, ובלי להוסיף דבר משלך:\n" +
+      "1. כותרת אחת ברורה וקצרה (עד 8 מילים), עניינית, בלי מירכאות ובלי נקודה בסוף.\n" +
+      "2. ניסוח חד וברור יותר של הפסקה הפותחת שלו, באותו אורך בערך ובאותה לשון שלו. אם היא כבר ברורה, החזר אותה כמו שהיא.\n" +
+      "כתוב בדיוק שתי שורות: ״כותרת: ...״ ואחריה ״פתיחה: ...״.\n\nהפסקה הפותחת:\n" + aiText(first) + "\n\nכל מה שכתב (לרקע בלבד):\n" + aiText(snippet(body, 3000));
+    P[titleId] = { busy: true }; renderMain();
+    aiSend([s], ok.consent);
+    sample(prompt, { cache: false })
+      .then(function (res) {
+        var txt = String(res && res.text || ""), t = (txt.match(/כותרת:\s*(.+)/) || [])[1] || "", o = (txt.match(/פתיחה:\s*([\s\S]+)/) || [])[1] || "";
+        t = t.replace(/["״]/g, "").trim().slice(0, 120); o = o.trim().slice(0, 1600);
+        P[titleId] = t ? { title: t, open: o && o !== first.trim() ? o : "" } : null;
+        if (!t) toast("לא הצלחתי להציע ניסוח כרגע. נסה שוב בעוד רגע.");
+      })
+      .catch(function (e) { refund("title"); P[titleId] = null; toast(aiError(e)); })
+      .then(function () { if (!P[titleId]) delete P[titleId]; renderMain(); });
   }
 
   // a title for a new thread, from what the member already wrote; nothing is published until they press "פרסום"
