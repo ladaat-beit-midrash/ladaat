@@ -259,3 +259,11 @@ body .mn-pill.sel-bubble button:first-child { border-radius: 0 var(--r-s) var(--
 body .mn-pill.sel-bubble button:hover, body .mn-pill.sel-bubble button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 body .mn-pill.sel-bubble .sb-sep { width: 1px; margin: 7px 0; background: var(--line); }
 body .lx-quote { padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); }
+/* the "מה פספסתי?" note (23-ai-aside: missed-pop, in the selected-quote note's frame): the site's paper, and the two answers together on the
+   right, small and with a thin line, the first in the site's blue */
+body .quote-pop.missed-pop { background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); }
+body .missed-pop .qp-foot { display: flex; justify-content: flex-start; gap: 8px; }
+body .missed-pop .qp-foot .btn { height: 28px; padding: 0 12px; font-size: .82rem; font-weight: 600; border-radius: var(--r-s); box-shadow: none; background: transparent;
+  color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+body .missed-pop .qp-foot .btn:first-child { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
