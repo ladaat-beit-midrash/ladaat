@@ -2,7 +2,7 @@
    peeking out of the left edge, with a fine waving flag in it. Faint at rest; the pointer brightens it, and a small quiet word appears beside it */
 .bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 52px; padding: 0 3px 0 0; border: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line));
   border-left: 0; border-radius: 0 26px 26px 0; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--accent);
-  opacity: .5; cursor: pointer; display: grid; place-items: center;
+  opacity: .72; cursor: pointer; display: grid; place-items: center;
   transition: opacity var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
 .bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; box-shadow: var(--sh-1); }
 .bug-flag .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }

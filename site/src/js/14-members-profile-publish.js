@@ -506,7 +506,7 @@
       FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
-        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn", type: "submit" }, "פרסום")));
+        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   // publishing has its own page; buttons elsewhere just lead here
   function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; go("__publish"); }

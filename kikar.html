@@ -1926,11 +1926,11 @@ blockquote.q b { color: var(--ink); font-size: .82rem; display: block; }
 .btn.ai { background: var(--ai); color: #fff; }
 /* "העיצוב העדין" (Moshe 19.11.2026; משרדעובדיםמשרד-מחלקות.md): a button is never filled, except the one main button inside a window (.overlay)
    and on the entry page (.gate-card). Everywhere else a ".btn" is drawn small with a thin line, like "＋ פורום חדש"; the round send key of a
-   chat keeps its shape. Buttons in a row of actions are "act" (an icon and quiet words), in their own code */
-.btn:not(.quiet):not(.send-round):not(:where(.overlay, .modal, .gate-card) .btn) { background: transparent; color: var(--accent); box-shadow: none;
+   chat keeps its shape, and so do "שליחה" under a discussion and "פרסום" on the writing page (.btn-main, Moshe 19.11.2026). Buttons in a row of actions are "act" (an icon and quiet words), in their own code */
+.btn:not(.quiet):not(.send-round):not(.btn-main):not(:where(.overlay, .modal, .gate-card) .btn) { background: transparent; color: var(--accent); box-shadow: none;
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); padding: 5px 12px; font-size: .86rem; font-weight: 600; }
-.btn.ai:not(.quiet):not(:where(.overlay, .modal, .gate-card) .btn) { color: var(--ai); border-color: color-mix(in srgb, var(--ai) 40%, var(--line)); }
-.btn:not(.quiet):not(.send-round):not(:where(.overlay, .modal, .gate-card) .btn):not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.btn.ai:not(.quiet):not(.btn-main):not(:where(.overlay, .modal, .gate-card) .btn) { color: var(--ai); border-color: color-mix(in srgb, var(--ai) 40%, var(--line)); }
+.btn:not(.quiet):not(.send-round):not(.btn-main):not(:where(.overlay, .modal, .gate-card) .btn):not(:disabled):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .btn.quiet { background: var(--surface); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); font-weight: 600; }
 .btn.sm { padding: 6px 12px; font-size: .88rem; }
 /* an icon inside a button takes the button's text color (the plain .ic stroke is accent, invisible on an accent button) */
@@ -4031,7 +4031,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
    peeking out of the left edge, with a fine waving flag in it. Faint at rest; the pointer brightens it, and a small quiet word appears beside it */
 .bug-flag { position: fixed; left: 0; top: 46%; z-index: 60; width: 26px; height: 52px; padding: 0 3px 0 0; border: 1px solid color-mix(in srgb, var(--gilt) 30%, var(--line));
   border-left: 0; border-radius: 0 26px 26px 0; background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); color: var(--accent);
-  opacity: .5; cursor: pointer; display: grid; place-items: center;
+  opacity: .72; cursor: pointer; display: grid; place-items: center;
   transition: opacity var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
 .bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; box-shadow: var(--sh-1); }
 .bug-flag .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
@@ -10772,7 +10772,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
-        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn", type: "submit" }, "פרסום")));
+        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   // publishing has its own page; buttons elsewhere just lead here
   function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; go("__publish"); }
@@ -12839,7 +12839,7 @@ function renderThreadBody(s, t) {
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
         // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
-        t ? h("button", { class: "btn", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
+        t ? h("button", { class: "btn btn-main", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),
       artHint
     );
