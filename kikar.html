@@ -1698,6 +1698,11 @@ body .missed-pop .qp-foot .btn { height: 28px; padding: 0 12px; font-size: .82re
   color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 body .missed-pop .qp-foot .btn:first-child { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+/* the home page (Moshe 19.11.2026): "כל ההודעות האחרונות" at the left of the latest-discussions heading, small with a very thin line, on the page itself */
+.home-grid .panel > h4.has-all { display: flex; align-items: center; gap: 10px; }
+.home-all-recent { margin-inline-start: auto; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-s); background: transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 600 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
+.home-all-recent:hover, .home-all-recent:focus-visible { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
@@ -9737,15 +9742,17 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       monthlyCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
-          awaitPanel(capped),
-          sinceVisitPanel(),
+          // Moshe 19.11.2026: the right column opens with the latest discussions, with a quiet "כל ההודעות האחרונות" at the left of their heading
+          // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },
-            h("h4", null, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים")),
+            h("h4", { class: "has-all" }, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים"),
+              FORUM_RECENT && space("general") ? h("button", { class: "home-all-recent", type: "button", onclick: function () { ui.forumRecent = "general"; go("general"); } }, "כל ההודעות האחרונות") : null),
             recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
               var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
             }); })()) : h("div", { class: "empty", text: W("עוד אין דיונים.", "עוד אין חידושים.") }),
             h("div", { style: "padding:10px 16px" }, h("button", { class: "act", type: "button", onclick: function () { go("general"); } }, W(H("לכל הדיונים בפורום", "לכל הדיונים בבית המדרש"), "לכל החידושים בבית המדרש")))),
-          ),
+          awaitPanel(capped),
+          sinceVisitPanel()),
         h("div", { class: "main" },
           learnPanel(),
           quickShare(),
