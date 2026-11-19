@@ -78,6 +78,8 @@
 .adm-tile { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: start; min-height: 84px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
 .adm-tile:hover, .adm-tile:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 .adm-tile b { font-family: var(--f-display); font-size: 1.02rem; color: var(--accent); padding-inline-end: 26px; }
+.adm-tile.folder b::after { content: " ›"; color: var(--gilt); }
+.admin-crumbs + .legend { margin-top: 0; }
 .adm-tile .adm-desc { color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .adm-tile .adm-count { position: absolute; top: 10px; inset-inline-end: 12px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--surface); font-size: .74rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .adm-sec .admin-prefs { margin-top: 10px; }
