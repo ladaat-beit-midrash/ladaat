@@ -67,16 +67,16 @@
         oninput: function (e) { GUARD.notes[x.id] = e.target.value; } });
       ta.value = GUARD.notes[x.id] != null ? GUARD.notes[x.id] : x.note || "";
       acts = [ta, h("div", { class: "row g-acts" },
-        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "note_admin"); } }, "הערה בשם ההנהלה"),
-        h("button", { class: "btn quiet sm ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם " + gName("tool")),
+        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "note_admin"); } }, icon("chat"), "הערה בשם ההנהלה"),
+        h("button", { class: "act ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם " + gName("tool")),
         x.hidden ? null : GUARD.confirm === x.id
-          ? h("button", { class: "btn quiet sm danger", type: "button", onclick: function () { guardDecide(x, "delete"); } }, "ללחוץ שוב להסתרה")
-          : h("button", { class: "btn quiet sm", type: "button", onclick: function () { GUARD.confirm = x.id; renderMain(); } }, "מחיקה"),
+          ? h("button", { class: "act danger", type: "button", onclick: function () { guardDecide(x, "delete"); } }, icon("trash"), "ללחוץ שוב להסתרה")
+          : h("button", { class: "act", type: "button", onclick: function () { GUARD.confirm = x.id; renderMain(); } }, icon("trash"), "מחיקה"),
         h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "ignore"); } }, "התעלמות"))];
     } else if (open && x.kind === "gem") {
       acts = h("div", { class: "row g-acts" },
-        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "approve"); } }, gName("quoteBtn")),
+        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "approve"); } }, icon("star"), gName("quoteBtn")),
         h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "reject"); } }, "לא הפעם"));
     } else if (open) {
       acts = h("div", { class: "row g-acts" },
@@ -104,7 +104,7 @@
         return h("li", null, h("b", { style: "flex:1", text: c.name }), h("button", { class: "act", type: "button", onclick: function () { set(c.member_id, false, c.name); } }, "הסרה מהוועדה"));
       }) : h("li", { class: "where", text: "עוד אין חברים בוועדה." })),
       h("div", { class: "row", style: "gap:10px;margin-top:10px" }, pick,
-        h("button", { class: "btn sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
     if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));

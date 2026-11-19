@@ -78,7 +78,7 @@
           h("span", { class: "where", text: (state.texts || {})[row[0]] ? "נוסח מותאם" : "נוסח מקורי" }));
       })),
       h("div", { class: "row" }, h("span", { class: "spacer" }),
-        h("button", { class: "btn", type: "button", onclick: function () {
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           state.texts = {};
           TEXTS.forEach(function (row) { var v = boxes[row[0]].value.trim(); if (v && v !== defText(row)) state.texts[row[0]] = v; });
           adminLog("עדכן טקסטים באתר"); save(); render(); toast("הטקסטים נשמרו");
@@ -143,11 +143,11 @@
           info ? h("p", { class: "legend", style: "margin:4px 0", text: info.what + (info.nums ? " " + info.nums + "." : "") }) : null,
           info ? h("details", { style: "font-size:.82rem;color:var(--muted);margin:2px 0" }, h("summary", { text: "פרטים טכניים" }), h("div", { dir: "ltr", style: "text-align:left;word-break:break-word" }, snippet(b.sample, 300) + (b.place ? " | " + b.place : ""))) : null,
           h("div", { class: "where", text: b.n + " פעמים" + (b.members ? " · " + b.members + " חברים" : "") + " · לראשונה " + ago(b.first) + " · לאחרונה " + ago(b.last) + (b.place ? " · " + b.place : "") })),
-        state.bugs ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+        state.bugs ? h("button", { class: "act", type: "button", onclick: function () {
           if (b.status === "resolved") { b.status = "open"; b.resolvedAt = null; b.resolvedBy = null; adminLog("פתח מחדש תקלה: " + snippet(b.sample, 60)); }
           else { b.status = "resolved"; b.resolvedAt = Date.now(); b.resolvedBy = state.me; adminLog("סימן כטופלה תקלה: " + snippet(b.sample, 60)); }
           save(); renderMain();
-        } }, b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
+        } }, icon(b.status === "resolved" ? "reply" : "tick"), b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
     }
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
@@ -239,13 +239,13 @@
           bodyEl(cleanPaste(c.text)),
           c.type === "bug" ? inboxShot(c) : null,
           h("div", { class: "row end" },
-            h("button", { class: "btn quiet sm", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, "תשובה בשיחה פרטית"),
+            h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
             c.status === "new"
-              ? h("button", { class: "btn sm", type: "button", onclick: function () {
+              ? h("button", { class: "act", type: "button", onclick: function () {
                   c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
                   if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
                   adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
-                } }, "סימון כטופלה")
+                } }, icon("tick"), "סימון כטופלה")
               : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, "החזרה לפתוחות")));
       }) : h("div", { class: "panel empty", text: "אין פניות עדיין." }));
   }
@@ -285,13 +285,13 @@
           var u = user(n.member);
           return h("li", null, avatar(n.member, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "לא כתב " + n.days + " ימים · " + ago(n.ts) }),
             h("span", { class: "spacer" }),
-            h("button", { class: "btn sm", type: "button", onclick: function () { decide(n.member, true); } }, "להשאיר"),
-            h("button", { class: "btn sm ghost", type: "button", onclick: function () { decide(n.member, false); } }, inactiveAsk === n.member ? "להסיר באמת?" : "להסיר"));
+            h("button", { class: "act", type: "button", onclick: function () { decide(n.member, true); } }, icon("tick"), "להשאיר"),
+            h("button", { class: "act", type: "button", onclick: function () { decide(n.member, false); } }, icon("close"), inactiveAsk === n.member ? "להסיר באמת?" : "להסיר"));
         })) : h("div", { class: "empty", text: "אין חברים שממתינים להחלטה." })),
       removed.length ? h("div", { class: "panel" }, h("h4", null, "הוסרו (" + removed.length + ")"),
         h("ul", { class: "inv-list" }, removed.map(function (u) {
           return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "הוסר " + ago(u.removed) }), h("span", { class: "spacer" }),
-            h("button", { class: "btn sm", type: "button", onclick: function () { decide(u.id, true); } }, "להחזיר"));
+            h("button", { class: "act", type: "button", onclick: function () { decide(u.id, true); } }, icon("reply"), "להחזיר"));
         }))) : null);
   }
   // ---------- the management home (Moshe 19.11.2026): he only approves or rejects; the manager (Claude) handles the rest ----------
@@ -349,9 +349,9 @@
         h("div", { class: "dec-line" },
           h("span", { class: "dec-kind", text: d.kind }),
           h("div", { class: "dec-what" }, h("b", { text: d.title }), d.why ? h("span", { class: "dec-why", text: d.why }) : null),
-          d.details ? h("button", { class: "act", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.decOpen[d.key] = !open; renderMain(); } }, open ? "סגירה" : "פרטים") : null,
-          d.open ? h("button", { class: "btn quiet sm", type: "button", onclick: d.open }, "לתור הוועדה")
-            : [h("button", { class: "btn quiet sm", type: "button", onclick: d.no }, "דחייה"), h("button", { class: "btn sm", type: "button", onclick: d.yes }, "אישור")]),
+          d.details ? h("button", { class: "act", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.decOpen[d.key] = !open; renderMain(); } }, icon("textlines"), open ? "סגירה" : "פרטים") : null,
+          d.open ? h("button", { class: "act", type: "button", onclick: d.open }, icon("eye"), "לתור הוועדה")
+            : [h("button", { class: "act", type: "button", onclick: d.no }, icon("close"), "דחייה"), h("button", { class: "act", type: "button", onclick: d.yes }, icon("tick"), "אישור")]),
         open && d.details ? h("div", { class: "dec-more" }, d.details()) : null);
     }));
   }
@@ -566,8 +566,8 @@
             h("b", { text: spaceTitleNeutral(x.s) }),
             h("div", { class: "where", text: (x.s.kind === "forum" ? "פורום פרטי" : "צ'אט") + " · " + x.s.members.length + " משתתפים · " + x.n + " הודעות" + (x.n ? " · פעילות אחרונה " + ago(x.last) : "") })),
           avatars(x.s.members),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peek = x.s.id; ui.peekThread = null; go("__peek"); } }, "צפייה"),
-          x.s.fixed ? null : h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "space", id: x.s.id, title: spaceTitleNeutral(x.s) }); } }, "מחיקה"));
+          h("button", { class: "act", type: "button", onclick: function () { ui.peek = x.s.id; ui.peekThread = null; go("__peek"); } }, icon("eye"), "צפייה"),
+          x.s.fixed ? null : h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "space", id: x.s.id, title: spaceTitleNeutral(x.s) }); } }, icon("trash"), "מחיקה"));
       }))) : h("div", { class: "panel empty", text: "אין מרחבים פרטיים." }));
   }
   function renderPeek() {
@@ -590,8 +590,8 @@
       h("h3", { class: "disc-head", text: t.title }), h("div", { class: "panel peek-list" }, t.posts.map(msg))];
     else body = threads.length ? h("div", { class: "panel" }, h("ul", { class: "inv-list" }, threads.map(function (x) {
       return h("li", null, h("div", { style: "flex:1" }, h("b", { text: x.title }), h("div", { class: "where", text: x.posts.length + " הודעות · " + ago(lastTs(x)) })),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, "פתיחה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, "מחיקה"));
+        h("button", { class: "act", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, icon("book"), "פתיחה"),
+        h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, icon("trash"), "מחיקה"));
     }))) : h("div", { class: "panel empty", text: "אין שרשורים בפורום הזה." });
     return h("div", { class: "main adm" },
       h("div", { class: "head" },

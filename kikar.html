@@ -800,7 +800,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .adm-sec-head { display: flex; align-items: baseline; gap: 12px; }
 .adm-sec-head .disc-head { flex: 1; }
 .adm-calm { color: var(--muted); font-size: .94rem; padding: 6px 2px; }
-.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: var(--surface); color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
 .adm-tool:hover, .adm-tool:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
 .dec-list, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
 .dec-list { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
@@ -810,6 +810,8 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .dec-what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .dec-what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 .dec-why { color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dec-line .act { flex: none; }
+.act.danger { color: var(--danger) !important; }
 .dec-more { padding: 0 14px 12px; font-size: .9rem; line-height: 1.65; }
 .dec-more p { margin: 4px 0; }
 .handled li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: .94rem; }
@@ -13625,14 +13627,14 @@ function renderThreadBody(s, t) {
         a.why ? h("small", { text: "למה: " + a.why }) : null,
         act ? h("small", { text: "מה ייעשה: " + act }) : fwd && open ? h("small", { text: "מה ייעשה: ההצעה תועבר למנהל, שיעביר אותה למחלקה המתאימה. שום דבר באתר לא משתנה עכשיו." }) : null,
         open ? h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); } }, "לדחות"),
-          h("button", { class: "btn sm", type: "button", onclick: function () { adviceDo(a); } }, "לבצע")) : null);
+          h("button", { class: "act", type: "button", onclick: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); } }, icon("close"), "לדחות"),
+          h("button", { class: "act", type: "button", onclick: function () { adviceDo(a); } }, icon("tick"), "לבצע")) : null);
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "יועץ ה-AI" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }), h("span", { class: "spacer" }),
-        aiUse("advise", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "✦ סקירה עכשיו") : null),
+        aiUse("advise", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "✦ סקירה עכשיו") : null),
       h("h3", { class: "disc-head", text: "היועץ החכם · הצעות לשיפור בית המדרש" }),
       h("p", { class: "legend", text: "פעם בשבוע (לא בשבת ובחג) היועץ סוקר את הפורומים הפתוחים: פעילות, שרשורים שלא נענו, חברים שלא השתתפו לאחרונה, נושאים חמים ושגיאות באתר. השמות נשלחים בכינויים. הצעה פשוטה מתבצעת בלחיצה אחת; הצעה לעיצוב או לקוד נרשמת ומועברת למנהל. היועץ לא משנה דבר באתר בעצמו." }),
       h("div", { class: "panel" }, h("h4", null, "ממתינות להחלטה (" + waiting.length + ")"),
@@ -15282,7 +15284,7 @@ function renderThreadBody(s, t) {
           h("span", { class: "where", text: (state.texts || {})[row[0]] ? "נוסח מותאם" : "נוסח מקורי" }));
       })),
       h("div", { class: "row" }, h("span", { class: "spacer" }),
-        h("button", { class: "btn", type: "button", onclick: function () {
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           state.texts = {};
           TEXTS.forEach(function (row) { var v = boxes[row[0]].value.trim(); if (v && v !== defText(row)) state.texts[row[0]] = v; });
           adminLog("עדכן טקסטים באתר"); save(); render(); toast("הטקסטים נשמרו");
@@ -15347,11 +15349,11 @@ function renderThreadBody(s, t) {
           info ? h("p", { class: "legend", style: "margin:4px 0", text: info.what + (info.nums ? " " + info.nums + "." : "") }) : null,
           info ? h("details", { style: "font-size:.82rem;color:var(--muted);margin:2px 0" }, h("summary", { text: "פרטים טכניים" }), h("div", { dir: "ltr", style: "text-align:left;word-break:break-word" }, snippet(b.sample, 300) + (b.place ? " | " + b.place : ""))) : null,
           h("div", { class: "where", text: b.n + " פעמים" + (b.members ? " · " + b.members + " חברים" : "") + " · לראשונה " + ago(b.first) + " · לאחרונה " + ago(b.last) + (b.place ? " · " + b.place : "") })),
-        state.bugs ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+        state.bugs ? h("button", { class: "act", type: "button", onclick: function () {
           if (b.status === "resolved") { b.status = "open"; b.resolvedAt = null; b.resolvedBy = null; adminLog("פתח מחדש תקלה: " + snippet(b.sample, 60)); }
           else { b.status = "resolved"; b.resolvedAt = Date.now(); b.resolvedBy = state.me; adminLog("סימן כטופלה תקלה: " + snippet(b.sample, 60)); }
           save(); renderMain();
-        } }, b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
+        } }, icon(b.status === "resolved" ? "reply" : "tick"), b.status === "resolved" ? "פתיחה מחדש" : "סומן כטופל") : null);
     }
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
@@ -15443,13 +15445,13 @@ function renderThreadBody(s, t) {
           bodyEl(cleanPaste(c.text)),
           c.type === "bug" ? inboxShot(c) : null,
           h("div", { class: "row end" },
-            h("button", { class: "btn quiet sm", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, "תשובה בשיחה פרטית"),
+            h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
             c.status === "new"
-              ? h("button", { class: "btn sm", type: "button", onclick: function () {
+              ? h("button", { class: "act", type: "button", onclick: function () {
                   c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
                   if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
                   adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
-                } }, "סימון כטופלה")
+                } }, icon("tick"), "סימון כטופלה")
               : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, "החזרה לפתוחות")));
       }) : h("div", { class: "panel empty", text: "אין פניות עדיין." }));
   }
@@ -15489,13 +15491,13 @@ function renderThreadBody(s, t) {
           var u = user(n.member);
           return h("li", null, avatar(n.member, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "לא כתב " + n.days + " ימים · " + ago(n.ts) }),
             h("span", { class: "spacer" }),
-            h("button", { class: "btn sm", type: "button", onclick: function () { decide(n.member, true); } }, "להשאיר"),
-            h("button", { class: "btn sm ghost", type: "button", onclick: function () { decide(n.member, false); } }, inactiveAsk === n.member ? "להסיר באמת?" : "להסיר"));
+            h("button", { class: "act", type: "button", onclick: function () { decide(n.member, true); } }, icon("tick"), "להשאיר"),
+            h("button", { class: "act", type: "button", onclick: function () { decide(n.member, false); } }, icon("close"), inactiveAsk === n.member ? "להסיר באמת?" : "להסיר"));
         })) : h("div", { class: "empty", text: "אין חברים שממתינים להחלטה." })),
       removed.length ? h("div", { class: "panel" }, h("h4", null, "הוסרו (" + removed.length + ")"),
         h("ul", { class: "inv-list" }, removed.map(function (u) {
           return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), h("span", { class: "legend", text: "הוסר " + ago(u.removed) }), h("span", { class: "spacer" }),
-            h("button", { class: "btn sm", type: "button", onclick: function () { decide(u.id, true); } }, "להחזיר"));
+            h("button", { class: "act", type: "button", onclick: function () { decide(u.id, true); } }, icon("reply"), "להחזיר"));
         }))) : null);
   }
   // ---------- the management home (Moshe 19.11.2026): he only approves or rejects; the manager (Claude) handles the rest ----------
@@ -15553,9 +15555,9 @@ function renderThreadBody(s, t) {
         h("div", { class: "dec-line" },
           h("span", { class: "dec-kind", text: d.kind }),
           h("div", { class: "dec-what" }, h("b", { text: d.title }), d.why ? h("span", { class: "dec-why", text: d.why }) : null),
-          d.details ? h("button", { class: "act", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.decOpen[d.key] = !open; renderMain(); } }, open ? "סגירה" : "פרטים") : null,
-          d.open ? h("button", { class: "btn quiet sm", type: "button", onclick: d.open }, "לתור הוועדה")
-            : [h("button", { class: "btn quiet sm", type: "button", onclick: d.no }, "דחייה"), h("button", { class: "btn sm", type: "button", onclick: d.yes }, "אישור")]),
+          d.details ? h("button", { class: "act", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.decOpen[d.key] = !open; renderMain(); } }, icon("textlines"), open ? "סגירה" : "פרטים") : null,
+          d.open ? h("button", { class: "act", type: "button", onclick: d.open }, icon("eye"), "לתור הוועדה")
+            : [h("button", { class: "act", type: "button", onclick: d.no }, icon("close"), "דחייה"), h("button", { class: "act", type: "button", onclick: d.yes }, icon("tick"), "אישור")]),
         open && d.details ? h("div", { class: "dec-more" }, d.details()) : null);
     }));
   }
@@ -15770,8 +15772,8 @@ function renderThreadBody(s, t) {
             h("b", { text: spaceTitleNeutral(x.s) }),
             h("div", { class: "where", text: (x.s.kind === "forum" ? "פורום פרטי" : "צ'אט") + " · " + x.s.members.length + " משתתפים · " + x.n + " הודעות" + (x.n ? " · פעילות אחרונה " + ago(x.last) : "") })),
           avatars(x.s.members),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peek = x.s.id; ui.peekThread = null; go("__peek"); } }, "צפייה"),
-          x.s.fixed ? null : h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "space", id: x.s.id, title: spaceTitleNeutral(x.s) }); } }, "מחיקה"));
+          h("button", { class: "act", type: "button", onclick: function () { ui.peek = x.s.id; ui.peekThread = null; go("__peek"); } }, icon("eye"), "צפייה"),
+          x.s.fixed ? null : h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "space", id: x.s.id, title: spaceTitleNeutral(x.s) }); } }, icon("trash"), "מחיקה"));
       }))) : h("div", { class: "panel empty", text: "אין מרחבים פרטיים." }));
   }
   function renderPeek() {
@@ -15794,8 +15796,8 @@ function renderThreadBody(s, t) {
       h("h3", { class: "disc-head", text: t.title }), h("div", { class: "panel peek-list" }, t.posts.map(msg))];
     else body = threads.length ? h("div", { class: "panel" }, h("ul", { class: "inv-list" }, threads.map(function (x) {
       return h("li", null, h("div", { style: "flex:1" }, h("b", { text: x.title }), h("div", { class: "where", text: x.posts.length + " הודעות · " + ago(lastTs(x)) })),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, "פתיחה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, "מחיקה"));
+        h("button", { class: "act", type: "button", onclick: function () { ui.peekThread = x.id; renderMain(); toTop(); } }, icon("book"), "פתיחה"),
+        h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "hide", what: "thread", id: x.id, title: x.title }); } }, icon("trash"), "מחיקה"));
     }))) : h("div", { class: "panel empty", text: "אין שרשורים בפורום הזה." });
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
@@ -15863,7 +15865,7 @@ function renderThreadBody(s, t) {
           noticePreview(n.subject.trim(), n.text),
           n.msg ? h("p", { class: "err", text: n.msg }) : null,
           h("div", { class: "row" },
-            h("button", { class: "btn", type: "button", disabled: n.busy || !chk || !!chk.error, onclick: function () {
+            h("button", { class: "btn quiet sm", type: "button", disabled: n.busy || !chk || !!chk.error, onclick: function () {
               n.busy = true; n.msg = ""; renderMain();
               window.LADAAT_DB.sendNotice({ send: true, subject: n.subject.trim(), text: n.text.trim(), members: r.ids, extra: r.free }).then(function (d) {
                 n.busy = false; n.done = d; renderMain();
@@ -15896,7 +15898,7 @@ function renderThreadBody(s, t) {
         h("label", { class: "field", for: "nt-text" }, "תוכן", txt),
         n.msg ? h("p", { class: "err", text: n.msg }) : null,
         h("div", { class: "row" }, counter, h("span", { class: "spacer" }),
-          h("button", { class: "btn", type: "button", onclick: function () {
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () {
             readFields(); var rr = noticeRecipients(n);
             if (rr.bad.length) { n.msg = "כתובת לא תקינה: " + rr.bad.slice(0, 3).join(", "); renderMain(); return; }
             if (!rr.count) { n.msg = "בחר נמענים."; renderMain(); return; }
@@ -15995,7 +15997,7 @@ function renderThreadBody(s, t) {
           if (!v) return;
           if (state.categories.indexOf(v) !== -1) { toast("כבר יש תגית בשם הזה"); return; }
           state.categories.push(v); adminLog("הוסיף את התגית ״" + v + "״"); save(); render(); toast("התגית נוספה");
-        } }, addIn, h("button", { class: "btn sm", type: "submit" }, "הוספת תגית"))));
+        } }, addIn, h("button", { class: "btn quiet sm", type: "submit" }, "הוספת תגית"))));
   }
   function nis(v) { return (Math.round(v * 100) / 100).toFixed(2) + " ₪"; }
   function renderLedger() {
@@ -16117,7 +16119,7 @@ function renderThreadBody(s, t) {
           h("span", { class: "legend", text: pl ? "נשארו למכירה " + pl.credits + " קרדיטים (" + nis(pl.credits * b.agorot / 100) + ")." : "עדיין לא הוגדרה מכסה, ולכן המכירה לא מוגבלת. כדאי להגדיר אותה." }),
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
-            h("button", { class: "btn", type: "submit" }, "הוספה למכסה")),
+            h("button", { class: "btn quiet sm", type: "submit" }, "הוספה למכסה")),
           h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
           h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
@@ -16137,7 +16139,7 @@ function renderThreadBody(s, t) {
           capHit ? h("p", { class: "credits-need", text: "התקרה הושגה: המשימות המעמיקות של העוזר נחות עד תחילת החודש הבא. המשימות הקצרות ממשיכות." }) : null,
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "bill-cap" }, "תקרה חודשית בדולרים (0 = ללא תקרה)", capIn),
-            h("button", { class: "btn", type: "submit" }, "שמירת התקרה")),
+            h("button", { class: "btn quiet sm", type: "submit" }, "שמירת התקרה")),
           h("span", { class: "legend", text: "כשההוצאה החודשית באנתרופיק מגיעה לתקרה, המשימות המעמיקות (Claude) נעצרות עד ה-1 בחודש, והמשימות הקצרות (Gemini) ממשיכות כרגיל. כדאי לקבוע את אותה תקרה גם באתר של אנתרופיק, בעמוד Limits." }))),
       h("div", { class: "panel" }, h("h4", null, "רישום תשלום"),
         h("form", { class: "main", style: "gap:12px;padding:0 16px 16px", onsubmit: recordPay },
@@ -16147,7 +16149,7 @@ function renderThreadBody(s, t) {
             h("label", { class: "field", for: "pay-how" }, "איך", payHow),
             h("label", { class: "field", for: "pay-note" }, "הערה", payNote)),
           h("span", { class: "legend", text: "כל שקל נותן " + Math.round(100 / b.agorot) + " קרדיטים. הקרדיטים נטענים לחבר מיד, והרישום נשמר ביומן הניהול. לתיקון טעות רושמים סכום שלילי." }),
-          h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "רישום התשלום"))),
+          h("div", { class: "row end" }, h("button", { class: "btn quiet sm", type: "submit" }, "רישום התשלום"))),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },
           h("label", { class: "field", for: "pay-to" }, "לאן החברים מעבירים את התשלום (מוצג להם בדף הקרדיטים)", payTo),
           h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: savePayTo }, "שמירת פרטי התשלום")))),
@@ -16164,7 +16166,7 @@ function renderThreadBody(s, t) {
           h("span", { class: "legend", text: "כמה עולה כל פעולה לפי ההגדרות השמורות: " + Object.keys(PRICE_LABEL).map(function (k) { return PRICE_LABEL[k] + (freeAI(k) ? " חינם (Gemini)" : " כ-" + price(k)); }).join(" · ") }),
           h("div", { class: "row end" },
             h("button", { class: "btn quiet", type: "button", onclick: function () { saveRates(false); } }, "שמירה"),
-            h("button", { class: "btn", type: "button", onclick: function () { saveRates(true); } }, "המחירים נבדקו היום")))),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { saveRates(true); } }, "המחירים נבדקו היום")))),
       h("div", { class: "panel" }, h("h4", null, "מי מבצע כל משימה"),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
@@ -16284,7 +16286,7 @@ function renderThreadBody(s, t) {
       h("p", { class: "qs-note", title: "חיפוש מלא עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם.", text: "חברים, מקומות וכותרות מופיעים תוך כדי הקלדה." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "חיפוש")));
+        h("button", { class: "btn quiet sm", type: "submit" }, "חיפוש")));
   }
 
   // ---------- follow and bookmarks ----------
@@ -19812,16 +19814,16 @@ function renderThreadBody(s, t) {
         oninput: function (e) { GUARD.notes[x.id] = e.target.value; } });
       ta.value = GUARD.notes[x.id] != null ? GUARD.notes[x.id] : x.note || "";
       acts = [ta, h("div", { class: "row g-acts" },
-        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "note_admin"); } }, "הערה בשם ההנהלה"),
-        h("button", { class: "btn quiet sm ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם " + gName("tool")),
+        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "note_admin"); } }, icon("chat"), "הערה בשם ההנהלה"),
+        h("button", { class: "act ai-ask", type: "button", onclick: function () { guardDecide(x, "note_ai"); } }, "✦ הערה בשם " + gName("tool")),
         x.hidden ? null : GUARD.confirm === x.id
-          ? h("button", { class: "btn quiet sm danger", type: "button", onclick: function () { guardDecide(x, "delete"); } }, "ללחוץ שוב להסתרה")
-          : h("button", { class: "btn quiet sm", type: "button", onclick: function () { GUARD.confirm = x.id; renderMain(); } }, "מחיקה"),
+          ? h("button", { class: "act danger", type: "button", onclick: function () { guardDecide(x, "delete"); } }, icon("trash"), "ללחוץ שוב להסתרה")
+          : h("button", { class: "act", type: "button", onclick: function () { GUARD.confirm = x.id; renderMain(); } }, icon("trash"), "מחיקה"),
         h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "ignore"); } }, "התעלמות"))];
     } else if (open && x.kind === "gem") {
       acts = h("div", { class: "row g-acts" },
-        h("button", { class: "btn sm", type: "button", onclick: function () { guardDecide(x, "approve"); } }, gName("quoteBtn")),
+        h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "approve"); } }, icon("star"), gName("quoteBtn")),
         h("button", { class: "act", type: "button", onclick: function () { guardDecide(x, "reject"); } }, "לא הפעם"));
     } else if (open) {
       acts = h("div", { class: "row g-acts" },
@@ -19849,7 +19851,7 @@ function renderThreadBody(s, t) {
         return h("li", null, h("b", { style: "flex:1", text: c.name }), h("button", { class: "act", type: "button", onclick: function () { set(c.member_id, false, c.name); } }, "הסרה מהוועדה"));
       }) : h("li", { class: "where", text: "עוד אין חברים בוועדה." })),
       h("div", { class: "row", style: "gap:10px;margin-top:10px" }, pick,
-        h("button", { class: "btn sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
     if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));
@@ -20316,8 +20318,8 @@ function renderThreadBody(s, t) {
         ta,
         p.reason ? h("small", { text: "למה: " + p.reason }) : null,
         h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { aiPropReject(p); } }, "דחייה"),
-          h("button", { class: "btn ai sm", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, "אישור"))
+          h("button", { class: "act", type: "button", onclick: function () { aiPropReject(p); } }, icon("close"), "דחייה"),
+          h("button", { class: "act", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, icon("tick"), "אישור"))
       );
     })) : h("div", { class: "empty", style: "padding:14px", text: "אין הצעות שממתינות לאישור." });
   }

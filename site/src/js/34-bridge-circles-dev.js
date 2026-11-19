@@ -345,8 +345,8 @@
         ta,
         p.reason ? h("small", { text: "למה: " + p.reason }) : null,
         h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { aiPropReject(p); } }, "דחייה"),
-          h("button", { class: "btn ai sm", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, "אישור"))
+          h("button", { class: "act", type: "button", onclick: function () { aiPropReject(p); } }, icon("close"), "דחייה"),
+          h("button", { class: "act", type: "button", onclick: function () { aiPropApprove(p, ta.value); } }, icon("tick"), "אישור"))
       );
     })) : h("div", { class: "empty", style: "padding:14px", text: "אין הצעות שממתינות לאישור." });
   }

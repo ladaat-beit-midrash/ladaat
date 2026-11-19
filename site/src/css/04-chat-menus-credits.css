@@ -58,7 +58,7 @@
 .adm-sec-head { display: flex; align-items: baseline; gap: 12px; }
 .adm-sec-head .disc-head { flex: 1; }
 .adm-calm { color: var(--muted); font-size: .94rem; padding: 6px 2px; }
-.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: var(--surface); color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.adm-tool { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: var(--r-pill); padding: 3px 12px; background: transparent; color: var(--accent); font-family: var(--f-body); font-size: .84rem; font-weight: 600; white-space: nowrap; }
 .adm-tool:hover, .adm-tool:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
 .dec-list, .handled, .wk-list { list-style: none; margin: 0; padding: 0; }
 .dec-list { border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
@@ -68,6 +68,8 @@
 .dec-what { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .dec-what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
 .dec-why { color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dec-line .act { flex: none; }
+.act.danger { color: var(--danger) !important; }
 .dec-more { padding: 0 14px 12px; font-size: .9rem; line-height: 1.65; }
 .dec-more p { margin: 4px 0; }
 .handled li { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; font-size: .94rem; }

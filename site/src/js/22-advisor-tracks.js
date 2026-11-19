@@ -126,14 +126,14 @@
         a.why ? h("small", { text: "למה: " + a.why }) : null,
         act ? h("small", { text: "מה ייעשה: " + act }) : fwd && open ? h("small", { text: "מה ייעשה: ההצעה תועבר למנהל, שיעביר אותה למחלקה המתאימה. שום דבר באתר לא משתנה עכשיו." }) : null,
         open ? h("div", { class: "row end" },
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); } }, "לדחות"),
-          h("button", { class: "btn sm", type: "button", onclick: function () { adviceDo(a); } }, "לבצע")) : null);
+          h("button", { class: "act", type: "button", onclick: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); } }, icon("close"), "לדחות"),
+          h("button", { class: "act", type: "button", onclick: function () { adviceDo(a); } }, icon("tick"), "לבצע")) : null);
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "יועץ ה-AI" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }), h("span", { class: "spacer" }),
-        aiUse("advise", null) ? h("button", { class: "btn ai sm", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "✦ סקירה עכשיו") : null),
+        aiUse("advise", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.advising, onclick: function () { runAdvisor(false); } }, ui.advising ? "סוקר…" : "✦ סקירה עכשיו") : null),
       h("h3", { class: "disc-head", text: "היועץ החכם · הצעות לשיפור בית המדרש" }),
       h("p", { class: "legend", text: "פעם בשבוע (לא בשבת ובחג) היועץ סוקר את הפורומים הפתוחים: פעילות, שרשורים שלא נענו, חברים שלא השתתפו לאחרונה, נושאים חמים ושגיאות באתר. השמות נשלחים בכינויים. הצעה פשוטה מתבצעת בלחיצה אחת; הצעה לעיצוב או לקוד נרשמת ומועברת למנהל. היועץ לא משנה דבר באתר בעצמו." }),
       h("div", { class: "panel" }, h("h4", null, "ממתינות להחלטה (" + waiting.length + ")"),

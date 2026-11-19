@@ -51,7 +51,7 @@
           noticePreview(n.subject.trim(), n.text),
           n.msg ? h("p", { class: "err", text: n.msg }) : null,
           h("div", { class: "row" },
-            h("button", { class: "btn", type: "button", disabled: n.busy || !chk || !!chk.error, onclick: function () {
+            h("button", { class: "btn quiet sm", type: "button", disabled: n.busy || !chk || !!chk.error, onclick: function () {
               n.busy = true; n.msg = ""; renderMain();
               window.LADAAT_DB.sendNotice({ send: true, subject: n.subject.trim(), text: n.text.trim(), members: r.ids, extra: r.free }).then(function (d) {
                 n.busy = false; n.done = d; renderMain();
@@ -84,7 +84,7 @@
         h("label", { class: "field", for: "nt-text" }, "תוכן", txt),
         n.msg ? h("p", { class: "err", text: n.msg }) : null,
         h("div", { class: "row" }, counter, h("span", { class: "spacer" }),
-          h("button", { class: "btn", type: "button", onclick: function () {
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () {
             readFields(); var rr = noticeRecipients(n);
             if (rr.bad.length) { n.msg = "כתובת לא תקינה: " + rr.bad.slice(0, 3).join(", "); renderMain(); return; }
             if (!rr.count) { n.msg = "בחר נמענים."; renderMain(); return; }
@@ -183,7 +183,7 @@
           if (!v) return;
           if (state.categories.indexOf(v) !== -1) { toast("כבר יש תגית בשם הזה"); return; }
           state.categories.push(v); adminLog("הוסיף את התגית ״" + v + "״"); save(); render(); toast("התגית נוספה");
-        } }, addIn, h("button", { class: "btn sm", type: "submit" }, "הוספת תגית"))));
+        } }, addIn, h("button", { class: "btn quiet sm", type: "submit" }, "הוספת תגית"))));
   }
   function nis(v) { return (Math.round(v * 100) / 100).toFixed(2) + " ₪"; }
   function renderLedger() {
@@ -305,7 +305,7 @@
           h("span", { class: "legend", text: pl ? "נשארו למכירה " + pl.credits + " קרדיטים (" + nis(pl.credits * b.agorot / 100) + ")." : "עדיין לא הוגדרה מכסה, ולכן המכירה לא מוגבלת. כדאי להגדיר אותה." }),
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
-            h("button", { class: "btn", type: "submit" }, "הוספה למכסה")),
+            h("button", { class: "btn quiet sm", type: "submit" }, "הוספה למכסה")),
           h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
           h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
@@ -325,7 +325,7 @@
           capHit ? h("p", { class: "credits-need", text: "התקרה הושגה: המשימות המעמיקות של העוזר נחות עד תחילת החודש הבא. המשימות הקצרות ממשיכות." }) : null,
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "bill-cap" }, "תקרה חודשית בדולרים (0 = ללא תקרה)", capIn),
-            h("button", { class: "btn", type: "submit" }, "שמירת התקרה")),
+            h("button", { class: "btn quiet sm", type: "submit" }, "שמירת התקרה")),
           h("span", { class: "legend", text: "כשההוצאה החודשית באנתרופיק מגיעה לתקרה, המשימות המעמיקות (Claude) נעצרות עד ה-1 בחודש, והמשימות הקצרות (Gemini) ממשיכות כרגיל. כדאי לקבוע את אותה תקרה גם באתר של אנתרופיק, בעמוד Limits." }))),
       h("div", { class: "panel" }, h("h4", null, "רישום תשלום"),
         h("form", { class: "main", style: "gap:12px;padding:0 16px 16px", onsubmit: recordPay },
@@ -335,7 +335,7 @@
             h("label", { class: "field", for: "pay-how" }, "איך", payHow),
             h("label", { class: "field", for: "pay-note" }, "הערה", payNote)),
           h("span", { class: "legend", text: "כל שקל נותן " + Math.round(100 / b.agorot) + " קרדיטים. הקרדיטים נטענים לחבר מיד, והרישום נשמר ביומן הניהול. לתיקון טעות רושמים סכום שלילי." }),
-          h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "רישום התשלום"))),
+          h("div", { class: "row end" }, h("button", { class: "btn quiet sm", type: "submit" }, "רישום התשלום"))),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },
           h("label", { class: "field", for: "pay-to" }, "לאן החברים מעבירים את התשלום (מוצג להם בדף הקרדיטים)", payTo),
           h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: savePayTo }, "שמירת פרטי התשלום")))),
@@ -352,7 +352,7 @@
           h("span", { class: "legend", text: "כמה עולה כל פעולה לפי ההגדרות השמורות: " + Object.keys(PRICE_LABEL).map(function (k) { return PRICE_LABEL[k] + (freeAI(k) ? " חינם (Gemini)" : " כ-" + price(k)); }).join(" · ") }),
           h("div", { class: "row end" },
             h("button", { class: "btn quiet", type: "button", onclick: function () { saveRates(false); } }, "שמירה"),
-            h("button", { class: "btn", type: "button", onclick: function () { saveRates(true); } }, "המחירים נבדקו היום")))),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { saveRates(true); } }, "המחירים נבדקו היום")))),
       h("div", { class: "panel" }, h("h4", null, "מי מבצע כל משימה"),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap" },
@@ -472,6 +472,6 @@
       h("p", { class: "qs-note", title: "חיפוש מלא עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם.", text: "חברים, מקומות וכותרות מופיעים תוך כדי הקלדה." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "חיפוש")));
+        h("button", { class: "btn quiet sm", type: "submit" }, "חיפוש")));
   }
 
