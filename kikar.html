@@ -13926,7 +13926,65 @@ function renderThreadBody(s, t) {
     var s = state.spaces.find(isAiChat);
     if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }
     ui.modal = null; renderModal(); go(s.id);
+    return s;
   }
+  // ״מה פספסתי?״ מעצמו (משה 19.11.2026): חבר שחזר אחרי 4 ימים ומעלה, או חבר חדש (עד 10 ימים מההצטרפות) אחרי יום, רואה פתק קטן:
+  // ״היית רחוק כמה ימים. רוצה לשמוע מה פספסת?״. ״כן, ספר לי״ פותח את השיחה הפרטית שלו עם הנציג ושואל שם ״מה פספסתי?״.
+  // רק כשנכתב באמת משהו חדש בדיונים שלו (נבדק כאן, בלי מודל), פעם אחת בכל חזרה, לא בשבת ובחג, ולא כשפתוח חלון אחר
+  var missedFrom = null;
+  function missedTick() {
+    if (!LIVE || !state.me || !FEATURES.ai || !aiCfg().enabled || aiCfg().answerTag !== true || quietNow() || document.hidden) return;
+    if (ui.modal || ui.tour != null || document.querySelector(".quote-pop, .missed-pop") || (window.LADAAT_QPOP || {}).shown) return;
+    // the last visit: the newest read mark from before this visit (the marks of the last ten minutes are this visit's own)
+    if (missedFrom === null) {
+      var now = Date.now(), marks = state.reads[state.me] || {};
+      missedFrom = Object.keys(marks).reduce(function (m, k) { var v = marks[k] || 0; return v < now - 600000 && v > m ? v : m; }, 0);
+    }
+    if (!missedFrom) return;
+    var gap = Date.now() - missedFrom, me = user(state.me), fresh = me && me.joined && Date.now() - me.joined < 10 * DAY;
+    if (gap < (fresh ? DAY : 4 * DAY)) return;
+    var mark = "ladaat-missed|" + state.me, done = "";
+    try { done = localStorage.getItem(mark) || ""; } catch (e) {}
+    if (done === String(missedFrom)) return;
+    // something new by others in his discussions (he wrote in them or follows them), that he can see
+    var fol = (state.follows || {})[state.me] || [];
+    var news = state.threads.some(function (t) {
+      var s = space(t.spaceId); if (!s || !canSee(s)) return false;
+      if (fol.indexOf(t.id) === -1 && !t.posts.some(function (p) { return p.author === state.me; })) return false;
+      var seen = readTs(keyOf(s, t));
+      return t.posts.some(function (p) { return p.author !== state.me && !p.deleted && !p.pending && p.ts > seen; });
+    });
+    if (!news) return;
+    try { localStorage.setItem(mark, String(missedFrom)); } catch (e) {}
+    missedCard();
+  }
+  function missedCard() {
+    var card;
+    function close() { card.classList.remove("in"); card.classList.add("out"); setTimeout(function () { card.remove(); }, 450); }
+    card = h("aside", { class: "quote-pop missed-pop", role: "status", "aria-live": "polite", "aria-label": "מה פספסת" },
+      h("div", { class: "qp-head" },
+        h("span", { class: "qp-mark", "aria-hidden": "true", text: "✦" }),
+        h("span", { class: "qp-kicker", text: aiCfg().name }),
+        h("button", { class: "qp-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕")),
+      h("p", { class: "qp-text", text: "היית רחוק כמה ימים. רוצה לשמוע מה פספסת?" }),
+      h("div", { class: "qp-foot" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { close(); missedAsk(); } }, "כן, ספר לי"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: close }, "לא עכשיו")));
+    document.body.appendChild(card);
+    requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("in"); }); });
+  }
+  // the question goes from the member, in his own chat with the representative, as if he wrote it there
+  function missedAsk() {
+    var s = aiChatOpen();
+    var msg = { id: uid("p"), author: state.me, text: "מה פספסתי?", ts: Date.now(), reactions: {} };
+    s.messages.push(msg);
+    saveDirect(function () { return [window.LADAAT_DB.rows.post(msg, s.id, null)]; });
+    render();
+    aiCheckPost(s, null, msg);
+  }
+  if (LIVE) setInterval(missedTick, 8000);
+  // for a mock-up in the demonstration (kikar.html without login): window.ladaatMissedDemo() shows the note
+  else window.ladaatMissedDemo = missedCard;
   function chatLog(key) {
     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
     return all[key] = all[key] || [];
