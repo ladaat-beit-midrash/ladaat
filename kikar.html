@@ -14561,7 +14561,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "credits-head" },
         h("div", null,
           h("h3", { text: "קרדיטים לעוזר ה-AI" }),
-          h("p", { text: "קרדיט שווה " + b.agorot + " אגורות. כל פעולה מחויבת לפי מה שעלתה בפועל, בלי רווח, ועוד " + marginPct() + "% שמכסים מע״מ, שער דולר ועיגול. הקרדיטים אישיים." }),
+          h("p", { text: "קרדיט שווה " + (b.agorot === 1 ? "אגורה אחת" : b.agorot + " אגורות") + ". כל פעולה מחויבת לפי מה שעלתה בפועל, בלי רווח, ועוד " + marginPct() + "% שמכסים מע״מ, שער דולר ועיגול. הקרדיטים אישיים." }),
           h("button", { class: "act credits-guide", type: "button", onclick: function () { closeModal(); openAiTour(); } }, "סיור: מה חינם, מה בקרדיטים, ולמה כל אפשרות")),
         h("div", { class: "credits-balance" }, h("span", { text: "היתרה שלך" }), h("b", { text: String(balance()) }), h("small", { text: "קרדיטים" }))),
       m.need ? h("p", { class: "credits-need", text: "אין לך מספיק קרדיטים ל" + PRICE_LABEL[m.need] + ". פעולה כזו עולה בדרך כלל כ-" + price(m.need) + " קרדיטים, ויש לך " + balance() + "." }) : null,
