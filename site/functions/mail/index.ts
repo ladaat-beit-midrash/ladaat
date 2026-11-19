@@ -561,9 +561,18 @@ Deno.serve(async (req) => {
     const dry = body.send !== true;
     const { data: r, error: re } = await sb.rpc("notice_reserve", { who: me, cnt: list.length, subj: subject, dry });
     if (re) { console.error("notice_reserve", re.message); return reply({ error: "בדיקת המכסה נכשלה" }, 500); }
-    if (!r?.ok) {
+    // urgent (update-192, serious_scan): only through the vault key, and only to the management, a critical alert (sign-in broken for many)
+    // goes out also on Shabbat and Yom Tov. It is written to admin_log; the day's count is not touched then.
+    const urgent = !!body.key && (body as { urgent?: unknown }).urgent === true && r?.why === "quiet";
+    if (!r?.ok && !urgent) {
       return reply(r?.why === "quiet" ? { error: "עכשיו שבת או חג, ואין שולחים מיילים. אפשר לנסות אחרי צאת החג.", quiet: true, remaining: r?.room ?? 0 }
         : { error: "נשארו להיום " + (r?.room ?? 0) + " מיילים בלבד, ובקשת " + list.length + ". לא נשלח כלום.", remaining: r?.room ?? 0 }, 409);
+    }
+    if (urgent && !dry) {
+      const { data: adm } = await sb.from("profiles").select("email").eq("is_admin", true).is("removed_at", null);
+      const admins = new Set((adm || []).map((p) => String(p.email || "").trim().toLowerCase()));
+      if (list.some((x) => !admins.has(x))) return reply({ error: "התראה דחופה רק להנהלה" }, 403);
+      await sb.from("admin_log").insert({ by_member: me, text: "התראה דחופה בשבת או בחג: ״" + subject.slice(0, 120) + "״" });
     }
     if (dry) return reply({ ok: true, recipients: list.length, remaining: r.room });
     // a member's address gets the member's own links; an address that is no member's, plain ones
@@ -571,7 +580,7 @@ Deno.serve(async (req) => {
     if (ids.length) { const { data: ps2 } = await sb.from("profiles").select("id, email").in("id", ids).is("removed_at", null); for (const p of ps2 || []) idOf.set(String(p.email || "").trim().toLowerCase(), p.id); }
     const mails = await Promise.all(list.map((to) => personal(noticeLetter(to, subject, text), idOf.get(to))));
     const bad = await deliver(mails);
-    if (bad.length) await sb.rpc("notice_refund", { cnt: bad.length });
+    if (bad.length && !urgent) await sb.rpc("notice_refund", { cnt: bad.length });
     return reply({ ok: true, sent: mails.length - bad.length, failed: bad.length, failedTo: bad.map((i) => list[i]), remaining: r.room });
   }
 
