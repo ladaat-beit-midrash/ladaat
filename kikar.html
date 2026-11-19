@@ -17874,7 +17874,7 @@ function renderThreadBody(s, t) {
       h("div", null, h("b", { text: "כותרת: " }), h("span", { text: v.title })),
       v.open ? h("div", null, h("b", { text: "השאלה הפותחת: " }), h("span", { text: v.open })) : null,
       h("div", { class: "row" },
-        h("button", { class: "btn sm", type: "button", onclick: function () {
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var t = document.getElementById(titleId), bd = document.getElementById(bodyId);
           if (t) { t.value = v.title; ui.drafts[titleId] = v.title; }
           if (bd && v.open) {
