@@ -20,6 +20,16 @@ function reply(body: unknown, status = 200) {
 }
 class AIError extends Error { constructor(public code: string, message: string) { super(message); } }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// ---------- AI-CLEAN-BEGIN: אותיות שאינן שייכות לטקסט עברי (משה 19.11.2026) ----------
+// מודל מחזיר לפעמים צורת הצגה של אות עברית (״והעמקﬨ״: U+FB28, ת רחבה) או אות ערבית, יוונית או קירילית בתוך מילה. צורות ההצגה העבריות
+// (U+FB1D–FB4F) עוברות NFKC לאות הרגילה, אחת אחת, ולא כל הטקסט, כדי ש״…״ ותווים אחרים יישארו כמו שהם. אותיות הכתבים האחרים יורדות.
+// אותו ניקוי בדיוק נמצא ב-site/db.js (cleanAI), להודעות ישנות, וב-site/tools/tests/ai-clean.js
+const ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+function cleanAI(t: string): string {
+  return String(t || "").replace(/[\uFB1D-\uFB4F]/g, (c) => c.normalize("NFKC")).replace(ALIEN_RE, "");
+}
+const hasAlien = (t: string) => /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(t || ""));
+// ---------- AI-CLEAN-END ----------
 
 type Turn = { role: "user" | "assistant"; content: string };
 type Answer = { text: string; tin: number; tout: number };
@@ -144,7 +154,7 @@ async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], s
     }
     // the names come back in the answer: masking is only for the model outside; the member sees them anyway (open material)
     // the longest label first, so "חבר 1" never eats the start of "חבר 12"
-    if (status === 200 && text) return { text: Object.entries(tags).sort((x, y) => y[1].length - x[1].length).reduce((s, [nm, tg]) => s.split(tg).join(nm), text), tin, tout, via: prov + ":" + id };
+    if (status === 200 && text) return { text: cleanAI(Object.entries(tags).sort((x, y) => y[1].length - x[1].length).reduce((s, [nm, tg]) => s.split(tg).join(nm), text)), tin, tout, via: prov + ":" + id };
   }
   throw new AIError("router", "no model elsewhere answered");
 }
@@ -421,13 +431,13 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
       }
       // no words came through the stream: once more, the plain way
       if (!all.trim()) return PROVIDERS.claude(turns, system, json, { ...b, onChunk: undefined });
-      return { text: all, tin, tout };
+      return { text: cleanAI(all), tin, tout };
     }
     const j = await r.json();
     if (r.status === 429 || r.status === 529) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
     if (!r.ok) throw new AIError("provider", "Anthropic: " + (j?.error?.message || r.status));
     const text = (j.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
-    return { text, tin: j.usage?.input_tokens || 0, tout: j.usage?.output_tokens || 0 };
+    return { text: cleanAI(text), tin: j.usage?.input_tokens || 0, tout: j.usage?.output_tokens || 0 };
   },
 
   // the free tier: no payment, a small quota, and Google may use what is sent to improve its products
@@ -445,7 +455,11 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
     // a stream that brought no words (a format the reader did not know): once more, the plain way, so the answer never depends on the live view
     if (b.onChunk && !text.trim()) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
-    return { text, tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
+    // an answer with a letter of another script: one more try, so the word stays whole; whatever is left is cleaned
+    if (hasAlien(text) && !b.again) {
+      try { const a2 = await PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined, again: true }); if (!hasAlien(a2.text.replace(/[\uFB1D-\uFB4F]/g, ""))) return a2; } catch { /* keep the first */ }
+    }
+    return { text: cleanAI(text), tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
   },
 };
 
@@ -454,7 +468,7 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
 // about three times a second. What the final cleanup takes out (headings, bold marks, letters of another script) is taken out here too
 const LIVE_ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/g;
 function liveClean(t: string, chat: boolean) {
-  const x = t.replace(LIVE_ALIEN, "");
+  const x = cleanAI(t);
   return chat ? x.replace(/^#{1,6}\s*/gm, "").replace(/\*\*/g, "") : x;
 }
 // the value of "text" in a JSON that is still being written, as far as it goes (a half escape at the end waits for the next piece)
@@ -653,7 +667,7 @@ Deno.serve(async (req) => {
         contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
         generationConfig: { maxOutputTokens: 4000 },
       }, bytes.length / 90 + 1000);
-      const tx = (jg.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim().slice(0, 12000);
+      const tx = cleanAI((jg.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 12000);
       if (!tx) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לתמלל" }, 422);
       await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jg.usageMetadata?.promptTokenCount || 0, tout: jg.usageMetadata?.candidatesTokenCount || 0, provider: "gemini" });
       await admin.from("voice_transcripts").upsert({ post_id: post.id, file: body.file, text: tx, by_member: me });

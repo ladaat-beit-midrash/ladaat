@@ -517,8 +517,13 @@
   // What a post holds as free JSON is taken only in the shape the page draws, whatever is in the row.
   var isObj = function (x) { return !!x && typeof x === "object" && !Array.isArray(x); };
   var objs = function (x) { return Array.isArray(x) ? x.filter(isObj) : []; };
+  // AI-CLEAN-BEGIN: the same cleaning as site/functions/ai (cleanAI), so an older AI message with a presentation form (״והעמקﬨ״) or a letter of
+  // another script inside a Hebrew word shows right too (Moshe 19.11.2026; update-158 fixes the rows themselves)
+  var ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+  function cleanAI(t) { return String(t || "").replace(/[\uFB1D-\uFB4F]/g, function (c) { return c.normalize ? c.normalize("NFKC") : c; }).replace(ALIEN_RE, ""); }
+  // AI-CLEAN-END
   function makePost(r, reactsOf, votesOf, reportsOf, meId) {
-    var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.text || "", ts: T(r.created_at), reactions: reactsOf || {} };
+    var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.by_ai ? cleanAI(r.text || "") : r.text || "", ts: T(r.created_at), reactions: reactsOf || {} };
     if (r.reply_to) p.replyTo = r.reply_to;
     if (isObj(r.quote)) p.quote = r.quote;
     if (objs(r.sources).length) p.sources = objs(r.sources);
