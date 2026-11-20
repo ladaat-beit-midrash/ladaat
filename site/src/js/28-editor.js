@@ -569,15 +569,23 @@
   function appendText(el, s) {
     s = godName(s);   // the Name as ה׳, on the screen only (03a-state)
     if (!AUTO_REF || !s || !myPref("autoRef") || !/[א-ת]/.test(s)) { el.appendChild(document.createTextNode(s)); return; }
-    var last = 0, m; REF_RE.lastIndex = 0;
+    // the Bavli as before, and the other works (smartRefs, 03b; Moshe 20.11.2026) once the Otzaria catalog has come
+    var found = [], m; REF_RE.lastIndex = 0;
     while ((m = REF_RE.exec(s))) {
       var daf = m[2].replace(/["״׳']/g, "");
-      if (!daf || !DAF_NUM.test(daf) || daf === "א") continue;
-      if (m.index > last) el.appendChild(document.createTextNode(s.slice(last, m.index)));
-      var ref = m[0];
-      el.appendChild(h("button", { class: "auto-ref", type: "button", "data-ref": ref, title: "פתיחת המקור", onclick: function (e) { e.stopPropagation(); openModal({ kind: "source", src: { ref: this.getAttribute("data-ref") } }); } }, ref));
-      last = REF_RE.lastIndex;
+      if (daf && DAF_NUM.test(daf) && daf !== "א") found.push({ at: m.index, end: REF_RE.lastIndex, ref: m[0], shown: m[0] });
     }
+    if (otzCat) smartRefs(s, otzCat).forEach(function (x) { if (!found.some(function (o) { return x.at < o.end && x.end > o.at; })) found.push({ at: x.at, end: x.end, ref: x.ref, shown: s.slice(x.at, x.end) }); });
+    else if (!appendText.asked) { appendText.asked = true; otzCatalog().then(function (c) { if (c) renderMain(); }); }
+    found.sort(function (a, b) { return a.at - b.at; });
+    var last = 0;
+    found.forEach(function (f) {
+      if (f.at > last) el.appendChild(document.createTextNode(s.slice(last, f.at)));
+      var ref = f.ref;
+      // the words stay as the member wrote them; a short form says its full place on the pointer (title)
+      el.appendChild(h("button", { class: "auto-ref", type: "button", "data-ref": ref, title: ref !== f.shown ? ref : "פתיחת המקור", onclick: function (e) { e.stopPropagation(); openModal({ kind: "source", src: { ref: this.getAttribute("data-ref") } }); } }, f.shown));
+      last = f.end;
+    });
     if (last < s.length) el.appendChild(document.createTextNode(s.slice(last)));
   }
   // every mark below becomes a DOM node made with textContent or a checked attribute: members' text is never taken as HTML,

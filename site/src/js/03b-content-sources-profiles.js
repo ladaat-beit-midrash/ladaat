@@ -72,8 +72,10 @@
         return r || (rest.length ? null : { id: e[1], index: 0, mark: false });
       }
       if (e[0] === "t" && rest.length) {
-        var label = rest.join(" "), hit = null;
-        [label, rest[0]].forEach(function (l) { ["", "סימן ", "פרק ", "תורה ", "פרשה ", "שער ", "מאמר "].forEach(function (p) {
+        // the place exactly as written first: a joined label of the catalog (״תנינא תורה ז״ in ליקוטי מוהר״ן, ״שער א פרק ג״ in נפש החיים;
+        // Moshe 20.11.2026), then as before
+        var label = rest.join(" "), hit = null, raw = t.slice(i).join(" ");
+        [raw, label, rest[0]].forEach(function (l) { ["", "סימן ", "פרק ", "תורה ", "פרשה ", "שער ", "מאמר "].forEach(function (p) {
           if (!hit) hit = e[2].find(function (x) { return x[0] === p + l; }); }); });
         if (hit) return { id: e[1], index: hit[1], mark: false };
       }
@@ -83,6 +85,57 @@
   }
   function otzUrl(cat, ref) { var r = otzResolve(cat, ref); return r ? "otzaria://open/book/" + r.id + "?index=" + r.index + (r.mark ? "&mark" : "") : null; }
   // ===== end of exact links =====
+  // ---------- זיהוי חכם של מקורות, שלב 1 (משה 20.11.2026): בדפדפן, בלי מודל ----------
+  // מראי מקום מקוצרים בטקסט של חבר: שולחן ערוך לפי חלק (או״ח, יו״ד, אה״ע, חו״מ), משנה ברורה, רמב״ם, משנה, תנ״ך, ליקוטי מוהר״ן (גם תנינא),
+  // תניא, נפש החיים, מסילת ישרים וכוזרי, גם עם כינוי (״מוהר״ן בסימן נ״ח״). כל אחד נבדק מול קטלוג אוצריא: מה שלא נמצא בו, או שנמצא רק
+  // כתחילת הספר בלי המקום, לא מסומן. כך לא מסומן מקור מומצא. מחזיר [{ at, end, ref }], כש-ref הוא מראה המקום המלא
+  var SR_NUM = "(\\d{1,3}|[א-ת]{1,2}[״\"][א-ת]|[א-ת]{1,3}[׳']?)";
+  var SR_PRE = "(?:^|(?<=[^א-ת]))(?:[ובלמה]{0,2})";
+  var SR_PART = { "אוח": "אורח חיים", "אורח חיים": "אורח חיים", "יוד": "יורה דעה", "יורה דעה": "יורה דעה", "אהע": "אבן העזר", "אבן העזר": "אבן העזר", "חומ": "חושן משפט", "חושן משפט": "חושן משפט" };
+  var SR_TANAKH = "בראשית|שמות|ויקרא|במדבר|דברים|יהושע|שופטים|שמואל [אב]|מלכים [אב]|ישעיהו?|ירמיהו?|יחזקאל|הושע|יואל|עמוס|עובדיה|יונה|מיכה|נחום|חבקוק|צפניה|חגי|זכריה|מלאכי|תהי?לים|משלי|איוב|שיר השירים|רות|איכה|קהלת|אסתר|דניאל|עזרא|נחמיה|דברי הימים [אב]";
+  var SR_RULES = [
+    // שולחן ערוך: ״שו״ע או״ח סימן נח״, ״או״ח נח״, ״יו״ד סי׳ קטו״
+    { re: SR_PRE + "(?:(?:שו[״\"]ע|שולחן ערוך)\\s+)?(או[״\"]ח|אורח חיים|יו[״\"]ד|יורה דעה|אה[״\"]ע|אבן העזר|חו[״\"]מ|חושן משפט)\\s+(?:ב?סי(?:מן|[׳'])?\\s*)?" + SR_NUM,
+      ref: function (m) { return "שולחן ערוך " + SR_PART[otzNorm(m[1])] + " סימן " + m[2]; } },
+    // משנה ברורה, רק עם ״סימן״ (״מ״ב״ לבדו הוא גם מלכים ב)
+    { re: SR_PRE + "(?:מ[״\"]ב|משנה ברורה)\\s+ב?סי(?:מן|[׳'])\\s*" + SR_NUM, ref: function (m) { return "משנה ברורה סימן " + m[1]; } },
+    // רמב״ם: ״רמב״ם הל׳ תפילה פרק ד הלכה ב״, ״רמב״ם תפילה פ״ד״
+    { re: SR_PRE + "רמב[״\"]ם\\s+(?:הל(?:כות|[׳'])\\s+)?([א-ת]+(?:\\s[א-ת]+){0,2}?)\\s+(?:פרק\\s+|פ[׳']\\s*|פ(?=[א-ת]{0,2}[״\"]))" + SR_NUM + "(?:\\s+(?:הלכה\\s+|ה[׳']\\s*)" + SR_NUM + ")?",
+      ref: function (m, cat) {
+        var n = otzNorm(m[1]), keys = cat ? Object.keys(cat.k).filter(function (k) { return k === "הלכות " + n || k.indexOf("הלכות " + n + " ") === 0; }) : [];
+        var name = keys.length === 1 ? keys[0].slice(6) : m[1];
+        return "רמב״ם הלכות " + name + " פרק " + m[2] + (m[3] ? " הלכה " + m[3] : ""); } },
+    // משנה: ״משנה ברכות פרק ב משנה א״
+    { re: SR_PRE + "משנה\\s+(?:מסכת\\s+)?([א-ת]+(?:\\s[א-ת]+)?)\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM + "(?:\\s+(?:משנה\\s+|מ[׳']\\s*)" + SR_NUM + ")?",
+      ref: function (m) { return "משנה " + m[1] + " פרק " + m[2] + (m[3] ? " משנה " + m[3] : ""); } },
+    // תנ״ך, רק עם ״פרק״: ״בראשית פרק א פסוק ב״
+    { re: SR_PRE + "(" + SR_TANAKH + ")\\s+פרק\\s+" + SR_NUM + "(?:\\s*,?\\s*(?:פסוק\\s+)" + SR_NUM + ")?",
+      ref: function (m) { return m[1] + " פרק " + m[2] + (m[3] ? " פסוק " + m[3] : ""); } },
+    // ליקוטי מוהר״ן: ״מוהר״ן בסימן נ״ח״, ״ליקו״מ תנינא סי׳ ז״, ״ליקוטי מוהר״ן תורה ס״
+    { re: SR_PRE + "(?:ליקוטי מוהר[״\"]ן|ליקו[״\"]מ|מוהר[״\"]ן)\\s+(?:(תנינא)\\s+)?(?:ב?(?:סי(?:מן|[׳'])|תורה)\\s*)?" + SR_NUM,
+      ref: function (m) { return "ליקוטי מוהר״ן " + (m[1] ? "תנינא " : "") + "תורה " + m[2]; } },
+    { re: SR_PRE + "(?:תניא|ליקוטי אמרים)\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "תניא פרק " + m[1]; } },
+    { re: SR_PRE + "(?:נפש החיים|נפה[״\"]ח)\\s+שער\\s+" + SR_NUM + "\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "נפש החיים שער " + m[1] + " פרק " + m[2]; } },
+    { re: SR_PRE + "(?:מסילת ישרים|המסילה)\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "מסילת ישרים פרק " + m[1]; } },
+    { re: SR_PRE + "(?:ה)?כוזרי\\s+מאמר\\s+" + SR_NUM, ref: function (m) { return "הכוזרי מאמר " + m[1]; } }
+  ].map(function (r) { return { re: new RegExp(r.re, "g"), ref: r.ref }; });
+  function smartRefs(text, cat) {
+    var out = [], s = String(text || "");
+    if (!cat || !/[א-ת]/.test(s)) return out;
+    SR_RULES.forEach(function (r) {
+      var m; r.re.lastIndex = 0;
+      while ((m = r.re.exec(s))) {
+        var ref = r.ref.call(null, [m[0]].concat([].slice.call(m, 1).map(function (x) { return x == null ? x : String(x).replace(/["״׳']/g, ""); })), cat);
+        // the number must be a real one, and the place must exist in the catalog (not only the start of the book)
+        var hit = otzResolve(cat, ref);
+        if (!hit || (hit.index === 0 && !hit.mark) || /סימן 0|פרק 0/.test(ref)) continue;
+        // where the reference begins: after the prefix letters and the word before it
+        var at = m.index + m[0].search(/[א-ת]/), end = m.index + m[0].length;
+        if (!out.some(function (o) { return at < o.end && end > o.at; })) out.push({ at: at, end: end, ref: ref });
+      }
+    });
+    return out.sort(function (a, b) { return a.at - b.at; });
+  }
   // ---------- opening the member's Otzaria (Moshe 13.11.2026). A browser cannot ask whether a program is installed, so the page tries the
   // otzaria:// address: when the program is there, the browser hands it over and the page loses its focus (its question, or the program itself).
   // No focus lost within 1.8 seconds means nothing answered, and a quiet note says so where the member clicked, with the way to download it
