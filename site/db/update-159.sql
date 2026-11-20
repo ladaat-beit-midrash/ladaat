@@ -1,0 +1,78 @@
+-- update-159 (באג מיוסי, 19.11): תגובה שנכתבת דרך גשר המייל מתייגת כמו באתר.
+-- 1. מי שתויג במייל (״@שם״) נשמר ב-mentions ומקבל התראת תיוג. הטריגר notes_on_post לא שולח אותה כאן, כי אין חבר מחובר.
+-- 2. תיוג של נציג ה-AI במייל (״@נציג״, ״@AI״) מוחזר לגשר (ai: true), והגשר מבקש מ-site/functions/ai לענות (bridge_ai).
+-- bridge_post כמו ב-update-46, ועוד שני אלה. מי שתויג לא מקבל גם התראת ״עוקב״ על אותה הודעה. ביטול: update-159-revert.sql (חזרה ל-update-46).
+
+create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean default false)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare tk bridge_tokens; pr profiles; txt text := left(btrim(coalesce(body, '')), 4000); why text; new_id uuid; tagged uuid[]; th_title text; sp_name text; ai_tag boolean;
+begin
+  if not public.bridge_key_ok(key) then raise exception 'bad key'; end if;
+  if not dry then
+    insert into bridge_seen (msg) values (left(msg, 300)) on conflict do nothing;
+    if not found then return jsonb_build_object('ok', false, 'reason', 'dup'); end if;
+  elsif exists (select 1 from bridge_seen where bridge_seen.msg = left(bridge_post.msg, 300)) then
+    return jsonb_build_object('ok', false, 'reason', 'dup');
+  end if;
+
+  select * into tk from bridge_tokens where token = tok;
+  if not found then why := 'הכתובת לא מוכרת';
+  else
+    select * into pr from profiles where id = tk.member_id;
+    if not tk.active or not exists (select 1 from mail_bridge b where b.member_id = tk.member_id and b.enabled) then why := 'הגשר כבוי';
+    elsif exists (select 1 from auth.users u where u.id = tk.member_id and u.banned_until > now()) then why := 'החבר חסום';
+    elsif lower(btrim(from_addr)) is distinct from lower(pr.email) then why := 'השולח אינו כתובת החבר';
+    elsif not public.bridge_sees(tk.member_id, tk.space_id) then why := 'החבר כבר לא במרחב';
+    elsif tk.thread_id is not null and not exists (select 1 from threads t where t.id = tk.thread_id and t.space_id = tk.space_id and t.deleted_at is null) then why := 'השרשור נמחק';
+    elsif tk.thread_id is not null and not public.thread_open_to(tk.thread_id, tk.member_id) then why := 'תגית סגורה';
+    elsif txt = '' then why := 'הודעה ריקה';
+    elsif (select count(*) from posts where author = tk.member_id and via_mail and created_at > now() - interval '1 hour') >= 10
+       or (select count(*) from posts where author = tk.member_id and via_mail and created_at > now() - interval '1 day') >= 40 then why := 'יותר מדי הודעות';
+    end if;
+  end if;
+
+  if why is not null then
+    if not dry then
+      insert into bridge_events (kind, member_id, space_id, reason, who) values ('refused', tk.member_id, tk.space_id, why, left(from_addr, 120));
+    end if;
+    return jsonb_build_object('ok', false, 'reason', why);
+  end if;
+  if not dry then
+    insert into posts (space_id, thread_id, author, text, via_mail) values (tk.space_id, tk.thread_id, tk.member_id, txt, true) returning id into new_id;
+    -- update-159: the members tagged in the mail ("@name"), as a message written on the site: mentions, and their tag notice (the trigger on
+    -- posts runs without a signed-in member here, so it does not send it). Only members who see the place and the discussion, not the writer
+    select coalesce(array_agg(p.id), '{}') into tagged from profiles p
+     where p.removed_at is null and p.id <> tk.member_id and length(btrim(p.name)) >= 2
+       and position('@' || btrim(p.name) in txt) > 0
+       and public.bridge_sees(p.id, tk.space_id) and (tk.thread_id is null or public.thread_open_to(tk.thread_id, p.id));
+    if array_length(tagged, 1) > 0 then
+      update posts set mentions = tagged where id = new_id;
+      select name into sp_name from spaces where id = tk.space_id;
+      if tk.thread_id is not null then select title into th_title from threads where id = tk.thread_id; end if;
+      insert into notifications (to_member, kind, text, target, from_member)
+      select m, 'tag', pr.name || ' תייג אותך ' || public.note_place(th_title, sp_name, 'בשיחה פרטית'),
+             jsonb_strip_nulls(jsonb_build_object('s', tk.space_id, 't', tk.thread_id, 'p', new_id)), tk.member_id
+        from unnest(tagged) m join profiles q on q.id = m where coalesce(q.prefs->>'tagMail', 'true') <> 'false';
+    end if;
+    -- the AI representative tagged in the mail (the full name, "@נציג" or "@AI"): the mail bridge asks site/functions/ai to answer (bridge_ai)
+    ai_tag := txt ~* '@(נציג|ai)([^A-Za-zא-ת]|$)';
+    -- the thread's followers hear about it, except the writer and whoever can no longer see the thread
+    if tk.thread_id is not null then
+      insert into notifications (to_member, kind, text, target, from_member)
+      select f.member_id, 'follow', pr.name || ' כתב בדיון שאתה עוקב אחריו: "' || t.title || '"',
+             jsonb_build_object('s', tk.space_id, 't', tk.thread_id, 'p', new_id), tk.member_id
+        from follows f join threads t on t.id = f.thread_id
+       where f.thread_id = tk.thread_id and f.following and f.member_id <> tk.member_id and not (f.member_id = any (coalesce(tagged, '{}')))
+         and public.bridge_sees(f.member_id, tk.space_id) and public.thread_open_to(tk.thread_id, f.member_id);
+    end if;
+    update bridge_tokens set last_used_at = now() where token = tok;
+    insert into bridge_events (kind, member_id, space_id, reason, who) values ('posted', tk.member_id, tk.space_id, null, left(from_addr, 120));
+    delete from bridge_events where id < (select max(id) - 500 from bridge_events);
+    delete from bridge_seen where at < now() - interval '60 days';
+  end if;
+  return jsonb_build_object('ok', true, 'member', tk.member_id, 'space', tk.space_id, 'thread', tk.thread_id, 'post', new_id, 'ai', coalesce(ai_tag, false));
+end $$;
+revoke all on function public.bridge_post(text, text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.bridge_post(text, text, text, text, text, boolean) to service_role;
+
+select 'עדכון 159 הותקן' as status;

@@ -274,7 +274,7 @@ const PROMPTS: Record<string, string> = {
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
     "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
     "התאם את הטון להקשר: בפורום הנטייה היא ללשון בית המדרש, אבל שאלה קלה, תודה, שאלה טכנית או שאלה על האתר, ושיחת חולין, מקבלות תשובה קצרה וחברית, שורה עד שלוש, בלי כותרת.\n" +
-    "הבקשה היא רק מה שנכתב אליך עכשיו; השיחה שלפניה היא רקע. קריאה בשמך בלבד, או ״עובד?״, מקבלת תשובה קצרה, ולא תשובה על הודעות קודמות. תגובה להודעה שלך היא פנייה אליך.\n" +
+    "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. קריאה בשמך בלבד, או ״עובד?״, מקבלת תשובה קצרה, ולא תשובה על הודעות קודמות. תגובה להודעה שלך היא פנייה אליך.\n" +
     "בסיכום של השיחה או בחזרה עליה, אל תחזור על מראה מקום שהופיע בה, גם בהודעה קודמת שלך, אם אינך בטוח שהוא נכון: ספר במילים על מה דיברו. " + "\n" +
     "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.",
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
@@ -282,7 +282,7 @@ const PROMPTS: Record<string, string> = {
     "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
     "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
     "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.\n" +
-    "הבקשה היא רק מה שנכתב אליך עכשיו. ״עובד?״ או קריאה בשמך בלבד הם פנייה אליך, ומקבלים תשובה של שורה (״כאן, עובד. במה אפשר לעזור?״). שאלה עליך, על הסגנון שלך או על האתר, ענה עליה בפשטות, בלי לנתח אותה.\n" +
+    "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. ״עובד?״ או קריאה בשמך בלבד הם פנייה אליך, ומקבלים תשובה של שורה (״כאן, עובד. במה אפשר לעזור?״). שאלה עליך, על הסגנון שלך או על האתר, ענה עליה בפשטות, בלי לנתח אותה.\n" +
     "אל תפתח בשם מושגי לרעיון, ואל תפרש מה ״בעצם״ שאלו. אל תביא מקורות אלא אם ביקשו, ולעולם אל תמציא דף או פרק: כשאינך בטוח, בלי מראה מקום.\n" +
     "בסיכום של השיחה או בחזרה עליה, אל תחזור על מראה מקום שהופיע בה, גם בהודעה קודמת שלך, אם אינך בטוח שהוא נכון: ספר במילים על מה דיברו. " +
     "תגובה להודעה שלך היא פנייה אליך: ענה עליה.",
@@ -539,6 +539,8 @@ Deno.serve(async (req) => {
           admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
         return reply(await forumDigests(admin, null, sb2?.value || {}, sa2?.value || {}, Math.min(40, Math.max(1, Number(sbody.max) || 20))));
       }
+      // a tag of the representative in a reply that came by the mail bridge (update-159; Yossi 19.11.2026)
+      if (sbody?.kind === "bridge_ai") return reply(await bridgeAnswer(admin, String(sbody.post || "")));
       if (sbody?.kind !== "weekly") return reply({ error: "בקשה לא תקינה" }, 400);
       return reply(await weeklyDigest(admin));
     }
@@ -1326,6 +1328,56 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     }
   }
   return { period, made: made.length, failed: failed.length, left: Math.max(0, (due || []).length - made.length - failed.length), stop: stop || undefined };
+}
+
+// ---------- תיוג של הנציג בתגובה שהגיעה במייל (update-159; באג מיוסי, 19.11.2026) ----------
+// אין כאן דפדפן ואין חבר מחובר: ההודעה נקראת מהמסד (היא נכתבה דרך הגשר, בשם החבר, והגשר כבר בדק שהוא רואה את המקום והדיון).
+// שיחה פרטית בין שניים לא נשלחת לעולם. התשובה ב-Gemini בחינם בלבד (במייל אין איך לאשר מחיר), עם עד 30 ההודעות האחרונות כהקשר,
+// והיא נכתבת כמו תשובה באתר: ״@השם״ בראשה, mentions, תגובה להודעה שלו, והתראה
+async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, unknown>> {
+  if (!isId(postId)) return { error: "bad post" };
+  const { data: p } = await admin.from("posts").select("id, author, space_id, thread_id, text, via_mail").eq("id", postId).maybeSingle();
+  if (!p || !p.via_mail || !p.author) return { skipped: "not a mail post" };
+  const [{ data: sp }, { data: sa }, { data: sb }, { data: pr }] = await Promise.all([
+    admin.from("spaces").select("id, kind, is_public, fixed, name").eq("id", p.space_id).maybeSingle(),
+    admin.from("settings").select("value").eq("key", "ai").maybeSingle(), admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
+    admin.from("profiles").select("name").eq("id", p.author).maybeSingle()]);
+  const c = sa?.value || {}, b = sb?.value || {};
+  if (!sp || c.enabled === false || c.answerTag !== true || c.features?.post?.on === false || c.spaces?.[sp.id] === false) return { skipped: "off" };
+  if (sp.kind === "chat" && !sp.is_public && !sp.fixed) {
+    const { count } = await admin.from("space_members").select("member_id", { count: "exact", head: true }).eq("space_id", sp.id);
+    if ((count || 0) <= 2) return { skipped: "private chat" };
+  }
+  // the conversation so far, as it is in the database (the writer sees all of it: the bridge checked)
+  let q = admin.from("posts").select("author, by_ai, text, created_at").eq("space_id", sp.id).eq("deleted", false).is("hidden_at", null).order("created_at", { ascending: false }).limit(30);
+  q = p.thread_id ? q.eq("thread_id", p.thread_id) : q.is("thread_id", null);
+  const { data: rows } = await q;
+  const ids = [...new Set((rows || []).map((r: any) => r.author).filter(Boolean))];
+  const { data: ppl } = ids.length ? await admin.from("profiles").select("id, name").in("id", ids) : { data: [] };
+  const nm: Record<string, string> = {}; (ppl || []).forEach((x: any) => { nm[String(x.id)] = String(x.name || "חבר"); });
+  const talk = (rows || []).reverse().map((r: any) => "— " + (r.by_ai ? "נציג ה-AI" : nm[String(r.author)] || "חבר") + ": " + String(r.text || "").replace(/\s+/g, " ").slice(0, 1500)).join("\n");
+  let title = ""; if (p.thread_id) { const { data: th } = await admin.from("threads").select("title").eq("id", p.thread_id).maybeSingle(); title = String(th?.title || ""); }
+  const name = String(pr?.name || "חבר").trim();
+  const request = String(p.text || "").replace(/@(נציג ה-AI|נציג|AI)(?![A-Za-zא-ת])/gi, " ").trim() || "(רק קרא לך בשמך)";
+  const chat = !p.thread_id;
+  const sys = systemFor(chat ? "postChat" : "post", "gemini", false, c.prompts || {});
+  const input = "שמך כאן: \"" + (c.name || "נציג ה-AI") + "\". " + name + " פנה אליך במייל, ותשובתך תתפרסם " + (chat ? "בצ'אט" : "בשרשור") + ", לעיני כל המשתתפים.\n" +
+    "המקום: " + (sp.name || "") + (title ? "\nנושא השרשור: " + title : "") + "\n\nהשיחה עד עכשיו (רקע; אתה מכיר את כולה, ומותר להתייחס לכל הודעה בה):\n" + talk +
+    "\n\nהבקשה של " + name + ": " + request + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם.";
+  const gate = gateOf(admin, p.author, "post", c, { cap: await memberCapNow(admin, ({ ...LIMITS, ...(c.limits || {}) }).perMember) });
+  let a: Answer;
+  try { a = await PROVIDERS.gemini([{ role: "user", content: input }], sys, false, { ...b, gate }); }
+  catch (e) { return { error: String((e as Error).message || e) }; }
+  let text = a.text.replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+  if (!text) return { error: "empty" };
+  if (!text.includes("@" + name)) text = "@" + name + " " + text;
+  const { data: np, error: pe } = await admin.from("posts").insert({ space_id: sp.id, thread_id: p.thread_id, author: null, by_ai: true, asked_by: p.author,
+    text, reply_to: p.id, mentions: [p.author] }).select("id").single();
+  if (pe || !np) return { error: pe?.message || "insert" };
+  await admin.rpc("ai_charge", { member: p.author, kind: "post", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
+  await admin.from("notifications").insert({ to_member: p.author, kind: "tag", text: "נציג ה-AI ענה לך " + (title ? "בדיון ״" + title + "״" : sp.name ? "ב" + sp.name : "בצ'אט"),
+    target: { s: sp.id, ...(p.thread_id ? { t: p.thread_id } : {}), p: np.id } });
+  return { ok: true, post: np.id };
 }
 
 // ---------- ״מה פספסתי?״ (משה 19.11.2026) ----------

@@ -292,6 +292,12 @@ Deno.serve(async (req) => {
             if (r.error) { report.push({ uid: m.uid, error: r.error.message }); continue; }   // not marked: the next run tries again
             outcome = r.data;
             report.push({ uid: m.uid, from: v.from, ...outcome, ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
+            // the AI representative was tagged in the mail (update-159): site/functions/ai answers, server to server, with the service key
+            if (!dry && outcome.ok && outcome.ai && outcome.post) {
+              const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+              await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/ai", { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
+                body: JSON.stringify({ kind: "bridge_ai", post: outcome.post }), signal: AbortSignal.timeout(90000) }).then((x) => x.body?.cancel()).catch((e) => console.error("bridge_ai", String(e)));
+            }
           }
         }
         if (outcome.ok === false && !report.some((x) => (x as { uid: number }).uid === m.uid)) report.push({ uid: m.uid, ok: false, reason: outcome.reason });

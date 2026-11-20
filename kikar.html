@@ -18022,6 +18022,12 @@ function renderThreadBody(s, t) {
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
     if (!ok) return aiGate("post", [s], function (cs) { askPublic(s, t, request, replyToId, { consent: cs }); });
+    // the whole discussion first: on the real site only the recent days are read at sign-in (config.js recentDays), so an older discussion
+    // may hold only its last messages; the representative must know all of it (Yossi 19.11.2026)
+    if (t && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(t.id)) {
+      window.LADAAT_DB.threadLoaded(t.id).then(function () { askPublic(s, thread(t.id) || t, request, replyToId, ok); });
+      return;
+    }
     if (ok.strong && balance() < price("post")) { openModal({ kind: "credits", need: "post" }); return; }
     if (!charge("post")) return;
     var c = aiCfg();
@@ -18033,7 +18039,7 @@ function renderThreadBody(s, t) {
       guideText(s.id) +
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
-      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (רקע בלבד: אל תענה על הודעות קודמות, אלא אם הבקשה מבקשת זאת):\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
+      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (אתה מכיר את כולה, ומותר לך להתייחס לכל הודעה בה; ענה על הבקשה של עכשיו):\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;
