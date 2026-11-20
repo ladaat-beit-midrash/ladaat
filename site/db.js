@@ -1801,9 +1801,16 @@
     });
     return name + (/Windows/.test(ua) ? " / Windows" : /Mac OS/.test(ua) ? " / Mac" : /Android/.test(ua) ? " / Android" : /Linux/.test(ua) ? " / Linux" : "");
   }
+  // a network that never lets the connection through (a filter) is the same news every visit: written at most once a day from this browser
+  function noteOncePerDay(kind) {
+    var key = "ladaat-rt-note", day = new Date().toISOString().slice(0, 10) + " " + kind;
+    if (storeGet(key) === day) return false;
+    storeSet(key, day); return true;
+  }
   function startPolling() {
     pollBeat();
     if (outageLogs >= 5 || !meNow) return;
+    if (!everLive && !noteOncePerDay("never live")) return;
     outageLogs++;
     // "never live": this page never had the connection at all, as when the network blocks it; "dropped": it worked and then fell
     sb.from("client_errors").insert({ message: "[live connection] reading every " + Math.round(POLL_MS / 1000) + "s instead",
@@ -1848,6 +1855,8 @@
   function outageWrite(o, ended) {
     var now = Date.now(), total = now - o.from, hidden = o.hidden + (o.hiddenAt ? now - o.hiddenAt : 0), front = total - hidden;
     if ((front < OUTAGE_FRONT && o.tries < OUTAGE_TRIES) || outageLogs >= 5 || !meNow) return;
+    // a page whose connection never came up at all already said so once ("reading every …s instead", startPolling): no "still down" rows
+    if (!ended && !everLive) return;
     outageLogs++;
     var place = (ended ? "" : "still down · ") + Math.round(total / 1000) + "s, in front " + Math.round(front / 1000) + "s · tries " + o.tries + (o.code ? " · close " + o.code : "") + (o.offline ? " · browser offline" : "") + (everLive ? "" : " · never live") + (o.why ? " · " + o.why : "");
     sb.from("client_errors").insert({ message: "[live connection] " + o.status, place: place.slice(0, 200) }).then(function () {}, function () {});
@@ -1875,7 +1884,7 @@
     var fullRead = function () { needFull = true; poke(true); };
     // who is on the site now: the same connection also carries presence, one small note per open page (nothing is stored)
     // a private channel: only signed-in members may listen or send on it (update-80, rules on realtime.messages)
-    var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } });
+    var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } }), mineUp = false, mineFails = 0;
     channel.on("presence", { event: "sync" }, function () {
       if (mine !== channel) return;
       try { onlineNow = Object.keys(mine.presenceState()).length; } catch (e) {}
@@ -1938,7 +1947,7 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         // the channel's list of who is here is stale once it fell: the heartbeat's list stands alone until it is back
@@ -1949,6 +1958,13 @@
           if (failsInRow < POLL_AFTER) { failsInRow = POLL_AFTER; startPolling(); }
         }
         healLive();
+        // A channel that never came up, or failed twice in a row, is put away at once, and healLive alone tries again: one try at a time,
+        // sooner at first, then by the beat with a try every few minutes, and at once when the network comes back or the page returns to
+        // the front. Left in place, the library knocked again by itself every few seconds (each knock a red line in the console, 31 in
+        // 5 minutes on a filtered network), and each knock pushed healLive's own try further away, so reading by the beat began late.
+        // A channel that was working and fell once keeps the library's own quick rejoin (about a second) for that one time (20.11.2026)
+        mineFails++;
+        if (!mineUp || mineFails >= 2) setTimeout(function () { if (mine !== channel || !liveDown) return; channel = null; tracked = false; try { sb.removeChannel(mine); } catch (e) {} }, 0);
       }
     });
   }
