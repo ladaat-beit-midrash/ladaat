@@ -43,6 +43,10 @@
   // they joined, and each one after the first gets the place farthest from those already given to his letters (an older member keeps his).
   var AV_HUES = ["#14284a", "#1c3557", "#1f3f6b", "#22496e", "#2c5788", "#3a5f9e", "#34507a", "#2a5a7a", "#3e6a8a", "#4a6a8f", "#5b7896", "#56707f",
     "#6e5430", "#7a5a2a", "#8a6a35", "#94723f", "#a3814c", "#b08d57"];
+  // the circle's paper (Moshe 20.11.2026, "בהיר בהיר בהיר"): almost white, a hint of blue (12) or of gold (6), one for each place on the list above,
+  // each a little apart in hue so that two members still look apart at this lightness; the hue itself stays the key to keep far apart
+  var AV_PAPERS = ["#eef2f9", "#ecf1f8", "#eaf0fb", "#edf4fa", "#e9f1fb", "#eeeffb", "#f0f2f7", "#eaf4f7", "#edf5fc", "#f1f3fa", "#ecf2f5", "#f1f4f6",
+    "#f8f2e6", "#faf1e0", "#f9f3e5", "#fbf4e2", "#faf1db", "#f7f2ea"];
   var avHueMap = null, avHueKey = "";
   function avHash(s) { var x = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; }
   function avHue(id) {
@@ -67,7 +71,7 @@
     // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
     var pres = isHere(id) ? " on" : "";
     if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
-    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: "--av:" + avHue(id), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
+    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: (function () { var hu = avHue(id); return "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"); })(), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
