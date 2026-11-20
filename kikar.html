@@ -13649,8 +13649,28 @@ function renderThreadBody(s, t) {
     return null;
   }
   // a source as { path, at, n, cat }, from the picker's record or by reading its place; null when the library does not have it
+  // the books of the smart references (Moshe 20.11.2026): their file in the library and the unit of a place (site/functions/sources, cutDeep)
+  var LIB_DEEP = [
+    ["שולחן ערוך אורח חיים", "אוצריא/הלכה/שולחן ערוך/שולחן ערוך, אורח חיים.txt", "s"], ["שולחן ערוך יורה דעה", "אוצריא/הלכה/שולחן ערוך/שולחן ערוך, יורה דעה.txt", "s"],
+    ["שולחן ערוך אבן העזר", "אוצריא/הלכה/שולחן ערוך/שולחן ערוך, אבן העזר.txt", "s"], ["שולחן ערוך חושן משפט", "אוצריא/הלכה/שולחן ערוך/שולחן ערוך, חושן משפט.txt", "s"],
+    ["משנה ברורה", "אוצריא/הלכה/שולחן ערוך/מפרשים/משנה ברורה/משנה ברורה.txt", "s"], ["ליקוטי מוהרן", "אוצריא/חסידות/ברסלב/ליקוטי מוהרן.txt", "t"],
+    ["תניא", "אוצריא/חסידות/חבד/תניא.txt", "q"], ["מסילת ישרים", "אוצריא/ספרי מוסר/אחרונים/מסילת ישרים.txt", "q"]];
+  function libDeep(ref) {
+    var r = otzNorm(ref);
+    for (var i = 0; i < LIB_DEEP.length; i++) {
+      var d = LIB_DEEP[i];
+      if (r.indexOf(d[0] + " ") !== 0) continue;
+      var m = r.slice(d[0].length + 1).match(/^(תנינא )?(?:סימן |תורה |פרק )?([א-ת]{1,3}|\d{1,3})$/);
+      if (!m) return null;
+      var n = libNum(m[2]); if (!n) return null;
+      return { path: d[1], at: (m[1] && d[2] === "t" ? "tt" : d[2]) + n, n: 0, cat: "" };
+    }
+    return null;
+  }
   function libResolve(x) {
     if (x.lib && x.path && x.at) return Promise.resolve({ path: x.path, at: x.at, n: x.n || 0, cat: /תלמוד בבלי/.test(x.path) ? "bavli" : "" });
+    var deep = libDeep(x.ref);
+    if (deep) return Promise.resolve(deep);
     var p = libParse(x.ref);
     if (!p || !/^(\d+[ab]|p\d+)$/.test(p.at) || p.at === "0a" || p.at === "p0") return Promise.resolve(null);
     return lib({ action: "list", cat: p.cat }).then(function (r) {
