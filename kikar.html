@@ -18510,7 +18510,10 @@ function renderThreadBody(s, t) {
       tries++;
       window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: f.path }).then(function (r) {
         voiceSaved[f.path] = r.text;
-        askPublic(s, t, (typed ? typed + "\n" : "") + "(הודעה קולית, בתמלול:) " + String(r.text || "").slice(0, 4000), p.id);
+        // what was said is the request itself (Moshe 20.11.2026: the answer spoke about the recording instead of answering it)
+        var said = String(r.text || "").trim().slice(0, 4000);
+        if (!said) { toast("לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים."); return; }
+        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול.)", p.id);
       }, function (e) {
         if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
         toast(calmErr(e, "voice to ai", "לא הצלחתי לשמוע את ההקלטה כרגע. אפשר לכתוב לי במילים."));
