@@ -10452,7 +10452,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.myDay, onchange: function (e) { pref.myDay = e.target.checked; change(); } }),
           h("span", null, "סדר היום שלי", h("small", { text: "בכל כניסה לאתר, דף פתיחה שקט: מה ממתין לך, הלימוד היומי, החברותא ודיון אחד שכדאי להציץ בו." }))),
-        sw("motion", "הנפשות ותנועה במעברים")),
+        sw("motion", "הנפשות ותנועה במעברים"),
+        sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
@@ -10471,7 +10472,44 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // the member's own "which updates to bring" choices. A private chat shows the name only, never the text.
   var deskBase = null;
   function deskSupported() { return typeof window.Notification === "function"; }
+  // a soft bell for a new message or a tag (Moshe 20.11.2026, sound 1 of the three he heard): the same updates as the desktop notice,
+  // not for what arrives in the discussion or chat the member has open in front of him, not in the Shabbat and Yom Tov quiet hours,
+  // at most once in 6 seconds, and never at the page's first load. The member turns it off in the personal settings ("sound").
+  // The bell is drawn in code (Web Audio): a fundamental of 784Hz and two quiet inharmonic partials, fading within a second.
+  var bellBase = null, bellLast = 0, bellCtx = null, bellBuf = null;
+  function bellPlay() {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    bellCtx = bellCtx || new AC();
+    if (!bellBuf) {
+      var sr = bellCtx.sampleRate, n = Math.round(sr * 0.95), b = bellCtx.createBuffer(1, n, sr), d = b.getChannelData(0), peak = 0, i, t, P = 2 * Math.PI;
+      for (i = 0; i < n; i++) { t = i / sr; d[i] = Math.min(1, t / 0.004) * (Math.sin(P * 784 * t) * Math.exp(-t * 4.2) + 0.32 * Math.sin(P * 784 * 2.76 * t) * Math.exp(-t * 7) + 0.12 * Math.sin(P * 784 * 5.4 * t) * Math.exp(-t * 12)); peak = Math.max(peak, Math.abs(d[i])); }
+      for (i = 0; i < n; i++) d[i] = d[i] / peak * 0.55 * Math.min(1, (n - i) / (sr * 0.03));
+      bellBuf = b;
+    }
+    var go = function () { var src = bellCtx.createBufferSource(); src.buffer = bellBuf; src.connect(bellCtx.destination); src.start(); };
+    if (bellCtx.state === "suspended") bellCtx.resume().then(go, function () {}); else go();
+  }
+  function bellNotify() {
+    try {
+      if (!state.me || !PERSONAL_SETTINGS) return;
+      var pool = [];
+      myNotes(0).forEach(function (n) { if (n.kind === "reply" || n.kind === "tag" || n.kind === "favorite") pool.push({ ts: n.ts, s: n.target && n.target.s, t: n.target && n.target.t }); });
+      state.spaces.forEach(function (sp) {
+        if (sp.kind !== "chat" || sp.public || sp.circle || sp.married || !canSee(sp)) return;
+        (sp.messages || []).forEach(function (p) { if (p.author !== state.me && !blockLevel(p.author) && !p.deleted && !p.pending) pool.push({ ts: p.ts, s: sp.id }); });
+      });
+      var newest = pool.reduce(function (m, x) { return Math.max(m, x.ts); }, 0);
+      if (bellBase == null) { bellBase = newest; return; }
+      var fresh = pool.filter(function (x) { return x.ts > bellBase; });
+      bellBase = Math.max(bellBase, newest);
+      // what arrives where the member is looking right now is not rung for
+      if (!document.hidden) fresh = fresh.filter(function (x) { return !(x.s && x.s === ui.space && (!x.t || !ui.thread || x.t === ui.thread)); });
+      if (!fresh.length || (prefsOf(state.me).off || {}).sound || quietNow() || Date.now() - bellLast < 6000) return;
+      bellLast = Date.now(); bellPlay();
+    } catch (e) {}
+  }
   function deskNotify() {
+    bellNotify();
     try {
       if (!LIVE || !state.me || !deskSupported()) return;
       var pool = [];
