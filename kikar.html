@@ -6366,13 +6366,25 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // against the style sheet that uses it, which is in app/ (site/tools/page-split.js)
   function mediaUrl(name, v) { return pageUrl("media/" + name + (MEDIA_WEBP[name] ? ".webp" : ".jpg") + (v ? "?v=" + v : "")); }
   function pageUrl(u) { try { return new URL(u, document.baseURI).href; } catch (e) { return u; } }
+  // two members with the same initials (a member's report, 20.11.2026: אליהו כץ and אורי מאיר ציון כהן are both "אכ") are told apart by the first
+  // two letters of the first name ("אל", "או"); everyone else keeps the usual two initials. Worked out again only when the list of members changes
+  var avMemo = { users: null, n: -1, same: {} };
+  function avLetters(u) {
+    if (!state || !state.users) return initials(u.name);
+    if (avMemo.users !== state.users || avMemo.n !== state.users.length) {
+      var by = {}; state.users.forEach(function (x) { if (x && x.name && !x.removed) { var k = initials(x.name); (by[k] = by[k] || []).push(x.id); } });
+      avMemo = { users: state.users, n: state.users.length, same: by };
+    }
+    var k = initials(u.name), w = String(u.name).trim().split(/s+/)[0];
+    return (avMemo.same[k] || []).length > 1 && w.length > 1 ? w.slice(0, 2) : k;
+  }
   function avatar(id, cls) {
     if (id === AI) return h("span", { class: "av ai", "aria-hidden": "true", text: "AI" });
     var u = user(id);
     // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
     var pres = isHere(id) ? " on" : "";
     if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
-    return h("span", { class: "av seal" + (cls ? " " + cls : "") + pres, "data-pres": id, "aria-hidden": "true", text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });
+    return h("span", { class: "av seal" + (cls ? " " + cls : "") + pres, "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : avLetters(u) });   // the full name on the pointer
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
