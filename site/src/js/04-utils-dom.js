@@ -37,13 +37,37 @@
   // against the style sheet that uses it, which is in app/ (site/tools/page-split.js)
   function mediaUrl(name, v) { return pageUrl("media/" + name + (MEDIA_WEBP[name] ? ".webp" : ".jpg") + (v ? "?v=" + v : "")); }
   function pageUrl(u) { try { return new URL(u, document.baseURI).href; } catch (e) { return u; } }
+  // a personal hue in each member's circle (Moshe 20.11.2026, direction 2 of the third mock-up; no green and no bordeaux): only deep, quiet
+  // blues and golds, ordered from night blue through slate to antique gold, so that two places far apart on the list look far apart.
+  // A member's place comes from his id (FNV hash), so it never changes; members whose circles show the same letters are taken in the order
+  // they joined, and each one after the first gets the place farthest from those already given to his letters (an older member keeps his).
+  var AV_HUES = ["#14284a", "#1c3557", "#1f3f6b", "#22496e", "#2c5788", "#3a5f9e", "#34507a", "#2a5a7a", "#3e6a8a", "#4a6a8f", "#5b7896", "#56707f",
+    "#6e5430", "#7a5a2a", "#8a6a35", "#94723f", "#a3814c", "#b08d57"];
+  var avHueMap = null, avHueKey = "";
+  function avHash(s) { var x = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 16777619) >>> 0; } return x; }
+  function avHue(id) {
+    var us = (state && state.users) || [], key = us.length + ":" + us.map(function (u) { return u.name; }).join("|").length;
+    if (!avHueMap || key !== avHueKey) {
+      avHueMap = {}; avHueKey = key; var given = {}, N = AV_HUES.length;
+      us.slice().sort(function (a, b) { return (a.joined || 0) - (b.joined || 0) || (a.id < b.id ? -1 : 1); }).forEach(function (u) {
+        var k = initials(u.name || ""), i = avHash(u.id) % N, taken = given[k] || (given[k] = []);
+        if (taken.length) {
+          var best = i, bd = -1;
+          for (var j = 0; j < N; j++) { var d = Math.min.apply(null, taken.map(function (t) { return Math.min(Math.abs(t - j), N - Math.abs(t - j)); })); if (d > bd) { bd = d; best = j; } }
+          i = best;
+        }
+        taken.push(i); avHueMap[u.id] = AV_HUES[i];
+      });
+    }
+    return avHueMap[id] || AV_HUES[avHash(id) % AV_HUES.length];
+  }
   function avatar(id, cls) {
     if (id === AI) return h("span", { class: "av ai", "aria-hidden": "true", text: "AI" });
     var u = user(id);
     // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
     var pres = isHere(id) ? " on" : "";
     if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
-    return h("span", { class: "av seal" + (cls ? " " + cls : "") + pres, "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
+    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: "--av:" + avHue(id), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
