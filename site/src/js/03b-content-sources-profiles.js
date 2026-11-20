@@ -117,21 +117,44 @@
     { re: SR_PRE + "(?:תניא|ליקוטי אמרים)\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "תניא פרק " + m[1]; } },
     { re: SR_PRE + "(?:נפש החיים|נפה[״\"]ח)\\s+שער\\s+" + SR_NUM + "\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "נפש החיים שער " + m[1] + " פרק " + m[2]; } },
     { re: SR_PRE + "(?:מסילת ישרים|המסילה)\\s+(?:פרק\\s+|פ[׳']\\s*)" + SR_NUM, ref: function (m) { return "מסילת ישרים פרק " + m[1]; } },
-    { re: SR_PRE + "(?:ה)?כוזרי\\s+מאמר\\s+" + SR_NUM, ref: function (m) { return "הכוזרי מאמר " + m[1]; } }
-  ].map(function (r) { return { re: new RegExp(r.re, "g"), ref: r.ref }; });
-  function smartRefs(text, cat) {
+    { re: SR_PRE + "(?:ה)?כוזרי\\s+מאמר\\s+" + SR_NUM, ref: function (m) { return "הכוזרי מאמר " + m[1]; } },
+    // שלב 2: ״מרן בסימן נ״ח״, ״הרמ״א סי׳ רכה״, ״השו״ע סימן קטו״, בלי חלק. החלק בא מההקשר של הדיון (refContext), רק כשהוא מפורש בו.
+    // ״מרן״ בדיון שמוזכרים בו מוהר״ן או ברסלב לא מסומן (שיבוש ״מוהר״ן״ שכיח בהקלטה), ובלי חלק בהקשר אין סימון
+    { re: SR_PRE + "(מרן|המחבר|השו[״\"]ע|שו[״\"]ע|שולחן ערוך|הרמ[״\"]א|רמ[״\"]א)\\s+(?:ב?סי(?:מן|[׳'])?\\s*)" + SR_NUM, ctx: true,
+      ref: function (m, cat, ctx) {
+        if (!ctx || !ctx.part || (ctx.breslov && m[1] === "מרן")) return null;
+        return "שולחן ערוך " + ctx.part + " סימן " + m[2];
+      } }
+  ].map(function (r) { return { re: new RegExp(r.re, "g"), ref: r.ref, ctx: !!r.ctx }; });
+  // ההקשר של המקום שמוצג עכשיו (דיון, או צ'אט): איזה חלק של שולחן ערוך מוזכר בו במפורש הכי הרבה, ואם מוזכרים מוהר״ן או ברסלב.
+  // נשמר עד שנוספת הודעה
+  var refCtxMemo = { key: "", v: null };
+  function refContext() {
+    var t = ui.thread ? thread(ui.thread) : null, s = !t && ui.space ? space(ui.space) : null;
+    var items = t ? t.posts : s && s.messages ? s.messages : null;
+    if (!items) return null;
+    var key = (t ? "t:" + t.id : "s:" + s.id) + ":" + items.length;
+    if (refCtxMemo.key === key) return refCtxMemo.v;
+    var all = (t ? t.title + "\n" : "") + items.map(function (p) { return p.text || ""; }).join("\n"), n = {}, m, re = /(או[״"]ח|אורח חיים|יו[״"]ד|יורה דעה|אה[״"]ע|אבן העזר|חו[״"]מ|חושן משפט)/g;
+    while ((m = re.exec(all))) { var p = SR_PART[otzNorm(m[1])]; n[p] = (n[p] || 0) + 1; }
+    var part = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0] || null;
+    refCtxMemo = { key: key, v: { part: part, breslov: /מוהר[״"]ן|ברסלב|רבי נחמן|רבנו נחמן|ליקו[״"]מ/.test(all) } };
+    return refCtxMemo.v;
+  }
+  function smartRefs(text, cat, ctx) {
     var out = [], s = String(text || "");
     if (!cat || !/[א-ת]/.test(s)) return out;
     SR_RULES.forEach(function (r) {
       var m; r.re.lastIndex = 0;
       while ((m = r.re.exec(s))) {
-        var ref = r.ref.call(null, [m[0]].concat([].slice.call(m, 1).map(function (x) { return x == null ? x : String(x).replace(/["״׳']/g, ""); })), cat);
+        var ref = r.ref.call(null, [m[0]].concat([].slice.call(m, 1).map(function (x) { return x == null ? x : String(x).replace(/["״׳']/g, ""); })), cat, ctx);
+        if (!ref) continue;
         // the number must be a real one, and the place must exist in the catalog (not only the start of the book)
         var hit = otzResolve(cat, ref);
         if (!hit || (hit.index === 0 && !hit.mark) || /סימן 0|פרק 0/.test(ref)) continue;
         // where the reference begins: after the prefix letters and the word before it
         var at = m.index + m[0].search(/[א-ת]/), end = m.index + m[0].length;
-        if (!out.some(function (o) { return at < o.end && end > o.at; })) out.push({ at: at, end: end, ref: ref });
+        if (!out.some(function (o) { return at < o.end && end > o.at; })) out.push({ at: at, end: end, ref: ref, ctx: r.ctx });
       }
     });
     return out.sort(function (a, b) { return a.at - b.at; });

@@ -12,6 +12,7 @@ const code = [
   grab(o21, "function libGem(", "\n") , grab(o21, "function libNum(", "\n"),
   grab(b3, "function otzNorm(", "\n"),
   grab(b3, "function otzResolve(", "  function otzUrl("),
+  "var ui = {}; function thread() { return null; } function space() { return null; }",
   grab(b3, "var SR_NUM", "    return out.sort(") + "    return out.sort(function (a, b) { return a.at - b.at; });\n  }",
   "return { smartRefs: smartRefs };"].join("\n");
 const { smartRefs } = new Function(code)();
@@ -31,5 +32,13 @@ const no = ["אורח חיים טוב הוא דבר יפה", "מ״ב אמר לי
 let bad = 0;
 for (const [t, want] of yes) { const r = smartRefs(t, cat); const got = r.map((x) => x.ref).join(" | "); if (got !== want) { bad++; console.log("נכשל: " + JSON.stringify(t) + " → " + JSON.stringify(got) + " (צריך " + want + ")"); } }
 for (const t of no) { const r = smartRefs(t, cat); if (r.length) { bad++; console.log("נכשל: סומן בטעות " + JSON.stringify(t) + " → " + r.map((x) => x.ref).join(" | ")); } }
+// שלב 2: ההקשר
+const ctx = [
+  ["כותב מרן בסימן נ״ח", { part: "אורח חיים", breslov: false }, "שולחן ערוך אורח חיים סימן נח"],
+  ["הרמ״א סי׳ קטו", { part: "יורה דעה", breslov: false }, "שולחן ערוך יורה דעה סימן קטו"],
+  ["כותב מרן בסימן נ״ח", { part: "אורח חיים", breslov: true }, ""],     // דיון ברסלבי: לא מסומן
+  ["כותב מרן בסימן נ״ח", { part: null, breslov: false }, ""],             // בלי חלק בהקשר: לא מסומן
+];
+for (const [s, c, want] of ctx) { const got = smartRefs(s, cat, c).map((x) => x.ref).join(" | "); if (got !== want) { bad++; console.log("נכשל (הקשר): " + JSON.stringify(s) + " → " + JSON.stringify(got) + " (צריך " + JSON.stringify(want) + ")"); } }
 if (bad) process.exit(1);
-console.log("זיהוי המקורות: " + (yes.length + no.length) + " בדיקות עברו");
+console.log("זיהוי המקורות: " + (yes.length + no.length + ctx.length) + " בדיקות עברו");
