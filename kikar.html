@@ -7430,7 +7430,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           myChats.length
             ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
                 var others = s.members.filter(function (m) { return m !== state.me; });
-                return item(s.id, others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length)), spaceTitle(s), spaceNew(s));
+                // the talk with the AI helper shows the helper's own sign, as beside its messages (Moshe 20.11.2026; it has no other member, so it was "1")
+                var sign = isAiChat(s) ? avatar(AI) : others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length));
+                if (isAiChat(s)) sign.classList.add("sm");
+                return item(s.id, sign, spaceTitle(s), spaceNew(s));
               }))
             : sideLine("עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); }),
           SIDE_LINKS && myChats.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__chats"); } }, "כל השיחות הפרטיות") : null),
