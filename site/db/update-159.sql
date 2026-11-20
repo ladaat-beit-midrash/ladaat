@@ -1,5 +1,5 @@
 -- update-159 (באג מיוסי, 19.11): תגובה שנכתבת דרך גשר המייל מתייגת כמו באתר.
--- 1. מי שתויג במייל (״@שם״) נשמר ב-mentions ומקבל התראת תיוג. הטריגר notes_on_post לא שולח אותה כאן, כי אין חבר מחובר.
+-- 1. מי שתויג במייל (״@שם״, או בשמו המלא בשורת הפתיחה) נשמר ב-mentions ומקבל התראת תיוג. הטריגר notes_on_post לא שולח אותה כאן, כי אין חבר מחובר.
 -- 2. תיוג של נציג ה-AI במייל (״@נציג״, ״@AI״) מוחזר לגשר (ai: true), והגשר מבקש מ-site/functions/ai לענות (bridge_ai).
 -- bridge_post כמו ב-update-46, ועוד שני אלה. מי שתויג לא מקבל גם התראת ״עוקב״ על אותה הודעה. ביטול: update-159-revert.sql (חזרה ל-update-46).
 
@@ -43,7 +43,9 @@ begin
     -- posts runs without a signed-in member here, so it does not send it). Only members who see the place and the discussion, not the writer
     select coalesce(array_agg(p.id), '{}') into tagged from profiles p
      where p.removed_at is null and p.id <> tk.member_id and length(btrim(p.name)) >= 2
-       and position('@' || btrim(p.name) in txt) > 0
+       -- ״@שם״ בכל מקום, או שם מלא (שתי מילים לפחות) בשורת הפתיחה של המייל, כמו ״שלום לחכם יואל רוטנברג״: במייל אנשים פונים בשם בלי @
+       and (position('@' || btrim(p.name) in txt) > 0
+            or (position(' ' in btrim(p.name)) > 0 and position(btrim(p.name) in left(txt, 160)) > 0))
        and public.bridge_sees(p.id, tk.space_id) and (tk.thread_id is null or public.thread_open_to(tk.thread_id, p.id));
     if array_length(tagged, 1) > 0 then
       update posts set mentions = tagged where id = new_id;
