@@ -24,21 +24,20 @@ body.reading .hist-row { display: none; }
 .av.seal { background: var(--surface) !important; color: var(--accent) !important; border: 1px solid var(--gilt) !important; box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 2.6px rgb(160 124 66 / .55); font-family: var(--f-display); font-weight: 700; letter-spacing: .02em; font-size: .78rem; }
 .av.seal.lg { font-size: 1.15rem; box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px rgb(160 124 66 / .55); }
 .av.seal.xl { font-size: 2.2rem; box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 6.5px rgb(160 124 66 / .6); }
-/* the personal hue (04-utils-dom avHue, Moshe 20.11.2026): a pale wash of the member's own blue or gold, the letters in it, the fine double ring in it too;
-   in the dark theme the letters lean toward the page's light ink. The member's own circle in the top bar keeps its look. */
-.av.seal.hued { background: color-mix(in srgb, var(--av) 17%, var(--surface)) !important; color: color-mix(in srgb, var(--av) 82%, var(--ink)) !important;
-  border-color: color-mix(in srgb, var(--av) 55%, var(--surface)) !important; box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 2.6px color-mix(in srgb, var(--av) 45%, transparent); }
-.av.seal.hued.lg { box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 4px color-mix(in srgb, var(--av) 45%, transparent); }
-.av.seal.hued.xl { box-shadow: inset 0 0 0 5px var(--surface), inset 0 0 0 6.5px color-mix(in srgb, var(--av) 50%, transparent); }
-:root[data-theme="dark"] .av.seal.hued { color: color-mix(in srgb, var(--av) 40%, var(--ink)) !important; background: color-mix(in srgb, var(--av) 30%, var(--surface)) !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .av.seal.hued { color: color-mix(in srgb, var(--av) 40%, var(--ink)) !important; background: color-mix(in srgb, var(--av) 30%, var(--surface)) !important; } }
+/* the personal hue (04-utils-dom avHue, Moshe 20.11.2026) in the circles' earlier look (Moshe 20.11.2026, "הצעה א": "יותר דומה למראה הקודם",
+   "מסגרת אחת", "מאוד מאוד אלגנטי"): warm paper with a touch of the member's hue, deep letters in it, ONE fine ring in it and a soft lift of a pixel.
+   No inner second ring, no halo and no echo under the letters (they made the letters look doubled). The same in every size, with the member card
+   look (11, 12) or without it, and in the quiet view; the selector carries an id so it is above all of them. The top bar's own circle keeps its look. */
+.av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 9%, #fbf9f3);
+  background: linear-gradient(rgb(255 255 255 / .75), transparent 60%), var(--av-bg) !important; color: color-mix(in srgb, var(--av) 85%, #16263b) !important;
+  border: 1px solid color-mix(in srgb, var(--av) 55%, #fbf9f3) !important; box-shadow: 0 1px 2px rgb(29 47 67 / .14) !important; text-shadow: none !important; font-weight: 700; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 26%, #1f2a36);
+  background: linear-gradient(rgb(255 255 255 / .05), transparent 60%), var(--av-bg) !important; color: color-mix(in srgb, var(--av) 28%, #e6eef6) !important;
+  border-color: color-mix(in srgb, var(--av) 70%, #1f2a36) !important; box-shadow: 0 1px 2px rgb(0 0 0 / .45) !important; } }
+:root[data-theme="dark"] .av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 26%, #1f2a36);
+  background: linear-gradient(rgb(255 255 255 / .05), transparent 60%), var(--av-bg) !important; color: color-mix(in srgb, var(--av) 28%, #e6eef6) !important;
+  border-color: color-mix(in srgb, var(--av) 70%, #1f2a36) !important; box-shadow: 0 1px 2px rgb(0 0 0 / .45) !important; }
 html:not(.sw-member-card) .top .me-btn .av.seal.hued { background: rgb(255 255 255 / .14) !important; color: var(--head-ink) !important; border-color: var(--gilt) !important; box-shadow: inset 0 0 0 2px var(--surface), inset 0 0 0 2.6px rgb(160 124 66 / .55); }
-/* with the member card look (sw-member-card, 11 and 12): the hue goes into its paper (--av-bg), its letters and its fine border; the top bar keeps its look */
-html.sw-member-card .av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 17%, #fbf9f3); color: color-mix(in srgb, var(--av) 88%, #23405e) !important;
-  background: linear-gradient(var(--av-bg), var(--av-bg)) padding-box, linear-gradient(color-mix(in srgb, var(--av) 50%, var(--surface)), color-mix(in srgb, var(--av) 50%, var(--surface))) border-box !important; }
-html.sw-quiet.sw-member-card .av.seal.hued:not(.ai):not(#mebtn .av) { background: var(--av-bg) !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]).sw-member-card .av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 32%, #1f2a36); color: color-mix(in srgb, var(--av) 30%, #d5e1ee) !important; } }
-:root[data-theme="dark"].sw-member-card .av.seal.hued:not(.ai):not(#mebtn .av) { --av-bg: color-mix(in srgb, var(--av) 32%, #1f2a36); color: color-mix(in srgb, var(--av) 30%, #d5e1ee) !important; }
 .av.seal.sm { font-size: .7rem; box-shadow: none; }
 .top .me-btn .av.seal { background: #ffffff !important; color: #23405e !important; border: 1px solid #a07c42 !important; box-shadow: inset 0 0 0 1.5px #ffffff, inset 0 0 0 2.2px rgb(160 124 66 / .6) !important; width: 28px; height: 28px; font-size: .68rem; }/* follow, reading mode */
 .follow-btn[aria-pressed="true"] { color: var(--gilt) !important; }
