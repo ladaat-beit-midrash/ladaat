@@ -114,7 +114,7 @@
     // a short note beside one sentence, like Rashi and Tosafot around the page (update-98.sql)
     margin_notes: { key: ["id"], read: "member", optional: true, live: true, deletable: true },
     // a like on a margin note (update-117.sql): the member's own, on another's note
-    margin_note_likes: { key: ["note_id", "member_id"], read: "member", optional: true, live: true, deletable: true },
+    margin_note_likes: { key: ["note_id", "member_id", "emoji"], read: "member", optional: true, live: true, deletable: true },   // emoji: update-215
   };
   var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
   var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
@@ -723,8 +723,9 @@
       });
     }
     // the margin notes (update-98.sql), oldest first
-    var mnLikes = {}; L("margin_note_likes").forEach(function (x) { (mnLikes[x.note_id] = mnLikes[x.note_id] || []).push(x.member_id); });
-    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), likes: mnLikes[n.id] || [] }; })
+    // and the marks on them, as in the chat (update-215: each row has its emoji; a row from before it is a like)
+    var mnMarks = {}; L("margin_note_likes").forEach(function (x) { var r = mnMarks[x.note_id] = mnMarks[x.note_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
+    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), reactions: mnMarks[n.id] || {} }; })
       .sort(function (a, b) { return a.ts - b.ts; });
     // simchas, newest first, each with the members who wished mazal tov
     var wishes = groupBy(L("simcha_wishes"), "simcha_id");
@@ -1006,8 +1007,10 @@
     (st.margins || []).forEach(function (n) {
       if (n.by === me) add("margin_notes", n.id, { id: n.id, post_id: n.post, author: me, quote: String(n.quote || "").slice(0, 600), text: String(n.text || "").slice(0, 280), created_at: ISO(n.ts) }, "insertOnly");
       else if (isAdmin) add("margin_notes", n.id, { id: n.id }, "skip");
-      // the member's own like on another's note; taking it back leaves it out, and the row is deleted
-      if (n.by !== me && (n.likes || []).indexOf(me) !== -1) add("margin_note_likes", n.id + "|" + me, { note_id: n.id, member_id: me }, "insertOnly");
+      // the member's own marks on another's note, one row for each kind; taking one back leaves it out, and its row is deleted
+      if (n.by !== me) Object.keys(n.reactions || {}).forEach(function (e) {
+        if ((n.reactions[e] || []).indexOf(me) !== -1) add("margin_note_likes", n.id + "|" + me + "|" + e, { note_id: n.id, member_id: me, emoji: e }, "insertOnly");
+      });
     });
     if (st.v28) (st.simchas || []).forEach(function (s) {
       if (s.by === me) add("simchas", s.id, { id: s.id, member_id: s.member, kind: s.kind, text: s.text || "", created_by: me, created_at: ISO(s.ts) }, "insertOnly");

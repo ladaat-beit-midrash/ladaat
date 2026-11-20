@@ -8,18 +8,39 @@
     if (t.faces && t.kind !== "article" && t.kind !== "inspiration" && p !== t.posts[0] && (!p.replyTo || p.replyTo === t.posts[0].id)) return false;
     return (t.kind === "article" && t.posts[0] === p) || String(p.text || "").length >= MN_MIN;
   }
-  // a like on a margin note (Yossi 13.11.2026, update-117): the chat's small like. On another's note it is a quiet button; on one's own, only the count
-  function mnLike(n) {
-    var likes = (n.likes || []).filter(function (id) { return id !== n.by; }), mine = likes.indexOf(state.me) !== -1, info = CHAT_REACT["👍"];
-    var who = likes.length ? likes.map(function (id) { return user(id).name; }).join(", ") : "";
-    if (n.by === state.me) return likes.length ? h("span", { class: "mn-like own", title: "סימנו לייק: " + who }, icon(info.icon), h("span", { text: String(likes.length) })) : null;
-    return h("button", { class: "mn-like" + (mine ? " on" : "") + (likes.length ? " has" : ""), type: "button", "aria-pressed": mine ? "true" : "false",
-      title: mine ? "ביטול הלייק" + (who ? " · " + who : "") : "לייק" + (who ? " · " + who : ""), "aria-label": info.label,
-      onclick: function (e) {
-        e.stopPropagation();
-        n.likes = mine ? (n.likes || []).filter(function (id) { return id !== state.me; }) : (n.likes || []).concat([state.me]);
-        save(); renderMain();
-      } }, icon(info.icon), likes.length ? h("span", { text: String(likes.length) }) : null);
+  // marks on a margin note, as in the chat (Moshe 20.11.2026, update-215; until then one like, Yossi 13.11.2026, update-117): the chat's
+  // pills, one for each kind with how many chose it and every full name on the pointer, and on another's note the chat's small quick row
+  // when the pointer is over it. A mark is decided and kept on the note as it is now (a live redraw may have replaced it), like toggleReact.
+  function mnMarksOf(n) {
+    var r = {};
+    Object.keys(n.reactions || {}).forEach(function (e) { var ids = (n.reactions[e] || []).filter(function (id) { return id !== n.by; }); if (ids.length) r[e] = ids; });
+    return r;
+  }
+  function mnToggle(n, e) {
+    var cur = (state.margins || []).find(function (x) { return x.id === n.id; }) || n;
+    if (cur.by === state.me) return;
+    cur.reactions = cur.reactions || {};
+    var arr = cur.reactions[e] = (cur.reactions[e] || []).slice(), i = arr.indexOf(state.me);
+    if (i === -1) arr.push(state.me); else arr.splice(i, 1);
+    if (!arr.length) delete cur.reactions[e];
+    save(); renderMain();
+  }
+  function mnMarks(n) {
+    var r = mnMarksOf(n), own = n.by === state.me;
+    var keys = Object.keys(r).sort(function (a, b) { return r[b].length - r[a].length; });
+    var pills = keys.length ? h("span", { class: "react-pills mn-pills" }, keys.map(function (e) {
+      var info = reactInfo(e), mine = r[e].indexOf(state.me) !== -1;
+      var who = info.label + ": " + r[e].map(function (id) { return user(id).name; }).join(", ");
+      return h(own ? "span" : "button", { class: "react-pill" + (mine ? " mine" : ""), type: own ? null : "button", title: who, "aria-label": who, "aria-pressed": own ? null : mine ? "true" : "false",
+        onclick: own ? null : function (ev) { ev.stopPropagation(); mnToggle(n, e); } },
+        icon(info.icon), r[e].length > 1 ? h("span", { class: "rx-n", text: String(r[e].length) }) : null);
+    })) : null;
+    var quick = own ? null : h("span", { class: "hov-reacts mn-quick", role: "group", "aria-label": "סימון מהיר" }, HOVER_EMOJI.map(function (e) {
+      var on = (r[e] || []).indexOf(state.me) !== -1, info = CHAT_REACT[e];
+      return h("button", { type: "button", class: on ? "on" : null, title: info.label, "aria-label": info.label, "aria-pressed": on ? "true" : "false",
+        onclick: function (ev) { ev.stopPropagation(); mnToggle(n, e); } }, icon(info.icon));
+    }));
+    return [quick, pills ? h("div", { class: "mn-marks" }, pills) : null];
   }
   function marginEl(t, p) {
     if (!mnOk(t, p)) return null;
@@ -38,8 +59,8 @@
             state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); renderMain(); toast("ההערה נמחקה");
           } }, "מחיקה") : null;
           return h("div", { class: "mn-note" },
-            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), mnLike(n), del),
-            mnText(n.text));
+            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), del),
+            mnText(n.text), mnMarks(n));
         }));
       }),
       draft ? mnComposer(p, draft) : null);

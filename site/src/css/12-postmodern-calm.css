@@ -25,6 +25,22 @@
 .mn-like.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 25%, transparent); background: var(--accent-soft); }
 .mn-like.own { cursor: default; }
 .mn-like + .mn-del { margin-inline-start: 4px; }
+/* marks on a margin note, as in the chat (update-215): under the note, a quiet row of the marks given (icon and count, no frame, the full names
+   on the pointer); on another's note the chat's small quick row floats over the note's top corner while the pointer is on it, so nothing moves */
+.mn-note { position: relative; }
+.mn-marks { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; }
+.mn-note .mn-pills { position: static; margin: 0; display: inline-flex; flex-wrap: wrap; gap: 2px 8px; background: none; box-shadow: none; padding: 0; }
+.mn-note .mn-pills .react-pill { padding: 0; min-height: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--muted); font-size: .72rem; gap: 3px; display: inline-flex; align-items: center; }
+.mn-note .mn-pills .react-pill .ic { width: 12px; height: 12px; }
+.mn-note .mn-pills .react-pill.mine { color: var(--accent); }
+.mn-note .mn-pills button.react-pill:hover { color: var(--accent); }
+.mn-note .mn-quick { position: absolute; left: 0; right: auto; width: max-content; top: -12px; display: inline-flex; gap: 0; padding: 1px 3px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); box-shadow: 0 1px 3px rgb(29 47 67 / .1); opacity: 0; pointer-events: none; transform: none; transition: opacity .15s; z-index: 2; }
+.mn-note:hover .mn-quick, .mn-note:focus-within .mn-quick { opacity: 1; pointer-events: auto; }
+.mn-note .mn-quick button { width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--muted); border-radius: 999px; display: inline-grid; place-items: center; cursor: pointer; }
+.mn-note .mn-quick button .ic { width: 12px; height: 12px; }
+.mn-note .mn-quick button:hover, .mn-note .mn-quick button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mn-note .mn-quick button.on { color: var(--accent); }
 .mn-note:hover .mn-del, .mn-del:focus-visible, .mn-del.sure { opacity: 1; } .mn-del.sure { color: var(--danger); }
 .mn-line { position: absolute; height: 1px; background: color-mix(in srgb, var(--accent) 30%, transparent); transform-origin: 0 50%; pointer-events: none; }
 .mn-line::after { content: ""; position: absolute; right: -2px; top: -2px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 45%, transparent); }
