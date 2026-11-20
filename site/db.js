@@ -519,8 +519,9 @@
   var objs = function (x) { return Array.isArray(x) ? x.filter(isObj) : []; };
   // AI-CLEAN-BEGIN: the same cleaning as site/functions/ai (cleanAI), so an older AI message with a presentation form (״והעמקﬨ״) or a letter of
   // another script inside a Hebrew word shows right too (Moshe 19.11.2026; update-158 fixes the rows themselves)
-  var ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
-  function cleanAI(t) { return String(t || "").replace(/[\uFB1D-\uFB4F]/g, function (c) { return c.normalize ? c.normalize("NFKC") : c; }).replace(ALIEN_RE, ""); }
+  var ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\u0900-\u0FFF\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFB50-\uFDFF\uFE70-\uFEFF\uFF00-\uFFEF]/g,
+    LATIN_IN_WORD = /([\u05D0-\u05EA])[A-Za-z]{1,3}(?=[\u05D0-\u05EA])/g;
+  function cleanAI(t) { return String(t || "").replace(/[\uFB1D-\uFB4F]/g, function (c) { return c.normalize ? c.normalize("NFKC") : c; }).replace(ALIEN_RE, "").replace(LATIN_IN_WORD, "$1"); }
   // AI-CLEAN-END
   function makePost(r, reactsOf, votesOf, reportsOf, meId) {
     var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.by_ai ? cleanAI(r.text || "") : r.text || "", ts: T(r.created_at), reactions: reactsOf || {} };
