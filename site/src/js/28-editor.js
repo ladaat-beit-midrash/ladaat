@@ -585,7 +585,7 @@
       if (f.at > last) el.appendChild(document.createTextNode(s.slice(last, f.at)));
       var ref = f.ref;
       // the words stay as the member wrote them; a short form says its full place on the pointer (title)
-      el.appendChild(h("button", { class: "auto-ref", type: "button", "data-ref": ref, title: ref !== f.shown ? ref + (f.ctx ? " (זוהה מההקשר של הדיון)" : "") : "פתיחת המקור", onclick: function (e) { e.stopPropagation(); openModal({ kind: "source", src: { ref: this.getAttribute("data-ref") } }); } }, f.shown));
+      el.appendChild(h("button", { class: "auto-ref", type: "button", "data-ref": ref, "data-ctx": f.ctx ? "1" : null, title: ref !== f.shown ? ref + (f.ctx ? " (זוהה מההקשר של הדיון)" : "") : "פתיחת המקור", onclick: function (e) { e.stopPropagation(); openModal({ kind: "source", src: { ref: this.getAttribute("data-ref") } }); } }, f.shown));
       last = f.end;
     });
     if (last < s.length) el.appendChild(document.createTextNode(s.slice(last)));

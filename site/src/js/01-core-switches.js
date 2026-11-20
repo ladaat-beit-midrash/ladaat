@@ -337,9 +337,16 @@
       if (top + 190 > window.innerHeight) top = Math.max(8, r.top - 198);
       card.style.top = top + "px"; card.style.left = Math.max(12, Math.min(window.innerWidth - 372, r.left + r.width / 2 - 180)) + "px";
     }
+    // the mock-up Moshe saw (20.11.2026): the place, a quiet line when it was found from the discussion, the text, and ״פתיחה באוצריא״
     function fill(ref, text, err) {
-      card.replaceChildren.apply(card, [h("b", { text: ref }), h("p", { class: err ? "peek-err" : null, text: text })].concat(err ? [] : [h("span", { class: "peek-credit", text: LIB_CREDIT })]));
+      var ctx = cur && cur.getAttribute("data-ctx");
+      card.replaceChildren.apply(card, [h("b", { text: ref }), ctx ? h("span", { class: "peek-credit", text: "זוהה מההקשר של הדיון" }) : null,
+        h("p", { class: err ? "peek-err" : null, text: text })].concat(err ? [] : [h("span", { class: "peek-credit", text: LIB_CREDIT })])
+        .concat(cur && cur.classList.contains("auto-ref") && typeof otzButton === "function" ? [h("div", { class: "row end" }, otzButton(ref, null, function () { return card; }))] : []).filter(Boolean));
     }
+    // the card stays while the pointer is on it, so its button can be pressed
+    card.addEventListener("mouseenter", function () { clearTimeout(hideT); });
+    card.addEventListener("mouseleave", function () { hide(); });
     function show(el) {
       var ref = el.getAttribute("data-ref") || el.textContent.trim(); cur = el;
       place(el); card.hidden = false;
