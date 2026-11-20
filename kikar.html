@@ -11474,7 +11474,15 @@ function renderThreadBody(s, t) {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); }
     });
     // the cursor comes here once, when the note opens; a later drawing (a live update, a click elsewhere) does not pull it back from another box
-    if (!d.focused) { d.focused = true; setTimeout(function () { if (document.body.contains(ta) && document.activeElement !== ta) ta.focus(); }, 40); }
+    // (Moshe 20.11.2026: "מתחילים להקליד והטקסט נכתב בשדה"): the page is often drawn again right after the note opens (the selection
+    // pill closing, a live update), and the new box lost the cursor. So the box takes it whenever no other place to write holds it, a few times
+    // over the first half second; a member who moved on to write elsewhere is never pulled back
+    function grab() {
+      if (!document.body.contains(ta) || document.activeElement === ta) return;
+      var a = document.activeElement, writing = a && a !== document.body && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable);
+      if (!d.focused || !writing) { ta.focus({ preventScroll: true }); var n = ta.value.length; try { ta.setSelectionRange(n, n); } catch (e) {} }
+    }
+    [30, 160, 420].forEach(function (ms) { setTimeout(grab, ms); }); setTimeout(function () { d.focused = true; }, 450);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, mentionFor(ta, mentionPlace), ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
@@ -11518,7 +11526,14 @@ function renderThreadBody(s, t) {
         var r = mnFind(body, g.getAttribute("data-q")), rects = r ? r.getClientRects() : [];
         return { g: g, r: r, rects: rects, y: rects.length ? rects[0].top : Infinity, x: rects.length ? rects[0].right : 0 };
       }).sort(function (a, b) { return a.y - b.y || b.x - a.x; });
+      // only when the order really changed, and the box being written in keeps the cursor: moving a node takes the focus out of it
+    // (Moshe 20.11.2026: the note opened, and the cursor was gone half a second later)
+    var order = [].slice.call(col.querySelectorAll(":scope > .mn-group"));
+    if (groups.some(function (o, i) { return order[i] !== o.g; })) {
+      var act = document.activeElement, inCol = act && act !== document.body && col.contains(act), selS = inCol ? act.selectionStart : null, selE = inCol ? act.selectionEnd : null;
       groups.forEach(function (o) { col.appendChild(o.g); });
+      if (inCol && document.activeElement !== act && act.isConnected) { act.focus({ preventScroll: true }); try { if (selS != null) act.setSelectionRange(selS, selE); } catch (e) {} }
+    }
       groups.forEach(function (o) {
         var g = o.g, r = o.r, rects = o.rects;
         var want = rects.length ? rects[0].top - hr.top - 6 : Math.max(0, last + 16);
