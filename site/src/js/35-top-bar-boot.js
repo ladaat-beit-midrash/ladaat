@@ -182,3 +182,13 @@
     window.claude.use("sample").then(function (s) { sample = s ? meter(s) : null; }).catch(function () { sample = null; });
   }
 })();
+  // "סרגל עליון מצטמצם בגלילה" (Moshe 20.11.2026, a member's report: in a low window the bar took a quarter of the screen): with the personal
+  // choice on (html.sw-slimtop), the bar becomes one slim line (html.top-slim) once the page is scrolled past 80px, and whole again near the top
+  (function () {
+    var sc = document.getElementById("scroller"), root = document.documentElement; if (!sc) return;
+    sc.addEventListener("scroll", function () {
+      if (!root.classList.contains("sw-slimtop")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
+      var y = sc.scrollTop, on = root.classList.contains("top-slim");
+      if (!on && y > 80) root.classList.add("top-slim"); else if (on && y < 12) root.classList.remove("top-slim");
+    }, { passive: true });
+  })();

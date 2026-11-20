@@ -267,3 +267,9 @@ h1.brand, .top h1.brand { font-size: 2.85rem !important; }
 .react-pill .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .react-pill span { margin-inline-start: 2px; }
 .react-pill:hover { background: var(--sunk); }
+/* "סרגל עליון מצטמצם בגלילה" (personal, off by default; 35-top-bar-boot): one slim line while the page is scrolled: the tabs, a small "לדעת", the tools */
+html.sw-slimtop.top-slim header.top .head-grid { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) !important; grid-template-areas: "nav brand tools" !important;
+  row-gap: 0 !important; padding-top: 6px !important; padding-bottom: 0 !important; }
+html.sw-slimtop.top-slim header.top .brand-box .motto, html.sw-slimtop.top-slim header.top .brand-box .motto2 { display: none !important; }
+html.sw-slimtop.top-slim header.top .brand-box .brand { font-size: 1.55rem !important; line-height: 1.1 !important; margin: 0 !important; }
+html.sw-slimtop.top-slim header.top .brand-box { padding: 0 !important; }

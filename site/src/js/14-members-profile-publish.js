@@ -139,7 +139,10 @@
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
-        AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null),
+        AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null,
+        // the top bar that turns into one slim line while the page is scrolled (Moshe 20.11.2026; off unless the member turns it on)
+        h("label", { class: "pref" }, h("input", { type: "checkbox", checked: !!pref.slimTop, onchange: function (e) { if (e.target.checked) pref.slimTop = true; else delete pref.slimTop; change(); } }),
+          h("span", null, "סרגל עליון מצטמצם בגלילה", h("small", { text: "כשגוללים למטה, הסרגל העליון נעשה פס דק אחד, וחוזר כשחוזרים לראש הדף" })))),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
         FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,

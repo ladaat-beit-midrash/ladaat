@@ -498,6 +498,7 @@
     root.classList.toggle("sw-quiet", quiet);
     // "ספר פתוח" (Moshe 15.11.2026): a message's sources and notes facing its words, in the margin (36-openbook-wall.js)
     root.classList.toggle("sw-openbook", !!(PERSONAL_SETTINGS && p.openBook));
+    root.classList.toggle("sw-slimtop", !!(PERSONAL_SETTINGS && p.slimTop));   // the top bar that slims while scrolling (35-top-bar-boot)
     if (typeof obSoon === "function") obSoon();
     var calm = !myPref("motion") || quiet;
     root.classList.toggle("sw-still", calm);
