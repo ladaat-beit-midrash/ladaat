@@ -575,7 +575,9 @@
       var daf = m[2].replace(/["״׳']/g, "");
       if (daf && DAF_NUM.test(daf) && daf !== "א") found.push({ at: m.index, end: REF_RE.lastIndex, ref: m[0], shown: m[0] });
     }
-    if (otzCat) smartRefs(s, otzCat, refContext()).forEach(function (x) { if (!found.some(function (o) { return x.at < o.end && x.end > o.at; })) found.push({ at: x.at, end: x.end, ref: x.ref, shown: s.slice(x.at, x.end), ctx: x.ctx }); });
+    var rctx = otzCat ? refContext() : null;
+    if (rctx && rctx.unsure) { clearTimeout(appendText.ai); appendText.ai = setTimeout(function () { srcAiAsk(rctx); }, 1200); }
+    if (otzCat) smartRefs(s, otzCat, rctx).forEach(function (x) { if (!found.some(function (o) { return x.at < o.end && x.end > o.at; })) found.push({ at: x.at, end: x.end, ref: x.ref, shown: s.slice(x.at, x.end), ctx: x.ctx }); });
     else if (!appendText.asked) { appendText.asked = true; otzCatalog().then(function (c) { if (c) renderMain(); }); }
     found.sort(function (a, b) { return a.at - b.at; });
     var last = 0;

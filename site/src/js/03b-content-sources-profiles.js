@@ -122,7 +122,14 @@
     // ״מרן״ בדיון שמוזכרים בו מוהר״ן או ברסלב לא מסומן (שיבוש ״מוהר״ן״ שכיח בהקלטה), ובלי חלק בהקשר אין סימון
     { re: SR_PRE + "(מרן|המחבר|השו[״\"]ע|שו[״\"]ע|שולחן ערוך|הרמ[״\"]א|רמ[״\"]א)\\s+(?:ב?סי(?:מן|[׳'])?\\s*)" + SR_NUM, ctx: true,
       ref: function (m, cat, ctx) {
-        if (!ctx || !ctx.part || (ctx.breslov && m[1] === "מרן")) return null;
+        var key = otzNorm(m[0]);
+        // already solved by the AI in this discussion (stage 4)
+        if (ctx && ctx.ai && ctx.ai[key]) return ctx.ai[key];
+        if (!ctx || !ctx.part || (ctx.breslov && m[1] === "מרן")) {
+          // unclear: kept with its sentence, for the AI (srcAiAsk), and not marked meanwhile
+          if (ctx && ctx.unsure && !ctx.unsure[key]) { var at = Math.max(0, (ctx.cur || "").indexOf(m[0]) - 90); ctx.unsure[key] = (ctx.cur || "").slice(at, at + 220); }
+          return null;
+        }
         return "שולחן ערוך " + ctx.part + " סימן " + m[2];
       } }
   ].map(function (r) { return { re: new RegExp(r.re, "g"), ref: r.ref, ctx: !!r.ctx }; });
@@ -138,11 +145,40 @@
     var all = (t ? t.title + "\n" : "") + items.map(function (p) { return p.text || ""; }).join("\n"), n = {}, m, re = /(או[״"]ח|אורח חיים|יו[״"]ד|יורה דעה|אה[״"]ע|אבן העזר|חו[״"]מ|חושן משפט)/g;
     while ((m = re.exec(all))) { var p = SR_PART[otzNorm(m[1])]; n[p] = (n[p] || 0) + 1; }
     var part = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0] || null;
-    refCtxMemo = { key: key, v: { part: part, breslov: /מוהר[״"]ן|ברסלב|רבי נחמן|רבנו נחמן|ליקו[״"]מ/.test(all) } };
+    var id = t ? "t:" + t.id : "s:" + s.id, A = ui.srcAi = ui.srcAi || {};
+    refCtxMemo = { key: key, v: { id: id, open: !!(t ? (space(t.spaceId) || {}).public : s.public), title: t ? t.title : "", all: all,
+      part: part, breslov: /מוהר[״"]ן|ברסלב|רבי נחמן|רבנו נחמן|ליקו[״"]מ/.test(all), unsure: {}, ai: A[id] = A[id] || {} } };
     return refCtxMemo.v;
+  }
+  // שלב 4 (משה 20.11.2026): מה שנשאר עמום אחרי הקטלוג וההקשר (״מרן בסימן נ״ח״ בלי חלק, או בדיון ברסלבי) עובר ל-Gemini החינמי (המשימה
+  // srcfind): רק בדיון או בצ'אט פתוחים, עד 6 משפטים בבת אחת, עם הכותרת ושמות הספרים שהוזכרו. כל מראה מקום שחוזר נבדק מול הקטלוג, ונשמר
+  // לדיון (ui.srcAi). השרת שומר את התשובה במטמון (ai_cache), ושואל רק פעם אחת על אותו משפט בביקור (ui.srcAsked)
+  function srcAiAsk(ctx) {
+    if (!LIVE || !ctx || !ctx.open || !FEATURES.ai || !sample || !aiFeat("srcfind") || !otzCat || quietNow()) return;
+    var asked = ui.srcAsked = ui.srcAsked || {};
+    var keys = Object.keys(ctx.unsure).filter(function (k) { return !asked[ctx.id + "|" + k]; }).slice(0, 6);
+    if (!keys.length || srcAiAsk.busy) return;
+    keys.forEach(function (k) { asked[ctx.id + "|" + k] = 1; });
+    var books = {}; SR_RULES.forEach(function (r) { r.re.lastIndex = 0; });
+    smartRefs(ctx.all, otzCat, null).forEach(function (x) { books[x.ref.replace(/ (סימן|פרק|תורה|שער|מאמר|תנינא) .*$/, "")] = 1; });
+    var input = "כותרת הדיון: " + ctx.title + "\nספרים שהוזכרו בדיון במפורש: " + (Object.keys(books).join(", ") || "אין") +
+      (ctx.breslov ? "\nבדיון מוזכרים מוהר״ן או ברסלב." : "") + "\n\nהמשפטים:\n" + keys.map(function (k, i) { return (i + 1) + ". " + aiText(ctx.unsure[k]); }).join("\n");
+    if (!charge("srcfind")) return;
+    srcAiAsk.busy = true;
+    var sp = ui.thread ? space((thread(ui.thread) || {}).spaceId) : space(ui.space);
+    aiSend([sp], false);
+    sample.json(input.slice(0, 7000), { cache: false }).then(function (r) {
+      (r && Array.isArray(r.items) ? r.items : []).forEach(function (x) {
+        var k = keys[(Number(x && x.i) || 0) - 1], ref = String(x && x.ref || "").trim().slice(0, 120);
+        if (!k || !ref) return;
+        var hit = otzResolve(otzCat, ref);
+        if (hit && !(hit.index === 0 && !hit.mark)) ctx.ai[k] = ref;
+      });
+    }, function () { refund("srcfind"); }).then(function () { srcAiAsk.busy = false; refCtxMemo.key = ""; if (Object.keys(ctx.ai).length) renderMain(); });
   }
   function smartRefs(text, cat, ctx) {
     var out = [], s = String(text || "");
+    if (ctx) ctx.cur = s;
     if (!cat || !/[א-ת]/.test(s)) return out;
     SR_RULES.forEach(function (r) {
       var m; r.re.lastIndex = 0;

@@ -2,7 +2,7 @@
   var PRICE_LABEL = { tsrc: "מקורות שכדאי להכיר", faces: "הצעת ״שבעים פנים״ בדיון", ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
     daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
-  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini",
+  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini", srcfind: "gemini",
     ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude" };
   // the tasks that can also run by themselves; they never take private content
   var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise", "monthly"];

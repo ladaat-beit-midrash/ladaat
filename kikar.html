@@ -5757,7 +5757,14 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // ״מרן״ בדיון שמוזכרים בו מוהר״ן או ברסלב לא מסומן (שיבוש ״מוהר״ן״ שכיח בהקלטה), ובלי חלק בהקשר אין סימון
     { re: SR_PRE + "(מרן|המחבר|השו[״\"]ע|שו[״\"]ע|שולחן ערוך|הרמ[״\"]א|רמ[״\"]א)\\s+(?:ב?סי(?:מן|[׳'])?\\s*)" + SR_NUM, ctx: true,
       ref: function (m, cat, ctx) {
-        if (!ctx || !ctx.part || (ctx.breslov && m[1] === "מרן")) return null;
+        var key = otzNorm(m[0]);
+        // already solved by the AI in this discussion (stage 4)
+        if (ctx && ctx.ai && ctx.ai[key]) return ctx.ai[key];
+        if (!ctx || !ctx.part || (ctx.breslov && m[1] === "מרן")) {
+          // unclear: kept with its sentence, for the AI (srcAiAsk), and not marked meanwhile
+          if (ctx && ctx.unsure && !ctx.unsure[key]) { var at = Math.max(0, (ctx.cur || "").indexOf(m[0]) - 90); ctx.unsure[key] = (ctx.cur || "").slice(at, at + 220); }
+          return null;
+        }
         return "שולחן ערוך " + ctx.part + " סימן " + m[2];
       } }
   ].map(function (r) { return { re: new RegExp(r.re, "g"), ref: r.ref, ctx: !!r.ctx }; });
@@ -5773,11 +5780,40 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var all = (t ? t.title + "\n" : "") + items.map(function (p) { return p.text || ""; }).join("\n"), n = {}, m, re = /(או[״"]ח|אורח חיים|יו[״"]ד|יורה דעה|אה[״"]ע|אבן העזר|חו[״"]מ|חושן משפט)/g;
     while ((m = re.exec(all))) { var p = SR_PART[otzNorm(m[1])]; n[p] = (n[p] || 0) + 1; }
     var part = Object.keys(n).sort(function (a, b) { return n[b] - n[a]; })[0] || null;
-    refCtxMemo = { key: key, v: { part: part, breslov: /מוהר[״"]ן|ברסלב|רבי נחמן|רבנו נחמן|ליקו[״"]מ/.test(all) } };
+    var id = t ? "t:" + t.id : "s:" + s.id, A = ui.srcAi = ui.srcAi || {};
+    refCtxMemo = { key: key, v: { id: id, open: !!(t ? (space(t.spaceId) || {}).public : s.public), title: t ? t.title : "", all: all,
+      part: part, breslov: /מוהר[״"]ן|ברסלב|רבי נחמן|רבנו נחמן|ליקו[״"]מ/.test(all), unsure: {}, ai: A[id] = A[id] || {} } };
     return refCtxMemo.v;
+  }
+  // שלב 4 (משה 20.11.2026): מה שנשאר עמום אחרי הקטלוג וההקשר (״מרן בסימן נ״ח״ בלי חלק, או בדיון ברסלבי) עובר ל-Gemini החינמי (המשימה
+  // srcfind): רק בדיון או בצ'אט פתוחים, עד 6 משפטים בבת אחת, עם הכותרת ושמות הספרים שהוזכרו. כל מראה מקום שחוזר נבדק מול הקטלוג, ונשמר
+  // לדיון (ui.srcAi). השרת שומר את התשובה במטמון (ai_cache), ושואל רק פעם אחת על אותו משפט בביקור (ui.srcAsked)
+  function srcAiAsk(ctx) {
+    if (!LIVE || !ctx || !ctx.open || !FEATURES.ai || !sample || !aiFeat("srcfind") || !otzCat || quietNow()) return;
+    var asked = ui.srcAsked = ui.srcAsked || {};
+    var keys = Object.keys(ctx.unsure).filter(function (k) { return !asked[ctx.id + "|" + k]; }).slice(0, 6);
+    if (!keys.length || srcAiAsk.busy) return;
+    keys.forEach(function (k) { asked[ctx.id + "|" + k] = 1; });
+    var books = {}; SR_RULES.forEach(function (r) { r.re.lastIndex = 0; });
+    smartRefs(ctx.all, otzCat, null).forEach(function (x) { books[x.ref.replace(/ (סימן|פרק|תורה|שער|מאמר|תנינא) .*$/, "")] = 1; });
+    var input = "כותרת הדיון: " + ctx.title + "\nספרים שהוזכרו בדיון במפורש: " + (Object.keys(books).join(", ") || "אין") +
+      (ctx.breslov ? "\nבדיון מוזכרים מוהר״ן או ברסלב." : "") + "\n\nהמשפטים:\n" + keys.map(function (k, i) { return (i + 1) + ". " + aiText(ctx.unsure[k]); }).join("\n");
+    if (!charge("srcfind")) return;
+    srcAiAsk.busy = true;
+    var sp = ui.thread ? space((thread(ui.thread) || {}).spaceId) : space(ui.space);
+    aiSend([sp], false);
+    sample.json(input.slice(0, 7000), { cache: false }).then(function (r) {
+      (r && Array.isArray(r.items) ? r.items : []).forEach(function (x) {
+        var k = keys[(Number(x && x.i) || 0) - 1], ref = String(x && x.ref || "").trim().slice(0, 120);
+        if (!k || !ref) return;
+        var hit = otzResolve(otzCat, ref);
+        if (hit && !(hit.index === 0 && !hit.mark)) ctx.ai[k] = ref;
+      });
+    }, function () { refund("srcfind"); }).then(function () { srcAiAsk.busy = false; refCtxMemo.key = ""; if (Object.keys(ctx.ai).length) renderMain(); });
   }
   function smartRefs(text, cat, ctx) {
     var out = [], s = String(text || "");
+    if (ctx) ctx.cur = s;
     if (!cat || !/[א-ת]/.test(s)) return out;
     SR_RULES.forEach(function (r) {
       var m; r.re.lastIndex = 0;
@@ -14669,7 +14705,7 @@ function renderThreadBody(s, t) {
   var PRICE_LABEL = { tsrc: "מקורות שכדאי להכיר", faces: "הצעת ״שבעים פנים״ בדיון", ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
     daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
-  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini",
+  var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini", srcfind: "gemini",
     ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude" };
   // the tasks that can also run by themselves; they never take private content
   var AI_AUTO = ["flag", "tags", "learn", "chazara", "advise", "monthly"];
@@ -17708,7 +17744,9 @@ function renderThreadBody(s, t) {
       var daf = m[2].replace(/["״׳']/g, "");
       if (daf && DAF_NUM.test(daf) && daf !== "א") found.push({ at: m.index, end: REF_RE.lastIndex, ref: m[0], shown: m[0] });
     }
-    if (otzCat) smartRefs(s, otzCat, refContext()).forEach(function (x) { if (!found.some(function (o) { return x.at < o.end && x.end > o.at; })) found.push({ at: x.at, end: x.end, ref: x.ref, shown: s.slice(x.at, x.end), ctx: x.ctx }); });
+    var rctx = otzCat ? refContext() : null;
+    if (rctx && rctx.unsure) { clearTimeout(appendText.ai); appendText.ai = setTimeout(function () { srcAiAsk(rctx); }, 1200); }
+    if (otzCat) smartRefs(s, otzCat, rctx).forEach(function (x) { if (!found.some(function (o) { return x.at < o.end && x.end > o.at; })) found.push({ at: x.at, end: x.end, ref: x.ref, shown: s.slice(x.at, x.end), ctx: x.ctx }); });
     else if (!appendText.asked) { appendText.asked = true; otzCatalog().then(function (c) { if (c) renderMain(); }); }
     found.sort(function (a, b) { return a.at - b.at; });
     var last = 0;
