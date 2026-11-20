@@ -24,11 +24,13 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // מודל מחזיר לפעמים צורת הצגה של אות עברית (״והעמקﬨ״: U+FB28, ת רחבה) או אות ערבית, יוונית או קירילית בתוך מילה. צורות ההצגה העבריות
 // (U+FB1D–FB4F) עוברות NFKC לאות הרגילה, אחת אחת, ולא כל הטקסט, כדי ש״…״ ותווים אחרים יישארו כמו שהם. אותיות הכתבים האחרים יורדות.
 // אותו ניקוי בדיוק נמצא ב-site/db.js (cleanAI), להודעות ישנות, וב-site/tools/tests/ai-clean.js
-const ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/g;
+// 20.11: also the East Asian scripts, Hangul, Indic and Thai, and a Latin letter squeezed between two Hebrew letters (״שלoם״, Moshe's chat)
+const ALIEN_RE = /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\u0900-\u0FFF\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFB50-\uFDFF\uFE70-\uFEFF\uFF00-\uFFEF]/g;
+const LATIN_IN_WORD = /(?<=[\u05D0-\u05EA])[A-Za-z]{1,3}(?=[\u05D0-\u05EA])/g;
 function cleanAI(t: string): string {
-  return String(t || "").replace(/[\uFB1D-\uFB4F]/g, (c) => c.normalize("NFKC")).replace(ALIEN_RE, "");
+  return String(t || "").replace(/[\uFB1D-\uFB4F]/g, (c) => c.normalize("NFKC")).replace(ALIEN_RE, "").replace(LATIN_IN_WORD, "");
 }
-const hasAlien = (t: string) => /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(t || ""));
+const hasAlien = (t: string) => /[\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF\u0750-\u077F\u0900-\u0FFF\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFB50-\uFDFF\uFE70-\uFEFF\uFF00-\uFFEF]|[\u05D0-\u05EA][A-Za-z]{1,3}[\u05D0-\u05EA]/.test(String(t || ""));
 // ---------- AI-CLEAN-END ----------
 
 type Turn = { role: "user" | "assistant"; content: string };
@@ -388,7 +390,8 @@ const PROMPTS: Record<string, string> = {
 // PROMPTS-END
 // the system prompt of one call: the shared voice, the task, the provider's note, and the management's own texts where set
 // what holds in every task, whatever the management wrote in its own texts (Moshe 18.11.2026): who the assistant is, and no invented source
-const ALWAYS = "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
+const ALWAYS = "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
+  "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
   "כששואלים עליך (״איזו סוגיה אתה לומד?״), ענה בפשטות ובחביבות, למשל ״אני עוזר AI, אני לא לומד סוגיה כרגע. רוצה שנלמד אחת יחד?״.\n" +
   "אמת: לעולם אל תמציא מקור, דף, ספר, ציטוט, אדם או מעשה, בשום הקשר, גם כשמבקשים או מתעקשים. כשאינך בטוח במראה המקום המדויק, אמור זאת " +
   "(״אני לא בטוח במקור המדויק״) או השמט אותו. עדיף בלי מקור מאשר מקור מומצא.";
@@ -830,7 +833,8 @@ Deno.serve(async (req) => {
       let d: any = null;
       // live: the "text" of the decision, once "do" says it is Gemini's own answer
       const onChunk = live ? (all: string) => { const dm = /"do"\s*:\s*"(\w+)"/.exec(all); if (dm && dm[1] === "answer") { const pt = partialText(all); if (pt) live(liveClean(pt, pkind === "postChat")); } } : undefined;
-      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
+      const strongPost = await memberStrong(admin, c).catch(() => null);
+      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk, ...(strongPost ? { geminiModel: strongPost } : {}) }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
       catch (e) { if (!(e instanceof AIError)) throw e; }
       // the light model sometimes slips letters of another script into a Hebrew word (seen 18.11: "ציפيت"): one more try, and then they are
       // taken out (the same check as the monthly texts)
