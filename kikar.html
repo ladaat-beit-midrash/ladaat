@@ -19194,7 +19194,9 @@ function renderThreadBody(s, t) {
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
       if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
-      else drawTimed(PARTIAL && st === state ? "partial" : "full", function () { if (!(PARTIAL && st === state && partialLive())) render(); });
+      // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
+      // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
+      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
     }, function () { refreshFull = true; });
   }
   // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only
