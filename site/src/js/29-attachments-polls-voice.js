@@ -26,10 +26,11 @@
       img.src = src;
     });
   }
-  function uploadAtt(key, file) {
+  function uploadAtt(key, file, hide) {
     var list = ui.att[key] = ui.att[key] || [];
     if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
+    if (hide && /^image\//.test(file.type)) a.spoil = true;
     list.push(a); renderMain();
     var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file), sent = null;
     ready.then(function (blob) {
@@ -104,7 +105,9 @@
   document.addEventListener("drop", function (e) {
     var key = dropKey(e.target), dt = e.dataTransfer; if (!key || !dt || !dt.files || !dt.files.length) return;
     e.preventDefault(); e.stopPropagation();
-    [].slice.call(dt.files).forEach(function (f) { addFile(key, f); });
+    // on a spoiler in the rich box, behind it; on a plain box (the chat), where the caret stands in its text decides (addFile)
+    var onSpoil = e.target && e.target.closest && e.target.closest(".spoil, .spoil-b") ? true : e.target && e.target.tagName === "TEXTAREA" ? null : false;
+    [].slice.call(dt.files).forEach(function (f) { addFile(key, f, onSpoil); });
   }, true);
   // the page shows what was kept in this browser, with no connection (site/db.js "offline copy"); what needs the network hides while it lasts
   function offlineNow() { return LIVE && !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
@@ -125,12 +128,27 @@
     if (/\.docx$/.test(n) && (!file.type || file.type === DOCX || file.type === "application/octet-stream")) return DOCX;
     return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
   }
-  function addFile(key, file) {
+  // A picture added while the writing is inside a spoiler (the caret in hidden words or in a hidden block of this box, or dropped on one) is
+  // hidden with it, behind its own spoiler button under the message, in the forum and in the chat (Moshe 22.11.2026; Yossi: "אי אפשר להוסיף
+  // בספוילר תמונות"). The eye on the picture's chip still turns it either way. spoil: true / false from the caller, else the caret decides
+  function caretInSpoil(key) {
+    try {
+      // a plain box (the chat): between || and ||, where the caret stood when the button was pressed (a box keeps it after losing focus)
+      var ta = [].slice.call(document.querySelectorAll("textarea[data-fk]")).find(function (x) { return x.getAttribute("data-fk") === String(key); });
+      if (ta) return ((ta.value.slice(0, ta.selectionStart || 0).match(/\|\|/g) || []).length % 2) === 1;
+      var s = getSelection(), n = s && s.rangeCount ? s.anchorNode : null, e = n && (n.nodeType === 1 ? n : n.parentElement);
+      var box = e && e.closest && e.closest("[data-fk]");
+      return !!(box && box.getAttribute("data-fk") === String(key) && e.closest(".spoil, .spoil-b"));
+    } catch (x) { return false; }
+  }
+  function addFile(key, file, spoil) {
+    var hide = (spoil == null ? caretInSpoil(key) : !!spoil) && /^image\//.test(file && file.type || "");
+    if (hide) toast("התמונה תוסתר כספוילר, כמו המילים סביבה. העין על התמונה מבטלת.");
     if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
-    if (LIVE) { uploadAtt(key, file); return; }
+    if (LIVE) { uploadAtt(key, file, hide); return; }
     var list = ui.att[key] = ui.att[key] || [];
     if (/^image\//.test(file.type)) {
       var rd = new FileReader();
@@ -140,7 +158,8 @@
           var k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement("canvas");
           c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-          list.push({ name: file.name, type: "image/jpeg", data: c.toDataURL("image/jpeg", .82) }); renderMain();
+          var a0 = { name: file.name, type: "image/jpeg", data: c.toDataURL("image/jpeg", .82) }; if (hide) a0.spoil = true;
+          list.push(a0); renderMain();
         };
         img.onerror = function () { toast("לא הצלחתי לקרוא את התמונה"); };
         img.src = rd.result;
