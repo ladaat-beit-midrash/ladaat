@@ -776,14 +776,14 @@
     var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
-    var total = state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0);
+    var total = topicsAll();   // topics, the same number as "לא נקראו" in the side bar (the numbers rule, Moshe 22.11.2026)
 
     return h("div", { class: "main" },
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
           h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, "יש " + total + " הודעות שלא קראת") : "קראת הכול.")),
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש נושא אחד שלא קראת" : "יש " + total + " נושאים שלא קראת") : "קראת הכול.")),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });

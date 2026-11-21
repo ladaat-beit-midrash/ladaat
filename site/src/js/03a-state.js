@@ -383,10 +383,16 @@
     return Math.max(local, u.n[key] + items.filter(function (p) { return p.ts > u.at && isNew(p, key, ts); }).length);
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
+  // The numbers rule (Moshe 22.11.2026, Yossi b1714918): a place counts TOPICS that have something new, not messages. A forum: how many of
+  // its discussions have an unread message (inside a discussion its own row still says how many messages). A chat is one topic, and its
+  // own badge stays the number of its unread messages; in a sum it counts once (topicsNew)
   function spaceNew(s) {
     if (s.kind === "chat") return countNew(s.messages, "s:" + s.id);
-    return threadsOf(s.id).reduce(function (a, t) { return a + threadNew(t); }, 0);
+    return threadsOf(s.id).filter(function (t) { return threadNew(t) > 0; }).length;
   }
+  function topicsNew(s) { return s.kind === "chat" ? (spaceNew(s) > 0 ? 1 : 0) : spaceNew(s); }
+  // all the topics with something new, everywhere the member may read: "לא נקראו" = "הפורום" + "בית המדרש"
+  function topicsAll() { return state.spaces.filter(canSee).reduce(function (a, s) { return a + topicsNew(s); }, 0); }
   function allItems() {
     var out = [];
     state.spaces.filter(canSee).forEach(function (s) {

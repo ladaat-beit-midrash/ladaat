@@ -5514,10 +5514,16 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     return Math.max(local, u.n[key] + items.filter(function (p) { return p.ts > u.at && isNew(p, key, ts); }).length);
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
+  // The numbers rule (Moshe 22.11.2026, Yossi b1714918): a place counts TOPICS that have something new, not messages. A forum: how many of
+  // its discussions have an unread message (inside a discussion its own row still says how many messages). A chat is one topic, and its
+  // own badge stays the number of its unread messages; in a sum it counts once (topicsNew)
   function spaceNew(s) {
     if (s.kind === "chat") return countNew(s.messages, "s:" + s.id);
-    return threadsOf(s.id).reduce(function (a, t) { return a + threadNew(t); }, 0);
+    return threadsOf(s.id).filter(function (t) { return threadNew(t) > 0; }).length;
   }
+  function topicsNew(s) { return s.kind === "chat" ? (spaceNew(s) > 0 ? 1 : 0) : spaceNew(s); }
+  // all the topics with something new, everywhere the member may read: "לא נקראו" = "הפורום" + "בית המדרש"
+  function topicsAll() { return state.spaces.filter(canSee).reduce(function (a, s) { return a + topicsNew(s); }, 0); }
   function allItems() {
     var out = [];
     state.spaces.filter(canSee).forEach(function (s) {
@@ -6732,14 +6738,16 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // what is still unread in each place, in a small gold ring beside its name (the side bar no longer lists these places)
     var gen = space("general");
     // בית המדרש: what is unread everywhere else (groups, private forums, chats); הפורום: the open forum; סיומים: new events
-    var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
-    var allN = state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0);
-    var counts = { __home: Math.max(allN - genN, homeBadge()), general: genN, __events: newEventsCount() };
+    // the numbers rule (Moshe 22.11.2026): topics, not messages, and the two add up to "לא נקראו" in the side bar (topicsAll); "בית המדרש"
+    // is no longer the larger of two different counts (it was max(the rest, the tags and replies to the member), which matched nothing)
+    var genN = gen && canSee(gen) ? topicsNew(gen) : 0;
+    var allN = topicsAll();
+    var counts = { __home: allN - genN, general: genN, __events: newEventsCount() };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
       return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
-          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n === 1 ? "נושא אחד שלא נקרא" : n + " נושאים שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
@@ -9973,14 +9981,14 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var events = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).sort(function (a, b) { return a.ts - b.ts; }).slice(0, 2);
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
-    var total = state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0);
+    var total = topicsAll();   // topics, the same number as "לא נקראו" in the side bar (the numbers rule, Moshe 22.11.2026)
 
     return h("div", { class: "main" },
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
           h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, "יש " + total + " הודעות שלא קראת") : "קראת הכול.")),
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש נושא אחד שלא קראת" : "יש " + total + " נושאים שלא קראת") : "קראת הכול.")),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });
