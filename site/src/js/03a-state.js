@@ -391,8 +391,6 @@
     return threadsOf(s.id).reduce(function (a, t) { return a + threadNew(t); }, 0);
   }
   function unreadAll() { return state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0); }
-  // the earlier names (the topics count, 08e641e), until the parts that still call them move to spaceNew / unreadAll: they count messages too
-  var topicsNew = spaceNew, topicsAll = unreadAll;
   function allItems() {
     var out = [];
     state.spaces.filter(canSee).forEach(function (s) {
