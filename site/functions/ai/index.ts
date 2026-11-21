@@ -812,10 +812,11 @@ Deno.serve(async (req) => {
     // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
-    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}}\n" +
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\"}}\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
+      "• find: החבר מבקש למצוא דיון או הודעה באתר (״איפה דיברו על…״, ״יש דיון על…״, ״תביא קישור לדיון על…״, ״איפה כתבו ש…״). find.q הוא מה לחפש, בכמה מילים, בלי ״איפה״ ו״דיון״. text ריק.\n" +
       "• catchup: החבר שואל מה פספס או מה קרה מאז שהיה כאן (״מה פספסתי?״, ״מה חדש אצלי?״, ״מה קרה בדיונים שלי?״). text ריק.\n" +
       "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו או בהתנהגות שלך, גם בלשון ״תגדיר ש…״, ״תוסיף לאתר…״, ״תשנה ש…״ או ״מעכשיו תמיד…״. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.\n" +
@@ -846,7 +847,7 @@ Deno.serve(async (req) => {
         d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
       }
       const own = String(d?.text || "").trim();
-      const what = ["answer", "strong", "reason", "site", "catchup"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      const what = ["answer", "strong", "reason", "site", "catchup", "find"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (what === "strong" || !d) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
       if (what === "site") {
         // a message for the management (Moshe 18.11.2026): it becomes a contact in the member's name, the queue that the manager's site check
@@ -867,6 +868,10 @@ Deno.serve(async (req) => {
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
         a = { ...a, text: "הבנתי, הועבר לטיפול." };
+      } else if (what === "find") {
+        // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. הוא קורא רק את
+        // המקומות הפתוחים לכולם (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה), כך שכל קישור הוא לדיון שהשואל רשאי לראות
+        a = { ...a, text: await findThreads(auth, String(d?.find?.q || "").trim() || turns.map((t) => t.content).join(" ").slice(-200), pkind === "postChat") };
       } else if (what === "catchup") {
         // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
         a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
@@ -1392,6 +1397,23 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
   await admin.from("notifications").insert({ to_member: p.author, kind: "tag", text: "נציג ה-AI ענה לך " + (title ? "בדיון ״" + title + "״" : sp.name ? "ב" + sp.name : "בצ'אט"),
     target: { s: sp.id, ...(p.thread_id ? { t: p.thread_id } : {}), p: np.id } });
   return { ok: true, post: np.id };
+}
+
+// ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
+async function findThreads(auth: string, q: string, chat: boolean): Promise<string> {
+  const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/related", { method: "POST",
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "search", q: q.slice(0, 300) }), signal: AbortSignal.timeout(45000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j?.error) return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.";
+    const list = (Array.isArray(j.results) ? j.results : []).slice(0, chat ? 3 : 5);
+    if (!list.length) return "לא מצאתי דיון פתוח על " + q.slice(0, 80) + ".";
+    return (list.length === 1 ? "מצאתי דיון אחד:" : "מצאתי כמה דיונים:") + "\n" + list.map((x: any) =>
+      "• ״" + String(x.title || "דיון").slice(0, 100) + "״" + (x.space_name ? " (" + String(x.space_name).slice(0, 40) + ")" : "") + (x.why ? ": " + String(x.why).slice(0, 120) : "") +
+      "\n" + SITE + "#t-" + x.thread_id).join("\n");
+  } catch { return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר."; }
 }
 
 // ---------- ״מה פספסתי?״ (משה 19.11.2026) ----------
