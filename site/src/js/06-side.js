@@ -257,7 +257,7 @@
       navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
-      item("__unread", icon("unreadDot"), "לא נקראו", topicsAll()),
+      item("__unread", icon("unreadDot"), "לא נקראו", unreadAll()),   // unread messages, = "הפורום" + "בית המדרש" in the top bar (the numbers rule)
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,

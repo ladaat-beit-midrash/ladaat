@@ -5522,16 +5522,16 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     return Math.max(local, u.n[key] + items.filter(function (p) { return p.ts > u.at && isNew(p, key, ts); }).length);
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
-  // The numbers rule (Moshe 22.11.2026, Yossi b1714918): a place counts TOPICS that have something new, not messages. A forum: how many of
-  // its discussions have an unread message (inside a discussion its own row still says how many messages). A chat is one topic, and its
-  // own badge stays the number of its unread messages; in a sum it counts once (topicsNew)
+  // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה
+  // הכללית כן יחשבו לפי הודעות, ולא תהיה שיטת ספירה כפולה"). Every count comes from here: a place is the sum of its discussions' unread
+  // messages, or a chat's own; and the sums add up: "הפורום" + "בית המדרש" in the top bar = "לא נקראו" in the side bar (unreadAll)
   function spaceNew(s) {
     if (s.kind === "chat") return countNew(s.messages, "s:" + s.id);
-    return threadsOf(s.id).filter(function (t) { return threadNew(t) > 0; }).length;
+    return threadsOf(s.id).reduce(function (a, t) { return a + threadNew(t); }, 0);
   }
-  function topicsNew(s) { return s.kind === "chat" ? (spaceNew(s) > 0 ? 1 : 0) : spaceNew(s); }
-  // all the topics with something new, everywhere the member may read: "לא נקראו" = "הפורום" + "בית המדרש"
-  function topicsAll() { return state.spaces.filter(canSee).reduce(function (a, s) { return a + topicsNew(s); }, 0); }
+  function unreadAll() { return state.spaces.filter(canSee).reduce(function (a, s) { return a + spaceNew(s); }, 0); }
+  // the earlier names (the topics count, 08e641e), until the parts that still call them move to spaceNew / unreadAll: they count messages too
+  var topicsNew = spaceNew, topicsAll = unreadAll;
   function allItems() {
     var out = [];
     state.spaces.filter(canSee).forEach(function (s) {
@@ -7478,7 +7478,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
-      item("__unread", icon("unreadDot"), "לא נקראו", topicsAll()),
+      item("__unread", icon("unreadDot"), "לא נקראו", unreadAll()),   // unread messages, = "הפורום" + "בית המדרש" in the top bar (the numbers rule)
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
