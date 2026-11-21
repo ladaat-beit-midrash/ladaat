@@ -282,6 +282,26 @@
       })),
       box.ai ? h("p", { class: "ai-note", text: "התוכן נוצר על ידי AI" }) : null);
   }
+  // ---------- the search finds options too (Moshe 22.11.2026; Yossi: "חיפוש צריך להביא גם אפשרויות, ולא רק לחפש באתר") ----------
+  // The parts of the site, its pages and settings, as the guide describes them (guideGroups, 10): every word of the query in the name or the
+  // words of one, in any of its forms. At most six, those with a way to open them first; one without opens the guide. No arrows (Moshe)
+  function searchOptions(q, ws) {
+    if (q.length < 2 || !ws.length) return [];
+    var seen = {}, out = [];
+    try { guideGroups().forEach(function (g) { (g[1] || []).forEach(function (it) { if (it && it[0] && !seen[it[0]]) { seen[it[0]] = true; out.push(it); } }); }); } catch (e) { return []; }
+    var hit = function (t) { t = String(t || "").toLowerCase(); return ws.every(function (w) { return formIn(t, w); }); };
+    return out.filter(function (it) { return hit(it[0] + " " + it[2]); })
+      .sort(function (a, b) { return (hit(b[0]) ? 2 : 0) + (b[3] ? 1 : 0) - (hit(a[0]) ? 2 : 0) - (a[3] ? 1 : 0); })
+      .slice(0, 6);
+  }
+  function optionsPanel(list) {
+    if (!list.length) return null;
+    return h("div", { class: "panel search-opts" }, h("h4", null, "אפשרויות (" + list.length + ")"),
+      h("ul", { class: "feed" }, list.map(function (it) {
+        return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { if (typeof it[3] === "function") it[3](); else go("__guide"); } },
+          h("span", { class: "t" }, h("b", { text: it[0] }), h("span", { class: "body", style: "-webkit-line-clamp:2", text: String(it[2] || "") }))));
+      })));
+  }
   function renderSearch() {
     var q = ui.q.trim(), ql = q.toLowerCase(), ws = searchWords(q);
     var threads = [], posts = [], srv = serverHits(q);
@@ -338,6 +358,7 @@
       q.length >= 2 && offlineNow() ? h("p", { class: "legend search-local", text: "אין חיבור: החיפוש עובר על מה שנשמר במחשב הזה." }) : null,
       srv && srv.blocked ? h("p", { class: "legend", text: "המסנן שלך חסם את החיפוש הזה בכל ההיסטוריה. מוצגות רק התוצאות מההודעות שכבר בדפדפן. אפשר לנסות מילה אחרת." }) : null,
       q.length < 2 ? h("p", { class: "legend", text: "כתוב לפחות שתי אותיות. החיפוש עובר על כותרות, הודעות, מקורות ונושאים, רק במרחבים שאתה חבר בהם." }) : [
+        optionsPanel(searchOptions(q, ws)),
         smartPanel(q, !threads.length && !posts.length && !(srv && srv.busy)),
         !threads.length && !posts.length && !(srv && srv.busy) ? emptyAct("לא נמצא דבר עם המילים האלה. אולי זו שאלה ששווה לפתוח עליה דיון.", "פתח דיון בשאלה הזאת", function () {
           var gs = space("general"); if (!gs || !canSee(gs)) return;

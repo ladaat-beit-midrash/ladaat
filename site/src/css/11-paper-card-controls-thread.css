@@ -316,6 +316,11 @@ body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; pa
 .fmt-bar.fmt-icons .fmt-g { font-family: var(--f-display); font-size: 1.02rem; line-height: 1; }
 .fmt-bar.fmt-icons .g-b { font-weight: 800; }
 .fmt-bar.fmt-icons .g-i { font-style: italic; font-weight: 500; }
+/* small and large letters (Moshe 22.11.2026): the two buttons, and the words they mark, in the box and in the message */
+.fmt-bar.fmt-icons .g-sm { font-size: .72rem; font-weight: 500; }
+.fmt-bar.fmt-icons .g-lg { font-size: 1.12rem; font-weight: 500; }
+.sz-s { font-size: .86em; }
+.sz-l { font-size: 1.2em; line-height: 1.35; }
 .fmt-bar.fmt-icons .g-u { font-weight: 500; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
 .fmt-bar.fmt-icons button:hover { color: var(--ink); }
 .fmt-bar.fmt-icons button[aria-pressed="true"] { color: var(--accent); }

@@ -8,7 +8,7 @@
   var RICH_PFX = { H: /^##\s+$/, LI: /^•\s+$/, Q: /^>\s?$/ };
   var RICH_JUNK = new RegExp("[\\r\\n" + String.fromCharCode(0x2028, 0xE000) + "]", "g"), RICH_NBSP = new RegExp(String.fromCharCode(0xA0), "g"), RICH_ZW = new RegExp("[" + String.fromCharCode(0x200B, 0xFEFF) + "]", "g");
   var RICH_BAD = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f" + String.fromCharCode(0x2028, 0x2029, 0xE000) + "]", "g");
-  var RICH_RE = /\*\*(\*[^*\n]+\*|[^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])/g;
+  var RICH_RE = /\*\*(\*[^*\n]+\*|[^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])|\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g;
   // a paste from Word or a web page keeps its basic shape: bold, italic, underline, headings, lists and paragraphs (Moshe, 10.11.2026).
   // The HTML is read in an inert document (nothing in it runs or loads), and only an allow-list is copied out of it into new elements:
   // b, i, u, a heading, a list item, a paragraph and a line break, plus an http(s) link. Colours, fonts, sizes, tables, pictures, scripts,
@@ -64,6 +64,8 @@
       if (tg === "STRONG" || tg === "B") return mk("**", "**", k);
       if (tg === "EM" || tg === "I") return mk("*", "*", k);
       if (tg === "U") return mk("__", "__", k);
+      if (tg === "SPAN" && n.classList.contains("sz-s")) return mk("{-", "-}", k);
+      if (tg === "SPAN" && n.classList.contains("sz-l")) return mk("{+", "+}", k);
       if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^https?:\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }
       if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" || (n.closest && n.closest(".spoil-b")) ? k : "||" + k.replace(/\|\|/g, "| |").replace(/\n+$/, "") + "||";
       if (tg === "SPAN" && n.classList.contains("note-m")) {
@@ -134,6 +136,8 @@
       }
       else if (m[5] != null) el.appendChild(mark("span", "note-m", m[5], { "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }));
       else if (m[7] != null) el.appendChild(mark("a", "", m[7], { "data-href": m[8], title: m[8] }));
+      else if (m[10] != null) el.appendChild(mark("span", "sz-s", m[10]));
+      else if (m[11] != null) el.appendChild(mark("span", "sz-l", m[11]));
       else txt(m[0]);
       last = re.lastIndex;
     }
@@ -344,7 +348,7 @@
         var a = t === r.startContainer ? r.startOffset : 0, b = t === r.endContainer ? r.endOffset : t.length;
         var tx = t.data.slice(a, b); a += /^[\s​]*/.exec(tx)[0].length; b -= /[\s​]*$/.exec(tx)[0].length;
         if (b <= a) continue;
-        if (kind !== "spoil" && t.parentNode.closest && t.parentNode.closest("a,.note-m")) used = true;
+        if ((kind === "link" || kind === "note") && t.parentNode.closest && t.parentNode.closest("a,.note-m")) used = true;
         pieces.push({ t: t, a: a, b: b });
       }
       if (used) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
@@ -354,7 +358,7 @@
         rg.setStart(p.t, p.a); rg.setEnd(p.t, p.b); s2.removeAllRanges(); s2.addRange(rg);
         if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
         else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("aria-label", val); }
-        else n.className = "spoil";
+        else n.className = kind === "small" ? "sz-s" : kind === "large" ? "sz-l" : "spoil";
         n.appendChild(document.createTextNode(p.t.data.slice(p.a, p.b)));
         n.setAttribute("data-new", "1");
         exec("insertHTML", n.outerHTML + String.fromCharCode(0x200B));
@@ -382,11 +386,11 @@
       }
       var frag = r.cloneContents();
       if (frag.querySelector("div,p,li,h1,h2,h3,h4,h5,h6,blockquote,ul,ol,br")) { wrapLines(kind, val, r); return; }
-      if (kind !== "spoil" && (frag.querySelector("a,.note-m") || closestIn("a,.note-m"))) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
+      if ((kind === "link" || kind === "note") && (frag.querySelector("a,.note-m") || closestIn("a,.note-m"))) { toast("על המילים האלה כבר יש קישור או הערה."); return; }
       var n = document.createElement(kind === "link" ? "a" : "span");
       if (kind === "link") { n.setAttribute("data-href", val); n.setAttribute("title", val); }
       else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("aria-label", val); }
-      else n.className = "spoil";
+      else n.className = kind === "small" ? "sz-s" : kind === "large" ? "sz-l" : "spoil";
       if (label && !r.collapsed && kind === "link") n.appendChild(document.createTextNode(label)); else n.appendChild(frag);
       // the zero-width space after it (richSer drops it) keeps Chrome from rewriting a mark at the end of a line, and gives the caret a place outside the mark
       n.setAttribute("data-new", "1");
@@ -416,6 +420,10 @@
       if (kind === "bold") { exec("bold"); noMix(); }
       else if (kind === "italic") { exec("italic"); noMix(); }
       else if (kind === "underline") exec("underline");
+      else if (kind === "small" || kind === "large") {
+        var szq = kind === "small" ? ".sz-s" : ".sz-l";
+        if (!unmark(szq)) { unmark(kind === "small" ? ".sz-l" : ".sz-s"); wrapSel(kind); }
+      }
       else if (kind === "heading") {
         if (closestIn("h1,h2,h3,h4,h5,h6")) exec("formatBlock", "div");
         else if (closestIn("blockquote,li")) toast("כותרת אי אפשר לשים בתוך ציטוט או רשימה.");
@@ -478,6 +486,8 @@
     } else if (kind === "bold") put("**", sel || "טקסט", "**");
     else if (kind === "italic") put("*", sel || "טקסט", "*");
     else if (kind === "underline") put("__", sel || "טקסט", "__");
+    else if (kind === "small") put("{-", sel || "טקסט", "-}");
+    else if (kind === "large") put("{+", sel || "טקסט", "+}");
     else if (kind === "spoiler") put("||", sel || "טקסט מוסתר", "||");
     else if (kind === "link") {
       if (/^https?:\/\/\S+$/.test(sel)) put("[", "קישור", "](" + sel + ")");
@@ -515,11 +525,12 @@
     // one toolbar in three quiet groups: the letters, the shape of a line, and marks on words. The button under the caret's format stays lit
     return h("div", { class: "fmt-bar fmt-icons", role: "toolbar", "aria-label": "עיצוב טקסט", "data-ta": taId, onmousedown: function (ev) { if (ev.target.closest && ev.target.closest("button")) ev.preventDefault(); } },
       b("bold", "מודגש", "Ctrl+B", g("g-b", "B")), b("italic", "נטוי", "Ctrl+I", g("g-i", "I")), b("underline", "קו תחתון", "Ctrl+U", g("g-u", "U")),
+      b("small", "אותיות קטנות", "", g("g-sm", "א")), b("large", "אותיות גדולות", "", g("g-lg", "א")),
       sep(), b("heading", "כותרת משנה", "", icon("fmtHeading")), b("list", "רשימה", "", icon("fmtList")), b("quote", "ציטוט", "", icon("quote")),
       sep(), b("link", "קישור", "מסמנים מילה ולוחצים · Ctrl+K", icon("link")), b("note", "הערה על מילה", "הסבר שמופיע כשעומדים על המילה", icon("fmtNote")), b("spoiler", "הסתרה", "טקסט מוסתר שנחשף בלחיצה", icon("eye")));
   }
   // lights the toolbar buttons whose format is under the caret, in the writing box that toolbar belongs to (one listener for the whole page)
-  var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil, .spoil-b" };
+  var FMT_ON = { heading: "h1,h2,h3,h4", list: "ul,ol,li", quote: "blockquote", link: "a", note: ".note-m", spoiler: ".spoil, .spoil-b", small: ".sz-s", large: ".sz-l" };
   // also run after a format is applied, a key (Ctrl+B and the rest change the format without moving the caret) and any typing
   function fmtSync() {
     var bars = document.querySelectorAll(".fmt-bar[data-ta]"); if (!bars.length) return;
@@ -657,7 +668,7 @@
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
@@ -672,6 +683,8 @@
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
       else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }
       else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] })); }
+      else if (m[10] != null) el.appendChild(inner("span", { class: "sz-s" }, m[10]));
+      else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
       // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
       // tag showed and opened the last one (Yossi 21.11.2026: "בריחוף על משה לודמיר מובא אברהם ברוורמן")
       else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
