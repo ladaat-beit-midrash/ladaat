@@ -7401,6 +7401,25 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("span", { class: "side-empty-ic", "aria-hidden": "true" }, icon(ic)),
       h("span", { class: "side-empty-t" }, h("span", { text: text }), h("b", { text: cta })));
   }
+  // The sign-in reads only the recent days (config recentDays), so a topic whose discussions are all older showed no number, as if it were
+  // empty, until it was opened (Yossi 21.11.2026). Its count comes from a light list of every tagged discussion (id, tags, author), read
+  // once and again after 10 minutes. The database's rules already left out what this member may not see (places, married-only, closed
+  // topics); the member's own filters are applied here, as in visibleThreads (a hidden topic, a fully blocked writer)
+  var tagLight = null, tagLightAt = 0, tagLightBusy = false;
+  function tagLightList() {
+    var db = window.LADAAT_DB;
+    if (!LIVE || !db || !db.client || !db.recentDays) return null;
+    if (!tagLightBusy && Date.now() - tagLightAt > 10 * 60000 && !offlineNow()) {
+      tagLightBusy = true; tagLightAt = Date.now();
+      db.client.from("threads").select("id, tags, author").is("deleted_at", null).neq("tags", "{}").order("created_at", { ascending: false }).limit(5000).then(function (r) {
+        tagLightBusy = false;
+        if (r.error || !Array.isArray(r.data)) return;
+        tagLight = r.data.filter(function (t) { return !threadHidden(t) && blockLevel(t.author) !== "full"; });
+        renderSide();
+      }, function () { tagLightBusy = false; });
+    }
+    return tagLight;
+  }
   function renderSide() {
     var side = document.getElementById("side");
     var myForums = myForumsList(), myChats = myChatsList();
@@ -7441,10 +7460,17 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
+    var light = tagLightList();
     var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
-      // how many discussions the topic holds, always (Moshe 19.11.2026); the ones with new messages make it blue, and the title says how many
-      var all = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }), n = all.filter(function (t) { return threadNew(t) > 0; }).length;
+      // how many discussions the topic holds, always (Moshe 19.11.2026); the ones with new messages make it blue, and the title says how many.
+      // The count takes in the topic's older discussions too, which the sign-in does not read (tagLightList)
+      var mine = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }), n = mine.filter(function (t) { return threadNew(t) > 0; }).length;
+      var ids = {}; mine.forEach(function (t) { ids[t.id] = true; });
+      (light || []).forEach(function (t) { if ((t.tags || []).indexOf(c) !== -1) ids[t.id] = true; });
+      var all = Object.keys(ids);
       return h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__topics" && ui.tag === c ? "true" : "false",
+        // resting on the topic starts reading its older discussions, so the page is ready, or nearly, by the click
+        onmouseenter: function () { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.loadTopicThreads) window.LADAAT_DB.loadTopicThreads(c); },
         onclick: function () { openTopic(c); } }, mark("·"), h("span", { class: "nm", text: c }), all.length ? h("span", { class: "ct" + (n ? " ct-new" : ""), title: (all.length === 1 ? "דיון אחד" : all.length + " דיונים") + (n ? (n === 1 ? ", באחד מהם הודעות חדשות" : ", ב-" + n + " מהם הודעות חדשות") : ""), text: String(all.length) }) : null));
     }));
     // with HIST_FLOAT the back and forward capsule sits at the top of this panel and stays there while the list scrolls
