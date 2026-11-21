@@ -39,3 +39,26 @@ begin
   return new;
 end $$;
 revoke execute on function public.notes_on_margin_note() from public, anon, authenticated;
+
+-- 2 (המנהל, 21.11; הדיווח של יוסי 85abb127): סימון שהוסר מוחק את ההתראה שלו.
+-- בחי, אברהם ברוורמן סימן הודעה של יוסי והוריד את הסימון. ההתראה נשארה, והפעמון כתב ״אברהם ברוורמן ועוד אחד סימנו״, אבל בהודעה עצמה
+-- נשאר רק הסימון של שלום גיאת. עכשיו הסרת סימון מוחקת את התראת ה-like של אותו חבר על אותה הודעה, ורק של אותו סוג סימון.
+-- סימון אחר שלו על אותה הודעה נשאר עם ההתראה שלו. מחיקת ההתראה נרשמת דרך note_deleted, ולכן היא יורדת גם מדף פתוח.
+create or replace function public.notes_on_reaction_gone() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare po record; label text;
+begin
+  select p.author, sp.kind as space_kind into po from posts p join spaces sp on sp.id = p.space_id where p.id = old.post_id;
+  if po.author is null or po.author = old.member_id then return old; end if;
+  -- the same names notes_on_reaction writes
+  label := case old.emoji when '👍' then 'לייק' when '💪' then 'בריונות' when '🙏' then 'יישר כח' when '💡' then 'חידוש' when '❤️' then 'מסכים'
+    when '😮' then case when po.space_kind = 'chat' then 'וואו' else 'צריך עיון' end when '😊' then 'חיוך' when '😢' then 'עצוב' when '🤝' then 'ישר-כוח' else 'לייק' end;
+  delete from notifications n
+   where n.to_member = po.author and n.kind = 'like' and n.from_member = old.member_id
+     and n.target->>'p' = old.post_id::text
+     and position(' סימן ״' || label || '״ ' in n.text) > 0;
+  return old;
+end $$;
+revoke execute on function public.notes_on_reaction_gone() from public, anon, authenticated;
+drop trigger if exists notes_on_reaction_gone on public.reactions;
+create trigger notes_on_reaction_gone after delete on public.reactions for each row execute function public.notes_on_reaction_gone();

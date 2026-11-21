@@ -23,3 +23,7 @@ begin
   return new;
 end $$;
 revoke execute on function public.notes_on_margin_note() from public, anon, authenticated;
+
+-- 2: the removed mark's notification stays, as before
+drop trigger if exists notes_on_reaction_gone on public.reactions;
+drop function if exists public.notes_on_reaction_gone();
