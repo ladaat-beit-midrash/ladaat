@@ -854,7 +854,10 @@ Deno.serve(async (req) => {
         const dup = mark ? (await admin.from("contacts").select("id").eq("created_by", me).like("text", "%" + mark + "%").limit(1)).data : null;
         if (!dup?.length) {
           const words = turns.map((t) => t.content).join("\n");
-          const asked = (words.match(/הבקשה של [^\n]*/) || [words.slice(-600)])[0].slice(0, 1500);
+          // the member's own request: the LAST "הבקשה של …" (the instructions above it say "ענה על הבקשה של עכשיו" too), up to the line
+          // that follows it, and with every line of it (a voice text has several). Before 21.11 the first one was taken, and contacts said only "עכשיו):"
+          const ri = words.lastIndexOf("הבקשה של "), re2 = ri < 0 ? -1 : words.indexOf("\n\nבצע את הבקשה", ri);
+          const asked = (ri < 0 ? words.slice(-600) : words.slice(ri, re2 < 0 ? undefined : re2)).trim().slice(0, 1500);
           const where = isId(body.post?.thread) ? "בדיון: https://divine-sunset-7d29.ml364412435.workers.dev/#t-" + body.post.thread : "בצ'אט";
           const { error: ce } = await admin.from("contacts").insert({ created_by: me, type: d?.site?.type === "bug" ? "bug" : "idea",
             subject: String(d?.site?.subject || "פנייה דרך נציג ה-AI").slice(0, 120), text: "נמסר לנציג ה-AI " + where + " " + mark + "\n\n" + asked });
