@@ -636,15 +636,6 @@ Deno.serve(async (req) => {
         (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
         return reply({ started: true });
       }
-      // "שאלות פתוחות" (update-218; Moshe 22.11.2026): the daily check, from the database with the vault key
-      if (peek?.kind === "open_q" && typeof peek.key === "string") {
-        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
-        if (ok !== true) return reply({ error: "bad key" }, 403);
-        const job = openQRun(admin, peek.key, Math.min(40, Math.max(1, Number(peek.max) || 12)));
-        // deno-lint-ignore no-explicit-any
-        (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
-        return reply({ started: true });
-      }
       if (peek?.kind === "guard_run" && typeof peek.key === "string" && ["sweep", "night", "week"].includes(peek.mode)) {
         const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
         if (ok !== true) return reply({ error: "bad key" }, 403);
@@ -1613,37 +1604,6 @@ async function guardAsk(admin: any, c: any, models: string[], system: string, in
     }
   }
   throw err;
-}
-// ---------- "שאלות פתוחות" (update-218; Moshe 22.11.2026) ----------
-// The database chooses the discussions due (the open forums only; 5 writers, 2 of them in the last week; not checked since their last
-// message). The light Gemini reads each one, the names as "חבר N", and says whether the question is still open or a decision was reached.
-// The verdict is kept with the number of messages it saw; the site marks "שאלה פתוחה" only where the verdict is open.
-async function openQRun(admin: any, key: string, max: number): Promise<void> {
-  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
-  const c = sa?.value || {};
-  const { data: due, error } = await admin.rpc("open_q_candidates", { key, p_lim: max });
-  if (error || !Array.isArray(due)) return;
-  const system = "אתה קורא דיון בבית מדרש מקוון. קבע אם השאלה שבדיון עדיין פתוחה, או שהמשתתפים הגיעו להכרעה או להסכמה.\n" +
-    "פתוחה: יש כמה דעות שונות שלא הוכרעו, או שהשאלה נשארה בלי תשובה מוסכמת, או שהדיון עדיין מתפתח.\n" +
-    "הוכרעה: המשתתפים הסכימו, פותח הדיון קיבל תשובה, הובאה הכרעה ברורה ממקור שכולם קיבלו, או שהדיון התכנס למסקנה.\n" +
-    "החזר JSON בלבד: {\"open\": true או false, \"why\": משפט קצר אחד בעברית}.";
-  for (const t of due) {
-    const label: Record<string, string> = {};
-    const lines = (t.posts || []).map((p: any) => {
-      if (!label[p.author]) label[p.author] = "חבר " + (Object.keys(label).length + 1);
-      return label[p.author] + ": " + String(p.text || "").replace(/\s+/g, " ").trim();
-    });
-    const input = "כותרת הדיון: " + String(t.title || "") + "\n\n" + lines.join("\n");
-    try {
-      const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], system, input, 300);
-      if (typeof out?.open !== "boolean") continue;
-      await admin.rpc("open_q_save", { key, p_thread: t.id, p_open: out.open, p_posts: Number(t.n) || 0, p_why: String(out.why || "").slice(0, 300), p_model: model });
-    } catch (e) {
-      // the free day is used, or the model is busy for long: the rest wait for tomorrow's run
-      if (e instanceof GuardStop) return;
-      if (e instanceof AIError && ["rate_limited", "model_day", "free_quota"].includes(e.code)) return;
-    }
-  }
 }
 // ---------- "שאלות פתוחות" (update-218; Moshe 22.11.2026) ----------
 // The database chooses the discussions due (the open forums only; 5 writers, 2 of them in the last week; not checked since their last
