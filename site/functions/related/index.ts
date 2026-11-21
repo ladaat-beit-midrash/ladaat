@@ -131,6 +131,11 @@ async function run(admin: any) {
   } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = e.message; }
   out.embedded = embedded;
 
+  // 1b. the closed forums (update-220; Moshe 22.11.2026): their discussions get a vector of their own, in private_thread_vectors, which only
+  // the server reads. They are never paired with any other discussion (no thread_links), and a search shows them only to a member of the forum
+  // (search_scope_private). Never a chat, never married-only content, never a closed tag (private_vector_candidates). At most 100 a run
+  try { out.privateEmbedded = await privateVectors(admin, c, embedModel); } catch (e) { if (!(e instanceof Stop)) throw e; out.stopped = (out.stopped ? out.stopped + " · " : "") + "private: " + e.message; }
+
   // 4a. the side of each discussion: from its writing type, else the light model (30 in a request, at most 60 a run); kept once found
   const MIND = ["chiddush", "article"], HEART = ["heart", "musing", "poem", "story"];
   const sideOf: Record<string, string> = {};
@@ -242,6 +247,48 @@ async function run(admin: any) {
   return out;
 }
 
+// ---------- the vectors of the closed forums (update-220) ----------
+// deno-lint-ignore no-explicit-any
+async function privateVectors(admin: any, c: any, embedModel: string): Promise<number> {
+  const { data: cand, error } = await admin.rpc("private_vector_candidates");
+  if (error) throw new Stop("candidates: " + error.message);
+  const ok = new Map((cand || []).map((r: any) => [String(r.thread_id), String(r.space_id)]));
+  const { data: have } = await admin.from("private_thread_vectors").select("thread_id, n_posts, model");
+  // a discussion that no longer qualifies (deleted, moved, tagged for the married, made closed) loses its vector at once
+  const gone = (have || []).filter((v: any) => !ok.has(String(v.thread_id))).map((v: any) => v.thread_id);
+  for (let i = 0; i < gone.length; i += 200) await admin.from("private_thread_vectors").delete().in("thread_id", gone.slice(i, i + 200));
+  const old: Record<string, any> = {}; (have || []).forEach((v: any) => { old[v.thread_id] = v; });
+  const ids = [...ok.keys()];
+  if (!ids.length) return 0;
+  const { data: ths } = await admin.from("threads").select("id, title, abstract").in("id", ids.slice(0, 2000));
+  const posts: Record<string, any[]> = {};
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: ps } = await admin.from("posts").select("thread_id, text").in("thread_id", ids.slice(i, i + 200))
+      .eq("deleted", false).is("hidden_at", null).eq("by_ai", false).order("created_at").limit(20000);
+    (ps || []).forEach((p: any) => { (posts[p.thread_id] = posts[p.thread_id] || []).push(p); });
+  }
+  const due = (ths || []).filter((t: any) => {
+    const n = (posts[t.id] || []).length, o = old[t.id];
+    return n && (!o || o.model !== embedModel || (n >= o.n_posts * 1.5 && n - o.n_posts >= 3));
+  }).slice(0, 100);
+  const text = (t: any) => { const ps = posts[t.id] || []; return clean([t.title, t.abstract || "", (ps[0]?.text || "").slice(0, 1200), ...ps.slice(1, 5).map((p: any) => String(p.text || "").slice(0, 200))].join("\n")).slice(0, 2000); };
+  let n = 0;
+  for (let i = 0; i < due.length; ) {
+    const batch: any[] = []; let tok = 0;
+    while (i < due.length && batch.length < 50) { const t = due[i], k = text(t).length / 3 + 20; if (batch.length && tok + k > 24000) break; batch.push(t); tok += k; i++; }
+    const j = await google(admin, c, embedModel, embedModel + ":batchEmbedContents", { requests: batch.map((t) => ({ model: "models/" + embedModel,
+      content: { parts: [{ text: text(t) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM })) }, tok);
+    const es = j.embeddings || [];
+    const rows = batch.map((t, k) => {
+      const v: number[] = es[k]?.values || [], norm = Math.sqrt(v.reduce((a, x) => a + x * x, 0)) || 1;
+      return { thread_id: t.id, space_id: ok.get(String(t.id)), vec: v.map((x) => Math.round((x / norm) * 1e6) / 1e6), n_posts: (posts[t.id] || []).length, model: embedModel, at: new Date().toISOString() };
+    }).filter((r) => r.vec.length);
+    if (rows.length) { const { error: e2 } = await admin.from("private_thread_vectors").upsert(rows); if (e2) throw new Stop("save private vectors: " + e2.message); }
+    n += rows.length;
+  }
+  return n;
+}
+
 // ---------- ״✦ חיפוש חכם״ (Yossi Cohen, bceb33d7; Moshe 15.11.2026) ----------
 // A member asks in plain words; the answer is real discussions, with the message in each that fits best. Only the discussions that have a
 // vector, which are the places open to all (never a private forum, never married-only content, never a closed tag, never a chat), so
@@ -304,7 +351,24 @@ async function search(admin: any, me: string, q: string) {
   const { data: ths } = await admin.from("threads").select("id, title, abstract, tags, space_id").in("space_id", spaceIds).is("deleted_at", null).limit(5000);
   const threads: Record<string, any> = {};
   (ths || []).filter((t: any) => !(t.tags || []).some((g: string) => closed.has(g))).forEach((t: any) => { threads[t.id] = t; });
-  const { data: vs } = await admin.from("thread_vectors").select("thread_id, vec, model").eq("model", embedModel);
+  const { data: vs0 } = await admin.from("thread_vectors").select("thread_id, vec, model").eq("model", embedModel);
+  // the closed forums (update-220): only the discussions the asker may see now (search_scope_private: a member of the forum, not removed,
+  // the discussion open to him; never married-only content). Checked here, on the server, for every search
+  const { data: scope } = await admin.rpc("search_scope_private", { p_member: me });
+  const priv = new Map((scope || []).map((r: any) => [String(r.thread_id), String(r.space_id)]));
+  let pv: any[] = [];
+  if (priv.size) {
+    const pids = [...priv.keys()];
+    for (let i = 0; i < pids.length; i += 300) {
+      const { data: part } = await admin.from("private_thread_vectors").select("thread_id, vec, model").eq("model", embedModel).in("thread_id", pids.slice(i, i + 300));
+      pv = pv.concat(part || []);
+    }
+    const { data: pth } = await admin.from("threads").select("id, title, abstract, tags, space_id").in("id", pv.map((v: any) => v.thread_id)).is("deleted_at", null);
+    const { data: psp } = await admin.from("spaces").select("id, name").in("id", [...new Set(pv.map((v: any) => priv.get(String(v.thread_id))))]);
+    (psp || []).forEach((x: any) => { spName[x.id] = x.name || "פורום"; });
+    (pth || []).forEach((t: any) => { if (priv.get(String(t.id)) === String(t.space_id)) threads[t.id] = t; });
+  }
+  const vs = (vs0 || []).concat(pv);
   const j = await googleMember(admin, c, me, embedModel, embedModel + ":embedContent", { model: "models/" + embedModel,
     content: { parts: [{ text: clean(q) }] }, taskType: "SEMANTIC_SIMILARITY", outputDimensionality: DIM }, q.length / 3 + 20, true);   // the embedding is plentiful: it does not count against the member's own share
   const v: number[] = j?.embedding?.values || [];
