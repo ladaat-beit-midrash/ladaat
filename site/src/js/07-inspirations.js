@@ -313,7 +313,7 @@
       h("div", { class: "row end" },
         state.slowRead && state.slowRead.t ? h("button", { class: "btn quiet", type: "button", style: "margin-inline-end:auto", onclick: function () { state.slowRead = { t: null }; save(); closeModal(); renderMain(); toast("הקריאה האיטית הוסרה מהעמוד"); } }, "הסרת הקטע הנוכחי") : null,
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "פרסום")));
+        h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   function serialAddModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
@@ -337,7 +337,7 @@
       h("label", { class: "field", for: "ser-title" }, "שם הפרק", title),
       h("label", { class: "field", for: "ser-text" }, "הפרק", text),
       err,
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   // ---------- "קולות החודש" (Moshe: very important): several voices of the month side by side, instead of one conclusion. No AI:
   // the database picks one message of each of several members, those that got the most marks (month_voices, update-97); the demonstration counts the same here

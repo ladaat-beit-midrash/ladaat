@@ -483,6 +483,9 @@ html.sw-slimtop.top-slim header.top .head-grid { grid-template-columns: minmax(0
 html.sw-slimtop.top-slim header.top .brand-box .motto, html.sw-slimtop.top-slim header.top .brand-box .motto2 { display: none !important; }
 html.sw-slimtop.top-slim header.top .brand-box .brand { font-size: 1.55rem !important; line-height: 1.1 !important; margin: 0 !important; }
 html.sw-slimtop.top-slim header.top .brand-box { padding: 0 !important; }
+/* "כתיבה חדשה" in the top bar: the site's main action, in full blue (Moshe 22.11.2026: the main buttons are blue again) */
+html .top .pub-btn#pub { background: var(--accent) !important; color: #fff !important; border-color: color-mix(in srgb, #fff 25%, var(--accent)) !important; }
+html .top .pub-btn#pub:hover, html .top .pub-btn#pub:focus-visible { background: color-mix(in srgb, #000 12%, var(--accent)) !important; }
 /* quick reactions: a thin row on the top edge of another member's message, shown while the pointer is on it */
 /* the quick marks belong to the bubble the pointer is on: just under its lower corner, touching it, never above it where they read as the
    previous message's (a member's report, 18.11.2026). On the right side of its lower edge (Moshe 19.11.2026: right to left), below the marks it already has.
@@ -6937,7 +6940,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: W("מאמרים ודיונים", "מאמרים וחידושים") }), h("span", { class: "chip pub", text: list.length + " מאמרים" }),
         h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish("general", "article"); } }, "＋ פרסום תוכן חדש")),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish("general", "article"); } }, "＋ פרסום תוכן חדש")),
       h("p", { class: "legend", text: T("articles.legend") }),
       h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); }))
         : h("div", { class: "empty", text: "עוד לא פורסמו מאמרים." })));
@@ -8032,7 +8035,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("div", { class: "row end" },
         state.slowRead && state.slowRead.t ? h("button", { class: "btn quiet", type: "button", style: "margin-inline-end:auto", onclick: function () { state.slowRead = { t: null }; save(); closeModal(); renderMain(); toast("הקריאה האיטית הוסרה מהעמוד"); } }, "הסרת הקטע הנוכחי") : null,
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "פרסום")));
+        h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   function serialAddModal(m) {
     var err = h("div", { class: "err", "aria-live": "polite" });
@@ -8056,7 +8059,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("label", { class: "field", for: "ser-title" }, "שם הפרק", title),
       h("label", { class: "field", for: "ser-text" }, "הפרק", text),
       err,
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   // ---------- "קולות החודש" (Moshe: very important): several voices of the month side by side, instead of one conclusion. No AI:
   // the database picks one message of each of several members, those that got the most marks (month_voices, update-97); the demonstration counts the same here
@@ -8201,7 +8204,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("p", { class: "legend", text: (mine ? "שיתפת עם " + open.share_with.map(function (x) { return user(x).name; }).join(" ו") : "טיוטה של " + user(open.owner).name + ", ששותפה איתך") + ". עודכנה " + ago(new Date(open.updated_at).getTime()) + "." }),
       h("pre", { class: "sd-body", text: open.body || "(ריקה)" }),
       mine ? h("div", { class: "row", style: "gap:8px" },
-        h("button", { class: "btn sm", type: "button", onclick: edit }, "המשך כתיבה ופרסום"),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: edit }, "המשך כתיבה ופרסום"),
         h("button", { class: "btn quiet sm danger" + (ui.sdDel === open.id ? " armed" : ""), type: "button", onclick: remove }, ui.sdDel === open.id ? "ללחוץ שוב למחיקה" : "מחיקה")) : null,
       h("div", { class: "panel" }, h("h4", null, "הערות" + (notes.length ? " · " + notes.length : "")),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },
@@ -9843,7 +9846,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     }
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) send(e); });
     // the simplification scan (12.11.2026): "פרסום" comes only once there are words in the box, and goes again when it is emptied
-    var pubBtn = h("button", { class: "btn sm qs-pub", type: "submit" }, "פרסום");
+    var pubBtn = h("button", { class: "btn btn-main sm qs-pub", type: "submit" }, "פרסום");
     function pubSync() { pubBtn.hidden = !String(ta.value || "").trim(); }
     pubSync(); ta.addEventListener("input", pubSync); ta.addEventListener("keyup", pubSync);
     return h("form", { class: "qshare", onsubmit: send, "aria-label": "מחשבה קצרה" },
@@ -10538,7 +10541,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, S("פתיחת הסיום"))));
+        h("button", { class: "btn btn-main", type: "submit" }, S("פתיחת הסיום"))));
   }
   // ---------- members & profiles ----------
   // the members in the order of the marks (likes and the other reactions) others gave their messages;
@@ -11352,7 +11355,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("div", { class: "row" },
         h("span", { class: "spacer" }),
         rb && RECENT_LOOK === 2 ? rb : null,
-        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
         h("button", { class: "tag-btn", type: "button", "aria-pressed": !fl ? "true" : "false", onclick: function () { ui.flavorFilter = null; renderMain(); } }, "הכול"),
@@ -18348,7 +18351,7 @@ function renderThreadBody(s, t) {
           setTimeout(function () { var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus(); }, 0);
         } }, "＋ תשובה נוספת") : null,
         h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
   }
   function pollChip(key) {
     pollRestore(key);   // drawn before the form in both writing boxes, so a draft from before a refresh is back in time for both
@@ -18944,7 +18947,7 @@ function renderThreadBody(s, t) {
         h("label", { class: "field", for: "ch-level", style: "flex:1;min-width:160px" }, "סגנון לימוד", level)),
       h("label", { class: "field", for: "ch-note" }, "הערה", note),
       err,
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבקשה")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn btn-main", type: "submit" }, "פרסום הבקשה")));
   }
 
   // ---------- joining by recommendation ----------
@@ -19016,7 +19019,7 @@ function renderThreadBody(s, t) {
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: function () { m.step = 0; renderModal(); } }, "חזרה"),
-        h("button", { class: "btn", type: "submit" }, "שליחת ההמלצה")));
+        h("button", { class: "btn btn-main", type: "submit" }, "שליחת ההמלצה")));
   }
   // each recommender gets an email with a link straight to the recommendation form
   function recMails(app) {
@@ -19162,7 +19165,7 @@ function renderThreadBody(s, t) {
           ui.invUndo && !ui.invBusy ? h("button", { class: "act", type: "button", onclick: function () { ui.invBody = ui.invUndo; ui.invUndo = null; renderMain(); } }, "ביטול הניסוח") : null) : null,
         aiUse("invite", null) ? h("span", { class: "where", text: ui.invUndo ? "אפשר לערוך את הנוסח לפני השליחה." : "כתובות המייל לא נשלחות לעוזר: רק הנוסח ומה שביקשת לשנות." }) : null,
         err,
-        h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "שליחת ההזמנות"))),
+        h("div", { class: "row end" }, h("button", { class: "btn btn-main", type: "submit" }, "שליחת ההזמנות"))),
       list.length ? h("div", { class: "panel" }, h("h4", null, "הזמנות שנשלחו"),
         h("ul", { class: "inv-list" }, list.map(function (inv) {
           var app = inv.appId && (state.applications || []).find(function (a) { return a.id === inv.appId; });
@@ -21166,7 +21169,7 @@ function renderThreadBody(s, t) {
     h("label", { for: "bf-line", text: "מה לא עובד כאן?" }), bfInput,
     h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום של המסך ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
     h("div", { class: "bf-row" },
-      h("button", { class: "btn sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
+      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { bfReset(); } }, "ביטול")));
   document.body.appendChild(bfFlag); document.body.appendChild(bfBar); document.body.appendChild(bfBox);
 

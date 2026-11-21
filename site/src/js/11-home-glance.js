@@ -633,7 +633,7 @@
     }
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.isComposing) send(e); });
     // the simplification scan (12.11.2026): "פרסום" comes only once there are words in the box, and goes again when it is emptied
-    var pubBtn = h("button", { class: "btn sm qs-pub", type: "submit" }, "פרסום");
+    var pubBtn = h("button", { class: "btn btn-main sm qs-pub", type: "submit" }, "פרסום");
     function pubSync() { pubBtn.hidden = !String(ta.value || "").trim(); }
     pubSync(); ta.addEventListener("input", pubSync); ta.addEventListener("keyup", pubSync);
     return h("form", { class: "qshare", onsubmit: send, "aria-label": "מחשבה קצרה" },

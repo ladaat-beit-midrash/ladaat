@@ -387,7 +387,7 @@
           setTimeout(function () { var nf = document.getElementById("poll-o-" + key + "-" + n); if (nf) nf.focus(); }, 0);
         } }, "＋ תשובה נוספת") : null,
         h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: addPoll }, "הוספת הסקר")));
   }
   function pollChip(key) {
     pollRestore(key);   // drawn before the form in both writing boxes, so a draft from before a refresh is back in time for both

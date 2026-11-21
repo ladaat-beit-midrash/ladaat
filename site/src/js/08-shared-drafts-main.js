@@ -110,7 +110,7 @@
       h("p", { class: "legend", text: (mine ? "שיתפת עם " + open.share_with.map(function (x) { return user(x).name; }).join(" ו") : "טיוטה של " + user(open.owner).name + ", ששותפה איתך") + ". עודכנה " + ago(new Date(open.updated_at).getTime()) + "." }),
       h("pre", { class: "sd-body", text: open.body || "(ריקה)" }),
       mine ? h("div", { class: "row", style: "gap:8px" },
-        h("button", { class: "btn sm", type: "button", onclick: edit }, "המשך כתיבה ופרסום"),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: edit }, "המשך כתיבה ופרסום"),
         h("button", { class: "btn quiet sm danger" + (ui.sdDel === open.id ? " armed" : ""), type: "button", onclick: remove }, ui.sdDel === open.id ? "ללחוץ שוב למחיקה" : "מחיקה")) : null,
       h("div", { class: "panel" }, h("h4", null, "הערות" + (notes.length ? " · " + notes.length : "")),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },

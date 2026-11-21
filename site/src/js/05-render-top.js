@@ -315,7 +315,7 @@
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: W("מאמרים ודיונים", "מאמרים וחידושים") }), h("span", { class: "chip pub", text: list.length + " מאמרים" }),
         h("span", { class: "spacer" }),
-        h("button", { class: "btn sm", type: "button", onclick: function () { openPublish("general", "article"); } }, "＋ פרסום תוכן חדש")),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish("general", "article"); } }, "＋ פרסום תוכן חדש")),
       h("p", { class: "legend", text: T("articles.legend") }),
       h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); }))
         : h("div", { class: "empty", text: "עוד לא פורסמו מאמרים." })));

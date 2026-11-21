@@ -245,5 +245,5 @@
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, S("פתיחת הסיום"))));
+        h("button", { class: "btn btn-main", type: "submit" }, S("פתיחת הסיום"))));
   }

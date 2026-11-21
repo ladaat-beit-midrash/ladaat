@@ -53,7 +53,7 @@
     h("label", { for: "bf-line", text: "מה לא עובד כאן?" }), bfInput,
     h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום של המסך ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
     h("div", { class: "bf-row" },
-      h("button", { class: "btn sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
+      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { bfReset(); } }, "ביטול")));
   document.body.appendChild(bfFlag); document.body.appendChild(bfBar); document.body.appendChild(bfBox);
 

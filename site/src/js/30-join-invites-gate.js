@@ -88,7 +88,7 @@
         h("label", { class: "field", for: "ch-level", style: "flex:1;min-width:160px" }, "סגנון לימוד", level)),
       h("label", { class: "field", for: "ch-note" }, "הערה", note),
       err,
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבקשה")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn btn-main", type: "submit" }, "פרסום הבקשה")));
   }
 
   // ---------- joining by recommendation ----------
@@ -160,7 +160,7 @@
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: function () { m.step = 0; renderModal(); } }, "חזרה"),
-        h("button", { class: "btn", type: "submit" }, "שליחת ההמלצה")));
+        h("button", { class: "btn btn-main", type: "submit" }, "שליחת ההמלצה")));
   }
   // each recommender gets an email with a link straight to the recommendation form
   function recMails(app) {
@@ -306,7 +306,7 @@
           ui.invUndo && !ui.invBusy ? h("button", { class: "act", type: "button", onclick: function () { ui.invBody = ui.invUndo; ui.invUndo = null; renderMain(); } }, "ביטול הניסוח") : null) : null,
         aiUse("invite", null) ? h("span", { class: "where", text: ui.invUndo ? "אפשר לערוך את הנוסח לפני השליחה." : "כתובות המייל לא נשלחות לעוזר: רק הנוסח ומה שביקשת לשנות." }) : null,
         err,
-        h("div", { class: "row end" }, h("button", { class: "btn", type: "submit" }, "שליחת ההזמנות"))),
+        h("div", { class: "row end" }, h("button", { class: "btn btn-main", type: "submit" }, "שליחת ההזמנות"))),
       list.length ? h("div", { class: "panel" }, h("h4", null, "הזמנות שנשלחו"),
         h("ul", { class: "inv-list" }, list.map(function (inv) {
           var app = inv.appId && (state.applications || []).find(function (a) { return a.id === inv.appId; });
