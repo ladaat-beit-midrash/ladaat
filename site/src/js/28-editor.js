@@ -640,10 +640,12 @@
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
       else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }
       else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] })); }
+      // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
+      // tag showed and opened the last one (Yossi 21.11.2026: "בריחוף על משה לודמיר מובא אברהם ברוורמן")
       else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
-        onmouseenter: function (e) { hcShow(e.currentTarget, who.id); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, who.id); }, onblur: function () { hcLater(); },
-        onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(who.id); },
-        onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(who.id); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
+        onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onblur: function () { hcLater(); },
+        onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); },
+        onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
       last = re.lastIndex;
     }
     if (last < text.length) appendText(el, noMarks(text.slice(last)));
