@@ -121,16 +121,16 @@
     // what is still unread in each place, in a small gold ring beside its name (the side bar no longer lists these places)
     var gen = space("general");
     // בית המדרש: what is unread everywhere else (groups, private forums, chats); הפורום: the open forum; סיומים: new events
-    // the numbers rule (Moshe 22.11.2026): topics, not messages, and the two add up to "לא נקראו" in the side bar (topicsAll); "בית המדרש"
+    // the numbers rule (Moshe 22.11.2026, as he set it again): unread messages, the same count as "לא נקראו" in the side bar (unreadAll); "בית המדרש"
     // is no longer the larger of two different counts (it was max(the rest, the tags and replies to the member), which matched nothing)
-    var genN = gen && canSee(gen) ? topicsNew(gen) : 0;
-    var allN = topicsAll();
+    var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
+    var allN = unreadAll();
     var counts = { __home: allN - genN, general: genN, __events: newEventsCount() };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
       return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
-          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n === 1 ? "נושא אחד שלא נקרא" : n + " נושאים שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n + " שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
