@@ -987,18 +987,8 @@ Deno.serve(async (req) => {
         target: { s: p.space, t: isId(p.thread) ? p.thread : undefined, p: p.id },
       })));
     }
-    // ״שאלות פתוחות״ (Moshe 18.11.2026): a discussion where the check of "faces" found clearly different voices gets that tag, for everyone.
-    // Written here from the model's own answer, never on the browser's word; only a discussion the member reads, in an open forum.
-    // Off until the management turns it on (settings.ai.openQuestions = true)
-    if (kind === "faces" && c.openQuestions === true && data?.distinct === true && body.post && isId(body.post.thread) && openOnly) {
-      const { data: th } = await asMe.from("threads").select("id, tags").eq("id", body.post.thread).maybeSingle();
-      const OPEN_Q = "שאלות פתוחות";
-      if (th && !(th.tags || []).includes(OPEN_Q)) {
-        await admin.from("categories").upsert({ name: OPEN_Q, sort: 900 }, { onConflict: "name", ignoreDuplicates: true });
-        await admin.from("threads").update({ tags: [...(th.tags || []), OPEN_Q] }).eq("id", th.id);
-        out.openQ = true;
-      }
-    }
+    // ״שאלות פתוחות״: the tag that "faces" used to add (18.11) is gone. Since 22.11 the mark comes from the daily check (openQRun,
+    // update-218, open_questions), and in the side bar it is a filter, not a tag; a real tag by that name would be hidden from the topics
     if (cacheKey && a.text.trim()) await admin.from("ai_cache").upsert({ key: cacheKey, text: a.text, provider: route });
     return reply(out);
   } catch (e) {
