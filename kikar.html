@@ -21070,12 +21070,17 @@ function renderThreadBody(s, t) {
     document.documentElement.classList.remove("bf-picking");
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
+    var held = bf.step && document.querySelector(".toast");
     bf.step = bf.hover = bf.chosen = null;
     bfBox.hidden = true; bfInput.value = "";
+    // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
+    if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
   }
   function bfPick() {
     bfReset(); bfShow(); if (bfFlag.hidden) return;
     bf.step = "pick"; document.documentElement.classList.add("bf-picking");
+    // a pop-up message on the screen stays while choosing, so it can be the place reported (Yossi 20.11.2026: it was gone after 3 seconds)
+    var t = document.querySelector(".toast"); if (t) { clearTimeout(toastTimer); t.classList.remove("out"); }
     loadHtml2Canvas().catch(function () {});   // ready by the time of sending
   }
   // the place a click means: the button or link it is on, else the element itself (never a piece of an icon)
