@@ -10706,8 +10706,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     bellCtx = bellCtx || new AC();
     if (!bellBuf) {
       var sr = bellCtx.sampleRate, n = Math.round(sr * 0.95), b = bellCtx.createBuffer(1, n, sr), d = b.getChannelData(0), peak = 0, i, t, P = 2 * Math.PI;
-      for (i = 0; i < n; i++) { t = i / sr; d[i] = Math.min(1, t / 0.004) * (Math.sin(P * 784 * t) * Math.exp(-t * 4.2) + 0.32 * Math.sin(P * 784 * 2.76 * t) * Math.exp(-t * 7) + 0.12 * Math.sin(P * 784 * 5.4 * t) * Math.exp(-t * 12)); peak = Math.max(peak, Math.abs(d[i])); }
-      for (i = 0; i < n; i++) d[i] = d[i] / peak * 0.55 * Math.min(1, (n - i) / (sr * 0.03));
+      // softer (Yossi 21.11.2026: "הצפצוף חזק מידי, זה אמור להיות משהו יותר ענוג"): it swells in over 35ms instead of striking, the bright
+      // partials are quieter, and the whole is about a third as loud as before (peak .18, was .55)
+      for (i = 0; i < n; i++) { t = i / sr; var sw = Math.min(1, t / 0.035); d[i] = sw * sw * (3 - 2 * sw) * (Math.sin(P * 784 * t) * Math.exp(-t * 4.2) + 0.16 * Math.sin(P * 784 * 2.76 * t) * Math.exp(-t * 8) + 0.04 * Math.sin(P * 784 * 5.4 * t) * Math.exp(-t * 14)); peak = Math.max(peak, Math.abs(d[i])); }
+      for (i = 0; i < n; i++) d[i] = d[i] / peak * 0.18 * Math.min(1, (n - i) / (sr * 0.06));
       bellBuf = b;
     }
     var go = function () { var src = bellCtx.createBufferSource(); src.buffer = bellBuf; src.connect(bellCtx.destination); src.start(); };
