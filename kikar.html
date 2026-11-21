@@ -167,10 +167,11 @@ img.av { object-fit: cover; }
 .vp-tx .err { color: var(--muted); font-size: .84rem; }
 .vp-tx .where { font-size: .68rem; font-style: italic; color: var(--muted); opacity: .8; }
 .chip-voice { display: inline-flex; align-items: center; gap: 4px; }
-.tool-voice.act, .tool-voice.act:hover, .tool-voice.act:focus-visible { box-sizing: border-box !important; flex: none !important; width: 26px !important; height: 26px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 2px !important; border: none !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; border-radius: 50% !important; background: var(--accent) !important; color: #fff !important; box-shadow: none !important; }
-.tool-voice.act:hover { opacity: .88; }
+.tool-voice.act, .tool-voice.act:hover, .tool-voice.act:focus-visible { box-sizing: border-box !important; flex: none !important; width: 26px !important; height: 26px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 2px !important; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)) !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; border-radius: 50% !important; background: var(--surface) !important; color: var(--accent) !important; box-shadow: none !important; }
+/* the microphone (Moshe 22.11.2026): a white circle with a hairline and the microphone in blue, centred; was a full blue circle */
+.tool-voice.act:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 7%, var(--surface)) !important; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)) !important; }
 .tool-voice.act:disabled { opacity: .4; }
-.tool-voice.act .ic { display: block !important; width: 15px !important; height: 15px !important; margin: 0 !important; padding: 0 !important; transform: none !important; fill: none !important; stroke: #fff !important; stroke-width: 2 !important; stroke-linecap: round; stroke-linejoin: round; }
+.tool-voice.act .ic { display: block !important; width: 15px !important; height: 15px !important; margin: 0 !important; padding: 0 !important; transform: none !important; fill: none !important; stroke: var(--accent) !important; stroke-width: 1.8 !important; stroke-linecap: round; stroke-linejoin: round; }
 .vp-txbtn { flex: none; padding: 2px; line-height: 0; }
 .vp-tx-top { display: flex; align-items: center; justify-content: space-between; }
 @keyframes vp-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
@@ -3986,7 +3987,7 @@ html body .modal .btn { border-radius: var(--r-s); }
    as tall as the send key and level with it at the foot of the field (no fading, no floating in a corner) */
 .chat-panel .composer .tool-voice { position: static !important; opacity: 1 !important; visibility: visible !important; align-self: flex-end !important; margin: 0 0 2px !important;
   width: 36px !important; height: 36px !important; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)) !important; background: var(--surface) !important;
-  color: color-mix(in srgb, var(--accent) 70%, var(--muted)) !important; }
+  color: var(--accent) !important; }   /* the microphone in the site's blue (Moshe 22.11.2026) */
 .chat-panel .composer .tool-voice .ic { width: 19px !important; height: 19px !important; opacity: 1 !important; stroke-width: 1.5; }
 .chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; }
 .chat-panel .composer .send-round { align-self: flex-end !important; margin-bottom: 2px !important; }
