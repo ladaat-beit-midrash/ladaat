@@ -201,7 +201,10 @@ async function main() {
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
       await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
       // each mark counts only as itself (dc28301 was reverted in fd3fbf7): 💡 picked within 8 seconds of the like replaces it (17: likeButton)
-      await ps.waitForTimeout(600);
+      // the like is saved and shown pressed first (up to 4s, well inside the 8s): picking 💡 while the like is still on its way can race a
+      // live update and leave both (a site race seen about once in four runs, reported apart); this test checks the rule, not the race
+      await until(async () => (await S.locator("button.like-btn").getAttribute("aria-pressed")) === "true" &&
+        (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.some((x) => x.emoji === "👍"), 4000);
       await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
       await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
       const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
