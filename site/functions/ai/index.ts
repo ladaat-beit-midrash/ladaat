@@ -627,6 +627,15 @@ Deno.serve(async (req) => {
         return reply({ started: true });
       }
       // the watcher's runs (update-99, guard_call): sweep, night, week
+      // "שאלות פתוחות" (update-218; Moshe 22.11.2026): the daily check, from the database with the vault key
+      if (peek?.kind === "open_q" && typeof peek.key === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const job = openQRun(admin, peek.key, Math.min(40, Math.max(1, Number(peek.max) || 12)));
+        // deno-lint-ignore no-explicit-any
+        (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
+        return reply({ started: true });
+      }
       if (peek?.kind === "guard_run" && typeof peek.key === "string" && ["sweep", "night", "week"].includes(peek.mode)) {
         const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
         if (ok !== true) return reply({ error: "bad key" }, 403);
@@ -767,6 +776,20 @@ Deno.serve(async (req) => {
     const chosenGemini = !triage && body.strong !== true && body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
     if (chosenGemini) route = "gemini";
     let paid = route === "claude";
+    // הכלל הקבוע של משה (22.11.2026): הודעה שהיא דיווח על תקלה, בקשה לאתר או פנייה להנהלה עוברת להנהלה בחינם, בכל מסלול. בחלונית
+    // העוזר (ask) ובתשובה אחרי ״כן״ למחיר (post עם strong) אין שלב החלטה חינמי, ולכן לפני כל חיוב: סימן במילים, ואז אישור ב-Gemini
+    // החינמי (במכסה האוטומטית). פנייה נשמרת ב-contacts, והחבר מקבל ״הבנתי, הועבר לטיפול.״ בלי שום קרדיט
+    let preSite = false;
+    if (paid && (kind === "ask" || kind === "post") && !triage) {
+      const all = turns.map((t) => t.content).join("\n"), ri0 = all.lastIndexOf("הבקשה של "), re0 = ri0 < 0 ? -1 : all.indexOf("\n\nבצע את הבקשה", ri0);
+      const mine = kind === "ask" ? String(turns[turns.length - 1]?.content || "") : ri0 < 0 ? all.slice(-600) : all.slice(ri0, re0 < 0 ? undefined : re0);
+      const sc = await siteCheck(admin, c, b, me, mine).catch(() => null);
+      if (sc) {
+        const where = kind === "ask" ? "בחלונית העוזר" : isId(body.post?.thread) ? "בדיון: https://divine-sunset-7d29.ml364412435.workers.dev/#t-" + body.post.thread : "בצ'אט";
+        await saveContact(admin, me, sc.type, sc.subject, "נמסר לנציג ה-AI " + where, mine.trim().slice(0, 1500));
+        preSite = true; paid = false; route = "gemini";
+      }
+    }
 
     // the checks before anything is charged to the member (credits, and the management's monthly cap at Anthropic)
     const paidCheck = async (): Promise<Response | null> => {
@@ -825,6 +848,7 @@ Deno.serve(async (req) => {
     if (triage) sys += TRIAGE_NOTE;
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
+    if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
     const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
     if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
@@ -1399,6 +1423,30 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
   return { ok: true, post: np.id };
 }
 
+// ---------- פנייה להנהלה בחינם (משה 22.11.2026) ----------
+// words that may mean a report or a request for the site; only then the free model is asked, so most questions cost nothing extra
+const SITE_HINT = /באג|תקל|לא עובד|לא נפתח|לא נטען|נתקע|תקוע|שגיאה|קורס|תתקנו|תתקן|תוסיפו|תוסיף לאתר|באתר|לאתר|הצעה ל|להנהלה|תגדיר|תשנה ש|מעכשיו תמיד|לא מופיע|נעלם/;
+async function siteCheck(admin: any, c: any, b: any, me: string, text: string): Promise<{ type: string; subject: string } | null> {
+  const t = String(text || "").trim();
+  if (t.length < 4 || !SITE_HINT.test(t)) return null;
+  const gate = gateOf(admin, me, "sitecheck", c, { auto: true });
+  const a = await PROVIDERS.gemini([{ role: "user", content: t.slice(0, 1500) }],
+    "קבע אם ההודעה הבאה של חבר באתר היא דיווח על תקלה באתר, בקשה לשנות או להוסיף משהו באתר (או בהתנהגות של עוזר ה-AI), או פנייה להנהלה. " +
+    "שאלה על תורה, על לימוד או על תוכן של דיון אינה כזו. החזר JSON בלבד: {\"site\": true|false, \"type\": \"bug\"|\"idea\", \"subject\": \"סיכום של עד 10 מילים\"}.",
+    true, { ...b, gate, geminiModel: GEMINI_DEFAULT });
+  const d = parseJSON(a.text);
+  return d?.site === true ? { type: d.type === "bug" ? "bug" : "idea", subject: String(d.subject || "פנייה דרך נציג ה-AI").slice(0, 120) } : null;
+}
+// one contact for one message: a fingerprint of the words is written in it, and looked for first
+async function saveContact(admin: any, me: string, type: string, subject: string, head: string, words: string): Promise<void> {
+  const fp = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(me + "|" + words)))].slice(0, 6).map((x) => x.toString(16).padStart(2, "0")).join("");
+  const mark = "[פנייה " + fp + "]";
+  const { data: dup } = await admin.from("contacts").select("id").eq("created_by", me).like("text", "%" + mark + "%").limit(1);
+  if (dup?.length) return;
+  const { error } = await admin.from("contacts").insert({ created_by: me, type: type === "bug" ? "bug" : "idea", subject, text: head + " " + mark + "\n\n" + words });
+  if (error) console.error("contact", error.message);
+}
+
 // ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
 async function findThreads(auth: string, q: string, chat: boolean): Promise<string> {
   const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
@@ -1556,6 +1604,37 @@ async function guardAsk(admin: any, c: any, models: string[], system: string, in
     }
   }
   throw err;
+}
+// ---------- "שאלות פתוחות" (update-218; Moshe 22.11.2026) ----------
+// The database chooses the discussions due (the open forums only; 5 writers, 2 of them in the last week; not checked since their last
+// message). The light Gemini reads each one, the names as "חבר N", and says whether the question is still open or a decision was reached.
+// The verdict is kept with the number of messages it saw; the site marks "שאלה פתוחה" only where the verdict is open.
+async function openQRun(admin: any, key: string, max: number): Promise<void> {
+  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const c = sa?.value || {};
+  const { data: due, error } = await admin.rpc("open_q_candidates", { key, p_lim: max });
+  if (error || !Array.isArray(due)) return;
+  const system = "אתה קורא דיון בבית מדרש מקוון. קבע אם השאלה שבדיון עדיין פתוחה, או שהמשתתפים הגיעו להכרעה או להסכמה.\n" +
+    "פתוחה: יש כמה דעות שונות שלא הוכרעו, או שהשאלה נשארה בלי תשובה מוסכמת, או שהדיון עדיין מתפתח.\n" +
+    "הוכרעה: המשתתפים הסכימו, פותח הדיון קיבל תשובה, הובאה הכרעה ברורה ממקור שכולם קיבלו, או שהדיון התכנס למסקנה.\n" +
+    "החזר JSON בלבד: {\"open\": true או false, \"why\": משפט קצר אחד בעברית}.";
+  for (const t of due) {
+    const label: Record<string, string> = {};
+    const lines = (t.posts || []).map((p: any) => {
+      if (!label[p.author]) label[p.author] = "חבר " + (Object.keys(label).length + 1);
+      return label[p.author] + ": " + String(p.text || "").replace(/\s+/g, " ").trim();
+    });
+    const input = "כותרת הדיון: " + String(t.title || "") + "\n\n" + lines.join("\n");
+    try {
+      const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], system, input, 300);
+      if (typeof out?.open !== "boolean") continue;
+      await admin.rpc("open_q_save", { key, p_thread: t.id, p_open: out.open, p_posts: Number(t.n) || 0, p_why: String(out.why || "").slice(0, 300), p_model: model });
+    } catch (e) {
+      // the free day is used, or the model is busy for long: the rest wait for tomorrow's run
+      if (e instanceof GuardStop) return;
+      if (e instanceof AIError && ["rate_limited", "model_day", "free_quota"].includes(e.code)) return;
+    }
+  }
 }
 // the batch as the watcher sees it: every name (writers, the context's writers, @mentions) becomes "חבר N"
 function guardMask(rows: any[]) {
