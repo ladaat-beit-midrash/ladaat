@@ -165,7 +165,7 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   const subject = only?.kind === "tag" && only.notes?.length === 1 ? only.notes[0].text
     : only?.kind === "weekly" ? "הסיכום השבועי מ״לדעת״"
     : "עדכונים מ״לדעת״ · " + noteWord(count);
-  const html = page(para(esc(hello)) + body + button(SITE, "לכניסה לבית המדרש"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
+  const html = page(para(esc(hello)) + body + button(SITE, "לקריאה באתר"), "המייל נשלח לחברי ״לדעת״. את תדירות המיילים משנים בעמוד הפרופיל.");
   const line = (t: string, href: string) => { const c = clip(t); return "• " + c.text + (c.cut ? " להמשך באתר" : "") + ": " + href; };
   const text = [hello, ...(weekly ? ["", "השבוע בבית המדרש", weekly, "(התוכן נוצר על ידי AI)", ""] : []),
     ...(pairs.length ? ["עיון ולב", ...pairs.flatMap((p) => ["בעיון: ״" + p.mind.quote + "״ · " + p.mind.author + ": " + SITE + "#m-" + p.mind.id,
@@ -176,8 +176,9 @@ function letter(m: Row, parts: Row[], week = "", best: Best | null = null) {
   return { from: FROM, to: [m.email], subject, html, text };
 }
 
+// the one main button of a mail (Moshe, 22.11): full blue and clear, one in each mail, no arrows; every other link stays a quiet underlined link
 const button = (href: string, text: string) => `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 0;"><tr>
-<td style="border:1px solid ${C.accent};border-radius:6px;"><a href="${esc(href)}" style="display:inline-block;padding:8px 22px;font-family:${SERIF};font-size:16px;color:${C.accent};text-decoration:none;border-radius:6px;">${esc(text)}</a></td>
+<td bgcolor="${C.accent}" style="border-radius:6px;background:${C.accent};"><a href="${esc(href)}" style="display:inline-block;padding:11px 28px;font-family:${SERIF};font-weight:700;font-size:17px;color:#ffffff;text-decoration:none;border-radius:6px;">${esc(text)}</a></td>
 </tr></table>`;
 
 // an invitation: the text the management wrote, line by line, justified. The join link becomes the button,
@@ -340,7 +341,7 @@ ${inner}
 }
 
 // a free-text notice from the management (update-51.sql): the text as written, in blocks and lines, addresses made links, everything escaped
-function noticeLetter(to: string, subject: string, text: string) {
+function noticeLetter(to: string, subject: string, text: string, link = "") {
   const url = /https?:\/\/[^\s<>"]+/g;
   const blocks = String(text || "").replace(/\r/g, "").split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
   const body = blocks.map((b) => para(b.split("\n").map((line) => {
@@ -351,7 +352,8 @@ function noticeLetter(to: string, subject: string, text: string) {
     }
     return out + esc(line.slice(last));
   }).join("<br>"), C.ink, "justify")).join("");
-  return { from: FROM, to: [to], subject, html: page(body, "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״."), text: String(text) };
+  return { from: FROM, to: [to], subject, html: page(body + (link ? button(link, "לצפייה") : ""), "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״."),
+    text: String(text) + (link ? "\n\n" + link : "") };
 }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -606,7 +608,7 @@ Deno.serve(async (req) => {
     if (!r?.ok) return reply(r?.why === "quiet" ? { error: "עכשיו שבת או חג, ואין שולחים מיילים.", quiet: true } : { error: "המכסה של היום נגמרה", remaining: r?.room ?? 0 }, 409);
     if (dry) return reply({ ok: true, dry: true, remaining: r.room });
     const { data: mem } = await sb.from("profiles").select("id").eq("email", to).is("removed_at", null).maybeSingle();
-    const bad = await deliver([await personal(noticeLetter(to, subject, link ? text + "\n\n" + link : text), mem?.id)]);
+    const bad = await deliver([await personal(noticeLetter(to, subject, text, link), mem?.id)]);
     if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
     await sb.from("admin_log").insert({ by_member: ad.id, text: (bad.length ? "מייל ישיר נכשל" : "נשלח מייל ישיר") + " ל-" + to + ": ״" + subject.slice(0, 120) + "״" });
     return reply(bad.length ? { error: "השליחה נכשלה", sent: 0 } : { ok: true, sent: 1, remaining: r.room });
