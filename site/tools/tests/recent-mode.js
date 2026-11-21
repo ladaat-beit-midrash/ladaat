@@ -149,11 +149,15 @@ const CASES = {
     assert(ear && ear.filter.event === "INSERT", "הדף מקשיב לרשימת המחיקות");
     const gone = w.T.posts.find((p) => p.thread_id === w.fresh.id);
     ear.fn({ new: { id: 1, tbl: "posts", h: require("crypto").createHash("sha256").update(gone.id, "utf8").digest("hex") } });
-    await settle(); await settle();
+    // wait for the real outcome (the message gone and a redraw asked for), up to 3s: two fixed 30ms waits failed now and then on a busy
+    // computer, and stopped a deploy for nothing (the gate, 22.11.2026). The test is as strict as before; only the waiting changed
+    const gotIt = () => !threadOf(DB.build(), w.fresh).posts.some((p) => p.id === gone.id) && redraw >= 1;
+    for (let t = 0; t < 3000 && !gotIt(); t += 30) await settle();
     assert(!threadOf(DB.build(), w.fresh).posts.some((p) => p.id === gone.id), "ההודעה ירדה");
     assert(redraw >= 1, "הדף התבקש לצייר");
     ear.fn({ new: { id: 2, tbl: "posts", h: "0".repeat(64) } });   // a fingerprint of nothing this page holds: no redraw
-    const before = redraw; await settle(); await settle();
+    // "nothing happens" has no event to wait for: a wait well past the time the real redraw above took
+    const before = redraw; await new Promise((r) => setTimeout(r, 400));
     assert.strictEqual(redraw, before);
   },
   "הזמנה לתגית סגורה שלי בוטלה: קריאה מלאה": async () => {
@@ -246,9 +250,12 @@ const CASES = {
     rest.client.liveCut = true;
     let reads = 0; DB.live((full) => { if (full) reads++; });
     await new Promise((r) => setTimeout(r, 90));
-    const then = reads; await new Promise((r) => setTimeout(r, 140));
-    // only the tries themselves read: the fourth retry's may land just after the count began; without the change, 5 or more
-    assert(reads - then <= 2, "רק הניסיון עצמו קורא: " + (reads - then));
+    const then = reads, tries0 = rest.client.opened || 0; await new Promise((r) => setTimeout(r, 140));
+    // only the tries themselves read: at most one read per connection try in the window, and one more for a try that began just before
+    // the count (a poll would read between the tries: 5 or more). Counted against the tries, not the clock: on a busy computer more of the
+    // sped-up retries fit in 140ms, and a fixed "at most 2" stopped the gate now and then (22.11.2026)
+    const tries = (rest.client.opened || 0) - tries0;
+    assert(reads - then <= tries + 1, "רק הניסיון עצמו קורא: " + (reads - then) + " קריאות, " + tries + " ניסיונות");
   },
   "כניסה קטנה (smallSignIn): רק הימים האחרונים ממש, ומונה מהשרת לפי מפתחות הדף": async () => {
     const w = world();
