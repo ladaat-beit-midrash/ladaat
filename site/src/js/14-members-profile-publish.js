@@ -725,9 +725,38 @@
     }));
   }
   // a quiet strip on the home page: the latest inspirations, each a sentence and its source; nothing at all when there are none
+  // how often an inspiration is shown on the home page (Moshe 22.11.2026): each one in the first two visits in which the member sees it, and after
+  // that in one visit of every seven; a new inspiration starts its own count. A visit is an opening of the site, not a redraw or a refresh: the
+  // first home page of a tab (sessionStorage), or one after half an hour away. Kept in this browser only (localStorage "ladaat-insp"): no save,
+  // nothing sent; a member on two computers counts each apart. A visit's choice is kept, so redraws within it show the same cards
+  var inspMem = null;
+  function inspMemory() {
+    if (inspMem) return inspMem;
+    var m = null; try { m = JSON.parse(localStorage.getItem("ladaat-insp") || "null"); } catch (e) {}
+    m = m && typeof m === "object" ? m : { visit: 0, at: 0, seen: {} }; m.seen = m.seen || {};
+    var fresh = false; try { fresh = !sessionStorage.getItem("ladaat-insp-visit"); sessionStorage.setItem("ladaat-insp-visit", "1"); } catch (e) { fresh = true; }
+    if (fresh || Date.now() - (m.at || 0) > 30 * 60 * 1000) m.visit = (m.visit || 0) + 1;
+    m.at = Date.now(); inspMem = m; inspKeep();
+    return m;
+  }
+  function inspKeep() {
+    try {
+      var ids = Object.keys(inspMem.seen); if (ids.length > 300) ids.sort(function (x, y) { return inspMem.seen[x].v - inspMem.seen[y].v; }).slice(0, ids.length - 300).forEach(function (k) { delete inspMem.seen[k]; });
+      localStorage.setItem("ladaat-insp", JSON.stringify(inspMem));
+    } catch (e) {}
+  }
+  // a visit after half an hour away is a new one even in the same tab; the time is kept fresh while the member is here
+  setInterval(function () { if (inspMem && !document.hidden) { inspMem.at = Date.now(); inspKeep(); } }, 5 * 60 * 1000);
+  function inspShowNow(t) {
+    var m = inspMemory(), r = m.seen[t.id];
+    if (!r) r = m.seen[t.id] = { n: 0, v: 0, show: true };
+    if (r.v !== m.visit) { r.n++; r.v = m.visit; r.show = r.n <= 2 || (r.n - 2) % 7 === 0; inspKeep(); }
+    return r.show;
+  }
   function inspirationStrip() {
     if (!navOn()) return null;
     var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3);
+    list = list.filter(inspShowNow);
     if (!list.length) return null;
     return h("section", { class: "insp-strip", "aria-label": "השראות" },
       h("div", { class: "insp-head" }, h("span", { class: "insp-kicker", text: "השראה" }), h("span", { class: "spacer" }),
