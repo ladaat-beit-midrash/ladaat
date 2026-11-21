@@ -8,7 +8,7 @@
   var RICH_PFX = { H: /^##\s+$/, LI: /^•\s+$/, Q: /^>\s?$/ };
   var RICH_JUNK = new RegExp("[\\r\\n" + String.fromCharCode(0x2028, 0xE000) + "]", "g"), RICH_NBSP = new RegExp(String.fromCharCode(0xA0), "g"), RICH_ZW = new RegExp("[" + String.fromCharCode(0x200B, 0xFEFF) + "]", "g");
   var RICH_BAD = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f" + String.fromCharCode(0x2028, 0x2029, 0xE000) + "]", "g");
-  var RICH_RE = /\*\*([^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])/g;
+  var RICH_RE = /\*\*(\*[^*\n]+\*|[^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])/g;
   // a paste from Word or a web page keeps its basic shape: bold, italic, underline, headings, lists and paragraphs (Moshe, 10.11.2026).
   // The HTML is read in an inert document (nothing in it runs or loads), and only an allow-list is copied out of it into new elements:
   // b, i, u, a heading, a list item, a paragraph and a line break, plus an http(s) link. Colours, fonts, sizes, tables, pictures, scripts,
@@ -258,8 +258,27 @@
     // so the line break goes into the same mark, with an invisible space after it (richSer drops it) to hold the caret on the new line
     // Enter on the second empty line in a row at the end of a block spoiler: the writing goes on under it, in the open. One empty line stays
     // inside, so a hidden passage can have a blank line between its paragraphs, like any message (Yossi 13.11.2026: "\u05D0\u05D9 \u05D0\u05E4\u05E9\u05E8 \u05DC\u05E8\u05D3\u05EA \u05E9\u05EA\u05D9 \u05E9\u05D5\u05E8\u05D5\u05EA")
+    function spoilFlat(b, s) {
+      var an = s.anchorNode, ao = s.anchorOffset, moved = false, again = true;
+      var isLine = function (c) { return c.nodeType === 1 && /^(DIV|P)$/.test(c.tagName); };
+      while (again) {
+        again = false;
+        [].slice.call(b.children).forEach(function (d) {
+          if (!isLine(d) || ![].some.call(d.childNodes, isLine)) return;
+          var frag = document.createDocumentFragment(), run = null;
+          [].slice.call(d.childNodes).forEach(function (c) {
+            if (isLine(c)) { run = null; frag.appendChild(c); return; }
+            if (!run) { run = document.createElement("div"); frag.appendChild(run); }
+            run.appendChild(c);
+          });
+          b.replaceChild(frag, d); again = moved = true;
+        });
+      }
+      if (moved && an && an.isConnected) { var r = document.createRange(); r.setStart(an, Math.min(ao, an.nodeType === 3 ? an.length : an.childNodes.length)); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+    }
     function spoilOut() {
       var b = closestIn(".spoil-b"), s = sel0(); if (!b || !s) return false;
+      spoilFlat(b, s);
       var line = s.anchorNode; while (line && line.parentNode !== b) line = line.parentNode;
       function blank(n) { return !!n && n.nodeType === 1 && !n.querySelector("img") && (n.textContent || "").replace(/[\s\u200B]/g, "") === ""; }
       if (!line || line !== b.lastChild || !blank(line) || (b.childNodes.length > 1 && !blank(line.previousSibling))) return false;
@@ -295,6 +314,7 @@
     el.addEventListener("input", empty);
     el.addEventListener("keydown", function (e) {
       if (e.defaultPrevented) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[biBI]$/.test(e.key)) setTimeout(noMix, 0);
       if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.isComposing) { e.preventDefault(); if (!spoilBreak() && !spoilOut()) exec("insertParagraph"); }
     });
     // a small line under the toolbar for the address of a link or the words of a hover note
@@ -309,7 +329,9 @@
         if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go(); }
         else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); }
       });
-      bar = h("div", { class: "rich-ask" }, h("label", null, label, inp),
+      // the words of a hover note may tag a member with "@", like the text around them (Yossi 8630fb92: "אי אפשר לתייג בהערה"); a link's address may not.
+      // The tag is saved inside the message's text, so it notifies as any tag in the message does (mentionedIds)
+      bar = h("div", { class: "rich-ask" }, h("label", null, label, ltr ? inp : h("span", { class: "ta-wrap" }, mentionFor(inp, null), inp)),
         h("button", { class: "btn sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
       el.parentNode.insertBefore(bar, el); inp.focus(); inp.select();
     }
@@ -378,7 +400,17 @@
       if (!URL_OK.test(v)) { toast("הכתובת אינה תקינה."); return null; }
       return v;
     }
-    function noMix() { if (el.querySelector("b i, i b, b em, em b, strong i, i strong, strong em, em strong")) { exec("undo"); toast("הדגשה ונטייה יחד באותן מילים אינן נתמכות."); } }
+    // bold and italic together are kept as ***words*** (Yossi 20.11.2026): fine on exactly the same words; only a part of the words in both
+    // cannot be saved, and only that is undone. The whole box used to be checked, so one such pair anywhere (made with Ctrl+B / Ctrl+I, which
+    // came here before only through the buttons) undid every later click of bold or italic
+    function noMix() {
+      var bare = function (n) { return (n.textContent || "").replace(/[\s\u200B]/g, ""); };
+      var bad = [].slice.call(el.querySelectorAll("b i, i b, b em, em b, strong i, i strong, strong em, em strong")).some(function (n) {
+        var p = n.parentNode && n.parentNode.closest ? n.parentNode.closest("b, i, strong, em") : null;
+        return !p || bare(p) !== bare(n);
+      });
+      if (bad) { exec("undo"); toast("הדגשה ונטייה יחד: רק על אותן מילים בדיוק."); }
+    }
     el.fmt = function (kind) {
       if (!sel0()) el.focus();
       if (kind === "bold") { exec("bold"); noMix(); }
@@ -625,7 +657,7 @@
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|@(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
