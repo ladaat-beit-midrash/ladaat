@@ -21668,6 +21668,21 @@ function renderThreadBody(s, t) {
     })();
   }
   window.addEventListener("hashchange", openFromHash);
+  // a link opened into the installed app (a link in a mail): the manifest's launch_handler "focus-existing" brings the open window forward
+  // without going to the link, and hands the link to launchQueue. Nothing read it, so the app stayed where the member last was (Yossi,
+  // 21.11.2026). The launch that opened this window is skipped (the page already read its address); a later one goes to its link: a mail's
+  // sign-in link (?li=) by a fresh load, which reads it, and a place in the site (#t-, #m-, #n-) by its hash
+  var launchSeen = false;
+  if (window.launchQueue && window.launchQueue.setConsumer) window.launchQueue.setConsumer(function (lp) {
+    var first = !launchSeen; launchSeen = true;
+    if (!lp || !lp.targetURL || (first && performance.now() < 8000)) return;
+    try {
+      var u = new URL(lp.targetURL);
+      if (u.origin !== location.origin) return;
+      if (/[?&]li=/.test(u.search) || u.pathname !== location.pathname) { location.href = u.href; return; }
+      if (u.hash.length > 1) { if (location.hash === u.hash) openFromHash(); else location.hash = u.hash; }
+    } catch (e) {}
+  });
 
   if (LIVE) sample = serverAI();
   else if (window.claude && window.claude.use) {
