@@ -4133,6 +4133,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   @keyframes chag-in { from { opacity: 0; transform: translateY(8px); } }
 }
 @media print { .chag-pop { display: none; } }
+/* "שאלות פתוחות" (Moshe 22.11.2026): a quiet word in gold after the title; no chip, no frame */
+.oq-mark { font-size: .78rem; color: var(--gilt); font-weight: 500; white-space: nowrap; letter-spacing: .01em; }
+.navitem .mk-oq { color: var(--gilt); }
 </style>
 
 <div dir="rtl" lang="he">
@@ -7468,7 +7471,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var light = tagLightList();
-    var tagList = h("ul", { class: "navlist" }, topicsForYou().map(function (c) {
+    var tagList = h("ul", { class: "navlist" }, oqSideItem(), topicsForYou().filter(function (c) { return c !== OQ_NAME; }).map(function (c) {
       // how many discussions the topic holds, always (Moshe 19.11.2026); the ones with new messages make it blue, and the title says how many.
       // The count takes in the topic's older discussions too, which the sign-in does not read (tagLightList)
       var mine = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }), n = mine.filter(function (t) { return threadNew(t) > 0; }).length;
@@ -15177,6 +15180,7 @@ function renderThreadBody(s, t) {
           h("span", { class: "kind-chip", text: t.kind === "article" ? "מאמר" : t.kind === "inspiration" ? "השראה" : W("דיון", "חידוש") }),
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           h("b", null, hl(t.title, q)),
+          oqMark(t),
           n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null,
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null,
           h("span", { class: "spacer" }),
@@ -15214,11 +15218,12 @@ function renderThreadBody(s, t) {
     var byTalk = ui.topicSort === "talk", since30 = Date.now() - 30 * 86400000;
     function talk(t) { var n = 0; t.posts.forEach(function (p) { if (!p.deleted && p.ts >= since30) n++; }); return n; }
     function alive(t) { return t.posts.filter(function (p) { return !p.deleted; }).length; }
-    var list = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; }).sort(function (a, b) {
+    var oq = g === OQ_NAME;
+    var list = (oq ? openQThreads() : visibleThreads().filter(function (t) { return (t.tags || []).indexOf(g) !== -1; })).sort(function (a, b) {
       return byTalk ? talk(b) - talk(a) || alive(b) - alive(a) || lastTs(b) - lastTs(a) : lastTs(b) - lastTs(a);
     });
     // the sign-in brings only the discussions of the recent days: the topic's older ones are read now, once, and meanwhile a quiet line waits under the list
-    var loading = LIVE && window.LADAAT_DB && window.LADAAT_DB.loadTopicThreads ? window.LADAAT_DB.loadTopicThreads(g) : false;
+    var loading = !oq && LIVE && window.LADAAT_DB && window.LADAAT_DB.loadTopicThreads ? window.LADAAT_DB.loadTopicThreads(g) : false;
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
@@ -15227,13 +15232,13 @@ function renderThreadBody(s, t) {
         list.length > 1 ? h("div", { class: "seg", role: "group", "aria-label": "סדר הדיונים" }, [["recent", "אחרונים"], ["talk", "הכי מדוברים"]].map(function (x) {
           return h("button", { type: "button", "aria-pressed": (byTalk ? "talk" : "recent") === x[0] ? "true" : "false", onclick: function () { ui.topicSort = x[0]; renderMain(); } }, x[1]);
         })) : null,
-        tagFollowBtn(g)),
+        oq ? null : tagFollowBtn(g)),
       h("div", { class: "tagbar" }, shownTags().map(function (c) {
         return h("button", { class: "tag-btn", type: "button", "aria-pressed": c === g ? "true" : "false", onclick: function () { openTopic(c); } }, c);
       })),
       h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); })) : null,
         loading ? skel(list.length ? 2 : 4) : null,
-        list.length || loading ? null : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
+        list.length || loading ? null : oq ? h("div", { class: "empty", text: "כרגע אין שאלה פתוחה. דיון שכמה חברים כותבים בו והשאלה בו עוד לא הוכרעה יופיע כאן." }) : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"))));
   }
 
@@ -21536,6 +21541,54 @@ function renderThreadBody(s, t) {
     try { var c = chagDue(); if (c) chagShow(c); } catch (e) { CHAG_POP.done = true; clearInterval(CHAG_POP.t); }
   }
   setTimeout(function () { chagTick(); CHAG_POP.t = setInterval(chagTick, 30000); }, 60000);
+  // ---------- "שאלות פתוחות" (an idea of עוזר AI, 18.11; Moshe approved with the AI, 22.11.2026; update-218) ----------
+  // A discussion of the open forum that 5 different members wrote in, 2 of them in the last week, is read once a day by the free Gemini
+  // (on the server): is the question still open, or was a decision reached? Where it is open, the list shows a quiet "שאלה פתוחה" after the
+  // title, and the side bar's topics begin with "שאלות פתוחות", which gathers them. The mark leaves by itself after a quiet week.
+  // On the demonstration the rule alone decides (there is no server to ask).
+  var OQ_NAME = "שאלות פתוחות", OQ_WRITERS = 5, OQ_RECENT = 2, OQ_DAYS = 7;
+  var OQ = { map: null, at: 0, busy: false };
+  function oqLoad() {
+    if (!LIVE || OQ.busy || (OQ.at && Date.now() - OQ.at < 10 * 60000) || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    OQ.busy = true;
+    window.LADAAT_DB.client.from("open_questions").select("thread_id, is_open").eq("is_open", true).then(function (r) {
+      OQ.busy = false; OQ.at = Date.now();
+      if (!r || r.error) return;
+      var m = {}; (r.data || []).forEach(function (x) { m[x.thread_id] = true; });
+      var had = JSON.stringify(OQ.map || {}); OQ.map = m;
+      if (had !== JSON.stringify(m)) render();
+    }, function () { OQ.busy = false; OQ.at = Date.now(); });
+  }
+  // the place: a discussion of the open forum, not pinned, not an article; never a married-only or closed place
+  function oqPlace(t) {
+    var s = space(t.spaceId);
+    if (!(s && s.public && s.kind === "forum" && s.id !== "proposals" && !s.married && !s.circle && !t.pinned && (t.kind || "thread") === "thread" && !t.deleted)) return false;
+    return !(t.tags || []).some(function (g) { return (state.tagMarried || {})[g] || (state.tagRestricted || {})[g]; });
+  }
+  function oqRule(t) {
+    var since = Date.now() - OQ_DAYS * DAY, all = {}, recent = {};
+    t.posts.forEach(function (p) { if (p.deleted || p.author === AI || !p.author) return; all[p.author] = 1; if (p.ts >= since) recent[p.author] = 1; });
+    return Object.keys(all).length >= OQ_WRITERS && Object.keys(recent).length >= OQ_RECENT;
+  }
+  function isOpenQ(t) {
+    if (!t || !oqPlace(t)) return false;
+    if (!LIVE) return oqRule(t);
+    oqLoad();
+    // the server's verdict, while the discussion is still alive (a quiet week takes the mark off)
+    return !!(OQ.map && OQ.map[t.id]) && lastTs(t) >= Date.now() - OQ_DAYS * DAY;
+  }
+  function openQThreads() { return visibleThreads().filter(isOpenQ); }
+  function oqMark(t) {
+    return isOpenQ(t) ? h("span", { class: "oq-mark", title: "כמה חברים כותבים כאן, והשאלה עוד לא הוכרעה", text: "שאלה פתוחה" }) : null;
+  }
+  // the first line of the side bar's topics, only while there is an open question
+  function oqSideItem() {
+    var n = openQThreads().length;
+    if (!n) return null;
+    return h("li", null, h("button", { class: "navitem", type: "button", title: "דיונים שכמה חברים כותבים בהם, והשאלה בהם עוד לא הוכרעה", "aria-current": ui.space === "__topics" && ui.tag === OQ_NAME ? "true" : "false",
+      onclick: function () { openTopic(OQ_NAME); } }, h("span", { class: "glyph mk-oq", "aria-hidden": "true", text: "?" }), h("span", { class: "nm", text: OQ_NAME }),
+      h("span", { class: "ct", title: n === 1 ? "דיון אחד" : n + " דיונים", text: String(n) })));
+  }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();
