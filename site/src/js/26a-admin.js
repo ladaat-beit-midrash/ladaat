@@ -294,7 +294,7 @@
     }
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "חברים שהפסיקו לכתוב" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "חבר שלא כתב " + d.warn + " ימים מקבל מכתב אישי וחם, פעם אחת. אחרי " + d.alert + " ימים ההנהלה נשאלת כאן. אף אחד לא מוסר מעצמו. חבר שהוסר לא יכול להיכנס, וההודעות שלו נשארות. חשבון הבדיקה ״לדעת את השם״ לא נספר." }),
       h("div", { class: "panel" }, h("h4", null, "מתי"), h("div", { style: "padding:4px 16px 12px;display:flex;gap:18px;flex-wrap:wrap" },
@@ -495,7 +495,7 @@
         h("h2", { text: cur.title })),
       h("nav", { class: "admin-crumbs", "aria-label": "מיקום" },
         h("button", { class: "act", type: "button", onclick: function () { open([]); } }, "ניהול"),
-        trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "›" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
+        trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "·" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
       h("p", { class: "legend", text: cur.desc }),
       tiles,
       cur.kids.some(function (k) { return k.switches; }) ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null);
@@ -507,7 +507,7 @@
         decisionsEl(dec)),
       h("section", { class: "adm-sec" },
         h("div", { class: "adm-sec-head" }, h("h3", { class: "disc-head", text: "מה המנהל טיפל בו השבוע" }),
-          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא ›")),
+          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא")),
         handledEl(3)),
       h("section", { class: "adm-sec" }, h("h3", { class: "disc-head", text: "המחלקות" }), tiles));
   }

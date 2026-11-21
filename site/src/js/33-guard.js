@@ -185,7 +185,7 @@
       h("p", { class: "qp-text", text: "״" + text + "״" }),
       h("div", { class: "qp-foot" },
         h("span", { class: "qp-who", text: x.author_name || "" }),
-        h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון ←")),
+        h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון")),
       h("button", { class: "qp-off", type: "button", onclick: function () { prefsOf(state.me).quotePopOff = true; save(); close(); } }, "לא להציג"));
     document.body.appendChild(card);
     requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("in"); }); });
@@ -208,7 +208,7 @@
     var open = ui.quotesOf && by[ui.quotesOf] ? ui.quotesOf : null;
     if (open) return h("div", { class: "gl-quotes-of" },
       h("div", { class: "row", style: "gap:10px;align-items:center" },
-        h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "→ לכל הרשימה"),
+        h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "לכל הרשימה"),
         h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length === 1 ? "ציטוט נבחר אחד" : by[open].length + " ציטוטים נבחרים" })),
       h("ul", { class: "gl-quotes" }, by[open].map(function (x) {
         var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();

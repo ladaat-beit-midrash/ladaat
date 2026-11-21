@@ -307,7 +307,7 @@
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
             h("button", { class: "btn quiet sm", type: "submit" }, "הוספה למכסה")),
           h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
-          h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
+          h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console, ואז Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
         h("div", { class: "prepay" + (ppLeft ? "" : " done") },
           h("div", { class: "prepay-nums" },
@@ -369,7 +369,7 @@
             Object.keys(AI_ROUTES).forEach(function (k) { b.routes[k] = document.getElementById("route-" + k).value; });
             var gm = document.getElementById("gemini-model").value.trim();
             if (/^[a-z0-9.\-]+$/.test(gm)) { b.geminiModel = gm; b.geminiPicked = true; }
-            (state.billingLog = state.billingLog || []).push({ ts: Date.now(), text: "ניתוב המשימות: " + Object.keys(AI_ROUTES).map(function (k) { return PRICE_LABEL[k] + " → " + (b.routes[k] === "gemini" ? b.geminiModel + " (חינם)" : "Claude"); }).join(", ") });
+            (state.billingLog = state.billingLog || []).push({ ts: Date.now(), text: "ניתוב המשימות: " + Object.keys(AI_ROUTES).map(function (k) { return PRICE_LABEL[k] + ": " + (b.routes[k] === "gemini" ? b.geminiModel + " (חינם)" : "Claude"); }).join(", ") });
             adminLog("עדכן מי מבצע כל משימה של העוזר"); save(); render(); toast("נשמר");
           } }, "שמירה")))),
       h("div", { class: "panel" }, h("h4", null, "לפי חבר"),

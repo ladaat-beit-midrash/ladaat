@@ -64,7 +64,7 @@
     return h("div", { class: "modal offline-intro", role: "dialog", "aria-modal": "true", "aria-label": "חדש: מצב אופליין" },
       h("h3", { text: "חדש: מצב אופליין" }),
       h("p", { class: "legend", text: (on ? "מצב אופליין כבר פועל אצלך: " : "") + "אפשר לקרוא ולכתוב בפורום גם בלי רשת. התוכן נשמר במחשב הזה, וכשהרשת חוזרת, מה שכתבת נשלח לבד." }),
-      h("p", { class: "legend", text: "במחשב משותף כדאי לכבות. אפשר לשנות בכל עת בהגדרות אישיות › החשבון." }),
+      h("p", { class: "legend", text: "במחשב משותף כדאי לכבות. אפשר לשנות בכל עת בהגדרות אישיות, בחלק ״החשבון״." }),
       h("div", { class: "row end" },
         h("button", { class: "side-empty-link", type: "button", onclick: function () { closeModal(); go("__settings"); } }, "להגדרות"),
         h("span", { class: "spacer" }),
@@ -168,7 +168,7 @@
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { hiddenList = null; go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { hiddenList = null; go("__admin"); } }, "לניהול"),
         h("h2", { text: "שרשורים שנמחקו" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "מה שנמחק כאן אינו גלוי לאף חבר, ואין לו זכר באתר. שחזור מחזיר אותו בדיוק כפי שהיה, עם ההודעות שבו." }),
       list === null ? h("div", { class: "panel" }, skel(3)) :

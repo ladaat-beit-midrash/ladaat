@@ -138,7 +138,7 @@
         h("span", { class: "mo-sub", text: "גשר בין החודשים" + (d.bridge.prevName ? " · מ" + d.bridge.prevName : "") }),
         h("p", { text: d.bridge.text }),
         h("div", { class: "row", style: "gap:10px;flex-wrap:wrap" }, (d.bridge.past || []).concat(d.bridge.now || []).filter(function (id, i, a) { return a.indexOf(id) === i; }).map(function (id) {
-          var th = thread(id); return th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, th.title + " ←") : null;
+          var th = thread(id); return th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, th.title) : null;
         }))) : null,
       MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),

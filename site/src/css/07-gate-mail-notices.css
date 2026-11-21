@@ -145,12 +145,14 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .chip.lock { background: var(--lock-soft); color: var(--lock); }
 .spacer { flex: 1; }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.back { align-self: flex-start; background: none; border: none; color: var(--accent); font-weight: 700; padding: 0; }
+/* a way back is a quiet small grey word, with no arrow (Moshe 22.11.2026, כללי-עיצוב 17א); the blue comes only on hover */
+.back { align-self: flex-start; background: none; border: none; color: var(--muted); font-weight: 400; font-size: .86rem; padding: 0; cursor: pointer; }
+.back:hover, .back:focus-visible { color: var(--accent); }
 /* a page's way back, beside its title: a quiet small pill with a chevron, set apart from the heading */
 .head > .back { order: -1; align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 8px; padding: 3px 11px 3px 9px; border-radius: var(--r-pill);
   color: var(--muted); font-size: .8rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer;
   transition: color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
-.head > .back::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.head > .back::before { display: none; content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 .head > .back:hover, .head > .back:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.mobile-back { display: none; }
 .thread-title h2 { margin: 0; font-family: var(--f-display); font-size: 1.45rem; text-wrap: balance; }
 

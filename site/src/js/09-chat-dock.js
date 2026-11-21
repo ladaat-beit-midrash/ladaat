@@ -105,7 +105,7 @@
       var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).slice(0, 8);
       return h("div", { class: "dock-sw", role: "menu", "aria-label": "שיחה פרטית חדשה", onclick: stop, onkeydown: esc },
-        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "‹ חזרה"),
+        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "חזרה"),
         h("input", { type: "search", id: "dock-sw-q", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: ui.dockSwitchQ || "",
           oninput: function (e) { ui.dockSwitchQ = e.target.value; renderDock(); } }),
         people.length ? people.map(function (u) { return row(avatar(u.id, "sm"), u.name, 0, function () { dmWith(u.id, null, true); }); })

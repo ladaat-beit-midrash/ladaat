@@ -229,7 +229,7 @@
   function branchBack(q) {
     var src = q && q.t && thread(q.t), sp = src && space(src.spaceId);
     if (!src || !sp || !canSee(sp) || threadHidden(src)) return null;
-    return h("button", { class: "re branch-back", type: "button", onclick: function () { go(src.spaceId, src.id, q.p); } }, "↩ התגובה המקורית, בדיון ״" + src.title + "״");
+    return h("button", { class: "re branch-back", type: "button", onclick: function () { go(src.spaceId, src.id, q.p); } }, "התגובה המקורית, בדיון ״" + src.title + "״");
   }
 
   // ---------- a personal signature, offered once a member has written 50 messages ----------

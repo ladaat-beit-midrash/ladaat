@@ -95,8 +95,8 @@
   function postEl(s, t, p, byId, opt) {
     var target = p.replyTo && byId[p.replyTo];
     var unread = isNew(p, keyOf(s, t), opt.seen);
-    var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "↩ ")
-      : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "↩ בתגובה ל") : null;
+    var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "")
+      : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
     return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
@@ -105,7 +105,7 @@
           seal ? sealTag(p) : null,
           nameBtn(p.author),
           ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
-          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
+          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
           quoteMark(p),

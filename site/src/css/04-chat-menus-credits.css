@@ -44,7 +44,7 @@
 .admin-card.folder b::after { display: inline-block; transition: transform var(--m-fast) var(--m-out); }
 .admin-card.folder:hover b::after { transform: translateX(-3px); }
 .admin-card.folder { background: none; border-style: dashed; }
-.admin-card.folder b::after { content: " ›"; color: var(--accent); }
+.admin-card.folder b::after { content: none; }   /* no arrows on the site (Moshe 22.11.2026, rule 17א) */
 .admin-crumbs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
 .admin-crumbs [aria-current="true"] { color: var(--ink); font-weight: 600; }
 .admin-waiting { margin-bottom: 8px; }
@@ -80,7 +80,7 @@
 .adm-tile { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: start; min-height: 84px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
 .adm-tile:hover, .adm-tile:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 .adm-tile b { font-family: var(--f-display); font-size: 1.02rem; color: var(--accent); padding-inline-end: 26px; }
-.adm-tile.folder b::after { content: " ›"; color: var(--gilt); }
+.adm-tile.folder b::after { content: none; }
 .admin-crumbs + .legend { margin-top: 0; }
 .adm-tile .adm-desc { color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .adm-tile .adm-count { position: absolute; top: 10px; inset-inline-end: 12px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--surface); font-size: .74rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
@@ -201,7 +201,7 @@ kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; 
 .credits-balance b { font-size: 2.8rem !important; line-height: 1.05; font-weight: 700; }
 .credits-more { border-top: 1px solid var(--line); padding-top: 12px; }
 .credits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; list-style: none; }
-.credits-more > summary::before { content: "›"; display: inline-block; margin-inline-end: 8px; transition: transform .2s ease; }
+.credits-more > summary::before { content: none; display: inline-block; margin-inline-end: 8px; transition: transform .2s ease; }
 .credits-more[open] > summary::before { transform: rotate(90deg); }
 .credits-more .price-table { margin-top: 10px; }
 /* closed tags in the management's tag list */

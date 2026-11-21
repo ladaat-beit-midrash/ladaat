@@ -769,7 +769,7 @@
     if (look === 1) return h("button", { class: "wander-btn recent-link", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "אחרונות");
     if (look === 2) return h("button", { class: "recent-pill", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "ההודעות האחרונות");
     return h("div", { class: "recent-line" }, h("button", { type: "button", title: tip, onclick: function () { recentOpen(s); } },
-      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" }), h("span", { class: "rl-arrow", "aria-hidden": "true", text: "←" })));
+      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" })));
   }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
@@ -800,9 +800,9 @@
     if (recent) return h("div", { class: "main recent-page" },
       tabBar,
       h("div", { class: "recent-head" },
-        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "לכל הדיונים"),
-        h("h3", { text: "אחרונות" }),
-        h("span", { class: "legend", text: "ההודעות האחרונות מכל הדיונים" + (s.public ? " בפורום" : " כאן") + ", החדשה ראשונה" })),
+        // Moshe 22.11.2026: one title, "ההודעות האחרונות"; above it, small and grey, "כל הדיונים" with no arrow
+        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "כל הדיונים"),
+        h("h3", { text: "ההודעות האחרונות" })),
       recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
     var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
     return h("div", { class: "main" },

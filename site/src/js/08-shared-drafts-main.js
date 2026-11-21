@@ -190,7 +190,7 @@
     function part(title, list, empty) { return h("div", { class: "panel" }, h("h4", null, title + (list.length ? " · " + list.length : "")), list.length ? h("ul", { class: "inv-list" }, list.map(row)) : h("div", { class: "empty", text: empty })); }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "משפטים לראש דף הבית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "בראש ״השראות״ מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
       LIVE && LINES.list === null ? h("div", { class: "panel" }, skel(3)) : null,

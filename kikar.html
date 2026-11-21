@@ -792,7 +792,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .admin-card.folder b::after { display: inline-block; transition: transform var(--m-fast) var(--m-out); }
 .admin-card.folder:hover b::after { transform: translateX(-3px); }
 .admin-card.folder { background: none; border-style: dashed; }
-.admin-card.folder b::after { content: " ›"; color: var(--accent); }
+.admin-card.folder b::after { content: none; }   /* no arrows on the site (Moshe 22.11.2026, rule 17א) */
 .admin-crumbs { display: flex; align-items: center; gap: 4px; margin: 0 0 14px; color: var(--muted); font-size: .9rem; }
 .admin-crumbs [aria-current="true"] { color: var(--ink); font-weight: 600; }
 .admin-waiting { margin-bottom: 8px; }
@@ -828,7 +828,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .adm-tile { position: relative; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: start; min-height: 84px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); transition: border-color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
 .adm-tile:hover, .adm-tile:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
 .adm-tile b { font-family: var(--f-display); font-size: 1.02rem; color: var(--accent); padding-inline-end: 26px; }
-.adm-tile.folder b::after { content: " ›"; color: var(--gilt); }
+.adm-tile.folder b::after { content: none; }
 .admin-crumbs + .legend { margin-top: 0; }
 .adm-tile .adm-desc { color: var(--muted); font-size: .82rem; line-height: 1.5; }
 .adm-tile .adm-count { position: absolute; top: 10px; inset-inline-end: 12px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: var(--accent); color: var(--surface); font-size: .74rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
@@ -949,7 +949,7 @@ kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; 
 .credits-balance b { font-size: 2.8rem !important; line-height: 1.05; font-weight: 700; }
 .credits-more { border-top: 1px solid var(--line); padding-top: 12px; }
 .credits-more > summary { cursor: pointer; color: var(--muted); font-size: .9rem; list-style: none; }
-.credits-more > summary::before { content: "›"; display: inline-block; margin-inline-end: 8px; transition: transform .2s ease; }
+.credits-more > summary::before { content: none; display: inline-block; margin-inline-end: 8px; transition: transform .2s ease; }
 .credits-more[open] > summary::before { transform: rotate(90deg); }
 .credits-more .price-table { margin-top: 10px; }
 /* closed tags in the management's tag list */
@@ -1870,12 +1870,14 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
 .chip.lock { background: var(--lock-soft); color: var(--lock); }
 .spacer { flex: 1; }
 .tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.back { align-self: flex-start; background: none; border: none; color: var(--accent); font-weight: 700; padding: 0; }
+/* a way back is a quiet small grey word, with no arrow (Moshe 22.11.2026, כללי-עיצוב 17א); the blue comes only on hover */
+.back { align-self: flex-start; background: none; border: none; color: var(--muted); font-weight: 400; font-size: .86rem; padding: 0; cursor: pointer; }
+.back:hover, .back:focus-visible { color: var(--accent); }
 /* a page's way back, beside its title: a quiet small pill with a chevron, set apart from the heading */
 .head > .back { order: -1; align-self: center; display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 8px; padding: 3px 11px 3px 9px; border-radius: var(--r-pill);
   color: var(--muted); font-size: .8rem; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer;
   transition: color var(--m-fast) var(--m-hover), background-color var(--m-fast) var(--m-hover); }
-.head > .back::before { content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.head > .back::before { display: none; content: ""; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
 .head > .back:hover, .head > .back:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }.mobile-back { display: none; }
 .thread-title h2 { margin: 0; font-family: var(--f-display); font-size: 1.45rem; text-wrap: balance; }
 
@@ -2343,6 +2345,11 @@ html.luxe #scroller .navitem:hover { background: color-mix(in srgb, var(--ink) 6
 html.luxe #scroller .navitem[aria-current="true"] { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 html.luxe #main .body a, html.luxe #main .article a:not(.btn) { text-decoration: none; background: linear-gradient(var(--gilt), var(--gilt)) right bottom / 0 1px no-repeat; transition: background-size .25s ease; }
 html.luxe #main .body a:hover, html.luxe #main .article a:not(.btn):hover { background-size: 100% 1px; }
+/* a link inside a message (Moshe 22.11.2026, from Yossi: "לא מדי בולט שיש כאן קישור?"): a fine faint blue line is always under it, so it is seen
+   as a link; on hover the gold line grows over it, as before */
+html.luxe #main .body a.ext-link { background: linear-gradient(var(--gilt), var(--gilt)) right bottom / 0 1px no-repeat,
+  linear-gradient(color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent) 45%, transparent)) right bottom / 100% 1px no-repeat; padding-bottom: 1px; }
+html.luxe #main .body a.ext-link:hover { background-size: 100% 1px, 100% 1px; }
 @media (prefers-reduced-motion: no-preference) {
   /* windows rise from the bottom of the screen and drop back down when closed */
   html.luxe .overlay.lx-out { animation: lx-fade .3s ease both; pointer-events: none; }
@@ -3581,7 +3588,7 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .recent-line button:hover span:not(.rl-orn):not(.rl-arrow) { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .recent-line button:hover .rl-arrow { transform: translateX(-3px); opacity: 1; }
 /* the "אחרונות" view itself: the way back, its name and one quiet line */
-.recent-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 4px 0 12px; }
+.recent-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 6px 0 14px; }
 .recent-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; color: var(--accent); }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
@@ -8258,7 +8265,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     function part(title, list, empty) { return h("div", { class: "panel" }, h("h4", null, title + (list.length ? " · " + list.length : "")), list.length ? h("ul", { class: "inv-list" }, list.map(row)) : h("div", { class: "empty", text: empty })); }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "משפטים לראש דף הבית" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "בראש ״השראות״ מתחלף בכל ביקור משפט מתוך מאגר קבוע של " + LINES_GENERAL.length + " משפטים, המשפט של החודש, והמשפטים שהוסיפו החברים. משפט של חבר נכנס לסבב מיד; כאן אפשר להסתיר אותו או למחוק אותו." }),
       LIVE && LINES.list === null ? h("div", { class: "panel" }, skel(3)) : null,
@@ -8504,7 +8511,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).slice(0, 8);
       return h("div", { class: "dock-sw", role: "menu", "aria-label": "שיחה פרטית חדשה", onclick: stop, onkeydown: esc },
-        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "‹ חזרה"),
+        h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "חזרה"),
         h("input", { type: "search", id: "dock-sw-q", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: ui.dockSwitchQ || "",
           oninput: function (e) { ui.dockSwitchQ = e.target.value; renderDock(); } }),
         people.length ? people.map(function (u) { return row(avatar(u.id, "sm"), u.name, 0, function () { dmWith(u.id, null, true); }); })
@@ -10161,7 +10168,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("span", { class: "mo-sub", text: "גשר בין החודשים" + (d.bridge.prevName ? " · מ" + d.bridge.prevName : "") }),
         h("p", { text: d.bridge.text }),
         h("div", { class: "row", style: "gap:10px;flex-wrap:wrap" }, (d.bridge.past || []).concat(d.bridge.now || []).filter(function (id, i, a) { return a.indexOf(id) === i; }).map(function (id) {
-          var th = thread(id); return th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, th.title + " ←") : null;
+          var th = thread(id); return th ? h("button", { class: "act", type: "button", onclick: function () { go(th.spaceId, th.id); } }, th.title) : null;
         }))) : null,
       MONTHLY.open && d.faith && d.faith.length ? h("div", { class: "mo-faith" },
         h("span", { class: "mo-sub", text: "בסוגיות האמונה, מן הפורום הכללי" }),
@@ -11288,7 +11295,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (look === 1) return h("button", { class: "wander-btn recent-link", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "אחרונות");
     if (look === 2) return h("button", { class: "recent-pill", type: "button", title: tip, onclick: function () { recentOpen(s); } }, icon("msgs"), "ההודעות האחרונות");
     return h("div", { class: "recent-line" }, h("button", { type: "button", title: tip, onclick: function () { recentOpen(s); } },
-      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" }), h("span", { class: "rl-arrow", "aria-hidden": "true", text: "←" })));
+      h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" })));
   }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
@@ -11319,9 +11326,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (recent) return h("div", { class: "main recent-page" },
       tabBar,
       h("div", { class: "recent-head" },
-        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "לכל הדיונים"),
-        h("h3", { text: "אחרונות" }),
-        h("span", { class: "legend", text: "ההודעות האחרונות מכל הדיונים" + (s.public ? " בפורום" : " כאן") + ", החדשה ראשונה" })),
+        // Moshe 22.11.2026: one title, "ההודעות האחרונות"; above it, small and grey, "כל הדיונים" with no arrow
+        h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "כל הדיונים"),
+        h("h3", { text: "ההודעות האחרונות" })),
       recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
     var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
     return h("div", { class: "main" },
@@ -12223,8 +12230,8 @@ function renderThreadBody(s, t) {
   function postEl(s, t, p, byId, opt) {
     var target = p.replyTo && byId[p.replyTo];
     var unread = isNew(p, keyOf(s, t), opt.seen);
-    var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "↩ ")
-      : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "↩ בתגובה ל") : null;
+    var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "")
+      : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
     return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
@@ -12233,7 +12240,7 @@ function renderThreadBody(s, t) {
           seal ? sealTag(p) : null,
           nameBtn(p.author),
           ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
-          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "↩ בתגובה ל" + first(target.author)) : null,
+          target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
           quoteMark(p),
@@ -12976,7 +12983,7 @@ function renderThreadBody(s, t) {
             h("div", { class: "bx" },
               mine || cont ? null : h("div", { class: "who" }, nameBtn(m.author)),
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
-              q ? quoteBlock(q, target ? target.id : null, "↩ ") : null,
+              q ? quoteBlock(q, target ? target.id : null, "") : null,
               contentEl(s, null, m),
               h("div", { class: "tm" },
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
@@ -15870,7 +15877,7 @@ function renderThreadBody(s, t) {
     }
     return h("div", { class: "main adm" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "חברים שהפסיקו לכתוב" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "חבר שלא כתב " + d.warn + " ימים מקבל מכתב אישי וחם, פעם אחת. אחרי " + d.alert + " ימים ההנהלה נשאלת כאן. אף אחד לא מוסר מעצמו. חבר שהוסר לא יכול להיכנס, וההודעות שלו נשארות. חשבון הבדיקה ״לדעת את השם״ לא נספר." }),
       h("div", { class: "panel" }, h("h4", null, "מתי"), h("div", { style: "padding:4px 16px 12px;display:flex;gap:18px;flex-wrap:wrap" },
@@ -16071,7 +16078,7 @@ function renderThreadBody(s, t) {
         h("h2", { text: cur.title })),
       h("nav", { class: "admin-crumbs", "aria-label": "מיקום" },
         h("button", { class: "act", type: "button", onclick: function () { open([]); } }, "ניהול"),
-        trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "›" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
+        trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "·" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
       h("p", { class: "legend", text: cur.desc }),
       tiles,
       cur.kids.some(function (k) { return k.switches; }) ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null);
@@ -16083,7 +16090,7 @@ function renderThreadBody(s, t) {
         decisionsEl(dec)),
       h("section", { class: "adm-sec" },
         h("div", { class: "adm-sec-head" }, h("h3", { class: "disc-head", text: "מה המנהל טיפל בו השבוע" }),
-          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא ›")),
+          h("button", { class: "adm-tool", type: "button", onclick: function () { go("__week"); toTop(); } }, "לסיכום המלא")),
         handledEl(3)),
       h("section", { class: "adm-sec" }, h("h3", { class: "disc-head", text: "המחלקות" }), tiles));
   }
@@ -16511,7 +16518,7 @@ function renderThreadBody(s, t) {
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
             h("button", { class: "btn quiet sm", type: "submit" }, "הוספה למכסה")),
           h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
-          h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console › Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
+          h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console, ואז Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
         h("div", { class: "prepay" + (ppLeft ? "" : " done") },
           h("div", { class: "prepay-nums" },
@@ -16573,7 +16580,7 @@ function renderThreadBody(s, t) {
             Object.keys(AI_ROUTES).forEach(function (k) { b.routes[k] = document.getElementById("route-" + k).value; });
             var gm = document.getElementById("gemini-model").value.trim();
             if (/^[a-z0-9.\-]+$/.test(gm)) { b.geminiModel = gm; b.geminiPicked = true; }
-            (state.billingLog = state.billingLog || []).push({ ts: Date.now(), text: "ניתוב המשימות: " + Object.keys(AI_ROUTES).map(function (k) { return PRICE_LABEL[k] + " → " + (b.routes[k] === "gemini" ? b.geminiModel + " (חינם)" : "Claude"); }).join(", ") });
+            (state.billingLog = state.billingLog || []).push({ ts: Date.now(), text: "ניתוב המשימות: " + Object.keys(AI_ROUTES).map(function (k) { return PRICE_LABEL[k] + ": " + (b.routes[k] === "gemini" ? b.geminiModel + " (חינם)" : "Claude"); }).join(", ") });
             adminLog("עדכן מי מבצע כל משימה של העוזר"); save(); render(); toast("נשמר");
           } }, "שמירה")))),
       h("div", { class: "panel" }, h("h4", null, "לפי חבר"),
@@ -16910,7 +16917,7 @@ function renderThreadBody(s, t) {
   function branchBack(q) {
     var src = q && q.t && thread(q.t), sp = src && space(src.spaceId);
     if (!src || !sp || !canSee(sp) || threadHidden(src)) return null;
-    return h("button", { class: "re branch-back", type: "button", onclick: function () { go(src.spaceId, src.id, q.p); } }, "↩ התגובה המקורית, בדיון ״" + src.title + "״");
+    return h("button", { class: "re branch-back", type: "button", onclick: function () { go(src.spaceId, src.id, q.p); } }, "התגובה המקורית, בדיון ״" + src.title + "״");
   }
 
   // ---------- a personal signature, offered once a member has written 50 messages ----------
@@ -20073,7 +20080,7 @@ function renderThreadBody(s, t) {
     return h("div", { class: "modal offline-intro", role: "dialog", "aria-modal": "true", "aria-label": "חדש: מצב אופליין" },
       h("h3", { text: "חדש: מצב אופליין" }),
       h("p", { class: "legend", text: (on ? "מצב אופליין כבר פועל אצלך: " : "") + "אפשר לקרוא ולכתוב בפורום גם בלי רשת. התוכן נשמר במחשב הזה, וכשהרשת חוזרת, מה שכתבת נשלח לבד." }),
-      h("p", { class: "legend", text: "במחשב משותף כדאי לכבות. אפשר לשנות בכל עת בהגדרות אישיות › החשבון." }),
+      h("p", { class: "legend", text: "במחשב משותף כדאי לכבות. אפשר לשנות בכל עת בהגדרות אישיות, בחלק ״החשבון״." }),
       h("div", { class: "row end" },
         h("button", { class: "side-empty-link", type: "button", onclick: function () { closeModal(); go("__settings"); } }, "להגדרות"),
         h("span", { class: "spacer" }),
@@ -20177,7 +20184,7 @@ function renderThreadBody(s, t) {
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { hiddenList = null; go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { hiddenList = null; go("__admin"); } }, "לניהול"),
         h("h2", { text: "שרשורים שנמחקו" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "מה שנמחק כאן אינו גלוי לאף חבר, ואין לו זכר באתר. שחזור מחזיר אותו בדיוק כפי שהיה, עם ההודעות שבו." }),
       list === null ? h("div", { class: "panel" }, skel(3)) :
@@ -20377,7 +20384,7 @@ function renderThreadBody(s, t) {
       h("p", { class: "qp-text", text: "״" + text + "״" }),
       h("div", { class: "qp-foot" },
         h("span", { class: "qp-who", text: x.author_name || "" }),
-        h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון ←")),
+        h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון")),
       h("button", { class: "qp-off", type: "button", onclick: function () { prefsOf(state.me).quotePopOff = true; save(); close(); } }, "לא להציג"));
     document.body.appendChild(card);
     requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("in"); }); });
@@ -20400,7 +20407,7 @@ function renderThreadBody(s, t) {
     var open = ui.quotesOf && by[ui.quotesOf] ? ui.quotesOf : null;
     if (open) return h("div", { class: "gl-quotes-of" },
       h("div", { class: "row", style: "gap:10px;align-items:center" },
-        h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "→ לכל הרשימה"),
+        h("button", { class: "act", type: "button", onclick: function () { ui.quotesOf = null; renderMain(); } }, "לכל הרשימה"),
         h("b", { text: user(open).name }), h("span", { class: "gl-fig", text: by[open].length === 1 ? "ציטוט נבחר אחד" : by[open].length + " ציטוטים נבחרים" })),
       h("ul", { class: "gl-quotes" }, by[open].map(function (x) {
         var t = String(x.excerpt || "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\|\||\*\*|__/g, "").replace(/\s+/g, " ").trim();
@@ -20438,7 +20445,7 @@ function renderThreadBody(s, t) {
     var d = bridgeData, members = state.users.filter(function (u) { return u.id !== AI; });
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { bridgeData = null; go("__admin"); } }, "→ לניהול"),
+        h("button", { class: "back", type: "button", onclick: function () { bridgeData = null; go("__admin"); } }, "לניהול"),
         h("h2", { text: "גשר מייל" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("p", { class: "legend", text: "החבר מקבל בכתובת המייל שבפרופיל שלו את ההודעות החדשות במרחבים שלו, ומשיב להן במייל כדי שהתשובה תתפרסם באתר בשמו. שים לב: תוכן הצ'אטים הפרטיים שלו מגיע לתיבת המייל שלו." }),
       !d ? h("div", { class: "panel" }, skel(3)) : h("div", { class: "panel" }, h("ul", { class: "inv-list" }, members.map(function (u) {

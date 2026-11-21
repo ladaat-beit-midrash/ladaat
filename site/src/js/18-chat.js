@@ -336,7 +336,7 @@
             h("div", { class: "bx" },
               mine || cont ? null : h("div", { class: "who" }, nameBtn(m.author)),
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
-              q ? quoteBlock(q, target ? target.id : null, "↩ ") : null,
+              q ? quoteBlock(q, target ? target.id : null, "") : null,
               contentEl(s, null, m),
               h("div", { class: "tm" },
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
