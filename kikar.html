@@ -7101,7 +7101,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     return did;
   }
   // coming back to the window: what came in while it was away is read now, if it is there in front of the member
-  function readOnReturn() { if (readOnScreen()) renderSide(); }
+  function readOnReturn() { if (readOnScreen()) { renderSide(); renderTop(); } }   // the top bar's counts and the bell follow the read too
   // the place in an open discussion goes to the server when the window goes to the background or closes (stopSave), for the other devices
   function stopToServer() { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) stopSave(ui.thread, true); }
   document.addEventListener("visibilitychange", function () { if (document.hidden) stopToServer(); });
@@ -19332,9 +19332,11 @@ function renderThreadBody(s, t) {
       var oFailed = !!(ot && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(ot.id));
       olStale = !ot || !ot.older || oFailed !== !!ol.querySelector("button");
     }
-    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() ? (softDock(), true) : softLive())) { renderSide(); applyPops(); return true; }
+    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() ? (softDock(), true) : softLive())) { renderSide(); renderTop(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
-    renderMain(); renderSide(); softDock(); applyPops();
+    // the top bar's counts and the bell too: what was read here (readOnScreen) changes them, and until now they waited for a page change
+    // (Yossi b1714918: "המספרים לא זזים"; the numbers rule, Moshe 22.11.2026)
+    renderMain(); renderSide(); renderTop(); softDock(); applyPops();
     return true;
   }
   function drawTimed(kind, fn) {

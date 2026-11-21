@@ -547,9 +547,11 @@
       var oFailed = !!(ot && window.LADAAT_DB.threadFailed && window.LADAAT_DB.threadFailed(ot.id));
       olStale = !ot || !ot.older || oFailed !== !!ol.querySelector("button");
     }
-    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() ? (softDock(), true) : softLive())) { renderSide(); applyPops(); return true; }
+    if (!olStale && s && (s.kind === "chat" ? document.getElementById("bubbles") : ui.thread && document.querySelector(".main .posts")) && (drawOnly() ? (softDock(), true) : softLive())) { renderSide(); renderTop(); applyPops(); return true; }
     if (!state.me || ui.modal || !document.getElementById("main")) return false;
-    renderMain(); renderSide(); softDock(); applyPops();
+    // the top bar's counts and the bell too: what was read here (readOnScreen) changes them, and until now they waited for a page change
+    // (Yossi b1714918: "המספרים לא זזים"; the numbers rule, Moshe 22.11.2026)
+    renderMain(); renderSide(); renderTop(); softDock(); applyPops();
     return true;
   }
   function drawTimed(kind, fn) {

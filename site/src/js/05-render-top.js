@@ -493,7 +493,7 @@
     return did;
   }
   // coming back to the window: what came in while it was away is read now, if it is there in front of the member
-  function readOnReturn() { if (readOnScreen()) renderSide(); }
+  function readOnReturn() { if (readOnScreen()) { renderSide(); renderTop(); } }   // the top bar's counts and the bell follow the read too
   // the place in an open discussion goes to the server when the window goes to the background or closes (stopSave), for the other devices
   function stopToServer() { var s = ui.thread && space(ui.space); if (s && s.kind !== "chat" && !go.drawing) stopSave(ui.thread, true); }
   document.addEventListener("visibilitychange", function () { if (document.hidden) stopToServer(); });
