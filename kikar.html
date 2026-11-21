@@ -14383,7 +14383,7 @@ function renderThreadBody(s, t) {
       : e && e.code === "not_granted" ? "לא ניתנה הרשאה לעוזר ה-AI בדף הזה."
       : e && e.code === "invalid_json" ? "התשובה לא הגיעה בפורמט הנכון. נסה שוב."
       : e && e.code === "no_credits" ? "אין מספיק קרדיטים. אפשר לקנות בדף הקרדיטים."
-      : e && (e.code === "free_quota" || e.code === "not_configured" || e.code === "model_day" || e.code === "too_big" || e.code === "private_chat") ? e.message
+      : e && (e.code === "free_quota" || e.code === "not_configured" || e.code === "model_day" || e.code === "too_big" || e.code === "private_chat" || e.code === "voice_empty") ? e.message
       : "לא הצלחתי לענות כרגע. נסה שוב בעוד רגע.";
   }
   function needSample() {

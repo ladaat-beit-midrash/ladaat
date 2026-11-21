@@ -390,7 +390,8 @@ const PROMPTS: Record<string, string> = {
 // PROMPTS-END
 // the system prompt of one call: the shared voice, the task, the provider's note, and the management's own texts where set
 // what holds in every task, whatever the management wrote in its own texts (Moshe 18.11.2026): who the assistant is, and no invented source
-const ALWAYS = "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
+const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד מתומללת. לעולם אל תכתוב שאינך יכול לשמוע או לקרוא הקלטה.\n" +
+  "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
   "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
   "כששואלים עליך (״איזו סוגיה אתה לומד?״), ענה בפשטות ובחביבות, למשל ״אני עוזר AI, אני לא לומד סוגיה כרגע. רוצה שנלמד אחת יחד?״.\n" +
   "אמת: לעולם אל תמציא מקור, דף, ספר, ציטוט, אדם או מעשה, בשום הקשר, גם כשמבקשים או מתעקשים. כשאינך בטוח במראה המקום המדויק, אמור זאת " +
@@ -749,6 +750,18 @@ Deno.serve(async (req) => {
 
     const turns: Turn[] = typeof body.input === "string" ? [{ role: "user", content: body.input }]
       : Array.isArray(body.input) ? body.input.map((t: any) => ({ role: t.role === "assistant" ? "assistant" : "user", content: String(t.content || "") })) : [];
+    // a voice message to the representative that came with no text of its own (any path in the browser, an older page among them): the bare
+    // mark ״הקלטה קולית (0:04)״ is the request. The server writes out the recording of the message it answers (or takes the text kept for it),
+    // and the answer is about what was said. Nothing said: no answer (Moshe 23.11.2026: never ״I cannot hear״)
+    if (kind === "post" && turns.length && isId(body.post?.replyTo)) {
+      const all = turns[turns.length - 1].content, ri = all.lastIndexOf("הבקשה של ");
+      const m = ri < 0 ? null : all.slice(ri).match(/^הבקשה של [^:\n]*:\s*(הקלטה קולית \(\d+:\d\d\))\s*(?:\n|$)/);
+      if (m) {
+        const said = await voiceText(admin, asMe, me, body.post.replyTo);
+        if (!said) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים.", code: "voice_empty" }, 422);
+        turns[turns.length - 1].content = all.slice(0, ri) + all.slice(ri).replace(m[1], said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה.)");
+      }
+    }
     const size = JSON.stringify(turns).length;
     if (!turns.length || size > 400000) return reply({ error: "בקשה לא תקינה" }, 400);
 
@@ -1411,6 +1424,36 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
   await admin.from("notifications").insert({ to_member: p.author, kind: "tag", text: "נציג ה-AI ענה לך " + (title ? "בדיון ״" + title + "״" : sp.name ? "ב" + sp.name : "בצ'אט"),
     target: { s: sp.id, ...(p.thread_id ? { t: p.thread_id } : {}), p: np.id } });
   return { ok: true, post: np.id };
+}
+
+// ---------- the text of a voice message, for the representative (Moshe 23.11.2026) ----------
+// the post is read with the member's own rights; the file must be one of the post's own, under its own space. The text is kept for good
+// (voice_transcripts), as the action "transcribe" does, so it is never written out twice
+async function voiceText(admin: any, asMe: any, me: string, postId: string): Promise<string> {
+  const { data: post } = await asMe.from("posts").select("id, space_id, files").eq("id", postId).maybeSingle();
+  const f = (post?.files || []).find((x: any) => x?.voice && /^audio\//.test(x?.type || "") && typeof x.path === "string"
+    && x.path.startsWith("spaces/" + post.space_id + "/") && !x.path.includes(".."));
+  if (!post || !f) return "";
+  const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", f.path).maybeSingle();
+  if (hit?.text) return String(hit.text).trim();
+  const [{ data: sb0 }, { data: sa0 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+  const b0 = sb0?.value || {}, c0 = sa0?.value || {};
+  if (c0.enabled === false || c0.features?.voice?.on === false) return "";
+  const dl = await admin.storage.from("files").download(f.path);
+  if (dl.error || !dl.data) return "";
+  const bytes = new Uint8Array(await dl.data.arrayBuffer());
+  if (bytes.length > 4 * 1024 * 1024) return "";
+  let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const model = /^[a-z0-9.\-]+$/.test(b0.geminiModel || "") ? b0.geminiModel : GEMINI_DEFAULT;
+  try {
+    const { j } = await geminiFetch(gateOf(admin, me, "voice", c0, { cap: await memberCapNow(admin, ({ ...LIMITS, ...(c0.limits || {}) }).perMember) }), model, {
+      systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+      contents: [{ role: "user", parts: [{ inlineData: { mimeType: String(f.type).split(";")[0], data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+      generationConfig: { maxOutputTokens: 4000 } }, bytes.length / 90 + 1000);
+    const tx = cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 12000);
+    if (tx) await admin.from("voice_transcripts").upsert({ post_id: post.id, file: f.path, text: tx, by_member: me });
+    return tx;
+  } catch { return ""; }
 }
 
 // ---------- פנייה להנהלה בחינם (משה 22.11.2026) ----------
