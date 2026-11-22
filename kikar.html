@@ -10904,7 +10904,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       er,
       h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
-      h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
+      h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
   }
   // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window once for every member, at the first visit after it went up,
   // that leads to the key guide above. Not for a member whose key is already connected, not for the test account "לדעת את השם", not on the
@@ -13850,10 +13850,10 @@ function renderThreadBody(s, t) {
   function aiOn(s) {
     if (!FEATURES.ai) return false;
     var c = aiCfg();
-    // a private chat between two is never sent to any model (מבנה-AI.md ז1), with or without consent; a group chat goes only with consent
-    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !oneOnOne(s)));
+    // a private place (a chat between two among them, since Moshe 23.11.2026; before it, never) goes only with the member's approval at that
+    // moment (aiGate), and only what he himself may see; the answer stays in that place, for those who may see it
+    return c.enabled && c.users[state.me] !== false && (!s || c.spaces[s.id] !== false);
   }
-  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2 && !isAiChat(s); }
   // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
   // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
   function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }
@@ -18998,7 +18998,6 @@ function renderThreadBody(s, t) {
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
     var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
     if (!tagged && !called && !mine && !room) return false;
-    if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
     if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
     if (room && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer

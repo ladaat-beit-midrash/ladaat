@@ -663,7 +663,6 @@
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
     var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
     if (!tagged && !called && !mine && !room) return false;
-    if (!t && oneOnOne(s)) { toast("בשיחה פרטית בין שניים " + c.name + " לא קורא ולא עונה, כדי לשמור על פרטיות השיחה."); return true; }
     if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
     if (room && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer

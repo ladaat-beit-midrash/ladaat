@@ -83,7 +83,7 @@ function modelLimits(model: string, c: any) {
 const MEMBER_STRONG = ["ask", "tsrc"];
 async function memberStrong(admin: any, c: any): Promise<string | null> {
   const strong = /^[a-z0-9.\-]+$/.test(c.askModel || "") ? c.askModel : "gemini-3.6-flash";
-  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
+  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys(c).length);
   const keep = Math.ceil(day * (Number(c.askStrongKeep) >= 0 && Number(c.askStrongKeep) <= 1 ? Number(c.askStrongKeep) : 0.6));
   const now = new Date(), la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
   const since = new Date(now.getTime() - (la.getTime() - new Date(la.getFullYear(), la.getMonth(), la.getDate()).getTime()));
@@ -167,9 +167,20 @@ async function routeElsewhere(admin: any, c: any, kind: string, turns: Turn[], s
 // helps only when it comes from a different project (AI Studio: "Create API key in new project") or from another Google account.
 // The gate counts each model's limits per key; the site's own day, reserve and minute are multiplied by the number of keys.
 type GKey = { n: number; key: string };
-function geminiKeys(): GKey[] {
-  const out: GKey[] = [];
-  for (let n = 1; n <= 9; n++) { const v = Deno.env.get(n === 1 ? "GEMINI_API_KEY" : "GEMINI_API_KEY_" + n); if (v && v.trim()) out.push({ n, key: v.trim() }); }
+function geminiKeys(c?: any): GKey[] {
+  const out: GKey[] = [], kept = c?.keyOwner && typeof c.keyOwner === "object" ? c.keyOwner : {};
+  for (let n = 1; n <= 9; n++) { const v = Deno.env.get(n === 1 ? "GEMINI_API_KEY" : "GEMINI_API_KEY_" + n); if (v && v.trim() && !kept[String(n)]) out.push({ n, key: v.trim() }); }
+  return out;
+}
+// a site key kept for one member (Moshe 23.11.2026, settings.ai.keyOwner: { "5": "<member id>" }): his own key, in every way
+function keptKeys(c: any, member: string | null): MKey[] {
+  const kept = c?.keyOwner && typeof c.keyOwner === "object" ? c.keyOwner : {}, out: MKey[] = [];
+  if (!member) return out;
+  for (const n of Object.keys(kept)) {
+    if (kept[n] !== member || !/^[1-9]$/.test(n)) continue;
+    const v = Deno.env.get(n === "1" ? "GEMINI_API_KEY" : "GEMINI_API_KEY_" + n);
+    if (v && v.trim()) out.push({ owner_id: member, key: v.trim(), own: true, site: true });
+  }
   return out;
 }
 async function takeGemini(g: Gate, model: string, tokens: number, again = true, keyN = 1, nKeys = 1): Promise<void> {
@@ -206,14 +217,15 @@ async function takeGemini(g: Gate, model: string, tokens: number, again = true, 
 // each model's day for its owner: the pool takes at most 60% of it (ai_keys_for), and a member takes at most settings.ai.limits.poolPerMember
 // calls a day from the pool (30 by default). A key whose quota is used is skipped for that model until Google's day turns (or two minutes,
 // for a minute's limit); a key Google refuses is marked and skipped until it is connected again. The keys never leave the server and are
-// never written to a log; the privacy rules (no private chats, nothing for married members) are checked before any call, as for every key.
-type MKey = { owner_id: string; key: string; own: boolean };
+// never written to a log. Private material the member himself may see (his chats, married-only content when he is married) may go through
+// any Gemini key since Moshe 23.11.2026, with his consent; the answer stays where only those who may see it read it.
+type MKey = { owner_id: string; key: string; own: boolean; site?: boolean };
 async function memberKeys(g: Gate, model: string): Promise<MKey[]> {
   if (!g.member || g.auto || g.bg) return [];
   const L = { poolPerMember: 30, ...(g.c?.limits || {}) };
   const { data, error } = await g.admin.rpc("ai_keys_for", { p_member: g.member, p_model: model,
     p_share: Math.max(1, Math.floor(modelLimits(model, g.c).rpd * 0.6)), p_member_day: Math.max(0, Number(L.poolPerMember) || 0) });
-  return error || !Array.isArray(data) ? [] : data;
+  return keptKeys(g.c, g.member).concat(error || !Array.isArray(data) ? [] : data);
 }
 function nextGoogleDay(): string {
   const now = new Date(), la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
@@ -221,19 +233,20 @@ function nextGoogleDay(): string {
   return new Date(since + 86400000 + 60000).toISOString();
 }
 async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number, onChunk?: (all: string) => void): Promise<{ r: Response; j: any }> {
-  const keys = geminiKeys();
+  const keys = geminiKeys(g.c);
   const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + (onChunk ? ":streamGenerateContent?alt=sse" : ":generateContent"), {
     method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
   for (const mk of await memberKeys(g, model)) {
     let r: Response;
     try { r = await send(mk.key); } catch { continue; }
+    if (!r.ok && mk.site) { await r.body?.cancel(); continue; }   // the kept site key: no marks in the members' table
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), why = JSON.stringify(j?.error || {});
       if (r.status === 429) await g.admin.rpc("ai_key_skip", { p_owner: mk.owner_id, p_model: model, p_until: /PerDay/i.test(why) ? nextGoogleDay() : new Date(Date.now() + 120000).toISOString(), p_bad: false });
       else if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key/i.test(why)) await g.admin.rpc("ai_key_skip", { p_owner: mk.owner_id, p_model: model, p_until: null, p_bad: true });
       continue;   // the next key, and at the end the site's own
     }
-    await g.admin.rpc("ai_key_used", { p_owner: mk.owner_id, p_user: g.member, p_model: model });
+    if (!mk.site) await g.admin.rpc("ai_key_used", { p_owner: mk.owner_id, p_user: g.member, p_model: model });
     return await geminiRead(r, onChunk);
   }
   if (!keys.length) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
@@ -802,7 +815,8 @@ Deno.serve(async (req) => {
         // the member's own chat with the representative (Moshe 18.11.2026): he is its only member, so nothing of anyone else is in it
         const own = (id: string) => n[id] === 1 && only[id] === me;
         ownRoom = !!body.post && chats.includes(body.post.space) && own(body.post.space);
-        if (chats.some((id: string) => (n[id] || 0) <= 2 && !own(id))) return reply({ error: "שיחה פרטית בין שניים לא נשלחת לעוזר.", code: "private_chat" }, 403);
+        // a chat between two (Moshe 23.11.2026): like any private place, with the member's consent below, and only if he is in it
+        // (can_see_space, below); before it, never
       }
       const priv = (rows || []).filter((r: any) => !r.is_public);
       openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
@@ -1721,7 +1735,7 @@ async function guardRoom(admin: any, key: string, c: any): Promise<void> {
   const { strong } = guardModels(c);
   const { data: used } = await admin.rpc("guard_model_used", { key, p_model: strong });
   // the strong model's day on all keys together (update-110), less the reserve
-  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys().length);
+  const day = modelLimits(strong, c).rpd * Math.max(1, geminiKeys(c).length);
   if (Number(used) >= day - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
 }
 // one call: models in order; "busy" waits and tries again; the strong model's day being used stops the run (GuardStop)

@@ -41,10 +41,10 @@
   function aiOn(s) {
     if (!FEATURES.ai) return false;
     var c = aiCfg();
-    // a private chat between two is never sent to any model (מבנה-AI.md ז1), with or without consent; a group chat goes only with consent
-    return c.enabled && c.users[state.me] !== false && (!s || (c.spaces[s.id] !== false && !oneOnOne(s)));
+    // a private place (a chat between two among them, since Moshe 23.11.2026; before it, never) goes only with the member's approval at that
+    // moment (aiGate), and only what he himself may see; the answer stays in that place, for those who may see it
+    return c.enabled && c.users[state.me] !== false && (!s || c.spaces[s.id] !== false);
   }
-  function oneOnOne(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length <= 2 && !isAiChat(s); }
   // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
   // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
   function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }

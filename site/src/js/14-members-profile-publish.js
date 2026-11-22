@@ -283,7 +283,7 @@
       er,
       h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
-      h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
+      h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
   }
   // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window once for every member, at the first visit after it went up,
   // that leads to the key guide above. Not for a member whose key is already connected, not for the test account "לדעת את השם", not on the
