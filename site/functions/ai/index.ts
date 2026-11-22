@@ -212,14 +212,15 @@ async function takeGemini(g: Gate, model: string, tokens: number, again = true, 
 // one request to Gemini, through the gate. The keys in turn: a key whose day (for this model) is used, or that Google answers with 429,
 // passes the turn to the next one; on the last key, one more try after a short pause (that try takes its own place)
 // ---------- the members' own Gemini keys, and the keys they donated (update-221; Moshe 23.11.2026) ----------
-// A request of a member (not a task that runs by itself) goes first through the member's own key, then through up to three keys other
+// A request of a member (not a task that runs by itself) goes first through the member's own keys, in turn (update-223: up to five; the
+// one used longest ago first), then through up to three keys other
 // members donated to the site (the one that waited longest first), and only then through the site's keys and the gate. A key keeps 40% of
 // each model's day for its owner: the pool takes at most 60% of it (ai_keys_for), and a member takes at most settings.ai.limits.poolPerMember
 // calls a day from the pool (30 by default). A key whose quota is used is skipped for that model until Google's day turns (or two minutes,
 // for a minute's limit); a key Google refuses is marked and skipped until it is connected again. The keys never leave the server and are
 // never written to a log. Private material the member himself may see (his chats, married-only content when he is married) may go through
 // any Gemini key since Moshe 23.11.2026, with his consent; the answer stays where only those who may see it read it.
-type MKey = { owner_id: string; key: string; own: boolean; site?: boolean };
+type MKey = { key_id?: string; owner_id: string; key: string; own: boolean; site?: boolean };
 async function memberKeys(g: Gate, model: string): Promise<MKey[]> {
   if (!g.member || g.auto || g.bg) return [];
   const L = { poolPerMember: 30, ...(g.c?.limits || {}) };
@@ -242,11 +243,11 @@ async function geminiFetch(g: Gate, model: string, payload: Record<string, unkno
     if (!r.ok && mk.site) { await r.body?.cancel(); continue; }   // the kept site key: no marks in the members' table
     if (!r.ok) {
       const j = await r.json().catch(() => ({})), why = JSON.stringify(j?.error || {});
-      if (r.status === 429) await g.admin.rpc("ai_key_skip", { p_owner: mk.owner_id, p_model: model, p_until: /PerDay/i.test(why) ? nextGoogleDay() : new Date(Date.now() + 120000).toISOString(), p_bad: false });
-      else if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key/i.test(why)) await g.admin.rpc("ai_key_skip", { p_owner: mk.owner_id, p_model: model, p_until: null, p_bad: true });
+      if (r.status === 429) await g.admin.rpc("ai_key_skip", { p_key: mk.key_id, p_model: model, p_until: /PerDay/i.test(why) ? nextGoogleDay() : new Date(Date.now() + 120000).toISOString(), p_bad: false });
+      else if (r.status === 401 || r.status === 403 || /API_KEY_INVALID|API key/i.test(why)) await g.admin.rpc("ai_key_skip", { p_key: mk.key_id, p_model: model, p_until: null, p_bad: true });
       continue;   // the next key, and at the end the site's own
     }
-    if (!mk.site) await g.admin.rpc("ai_key_used", { p_owner: mk.owner_id, p_user: g.member, p_model: model });
+    if (!mk.site) await g.admin.rpc("ai_key_used", { p_key: mk.key_id, p_user: g.member, p_model: model });
     return await geminiRead(r, onChunk);
   }
   if (!keys.length) throw new AIError("not_configured", "החיבור ל-Gemini עוד לא הוגדר בשרת");
@@ -726,17 +727,23 @@ Deno.serve(async (req) => {
         await r.body?.cancel(); ok = r.ok; status = r.status;
       } catch { return reply({ error: "לא הצלחתי להגיע ל-Google כרגע. נסה שוב בעוד רגע." }, 502); }
       if (!ok) return reply({ error: status === 429 ? "Google עמוס כרגע. נסה שוב בעוד דקה." : "המפתח לא עבד. כדאי לבדוק שהעתקת את כולו, בלי רווח בסוף, ולנסות שוב." }, 400);
-      const { error: se } = await admin.rpc("ai_key_save", { p_member: me, p_key: key, p_last4: key.slice(-4) });
+      const { data: sv, error: se } = await admin.rpc("ai_key_save", { p_member: me, p_key: key, p_last4: key.slice(-4) });
       if (se) return reply({ error: "המפתח עבד, אבל לא נשמר. נסה שוב בעוד רגע." }, 500);
+      if (sv === "too_many") return reply({ error: "אפשר לחבר עד 5 מפתחות. כדי להוסיף, נתק קודם אחד מהם." }, 400);
       const { data: st } = await admin.rpc("ai_key_status", { p_member: me });
-      return reply(st || { on: true });
+      return reply({ ...(st || { on: true }), same: sv === "same" });
     }
     if (body.action === "key_donate") {
       await admin.rpc("ai_key_donate", { p_member: me, p_on: body.on === true });
       const { data: st } = await admin.rpc("ai_key_status", { p_member: me });
       return reply(st || { on: false });
     }
-    if (body.action === "key_drop") { await admin.rpc("ai_key_drop", { p_member: me }); return reply({ on: false }); }
+    // one key (body.id), or all of them
+    if (body.action === "key_drop") {
+      await admin.rpc("ai_key_drop", { p_member: me, p_id: isId(body.id) ? body.id : null });
+      const { data: st } = await admin.rpc("ai_key_status", { p_member: me });
+      return reply(st || { on: false });
+    }
     // the text of a voice message (update-45.sql): one audio file in a post the member may read goes to Gemini once, is written
     // out and lightly tidied, and the result is kept for good, so it is never paid for twice. It runs on the free Gemini
     // quota like the other member actions (no credits, nothing for the management), under the same daily, per-member and per-minute limits.

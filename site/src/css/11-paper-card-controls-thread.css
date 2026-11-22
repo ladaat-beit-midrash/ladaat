@@ -587,6 +587,17 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-on { display: flex; justify-content: space-between; align-items: center; margin: 0 20px; padding: 10px 0 8px; font-size: .95rem; }
 .key-on .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 8px; vertical-align: middle; }
 .key-on .act { color: var(--muted); }
+/* several keys (update-223): the list, one quiet "ניתוק" each; "הוספת מפתח נוסף" as a quiet action with its one-line condition */
+.key-list-h { margin: 6px 20px 2px; font-weight: 600; }
+.key-list { list-style: none; margin: 0 20px; padding: 0; }
+.key-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: .95rem; }
+.key-list li:first-child { border-top: 0; }
+.key-list .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 8px; vertical-align: middle; }
+.key-list .act { color: var(--muted); }
+.key-bad { color: var(--muted); font-size: .88rem; }
+.key-more { display: flex; align-items: center; gap: 10px; margin: 2px 20px 4px; font-size: .9rem; color: var(--muted); }
+.key-more .act { color: var(--accent); font-weight: 600; }
+.key-panel > .key-warn { margin: 8px 20px 10px; line-height: 1.7; }
 /* the member's own actions on his page (Moshe 22.11.2026; 14-members-profile-publish: profileActions): rows with a sign, a blue name and a line,
    fine lines between them, no frames; "יציאה מהחשבון" alone at the end, small and grey. "עריכת הפרופיל" is a page of its own (__editprofile) */
 .pf-actions { margin-top: 10px; }

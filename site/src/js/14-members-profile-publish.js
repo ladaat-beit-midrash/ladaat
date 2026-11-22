@@ -175,7 +175,7 @@
   // A free key from Google AI Studio: the member pastes it, the server checks it with Google and keeps it encrypted in the Vault. It never
   // comes back to the page; the page knows only that it is connected, its last four, and whether it is given to the site. Given, it helps
   // other members when their share runs out (a number of uses a month is all the giver sees). Off, or disconnected, it leaves the pool at once.
-  var keyState = null, keyBusy = false, keyDemo = false;   // keyDemo: the guide shown on the demo site (ladaatKeyGuideDemo), with no server
+  var keyState = null, keyBusy = false, keyDemo = false, keyAdding = false;   // keyDemo: the guide shown on the demo site (ladaatKeyGuideDemo), with no server
   // The guide (Moshe 23.11.2026: the members "do not understand anything, act like robots, and do not read English"): one action in each
   // step, in very short Hebrew lines, with no word a member must already know. Each step that has a place to click shows Moshe's own
   // screenshot of Google's page with one thin arrow on the exact button: the one exception to "no arrows on the site", only here. Every
@@ -239,61 +239,84 @@
   }
   function keyPanel(page) {
     if (!(LIVE || keyDemo) || !FEATURES.ai || !aiCfg().enabled || offlineNow()) return null;
-    if (!keyState && keyDemo) keyState = { on: false };
+    if (!keyState && keyDemo) keyState = { on: false, keys: [] };
     if (!keyState) { keyState = { loading: true }; window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) { keyState = st || { on: false }; renderMain(); }, function () { keyState = { on: false }; renderMain(); }); }
     var head = page ? null : h("h4", null, "עוזר AI: מפתח אישי");
     if (keyState.loading) return h("div", { class: "panel prefs-panel key-panel" }, head, h("p", { class: "sub", text: "רגע…" }));
     var er = h("div", { class: "err", id: "key-err", "aria-live": "polite" });
-    if (keyState.on) return h("div", { class: "panel prefs-panel key-panel" }, head,
-      h("div", { class: "key-on" },
-        h("span", null, h("span", { class: "dot" }), "מחובר. המפתח שמסתיים ב-", h("bdi", { dir: "ltr", text: keyState.last4 || "" })),
-        h("button", { class: "act", type: "button", disabled: keyBusy, onclick: function () { keyCall({ action: "key_drop" }, er).then(function () { toast("המפתח נותק ונמחק"); }, function () {}); } }, "ניתוק")),
-      keyState.bad ? h("div", { class: "err", text: "Google הפסיק לקבל את המפתח הזה. אפשר לנתק ולחבר מפתח חדש." }) : null,
-      h("p", { class: "sub", text: "עוזר AI עונה לך דרך המפתח שלך, וכשהמכסה החינמית שלו נגמרת באותו יום, ממשיך כרגיל דרך האתר." }),
+    var keys = keyState.keys || (keyState.on ? [{ id: null, last4: keyState.last4, bad: keyState.bad }] : []);
+    if (!keys.length) keyAdding = false;
+    // several keys (Moshe 23.11.2026, update-223): the list, each with its last four and its own "ניתוק"; the representative takes them in turn
+    var mine = keys.length ? h("div", { class: "panel prefs-panel key-panel" }, head,
+      h("p", { class: "key-list-h", text: keys.length === 1 ? "המפתח שלך מחובר." : "המפתחות שלך מחוברים (" + keys.length + ")." }),
+      h("ul", { class: "key-list" }, keys.map(function (k) {
+        return h("li", null,
+          h("span", null, h("span", { class: "dot" }), "המפתח שמסתיים ב-", h("bdi", { dir: "ltr", text: k.last4 || "" }),
+            k.bad ? h("span", { class: "key-bad", text: " · Google הפסיק לקבל אותו. אפשר לנתק אותו." }) : null),
+          h("button", { class: "act", type: "button", disabled: keyBusy, onclick: function () {
+            keyCall({ action: "key_drop", id: k.id || undefined }, er).then(function () { toast("המפתח נותק ונמחק"); }, function () {});
+          } }, "ניתוק"));
+      })),
+      h("p", { class: "sub", text: keys.length > 1
+        ? "עוזר AI עונה לך דרך המפתחות שלך, אחד אחרי השני. כשהמכסה של כולם נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר."
+        : "עוזר AI עונה לך דרך המפתח שלך. כשהמכסה שלו נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר." }),
+      // on by default (Moshe 23.11.2026), and plain about it: on, and it can be turned off at any moment
       h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: !!keyState.donate, disabled: keyBusy, onchange: function (e) {
           var on = e.target.checked;
           keyCall({ action: "key_donate", on: on }, er).then(function () { toast(on ? "תודה. המפתח שלך יעזור גם לחברים אחרים" : "המפתח שלך כבר לא משמש חברים אחרים"); }, function () {});
         } }),
         h("span", null, "לאפשר לחברים אחרים להשתמש במפתח שלך", h("small", { text: keyState.donate
-          ? "תורם. השתמשו בו החודש " + (keyState.helped || 0) + " פעמים. אפשר לכבות בכל רגע."
-          : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
-      er);
+          ? "דלוק. המפתח שלך עוזר לחברים אחרים כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
+          : "כבוי. אם תדליק, המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
+      keyAdding || keys.length >= 5 ? null : h("div", { class: "key-more" },
+        h("button", { class: "act", type: "button", onclick: function () { keyAdding = true; renderMain(); } }, "הוספת מפתח נוסף"),
+        h("span", { text: "מפתח נוסף עוזר רק אם הוא מפרויקט חדש ב-Google." })),
+      keyAdding ? null : er) : null;
+    if (keys.length && !keyAdding) return mine;
+    var adding = keys.length > 0;
     var inp = h("input", { id: "key-box", dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
     function step(st, i) {
       var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
-      var word = st.word ? h("div", { class: "key-word" }, h("bdi", { dir: "ltr", text: st.word }),
+      // another key needs another project, so another name: ladaat2, ladaat3...
+      var w = st.word && adding ? st.word + (keys.length + 1) : st.word;
+      var word = w ? h("div", { class: "key-word" }, h("bdi", { dir: "ltr", text: w }),
         h("button", { class: "btn sm", type: "button", onclick: function () {
-          var w = st.word;
           (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(w) : Promise.reject()).then(function () { toast("הועתק. עכשיו אפשר להדביק בשורה של Google (Ctrl+V)"); }, function () { toast("כתוב את המילה " + w); });
         } }, "העתקה")) : null;
-      var keys = st.keys ? h("div", { class: "key-keys", dir: "ltr" }, st.keys.map(function (k, j) { return [j ? h("span", { class: "plus", text: "+" }) : null, h("kbd", { text: k })]; })) : null;
+      var kb = st.keys ? h("div", { class: "key-keys", dir: "ltr" }, st.keys.map(function (k, j) { return [j ? h("span", { class: "plus", text: "+" }) : null, h("kbd", { text: k })]; })) : null;
       return h("li", null,
         st.shot ? keyShot(st.shot) : null,
         h("div", { class: "key-say" },
           h("span", { class: "key-n", text: String(i + 1) }),
           h("div", null,
             st.lines.map(function (l) { return h("p", null, keyText(l)); }),
-            link, word, keys,
+            link, word, kb,
             (st.after || []).map(function (l) { return h("p", null, keyText(l)); }),
             st.warn ? h("p", { class: "key-warn" }, keyText(st.warn)) : null,
             st.sub ? h("p", { class: "key-sub" }, keyText(st.sub)) : null)));
     }
-    return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
+    var form = h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
       e.preventDefault();
       var v = inp.value.replace(/\s+/g, "");
       inp.value = "";   // the key is not kept on the page, also when it did not work
       if (!v) { er.textContent = "צריך להדביק את המפתח שהעתקת."; return; }
-      keyCall({ action: "key_set", key: v }, er).then(function () { toast("המפתח חובר"); }, function () {});
+      keyCall({ action: "key_set", key: v }, er).then(function (st) { keyAdding = false; renderMain(); toast(st && st.same ? "המפתח הזה כבר מחובר" : "המפתח חובר"); }, function () {});
     } },
-      head,
-      h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
+      adding ? h("h4", null, "מפתח נוסף") : head,
+      adding
+        ? h("p", { class: "key-warn" }, keyText("מפתח נוסף עוזר רק אם יצרת אותו בפרויקט חדש: בצעד 3 בוחרים ״Create API key in new project״, ובצעד 5 כותבים שם חדש. מפתח מאותו פרויקט חולק את אותה מכסה, ולא מוסיף כלום."))
+        : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
-      h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
+      h("div", { class: "key-stuck" },
+        adding ? h("button", { class: "act", type: "button", onclick: function () { keyAdding = false; renderMain(); } }, "ביטול") : null,
+        h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
+      adding ? null : h("p", { class: "sub key-note", text: "אחרי החיבור, המפתח שלך יעזור גם לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות את זה בכל רגע." }),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
+    return adding ? h("div", null, mine, form) : form;
   }
   // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window once for every member, at the first visit after it went up,
   // that leads to the key guide above. Not for a member whose key is already connected, not for the test account "לדעת את השם", not on the
@@ -338,7 +361,7 @@
   }
   if (LIVE) setTimeout(function () { keyNoteTick(); setInterval(keyNoteTick, 10000); }, 6000);
   // for a look in the demonstration (kikar.html without login): window.ladaatKeyNoteDemo() shows the window
-  else { window.ladaatKeyNoteDemo = keyNote; window.ladaatKeyGuideDemo = function () { keyDemo = true; go("__aikey"); }; }
+  else { window.ladaatKeyNoteDemo = keyNote; window.ladaatKeyGuideDemo = function (st) { keyDemo = true; keyState = st || null; keyAdding = false; go("__aikey"); }; }   // ladaatKeyGuideDemo(st): st is a state to show, e.g. { on: true, keys: [...], donate: true }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------
   // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
   // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows

@@ -19,7 +19,7 @@ const FAKE = "AQ.TESTfake" + "Q".repeat(40);   // the new form of Google's keys,
     const r = await fetch(lib.SB + "/functions/v1/ai", { method: "POST", headers: { apikey: lib.anonKey(), Authorization: "Bearer " + s.access_token, "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: r.status, j: await r.json().catch(() => ({})) };
   };
-  await sql(STAGING, `select ai_key_drop('${me}')`);
+  await sql(STAGING, `select ai_key_drop('${me}', null)`);
   // 1
   const r1 = await call({ action: "key_set", key: FAKE });
   if (r1.status !== 400 || !/המפתח לא עבד/.test(r1.j.error || "")) fail("מפתח לא תקין לא נדחה כמו שצריך: " + r1.status + " " + (r1.j.error || ""));
@@ -34,12 +34,20 @@ const FAKE = "AQ.TESTfake" + "Q".repeat(40);   // the new form of Google's keys,
   const st3 = (await call({ action: "key_status" })).j;
   if (!st3.bad) fail("מפתח שגוגל דחה לא סומן");
   if (r3.status !== 200 || !r3.j.text) console.log("שימו לב: הבקשה לא נענתה דרך מפתחות האתר (" + r3.status + " " + (r3.j.error || "") + "), אולי מכסה");
+  // 4b: several keys (update-223): a second one, then one of them disconnected
+  await sql(STAGING, `select ai_key_save('${me}', '${FAKE}2', '')`);
+  const two = (await call({ action: "key_status" })).j;
+  if (!two.keys || two.keys.length !== 2) fail("מפתח שני לא נוסף לרשימה");
+  else {
+    const one = (await call({ action: "key_drop", id: two.keys[1].id })).j;
+    if (!one.keys || one.keys.length !== 1) fail("ניתוק של מפתח אחד לא השאיר את השני");
+  }
   // 4
   await sql(STAGING, `update member_ai_keys set bad = false where member_id = '${me}'`);
   await call({ action: "key_donate", on: true });
   const other = (await sql(STAGING, `select id from profiles where removed_at is null and id <> '${me}' limit 1`))[0].id;
   const pool = async () => (await sql(STAGING, `select count(*)::int n from ai_keys_for('${other}', 'm', 10, 10) where owner_id = '${me}'`))[0].n;
-  if ((await pool()) !== 1) fail("מפתח שנתרם לא נכנס למאגר");
+  if ((await pool()) < 1) fail("מפתח שנתרם לא נכנס למאגר");
   await call({ action: "key_donate", on: false });
   if ((await pool()) !== 0) fail("כיבוי התרומה לא הוציא את המפתח מהמאגר");
   await call({ action: "key_donate", on: true });
