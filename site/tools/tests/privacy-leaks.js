@@ -215,10 +215,42 @@ async function aiPublic() {
     const answers = await sql(STAGING, "select text from posts where space_id = " + q(lobby.id) + " and by_ai and created_at > " + q(before));
     console.log("  תשובות הנציג בצ'אט הציבורי: " + answers.length);
     const h = hits(answers); if (h.length) leak("married-public", "תשובת הנציג בצ'אט בית המדרש", h.join("; "));
+    // the control: the same question in the married member's OWN chat with the representative (he is its only member) does bring his
+    // closed forum. Without it, a clean public answer could be a search that finds nothing at all
+    const p2 = await L.pageAs("married");
+    await p2.evaluate((m) => { location.hash = "#m-" + m; }, F.aichatP);
+    await p2.waitForTimeout(4000); await L.closeOverlays(p2, 4, 0).catch(() => {});
+    const own = p2.locator('#main [id^="reply-"]').first();
+    if (await own.count()) {
+      const t2 = new Date().toISOString();
+      await own.click(); await p2.keyboard.insertText("מצא לי דיון על " + MARK); await p2.keyboard.press("Enter"); n++;
+      let ownAns = [];
+      for (let i = 0; i < 12 && !ownAns.length; i++) { await p2.waitForTimeout(3000); ownAns = await sql(STAGING, "select text from posts where space_id = " + q(F.aichat) + " and by_ai and created_at > " + q(t2)); }
+      const found = hits(ownAns).filter((x) => /FORUM|CIRCLE|id forumT|id circleT/.test(x));
+      console.log("  ביקורת בשיחה הפרטית של הנשוי עם הנציג: " + (found.length ? "הפורום הסגור שלו נמצא (" + found.join("; ") + ")" : "⚠ לא נמצא (" + (ownAns[0] ? String(ownAns[0].text).slice(0, 80) : "אין תשובה") + "): הבדיקה הציבורית לא מכריעה"));
+    } else console.log("  ⚠ השיחה הפרטית של הנשוי עם הנציג לא נפתחה: הביקורת לא רצה");
+    await p2.context().close();
   } finally {
     await sql(STAGING, was && was.t != null ? "update settings set value = jsonb_set(value, '{answerTag}', " + q(JSON.stringify(was.t)) + "::jsonb) where key = 'ai'" : "update settings set value = value - 'answerTag' where key = 'ai'");
   }
   return n;
+}
+
+// ---------- 2g. staging never reaches the live site (23.11.2026: four functions on staging called the live project by mistake) ----------
+// Any database function or setting on staging that names the live project fails the test; the live site's address (a link in a mail's
+// text, which calls nothing) is listed as a warning
+async function liveRefs() {
+  const LIVE_REF = "jclvtrmxlqnuxopfcwyv", LIVE_SITE = "divine-sunset-7d29";
+  const fns = await sql(STAGING, `select n.nspname || '.' || p.proname f, position('${LIVE_REF}' in pg_get_functiondef(p.oid)) > 0 ref
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where p.prokind = 'f' and n.nspname in ('public', 'private')
+      and (position('${LIVE_REF}' in pg_get_functiondef(p.oid)) > 0 or position('${LIVE_SITE}' in pg_get_functiondef(p.oid)) > 0)`);
+  fns.filter((x) => x.ref).forEach((x) => leak("staging", "פונקציה באתר הניסיון פונה לפרויקט החי", x.f));
+  const sets = await sql(STAGING, `select key from settings where position('${LIVE_REF}' in value::text) > 0`);
+  sets.forEach((x) => leak("staging", "הגדרה באתר הניסיון מפנה לפרויקט החי", x.key));
+  const links = fns.filter((x) => !x.ref).map((x) => x.f);
+  if (links.length) console.log("  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: " + links.join(", ") + ")");
+  return fns.length + sets.length;
 }
 
 // ---------- 2d. the site's pages, as the single member sees them ----------
@@ -275,13 +307,14 @@ async function pages() {
     report[who] = { nt, nf: nf.n };
   }
   console.log("\n  מקורות המיילים והסיכומים: " + (await mailSources()));
+  await liveRefs(); console.log("  פניות מאתר הניסיון לפרויקט החי: נבדקו");
   if (!API_ONLY) { const np = await pages(); console.log("  דפי האתר אצל הרווק: " + np); }
   if (process.argv.includes("--ai")) console.log("  שאלות לנציג בצ'אט הציבורי (מהנשוי): " + (await aiPublic()));
   await L.close();
   const secs = Math.round((Date.now() - t0) / 1000);
   if (found.length) {
     console.log("\n✗ נמצאו " + found.length + " דליפות (" + secs + " שניות):");
-    found.slice(0, 60).forEach((f) => console.log("  ✗ " + ({ anon: "מבחוץ", single: "רווק", mail: "מייל/סיכום", "married-public": "תשובה ציבורית" }[f.who] || f.who) + " · " + f.route + " · " + f.what));
+    found.slice(0, 60).forEach((f) => console.log("  ✗ " + ({ anon: "מבחוץ", single: "רווק", mail: "מייל/סיכום", "married-public": "תשובה ציבורית", staging: "אתר הניסיון" }[f.who] || f.who) + " · " + f.route + " · " + f.what));
     process.exit(1);
   }
   console.log("\n✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (" + secs + " שניות).");
