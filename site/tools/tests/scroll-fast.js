@@ -2,6 +2,9 @@
 // build first) on the fake server, in a window in focus. The member scrolls up fast with the wheel through a long talk:
 //   P  the chat side panel, 300 messages (it lays 60 earlier ones above each time the top comes near)
 //   T  a discussion of 300 messages (drawn in windows: the earlier ones open above when their line comes into view)
+//   F  the forum's list of discussions, 150 of them (live replies move a discussion to the top)
+//   H  the home page (live replies and chat messages change what it shows)
+// What is followed on the screen: the messages (by their id); in the lists, the rows and cards (by their id or data-t, else by their text)
 // Every frame, after it is painted, records where each message on the screen stands. Scrolling up, the content can only move down: a
 // frame in which the messages seen in both frames move up (more than 4 px), or the screen holds none of the messages of the frame before
 // while not at the top, is a jump. Programmatic scrolls made meanwhile are listed with their caller.
@@ -29,12 +32,13 @@ const PROBE = () => {
   const d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
   Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get() { return d.get.call(this); }, set(v) { if (window.__rec) { window.__log.push("scrollTop= · " + who()); window.__at.push([window.__rec.length, "scrollTop=", Math.round(d.get.call(this)), Math.round(v), who()]); } d.set.call(this, v); } });
   // per painted frame: { id: top } of the messages seen in the scroller, and its scroll position
-  window.__watch = (scSel) => {
+  const keyOf = (e) => e.id || (e.dataset && e.dataset.t) || "~" + String(e.className).slice(0, 30) + "|" + e.textContent.replace(/\s+/g, " ").trim().slice(0, 60);
+  window.__watch = (scSel, items) => {
     window.__rec = [];
     const loop = () => {
       if (!window.__rec) return;   // stopped
       const sc = document.querySelector(scSel);
-      if (sc) { const r = sc.getBoundingClientRect(), seen = {}; sc.querySelectorAll("[id^='post-']").forEach((e) => { const b = e.getBoundingClientRect(); if (b.bottom > r.top && b.top < r.bottom) seen[e.id] = Math.round(b.top - r.top); }); window.__rec.push({ y: Math.round(sc.scrollTop), h: sc.clientHeight, seen, info: window.__info ? Object.keys(seen).slice(0, 3).map((id) => { const e = document.getElementById(id), p = e.previousElementSibling, q = e.nextElementSibling; return id.slice(5, 9) + " h" + Math.round(e.getBoundingClientRect().height) + " " + e.className + " | prev " + (p ? p.className + " h" + Math.round(p.getBoundingClientRect().height) : "-") + " | next " + (q ? q.className + " @" + Math.round(q.getBoundingClientRect().top - r.top) : "-"); }) : undefined }); }
+      if (sc) { const r = sc.getBoundingClientRect(), seen = {}, twice = {}; sc.querySelectorAll(items || "[id^='post-']").forEach((e) => { const b = e.getBoundingClientRect(); if (!(b.bottom > r.top && b.top < r.bottom && b.height)) return; const k = keyOf(e); if (k in seen) twice[k] = 1; seen[k] = Math.round(b.top - r.top); }); for (const k in twice) delete seen[k]; window.__rec.push({ y: Math.round(sc.scrollTop), h: sc.clientHeight, seen, info: window.__info ? Object.keys(seen).filter((id) => document.getElementById(id)).slice(0, 3).map((id) => { const e = document.getElementById(id), p = e.previousElementSibling, q = e.nextElementSibling; return id.slice(5, 9) + " h" + Math.round(e.getBoundingClientRect().height) + " " + e.className + " [" + [...e.querySelectorAll(".who, .av-btn, .av-space, .day-line, img")].map((x) => String(x.className || x.tagName).split(" ")[0] + (x.tagName === "IMG" ? ":" + Math.round(x.getBoundingClientRect().height) + "@" + Math.round(x.getBoundingClientRect().top - r.top) + (x.complete ? "c" : "") + (x.getAttribute("src") ? "s" : "") : "")).join(",") + "]" + " | prev " + (p ? p.className + " h" + Math.round(p.getBoundingClientRect().height) : "-") + " | next " + (q ? q.className + " @" + Math.round(q.getBoundingClientRect().top - r.top) : "-"); }) : undefined }); }
       window.__raf = requestAnimationFrame(() => { const ch = new MessageChannel(); ch.port1.onmessage = loop; ch.port2.postMessage(0); });
     };
     loop();
@@ -53,13 +57,15 @@ function judge(rec, dir, drag) {
   return bad;
 }
 (async () => {
-  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: "ignore" });
+  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: process.env.SRVLOG ? ["ignore", "ignore", fs.openSync(process.env.SRVLOG, "w")] : "ignore" });
   await wait(2500);
   const LT = crypto.randomUUID();
   await rest("threads", { id: LT, space_id: SP, kind: "thread", title: "דיון ארוך לגלילה מהירה", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(30) });
   let lastPost = null, lastChat = null;
   for (let i = 0; i < 300; i++) { lastPost = crypto.randomUUID(); await rest("posts", { id: lastPost, space_id: SP, thread_id: LT, author: i % 3 ? OTHER : ME, text: (i + 1) + ". " + words(6 + (i * 7) % 40), files: i % 9 === 4 ? [img(SP, i)] : [], created_at: ago(29 - i * 0.09) }); }
   for (let i = 0; i < 300; i++) { lastChat = crypto.randomUUID(); await rest("posts", { id: lastChat, space_id: CH, thread_id: null, author: i % 2 ? OTHER : ME, text: "צ'אט " + (i + 1) + " " + words(2 + (i * 5) % 18), files: i % 7 === 3 ? [img(CH, 1000 + i)] : [], created_at: ago(20 - i * 0.06) }); }
+  const LIST = [];
+  for (let i = 0; i < 150; i++) { const id = crypto.randomUUID(); LIST.push(id); await rest("threads", { id, space_id: SP, kind: "thread", title: "נושא " + (i + 1) + " · " + words(2 + i % 5), author: i % 2 ? OTHER : ME, tags: [], views: 1, pinned: false, created_at: ago(6 - i * 0.03) }); for (let j = 0; j < 1 + i % 3; j++) await rest("posts", { id: crypto.randomUUID(), space_id: SP, thread_id: id, author: j % 2 ? ME : OTHER, text: words(4 + j), files: [], created_at: ago(5.9 - i * 0.03 + j * 0.005) }); }
   const b = await chromium.launch({ executablePath: exe, headless: true });
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
   if (process.env.OLD || process.env.KIKAR) {
@@ -98,11 +104,13 @@ function judge(rec, dir, drag) {
     // down: start from the middle of the talk (the windows above it opened and settled)
     if (o.start) { await pg.evaluate(([s, f]) => { const e = document.querySelector(s); e.scrollTo({ top: e.scrollHeight * f, behavior: "instant" }); }, [scSel, o.start]); await wait(4000); }
     if (o.mode === "keys") await pg.evaluate((s) => { const e = document.querySelector(s); e.tabIndex = -1; e.focus({ preventScroll: true }); }, scSel);
-    const n0 = await pg.evaluate((s) => document.querySelector(s).querySelectorAll("[id^='post-']").length, scSel);
-    await pg.evaluate((s) => { window.__info = !!s[1]; window.__watch(s[0]); }, [scSel, !!process.env.VERBOSE]);
+    // a drag starts with a press on the scroll bar (the page sees it as a mousedown on the scroller)
+    if (o.mode === "drag") await pg.evaluate((s) => document.querySelector(s).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })), scSel);
+    const ITEMS = o.items || "[id^='post-']", n0 = await pg.evaluate(([s, it]) => document.querySelector(s).querySelectorAll(it).length, [scSel, ITEMS]);
+    await pg.evaluate((s) => { window.__info = !!s[1]; window.__watch(s[0], s[2]); }, [scSel, !!process.env.VERBOSE, ITEMS]);
     if (!n0) { out[name] = { error: "no messages in " + scSel }; await pg.close(); return; }
-    const dir = o.mode === "down" || o.dir === 1 ? 1 : -1;
-    let pushed = 0; const live = o.live && setInterval(() => { pushed++; fetch(U + "/debug/push?" + o.live + "&text=" + encodeURIComponent("הודעה חיה " + pushed)).catch(() => {}); }, 350);
+    const dir = o.dir || (o.mode === "down" ? 1 : -1);
+    let pushed = 0; const live = o.live && setInterval(() => { pushed++; fetch(U + "/debug/push?" + (typeof o.live === "function" ? o.live() : o.live) + "&text=" + encodeURIComponent("הודעה חיה " + pushed)).catch(() => {}); }, 350);
     // fast: bursts of 25 steps 16 ms apart, with short pauses (as a member flicking the wheel, holding PageUp, or dragging the bar)
     for (let burst = 0; burst < (o.bursts || 4); burst++) {
       for (let k = 0; k < 25; k++) {
@@ -116,7 +124,7 @@ function judge(rec, dir, drag) {
     if (live) clearInterval(live);
     await wait(1200);
     const r = await pg.evaluate(() => { cancelAnimationFrame(window.__raf); const x = { rec: window.__rec, log: window.__log, at: window.__at }; window.__rec = null; return x; });
-    const n1 = await pg.evaluate((s) => document.querySelector(s).querySelectorAll("[id^='post-']").length, scSel);
+    const n1 = await pg.evaluate(([s, it]) => document.querySelector(s).querySelectorAll(it).length, [scSel, ITEMS]);
     const bad = judge(r.rec, dir, o.mode === "drag");
     out[name] = { frames: r.rec.length, drawnBefore: n0, drawnAfter: n1, jumps: bad.length, first: bad.slice(0, 6), near: process.env.VERBOSE ? bad.slice(0, 3).map((j) => ({ frames: r.rec.slice(Math.max(0, j[1] - 2), j[1] + 2).map((q) => q.y + " " + JSON.stringify(Object.entries(q.seen).slice(0, 3)) + (q.info ? " ‖ " + q.info.join(" ‖ ") : "")), writes: r.at.filter((w) => w[0] >= j[1] - 2 && w[0] <= j[1] + 1) })) : undefined, scrolls: Object.entries(r.log.reduce((a, x) => ((a[x] = (a[x] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]).slice(0, 6), errors: errs };
     await pg.close();
@@ -130,6 +138,20 @@ function judge(rec, dir, drag) {
     await run(k + " drag up", open, sel, { mode: "drag" });
     await run(k + " live up", open, sel, { live });
     await run(k + " far up", open, sel, { bursts: 12 });
+  }
+  // the forum's list: "מאמרים ודיונים" in the side list, its "דיונים" tab
+  const toForum = (pg) => pg.evaluate(() => { const b = [...document.querySelectorAll("#side .navitem")].find((x) => /מאמרים ודיונים/.test(x.textContent)); if (b) b.click(); }).then(() => wait(2500)).then(() => pg.evaluate(() => { const t = [...document.querySelectorAll("#main button, #main [role=tab]")].find((x) => x.textContent.trim() === "דיונים"); if (t) t.click(); }));
+  const toHome = async () => {};
+  const anyTalk = () => "space=" + SP + "&thread=" + LIST[Math.floor(Math.random() * LIST.length)];
+  const ROWS = "#main .thread-row", CARDS = "#main .feed-row, #main h2, #main h3, #main .gl-card, #main .wk-card, #main .cw-card, #main .thread-row";
+  let flip = 0; const homeLive = () => (flip++ % 2 ? "space=" + CH : anyTalk());
+  for (const [k, open, items, live] of [["F (forum list)", toForum, ROWS, anyTalk], ["H (home)", toHome, CARDS, homeLive]]) {
+    await run(k + " wheel down", open, "#scroller", { items, dir: 1 });
+    await run(k + " wheel up", open, "#scroller", { items, start: 0.85 });
+    await run(k + " keys down", open, "#scroller", { items, mode: "keys", dir: 1 });
+    await run(k + " drag down", open, "#scroller", { items, mode: "drag", dir: 1 });
+    await run(k + " live down", open, "#scroller", { items, dir: 1, live });
+    await run(k + " far down", open, "#scroller", { items, dir: 1, bursts: 12 });
   }
   if (process.env.VERBOSE) console.log(JSON.stringify(out, null, 1));
   let fail = 0;

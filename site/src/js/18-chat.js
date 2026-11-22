@@ -326,12 +326,14 @@
     var atEnd = atVeryEnd(sc), top = sc.getBoundingClientRect().top, a = null, off = 0, before = othersIn(sc);
     // still gliding to the end after the member's own message (swapBubbles): it counts as at the end, or a live update stopped it midway
     var g = toEndAt[sc.id]; if (g && Date.now() - g.t < 900) atEnd = true;
-    if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
+    if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().bottom - top; }
     fn();
     if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTop = sc.scrollHeight; keepAtEnd(sc, sc); }
     else if (a) {
       var b = a.isConnected ? a : sc.querySelector('[id="' + a.id + '"]');
-      if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
+      // by its bottom edge: older messages coming above can change the first one at its top (it joins the sender's run before it and
+      // loses its top space, 22 px), and holding its top moved everything under it while the member scrolled (Moshe 22.11.2026)
+      if (b) { var d = b.getBoundingClientRect().bottom - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
     }
     if (!atEnd) newCame(sc, sc, before);
     return atEnd;

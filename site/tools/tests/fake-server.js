@@ -59,7 +59,9 @@ function readQuery(q, params) {
     const dot = v.indexOf("."), op = v.slice(0, dot), val = v.slice(dot + 1);
     if (op === "in") q = q.in(k, val.slice(1, -1).split(",").map((x) => x.replace(/^"|"$/g, "")));
     else if (op === "is") q = q.is(k, val === "null" ? null : val);
-    else q = q[op](k, val.replace(/^"|"$/g, ""));
+    // a filter the engine does not know is left out and said, not a crash of the whole server under the test
+    else if (typeof q[op] === "function") q = q[op](k, val.replace(/^"|"$/g, ""));
+    else console.error("fake-server: filter not supported, left out: " + k + "=" + v);
   }
   const off = +params.get("offset") || 0, lim = params.get("limit");
   if (off) q = q.range(off, off + (lim ? +lim : 1000) - 1);

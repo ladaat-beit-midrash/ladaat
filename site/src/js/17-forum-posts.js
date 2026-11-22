@@ -199,6 +199,12 @@
       if (far + drawn <= THREAD_UNREAD_REACH) start = must;
     }
     if (start > 0 && (start === reveal || start === must)) start--;   // one piece of context above it
+    // the window never loses its top while the discussion is open: counted from the end, every reply that arrived took one message off
+    // its top, and a member reading the earlier messages saw them taken from above (the place held, the screen landed on the window's
+    // first line; Moshe 22.11.2026: jumps while scrolling). It is kept from the message it began with; a new opening starts it again (05)
+    var fromId = ui.thWin["from:" + t.id], fi = fromId ? threadIndexOf(items, holds, fromId) : -1;
+    if (fi >= 0 && fi < start) start = fi;
+    if (start < n && items[start] && items[start].id) ui.thWin["from:" + t.id] = items[start].id;
     var earlier = 0; for (var j = 0; j < start; j++) earlier += size(j);
     return { start: start, earlier: earlier };
   }

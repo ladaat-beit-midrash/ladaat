@@ -44,6 +44,19 @@
     });
   }
   // where a file is opened from: inside the post (prototype), or a signed link to Storage (the real site)
+  // A picture that the top of the screen cuts through, changing its size as it arrives (its box before it loads is not its size), keeps
+  // its bottom where it was: what the member reads is under it. The browser's own anchoring holds the top of what is on the screen, so
+  // the messages under such a picture moved by the difference while the member scrolled (Moshe 22.11.2026; measured: 22 px in the chat
+  // side panel). A picture wholly above the screen or wholly in it is left to the browser, which keeps the place for those by itself
+  var picSize = window.ResizeObserver ? new ResizeObserver(function (es) {
+    es.forEach(function (e) {
+      var im = e.target, hNew = im.getBoundingClientRect().height, hOld = im.__h; im.__h = hNew;
+      if (hOld == null || Math.abs(hNew - hOld) < 1 || !im.isConnected) return;
+      var sc = scrollerOf(im); if (!sc || sc === document.scrollingElement) return;
+      var r = im.getBoundingClientRect(), top = sc.getBoundingClientRect().top;
+      if (r.top < top && r.top + hOld > top) sc.scrollTo({ top: sc.scrollTop + hNew - hOld, behavior: "instant" });   // instant: the scroller glides by its CSS
+    });
+  }) : null;
   function fileSrc(el, a, asBlob, attr) {
     attr = attr || "src";
     // content inside the post exists only in the prototype and the demo; on the real site anything there was written by hand and is ignored (update-53.sql refuses it too)
@@ -195,6 +208,7 @@
     return h("div", { class: "atts" }, p.files.map(function (a) {
       if (/^image\//.test(a.type)) {
         var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy" }), a));
+        if (picSize) picSize.observe(im.firstChild);
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);

@@ -253,7 +253,9 @@
       olderSeen.unobserve(e.target);
       var b = e.target.querySelector("button"); if (!b || b.disabled) return;
       var below = e.target.parentNode && e.target.parentNode.querySelector("[data-post]");
-      var anchor = below ? { id: below.id, top: below.getBoundingClientRect().top } : null;
+      // by its bottom: the first message may change at its top when the older ones come above it (in a chat it joins the sender's run of
+      // messages before it and loses its top space, 22 px), and holding its top moved everything under it (Moshe 22.11.2026)
+      var anchor = below ? { id: below.id, bottom: below.getBoundingClientRect().bottom } : null;
       b.click();
       if (anchor) keepAnchor(anchor);
     });
@@ -271,15 +273,17 @@
   // own anchoring keeps it in place through what changes above it, and the scrolling is the member's: nothing is done. Only when the
   // message is drawn anew (the list built again above it, which the anchoring cannot follow) is it put back where it stood a frame before
   function keepAnchor(anchor, ms) {
-    var until = Date.now() + (ms || 3000), node = null, prevTop = anchor.top;
+    // anchor.bottom: held by its bottom edge (what changes in it when the list is drawn again is at its top), else by its top
+    var edge = function (el) { var r = el.getBoundingClientRect(); return anchor.bottom != null ? r.bottom : r.top; };
+    var until = Date.now() + (ms || 3000), node = null, prevTop = anchor.bottom != null ? anchor.bottom : anchor.top;
     (function frame() {
       var el = document.getElementById(anchor.id);
       if (el) {
-        var top = el.getBoundingClientRect().top;
+        var top = edge(el);
         if (el !== node) {
           var d = top - prevTop, sc = scrollerOf(el);
           // instant: the scroller glides by its CSS (scroll-behavior), and a glide is a move of its own
-          if (Math.abs(d) > 1) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); top = el.getBoundingClientRect().top; }
+          if (Math.abs(d) > 1) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); top = edge(el); }
           node = el;
         }
         prevTop = top;
@@ -313,7 +317,33 @@
     var was = freshQuiet; freshQuiet = !listDrawn[key]; listDrawn[key] = 1;
     try { return draw(); } finally { freshQuiet = was; }
   }
-  function renderMain() { renderMainCore(); airView(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); }
+  function renderMain() { var keep = listPlace(); renderMainCore(); airView(); renderDock(); natureScene(); glideNow(); applyPops(); balanceHome(); if (keep) keep(); }
+  // A list page drawn again as it is (a reply arriving puts its discussion first in the forum's list, a row read, a count) keeps the member on
+  // the rows they were reading: the whole page is built anew, so the browser's own anchoring cannot follow it, and the rows moved under
+  // the member's eyes by as many rows as moved above them (Moshe 22.11.2026; measured: 521 px in the forum's list while replies came). The
+  // page is put back by the middle shift of the rows that were on the screen, so one row moving (the one that went first) does not carry it.
+  // Not at the very top (what is new appears there, in view), not a discussion or a chat (they keep their place by the message: keepReading,
+  // keepPlace), and only the same page with the same filters: a page change lands as it always did (place, preLand)
+  var drawnPage = null;
+  function pageSig() { return [ui.space, ui.thread, ui.forumTab, ui.tag, ui.flavorFilter, ui.forumRecent].join("|"); }
+  function rowKey(e) { return e.getAttribute("data-t") || e.getAttribute("data-post") || e.className + "|" + e.textContent.slice(0, 60); }
+  function listPlace() {
+    var sig = pageSig(), same = drawnPage === sig; drawnPage = sig;
+    if (!same || ui.thread || go.drawing) return null;
+    var s = ui.space && ui.space.charAt(0) !== "_" ? space(ui.space) : null; if (s && s.kind === "chat") return null;
+    var sc = document.getElementById("scroller"); if (!sc || sc.scrollTop < 2) return null;
+    var top = sc.getBoundingClientRect().top, bottom = top + sc.clientHeight, before = {}, rows = "#main [data-t], #main [data-post], #main .feed-row";
+    [].forEach.call(sc.querySelectorAll(rows), function (e) { var r = e.getBoundingClientRect(); if (r.height && r.bottom > top && r.top < bottom) before[rowKey(e)] = r.top; });
+    return function () {
+      if (pageSig() !== sig || !sc.isConnected) return;
+      var d = [];
+      [].forEach.call(sc.querySelectorAll(rows), function (e) { var k = rowKey(e); if (k in before) d.push(e.getBoundingClientRect().top - before[k]); });
+      if (!d.length) return;
+      d.sort(function (a, b) { return a - b; });
+      var m = d[d.length >> 1];
+      if (Math.abs(m) >= 1) sc.scrollTo({ top: sc.scrollTop + m, behavior: "instant" });   // instant: the scroller glides by its CSS
+    };
+  }
   // "יותר אוויר" (Moshe 12.11.2026): the home page, a forum and a discussion are marked on #main, and the airy layer applies to them only
   function airView() {
     var m = document.getElementById("main"); if (!m) return;
