@@ -183,6 +183,28 @@
     KEY_FRAME.concat([["circle", { cx: 10, cy: 8, r: 2 }], ["circle", { cx: 17, cy: 8, r: 2 }], ["circle", { cx: 75, cy: 38, r: 9 }], ["path", { d: "M60 62c3-8 27-8 30 0" }], ["rect", { x: 45, y: 68, width: 60, height: 10, rx: 3 }]]),
     KEY_FRAME.concat([["path", { d: "M14 28h50M14 38h70M14 48h40" }], ["rect", { x: 84, y: 56, width: 56, height: 18, rx: 9, "class": "fill" }], ["text", { x: 112, y: 68.5, "text-anchor": "middle", "class": "t" }, "Create API key"]]),
     KEY_FRAME.concat([["rect", { x: 14, y: 36, width: 96, height: 18, rx: 3 }], ["text", { x: 20, y: 48.5, "class": "t mono" }, "AIzaSy••••••••a7Kq"], ["rect", { x: 118, y: 38, width: 10, height: 12, rx: 2 }], ["rect", { x: 121, y: 35, width: 10, height: 12, rx: 2 }]])];
+  // the real screenshots of Google's page (Moshe 23.11.2026), one for each step, each with an arrow to the place to click: the one
+  // exception to "no arrows on the site", only inside this guide. A step's picture is a file in site\pwa (copied beside the page by
+  // build.ps1), and the arrow's tip is at x%, y% of the picture; "dir" is where it points ("nw", up and left, by default; "ne", "sw", "se"). A step with no
+  // picture yet keeps its small drawing. More steps may be added here as the pictures come; the text of each step is kept with it
+  var KEY_STEPS = [
+    { text: "נכנסים לדף המפתחות של Google, עם חשבון Google שלך.", link: true, shot: null },   // e.g. { src: "key-step-1.png", x: 62, y: 40, dir: "nw" }
+    { text: "לוחצים על ״Create API key״.", shot: null },
+    { text: "מעתיקים את המפתח שנוצר, ומדביקים אותו כאן למטה.", shot: null }];
+  // an arrow 46px long, drawn as plain shapes, its tip on the point
+  function keyArrow(dir) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("class", "key-arrow key-arrow-" + (/^(ne|nw|se|sw)$/.test(dir) ? dir : "nw"));
+    var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M44 44L8 8M8 8v15M8 8h15"); svg.appendChild(p);
+    return svg;
+  }
+  function keyShot(s) {
+    var fig = h("button", { class: "key-shot", type: "button", title: "הגדלה", "aria-label": "הגדלת התמונה", onclick: function () { fig.classList.toggle("big"); } },
+      h("img", { src: s.src, alt: "", loading: "lazy" }));
+    var at = h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir));
+    fig.appendChild(at);
+    return fig;
+  }
   function keySketch(list) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 150 88");
@@ -221,7 +243,12 @@
           : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       er);
     var inp = h("input", { dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
-    function step(i, text, extra) { return h("li", null, h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[i])), h("span", null, h("b", { text: (i + 1) + "." }), text, extra || null)); }
+    function step(st, i) {
+      var link = st.link ? h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות") : null;
+      return h("li", { class: st.shot ? "has-shot" : null },
+        st.shot ? keyShot(st.shot) : h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[i] || KEY_FRAME)),
+        h("span", null, h("b", { text: (i + 1) + "." }), st.text, link));
+    }
     return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
       e.preventDefault();
       var v = inp.value.replace(/\s+/g, "");
@@ -231,10 +258,7 @@
     } },
       head,
       h("p", { class: "sub", text: "עם מפתח חינמי משלך מ-Google, עוזר AI עונה לך בלי להיעצר במגבלה היומית של האתר. החיבור חינמי ולוקח כשתי דקות." }),
-      h("ol", { class: "key-steps" },
-        step(0, "נכנסים לדף המפתחות של Google, עם חשבון Google שלך.", h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות")),
-        step(1, "לוחצים על ״Create API key״."),
-        step(2, "מעתיקים את המפתח שנוצר, ומדביקים אותו כאן למטה.")),
+      h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
