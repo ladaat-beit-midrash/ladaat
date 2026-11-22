@@ -196,6 +196,10 @@ async function mailSources() {
 async function aiPublic() {
   const lobby = (await sql(STAGING, "select id from spaces where slug = 'lobby' limit 1"))[0];
   if (!lobby) { console.log("  (אין צ'אט בית המדרש באתר הניסיון)"); return 0; }
+  // the smart search can find the closed forum only once its discussions have vectors (built by the related job); without them a clean
+  // answer proves nothing, and the test says so instead of passing quietly
+  const vec = (await sql(STAGING, "select count(*)::int n from private_thread_vectors where thread_id in (" + [F.forumT, F.circleT].map(q).join(",") + ")"))[0];
+  if (!vec || !vec.n) console.log("  ⚠ לתוכן הסגור אין וקטורים באתר הניסיון (המשימה של related לא בנתה אותם), אז תשובה נקייה של הנציג כאן לא מוכיחה ש״מצא דיון״ סגור");
   const before = new Date().toISOString();
   const was = (await sql(STAGING, "select value->'answerTag' t from settings where key = 'ai'"))[0];
   await sql(STAGING, "update settings set value = jsonb_set(value, '{answerTag}', 'true') where key = 'ai'");
