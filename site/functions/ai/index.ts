@@ -350,6 +350,20 @@ const PROMPTS: Record<string, string> = {
   sheet: "תפקידך: מכין דף מקורות לשיעור או לערב עיון.\n" +
     "מבנה: כותרת; 6 עד 10 מקורות לפי סדר הלימוד, לכל מקור מראה מקום מדויק בשורה נפרדת ומתחתיו שורה אחת על מה ללמוד ממנו; ואחר כך 4 עד 6 שאלות פתוחות לדיון.\n" +
     "אל תצטט את לשון המקור אלא אם נוסחו צורף לבקשה. מראה מקום שאינך בטוח בו מסמנים ב״לבדוק:״ לפניו.",
+  // a source sheet a member asked of the representative (Moshe 23.11.2026): "תבנה לי סוגיה", "דף מקורות על…", "תביא לי מקורות ל…".
+  // The server checks every place against the Otzaria catalog afterwards (verifySheet) and marks what it did not find "לבדוק"
+  sheetPost: "תפקידך: בונה דף מקורות אמיתי לבקשת חבר בית המדרש, בדיוק לפי מה שביקש.\n" +
+    "התאם לבקשה: היקף (קצר: 4 עד 6 מקורות; מלא: 8 עד 14), רמה, תחום (הלכה, מחשבה, חסידות) וסדר. אם הבקשה באמת לא ברורה, כתוב רק שאלה קצרה אחת, ולא יותר.\n" +
+    "שם שיש לו כמה משמעויות (״ברירה״: הסוגיה ״יש ברירה״ בגמרא, או מלאכת בורר בשבת) מתפרש לפי המשמעות הרווחת בבית המדרש, בדרך כלל הסוגיה בגמרא; " +
+    "ובשורת הפתיחה כתוב בקצרה באיזו משמעות מדובר, ושאפשר לבקש את האחרת.\n" +
+    "מבנה, בלי כותרות ״##״, בלי הדגשות ובלי Markdown:\n" +
+    "שורה ראשונה: שם הסוגיה. שורה שנייה: משפט פתיחה קצר, מה השאלה.\n" +
+    "אחר כך המקורות, ממוספרים, לפי הסדר: מקרא, משנה ותלמוד, מדרש, ראשונים, אחרונים; במחשבה ובחסידות לפי העניין. כל מקור בשורה משלו, בצורה הזו בדיוק: " +
+    "״1. <מראה מקום מדויק> — <משפט אחד: מה ללמוד ממנו>״. מראה המקום בכתיב המקובל, למשל ״בבלי שבת כא ע״ב״, ״משנה ברכות א ב״, ״רמב״ם הלכות חנוכה ד ט״, " +
+    "״שולחן ערוך אורח חיים תרעא ז״, ״בראשית א א״.\n" +
+    "בסוף: שורה ״לעיון:״, ואחריה 2 עד 3 שאלות מנחות, כל אחת בשורה.\n" +
+    "אמינות: הבא רק מקורות שאתה בטוח שהם קיימים ושכתוב בהם מה שאתה אומר. לעולם אל תמציא מקור, דף, פרק או סימן. מוטב דף קצר ונכון מדף ארוך ומפוקפק. " +
+    "אל תצטט את לשון המקור אלא אם נוסחו צורף לבקשה. בגובה העיניים, בלשון בית המדרש.",
   digest: "תפקידך: כותב פסקה אישית קצרה בראש המייל השבועי של חבר.\n" +
     "אורך: 3 עד 4 משפטים.\n" +
     "כתוב בחום ובכבוד, רק על פי הנתונים שקיבלת, בלי מחמאות מוגזמות ובלי לשון שיווקית. פנה אליו ביחיד. לכל היותר מספר אחד בפסקה: העדף דבר אחד מוחשי (דיון שבו כתב, מי ענה לו) על פני רשימת מספרים.",
@@ -934,10 +948,25 @@ Deno.serve(async (req) => {
     const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
     const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? await memberCapNow(admin, L.perMember) : 0 });
 
+    // a source sheet (Moshe 23.11.2026): recognized by its words in the member's own request. It is written by the strong model, as a
+    // question to the assistant: Gemini's strong model when the member has a key of his own (his, or a site key kept for him), or when he chose
+    // Gemini; otherwise Claude, at the usual price, after the member's "כן" (needs_strong, as any strong answer)
+    let sheet = false;
+    if (kind === "post" && !preAnswer && !preSite) {
+      const all = String(turns[turns.length - 1]?.content || ""), ri = all.lastIndexOf("הבקשה של "), re = ri < 0 ? -1 : all.indexOf("\n\nבצע את הבקשה", ri);
+      sheet = SHEET_ASK.test(ri < 0 ? "" : all.slice(ri, re < 0 ? undefined : re));
+    }
+    if (sheet) {
+      triage = false;
+      const ownKey = keptKeys(c, me).length > 0 || ((await admin.from("member_ai_keys").select("id").eq("member_id", me).eq("bad", false).limit(1)).data || []).length > 0;
+      if (ownKey || (body.engine === "gemini" && b.memberGemini !== false)) { route = "gemini"; paid = false; }
+      else if (body.strong !== true) return reply({ error: "בניית דף מקורות צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
+      else { route = "claude"; paid = true; }
+    }
     // a question to the assistant on the free route goes to the strong model (Moshe 15.11.2026: fewer invented sources), while its day has room
     // past the share kept for ״עוזר AI: קוד אתי״ and the monthly texts; past it, or when it fails, the light model answers as before
     // the representative in a chat (no thread) speaks as in a chat: short and friendly (PROMPTS.postChat)
-    const pkind = kind === "post" && body.post && typeof body.post === "object" && !isId(body.post.thread) ? "postChat" : kind;
+    const pkind = sheet ? "sheetPost" : kind === "post" && body.post && typeof body.post === "object" && !isId(body.post.thread) ? "postChat" : kind;
     // the answer as it is written: only for the representative's own message, on the channel of its id
     const live = kind === "post" && body.stream === true && isId(body.post?.id) ? liveSender("ai-" + body.post.id) : null;
     // the guidelines the management approved (ai_guides) are readable by the management only, so a member's browser cannot add them to its
@@ -956,6 +985,7 @@ Deno.serve(async (req) => {
     const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\"}}\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
+      "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
       "שאלה על השיחה עצמה, על מה שנאמר בה, מה שאלו אותך או מה ענית (״מה שאלתי קודם?״, ״מה אמרת על…?״, ״תזכיר לי מה כתב…״, ״תסכם מה דיברנו״), " +
       "היא תמיד answer ולעולם לא strong: התשובה נמצאת בשיחה שלפניך.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
@@ -967,7 +997,7 @@ Deno.serve(async (req) => {
       "site רק כשיש בקשה ברורה לשנות או לתקן משהו באתר עצמו, או דיווח על תקלה בו.";
     if (triage) sys += TRIAGE_NOTE;
     if (keyHelp) sys += KEY_HELP;
-    const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
+    const strongAsk = route === "gemini" && (MEMBER_STRONG.includes(kind) || sheet) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
     if (preAnswer) a = { text: "תודה. צירפתי את זה לפנייה שלך, וההנהלה תמשיך משם.", tin: 0, tout: 0 };
@@ -1039,6 +1069,7 @@ Deno.serve(async (req) => {
       if (!a && route === "gemini" && ROUTER[kind] && openOnly) { const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null); if (r) { a = r; via = r.via; } }
       if (!a) throw err;
     }
+    if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
@@ -1618,6 +1649,76 @@ async function saveContact(admin: any, me: string, type: string, subject: string
   if (dup?.length) return;
   const { error } = await admin.from("contacts").insert({ created_by: me, type: type === "bug" ? "bug" : "idea", subject, text: head + " " + mark + "\n\n" + words });
   if (error) console.error("contact", error.message);
+}
+
+// ---------- a source sheet: the request, and the check of its places (Moshe 23.11.2026) ----------
+const SHEET_ASK = /דף[\s־-]*מקורות|(?:^|[\s:])(?:תבנה|בנה|תכין|הכן|תעשה|צור|תביא|הבא|תן|תמצא|מצא)\s+(?:לי\s+|לנו\s+)?(?:סוגי[הא]|מקורות)/;
+// the Otzaria catalog (site/pwa/otzaria-catalog.json, the same file the pages use), read once an hour
+let otzCat: any = null, otzAt = 0;
+async function otzCatalog(): Promise<any> {
+  if (otzCat && Date.now() - otzAt < 3600000) return otzCat;
+  try { const r = await fetch("https://divine-sunset-7d29.ml364412435.workers.dev/otzaria-catalog.json", { signal: AbortSignal.timeout(15000) }); const j = await r.json(); if (j?.k) { otzCat = j; otzAt = Date.now(); } } catch { /* the check is skipped */ }
+  return otzCat;
+}
+// the same resolver as the pages (03b-content-sources-profiles.js otzResolve, otzNorm; 21-otzaria.js libNum): keep the two alike
+const GEMS: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
+const otzNorm = (s: string) => String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`]/g, "").replace(/[־\-–,.:;()]/g, " ").replace(/\s+/g, " ").trim();
+const libNum = (v: string) => { v = String(v || "").replace(/["'׳״\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : [...v].reduce((n, ch) => n + (GEMS[ch] || 0), 0); };
+// deno-lint-ignore no-explicit-any
+function otzResolve(cat: any, ref: string): any {
+  const k = cat.k, al = cat.a || {}, NUM = "([א-ת]{1,3}|\\d{1,3})";
+  let m: RegExpMatchArray | null;
+  const s1 = String(ref || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”]/g, "").replace(/,/g, " ").replace(/ע ?([אב])(?![א-ת])/g, " ע$1").replace(/\s+/g, " ").trim();
+  const s2 = otzNorm(s1);
+  const ent = (name: string) => k[name] || (al[name] && k[al[name]]) || null;
+  // deno-lint-ignore no-explicit-any
+  const chapter = (e: any, ch: number, item: number) => {
+    const arr = e[2], v = arr[ch - 1];
+    if (!ch || v == null) return null;
+    if (v < 0) return { id: e[1] };
+    const next = arr[ch], count = (next == null ? e[3] : next > 0 ? next - 1 : -next) - v;
+    if (item && item > count) return null;
+    return { id: e[1] };
+  };
+  // deno-lint-ignore no-explicit-any
+  const daf = (e: any, n: number, amud: boolean) => { const i = n * 2 + (amud ? 1 : 0) - e[2]; return i < 0 || e[3][i] == null ? null : { id: e[1] }; };
+  if ((m = s2.match(new RegExp("^(?:רמבם|משנה תורה) (?:הלכות )?(.+?) (?:פרק )?" + NUM + "(?: (?:הלכה )?" + NUM + ")?$")))) {
+    const e1 = ent("הלכות " + m[1]); if (e1 && e1[0] === "c") return chapter(e1, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+  }
+  if ((m = s2.match(new RegExp("^משנה (?:מסכת )?(.+?) (?:פרק )?" + NUM + "(?: (?:משנה )?" + NUM + ")?$")))) {
+    const e2 = ent("משנה " + m[1]); if (e2 && e2[0] === "c") return chapter(e2, libNum(m[2]), m[3] ? libNum(m[3]) : 0);
+  }
+  if ((m = s1.match(new RegExp("^(?:גמרא |בבלי |תלמוד בבלי |מסכת )?(.+?) (?:דף )?" + NUM + "(?: ?(עא|עב|\\.|:))?$")))) {
+    const e3 = ent(otzNorm(m[1])); if (e3 && e3[0] === "g") return daf(e3, libNum(m[2]), m[3] === "עב" || m[3] === ":");
+  }
+  const t = s2.split(" ");
+  for (let i = t.length; i >= 1; i--) {
+    const e = ent(t.slice(0, i).join(" ")); if (!e) continue;
+    const rest = t.slice(i).filter((w) => !/^(פרק|פסוק|הלכה|משנה|סימן|דף)$/.test(w));
+    if (e[0] === "c") {
+      const ch = rest.length ? libNum(rest[0]) : 0;
+      if (rest.length && !/^(\d+|[א-ת]{1,3})$/.test(rest[0])) return null;
+      return rest.length ? chapter(e, ch, rest[1] ? libNum(rest[1]) : 0) : { id: e[1] };
+    }
+    if (e[0] === "g") return null;   // a tractate with a wrong page fell here: not found
+    return { id: e[1] };
+  }
+  return null;
+}
+// every numbered place of the sheet: found in the catalog, or marked "לבדוק" honestly; and a short word at the end when some were marked
+async function verifySheet(text: string): Promise<string> {
+  const cat = await otzCatalog();
+  if (!cat) return text + "\n\n(את מראי המקום לא היה אפשר לבדוק עכשיו מול קטלוג אוצריא. כדאי לבדוק אותם.)";
+  let marked = 0;
+  const out = String(text).split("\n").map((line) => {
+    const m = line.match(/^(\s*\d+[.)]\s*)(.+?)(\s+[—–-]\s+.*)$/);
+    if (!m || /^לבדוק/.test(m[2])) { if (m) marked++; return line; }
+    const ref = m[2].replace(/^(?:בבלי|תלמוד בבלי),?\s+/, "בבלי ").trim();
+    if (otzResolve(cat, ref)) return line;
+    marked++;
+    return m[1] + "לבדוק: " + m[2] + m[3];
+  }).join("\n");
+  return marked ? out + "\n\n(״לבדוק״: מראה מקום שלא מצאתי בקטלוג אוצריא. כדאי לפתוח ולוודא לפני הלימוד.)" : out;
 }
 
 // ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
