@@ -71,7 +71,7 @@
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
     bf.step = bf.hover = bf.chosen = null;
-    bfBox.hidden = true; bfInput.value = "";
+    bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
   }
@@ -112,7 +112,7 @@
     document.documentElement.classList.remove("bf-picking");
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     bf.hover = null; bf.chosen = el; bf.step = "write"; el.classList.add("bf-chosen");
-    bfBox.hidden = false;
+    bfBox.hidden = false; document.documentElement.classList.add("bf-writing");   // the flag stays lit while the box is open (15-bug-flag.css)
     var r = el.getBoundingClientRect(), bw = bfBox.offsetWidth, bh = bfBox.offsetHeight, vw = innerWidth, vh = innerHeight;
     var top = r.bottom + 12 + bh <= vh - 8 ? r.bottom + 12 : r.top - 12 - bh >= 8 ? r.top - 12 - bh : Math.max(8, Math.min(vh - bh - 8, r.top + 12));
     bfBox.style.top = Math.round(top) + "px";
@@ -255,25 +255,52 @@
       "זמן: " + new Date().toISOString()
     ];
     var errs = bfErrors.slice();
-    // the box and the outline leave the screen before the picture is taken; the chosen element is marked on the picture itself
-    bfBox.hidden = true; el.classList.remove("bf-chosen"); bf.sending = true;
-    var shot = bfTimeout(bfShot(el), 12000).then(function (c) {
-      if (!LIVE) return { demo: c.toDataURL("image/jpeg", 0.7) };
-      return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("no image")); }, "image/jpeg", 0.7); })
-        .then(function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b), 20000); })
-        .then(function (ref) { return { ref: ref }; });
-    }).catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); return {}; });
-    shot.then(function (s) {
-      bf.sending = false; bfReset();
+    // Sent the moment Enter or "שליחה" is pressed (Moshe 23.11.2026: "סיימתי לכתוב, לחצתי Enter, וצריך שזה יישלח ישר, ושמיד תקפוץ ההודעה
+    // ׳נשלח׳"): the box closes and "נשלח, תודה" shows at once. Before, the thanks came only after the picture was taken and uploaded (up to
+    // 32 s), and a page left meanwhile lost the report. Now the report itself is filed at once, naming its picture's place in advance; the
+    // picture is taken (the box and the outline already off the screen, the chosen element marked on the picture itself) and uploaded
+    // behind, tried once more quietly if it fails, and only then is the member told, plainly, that the picture did not go (the report did)
+    el.classList.remove("bf-chosen"); bfReset();
+    toast("נשלח, תודה");
+    var place = LIVE ? me + "/" + uid("s") + ".jpg" : null;
+    function file(shotLine, demo) {
       if (state.me !== me) return;
       var text = line + "\n\n— פרטים טכניים —\n" + info.join("\n") +
         "\nשגיאות אחרונות:" + (errs.length ? "\n" + errs.join("\n") : " אין") +
-        "\nצילום מסך: " + (s.ref || (s.demo ? "נשמר בהדגמה" : "לא נשמר"));
+        "\nצילום מסך: " + shotLine;
       var c = { id: uid("ct"), by: me, type: "bug", subject: line.slice(0, 120), text: text.slice(0, 9900), ts: Date.now(), status: "new" };
-      if (s.demo) c.shot = s.demo;
+      if (demo) c.shot = demo;
       (state.contacts = state.contacts || []).push(c);
-      save(); toast("הדיווח התקבל. תודה");
-    });
+      save();
+    }
+    // the picture is begun once the screen has shown the box closed and the thanks (copying the page for it held them back by a third of
+    // a second); the thanks itself is left out of the picture (bfShot: .toast)
+    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el), 12000); });
+    if (!LIVE) {
+      shot.then(function (c) { file("נשמר בהדגמה", c.toDataURL("image/jpeg", 0.7)); }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); file("לא נשמר"); });
+      return;
+    }
+    file("bugshots:" + place);
+    var blob = shot.then(function (c) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("no image")); }, "image/jpeg", 0.7); }); });
+    // (a first try that went through but answered late leaves the picture there: the second one is then told it exists, and that is done)
+    var up = function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b, place), 20000).catch(function (e) { if (/exist|duplicate|409/i.test(String(e && (e.message || e.error)) + (e && e.statusCode || ""))) return "bugshots:" + place; throw e; }); };
+    blob.then(function (b) {
+      return up(b).catch(function () { return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return up(b); }); })
+        .catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); if (state.me === me) bfUnsent(b, up); });
+    }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
+  }
+  // the picture did not go, even after the quiet try more: said at the top, as a message that did not go (35: save-state is-unsent), with
+  // a blue "לנסות שוב" that sends the picture kept here; the report itself is already in (Moshe 23.11.2026)
+  function bfUnsent(b, up) {
+    var old = document.getElementById("bf-unsent"); if (old) old.remove();
+    var again = h("button", { type: "button", class: "again", text: "לנסות שוב", onclick: function () {
+      again.disabled = true;
+      up(b).then(function () { box.remove(); toast("נשלח, תודה"); }, function () { again.disabled = false; });
+    } });
+    var box = h("div", { id: "bf-unsent", class: "save-state is-unsent bf-ui", role: "alert" },
+      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: "אפשר לנסות שוב, בבקשה." }), again,
+      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); } }));
+    document.body.appendChild(box);
   }
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
   function bugShotOf(c) {

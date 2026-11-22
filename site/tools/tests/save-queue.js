@@ -50,7 +50,7 @@ function tab(sv, storage) {
     if (name !== "poll_tally") sv.calls.push({ table: "rpc:" + name, how: "rpc", row: args });
     return Promise.resolve(sv.mode === "offline" && name !== "poll_tally" ? { data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 } : { data: null, error: null, status: 200 });
   };
-  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: {}, supabase: { createClient: () => ({ from: query, rpc, auth: sv.auth || {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
+  box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: { againMs: 40 }, supabase: { createClient: () => ({ from: query, rpc, auth: sv.auth || {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(DB_FILE, "utf8"), box);
   return { DB: box.window.LADAAT_DB, on };
@@ -160,15 +160,20 @@ const CASES = {
       assert.strictEqual(postsOf(sv).length, 1, mode);
     }
   },
-  "סירוב של השרת: לא נזנח, לא חוזר לנצח, מסומן קבוע, ושאר השורות ממשיכות": async () => {
+  "סירוב של השרת: לא נזנח, ניסיון שקט אחד ועוד, מסומן קבוע, ושאר השורות ממשיכות": async () => {
     const sv = server(seed()), errs = []; sv.refuse.posts = true;
     const { DB, st } = await open(sv, browserStorage());
     DB.onError = (e) => errs.push(e);
     write(st); st.notes.push({ id: "00000000-0000-4000-8000-0000000000ee", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() });
-    await DB.sync(st); await pause(60);
+    await DB.sync(st); await pause(30);
+    assert.strictEqual(DB.saveState().refused.length, 0, "הסירוב הראשון לא מוצג: ניסיון שקט נוסף (משה, 23.11)");
+    assert.strictEqual(sv.db.notifications.length, 1, "השורה הבאה נשלחה בינתיים");
+    await pause(150);
     assert.strictEqual(DB.saveState().refused.length, 1);
     assert.strictEqual(DB.saveState().refused[0].text, "הודעה חשובה", "החבר רואה מה לא נשמר");
-    assert.strictEqual(sv.calls.filter((c) => c.table === "posts").length, 1, "לא חוזר על עצמו");
+    assert.strictEqual(sv.calls.filter((c) => c.table === "posts").length, 2, "פעם אחת ועוד ניסיון שקט אחד, ולא חוזר על עצמו");
+    await pause(200);
+    assert.strictEqual(sv.calls.filter((c) => c.table === "posts").length, 2, "ולא עוד");
     assert.strictEqual(sv.db.notifications.length, 1, "השורה הבאה נשלחה");
     assert(errs.length, "דווח לדף");
     assert(DB.build().threads[0].posts.some((p) => p.id === NEW), "עדיין על המסך");
@@ -179,7 +184,7 @@ const CASES = {
   "ויתור על סירוב מוציא מהתור ומהמסך": async () => {
     const sv = server(seed()); sv.refuse.posts = true;
     const { DB, st } = await open(sv, browserStorage());
-    write(st); await DB.sync(st);
+    write(st); await DB.sync(st); await pause(150);   // after the quiet try more
     DB.dropRefused();
     assert.strictEqual(DB.saveState().refused.length, 0);
     const st2 = await DB.load(ME);

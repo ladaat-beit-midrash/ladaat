@@ -334,6 +334,14 @@ td.num { font-variant-numeric: tabular-nums; }
 .save-state b { font-weight: 700; color: var(--accent); }
 .save-state .said { flex-basis: 100%; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .save-state button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* a message (or a report, its picture) that did not go out, even after the quiet retry: said plainly at the top, where it is seen, with one
+   thin blue "לנסות שוב" that sends what is kept, nothing to write again (Moshe 23.11.2026) */
+.save-state.is-unsent { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); inset-inline-end: 50%; transform: translateX(50%); z-index: 60; align-items: center; border-color: var(--accent); }
+.save-state.is-unsent b { color: var(--ink); }
+.save-state.is-unsent button.again { padding: 3px 12px; border: 1px solid var(--accent); border-radius: 999px; text-decoration: none; }
+.save-state.is-unsent button.again:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* in a chat, a bubble that did not go out is marked softly, and a click on it sends it again */
+.bubble.unsent { opacity: .72; outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; cursor: pointer; }
 @media print { .save-state { display: none; } }
 /* older history in recent mode: a quiet line, never a card */
 .older-line { margin: 12px 0; text-align: center; color: var(--muted); font-size: .9rem; }

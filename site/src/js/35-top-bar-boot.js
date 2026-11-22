@@ -35,8 +35,20 @@
     // what the database has not taken yet stays visible until it has (the queue in db.js). A short wait for the connection is normal and shows nothing;
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
     var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
+    // in a chat, a bubble that did not go out is marked softly, and a click on it sends it again (Moshe 23.11.2026)
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".bubble.unsent");
+      if (!b || e.target.closest("button, a")) return;
+      e.preventDefault(); window.LADAAT_DB.retrySaves();
+    });
+    function markUnsent() {
+      [].forEach.call(document.querySelectorAll(".bubble.mine[data-post]"), function (b) {
+        var off = window.LADAAT_DB.sendState(b.getAttribute("data-post")) === "failed";
+        if (b.classList.contains("unsent") !== off) { b.classList.toggle("unsent", off); if (off) b.title = "ההודעה לא נשלחה. לחיצה שולחת שוב"; else b.removeAttribute("title"); }
+      });
+    }
     function showSaveState(s) {
-      paintSendMarks();
+      paintSendMarks(); if (window.LADAAT_DB.sendState) markUnsent();
       paintOffline(s);
       var old = document.getElementById("save-state");
       clearTimeout(saveQuietT);
@@ -56,8 +68,12 @@
           fx.text ? h("span", { class: "said", text: fx.text.slice(0, 80) }) : null]);
       } else if (refused) {
         var said = s.refused.filter(function (x) { return x.text; })[0];
-        add(box, [h("b", { text: "לא נשמר" }), h("span", { text: refused === 1 ? "שינוי אחד לא התקבל בשרת." : refused + " שינויים לא התקבלו בשרת." }),
-          h("button", { type: "button", text: "לנסות שוב", onclick: function () { dropAsked = false; window.LADAAT_DB.retrySaves(); } }),
+        // a message or a report that did not go out, even after the quiet try more (db.js): said plainly at the top, in Moshe's words, with
+        // one blue "לנסות שוב" that sends what is kept (23.11.2026); other changes as before, in the corner
+        var msgs = s.refused.some(function (x) { return x.table === "posts" || x.table === "contacts"; });
+        if (msgs) box.classList.add("is-unsent");
+        add(box, [h("b", { text: msgs ? "ההודעה לא נשלחה." : "לא נשמר" }), h("span", { text: msgs ? "אפשר לנסות שוב, בבקשה." : refused === 1 ? "שינוי אחד לא התקבל בשרת." : refused + " שינויים לא התקבלו בשרת." }),
+          h("button", { type: "button", class: msgs ? "again" : null, text: "לנסות שוב", onclick: function () { dropAsked = false; window.LADAAT_DB.retrySaves(); } }),
           h("button", { type: "button", text: dropAsked ? "להסיר לצמיתות?" : "להסיר", onclick: function () {
             if (!dropAsked) { dropAsked = true; showSaveState(window.LADAAT_DB.saveState()); return; }
             dropAsked = false; window.LADAAT_DB.dropRefused();

@@ -4,7 +4,10 @@
   border-left: 0; border-radius: 0 26px 26px 0; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent);
   opacity: 1; cursor: pointer; display: grid; place-items: center; animation: bf-breathe 2s ease-in-out .8s 1;
   transition: opacity var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
-.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; box-shadow: var(--sh-1); }
+.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, html.bf-writing .bug-flag { opacity: 1; box-shadow: var(--sh-1); }
+/* html.bf-writing (37-bug-flag.js) and not ".bug-flag:has(~ .bf-box:not([hidden]))": a :has() on what follows the flag in <body> made the
+   browser work out the style of the whole page again whenever anything was added to it anywhere (measured 23.11.2026: 211 ms for one
+   chat bubble, 2 ms without it; a sent message showed half a second late) */
 .bug-flag .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bug-flag .bf-tip { position: absolute; left: 34px; white-space: nowrap; background: color-mix(in srgb, var(--leaf-soft) 30%, var(--surface)); color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); font-size: .74rem; font-weight: 400; line-height: 1.3;

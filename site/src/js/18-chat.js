@@ -65,14 +65,24 @@
     // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
     mergeList(list, nl); var fresh = list;
     // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
-    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
+    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it.
+    // At once the box is only emptied, and the new bubble and the glide to it are drawn first: the new bar, the cursor in it, the "new
+    // messages" label and the watching come right after the screen shows the bubble (afterPaint). Done before it, each of them made the
+    // browser lay out the whole page again, and the bubble came half a second after Enter (Moshe 23.11.2026: "צריך שזה יישלח ישר")
     var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
-    if (oldBar && newBar && oldBar !== fresh && oldBar.querySelector("textarea, [contenteditable]")) {
-      oldBar.replaceWith(newBar);
-      var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
-    }
+    var oldBox = oldBar && oldBar !== fresh ? oldBar.querySelector("textarea, [contenteditable]") : null;
+    if (oldBox) { if ("value" in oldBox && oldBox.tagName === "TEXTAREA") oldBox.value = ""; else oldBox.textContent = ""; }
     if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
-    if (atEnd) {
+    if (atEnd) { toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop }; sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" }); }
+    afterPaint(function () {
+      if (oldBox && newBar && oldBar.isConnected) {
+        // what the member began to type in the meantime goes on in the new box
+        var typed = oldBox.tagName === "TEXTAREA" ? oldBox.value : oldBox.textContent, hadFocus = document.activeElement === oldBox;
+        oldBar.replaceWith(newBar);
+        var nb = newBar.querySelector("textarea, [contenteditable]");
+        if (nb) { if (typed) { if (nb.tagName === "TEXTAREA") nb.value = typed; else nb.textContent = typed; } if (hadFocus || !document.activeElement || document.activeElement === document.body) nb.focus({ preventScroll: true }); }
+      }
+      if (!atEnd || !list.isConnected) return;
       newLabel(list, sc, 0);
       // and it stays at the end while the message settles (its "נשלחה" mark, a picture, the writing bar that grows back): for 3 s, after the glide, unless the member scrolls
       var sentAt = Date.now(), settle = window.ResizeObserver ? new ResizeObserver(function () {
@@ -82,12 +92,12 @@
       if (settle) { settle.observe(sc); if (sc !== list) settle.observe(list); [].forEach.call(list.children, function (c) { settle.observe(c); }); setTimeout(function () { settle.disconnect(); }, 3100); }
       // the smooth glide may stop a few pixels short of the end (measured: 4 px); once it is done, the rest is made at once
       setTimeout(function () { if (userScrollAt <= sentAt && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, 700);
-      toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
-      sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
       keepAtEnd(fresh, sc);
-    }
+    });
     return true;
   }
+  // fn right after the browser has drawn the frame now being prepared (the next frame's start, then a fresh task)
+  function afterPaint(fn) { requestAnimationFrame(function () { setTimeout(fn, 0); }); }
   function keepAtEnd(list, sc) {
     [].forEach.call(list.querySelectorAll("img"), function (im) {
       if (im.complete) return;
@@ -384,7 +394,7 @@
         if (i === newAt) { divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (mine && LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) === "failed" ? " unsent" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
@@ -397,6 +407,10 @@
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one grey check: sent; two grey: arrived (the other came to the site since); two in blue: read (Moshe 22.11.2026, as in WhatsApp)
                 mine && !m.deleted && !m.pending ? ((partner && m.ts <= partnerRead) || (aiAnswered && m.ts <= aiAnswered) ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
+                  // on its way: already the one check, as the moment it is sent (Moshe 23.11.2026); it is the queue's own mark (send-mark, 31),
+                  // so if it does not get through, it turns to "ממתין לשליחה" or "לא נשלחה · לנסות שוב" in place
+                  : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) === "sending" && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
+                    ? h("span", { class: "send-mark", "data-pid": m.id, "data-st": "sending" }, h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")))
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
@@ -475,9 +489,12 @@
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
       var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
       // in a chat only the list is drawn anew, and the place in it is kept (a full redraw made the talk jump); a discussion draws as before
-      if (!t && swapBubbles(s, inDock)) { saveDirect(mine); renderSide(); }
-      else if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
-      aiCheckPost(s, t, msg);
+      // In a chat the bubble is drawn and goes on its way (saveDirect) at once; the side list and the AI check follow right after the
+      // screen shows it (afterPaint): done before, they held the bubble back (Moshe 23.11.2026: "וצריך שמיד תקפוץ ההודעה ׳נשלח׳")
+      var swapped = !t && swapBubbles(s, inDock);
+      saveDirect(mine);
+      if (swapped) afterPaint(function () { renderSide(); aiCheckPost(s, t, msg); });
+      else { if (inDock) { renderDock(); renderSide(); } else render(); aiCheckPost(s, t, msg); }
       var b = document.getElementById("post-" + msg.id); if (b && t) b.scrollIntoView({ block: "nearest" });
       // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
       // so it is clear it went out (LX_NEWPOST); when the box is far away it simply eases in where it is
@@ -487,9 +504,10 @@
           b.animate([{ transform: "translateY(" + dy + "px) scale(.985)", opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
           b.classList.add("lx-glow");
         } else b.classList.add("lx-new");
-        var ta3 = ownBox(); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
+        var ta3 = swapped ? null : ownBox(); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
       }
-      var ta2 = ownBox(); if (ta2) ta2.focus();
+      // (in a chat the new box takes the cursor itself, after the bubble is shown: swapBubbles)
+      var ta2 = swapped ? null : ownBox(); if (ta2) ta2.focus();
       if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + (tagged.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
     }
 

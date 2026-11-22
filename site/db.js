@@ -327,7 +327,27 @@
     lastLoadChanged = sig !== prevSig; shownSig = sig;
     announce();
     flushQueue();
+    chatTails();
     return st;
+  }
+  // A chat whose last messages are all older than the recent days held none of them on the page: its tile said "אין הודעות עדיין" and
+  // it opened empty (Yossi, 22.11.2026, in __chats: "יש הודעות, דיברנו כמה פעמים, והוא לא טוען הודעות ישנות!"). Right after the first
+  // read each such chat brings its newest messages (30, one small read each); the older ones come as before, from its "הודעות קודמות"
+  // line. A chat with messages in the recent days already shows its last ones
+  function chatTails() {
+    if (!RECENT_DAYS || !raw || !recentSince) return;
+    var has = {};
+    raw.posts.forEach(function (p) { if (!p.thread_id) has[p.space_id] = true; });
+    raw.spaces.forEach(function (s) {
+      if (s.kind !== "chat" || s.deleted_at || has[s.id] || complete.chats[s.id] || !(s.created_at < recentSince)) return;
+      onDemand("chat-tail " + s.id, async function () {
+        var rows = await one(sb.from("posts").select("*").eq("space_id", s.id).is("thread_id", null)
+          .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(30));
+        rows.forEach(function (p) { patch("posts", p); });
+        await reactionsOf(rows.map(function (p) { return p.id; }));
+        if (rows.length < 30) complete.chats[s.id] = true;
+      });
+    });
   }
 
   // what changed since the last read, for the four big tables; the small ones are read whole. Ends like load(): a rebuilt state
@@ -1445,7 +1465,7 @@
     // no sign-in in hand (it expired and is not renewed yet): every row would be refused as a visitor's, so the queue waits, as for a connection
     if (queue().some(function (x) { return x.state === "wait"; }) && !(await signedIn(meNow))) { retryLater(); announce(); return; }
     for (;;) {
-      var e = queue().find(function (x) { return x.state === "wait"; });
+      var e = queue().find(function (x) { return x.state === "wait" && !(x.notBefore > Date.now()); });
       if (!e) break;
       var sent = JSON.stringify(e.row), r;
       // an edit that waited (without a connection, or for long): if the message was changed meanwhile somewhere else, the newer
@@ -1490,6 +1510,10 @@
           logFail("save " + e.table + " place gone", r.error);
         }
         var list = queue(), mine = list.find(function (x) { return x.k === e.k && JSON.stringify(x.row) === sent; });
+        // one quiet try more, a few seconds later, before the member is told (Moshe 23.11.2026: "ניסיון חוזר שקט, ורק אם גם הוא נכשל,
+        // הודעה ברורה"): a refusal of a passing moment (a busy server, a sign-in renewed just then) goes through by itself
+        // (it waits AGAIN_MS aside, notBefore, while the rest of the queue goes on)
+        if (mine && !mine.again) { mine.again = 1; mine.notBefore = Date.now() + AGAIN_MS; queueWrite(list); continue; }
         if (mine) { mine.state = "refused"; mine.why = String(r.error.message || "").slice(0, 200); queueWrite(list); }
         errors.push(e.table + ": " + r.error.message);
         logFail("save " + e.table + " " + e.how, r.error);
@@ -1497,7 +1521,15 @@
       announce();
     }
     announce();
+    againSoon();
     if (errors.length && window.LADAAT_DB.onError) window.LADAAT_DB.onError(errors);
+  }
+  // a refusal's quiet try more comes this long after it (cfg.againMs: the tests make it short)
+  var AGAIN_MS = +(cfg.againMs || 3000), againT = null;
+  function againSoon() {
+    var at = queue().filter(function (x) { return x.state === "wait" && x.notBefore > Date.now(); }).map(function (x) { return x.notBefore; });
+    if (!at.length || againT) return;
+    againT = setTimeout(function () { againT = null; flushQueue(); }, Math.max(0, Math.min.apply(null, at) - Date.now()) + 20);
   }
   function retryLater() {
     if (retryT) return;
@@ -1513,12 +1545,13 @@
       : drain();
     flushing = Promise.resolve(run).catch(function (e) { logFail("save queue", e); retryLater(); }).then(function () {
       flushing = null;
-      if (!retryT && saveState().waiting) return flushQueue();   // a row that joined just as the queue finished
+      // a row that joined just as the queue finished (not one waiting aside for its quiet try more: againSoon brings it)
+      if (!retryT && queue().some(function (x) { return x.state === "wait" && !(x.notBefore > Date.now()); })) return flushQueue();
     });
     return flushing;
   }
   function retrySaves() {
-    var list = queue(); list.forEach(function (x) { if (x.state === "refused") { x.state = "wait"; x.why = ""; } });
+    var list = queue(); list.forEach(function (x) { if (x.state === "refused") { x.state = "wait"; x.why = ""; } delete x.notBefore; });
     queueWrite(list); retryN = 0; clearTimeout(retryT); retryT = null; announce();
     return flushQueue();
   }
@@ -2052,8 +2085,9 @@
     return put("files", "spaces/" + spaceDbId(spaceKey) + "/" + (await myId()) + "/" + randomName(type), blob, type);
   }
   // the screenshot sent with the bug flag (update-170): bugshots:<member>/<random>.jpg, readable by the management only
-  async function uploadBugShot(blob) {
-    return "bugshots:" + await put("bugshots", (await myId()) + "/" + crypto.randomUUID() + ".jpg", blob, "image/jpeg");
+  // place: chosen beforehand by the bug flag (37), so the report, filed at once, already names its picture ("<member id>/<name>.jpg")
+  async function uploadBugShot(blob, place) {
+    return "bugshots:" + await put("bugshots", place || (await myId()) + "/" + crypto.randomUUID() + ".jpg", blob, "image/jpeg");
   }
   // a profile photo (or, before joining, the application's photo); returns "photos:<path>"
   async function uploadPhoto(blob, forJoin) {

@@ -2083,6 +2083,14 @@ td.num { font-variant-numeric: tabular-nums; }
 .save-state b { font-weight: 700; color: var(--accent); }
 .save-state .said { flex-basis: 100%; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
 .save-state button { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* a message (or a report, its picture) that did not go out, even after the quiet retry: said plainly at the top, where it is seen, with one
+   thin blue "לנסות שוב" that sends what is kept, nothing to write again (Moshe 23.11.2026) */
+.save-state.is-unsent { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); inset-inline-end: 50%; transform: translateX(50%); z-index: 60; align-items: center; border-color: var(--accent); }
+.save-state.is-unsent b { color: var(--ink); }
+.save-state.is-unsent button.again { padding: 3px 12px; border: 1px solid var(--accent); border-radius: 999px; text-decoration: none; }
+.save-state.is-unsent button.again:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+/* in a chat, a bubble that did not go out is marked softly, and a click on it sends it again */
+.bubble.unsent { opacity: .72; outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; cursor: pointer; }
 @media print { .save-state { display: none; } }
 /* older history in recent mode: a quiet line, never a card */
 .older-line { margin: 12px 0; text-align: center; color: var(--muted); font-size: .9rem; }
@@ -4222,7 +4230,10 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
   border-left: 0; border-radius: 0 26px 26px 0; background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--accent);
   opacity: 1; cursor: pointer; display: grid; place-items: center; animation: bf-breathe 2s ease-in-out .8s 1;
   transition: opacity var(--m-fast) var(--m-hover), box-shadow var(--m-fast) var(--m-hover); }
-.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, .bug-flag:has(~ .bf-box:not([hidden])) { opacity: 1; box-shadow: var(--sh-1); }
+.bug-flag:hover, .bug-flag:focus-visible, html.bf-picking .bug-flag, html.bf-writing .bug-flag { opacity: 1; box-shadow: var(--sh-1); }
+/* html.bf-writing (37-bug-flag.js) and not ".bug-flag:has(~ .bf-box:not([hidden]))": a :has() on what follows the flag in <body> made the
+   browser work out the style of the whole page again whenever anything was added to it anywhere (measured 23.11.2026: 211 ms for one
+   chat bubble, 2 ms without it; a sent message showed half a second late) */
 .bug-flag .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bug-flag .bf-tip { position: absolute; left: 34px; white-space: nowrap; background: color-mix(in srgb, var(--leaf-soft) 30%, var(--surface)); color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); font-size: .74rem; font-weight: 400; line-height: 1.3;
@@ -13321,14 +13332,24 @@ function renderThreadBody(s, t) {
     // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
     mergeList(list, nl); var fresh = list;
     // the writing box is drawn anew too, empty (the draft was let go when the message went out): without it the sent words, the reply line
-    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it
+    // and the attachments stayed in the box (Moshe and members, 13.11.2026); the cursor goes back into it.
+    // At once the box is only emptied, and the new bubble and the glide to it are drawn first: the new bar, the cursor in it, the "new
+    // messages" label and the watching come right after the screen shows the bubble (afterPaint). Done before it, each of them made the
+    // browser lay out the whole page again, and the bubble came half a second after Enter (Moshe 23.11.2026: "צריך שזה יישלח ישר")
     var oldBar = oldPanel && oldPanel.lastElementChild, newBar = freshPanel.lastElementChild;
-    if (oldBar && newBar && oldBar !== fresh && oldBar.querySelector("textarea, [contenteditable]")) {
-      oldBar.replaceWith(newBar);
-      var nb = newBar.querySelector("textarea, [contenteditable]"); if (nb) nb.focus({ preventScroll: true });
-    }
+    var oldBox = oldBar && oldBar !== fresh ? oldBar.querySelector("textarea, [contenteditable]") : null;
+    if (oldBox) { if ("value" in oldBox && oldBox.tagName === "TEXTAREA") oldBox.value = ""; else oldBox.textContent = ""; }
     if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
-    if (atEnd) {
+    if (atEnd) { toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop }; sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" }); }
+    afterPaint(function () {
+      if (oldBox && newBar && oldBar.isConnected) {
+        // what the member began to type in the meantime goes on in the new box
+        var typed = oldBox.tagName === "TEXTAREA" ? oldBox.value : oldBox.textContent, hadFocus = document.activeElement === oldBox;
+        oldBar.replaceWith(newBar);
+        var nb = newBar.querySelector("textarea, [contenteditable]");
+        if (nb) { if (typed) { if (nb.tagName === "TEXTAREA") nb.value = typed; else nb.textContent = typed; } if (hadFocus || !document.activeElement || document.activeElement === document.body) nb.focus({ preventScroll: true }); }
+      }
+      if (!atEnd || !list.isConnected) return;
       newLabel(list, sc, 0);
       // and it stays at the end while the message settles (its "נשלחה" mark, a picture, the writing bar that grows back): for 3 s, after the glide, unless the member scrolls
       var sentAt = Date.now(), settle = window.ResizeObserver ? new ResizeObserver(function () {
@@ -13338,12 +13359,12 @@ function renderThreadBody(s, t) {
       if (settle) { settle.observe(sc); if (sc !== list) settle.observe(list); [].forEach.call(list.children, function (c) { settle.observe(c); }); setTimeout(function () { settle.disconnect(); }, 3100); }
       // the smooth glide may stop a few pixels short of the end (measured: 4 px); once it is done, the rest is made at once
       setTimeout(function () { if (userScrollAt <= sentAt && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, 700);
-      toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
-      sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
       keepAtEnd(fresh, sc);
-    }
+    });
     return true;
   }
+  // fn right after the browser has drawn the frame now being prepared (the next frame's start, then a fresh task)
+  function afterPaint(fn) { requestAnimationFrame(function () { setTimeout(fn, 0); }); }
   function keepAtEnd(list, sc) {
     [].forEach.call(list.querySelectorAll("img"), function (im) {
       if (im.complete) return;
@@ -13640,7 +13661,7 @@ function renderThreadBody(s, t) {
         if (i === newAt) { divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (mine && LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) === "failed" ? " unsent" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
@@ -13653,6 +13674,10 @@ function renderThreadBody(s, t) {
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one grey check: sent; two grey: arrived (the other came to the site since); two in blue: read (Moshe 22.11.2026, as in WhatsApp)
                 mine && !m.deleted && !m.pending ? ((partner && m.ts <= partnerRead) || (aiAnswered && m.ts <= aiAnswered) ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
+                  // on its way: already the one check, as the moment it is sent (Moshe 23.11.2026); it is the queue's own mark (send-mark, 31),
+                  // so if it does not get through, it turns to "ממתין לשליחה" or "לא נשלחה · לנסות שוב" in place
+                  : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) === "sending" && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
+                    ? h("span", { class: "send-mark", "data-pid": m.id, "data-st": "sending" }, h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")))
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
@@ -13731,9 +13756,12 @@ function renderThreadBody(s, t) {
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
       var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
       // in a chat only the list is drawn anew, and the place in it is kept (a full redraw made the talk jump); a discussion draws as before
-      if (!t && swapBubbles(s, inDock)) { saveDirect(mine); renderSide(); }
-      else if (inDock) { saveDirect(mine); renderDock(); renderSide(); } else { saveDirect(mine); render(); }
-      aiCheckPost(s, t, msg);
+      // In a chat the bubble is drawn and goes on its way (saveDirect) at once; the side list and the AI check follow right after the
+      // screen shows it (afterPaint): done before, they held the bubble back (Moshe 23.11.2026: "וצריך שמיד תקפוץ ההודעה ׳נשלח׳")
+      var swapped = !t && swapBubbles(s, inDock);
+      saveDirect(mine);
+      if (swapped) afterPaint(function () { renderSide(); aiCheckPost(s, t, msg); });
+      else { if (inDock) { renderDock(); renderSide(); } else render(); aiCheckPost(s, t, msg); }
       var b = document.getElementById("post-" + msg.id); if (b && t) b.scrollIntoView({ block: "nearest" });
       // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
       // so it is clear it went out (LX_NEWPOST); when the box is far away it simply eases in where it is
@@ -13743,9 +13771,10 @@ function renderThreadBody(s, t) {
           b.animate([{ transform: "translateY(" + dy + "px) scale(.985)", opacity: .35 }, { transform: "none", opacity: 1 }], { duration: 460, easing: "cubic-bezier(.22, 1, .36, 1)" });
           b.classList.add("lx-glow");
         } else b.classList.add("lx-new");
-        var ta3 = ownBox(); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
+        var ta3 = swapped ? null : ownBox(); if (ta3) { ta3.classList.remove("sent-clear"); void ta3.offsetWidth; ta3.classList.add("sent-clear"); }
       }
-      var ta2 = ownBox(); if (ta2) ta2.focus();
+      // (in a chat the new box takes the cursor itself, after the bubble is shown: swapBubbles)
+      var ta2 = swapped ? null : ownBox(); if (ta2) ta2.focus();
       if (tagged.length) toast("תייגת את " + tagged.map(first).join(", ") + (tagged.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
     }
 
@@ -21991,7 +22020,7 @@ function renderThreadBody(s, t) {
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
     bf.step = bf.hover = bf.chosen = null;
-    bfBox.hidden = true; bfInput.value = "";
+    bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
   }
@@ -22032,7 +22061,7 @@ function renderThreadBody(s, t) {
     document.documentElement.classList.remove("bf-picking");
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     bf.hover = null; bf.chosen = el; bf.step = "write"; el.classList.add("bf-chosen");
-    bfBox.hidden = false;
+    bfBox.hidden = false; document.documentElement.classList.add("bf-writing");   // the flag stays lit while the box is open (15-bug-flag.css)
     var r = el.getBoundingClientRect(), bw = bfBox.offsetWidth, bh = bfBox.offsetHeight, vw = innerWidth, vh = innerHeight;
     var top = r.bottom + 12 + bh <= vh - 8 ? r.bottom + 12 : r.top - 12 - bh >= 8 ? r.top - 12 - bh : Math.max(8, Math.min(vh - bh - 8, r.top + 12));
     bfBox.style.top = Math.round(top) + "px";
@@ -22175,25 +22204,52 @@ function renderThreadBody(s, t) {
       "זמן: " + new Date().toISOString()
     ];
     var errs = bfErrors.slice();
-    // the box and the outline leave the screen before the picture is taken; the chosen element is marked on the picture itself
-    bfBox.hidden = true; el.classList.remove("bf-chosen"); bf.sending = true;
-    var shot = bfTimeout(bfShot(el), 12000).then(function (c) {
-      if (!LIVE) return { demo: c.toDataURL("image/jpeg", 0.7) };
-      return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("no image")); }, "image/jpeg", 0.7); })
-        .then(function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b), 20000); })
-        .then(function (ref) { return { ref: ref }; });
-    }).catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); return {}; });
-    shot.then(function (s) {
-      bf.sending = false; bfReset();
+    // Sent the moment Enter or "שליחה" is pressed (Moshe 23.11.2026: "סיימתי לכתוב, לחצתי Enter, וצריך שזה יישלח ישר, ושמיד תקפוץ ההודעה
+    // ׳נשלח׳"): the box closes and "נשלח, תודה" shows at once. Before, the thanks came only after the picture was taken and uploaded (up to
+    // 32 s), and a page left meanwhile lost the report. Now the report itself is filed at once, naming its picture's place in advance; the
+    // picture is taken (the box and the outline already off the screen, the chosen element marked on the picture itself) and uploaded
+    // behind, tried once more quietly if it fails, and only then is the member told, plainly, that the picture did not go (the report did)
+    el.classList.remove("bf-chosen"); bfReset();
+    toast("נשלח, תודה");
+    var place = LIVE ? me + "/" + uid("s") + ".jpg" : null;
+    function file(shotLine, demo) {
       if (state.me !== me) return;
       var text = line + "\n\n— פרטים טכניים —\n" + info.join("\n") +
         "\nשגיאות אחרונות:" + (errs.length ? "\n" + errs.join("\n") : " אין") +
-        "\nצילום מסך: " + (s.ref || (s.demo ? "נשמר בהדגמה" : "לא נשמר"));
+        "\nצילום מסך: " + shotLine;
       var c = { id: uid("ct"), by: me, type: "bug", subject: line.slice(0, 120), text: text.slice(0, 9900), ts: Date.now(), status: "new" };
-      if (s.demo) c.shot = s.demo;
+      if (demo) c.shot = demo;
       (state.contacts = state.contacts || []).push(c);
-      save(); toast("הדיווח התקבל. תודה");
-    });
+      save();
+    }
+    // the picture is begun once the screen has shown the box closed and the thanks (copying the page for it held them back by a third of
+    // a second); the thanks itself is left out of the picture (bfShot: .toast)
+    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el), 12000); });
+    if (!LIVE) {
+      shot.then(function (c) { file("נשמר בהדגמה", c.toDataURL("image/jpeg", 0.7)); }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); file("לא נשמר"); });
+      return;
+    }
+    file("bugshots:" + place);
+    var blob = shot.then(function (c) { return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("no image")); }, "image/jpeg", 0.7); }); });
+    // (a first try that went through but answered late leaves the picture there: the second one is then told it exists, and that is done)
+    var up = function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b, place), 20000).catch(function (e) { if (/exist|duplicate|409/i.test(String(e && (e.message || e.error)) + (e && e.statusCode || ""))) return "bugshots:" + place; throw e; }); };
+    blob.then(function (b) {
+      return up(b).catch(function () { return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return up(b); }); })
+        .catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); if (state.me === me) bfUnsent(b, up); });
+    }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
+  }
+  // the picture did not go, even after the quiet try more: said at the top, as a message that did not go (35: save-state is-unsent), with
+  // a blue "לנסות שוב" that sends the picture kept here; the report itself is already in (Moshe 23.11.2026)
+  function bfUnsent(b, up) {
+    var old = document.getElementById("bf-unsent"); if (old) old.remove();
+    var again = h("button", { type: "button", class: "again", text: "לנסות שוב", onclick: function () {
+      again.disabled = true;
+      up(b).then(function () { box.remove(); toast("נשלח, תודה"); }, function () { again.disabled = false; });
+    } });
+    var box = h("div", { id: "bf-unsent", class: "save-state is-unsent bf-ui", role: "alert" },
+      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: "אפשר לנסות שוב, בבקשה." }), again,
+      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); } }));
+    document.body.appendChild(box);
   }
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
   function bugShotOf(c) {
@@ -22574,8 +22630,20 @@ function renderThreadBody(s, t) {
     // what the database has not taken yet stays visible until it has (the queue in db.js). A short wait for the connection is normal and shows nothing;
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
     var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
+    // in a chat, a bubble that did not go out is marked softly, and a click on it sends it again (Moshe 23.11.2026)
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".bubble.unsent");
+      if (!b || e.target.closest("button, a")) return;
+      e.preventDefault(); window.LADAAT_DB.retrySaves();
+    });
+    function markUnsent() {
+      [].forEach.call(document.querySelectorAll(".bubble.mine[data-post]"), function (b) {
+        var off = window.LADAAT_DB.sendState(b.getAttribute("data-post")) === "failed";
+        if (b.classList.contains("unsent") !== off) { b.classList.toggle("unsent", off); if (off) b.title = "ההודעה לא נשלחה. לחיצה שולחת שוב"; else b.removeAttribute("title"); }
+      });
+    }
     function showSaveState(s) {
-      paintSendMarks();
+      paintSendMarks(); if (window.LADAAT_DB.sendState) markUnsent();
       paintOffline(s);
       var old = document.getElementById("save-state");
       clearTimeout(saveQuietT);
@@ -22595,8 +22663,12 @@ function renderThreadBody(s, t) {
           fx.text ? h("span", { class: "said", text: fx.text.slice(0, 80) }) : null]);
       } else if (refused) {
         var said = s.refused.filter(function (x) { return x.text; })[0];
-        add(box, [h("b", { text: "לא נשמר" }), h("span", { text: refused === 1 ? "שינוי אחד לא התקבל בשרת." : refused + " שינויים לא התקבלו בשרת." }),
-          h("button", { type: "button", text: "לנסות שוב", onclick: function () { dropAsked = false; window.LADAAT_DB.retrySaves(); } }),
+        // a message or a report that did not go out, even after the quiet try more (db.js): said plainly at the top, in Moshe's words, with
+        // one blue "לנסות שוב" that sends what is kept (23.11.2026); other changes as before, in the corner
+        var msgs = s.refused.some(function (x) { return x.table === "posts" || x.table === "contacts"; });
+        if (msgs) box.classList.add("is-unsent");
+        add(box, [h("b", { text: msgs ? "ההודעה לא נשלחה." : "לא נשמר" }), h("span", { text: msgs ? "אפשר לנסות שוב, בבקשה." : refused === 1 ? "שינוי אחד לא התקבל בשרת." : refused + " שינויים לא התקבלו בשרת." }),
+          h("button", { type: "button", class: msgs ? "again" : null, text: "לנסות שוב", onclick: function () { dropAsked = false; window.LADAAT_DB.retrySaves(); } }),
           h("button", { type: "button", text: dropAsked ? "להסיר לצמיתות?" : "להסיר", onclick: function () {
             if (!dropAsked) { dropAsked = true; showSaveState(window.LADAAT_DB.saveState()); return; }
             dropAsked = false; window.LADAAT_DB.dropRefused();
