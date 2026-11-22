@@ -884,7 +884,18 @@
   // ---------------------------------------------------------------------------
   var last = null;   // "table|id" → the row as JSON; null until the page takes its first state
   // a message as the database keeps it; the comparison (rowsOf) and a direct write (write) build it the same way
+  // a Gemini key pasted into a message by mistake (the security report, 23.11.2026): hidden before it is saved, here, where every message
+  // passes; the page says so quietly ("ladaat:keypasted", 14-members-profile-publish.js). site/functions/ai hides it before a model too
+  var KEY_IN_TEXT = /\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/g;
+  function keyHide(p) {
+    var t = String(p.text || "");
+    if (!KEY_IN_TEXT.test(t)) return;
+    KEY_IN_TEXT.lastIndex = 0;
+    p.text = t.replace(KEY_IN_TEXT, "[מפתח הוסתר]");
+    try { window.dispatchEvent(new CustomEvent("ladaat:keypasted")); } catch (e) {}
+  }
   function postRow(p, s, t) {
+    keyHide(p);
     return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
       asked_by: p.askedBy || null, text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
       poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,

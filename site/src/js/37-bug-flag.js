@@ -181,7 +181,8 @@
       return h2c(document.documentElement, {
         scale: 1, useCORS: true, logging: false, backgroundColor: bg,
         x: window.scrollX, y: window.scrollY, width: W, height: H, windowWidth: W, windowHeight: H,
-        ignoreElements: function (n) { return n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast")); },
+        // bf-secret: a box that holds a secret (the member's Gemini key, 14-members-profile-publish.js) is never in the picture
+        ignoreElements: function (n) { return n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret")); },
         onclone: function (doc) {
           doc.documentElement.classList.remove("bf-picking");
           [].forEach.call(doc.querySelectorAll(".bf-chosen, .bf-hover"), function (n) { n.classList.remove("bf-chosen", "bf-hover"); });

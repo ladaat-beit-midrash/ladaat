@@ -236,6 +236,12 @@
     aiCheckPost(s, null, msg);
     toast("אפשר לשלוח לעוזר AI גם צילום מסך של מה שאתה רואה");
   }
+  // a key pasted into a message was hidden before saving (site/db.js, keyHide): a quiet word, once in a while
+  window.addEventListener("ladaat:keypasted", function () {
+    if (Date.now() - (keyCall.told || 0) < 60000) return;
+    keyCall.told = Date.now();
+    toast("נראה שהדבקת מפתח. כדאי לחבר אותו בדף ׳הוספת מפתח AI אישי׳.");
+  });
   function keyCall(body, er) {
     keyBusy = true; renderMain();
     return window.LADAAT_DB.ai(body).then(function (st) { keyBusy = false; keyState = st || { on: false }; renderMain(); return st; },
@@ -290,7 +296,9 @@
       keyAdding ? null : er) : null;
     if (keys.length && !keyAdding) return mine;
     var adding = keys.length > 0;
-    var inp = h("input", { id: "key-box", dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
+    // a password box (the security report, 23.11.2026): the key is not shown on the screen, not kept by the browser, and the bug flag's
+    // picture leaves it out (bf-secret, 37-bug-flag.js)
+    var inp = h("input", { id: "key-box", class: "bf-secret", dir: "ltr", type: "password", autocomplete: "off", spellcheck: "false", "data-lpignore": "true", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
     function step(st, i) {
       var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
       // another key needs another project, so another name: ladaat2, ladaat3...

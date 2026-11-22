@@ -856,6 +856,8 @@ Deno.serve(async (req) => {
     // the key guide in the personal settings: the representative knows its steps, and helps there itself (it is not a message for the management)
     const keyHelp = kind === "post" && ownRoom && (Array.isArray(b.images) && b.images.length > 0
       || /מפתח|gemini|ג[׳']?מיני|create (api )?key|copy key|ladaat/i.test(String(turns[turns.length - 1]?.content || "").slice(-1500)));
+    // a Gemini key pasted into a message never goes to a model (the security report, 23.11.2026; the page hides it before saving too)
+    for (const t of turns) t.content = t.content.replace(/\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/g, "[מפתח הוסתר]");
     const size = JSON.stringify(turns).length;
     if (!turns.length || size > 400000) return reply({ error: "בקשה לא תקינה" }, 400);
 
