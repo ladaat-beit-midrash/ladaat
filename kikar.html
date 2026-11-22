@@ -11041,7 +11041,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           ? "דלוק. המפתח שלך עוזר לחברים אחרים כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
           : "כבוי. אם תדליק, המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       keyAdding || keys.length >= 5 ? null : h("div", { class: "key-more" },
-        h("button", { class: "act", type: "button", onclick: function () { keyAdding = true; renderMain(); } }, "הוספת מפתח נוסף"),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { keyAdding = true; renderMain(); } }, "הוספת מפתח נוסף"),
         h("span", { text: "מפתח נוסף עוזר רק אם הוא מפרויקט חדש ב-Google." })),
       keyAdding ? null : er) : null;
     if (keys.length && !keyAdding) return mine;
@@ -11643,11 +11643,11 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       });
       body = ui.pubSub && general ? newThreadForm(general, "thread") : null;
     } else if (dest === "pforum") {
-      sub = !pforums.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין פורום פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "forum" }); } }, "פורום חדש"))
+      sub = !pforums.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין פורום פרטי." }), h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "forum" }); } }, "פורום חדש"))
         : pforums.length > 1 || !ui.pubSub ? chips("איזה פורום", pforums, function (x) { return x.id; }) : null;
       var pf = space(ui.pubSub); body = pf && pf.kind === "forum" && !pf.public && canSee(pf) ? newThreadForm(pf, null, { kinds: ["thread", "article"] }) : null;
     } else if (dest === "pchat") {
-      sub = !pchats.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין צ'אט פרטי." }), h("button", { class: "act", type: "button", onclick: function () { openModal({ kind: "chat" }); } }, "שיחה חדשה"))
+      sub = !pchats.length ? h("div", { class: "dest-sub" }, h("span", { class: "where", text: "אין לך עדיין צ'אט פרטי." }), h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "chat" }); } }, "שיחה חדשה"))
         : pchats.length > 1 || !ui.pubSub ? chips("איזו שיחה", pchats, function (x) { return x.id; }) : null;
       var pc = space(ui.pubSub); body = pc && pc.kind === "chat" && !pc.public && canSee(pc) ? h("div", { class: "panel" }, h("h4", null, spaceTitle(pc)), composer(pc, null, false)) : null;
     }
