@@ -428,6 +428,41 @@
     return lines.length ? h("ul", { class: "handled" }, lines) : h("div", { class: "adm-calm", text: "השבוע עוד לא היה במה לטפל." });
   }
 
+  // the members' own Gemini keys (Moshe 23.11.2026, update-224): how many connected one, how many share it, and for each member his
+  // number of keys, whether he shares, since when, and this month's requests through them, his own and for others. No key is ever here,
+  // not even its last four: the database function returns none, and it answers only the management (is_admin, checked there)
+  var aiKeysData = null;
+  function renderAiKeys() {
+    if (!aiKeysData) {
+      aiKeysData = { loading: true };
+      window.LADAAT_DB.client.rpc("admin_ai_keys").then(function (r) {
+        aiKeysData = r && !r.error ? r.data || { rows: [] } : { err: (r && r.error && r.error.message) || "לא נטען" }; renderMain();
+      }, function () { aiKeysData = { err: "לא נטען" }; renderMain(); });
+    }
+    var d = aiKeysData, rows = d.rows || [];
+    function day(t) { try { return new Date(t).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit" }); } catch (e) { return ""; } }
+    return h("div", { class: "main adm" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+        h("h2", { text: "מפתחות AI של החברים" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
+      d.loading ? h("p", { class: "legend", text: "רגע…" })
+      : d.err ? h("p", { class: "err", text: "הפירוט לא נטען (" + d.err + "). אולי עדכון 224 עוד לא הותקן." })
+      : [
+        h("p", { class: "ai-keys-sum", style: "font-weight:600;font-size:1.05rem;margin:4px 0 2px", text: (d.members || 0) + " חברים חיברו מפתח, " + (d.sharing || 0) + " מהם משתפים." + (d.keys > d.members ? " " + d.keys + " מפתחות בסך הכול." : "") }),
+        h("p", { class: "legend", text: "המפתחות עצמם לא מוצגים כאן, גם לא בחלקם. השימוש הוא של החודש הזה: בקשות שעברו במפתחות של החבר, בשבילו ובשביל חברים אחרים." }),
+        rows.length ? h("div", { class: "panel" },
+          h("table", { class: "price-table ledger-table" },
+            h("thead", null, h("tr", null, ["החבר", "מפתחות", "משתף", "חיבר", "בשבילו", "בשביל אחרים"].map(function (x) { return h("th", { text: x }); }))),
+            h("tbody", null, rows.map(function (r) {
+              return h("tr", null,
+                h("td", null, h("button", { class: "act", type: "button", onclick: function () { goProfile(r.id); } }, r.name || "")),
+                h("td", { text: String(r.keys || 0) }),
+                h("td", { text: r.donate ? "כן" : "לא" }),
+                h("td", { text: day(r.since) }),
+                h("td", { text: String(r.mine || 0) }),
+                h("td", { text: String(r.others || 0) }));
+            })))) : h("p", { class: "legend", text: "עוד אף חבר לא חיבר מפתח." })]);
+  }
   function renderAdmin() {
     var ai = FEATURES.ai;
     // departments within departments (Moshe 19.11.2026): a few tiles at the top, one for each department; a click opens it, and a tool
@@ -458,7 +493,8 @@
       F("ai", "נציג ה-AI", "היועץ, ההצעות, התגיות שהנציג מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל הנציג, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
-        K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); })], ai),
+        K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+        K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
       F("faults", "תקלות ופניות", "מה שהחברים כותבים להנהלה, והתקלות באתר ומה שתוקן", [
         K("תקלות ותיקונים", "דיווחי החברים על תקלות, מה שהאתר נתקל בו, ומה כבר תוקן. בחלון אחד", function () { go("__bugs"); }),
         K("פניות להנהלה", "בקשות והמלצות מהחברים. המנהל עונה ומסמן", function () { go("__inbox"); })]),

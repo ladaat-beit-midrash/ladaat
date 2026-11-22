@@ -245,6 +245,7 @@
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
+    if (ui.space === "__aikeys" && isAdmin()) { main.replaceChildren(renderAiKeys()); return; }   // the members' own Gemini keys (26a, update-224)
     if (ui.space === "__week" && isAdmin()) { main.replaceChildren(renderWeek()); return; }
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
