@@ -376,18 +376,15 @@
   }
 
   // a click likes; resting on the button (or a long press) opens the other reactions.
-  // A member who clicks "לייק" to reach the list, and then picks another mark from it, meant only that mark: the like given a moment
-  // before by that click is taken back, so each mark counts only as itself (a member's report, 18.11.2026: "חידוש" counted a like too)
-  var likeJust = null;   // { pid, t }: a like given just now by the like button
+  // Moshe 22.11.2026: a member may give several different marks to one message, as in the margin notes; each mark is given or taken back
+  // by itself (a click on a mark already given takes back only that one). The like is no longer swapped for a mark picked right after it
   function likeButton(p, likedMe) {
     var pop = h("span", { class: "react-pop", role: "menu", hidden: true }, EMOJI.map(function (e) {
       var on = ((p.reactions || {})[e] || []).indexOf(state.me) !== -1;
       return h("button", { type: "button", role: "menuitem", class: on ? "on" : null, title: REACT[e].label, "data-rx": e,
         onclick: function (ev) {
           ev.stopPropagation();
-          var j = likeJust, cur = postNow(p), r = cur.reactions || {}; likeJust = null; on = (r[e] || []).indexOf(state.me) !== -1;
-          if (e !== "👍" && !on && j && j.pid === p.id && Date.now() - j.t < 8000 && (r["👍"] || []).indexOf(state.me) !== -1) toggleReact(p, "👍");
-          toggleReact(p, e);
+          toggleReact(p, e);   // the mark as it is now (postNow inside): given if not, taken back if it is, the others untouched
         } }, icon(REACT[e].icon), h("span", { text: REACT[e].label }));
     }));
     var showT, hideT, pressT, longPressed = false;
@@ -398,8 +395,6 @@
       title: "לייק. השהה את העכבר לסימונים נוספים",
       onclick: function () {
         if (longPressed) { longPressed = false; return; }
-        var mineNow = ((postNow(p).reactions || {})["👍"] || []).indexOf(state.me) !== -1;
-        likeJust = mineNow ? null : { pid: p.id, t: Date.now() };
         toggleReact(p, "👍");
       },
       onkeydown: function (e) { if (e.key === "ArrowUp") { e.preventDefault(); show(); var f = pop.querySelector("button"); if (f) f.focus(); } },
