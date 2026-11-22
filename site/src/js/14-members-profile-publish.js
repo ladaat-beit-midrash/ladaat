@@ -177,25 +177,26 @@
   // comes back to the page; the page knows only that it is connected, its last four, and whether it is given to the site. Given, it helps
   // other members when their share runs out (a number of uses a month is all the giver sees). Off, or disconnected, it leaves the pool at once.
   var keyState = null, keyBusy = false;
-  // the three small drawings, as plain shapes: [tag, attributes, text]
-  var KEY_FRAME = [["rect", { x: 1, y: 1, width: 148, height: 86, rx: 6 }], ["path", { d: "M1 15h148" }]];
-  var KEY_SK = [
-    KEY_FRAME.concat([["circle", { cx: 10, cy: 8, r: 2 }], ["circle", { cx: 17, cy: 8, r: 2 }], ["circle", { cx: 75, cy: 38, r: 9 }], ["path", { d: "M60 62c3-8 27-8 30 0" }], ["rect", { x: 45, y: 68, width: 60, height: 10, rx: 3 }]]),
-    KEY_FRAME.concat([["path", { d: "M14 28h50M14 38h70M14 48h40" }], ["rect", { x: 84, y: 56, width: 56, height: 18, rx: 9, "class": "fill" }], ["text", { x: 112, y: 68.5, "text-anchor": "middle", "class": "t" }, "Create API key"]]),
-    KEY_FRAME.concat([["rect", { x: 14, y: 36, width: 96, height: 18, rx: 3 }], ["text", { x: 20, y: 48.5, "class": "t mono" }, "AIzaSy••••••••a7Kq"], ["rect", { x: 118, y: 38, width: 10, height: 12, rx: 2 }], ["rect", { x: 121, y: 35, width: 10, height: 12, rx: 2 }]])];
-  // the real screenshots of Google's page (Moshe 23.11.2026), one for each step, each with an arrow to the place to click: the one
-  // exception to "no arrows on the site", only inside this guide. A step's picture is a file in site\pwa (copied beside the page by
-  // build.ps1), and the arrow's tip is at x%, y% of the picture; "dir" is where it points ("nw", up and left, by default; "ne", "sw", "se"). A step with no
-  // picture yet keeps its small drawing. More steps may be added here as the pictures come; the text of each step is kept with it
-  // (Moshe's own screenshots, made small; in the last one the key and the project's number are covered with solid blocks)
+  // The guide (Moshe 23.11.2026: the members "do not understand anything, act like robots, and do not read English"): one action in each
+  // step, in very short Hebrew lines, with no word a member must already know. Each step that has a place to click shows Moshe's own
+  // screenshot of Google's page with one thin arrow on the exact button: the one exception to "no arrows on the site", only here. Every
+  // English word of Google's page is shown apart, as it looks on the button (bdi.key-en). A picture is a file in site\pwa (beside the page,
+  // build.ps1); the arrow's tip is at x%, y% of it, and "dir" is where it points. In the last picture the key and the project's number are
+  // covered with solid blocks. Fields: lines (one action each), warn (a bold line), sub (a quiet line), word (big, with "העתקה"),
+  // keys (keyboard keys), link (the button that opens Google's page)
   var KEY_STEPS = [
-    { text: "נכנסים לדף המפתחות של Google, עם חשבון Google שלך, ולוחצים שם על ״Create API key״.", link: true, sk: 0 },
-    { text: "בחלון שנפתח בוחרים ״Create API key in new project״, ולוחצים ״Create key״.", shot: { src: "key-step-1.png", x: 74.5, y: 73.4, dir: "se" } },
-    { text: "נותנים לפרויקט שם, למשל ״לדעת״, ולוחצים ״Create project״.", shot: { src: "key-step-2.png", x: 69, y: 66.7, dir: "se" } },
-    { text: "הפרויקט נוצר. לוחצים שוב ״Create key״.", shot: { src: "key-step-3.png", x: 74.6, y: 74.4, dir: "se" } },
-    { text: "המפתח מוכן. לוחצים ״Copy key״, והוא מועתק.", shot: { src: "key-step-4.png", x: 79.9, y: 90.4, dir: "se" } },
-    { text: "חוזרים לכאן, מדביקים את המפתח בתיבה שלמטה ולוחצים ״חיבור״." }];
-  // an arrow 46px long, drawn as plain shapes, its tip on the point
+    { lines: ["לחץ על הכפתור הזה. ייפתח דף של Google."], link: true, sub: "אם Google מבקש, היכנס עם חשבון ה-Gmail שלך." },
+    { lines: ["בדף של Google, לחץ על הכפתור שכתוב בו ״Create API key״."] },
+    { lines: ["ייפתח חלון כזה. תסתכל על השורה שהחץ מראה."], shot: { src: "key-step-1.png", x: 86.2, y: 58.8, dir: "sw" },
+      warn: "חשוב: בשורה הזו צריך להיות כתוב ״Create API key in new project״. אם כתוב שם משהו אחר, לחץ על השורה ובחר ״Create API key in new project״.",
+      sub: "בשורה שמעליה (״Name your key״) אל תשנה כלום." },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Create key״."], shot: { src: "key-step-1.png", x: 74.5, y: 73.4, dir: "se" } },
+    { lines: ["ייפתח חלון חדש. בשורה שהחץ מראה, כתוב בדיוק את המילה הזו:"], shot: { src: "key-step-2.png", x: 70.2, y: 47.1, dir: "sw" }, word: "ladaat" },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Create project״."], shot: { src: "key-step-2.png", x: 69, y: 66.7, dir: "se" } },
+    { lines: ["לחץ שוב על הכפתור שכתוב בו ״Create key״."], shot: { src: "key-step-3.png", x: 74.6, y: 74.4, dir: "se" } },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Copy key״. עכשיו המפתח מועתק."], shot: { src: "key-step-4.png", x: 79.9, y: 90.4, dir: "se" } },
+    { lines: ["חזור לדף הזה.", "לחץ על התיבה שלמטה.", "לחץ יחד על שני המקשים האלה:"], keys: ["Ctrl", "V"], after: ["לחץ על ״חיבור״."] }];
+  // an arrow, drawn as plain shapes, its tip on the point
   function keyArrow(dir) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("class", "key-arrow key-arrow-" + (/^(ne|nw|se|sw)$/.test(dir) ? dir : "nw"));
@@ -205,20 +206,21 @@
   function keyShot(s) {
     var fig = h("button", { class: "key-shot", type: "button", title: "הגדלה", "aria-label": "הגדלת התמונה", onclick: function () { fig.classList.toggle("big"); } },
       h("img", { src: s.src, alt: "", loading: "lazy" }));
-    var at = h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir));
-    fig.appendChild(at);
+    fig.appendChild(h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir)));
     return fig;
   }
-  function keySketch(list) {
-    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 150 88");
-    list.forEach(function (x) {
-      var el = document.createElementNS(NS, x[0]);
-      Object.keys(x[1]).forEach(function (k) { el.setAttribute(k, String(x[1][k])); });
-      if (x[2]) el.textContent = x[2];
-      svg.appendChild(el);
-    });
-    return svg;
+  // the English words of Google's page (written here in ״…״) are shown apart, left to right, as they look on the button
+  function keyText(t) { return String(t).split(/״([A-Za-z][^״]*)״/).map(function (x, j) { return j % 2 ? h("bdi", { class: "key-en", dir: "ltr", text: x }) : x; }); }
+  // "לא הצלחתי": the member's own chat with עוזר AI opens, with his request in it, and the answer comes there, free (a screenshot he sends
+  // there is seen by it: site/functions/ai, postImages)
+  function keyHelp() {
+    var s = aiChatOpen();
+    var msg = { id: uid("p"), author: state.me, text: "לא הצלחתי לחבר את המפתח של Gemini. אפשר עזרה?", ts: Date.now(), reactions: {} };
+    s.messages.push(msg);
+    saveDirect(function () { return [window.LADAAT_DB.rows.post(msg, s.id, null)]; });
+    render();
+    aiCheckPost(s, null, msg);
+    toast("אפשר לשלוח לעוזר AI גם צילום מסך של מה שאתה רואה");
   }
   function keyCall(body, er) {
     keyBusy = true; renderMain();
@@ -246,14 +248,25 @@
           ? "תורם. השתמשו בו החודש " + (keyState.helped || 0) + " פעמים. אפשר לכבות בכל רגע."
           : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       er);
-    var inp = h("input", { dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
-    // the English words of Google's page, in their quotes, stay whole and in their order inside the Hebrew line
-    function keyText(t) { return String(t).split(/״([A-Za-z][^״]*)״/).map(function (x, j) { return j % 2 ? h("bdi", { dir: "ltr", text: "״" + x + "״" }) : x; }); }
+    var inp = h("input", { id: "key-box", dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
     function step(st, i) {
-      var link = st.link ? h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות") : null;
-      return h("li", { class: st.shot ? "has-shot" : null },
-        st.shot ? keyShot(st.shot) : st.sk != null ? h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[st.sk])) : h("span", { class: "key-sk none" }),
-        h("span", null, h("b", { text: (i + 1) + "." }), keyText(st.text), link));
+      var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
+      var word = st.word ? h("div", { class: "key-word" }, h("bdi", { dir: "ltr", text: st.word }),
+        h("button", { class: "btn sm", type: "button", onclick: function () {
+          var w = st.word;
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(w) : Promise.reject()).then(function () { toast("הועתק. עכשיו אפשר להדביק בשורה של Google (Ctrl+V)"); }, function () { toast("כתוב את המילה " + w); });
+        } }, "העתקה")) : null;
+      var keys = st.keys ? h("div", { class: "key-keys", dir: "ltr" }, st.keys.map(function (k, j) { return [j ? h("span", { class: "plus", text: "+" }) : null, h("kbd", { text: k })]; })) : null;
+      return h("li", null,
+        st.shot ? keyShot(st.shot) : null,
+        h("div", { class: "key-say" },
+          h("span", { class: "key-n", text: String(i + 1) }),
+          h("div", null,
+            st.lines.map(function (l) { return h("p", null, keyText(l)); }),
+            link, word, keys,
+            (st.after || []).map(function (l) { return h("p", null, keyText(l)); }),
+            st.warn ? h("p", { class: "key-warn" }, keyText(st.warn)) : null,
+            st.sub ? h("p", { class: "key-sub" }, keyText(st.sub)) : null)));
     }
     return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
       e.preventDefault();
@@ -263,10 +276,12 @@
       keyCall({ action: "key_set", key: v }, er).then(function () { toast("המפתח חובר"); }, function () {});
     } },
       head,
-      h("p", { class: "sub", text: "עם מפתח חינמי משלך מ-Google, עוזר AI עונה לך בלי להיעצר במגבלה היומית של האתר. החיבור חינמי ולוקח כשתי דקות." }),
+      h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
+      h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
+        h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
   }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------

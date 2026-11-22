@@ -3613,42 +3613,45 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .pf-tabs button:hover { color: var(--accent); }
 .pf-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .pf-list li button { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
-/* the member's own Gemini key in the personal settings (update-221; Moshe 23.11.2026): three quiet steps with small line drawings, one paste
-   box and one full blue "חיבור" (a main action, rule 15א) */
+/* the member's own Gemini key in the personal settings (update-221; Moshe 23.11.2026). The guide: one action in each step, the real
+   screenshot above its words, one thin blue arrow on the button (the guide's only arrows), Google's English words apart as they look on the
+   button, a big word to type with "העתקה", the keyboard keys drawn; one full blue "חיבור" (a main action, rule 15א) */
 .key-panel { padding-bottom: 14px; }
 .key-steps { list-style: none; margin: 4px 20px 6px; padding: 0; }
-.key-steps li { display: flex; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: .95rem; }
-.key-steps li b { color: var(--accent); font-weight: 700; margin-inline-end: 6px; }
-.key-steps .btn.sm { display: table; margin-top: 8px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
-.key-sk svg { direction: ltr; display: block; width: 120px; height: 70px; flex: none; fill: none; stroke: color-mix(in srgb, var(--accent) 55%, var(--line)); stroke-width: 1.2; }
-.key-sk .fill { fill: var(--accent); stroke: none; }
-.key-sk .t { fill: var(--accent-ink); stroke: none; font: 600 7.5px var(--f-body); }
-.key-sk .mono { fill: var(--muted); font: 8px Consolas, monospace; }
+.key-steps li { padding: 16px 0; border-top: 1px solid var(--line); }
+.key-say { display: flex; gap: 12px; align-items: flex-start; }
+.key-say p { margin: 0 0 4px; font-size: 1.02rem; line-height: 1.6; }
+.key-n { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent); font-weight: 700; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.key-en { white-space: nowrap; display: inline-block; padding: 0 7px; margin: 0 2px; border: 1px solid var(--line); border-radius: 999px; font: 500 .92em var(--f-body); color: var(--ink); background: var(--surface); line-height: 1.5; }
+.key-warn { font-weight: 700; color: var(--accent); }
+.key-sub { color: var(--muted); font-size: .92rem !important; }
+.key-open, .key-word .btn.sm { display: inline-flex; margin: 6px 0 4px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
+.key-word { display: flex; align-items: center; gap: 14px; margin: 6px 0 2px; }
+.key-word bdi { font: 700 1.7rem Consolas, "Courier New", monospace; letter-spacing: .06em; color: var(--ink); }
+.key-keys { display: flex; align-items: center; gap: 8px; margin: 8px 0 8px; justify-content: flex-end; width: max-content; }
+.key-keys kbd { min-width: 44px; padding: 6px 10px; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 7px; background: var(--surface); font: 600 1rem var(--f-body); text-align: center; color: var(--ink); }
+.key-keys .plus { color: var(--muted); }
+.key-shot { position: relative; display: block; width: min(440px, 100%); margin: 0 auto 12px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: zoom-in; overflow: visible; }
+.key-shot img { display: block; width: 100%; height: auto; border-radius: 5px; }
+.key-shot.big { width: min(720px, 100%); cursor: zoom-out; }
+.key-at { position: absolute; width: 0; height: 0; pointer-events: none; }
+.key-arrow { position: absolute; width: 38px; height: 38px; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff); }
+.key-shot.big .key-arrow { width: 52px; height: 52px; stroke-width: 2.6; }
+.key-arrow-nw { left: 0; top: 0; transform: translate(-3px, -3px); }
+.key-arrow-ne { right: 0; top: 0; transform: translate(3px, -3px) scaleX(-1); }
+.key-arrow-sw { left: 0; bottom: 0; transform: translate(-3px, 3px) scaleY(-1); }
+.key-arrow-se { right: 0; bottom: 0; transform: translate(3px, 3px) scale(-1, -1); }
 .key-paste { display: flex; gap: 10px; margin: 10px 20px 6px; }
 .key-paste input { flex: 1; font-family: Consolas, monospace; }
 .key-paste input::placeholder { font-family: var(--f-body); }
 .key-paste .key-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); padding: 0 22px; }
+.key-stuck { display: flex; align-items: center; gap: 10px; margin: 4px 20px 0; font-size: .9rem; color: var(--muted); }
+.key-stuck .act { color: var(--accent); font-weight: 600; }
 .key-panel .err { margin: 4px 20px 6px; }
 .key-panel .err:empty { display: none; }
 .key-on { display: flex; justify-content: space-between; align-items: center; margin: 0 20px; padding: 10px 0 8px; font-size: .95rem; }
 .key-on .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 8px; vertical-align: middle; }
 .key-on .act { color: var(--muted); }
-/* the real screenshots in the key guide: a picture beside its step, the arrow (in blue, the guide's only arrow) on the place to click;
-   a click shows the picture large under the step, and again small */
-.key-steps li.has-shot { align-items: flex-start; }
-.key-shot { position: relative; flex: none; width: 240px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); cursor: zoom-in; overflow: visible; }
-.key-shot img { display: block; width: 100%; height: auto; border-radius: 5px; }
-.key-shot.big { width: min(640px, 100%); cursor: zoom-out; }
-.key-steps li.has-shot:has(.key-shot.big) { flex-direction: column; }
-.key-at { position: absolute; width: 0; height: 0; pointer-events: none; }
-.key-arrow { position: absolute; width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff); }
-.key-shot.big .key-arrow { width: 40px; height: 40px; stroke-width: 3; }
-.key-sk.none { width: 120px; flex: none; }
-.key-arrow-nw { left: 0; top: 0; transform: translate(-4px, -4px); }
-.key-arrow-ne { right: 0; top: 0; transform: translate(4px, -4px) scaleX(-1); }
-.key-arrow-sw { left: 0; bottom: 0; transform: translate(-4px, 4px) scaleY(-1); }
-.key-arrow-se { right: 0; bottom: 0; transform: translate(4px, 4px) scale(-1, -1); }
-.key-steps bdi { white-space: nowrap; }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -10795,25 +10798,26 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // comes back to the page; the page knows only that it is connected, its last four, and whether it is given to the site. Given, it helps
   // other members when their share runs out (a number of uses a month is all the giver sees). Off, or disconnected, it leaves the pool at once.
   var keyState = null, keyBusy = false;
-  // the three small drawings, as plain shapes: [tag, attributes, text]
-  var KEY_FRAME = [["rect", { x: 1, y: 1, width: 148, height: 86, rx: 6 }], ["path", { d: "M1 15h148" }]];
-  var KEY_SK = [
-    KEY_FRAME.concat([["circle", { cx: 10, cy: 8, r: 2 }], ["circle", { cx: 17, cy: 8, r: 2 }], ["circle", { cx: 75, cy: 38, r: 9 }], ["path", { d: "M60 62c3-8 27-8 30 0" }], ["rect", { x: 45, y: 68, width: 60, height: 10, rx: 3 }]]),
-    KEY_FRAME.concat([["path", { d: "M14 28h50M14 38h70M14 48h40" }], ["rect", { x: 84, y: 56, width: 56, height: 18, rx: 9, "class": "fill" }], ["text", { x: 112, y: 68.5, "text-anchor": "middle", "class": "t" }, "Create API key"]]),
-    KEY_FRAME.concat([["rect", { x: 14, y: 36, width: 96, height: 18, rx: 3 }], ["text", { x: 20, y: 48.5, "class": "t mono" }, "AIzaSy••••••••a7Kq"], ["rect", { x: 118, y: 38, width: 10, height: 12, rx: 2 }], ["rect", { x: 121, y: 35, width: 10, height: 12, rx: 2 }]])];
-  // the real screenshots of Google's page (Moshe 23.11.2026), one for each step, each with an arrow to the place to click: the one
-  // exception to "no arrows on the site", only inside this guide. A step's picture is a file in site\pwa (copied beside the page by
-  // build.ps1), and the arrow's tip is at x%, y% of the picture; "dir" is where it points ("nw", up and left, by default; "ne", "sw", "se"). A step with no
-  // picture yet keeps its small drawing. More steps may be added here as the pictures come; the text of each step is kept with it
-  // (Moshe's own screenshots, made small; in the last one the key and the project's number are covered with solid blocks)
+  // The guide (Moshe 23.11.2026: the members "do not understand anything, act like robots, and do not read English"): one action in each
+  // step, in very short Hebrew lines, with no word a member must already know. Each step that has a place to click shows Moshe's own
+  // screenshot of Google's page with one thin arrow on the exact button: the one exception to "no arrows on the site", only here. Every
+  // English word of Google's page is shown apart, as it looks on the button (bdi.key-en). A picture is a file in site\pwa (beside the page,
+  // build.ps1); the arrow's tip is at x%, y% of it, and "dir" is where it points. In the last picture the key and the project's number are
+  // covered with solid blocks. Fields: lines (one action each), warn (a bold line), sub (a quiet line), word (big, with "העתקה"),
+  // keys (keyboard keys), link (the button that opens Google's page)
   var KEY_STEPS = [
-    { text: "נכנסים לדף המפתחות של Google, עם חשבון Google שלך, ולוחצים שם על ״Create API key״.", link: true, sk: 0 },
-    { text: "בחלון שנפתח בוחרים ״Create API key in new project״, ולוחצים ״Create key״.", shot: { src: "key-step-1.png", x: 74.5, y: 73.4, dir: "se" } },
-    { text: "נותנים לפרויקט שם, למשל ״לדעת״, ולוחצים ״Create project״.", shot: { src: "key-step-2.png", x: 69, y: 66.7, dir: "se" } },
-    { text: "הפרויקט נוצר. לוחצים שוב ״Create key״.", shot: { src: "key-step-3.png", x: 74.6, y: 74.4, dir: "se" } },
-    { text: "המפתח מוכן. לוחצים ״Copy key״, והוא מועתק.", shot: { src: "key-step-4.png", x: 79.9, y: 90.4, dir: "se" } },
-    { text: "חוזרים לכאן, מדביקים את המפתח בתיבה שלמטה ולוחצים ״חיבור״." }];
-  // an arrow 46px long, drawn as plain shapes, its tip on the point
+    { lines: ["לחץ על הכפתור הזה. ייפתח דף של Google."], link: true, sub: "אם Google מבקש, היכנס עם חשבון ה-Gmail שלך." },
+    { lines: ["בדף של Google, לחץ על הכפתור שכתוב בו ״Create API key״."] },
+    { lines: ["ייפתח חלון כזה. תסתכל על השורה שהחץ מראה."], shot: { src: "key-step-1.png", x: 86.2, y: 58.8, dir: "sw" },
+      warn: "חשוב: בשורה הזו צריך להיות כתוב ״Create API key in new project״. אם כתוב שם משהו אחר, לחץ על השורה ובחר ״Create API key in new project״.",
+      sub: "בשורה שמעליה (״Name your key״) אל תשנה כלום." },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Create key״."], shot: { src: "key-step-1.png", x: 74.5, y: 73.4, dir: "se" } },
+    { lines: ["ייפתח חלון חדש. בשורה שהחץ מראה, כתוב בדיוק את המילה הזו:"], shot: { src: "key-step-2.png", x: 70.2, y: 47.1, dir: "sw" }, word: "ladaat" },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Create project״."], shot: { src: "key-step-2.png", x: 69, y: 66.7, dir: "se" } },
+    { lines: ["לחץ שוב על הכפתור שכתוב בו ״Create key״."], shot: { src: "key-step-3.png", x: 74.6, y: 74.4, dir: "se" } },
+    { lines: ["לחץ על הכפתור שכתוב בו ״Copy key״. עכשיו המפתח מועתק."], shot: { src: "key-step-4.png", x: 79.9, y: 90.4, dir: "se" } },
+    { lines: ["חזור לדף הזה.", "לחץ על התיבה שלמטה.", "לחץ יחד על שני המקשים האלה:"], keys: ["Ctrl", "V"], after: ["לחץ על ״חיבור״."] }];
+  // an arrow, drawn as plain shapes, its tip on the point
   function keyArrow(dir) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("class", "key-arrow key-arrow-" + (/^(ne|nw|se|sw)$/.test(dir) ? dir : "nw"));
@@ -10823,20 +10827,21 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function keyShot(s) {
     var fig = h("button", { class: "key-shot", type: "button", title: "הגדלה", "aria-label": "הגדלת התמונה", onclick: function () { fig.classList.toggle("big"); } },
       h("img", { src: s.src, alt: "", loading: "lazy" }));
-    var at = h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir));
-    fig.appendChild(at);
+    fig.appendChild(h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir)));
     return fig;
   }
-  function keySketch(list) {
-    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
-    svg.setAttribute("viewBox", "0 0 150 88");
-    list.forEach(function (x) {
-      var el = document.createElementNS(NS, x[0]);
-      Object.keys(x[1]).forEach(function (k) { el.setAttribute(k, String(x[1][k])); });
-      if (x[2]) el.textContent = x[2];
-      svg.appendChild(el);
-    });
-    return svg;
+  // the English words of Google's page (written here in ״…״) are shown apart, left to right, as they look on the button
+  function keyText(t) { return String(t).split(/״([A-Za-z][^״]*)״/).map(function (x, j) { return j % 2 ? h("bdi", { class: "key-en", dir: "ltr", text: x }) : x; }); }
+  // "לא הצלחתי": the member's own chat with עוזר AI opens, with his request in it, and the answer comes there, free (a screenshot he sends
+  // there is seen by it: site/functions/ai, postImages)
+  function keyHelp() {
+    var s = aiChatOpen();
+    var msg = { id: uid("p"), author: state.me, text: "לא הצלחתי לחבר את המפתח של Gemini. אפשר עזרה?", ts: Date.now(), reactions: {} };
+    s.messages.push(msg);
+    saveDirect(function () { return [window.LADAAT_DB.rows.post(msg, s.id, null)]; });
+    render();
+    aiCheckPost(s, null, msg);
+    toast("אפשר לשלוח לעוזר AI גם צילום מסך של מה שאתה רואה");
   }
   function keyCall(body, er) {
     keyBusy = true; renderMain();
@@ -10864,14 +10869,25 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           ? "תורם. השתמשו בו החודש " + (keyState.helped || 0) + " פעמים. אפשר לכבות בכל רגע."
           : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       er);
-    var inp = h("input", { dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
-    // the English words of Google's page, in their quotes, stay whole and in their order inside the Hebrew line
-    function keyText(t) { return String(t).split(/״([A-Za-z][^״]*)״/).map(function (x, j) { return j % 2 ? h("bdi", { dir: "ltr", text: "״" + x + "״" }) : x; }); }
+    var inp = h("input", { id: "key-box", dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
     function step(st, i) {
-      var link = st.link ? h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות") : null;
-      return h("li", { class: st.shot ? "has-shot" : null },
-        st.shot ? keyShot(st.shot) : st.sk != null ? h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[st.sk])) : h("span", { class: "key-sk none" }),
-        h("span", null, h("b", { text: (i + 1) + "." }), keyText(st.text), link));
+      var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
+      var word = st.word ? h("div", { class: "key-word" }, h("bdi", { dir: "ltr", text: st.word }),
+        h("button", { class: "btn sm", type: "button", onclick: function () {
+          var w = st.word;
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(w) : Promise.reject()).then(function () { toast("הועתק. עכשיו אפשר להדביק בשורה של Google (Ctrl+V)"); }, function () { toast("כתוב את המילה " + w); });
+        } }, "העתקה")) : null;
+      var keys = st.keys ? h("div", { class: "key-keys", dir: "ltr" }, st.keys.map(function (k, j) { return [j ? h("span", { class: "plus", text: "+" }) : null, h("kbd", { text: k })]; })) : null;
+      return h("li", null,
+        st.shot ? keyShot(st.shot) : null,
+        h("div", { class: "key-say" },
+          h("span", { class: "key-n", text: String(i + 1) }),
+          h("div", null,
+            st.lines.map(function (l) { return h("p", null, keyText(l)); }),
+            link, word, keys,
+            (st.after || []).map(function (l) { return h("p", null, keyText(l)); }),
+            st.warn ? h("p", { class: "key-warn" }, keyText(st.warn)) : null,
+            st.sub ? h("p", { class: "key-sub" }, keyText(st.sub)) : null)));
     }
     return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
       e.preventDefault();
@@ -10881,10 +10897,12 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       keyCall({ action: "key_set", key: v }, er).then(function () { toast("המפתח חובר"); }, function () {});
     } },
       head,
-      h("p", { class: "sub", text: "עם מפתח חינמי משלך מ-Google, עוזר AI עונה לך בלי להיעצר במגבלה היומית של האתר. החיבור חינמי ולוקח כשתי דקות." }),
+      h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
+      h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
+        h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
   }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------

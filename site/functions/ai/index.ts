@@ -495,11 +495,14 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     const model = /^[a-z0-9.\-]+$/.test(b.geminiModel || "") ? b.geminiModel : GEMINI_DEFAULT;
     const payload = {
       systemInstruction: { parts: [{ text: system }] },
-      contents: turns.map((t) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content }] })),
+      contents: turns.map((t, i) => ({ role: t.role === "assistant" ? "model" : "user", parts: [{ text: t.content },
+        ...(i === turns.length - 1 && Array.isArray(b.images) ? b.images.map((im: any) => ({ inlineData: im })) : [])] })),
       generationConfig: { maxOutputTokens: 4000, ...(json ? { responseMimeType: "application/json" } : {}) },
     };
     // input tokens, counted high: about one token for every three characters of Hebrew
-    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(payload.contents).length) / 3, b.onChunk);
+    // (a picture is about 300 tokens to Gemini, whatever its size: its bytes are not counted as words)
+    const pics = Array.isArray(b.images) ? b.images.length : 0;
+    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(turns.map((t) => t.content)).length) / 3 + pics * 300, b.onChunk);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
     // a stream that brought no words (a format the reader did not know): once more, the plain way, so the answer never depends on the live view
     if (b.onChunk && !text.trim()) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
@@ -826,6 +829,12 @@ Deno.serve(async (req) => {
         turns[turns.length - 1].content = all.slice(0, ri) + all.slice(ri).replace(m[1], said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)");
       }
     }
+    // a screenshot the member sent to the representative (Moshe 23.11.2026, "לא הצלחתי" in the key guide): in his own chat with it only,
+    // up to two pictures of his own message it answers go to Gemini with the request, so it sees where he is stuck (postImages)
+    if (kind === "post" && ownRoom && isId(body.post?.replyTo)) b.images = await postImages(admin, asMe, me, body.post.replyTo);
+    // the key guide in the personal settings: the representative knows its steps, and helps there itself (it is not a message for the management)
+    const keyHelp = kind === "post" && ownRoom && (Array.isArray(b.images) && b.images.length > 0
+      || /מפתח|gemini|ג[׳']?מיני|create (api )?key|copy key|ladaat/i.test(String(turns[turns.length - 1]?.content || "").slice(-1500)));
     const size = JSON.stringify(turns).length;
     if (!turns.length || size > 400000) return reply({ error: "בקשה לא תקינה" }, 400);
 
@@ -923,6 +932,7 @@ Deno.serve(async (req) => {
       "גם שאלה או תגובה על השיחה עצמה (״ראית מה כתבתי?״, ״למה לא ענית?״, ״הבנת?״, ״מה דעתך על מה שאמרתי?״) אינה site: היא answer, על ההודעות הקודמות שבשיחה. " +
       "site רק כשיש בקשה ברורה לשנות או לתקן משהו באתר עצמו, או דיווח על תקלה בו.";
     if (triage) sys += TRIAGE_NOTE;
+    if (keyHelp) sys += KEY_HELP;
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
@@ -1493,6 +1503,33 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
 // ---------- the text of a voice message, for the representative (Moshe 23.11.2026) ----------
 // the post is read with the member's own rights; the file must be one of the post's own, under its own space. The text is kept for good
 // (voice_transcripts), as the action "transcribe" does, so it is never written out twice
+// the pictures of one message of the member's own (posts.files, image/*, kept under its own space), at most two of 3MB each, ready for Gemini
+async function postImages(admin: any, asMe: any, me: string, postId: string): Promise<{ mimeType: string; data: string }[]> {
+  const { data: post } = await asMe.from("posts").select("id, space_id, author, files").eq("id", postId).maybeSingle();
+  if (!post || post.author !== me) return [];
+  const fs = (post.files || []).filter((x: any) => /^image\/(png|jpeg|webp|gif)$/.test(String(x?.type || "").split(";")[0])
+    && typeof x.path === "string" && x.path.startsWith("spaces/" + post.space_id + "/") && !x.path.includes("..")).slice(0, 2);
+  const out: { mimeType: string; data: string }[] = [];
+  for (const f of fs) {
+    const dl = await admin.storage.from("files").download(f.path);
+    if (dl.error || !dl.data) continue;
+    const bytes = new Uint8Array(await dl.data.arrayBuffer());
+    if (bytes.length > 3 * 1024 * 1024) continue;
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    out.push({ mimeType: String(f.type).split(";")[0], data: btoa(bin) });
+  }
+  return out;
+}
+// what the representative knows of the key guide (14-members-profile-publish.js, KEY_STEPS): keep the two alike
+const KEY_HELP = "\n\nהחבר מחבר מפתח Gemini חינמי, לפי ההדרכה בהגדרות האישיות באתר. זו לא פנייה להנהלה ולא site: עזור לו בעצמך (answer).\n" +
+  "הצעדים בהדרכה: 1. כפתור ״פתיחת הדף של Google״ (aistudio.google.com/apikey), ונכנסים עם חשבון ה-Gmail. 2. לוחצים על Create API key. " +
+  "3. בחלון Create a new key, בשורה Choose an imported project, חייב להיות כתוב Create API key in new project (אחרת המכסה משותפת ולא עוזרת). את Name your key לא משנים. " +
+  "4. לוחצים Create key. 5. בחלון Create a new project, בשורה Name your project, כותבים ladaat. 6. לוחצים Create project. 7. לוחצים שוב Create key. " +
+  "8. לוחצים Copy key. 9. חוזרים לאתר, לוחצים על התיבה בהגדרות האישיות, Ctrl+V, ולוחצים ״חיבור״.\n" +
+  "החבר לא מתמצא בטכנולוגיה ולא קורא אנגלית. אם צורף צילום מסך, הסתכל בו ואמור לו באיזה צעד הוא נמצא ומה ללחוץ עכשיו. " +
+  "משפטים קצרים מאוד, פעולה אחת בכל שורה, בלי מונחים טכניים. שמות כפתורים כתוב באנגלית בדיוק כמו על המסך, ואמור ״הכפתור שכתוב בו…״. " +
+  "אם אין צילום ולא ברור איפה הוא נתקע, בקש ממנו בקצרה לשלוח צילום מסך של מה שהוא רואה. " +
+  "לעולם אל תבקש ממנו לשלוח את המפתח עצמו. אם המפתח מופיע בהודעה או בצילום, אל תחזור עליו, ובקש ממנו למחוק את ההודעה.";
 async function voiceText(admin: any, asMe: any, me: string, postId: string): Promise<string> {
   const { data: post } = await asMe.from("posts").select("id, space_id, files").eq("id", postId).maybeSingle();
   const f = (post?.files || []).find((x: any) => x?.voice && /^audio\//.test(x?.type || "") && typeof x.path === "string"
