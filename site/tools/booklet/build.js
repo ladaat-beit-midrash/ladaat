@@ -345,7 +345,10 @@ const pageCount = (buf) => (buf.toString("latin1").match(/\/Type\s*\/Page(?![s\w
   const rows = await load(m);
 
   if (has("pack")) {
-    const chosen = choose(rows, m, new Set((arg("skip", "") || "").split(",").filter(Boolean)));
+    // דיונים שכבר הופיעו בחוברת קודמת (printed.json) לא חוזרים, וגם מה שהמנהל הוציא ביד (--skip)
+    const printed = JSON.parse(fs.readFileSync(path.join(__dirname, "printed.json"), "utf8"));
+    const skip = new Set([...(arg("skip", "") || "").split(",").filter(Boolean), ...Object.keys(printed).filter((k) => k !== "_").flatMap((k) => printed[k])]);
+    const chosen = choose(rows, m, skip);
     chosen.forEach((c, i) => console.log((i + 1) + ". " + c.title + " · " + c.posts.length + " הודעות, " + c.people + " כותבים, 💡" + c.idea + ", ציון " + c.score.toFixed(1)));
     return pack(m, chosen, rows);
   }
