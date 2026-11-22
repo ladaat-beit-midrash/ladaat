@@ -334,7 +334,7 @@ async function googleMember(admin: any, c: any, me: string, model: string, path:
 const STOP = new Set("האם איך למה מתי איפה מדוע כיצד היום אפשר מותר צריך יש אין כמו של על עם את זה זאת הוא היא הם הן אני אתה אנחנו כל גם רק עוד כבר אחד אחת".split(" "));
 const words = (s: string) => String(s || "").replace(/[\u0591-\u05C7]/g, "").split(/[^\u05D0-\u05EAa-zA-Z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w));
 // deno-lint-ignore no-explicit-any
-async function search(admin: any, me: string, q: string) {
+async function search(admin: any, me: string, q: string, withPrivate = false) {
   const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
   const c = sa?.value || {};
   if (c.enabled === false || c.features?.search?.on === false) return { error: "off" };
@@ -354,7 +354,10 @@ async function search(admin: any, me: string, q: string) {
   const { data: vs0 } = await admin.from("thread_vectors").select("thread_id, vec, model").eq("model", embedModel);
   // the closed forums (update-220): only the discussions the asker may see now (search_scope_private: a member of the forum, not removed,
   // the discussion open to him; never married-only content). Checked here, on the server, for every search
-  const { data: scope } = await admin.rpc("search_scope_private", { p_member: me });
+  // Only when the caller asked for them (withPrivate; 23.11.2026, a security fix): the member's own search box, whose results only he sees,
+  // and עוזר AI in the member's own chat with it. An answer of עוזר AI in any place others read (an open forum, the general chat, a
+  // discussion) asks without them, so no title, forum name or line of a closed forum ever reaches readers who may not see it
+  const { data: scope } = withPrivate ? await admin.rpc("search_scope_private", { p_member: me }) : { data: [] };
   const priv = new Map((scope || []).map((r: any) => [String(r.thread_id), String(r.space_id)]));
   let pv: any[] = [];
   if (priv.size) {
@@ -436,7 +439,7 @@ Deno.serve(async (req) => {
       if (!prof || prof.removed_at) return reply({ error: "auth" }, 403);
       const q = String(body.q || "").trim().slice(0, 300);
       if (q.length < 3) return reply({ results: [] });
-      try { return reply(await search(admin, me, q)); }
+      try { return reply(await search(admin, me, q, body.private === true)); }
       catch (e) { return reply({ error: e instanceof Stop ? e.message : "failed" }, e instanceof Stop ? 429 : 500); }
     }
     if (body?.kind !== "related_run" || typeof body.key !== "string" || body.key.length < 20) return json({ error: "bad request" }, 400);

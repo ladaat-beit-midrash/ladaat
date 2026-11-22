@@ -1009,9 +1009,10 @@ Deno.serve(async (req) => {
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
         a = { ...a, text: "הבנתי, הועבר לטיפול." };
       } else if (what === "find") {
-        // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. הוא קורא רק את
-        // המקומות הפתוחים לכולם (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה), כך שכל קישור הוא לדיון שהשואל רשאי לראות
-        a = { ...a, text: await findThreads(auth, String(d?.find?.q || "").trim() || turns.map((t) => t.content).join(" ").slice(-200), pkind === "postChat") };
+        // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
+        // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
+        // הפורומים הסגורים שהשואל חבר בהם (update-220) נכנסים רק בשיחה הפרטית שלו עם הנציג (ownRoom), שרק הוא קורא (תיקון אבטחה, 23.11.2026)
+        a = { ...a, text: await findThreads(auth, String(d?.find?.q || "").trim() || turns.map((t) => t.content).join(" ").slice(-200), pkind === "postChat", ownRoom) };
       } else if (what === "catchup") {
         // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
         a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
@@ -1614,12 +1615,14 @@ async function saveContact(admin: any, me: string, type: string, subject: string
 }
 
 // ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
-async function findThreads(auth: string, q: string, chat: boolean): Promise<string> {
+// withPrivate: only in the asker's own chat with the representative (ownRoom). Anywhere else the answer is read by others, so it lists open
+// places only (23.11.2026, a security fix: before it, closed forums the asker belongs to showed in public answers)
+async function findThreads(auth: string, q: string, chat: boolean, withPrivate = false): Promise<string> {
   const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
   try {
     const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/related", { method: "POST",
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "search", q: q.slice(0, 300) }), signal: AbortSignal.timeout(45000) });
+      body: JSON.stringify({ kind: "search", q: q.slice(0, 300), private: withPrivate === true }), signal: AbortSignal.timeout(45000) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j?.error) return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.";
     const list = (Array.isArray(j.results) ? j.results : []).slice(0, chat ? 3 : 5);

@@ -248,7 +248,7 @@
   function smartOn() { return LIVE && FEATURES.ai && aiCfg().enabled !== false && aiFeat("search") && !offlineNow(); }
   function smartRun(q) {
     var box = ui.smart = { q: q, busy: true };
-    window.LADAAT_DB.client.functions.invoke("related", { body: { kind: "search", q: q } }).then(function (r) {
+    window.LADAAT_DB.client.functions.invoke("related", { body: { kind: "search", q: q, private: true } }).then(function (r) {
       var d = r && r.data;
       box.busy = false;
       if (!d || r.error || d.error) box.err = (d && d.error) || "failed"; else { box.items = d.results || []; box.ai = !!d.ai; box.note = d.note || ""; }
