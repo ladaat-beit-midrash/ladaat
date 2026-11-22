@@ -462,7 +462,10 @@ html body .top .topnav .nav-w .nav-ct { position: absolute; top: -.3em; inset-in
 #side .navitem .unread-b { margin-inline-end: auto; }
 /* the bell and the chat button: the ring rides on the icon's upper corner */
 .bell-badge, .top .bell-badge { position: absolute; top: -3px; inset-inline-start: -5px; inset-inline-end: auto; margin: 0; }
-.fab-badge { position: absolute; top: 2px; inset-inline-start: 2px; margin: 0; background: var(--surface) !important; color: var(--accent) !important; }
+/* the chat button's count (Moshe 22.11.2026: a small pale circle inside the dark button read as "something unclear"): the count of the site, in its blue
+   with white figures, a little larger, with a white ring that sets it apart from the button, on the button's upper corner; the same in the quiet view */
+html .fab .fab-badge, html.sw-quiet .fab .fab-badge { position: absolute; top: -3px; inset-inline-start: -3px; margin: 0; min-width: 20px !important; height: 20px !important; padding: 0 5px !important;
+  background: var(--accent) !important; color: #fff !important; border: 2px solid var(--surface) !important; border-radius: 10px !important; font-size: 10px !important; box-shadow: 0 1px 2px rgb(29 47 67 / .2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
 /* "המשך מאיפה שעצרת" (15.11.2026): a small quiet pill on the name line of the message the discussion came back to */
