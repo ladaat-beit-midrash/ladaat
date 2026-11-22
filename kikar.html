@@ -18682,7 +18682,7 @@ function renderThreadBody(s, t) {
     // the answer comes whole, as one bubble, as if it was sent at the end of the writing (the saved row may have come first: the same id)
     sample(prompt, { cache: false })
       .then(function (res) {
-        done(); post.text = res.text; post.pending = false; post.ts = Date.now();
+        done(); post.text = txPlain(res.text); post.pending = false; post.ts = Date.now();
         var list = t ? (thread(t.id) || t).posts : (space(s.id) || s).messages;
         if (!list.some(function (x) { return x.id === post.id; })) list.push(post);
         save(); render();
@@ -18826,9 +18826,10 @@ function renderThreadBody(s, t) {
         // what was said is the request itself (Moshe 20.11.2026: the answer spoke about the recording instead of answering it)
         var said = String(r.text || "").trim().slice(0, 4000);
         // a text that is only a note (״(לא נשמע דיבור)״, ״[שקט]״) is no speech too (Moshe 23.11.2026: the answer said it could not hear)
-        if (/^\s*$|^\s*[(\[][^)\]]*[)\]]\s*[.]?\s*$|^\s*[(\[]?\s*(אין (בהקלטה )?דיבור|לא נשמע|שקט|לא ברור|רעש|מוזיקה|inaudible|silence|no speech)/i.test(said)) said = "";
+        if (/^\s*$|^\s*[(\[]\s*(אין (בהקלטה )?דיבור|לא נשמע|לא ברור|שקט|רעש|מוזיקה|inaudible|silence|no speech)[^)\]]*[)\]]\s*[.]?\s*$|^\s*(אין (בהקלטה )?דיבור|לא נשמע( דיבור)?|שקט|רעש|מוזיקה|inaudible|silence|no speech)\s*[.]?\s*$/i.test(said)
+          || !said.replace(/\[(לא ברור|\?)\]/g, "").replace(/[\s.,…\-–]/g, "")) said = "";
         if (!said) { toast("לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים."); return; }
-        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול.)", p.id);
+        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id);
       }, function (e) {
         if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
         toast(calmErr(e, "voice to ai", "לא הצלחתי לשמוע את ההקלטה כרגע. אפשר לכתוב לי במילים."));
@@ -18853,6 +18854,8 @@ function renderThreadBody(s, t) {
   // mail and deletion are the ones files already have. The post's text is "הקלטה קולית (0:42)" unless the member wrote something.
   var VOICE_MAX = 300, VOICE_BARS = 40, VOICE_MARK = /^הקלטה קולית \(\d+:\d\d\)$/;
   var rec = null, voiceAud = {}, voiceTx = {};
+  // the transcription's own marks (Moshe 23.11.2026): [לא ברור] is shown as "…", and [?] after an unsure word is not shown at all
+  function txPlain(x) { return String(x || "").replace(/\s*\[\?\]/g, "").replace(/\[לא ברור\]/g, "…"); }
   // the texts already made for recordings on the page (by anyone who may read them): asked for once per message, in small batches,
   // so a recording that has its text shows it and opens it at once, with no request to Gemini (Moshe 13.11.2026)
   var voiceSaved = {}, voiceAsked = {}, voiceQueue = [];
@@ -19023,7 +19026,7 @@ function renderThreadBody(s, t) {
     if (tx && (tx.text || tx.err || tx.busy)) box = h("div", { class: "vp-tx" },
       h("div", { class: "vp-tx-top" }, h("span", { class: "vp-tx-h", text: "טקסט ההקלטה" }),
         tx.busy ? null : h("button", { class: "act vp-tx-x", type: "button", onclick: function () { delete voiceTx[id]; renderMain(); } }, "סגירה")),
-      tx.busy ? h("div", { class: "where", text: "מתמלל…" }) : tx.err ? h("div", { class: "err", text: tx.err }) : h("div", { class: "vp-tx-t", text: tx.text }),
+      tx.busy ? h("div", { class: "where", text: "מתמלל…" }) : tx.err ? h("div", { class: "err", text: tx.err }) : h("div", { class: "vp-tx-t", text: txPlain(tx.text) }),
       tx.text ? aiNote() : null);
     var txBtn = !a.path && LIVE ? null : h("button", { class: "act vp-txbtn" + (a.path && voiceSaved[a.path] ? " has-tx" : ""), "data-file": a.path || null, style: a.path && voiceSaved[a.path] ? "color:var(--accent)" : null, type: "button", title: tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", "aria-label": tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", disabled: !!(tx && tx.busy), onclick: function () {
       if (tx && tx.text) { delete voiceTx[id]; renderMain(); return; }

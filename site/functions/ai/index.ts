@@ -330,7 +330,8 @@ const PROMPTS: Record<string, string> = {
   transcribe: "אתה מתמלל הקלטה קולית של חבר בית המדרש, בעברית (לעיתים עם מילים בארמית או בלשון הקודש ומראי מקומות).\n" +
     "כתוב את מה שנאמר, ונקה אותו בעדינות: השמט גמגומים, חזרות ומילות מילוי ריקות (״אה״, ״אמממ״), הוסף פיסוק וחלק לפסקאות קצרות. אל תוסיף תוכן, אל תפרש ואל תשנה את המשמעות או את הסגנון. מילות תורה ומראי מקומות כתוב כפי שנאמרו.\n" +
     "ביטויי דיבור שנושאים טון (״נו״, ״כביכול״, ״אז ככה״) וארמית נשארים. ראשי תיבות כתוב כמקובל (רש״י, תוס׳, צ״ע).\n" +
-    "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור, או שהוא לא מובן, החזר שורה ריקה בלבד, בלי שום הערה ובלי סוגריים.",
+    "אל תנחש: קטע שלא נשמע ברור כתוב במקומו [לא ברור], ואחרי מילה שאינך בטוח בה כתוב [?]. אלה הסימונים היחידים שמותרים.\n" +
+    "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור כלל, או שלא נשמע ממנה דבר מובן, החזר שורה ריקה בלבד, בלי שום הערה.",
   // the same text as the management's own "monthly" in the AI settings (15.11.2026): keep the two alike
   monthly: "תפקידך: כותב את ״מה למדנו החודש״, סיכום חודשי של הדיונים הציבוריים בבית המדרש, שכל החברים קוראים.\n" +
     "קיבלת את הדיונים, כל אחד עם מספר (ד1, ד2...), שמות הכותבים ודבריהם. סכם רק את מה שנכתב בהם, בנאמנות, בלי להוסיף דעה משלך ובלי להכריע במחלוקת.\n" +
@@ -759,7 +760,7 @@ Deno.serve(async (req) => {
       if (m) {
         const said = await voiceText(admin, asMe, me, body.post.replyTo);
         if (!said) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים.", code: "voice_empty" }, 422);
-        turns[turns.length - 1].content = all.slice(0, ri) + all.slice(ri).replace(m[1], said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה.)");
+        turns[turns.length - 1].content = all.slice(0, ri) + all.slice(ri).replace(m[1], said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)");
       }
     }
     const size = JSON.stringify(turns).length;
@@ -951,13 +952,13 @@ Deno.serve(async (req) => {
       const real = new Set((ppl || []).map((r: any) => String(r.name)));
       for (const [k, v] of Object.entries(body.names)) if (/^חבר \d{1,4}$/.test(k) && typeof v === "string" && real.has(v)) known[k] = v;
     }
-    const out: Record<string, unknown> = { text: a.text, data, provider: via, credits, usd, balance };
+    const out: Record<string, unknown> = { text: kind === "post" ? a.text.replace(/\s*\[(לא ברור|\?)\]/g, "") : a.text, data, provider: via, credits, usd, balance };
 
     // a post in the AI's name, written here with the member who asked for it
     if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
       const p = body.post, raw = unmask(a.text, known).trim();
       // בלי כותרות ובלי הדגשות, בצ'אט וגם בפורום (משה, 19.11.2026)
-      let text = raw.replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+      let text = raw.replace(/\s*\[(לא ברור|\?)\]/g, "").replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
       // התשובה מתייגת את מי ששאל (באג מיוסי, 18.11): ״@השם״ בראשה, ו-mentions, כמו תיוג של חבר. לא בשיחה הפרטית שלו עם הנציג
       const tagBack = kind === "post" && !ownRoom;
       let askerName = "";
@@ -1436,8 +1437,9 @@ async function voiceText(admin: any, asMe: any, me: string, postId: string): Pro
   if (!post || !f) return "";
   const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", f.path).maybeSingle();
   // a text that is only a note ״(לא נשמע דיבור)״, ״[שקט]״: no speech, and no answer (Moshe 23.11.2026)
-  const NO_SPEECH = /^\s*$|^\s*[(\[][^)\]]*[)\]]\s*[.]?\s*$|^\s*[(\[]?\s*(אין (בהקלטה )?דיבור|לא נשמע|שקט|לא ברור|רעש|מוזיקה|inaudible|silence|no speech)/i;
-  if (hit?.text) return NO_SPEECH.test(String(hit.text)) ? "" : String(hit.text).trim();
+  const NO_SPEECH = (x: string) => /^\s*$|^\s*[(\[]\s*(אין (בהקלטה )?דיבור|לא נשמע|לא ברור|שקט|רעש|מוזיקה|inaudible|silence|no speech)[^)\]]*[)\]]\s*[.]?\s*$|^\s*(אין (בהקלטה )?דיבור|לא נשמע( דיבור)?|שקט|רעש|מוזיקה|inaudible|silence|no speech)\s*[.]?\s*$/i
+    .test(x) || !String(x).replace(/\[(לא ברור|\?)\]/g, "").replace(/[\s.,…\-–]/g, "");
+  if (hit?.text) return NO_SPEECH(String(hit.text)) ? "" : String(hit.text).trim();
   const [{ data: sb0 }, { data: sa0 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
   const b0 = sb0?.value || {}, c0 = sa0?.value || {};
   if (c0.enabled === false || c0.features?.voice?.on === false) return "";
@@ -1454,7 +1456,7 @@ async function voiceText(admin: any, asMe: any, me: string, postId: string): Pro
       generationConfig: { maxOutputTokens: 4000 } }, bytes.length / 90 + 1000);
     const tx = cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 12000);
     if (tx) await admin.from("voice_transcripts").upsert({ post_id: post.id, file: f.path, text: tx, by_member: me });
-    return NO_SPEECH.test(tx) ? "" : tx;
+    return NO_SPEECH(tx) ? "" : tx;
   } catch { return ""; }
 }
 
