@@ -539,3 +539,9 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 /* the "אחרונות" view itself: the way back, its name and one quiet line */
 .recent-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 6px 0 14px; }
 .recent-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; color: var(--accent); }
+/* the member's work on his page: three quiet tabs in the panel's heading (Moshe 22.11.2026; 14-members-profile-publish: profileWorks) */
+.pf-tabs { display: inline-flex; gap: 14px; margin-inline-start: 14px; font-family: var(--f-body); font-size: .84rem; font-weight: 400; vertical-align: baseline; letter-spacing: 0; text-transform: none; }
+.pf-tabs button { background: none; border: 0; padding: 0 0 2px; font: inherit; color: var(--muted); cursor: pointer; border-bottom: 1px solid transparent; }
+.pf-tabs button:hover { color: var(--accent); }
+.pf-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.pf-list li button { display: flex; justify-content: space-between; gap: 10px; width: 100%; }

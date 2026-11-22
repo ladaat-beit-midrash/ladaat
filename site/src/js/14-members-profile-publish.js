@@ -323,6 +323,47 @@
       er,
       h("div", { class: "row" }, h("button", { class: "btn sm", type: "submit" }, "החלפת הסיסמה")));
   }
+  // a member's work on his page (Moshe 22.11.2026, from Yossi 1d21dff8): three quiet tabs over one list. "הודעות" as before; "נושאים שפתח",
+  // the discussions and articles he opened; "תכנים שהוסיף", what else he gave the site: inspirations, polls, files, margin notes, meetings.
+  // Only what the viewer may see: places he is not in (closed forums, married places) never come in (visibleThreads, canSee, visibleEvents)
+  function profileWorks(id, mine, recent) {
+    var tab = ui.pfTab && ui.pfTab.id === id ? ui.pfTab.t : "msgs";
+    var topics = visibleThreads().filter(function (t) { return t.author === id && t.kind !== "inspiration"; })
+      .map(function (t) { var last = t.posts.reduce(function (m, p) { return Math.max(m, p.ts || 0); }, t.ts || 0); return { t: t, ts: last }; })
+      .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 12);
+    function works() {
+      var out = [];
+      visibleThreads().forEach(function (t) { if (t.author === id && t.kind === "inspiration") out.push({ kind: "השראה", title: snippet(inspText(t), 90), ts: t.ts, open: function () { go(t.spaceId, t.id); } }); });
+      allItems().forEach(function (x) {
+        if (x.p.author !== id || x.s.kind !== "forum" || x.p.deleted || x.p.pending || (x.t && threadHidden(x.t))) return;
+        var at = function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); };
+        if (x.p.poll) out.push({ kind: "סקר", title: snippet(x.p.poll.q, 90), ts: x.p.ts, open: at });
+        (x.p.files || []).forEach(function (fl) { if (fl && !fl.voice) out.push({ kind: /^image/.test(fl.type || "") ? "תמונה" : "קובץ", title: fl.name || "קובץ", ts: x.p.ts, open: at }); });
+      });
+      (state.margins || []).forEach(function (n) {
+        if (n.by !== id) return;
+        var c = findPost(n.post); if (!c || !c.s || !canSee(c.s) || (c.t && threadHidden(c.t))) return;
+        out.push({ kind: "הערה בשוליים", title: snippet(n.text, 90), ts: n.ts, open: function () { go(c.s.id, c.t ? c.t.id : null, n.post); } });
+      });
+      (typeof visibleEvents === "function" ? visibleEvents() : []).forEach(function (e) { if (e.by === id) out.push({ kind: S("סיום"), title: e.title, ts: e.ts, open: function () { go("__events"); } }); });
+      return out.sort(function (a, b) { return b.ts - a.ts; }).slice(0, 14);
+    }
+    function pick(t) { ui.pfTab = { id: id, t: t }; renderMain(); }
+    var tabs = h("span", { class: "pf-tabs", role: "tablist" }, [["msgs", "הודעות"], ["topics", mine ? "נושאים שפתחת" : "נושאים שפתח"], ["works", mine ? "תכנים שהוספת" : "תכנים שהוסיף"]].map(function (x) {
+      return h("button", { type: "button", role: "tab", "aria-selected": tab === x[0] ? "true" : "false", onclick: function () { pick(x[0]); } }, x[1]);
+    }));
+    var row = function (kindLabel, title, ts, open) {
+      return h("li", null, h("button", { type: "button", onclick: open }, h("span", { class: "nm", text: title }), h("span", { class: "where", text: kindLabel + " · " + ago(ts) })));
+    };
+    var body;
+    if (tab === "topics") body = topics.length ? h("ul", { class: "act-list pf-list" }, topics.map(function (x) {
+        return row((x.t.kind === "article" ? "מאמר" : W("דיון", "חידוש")) + " · " + x.t.posts.length + " הודעות", x.t.title, x.ts, function () { go(x.t.spaceId, x.t.id); });
+      })) : h("div", { class: "empty", text: mine ? "עוד לא פתחת נושא." : "עוד לא פתח נושא." });
+    else if (tab === "works") { var w = works(); body = w.length ? h("ul", { class: "act-list pf-list" }, w.map(function (x) { return row(x.kind, x.title, x.ts, x.open); }))
+      : h("div", { class: "empty", text: mine ? "עוד לא הוספת תכנים." : "עוד לא הוסיף תכנים." }); }
+    else body = recent.length ? h("ul", { class: "feed" }, recent.map(function (x) { return feedRow(x, false); })) : h("div", { class: "empty", text: "אין הודעות להצגה." });
+    return h("div", { class: "panel" }, h("h4", null, mine ? "ההודעות האחרונות שלך" : "הודעות אחרונות", tabs), body);
+  }
   function renderProfile(id) {
     var u = user(id), mine = id === state.me;
     var items = allItems().filter(function (x) { return x.p.author === id; });
@@ -371,8 +412,7 @@
       // with PERSONAL_SETTINGS the email choices live with the other personal choices, in "הגדרות אישיות"
       mine && !PERSONAL_SETTINGS ? emailPrefsPanel() : null,
       h("div", { class: "home-grid" },
-        h("div", { class: "panel" }, h("h4", null, mine ? "ההודעות האחרונות שלך" : "הודעות אחרונות"),
-          recent.length ? h("ul", { class: "feed" }, recent.map(function (x) { return feedRow(x, false); })) : h("div", { class: "empty", text: "אין הודעות להצגה." })),
+        profileWorks(id, mine, recent),
         h("div", { class: "panel" }, h("h4", null, mine ? "המרחבים שלך" : "מרחבים משותפים"),
           h("ul", { class: "act-list" }, shared.map(function (s) {
             return h("li", null, h("button", { type: "button", onclick: function () { go(s.id); } },
