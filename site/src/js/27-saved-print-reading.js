@@ -223,7 +223,7 @@
       h("label", { class: "field", for: "br-title" }, "כותרת", title),
       h("label", { class: "field", for: "br-body" }, "הערה משלך", body),
       err,
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פתיחת הנושא")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn btn-main", type: "submit" }, "פתיחת הנושא")));
   }
   // the way back printed under a message that started from a reply
   function branchBack(q) {
@@ -251,7 +251,7 @@
       h("h3", { text: "חתימה אישית" }),
       h("p", { text: "כתבת כבר " + SIG_MIN + " הודעות. אפשר להוסיף חתימה קצרה, והיא תופיע בשקט מתחת להודעות שלך. אפשר לשנות אותה או להסיר אותה בכל עת, בהגדרות האישיות." }),
       h("label", { class: "field", for: "sig-text" }, "החתימה (עד 140 תווים)", box),
-      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "לא עכשיו"), h("button", { class: "btn", type: "submit" }, "שמירה")));
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "לא עכשיו"), h("button", { class: "btn btn-main", type: "submit" }, "שמירה")));
   }
   // in the personal settings, only for a member who has reached 50 messages (or already has a signature)
   function sigPanel() {

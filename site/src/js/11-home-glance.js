@@ -84,7 +84,7 @@
             h("label", { class: "field", for: "glc-t-" + key }, "כותרת", ti),
             h("label", { class: "field", for: "glc-s-" + key }, "תיאור", su)),
           h("div", { class: "row", style: "gap:8px" },
-            h("button", { class: "btn sm", type: "submit" }, "שמירה"),
+            h("button", { class: "btn btn-main sm", type: "submit" }, "שמירה"),
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + g[1] + "״"); } }, "החזרת הנוסח המקורי"))));
       })));
   }
@@ -403,7 +403,7 @@
       ta,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: closeModal }, "לא עכשיו"),
-        h("button", { class: "btn sm", type: "submit" }, "שליחה")));
+        h("button", { class: "btn btn-main sm", type: "submit" }, "שליחה")));
   }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
@@ -557,7 +557,7 @@
     function done(v) { u.learningNow = v; ui.learnEdit = false; save(); render(); toast(v ? "עודכן" : "נוקה"); }
     return h("form", { class: "learn-edit", onsubmit: function (e) { e.preventDefault(); done(inp.value.trim().slice(0, 60)); } },
       icon("book"), inp,
-      h("button", { class: "btn sm", type: "submit" }, "שמירה"),
+      h("button", { class: "btn btn-main sm", type: "submit" }, "שמירה"),
       u.learningNow ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { done(""); } }, "ניקוי") : null,
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.learnEdit = false; renderMain(); } }, "ביטול"));
   }

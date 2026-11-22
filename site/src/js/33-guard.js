@@ -104,7 +104,7 @@
         return h("li", null, h("b", { style: "flex:1", text: c.name }), h("button", { class: "act", type: "button", onclick: function () { set(c.member_id, false, c.name); } }, "הסרה מהוועדה"));
       }) : h("li", { class: "where", text: "עוד אין חברים בוועדה." })),
       h("div", { class: "row", style: "gap:10px;margin-top:10px" }, pick,
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { var id = pick.value; if (id) set(id, true, user(id).name); } }, "הוספה")));
   }
   function renderGuard() {
     if (!LIVE) return h("div", { class: "main adm" }, h("div", { class: "panel empty", text: gName("committee") + " פועלת באתר האמיתי." }));

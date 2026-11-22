@@ -336,7 +336,7 @@
       // the words of a hover note may tag a member with "@", like the text around them (Yossi 8630fb92: "אי אפשר לתייג בהערה"); a link's address may not.
       // The tag is saved inside the message's text, so it notifies as any tag in the message does (mentionedIds)
       bar = h("div", { class: "rich-ask" }, h("label", null, label, ltr ? inp : h("span", { class: "ta-wrap" }, mentionFor(inp, null), inp)),
-        h("button", { class: "btn sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
       el.parentNode.insertBefore(bar, el); inp.focus(); inp.select();
     }
     // a selection over several lines: the stored mark cannot cross a line, so each line's part gets its own mark with the same address or words

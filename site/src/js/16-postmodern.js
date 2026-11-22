@@ -114,7 +114,7 @@
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
-        h("button", { class: "act mn-add", type: "button", onclick: add }, "הוספה")));
+        h("button", { class: "btn btn-main sm mn-add", type: "button", onclick: add }, "הוספה")));
   }
   // the sentence inside the message, across its formatting: a Range over its text nodes (the quotes and sources inside it are skipped), or null
   function mnFind(body, quote) {

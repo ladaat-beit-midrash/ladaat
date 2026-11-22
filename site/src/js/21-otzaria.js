@@ -289,7 +289,7 @@
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "שמירה")));
+        h("button", { class: "btn btn-main", type: "submit" }, "שמירה")));
   }
 
   // review questions on today's dafim: made once a day and kept, so everyone gets the same ones at no further cost.

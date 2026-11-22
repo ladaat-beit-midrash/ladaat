@@ -117,7 +117,7 @@
           notes.length ? h("ul", { class: "sd-notes" }, notes.map(function (n) {
             return h("li", null, avatar(n.author, "sm"), h("div", { class: "t" }, h("b", { text: user(n.author).name + " · " + ago(new Date(n.created_at).getTime()) }), h("span", { text: n.text })));
           })) : h("p", { class: "where", text: "עוד אין הערות." }),
-          h("form", { class: "row", style: "gap:8px;align-items:flex-end", onsubmit: addNote }, h("div", { style: "flex:1" }, ta), h("button", { class: "btn sm", type: "submit" }, "הוספת הערה")))));
+          h("form", { class: "row", style: "gap:8px;align-items:flex-end", onsubmit: addNote }, h("div", { style: "flex:1" }, ta), h("button", { class: "btn btn-main sm", type: "submit" }, "הוספת הערה")))));
   }
   function lineAddLine() {
     if (!MONTH_LINE) return null;
@@ -155,7 +155,7 @@
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "הוספה לסבב")));
+        h("button", { class: "btn btn-main", type: "submit" }, "הוספה לסבב")));
   }
   // ניהול › תוכן ובית המדרש › על הפרק › משפטים לראש דף הבית
   function linesSet(x, fields, msg) {

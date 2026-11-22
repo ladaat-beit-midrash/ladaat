@@ -354,7 +354,7 @@
       h("div", { class: "row end" },
         canDel ? h("button", { class: "btn quiet danger" + (m.armed ? " armed" : ""), type: "button", style: "margin-inline-end:auto", onclick: remove }, m.armed ? "ללחוץ שוב למחיקה" : "מחיקת המסלול") : null,
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, tr ? "שמירה" : "פתיחת המסלול")));
+        h("button", { class: "btn btn-main", type: "submit" }, tr ? "שמירה" : "פתיחת המסלול")));
   }
   function learnPanel() {
     if (isAdmin()) setTimeout(aiAutoAdmin, 1500);
@@ -380,7 +380,7 @@
           : h("button", { class: "btn quiet sm", type: "button", onclick: closeDaf }, "סיימתי את הלימוד היום")) : null,
         ch && ch.text ? h("div", { class: "sum-out ai-made", text: ch.text }) : null,
         h("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
-          h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "dafim", learn: learn }); } }, "פתיחת הדפים"),
+          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "dafim", learn: learn }); } }, "פתיחת הדפים"),
           ai && aiFeat("chazara") && !(ch && ch.text && !ch.failed) ? h("button", { class: "btn ai sm", type: "button", disabled: !!(ch && ch.busy), onclick: function () { ui.chazara = null; loadChazara(learn, false); } },
             ch && ch.busy ? "מכין שאלות…" : "✦ שאלות חזרה") : null,
           ai && (aiFeat("daf") || aiFeat("dafdeep")) ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "daf", learn: learn }); } }, "✦ ביאור קטע מהדף") : null)));

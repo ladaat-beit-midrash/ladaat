@@ -211,7 +211,7 @@
       myContacts(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "שליחה להנהלה")));
+        h("button", { class: "btn btn-main", type: "submit" }, "שליחה להנהלה")));
   }
   // a bug sent with the flag (37-bug-flag) may carry a screenshot: "צילום מסך" opens it below the report, through a signed link
   // that only the management can get (update-170); a click on the picture opens it whole in a new tab

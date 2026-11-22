@@ -183,7 +183,7 @@
           if (!v) return;
           if (state.categories.indexOf(v) !== -1) { toast("כבר יש תגית בשם הזה"); return; }
           state.categories.push(v); adminLog("הוסיף את התגית ״" + v + "״"); save(); render(); toast("התגית נוספה");
-        } }, addIn, h("button", { class: "btn quiet sm", type: "submit" }, "הוספת תגית"))));
+        } }, addIn, h("button", { class: "btn btn-main sm", type: "submit" }, "הוספת תגית"))));
   }
   function nis(v) { return (Math.round(v * 100) / 100).toFixed(2) + " ₪"; }
   function renderLedger() {
@@ -305,7 +305,7 @@
           h("span", { class: "legend", text: pl ? "נשארו למכירה " + pl.credits + " קרדיטים (" + nis(pl.credits * b.agorot / 100) + ")." : "עדיין לא הוגדרה מכסה, ולכן המכירה לא מוגבלת. כדאי להגדיר אותה." }),
           h("div", { class: "row", style: "gap:12px;flex-wrap:wrap;align-items:end" },
             h("label", { class: "field", for: "pool-usd" }, "כמה דולר טענת באנתרופיק", poolUsd),
-            h("button", { class: "btn quiet sm", type: "submit" }, "הוספה למכסה")),
+            h("button", { class: "btn btn-main sm", type: "submit" }, "הוספה למכסה")),
           h("span", { class: "legend", text: "כל דולר שנטען מוסיף כ-" + poolCredits(1) + " קרדיטים (לפי שער " + b.fx + " ₪ ומרווח " + marginPct() + "%). כל מכירה, ב-PayPal או ברישום ידני, יורדת מהמכסה, וכשהיא אוזלת החברים רואים ״הקרדיטים אזלו זמנית״ וההנהלה מקבלת התראה." }),
           h("span", { class: "legend", text: "מומלץ: באתר של אנתרופיק (Console, ואז Billing) להפעיל טעינה אוטומטית (Auto reload), כדי שהיתרה שם לא תיגמר באמצע. את זה עושים שם, לא כאן." }))),
       pp ? h("div", { class: "panel" }, h("h4", null, "החזר המקדמה"),
@@ -351,7 +351,7 @@
           h("span", { class: "legend", text: "המחירים נבדקו לאחרונה: " + dfmt.format(b.checked) + ". בהמשך השרת יעדכן מעצמו כל יום את מחירי אנתרופיק ואת השער היציג של בנק ישראל, והעלות של כל פעולה תחושב לפי מספר הטוקנים המדויק שאנתרופיק מחזירה." }),
           h("span", { class: "legend", text: "כמה עולה כל פעולה לפי ההגדרות השמורות: " + Object.keys(PRICE_LABEL).map(function (k) { return PRICE_LABEL[k] + (freeAI(k) ? " חינם (Gemini)" : " כ-" + price(k)); }).join(" · ") }),
           h("div", { class: "row end" },
-            h("button", { class: "btn quiet", type: "button", onclick: function () { saveRates(false); } }, "שמירה"),
+            h("button", { class: "btn btn-main", type: "button", onclick: function () { saveRates(false); } }, "שמירה"),
             h("button", { class: "btn quiet sm", type: "button", onclick: function () { saveRates(true); } }, "המחירים נבדקו היום")))),
       h("div", { class: "panel" }, h("h4", null, "מי מבצע כל משימה"),
         h("div", { class: "main", style: "gap:12px;padding:0 16px 16px" },

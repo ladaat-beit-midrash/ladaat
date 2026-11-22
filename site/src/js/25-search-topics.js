@@ -93,7 +93,7 @@
       h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); })) : null,
         loading ? skel(list.length ? 2 : 4) : null,
         list.length || loading ? null : oq ? h("div", { class: "empty", text: "כרגע אין שאלה פתוחה. דיון שכמה חברים כותבים בו והשאלה בו עוד לא הוכרעה יופיע כאן." }) : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
-            h("button", { class: "btn quiet sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"))));
+            h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"))));
   }
 
   // Phase 2b, step 4 (config.js serverSearch): the server searches all the history, under the same reading rules, 50 at a time.

@@ -46,7 +46,7 @@
       h("div", { class: "panel" },
         h("form", { class: "row", style: "padding:14px 16px", onsubmit: function (e) {
           e.preventDefault(); var v = nameIn.value.trim(); state.innerName = v || null; adminLog("שינה את שם הצ'אט הפנימי ל״" + (v || "החברים") + "״"); save(); render(); toast("השם נשמר");
-        } }, h("label", { class: "field", for: "inner-name", style: "flex:1" }, "שם החבורה, כפי שיופיע לחברים בסרגל", nameIn), h("button", { class: "btn quiet sm", type: "submit" }, "שמירה")),
+        } }, h("label", { class: "field", for: "inner-name", style: "flex:1" }, "שם החבורה, כפי שיופיע לחברים בסרגל", nameIn), h("button", { class: "btn btn-main sm", type: "submit" }, "שמירה")),
         h("ul", { class: "inner-admin" }, state.users.map(function (u) {
           return h("li", null,
             h("button", { class: "star-btn" + (u.inner ? " on" : ""), type: "button", "aria-pressed": u.inner ? "true" : "false", "aria-label": (u.inner ? "הוצאה מהחבורה: " : "צירוף לחבורה: ") + u.name,
@@ -167,7 +167,7 @@
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
     }
     var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return lastOf(b) - lastOf(a); });
-    var add = h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
+    var add = h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
     function tile(s) {
       var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
       if (forum) {
@@ -193,7 +193,7 @@
       list.length ? h("div", { class: "sp-grid" }, list.map(tile)) :
         h("div", { class: "sp-empty" },
           h("p", { text: forum ? "עוד אין לך פורום פרטי. פורום פרטי הוא מקום לחבורת לימוד: פותחים אותו ומזמינים אליו את מי שרוצים." : "עוד אין לך שיחות פרטיות. אפשר לפתוח שיחה עם חבר אחד או עם כמה חברים יחד." }),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
+          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
   }
   // a group heading: with SIDE_LINKS it opens the page of the whole group
   // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in

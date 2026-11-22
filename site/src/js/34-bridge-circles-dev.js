@@ -428,7 +428,7 @@
         h("div", { class: "row" },
           h("label", { for: "g-scope", style: "font-weight:600" }, "חלה על:"),
           h("span", { style: "flex:1;min-width:180px" }, scopeSel),
-          h("button", { class: "btn quiet sm", type: "submit" }, "שמירה")),
+          h("button", { class: "btn btn-main sm", type: "submit" }, "שמירה")),
         err),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
   }

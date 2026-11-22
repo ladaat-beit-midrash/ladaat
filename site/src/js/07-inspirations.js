@@ -267,7 +267,7 @@
             return h("li", null, h("button", { type: "button", onclick: function () { go(t.spaceId, t.id); } }, h("span", { class: "n", text: hebNum(t.serial.n) }), h("span", { text: t.title })));
           })));
         }) : h("p", { class: "where", text: "עוד לא פורסם פרק." }),
-        isAdmin() ? h("button", { class: "btn quiet sm", type: "button", style: "align-self:flex-start", onclick: function () { openModal({ kind: "serialAdd" }); } }, "＋ פרק חדש") : null));
+        isAdmin() ? h("button", { class: "btn btn-main sm", type: "button", style: "align-self:flex-start", onclick: function () { openModal({ kind: "serialAdd" }); } }, "＋ פרק חדש") : null));
   }
   // the changing line (MONTH_LINE: the pool, the month's own line and the members' lines) at the head of "השראות", on the month's picture (THEMES) in its own colours
   function inspHero() {

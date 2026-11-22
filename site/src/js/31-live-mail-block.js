@@ -432,7 +432,7 @@
             h("p", { class: "small-note", text: T("gate.loginNote") })),
           myApp ? null : h("div", { class: "join-cta" },
             h("div", { class: "or-line" }, h("span", { text: "עדיין לא חבר?" })),
-            h("button", { class: "btn quiet wide", type: "button", onclick: function () { ui.gateView = "join"; render(); toTop(); } }, "הצטרפות לבית המדרש"),
+            h("button", { class: "btn btn-main wide", type: "button", onclick: function () { ui.gateView = "join"; render(); toTop(); } }, "הצטרפות לבית המדרש"),
             h("p", { class: "small-note", text: T("gate.about") })),
           h("div", { class: "demo-entry" },
             h("p", { text: "לבדיקה בלבד:" }),

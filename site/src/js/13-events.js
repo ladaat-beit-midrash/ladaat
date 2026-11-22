@@ -81,7 +81,7 @@
         h("h2", { text: S("סיומים") }),
         h("span", { class: "spacer" }),
         aiUse("sheet", null) ? h("button", { class: "btn ai sm", type: "button", title: "העוזר מאתר מקורות ומנסח שאלות לדיון, לפי בקשתך", onclick: function () { openModal({ kind: "sheet" }); } }, "✦ הכנת דף מקורות") : null,
-        h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "event" }); } }, S("＋ סיום חדש"))),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "event" }); } }, S("＋ סיום חדש"))),
       up.length ? h("div", { class: "events" }, up.map(card)) : h("div", { class: "panel empty", text: S("אין סיומים קרובים. אפשר לפתוח אחד.") }),
       past.length ? h("h3", { class: "disc-head", text: S("סיומים שעברו") }) : null,
       past.length ? h("div", { class: "events past" }, past.slice(0, 6).map(card)) : null);
@@ -201,7 +201,7 @@
         m.text && !m.failed && !m.busy ? (m.eventId   // an error message is never attached, sent or moved to a draft
           ? h("button", { class: "btn quiet sm", type: "button", onclick: toEvent }, "צירוף ל" + S("סיום"))
           : m.aud === "some"
-          ? h("button", { class: "btn quiet sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
+          ? h("button", { class: "btn btn-main sm", type: "button", onclick: toChosen }, "שליחה לחברים הנבחרים")
           : h("button", { class: "btn quiet sm", type: "button", onclick: toDraft }, "העברה לטיוטת מאמר")) : null,
         h("button", { class: "btn ai", type: "submit", disabled: !!m.busy }, m.busy ? "מכין…" : m.text ? "הכנה מחדש" : "הכנת הדף")));
   }

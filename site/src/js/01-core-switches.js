@@ -501,7 +501,7 @@
       var orn = document.createElement("span"); orn.className = "vn-orn"; orn.setAttribute("aria-hidden", "true"); orn.textContent = "❦\uFE0E";
       line.append(orn, "נוסף משהו חדש באתר");
       var sub = document.createElement("small"); sub.className = "vn-sub"; sub.textContent = "מה שכתבת נשמר.";
-      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "btn sm vn-go"; go1.textContent = "לרענן"; go1.title = "טעינת האתר מחדש, עם מה שנוסף";
+      var go1 = document.createElement("button"); go1.type = "button"; go1.className = "btn btn-main sm vn-go"; go1.textContent = "לרענן"; go1.title = "טעינת האתר מחדש, עם מה שנוסף";
       var later = document.createElement("button"); later.type = "button"; later.className = "vn-later"; later.textContent = "אחר כך";
       go1.addEventListener("click", function () { go1.disabled = true; location.reload(); });
       later.addEventListener("click", function () { swBtn.classList.add("away"); setTimeout(function () { if (swBtn.classList.contains("away")) swBtn.hidden = true; }, 260); });

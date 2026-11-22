@@ -6,8 +6,8 @@
         h("h2", { text: "חברותא" }),
         h("span", { class: "chip pub", text: list.length + " בקשות" }),
         h("span", { class: "spacer" }),
-        h("button", { class: "btn quiet sm", type: "button", "aria-expanded": ui.chFind ? "true" : "false", onclick: function () { ui.chFind = ui.chFind ? null : { q: "" }; renderMain(); } }, "מצא לי חברותא"),
-        h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
+        h("button", { class: "btn btn-main sm", type: "button", "aria-expanded": ui.chFind ? "true" : "false", onclick: function () { ui.chFind = ui.chFind ? null : { q: "" }; renderMain(); } }, "מצא לי חברותא"),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
       h("p", { class: "legend", text: "מחפש שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
       ui.chFind ? chavrutaFinder() : null,
       list.length ? h("div", { class: "chav-grid" }, list.map(function (c) {
@@ -196,7 +196,7 @@
             h("div", { class: "where", text: [app.title, app.email, recsLine(app)].filter(Boolean).join(" · ") }),
             app.bio ? h("div", { class: "where", text: snippet(app.bio, 140) }) : null),
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { decide(app, "no"); } }, "דחייה"),
-          h("button", { class: "btn sm", type: "button", onclick: function () { decide(app, "yes"); } }, "אישור"));
+          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { decide(app, "yes"); } }, "אישור"));
       })),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: function () { go("__applications"); closeModal(); } }, "לכל הבקשות"),
