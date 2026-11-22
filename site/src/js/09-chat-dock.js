@@ -231,6 +231,7 @@
     }
     if (ui.space === "__guide") { main.replaceChildren(renderGuide()); return; }
     if (ui.space === "__settings" && PERSONAL_SETTINGS) { main.replaceChildren(renderSettings()); return; }
+    if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }   // the member's own Gemini key (14, Moshe 23.11.2026)
     if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
     if (ui.space === "__notice") {
       if (isAdmin()) { main.replaceChildren(renderNotice()); return; }

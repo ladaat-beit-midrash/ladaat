@@ -159,7 +159,6 @@
           h("span", null, "סדר היום שלי", h("small", { text: "בכל כניסה לאתר, דף פתיחה שקט: מה ממתין לך, הלימוד היומי, החברותא ודיון אחד שכדאי להציץ בו." }))),
         sw("motion", "הנפשות ותנועה במעברים"),
         sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
-      keyPanel(),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
@@ -227,11 +226,22 @@
     return window.LADAAT_DB.ai(body).then(function (st) { keyBusy = false; keyState = st || { on: false }; renderMain(); return st; },
       function (e) { keyBusy = false; renderMain(); var x = document.getElementById("key-err"); if (x) x.textContent = (e && e.message) || "לא הצלחתי כרגע. נסה שוב בעוד רגע."; throw e; });
   }
-  function keyPanel() {
+  // the page of its own (Moshe 23.11.2026, "__aikey"): out of the personal settings. A quiet "חזרה" at its top (no arrow) goes back where the
+  // member came from, or home
+  function renderAiKey() {
+    var back = h("button", { class: "side-empty-link key-back", type: "button", style: "display:block;width:max-content;margin:0 0 4px;margin-inline-end:auto", onclick: function () {
+      if (typeof hist !== "undefined" && hist.back.length) goBack(); else go("__home");
+    } }, "חזרה");
+    return h("div", { class: "main profile-page settings-page aikey-page" },
+      back,
+      h("div", { class: "head" }, h("h2", { text: "עוזר AI: מפתח אישי" })),
+      keyPanel(true) || h("p", { class: "legend", text: "עוזר AI כבוי כרגע." }));
+  }
+  function keyPanel(page) {
     if (!(LIVE || keyDemo) || !FEATURES.ai || !aiCfg().enabled || offlineNow()) return null;
     if (!keyState && keyDemo) keyState = { on: false };
     if (!keyState) { keyState = { loading: true }; window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) { keyState = st || { on: false }; renderMain(); }, function () { keyState = { on: false }; renderMain(); }); }
-    var head = h("h4", null, "עוזר AI: מפתח אישי");
+    var head = page ? null : h("h4", null, "עוזר AI: מפתח אישי");
     if (keyState.loading) return h("div", { class: "panel prefs-panel key-panel" }, head, h("p", { class: "sub", text: "רגע…" }));
     var er = h("div", { class: "err", id: "key-err", "aria-live": "polite" });
     if (keyState.on) return h("div", { class: "panel prefs-panel key-panel" }, head,
@@ -245,7 +255,7 @@
           var on = e.target.checked;
           keyCall({ action: "key_donate", on: on }, er).then(function () { toast(on ? "תודה. המפתח שלך יעזור גם לחברים אחרים" : "המפתח שלך כבר לא משמש חברים אחרים"); }, function () {});
         } }),
-        h("span", null, "תרומה לבית המדרש", h("small", { text: keyState.donate
+        h("span", null, "לאפשר לחברים אחרים להשתמש במפתח שלך", h("small", { text: keyState.donate
           ? "תורם. השתמשו בו החודש " + (keyState.helped || 0) + " פעמים. אפשר לכבות בכל רגע."
           : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       er);
@@ -320,10 +330,7 @@
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: close }, "לא עכשיו"),
         h("button", { class: "btn", type: "button", onclick: function () {
-          close(); go("__settings");
-          // the key panel, once it is drawn (it asks the server whether a key is connected first)
-          var tries = 0;
-          (function find() { var el = document.querySelector(".key-panel"); if (el && !/רגע…/.test(el.textContent)) el.scrollIntoView({ block: "start", behavior: "smooth" }); else if (++tries < 20) setTimeout(find, 150); })();
+          close(); go("__aikey");
         } }, "לחיבור המפתח")));
     overlay = h("div", { class: "overlay", id: "key-note", onclick: function (e) { if (e.target === overlay) close(); } }, box);
     document.body.appendChild(overlay);
@@ -331,7 +338,7 @@
   }
   if (LIVE) setTimeout(function () { keyNoteTick(); setInterval(keyNoteTick, 10000); }, 6000);
   // for a look in the demonstration (kikar.html without login): window.ladaatKeyNoteDemo() shows the window
-  else { window.ladaatKeyNoteDemo = keyNote; window.ladaatKeyGuideDemo = function () { keyDemo = true; go("__settings"); }; }
+  else { window.ladaatKeyNoteDemo = keyNote; window.ladaatKeyGuideDemo = function () { keyDemo = true; go("__aikey"); }; }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------
   // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
   // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows
