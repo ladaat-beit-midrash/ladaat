@@ -284,6 +284,53 @@
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
   }
+  // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window once for every member, at the first visit after it went up,
+  // that leads to the key guide above. Not for a member whose key is already connected, not for the test account "לדעת את השם", not on the
+  // demo site, not on Shabbat or Yom Tov, and never over writing, another window or the tour. Seen is kept on the server (prefs.keyNote,
+  // marked as it is shown), so another computer does not show it again. Its own window (the site's modal frame), so no other part changes
+  function keyNoteDue() {
+    if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
+    if (prefsOf(state.me).keyNote || (user(state.me) || {}).name === "לדעת את השם") return false;
+    var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
+    return !w && !ui.modal && ui.tour == null && !document.getElementById("overlay") && !document.getElementById("key-note");
+  }
+  function keyNoteTick() {
+    if (!keyNoteDue() || keyNoteTick.busy) return;
+    keyNoteTick.busy = true;
+    // only for a member with no key: the server says (the key itself never comes to the page)
+    window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) {
+      keyNoteTick.busy = false;
+      if (st && st.on) { keyState = st; prefsOf(state.me).keyNote = true; save(); return; }
+      if (!keyNoteDue()) return;
+      prefsOf(state.me).keyNote = true; save();
+      keyNote();
+    }, function () { keyNoteTick.busy = false; });
+  }
+  function keyNote() {
+    var overlay;
+    function close() { if (overlay) overlay.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    var box = h("div", { class: "modal key-note", role: "dialog", "aria-modal": "true", "aria-label": "עוזר AI, כמעט בלי מגבלה" },
+      h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕"),
+      h("h3", { text: "עוזר AI, כמעט בלי מגבלה" }),
+      h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך, ואז רוב השימוש בו יהיה בלי מכסה." }),
+      h("p", { text: "החיבור קל: בהגדרות האישיות יש הדרכה קצרה שמראה בדיוק על מה ללחוץ." }),
+      h("p", { class: "legend", text: "ואם תרצה, אפשר גם לתרום את המפתח לבית המדרש, כדי שגם חברים אחרים ייהנו ממנו. נשמח מאוד." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: close }, "לא עכשיו"),
+        h("button", { class: "btn", type: "button", onclick: function () {
+          close(); go("__settings");
+          // the key panel, once it is drawn (it asks the server whether a key is connected first)
+          var tries = 0;
+          (function find() { var el = document.querySelector(".key-panel"); if (el && !/רגע…/.test(el.textContent)) el.scrollIntoView({ block: "start", behavior: "smooth" }); else if (++tries < 20) setTimeout(find, 150); })();
+        } }, "לחיבור המפתח")));
+    overlay = h("div", { class: "overlay", id: "key-note", onclick: function (e) { if (e.target === overlay) close(); } }, box);
+    document.body.appendChild(overlay);
+    document.addEventListener("keydown", onKey);
+  }
+  if (LIVE) setTimeout(function () { keyNoteTick(); setInterval(keyNoteTick, 10000); }, 6000);
+  // for a look in the demonstration (kikar.html without login): window.ladaatKeyNoteDemo() shows the window
+  else window.ladaatKeyNoteDemo = keyNote;
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------
   // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
   // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows
