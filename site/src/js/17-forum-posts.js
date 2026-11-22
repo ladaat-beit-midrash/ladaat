@@ -345,8 +345,9 @@
     // Moshe 12.11.2026: "השב" and the like stand at rest; quoting and keeping (.sec) come up with the message under the pointer or in focus
     return h("div", { class: "acts" },
       chips,
-      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
+      // the like first, at the right, and "השב" after it (Moshe 22.11.2026)
       p.author === state.me ? null : likeButton(p, likedMe),
+      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
       h("span", { class: "sec" },
       h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
