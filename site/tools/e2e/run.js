@@ -196,19 +196,31 @@ async function main() {
   // 3. the single member: reactions, and the married-only discussion stays out of the page
   const ps = await L.pageAs("single", { hash: reply ? "#t-" + tid : "" }).catch((e) => { ok("כניסה: רווק", false, e.message.split("\n")[0]); return null; });
   if (ps) {
-    if (reply) await step("סימונים: לייק ואז 💡 משאיר רק 💡", async () => {
+    // which marks rule the code going up has: until the like swap leaves 17 (likeButton's likeJust), "a like then 💡 leaves only 💡";
+    // once it is gone, Moshe's rule of 22.11.2026 (several different marks on one message). Read from the last commit, which run.js puts on
+    // staging, so the test always checks the code it runs against and never stops a deploy for a change that has not landed yet
+    let swapRule = true;
+    try { swapRule = /likeJust/.test(require("child_process").execFileSync("git", ["show", "HEAD:site/src/js/17-forum-posts.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 })); } catch (e) {}
+    if (reply) await step(swapRule ? "סימונים: לייק ואז 💡 משאיר רק 💡" : "סימונים: לייק ואז 💡 משאיר את שניהם", async () => {
       if (!(await openThread(ps, tid, title))) throw new Error("הדיון לא נפתח אצל הרווק");
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
+      const marks = async () => (await L.rest("single", "reactions?post_id=eq." + reply.id + "&member_id=eq." + (await L.session("single")).id)).body.map((x) => x.emoji).sort();
       await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
-      // each mark counts only as itself (dc28301 was reverted in fd3fbf7): 💡 picked within 8 seconds of the like replaces it (17: likeButton)
-      // the like is saved and shown pressed first (up to 4s, well inside the 8s): picking 💡 while the like is still on its way can race a
-      // live update and leave both (a site race seen about once in four runs, reported apart); this test checks the rule, not the race
-      await until(async () => (await S.locator("button.like-btn").getAttribute("aria-pressed")) === "true" &&
-        (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.some((x) => x.emoji === "👍"), 4000);
+      // the like saved and shown pressed first (up to 6s, inside the old rule's 8s), so 💡 is never picked while the like is on its way
+      await until(async () => (await S.locator("button.like-btn").getAttribute("aria-pressed")) === "true" && (await marks()).includes("👍"), 6000);
       await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
       await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
-      const rx = await until(async () => { const l = (await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji); return l.length === 1 && l[0] === "💡" && l; }, 8000);
-      ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx, "במסד: " + JSON.stringify((await L.rest("single", "reactions?post_id=eq." + reply.id)).body.map((x) => x.emoji)));
+      if (swapRule) {
+        const rx = await until(async () => { const l = await marks(); return l.length === 1 && l[0] === "💡" && l; }, 8000);
+        ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx, "במסד: " + JSON.stringify(await marks()));
+        return;
+      }
+      // Moshe 22.11.2026: several different marks on one message, as in the margin notes; clicking a mark given takes back only that one
+      const both = await until(async () => { const l = await marks(); return l.length === 2 && l.includes("👍") && l.includes("💡") && l; }, 8000);
+      ok("סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת", !!both, "במסד: " + JSON.stringify(await marks()));
+      await S.hover(); await S.locator("button.like-btn").click({ timeout: 10000 });
+      const onlyIdea = await until(async () => { const l = await marks(); return l.length === 1 && l[0] === "💡" && l; }, 8000);
+      ok("סימונים: לחיצה שנייה על 👍 מסירה רק אותו", !!onlyIdea, "במסד: " + JSON.stringify(await marks()));
     }, ps);
     await step("נשואים: לא על המסך של הרווק", async () => {
       await ps.evaluate((t) => { location.hash = "#t-" + t; }, marriedT);
