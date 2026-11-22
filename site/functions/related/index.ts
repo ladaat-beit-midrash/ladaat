@@ -366,7 +366,14 @@ async function search(admin: any, me: string, q: string, withPrivate = false) {
       const { data: part } = await admin.from("private_thread_vectors").select("thread_id, vec, model").eq("model", embedModel).in("thread_id", pids.slice(i, i + 300));
       pv = pv.concat(part || []);
     }
-    const { data: pth } = await admin.from("threads").select("id, title, abstract, tags, space_id").in("id", pv.map((v: any) => v.thread_id)).is("deleted_at", null);
+    // in parts of 300, as the vectors above: every id goes into the request's address, and with many closed discussions (towards 500
+    // members) one request for all of them grew past what the address may hold and failed (the model team's scan, 22.11.2026)
+    const tids = pv.map((v: any) => v.thread_id);
+    let pth: any[] = [];
+    for (let i = 0; i < tids.length; i += 300) {
+      const { data: part } = await admin.from("threads").select("id, title, abstract, tags, space_id").in("id", tids.slice(i, i + 300)).is("deleted_at", null);
+      pth = pth.concat(part || []);
+    }
     const { data: psp } = await admin.from("spaces").select("id, name").in("id", [...new Set(pv.map((v: any) => priv.get(String(v.thread_id))))]);
     (psp || []).forEach((x: any) => { spName[x.id] = x.name || "פורום"; });
     (pth || []).forEach((t: any) => { if (priv.get(String(t.id)) === String(t.space_id)) threads[t.id] = t; });
