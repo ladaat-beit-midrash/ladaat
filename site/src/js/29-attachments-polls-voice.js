@@ -591,13 +591,27 @@
       .catch(function (e) {
         done();
         refund("post"); save(); render();
-        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok); else toast(aiError(e));
+        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok);
+        else if (e && e.code === "voice_empty") toast(aiError(e));
+        else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail");
       });
   }
 
   // Gemini found that this request needs the strong model: one calm line with the price, and nothing is charged without "כן"
   // the offer of the strong model stays until the member answers it (Moshe 22.11.2026: as a passing note it vanished after 15 seconds, or
   // under the next note, and the member saw no answer at all). Its own place at the bottom of the screen, not a toast another note replaces
+  // the representative could not answer (Moshe 22.11.2026): its own bubble in the conversation, written in the site with no model, and kept
+  // as its post (update-230, ai_fail_post: one of two fixed texts only, in reply to the member's own message). Never a passing note
+  var AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
+  var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
+  function aiFailBubble(s, t, replyToId, kind) {
+    var id = uid("p"), post = { id: id, author: AI, text: kind === "cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, ts: Date.now(), reactions: {}, askedBy: state.me };
+    if (replyToId) post.replyTo = replyToId;
+    var list = t ? (thread(t.id) || t).posts : (space(s.id) || s).messages;
+    if (replyToId && list.some(function (x) { return x.author === AI && x.replyTo === replyToId && !x.pending; })) return;   // it was answered already
+    list.push(post); render();
+    if (LIVE && replyToId && window.LADAAT_DB.client) window.LADAAT_DB.client.rpc("ai_fail_post", { p_id: id, p_reply_to: replyToId, p_kind: kind === "cap" ? "cap" : "fail" }).then(function () {}, function () {});
+  }
   function askStrong(s, t, request, replyToId, ok) {
     var old = document.querySelector(".ask-strong"); if (old) old.remove();
     var box = h("div", { class: "toast ask-strong", role: "status", style: "margin-bottom:58px" },
@@ -731,7 +745,8 @@
         askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id);
       }, function (e) {
         if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
-        toast(calmErr(e, "voice to ai", "לא הצלחתי לשמוע את ההקלטה כרגע. אפשר לכתוב לי במילים."));
+        calmErr(e, "voice to ai", "");
+        aiFailBubble(s, t, p.id, e && e.code === "member_cap" ? "cap" : "fail");
       });
     })();
   }

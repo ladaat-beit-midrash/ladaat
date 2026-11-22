@@ -465,6 +465,9 @@ const PROMPTS: Record<string, string> = {
 // PROMPTS-END
 // the system prompt of one call: the shared voice, the task, the provider's note, and the management's own texts where set
 // what holds in every task, whatever the management wrote in its own texts (Moshe 18.11.2026): who the assistant is, and no invented source
+// the representative's two fixed words when it cannot answer (Moshe 22.11.2026): no model writes them, and update-230 (ai_fail_post) keeps the same two
+const AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
+const AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
 const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד מתומללת. לעולם אל תכתוב שאינך יכול לשמוע או לקרוא הקלטה.\n" +
   "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
   "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
@@ -1074,11 +1077,12 @@ Deno.serve(async (req) => {
         try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
         catch (e) {
           if (!(e instanceof AIError)) throw e;
-          if (e.code === "member_cap" || e.code === "free_quota") { noAnswer = e.message; break; }
+          if (e.code === "member_cap") { noAnswer = AI_CAP_TEXT; break; }
+          if (e.code === "free_quota") { noAnswer = AI_FAIL_TEXT; break; }
           if (e.code === "rate_limited" || e.code === "model_day") break;   // the gate has already waited and tried once: no second wait
         }
       }
-      if (!d && !noAnswer) noAnswer = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
+      if (!d && !noAnswer) noAnswer = AI_FAIL_TEXT;
       // the light model sometimes slips letters of another script into a Hebrew word (seen 18.11: "ציפيت"): one more try, and then they are
       // taken out (the same check as the monthly texts)
       const ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
@@ -1139,7 +1143,7 @@ Deno.serve(async (req) => {
       if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
       // Gemini could not take a light task (its quota, the gate, or an error): the model router, open material only
       if (!a && route === "gemini" && ROUTER[kind] && openOnly) { const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null); if (r) { a = r; via = r.via; } }
-      if (!a && kind === "post" && isId(body.post?.id) && err instanceof AIError && err.code !== "needs_strong") a = { text: "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.", tin: 0, tout: 0 };
+      if (!a && kind === "post" && isId(body.post?.id) && err instanceof AIError && err.code !== "needs_strong") a = { text: err.code === "member_cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, tin: 0, tout: 0 };
       if (!a) throw err;
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
