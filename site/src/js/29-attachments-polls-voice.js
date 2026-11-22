@@ -543,6 +543,17 @@
       window.LADAAT_DB.threadLoaded(t.id).then(function () { askPublic(s, thread(t.id) || t, request, replyToId, ok); });
       return;
     }
+    // the voice messages of the recent conversation, by their kept texts (asked once, before the request is charged; Moshe 23.11.2026)
+    if (!ok.voiced && LIVE && window.LADAAT_DB.voiceTexts) {
+      var vids = (t ? t.posts : s.messages).slice(t ? -40 : -30).filter(function (p) {
+        var f = (p.files || []).find(function (x) { return x && x.voice && x.path; }); return f && !voiceSaved[f.path];
+      }).map(function (p) { return p.id; });
+      if (vids.length) {
+        var next = function () { askPublic(s, t, request, replyToId, Object.assign({}, ok, { voiced: true })); };
+        window.LADAAT_DB.voiceTexts(vids).then(function (rows) { (rows || []).forEach(function (r) { voiceSaved[r.file] = r.text; }); next(); }, next);
+        return;
+      }
+    }
     if (ok.strong && balance() < price("post")) { openModal({ kind: "credits", need: "post" }); return; }
     if (!charge("post")) return;
     var c = aiCfg();
@@ -554,7 +565,7 @@
       guideText(s.id) +
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
-      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (אתה מכיר את כולה, ומותר לך להתייחס לכל הודעה בה; ענה על הבקשה של עכשיו):\n" + transcript(t ? t.posts : s.messages.slice(-40), 40) + "\n\n" +
+      "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (אתה מכיר את כולה, ומותר לך להתייחס לכל הודעה בה; ענה על הבקשה של עכשיו):\n" + (t ? transcript(t.posts, 40) : transcript(s.messages.slice(-30), 30, 12000)) + "\n\n" +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;

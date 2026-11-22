@@ -434,7 +434,16 @@
     return head + "הנחיות שאושרו על ידי הנהלת בית המדרש (פעל לפיהן; כשיש סתירה, ההנחיה המאוחרת גוברת):\n" +
       gs.map(function (g) { return "• " + g.text; }).join("\n") + "\n\n";
   }
-  function transcript(items, max) {
+  // maxChars: how much text at most (50000 by default); a chat sends less (askPublic), so the history never swells the member's price.
+  // A voice message goes in by the text kept for its recording (voiceSaved, 29-attachments-polls-voice.js), or as a recording not yet written out
+  function voiceLine(p) {
+    var f = (p.files || []).find(function (x) { return x && x.voice && /^audio\//.test(x.type || "") && x.path; });
+    if (!f) return null;
+    var said = typeof voiceSaved !== "undefined" && voiceSaved[f.path];
+    var typed = String(p.text || "").replace(/^\s*הקלטה קולית\s*\(\d+:\d\d\)\s*/, "").trim();
+    return (typed ? typed + " " : "") + (said ? "[בהקלטה קולית: " + String(said).slice(0, 1500) + "]" : "[הקלטה קולית שעוד לא תומללה]");
+  }
+  function transcript(items, max, maxChars) {
     var idx = {}; items.forEach(function (p, i) { idx[p.id] = i + 1; });
     // every message goes whole. Only a very long discussion loses its oldest messages, whole ones, and the assistant is told so
     var shown = items.slice(-max), lines = [], used = 0;
@@ -443,8 +452,9 @@
       if (p.replyTo && idx[p.replyTo]) line += " (בתגובה ל-#" + idx[p.replyTo] + ")";
       line += ": ";
       if (p.quote) line += "[מצטט את " + aiName(p.quote.author) + ": \"" + aiText(p.quote.text) + "\"] ";
-      line += aiText(p.text);
-      if (lines.length && used + line.length > 50000) break;
+      var vl = voiceLine(p);
+      line += aiText(vl != null ? vl : p.text);
+      if (lines.length && used + line.length > (maxChars || 50000)) break;
       lines.unshift(line); used += line.length + 1;
     }
     if (lines.length < items.length) lines.unshift("[" + (items.length - lines.length) + " הודעות מוקדמות יותר לא נכללו כאן, כי השיחה ארוכה מאוד. אם השאלה נוגעת אליהן, אמור זאת.]");
