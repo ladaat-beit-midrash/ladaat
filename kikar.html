@@ -484,6 +484,11 @@ html.sw-slimtop.top-slim header.top .head-grid { grid-template-columns: minmax(0
 html.sw-slimtop.top-slim header.top .brand-box .motto, html.sw-slimtop.top-slim header.top .brand-box .motto2 { display: none !important; }
 html.sw-slimtop.top-slim header.top .brand-box .brand { font-size: 1.55rem !important; line-height: 1.1 !important; margin: 0 !important; }
 html.sw-slimtop.top-slim header.top .brand-box { padding: 0 !important; }
+/* the slim line holds everything inside it (Yossi 22.11.2026: "הסרגל העליון שבור"): the tabs and the tools stood at the foot of a taller bar and
+   were pushed up out of the 33px line, cut off. Now one row, everything centred in it, the tabs a little lower */
+html.sw-slimtop.top-slim header.top .head-grid { align-items: center !important; min-height: 46px; padding-top: 0 !important; padding-bottom: 0 !important; }
+html.sw-slimtop.top-slim header.top #topnav, html.sw-slimtop.top-slim header.top .top-tools, html.sw-slimtop.top-slim header.top .brand-box { align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+html.sw-slimtop.top-slim header.top #topnav > * { padding-top: 6px !important; padding-bottom: 6px !important; margin-top: 0 !important; }
 /* Hanukkah (35-top-bar-boot): a small hanukiyah in gold under "לדעת", and the home page's quiet line. In the quiet view and the dark theme alike;
    the flames do not move (nothing that glows or springs) */
 .chan-top { display: flex; justify-content: center; margin-top: 3px; line-height: 0; }
