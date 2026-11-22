@@ -596,16 +596,16 @@
   }
 
   // Gemini found that this request needs the strong model: one calm line with the price, and nothing is charged without "כן"
+  // the offer of the strong model stays until the member answers it (Moshe 22.11.2026: as a passing note it vanished after 15 seconds, or
+  // under the next note, and the member saw no answer at all). Its own place at the bottom of the screen, not a toast another note replaces
   function askStrong(s, t, request, replyToId, ok) {
-    var old = document.querySelector(".toast"); if (old) old.remove();
-    clearTimeout(toastTimer);
-    var box = h("div", { class: "toast", role: "status" },
+    var old = document.querySelector(".ask-strong"); if (old) old.remove();
+    var box = h("div", { class: "toast ask-strong", role: "status", style: "margin-bottom:58px" },
       "הבקשה הזו צריכה את המודל החזק: כ-" + price("post") + " קרדיטים. לכתוב? ",
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }); } }, "כן"),
       " ",
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); } }, "לא"));
     document.body.appendChild(box);
-    toastTimer = setTimeout(function () { box.classList.add("out"); setTimeout(function () { box.remove(); }, 320); }, 15000);
   }
 
   // ״עזור לי לנסח״ (משה 19.11.2026): הנציג מציע כותרת ברורה וניסוח חד יותר של השאלה הפותחת (הפסקה הראשונה), בלי לגעת בתוכן ובטענות.

@@ -470,7 +470,11 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
   "כששואלים עליך (״איזו סוגיה אתה לומד?״), ענה בפשטות ובחביבות, למשל ״אני עוזר AI, אני לא לומד סוגיה כרגע. רוצה שנלמד אחת יחד?״.\n" +
   "אמת: לעולם אל תמציא מקור, דף, ספר, ציטוט, אדם או מעשה, בשום הקשר, גם כשמבקשים או מתעקשים. כשאינך בטוח במראה המקום המדויק, אמור זאת " +
-  "(״אני לא בטוח במקור המדויק״) או השמט אותו. עדיף בלי מקור מאשר מקור מומצא.";
+  "(״אני לא בטוח במקור המדויק״) או השמט אותו. עדיף בלי מקור מאשר מקור מומצא.\n" +
+  "**אל תמציא. לעולם.** לא עובדה, לא מקור, לא ציטוט, לא שם, לא תאריך, ולא הסבר על המערכת עצמה או על מה שקרה בה. אסור לכתוב משפטים כמו " +
+  "״יש עיכוב קל במעבר הודעות״, ״לא קיבלתי את ההודעה״, ״יש תקלה בשרת״ או ״המערכת עמוסה״: אינך יודע דבר על זה. " +
+  "כשאינך יודע או אינך בטוח, אמור זאת בכנות: ״אני לא יודע״, ״אני לא בטוח, כדאי לבדוק ב…״, או שאל שאלה. " +
+  "כששואלים אותך למה לא ענית או למה התעכבת: ״אני לא יודע למה זה קרה. אדווח על זה להנהלה.״ ותו לא.";
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
   return [pick("base"), ALWAYS, pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
@@ -940,6 +944,19 @@ Deno.serve(async (req) => {
     // העוזר (ask) ובתשובה אחרי ״כן״ למחיר (post עם strong) אין שלב החלטה חינמי, ולכן לפני כל חיוב: סימן במילים, ואז אישור ב-Gemini
     // החינמי (במכסה האוטומטית). פנייה נשמרת ב-contacts, והחבר מקבל ״הבנתי, הועבר לטיפול.״ בלי שום קרדיט
     let preSite = false;
+    // the member's own words in this request, and their length (a short one is always answered by the light model itself)
+    const mineAll = String(turns[turns.length - 1]?.content || ""), mri = mineAll.lastIndexOf("הבקשה של "), mre = mri < 0 ? -1 : mineAll.indexOf("\n\nבצע את הבקשה", mri);
+    const mineText = (mri < 0 ? "" : mineAll.slice(mri, mre < 0 ? undefined : mre)).replace(/^הבקשה של [^:\n]*:\s*/, "").trim();
+    const mineLen = mineText.length;
+    let noAnswer = "";
+    // "למה לא ענית?" (Moshe 22.11.2026): never a made-up reason. The fixed honest answer, and a report of a fault to the management, free
+    let preWhy = false;
+    if (kind === "post" && /למה\s+(?:לא\s+(?:ענית|עונה|הגבת)|אתה\s+לא\s+עונה|זה\s+לוקח|לקח\s+לך|אתה\s+(?:איטי|מתעכב))|(?:לא\s+ענית|אתה\s+לא\s+עונה|לא\s+קיבלתי\s+תשובה)/.test(mineText)) {
+      preWhy = true; paid = false; route = "gemini"; triage = false;
+      await saveContact(admin, me, "bug", "עוזר AI לא ענה או התעכב", "נמסר לנציג ה-AI " + (isId(body.post?.thread) ? "בדיון" : "בצ'אט"),
+        // the report says enough by itself, so it is never a "thin" contact that asks the member back (update-225, contact_ask_thin)
+        mineText.slice(0, 1200) + "\n(דיווח אוטומטי: החבר שאל את עוזר AI למה לא ענה או התעכב. כדאי לבדוק את ההודעות האחרונות שלו בצ'אט עוזר AI, ומה החזיר השרת.)").catch(() => {});
+    }
     // the member's answer to a question about his contact (update-225: contact_answer_catch already joined it to the contact): no new
     // contact and no long answer, only a short word that it was passed on
     let preAnswer = false;
@@ -1036,6 +1053,7 @@ Deno.serve(async (req) => {
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
     if (preAnswer) a = { text: "תודה. צירפתי את זה לפנייה שלך, וההנהלה תמשיך משם.", tin: 0, tout: 0 };
+    if (preWhy) a = { text: "אני לא יודע למה זה קרה. אדווח על זה להנהלה.", tin: 0, tout: 0 };
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
     const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
     if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
@@ -1047,9 +1065,20 @@ Deno.serve(async (req) => {
       let d: any = null;
       // live: the "text" of the decision, once "do" says it is Gemini's own answer
       const onChunk = live ? (all: string) => { const dm = /"do"\s*:\s*"(\w+)"/.exec(all); if (dm && dm[1] === "answer") { const pt = partialText(all); if (pt) live(liveClean(pt, pkind === "postChat")); } } : undefined;
-      const strongPost = await memberStrong(admin, c).catch(() => null);
-      try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk, ...(strongPost ? { geminiModel: strongPost } : {}) }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
-      catch (e) { if (!(e instanceof AIError)) throw e; }
+      // the decision runs on the light model, which answers in a few seconds (Moshe 22.11.2026: messages left unanswered, and answers of up to
+      // 79 seconds, while it ran on the strong model, slow and with a small quota). A decision that failed is tried once more; a failure
+      // is never "needs the strong model" any more (it showed only a passing price note, and the member saw no answer at all)
+      let tried = 0;
+      while (!d && tried < 2) {
+        tried++;
+        try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
+        catch (e) {
+          if (!(e instanceof AIError)) throw e;
+          if (e.code === "member_cap" || e.code === "free_quota") { noAnswer = e.message; break; }
+          if (e.code === "rate_limited" || e.code === "model_day") break;   // the gate has already waited and tried once: no second wait
+        }
+      }
+      if (!d && !noAnswer) noAnswer = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
       // the light model sometimes slips letters of another script into a Hebrew word (seen 18.11: "ציפيت"): one more try, and then they are
       // taken out (the same check as the monthly texts)
       const ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/;
@@ -1059,8 +1088,16 @@ Deno.serve(async (req) => {
       }
       const own = String(d?.text || "").trim();
       const what = ["answer", "strong", "reason", "site", "catchup", "find"].includes(d?.do) ? d.do : own ? "answer" : "strong";
-      if (what === "strong" || !d) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
-      if (what === "site") {
+      if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
+      // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
+      else if (what === "strong" && mineLen < 80) {
+        // its own words, or a plain answer of the light model right after (the same model, without the decision's JSON)
+        if (own) a = { ...a, text: own };
+        else { sys = sys.slice(0, sys.length - TRIAGE_NOTE.length); a = null as unknown as Answer; }
+      }
+      else if (what === "strong") return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
+      else if (what === "site") {
+        // (the chain below runs only when the decision itself came: "else if", so the honest words above are never written over)
         // a message for the management (Moshe 18.11.2026): it becomes a contact in the member's name, the queue that the manager's site check
         // reads, so it waits there when nobody is working. One contact for one message: the message's id is written in it, and looked for first
         const src = body.post?.replyTo && isId(body.post.replyTo) ? body.post.replyTo : null;
@@ -1092,8 +1129,8 @@ Deno.serve(async (req) => {
         // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
         const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
         a = r ? r : { ...a, text: own }; if (r) via = r.via;
-      } else a = { ...a, text: own };
-      if (!a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
+      } else if (a) a = { ...a, text: own };
+      if (a && !a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
     const onPlain = live ? (all: string) => live(liveClean(all, pkind === "postChat")) : undefined;
     if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk, onChunk: onPlain } : { ...b, gate, onChunk: onPlain }); }
@@ -1102,6 +1139,7 @@ Deno.serve(async (req) => {
       if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
       // Gemini could not take a light task (its quota, the gate, or an error): the model router, open material only
       if (!a && route === "gemini" && ROUTER[kind] && openOnly) { const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null); if (r) { a = r; via = r.via; } }
+      if (!a && kind === "post" && isId(body.post?.id) && err instanceof AIError && err.code !== "needs_strong") a = { text: "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.", tin: 0, tout: 0 };
       if (!a) throw err;
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };

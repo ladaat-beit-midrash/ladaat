@@ -92,7 +92,7 @@
     try { if (LIVE && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[join] " + String(msg || "").slice(0, 400), "join · " + String(location.hash || "").slice(0, 60) + " · " + (navigator.userAgent || "").slice(0, 90)); } catch (x) {}
   }
   function toast(msg) {
-    var old = document.querySelector(".toast"); if (old) old.remove();
+    var old = document.querySelector(".toast:not(.ask-strong)"); if (old) old.remove();   // the strong model's offer stays (29, askStrong)
     var t = h("div", { class: "toast", role: "status", text: msg });
     document.body.appendChild(t);
     clearTimeout(toastTimer);
