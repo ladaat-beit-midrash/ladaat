@@ -283,3 +283,11 @@ html.sw-slimtop.top-slim header.top .brand-box { padding: 0 !important; }
 html.sw-slimtop.top-slim header.top .chan-top { display: none; }
 .chan-line { display: flex; align-items: center; gap: 7px; margin-top: 4px; font-family: var(--f-display); font-size: .98rem; color: #f1dfae; }
 .chan-line .chan-flame { width: 7px; height: 11px; border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%; background: #f3d48a; box-shadow: 0 3px 0 -1px #c9a35c; }
+/* the evenings of Hanukkah (35-top-bar-boot: html.chan-eve, from sunset until morning): the ground a little warmer, a touch of gold. In the dark
+   theme the touch is smaller, so the page stays dark; the same in the quiet view */
+html.chan-eve body { background-color: color-mix(in srgb, #e9c98a 9%, var(--bg)) !important; }
+html.chan-eve #side .side-cats, html.chan-eve .panel { background-color: color-mix(in srgb, #e9c98a 6%, var(--surface)) !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]).chan-eve body { background-color: color-mix(in srgb, #e9c98a 4%, var(--bg)) !important; }
+  :root:not([data-theme="light"]).chan-eve #side .side-cats, :root:not([data-theme="light"]).chan-eve .panel { background-color: color-mix(in srgb, #e9c98a 3%, var(--surface)) !important; } }
+:root[data-theme="dark"].chan-eve body { background-color: color-mix(in srgb, #e9c98a 4%, var(--bg)) !important; }
+:root[data-theme="dark"].chan-eve #side .side-cats, :root[data-theme="dark"].chan-eve .panel { background-color: color-mix(in srgb, #e9c98a 3%, var(--surface)) !important; }

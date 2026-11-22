@@ -208,15 +208,24 @@
     }, { passive: true });
   })();
   // ----- Hanukkah (Moshe 22.11.2026): a small hanukiyah in gold under "לדעת" in the top bar, and a quiet line on the home page -----
-  // All by the Hebrew calendar, in Jerusalem's time: from the evening of 24 Kislev (the first candle, after sunset, taken as 16:40 in the winter)
+  // All by the Hebrew calendar, in Jerusalem's time: from sunset on the evening of 24 Kislev (the first candle; sunset in Jerusalem, jlmSun)
   // one more candle each evening, and gone after "זאת חנוכה" (the eighth day). The night is the Hebrew date of the evening: after sunset, tomorrow's
   var CHAN_FMT = null, CHAN_ORD = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני"];
+  // sunrise and sunset in Jerusalem on a given day, from the sun's course (the usual short formula, within a minute or two; the site keeps no daily
+  // sunset of its own, only the Shabbat windows). The day is Jerusalem's civil date; the answer is a moment in time, so no time zone is needed
+  function jlmSun(t) {
+    var p = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).format(t).split("-");
+    var y = +p[0], mo = +p[1], d = +p[2], day0 = Date.UTC(y, mo - 1, d), n = Math.round((day0 - Date.UTC(y, 0, 0)) / 864e5), R = Math.PI / 180;
+    var decl = -23.44 * Math.cos(R * 360 / 365 * (n + 10)), B = R * 360 / 365 * (n - 81), eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    var lat = 31.778 * R, H = Math.acos((Math.sin(-0.833 * R) - Math.sin(lat) * Math.sin(decl * R)) / (Math.cos(lat) * Math.cos(decl * R))) / R;
+    var noon = 720 - 4 * 35.235 - eot;   // minutes after midnight, UTC
+    return { rise: day0 + (noon - 4 * H) * 6e4, set: day0 + (noon + 4 * H) * 6e4 };
+  }
   function hanukkahNight(now) {
     try {
       CHAN_FMT = CHAN_FMT || new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long", day: "numeric" });
       var t = now ? new Date(now) : new Date();
-      var hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hour12: false }).format(t).split(":");
-      if (+hm[0] * 60 + +hm[1] >= 16 * 60 + 40) t = new Date(+t + 864e5);   // after sunset the evening belongs to the next day
+      if (+t >= jlmSun(t).set) t = new Date(+t + 864e5);   // after sunset in Jerusalem the evening belongs to the next day
       for (var back = 0; back < 8; back++) {
         var p = CHAN_FMT.formatToParts(new Date(+t - back * 864e5)), mo = "", dy = 0;
         p.forEach(function (x) { if (x.type === "month") mo = x.value; if (x.type === "day") dy = +x.value; });
@@ -246,9 +255,16 @@
     d.appendChild(fl); d.appendChild(tx); return d;
   }
   // the top bar: put in, changed or taken away by itself, every few minutes (the evening's candle comes without a reload)
+  // the evenings of the festival, from sunset until morning (Moshe 22.11.2026, "חנוכה ג׳"): the page's ground a little warmer (html.chan-eve)
+  function hanukkahEvening(n) {
+    if (!n) return false;
+    try { var now = new Date(), sun = jlmSun(now); return +now >= sun.set || +now < sun.rise; } catch (e) { return false; }
+  }
   function chanPaint() {
+      var n = hanukkahNight();
+      document.documentElement.classList.toggle("chan-eve", hanukkahEvening(n));
       var box = document.querySelector("header.top .brand-box"); if (!box) return;
-      var n = hanukkahNight(), cur = box.querySelector(".chan-top");
+      var cur = box.querySelector(".chan-top");
       if (!n) { if (cur) cur.remove(); return; }
       if (cur && cur.getAttribute("data-n") === String(n)) return;
       var d = document.createElement("div"); d.className = "chan-top"; d.setAttribute("data-n", String(n)); d.title = hanukkahText(n);
