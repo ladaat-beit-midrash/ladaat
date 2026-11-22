@@ -618,3 +618,9 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .inbox-item .ct-answer { font-weight: 600; }
 .inbox-item .ct-talk { margin: 10px 0 0; }
 .inbox-item .ct-talk textarea { width: 100%; min-height: 54px; box-sizing: border-box; font: inherit; }
+/* "המשך עיון" at the end of a quiet discussion (15-forum-thread.js iyunEl; Moshe 23.11.2026, as in the mock-up he approved): a small gilt
+   heading, "הסתרה" as a quiet action, and two questions in quiet italic writing, no frame */
+.iyun { margin: 18px 0 8px; padding: 0 4px; }
+.iyun .iy-head { display: flex; align-items: center; font-size: .8rem; letter-spacing: .05em; font-weight: 600; color: var(--gilt); margin-bottom: 4px; }
+.iyun .iy-head .act { color: var(--muted); font-weight: 400; letter-spacing: 0; font-size: .8rem; }
+.iyun p { margin: 3px 0; font-size: .98rem; font-style: italic; line-height: 1.7; color: color-mix(in srgb, var(--ink) 70%, var(--bg)); }

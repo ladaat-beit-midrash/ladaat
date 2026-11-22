@@ -138,6 +138,7 @@
           h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." })),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
+        sw("iyun", "״המשך עיון״ בסוף דיון שקט", "שתי שאלות פתוחות להמשך, בדיון שלא נכתב בו כלום שבוע"),
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
         AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null,
         // the top bar that turns into one slim line while the page is scrolled (Moshe 20.11.2026; off unless the member turns it on)

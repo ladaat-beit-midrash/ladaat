@@ -38,7 +38,7 @@ type Answer = { text: string; tin: number; tout: number };
 
 // the tasks the site knows, and where each goes unless the management moved it (same table in kikar.html, AI_ROUTES)
 const ROUTES: Record<string, string> = {
-  tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini", srcfind: "gemini",
+  iyun: "gemini", tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini", srcfind: "gemini",
   ask: "claude", post: "claude", summary: "claude", sheet: "claude", digest: "claude", dafdeep: "claude",
 };
 const KINDS = Object.keys(ROUTES);
@@ -364,6 +364,12 @@ const PROMPTS: Record<string, string> = {
     "בסוף: שורה ״לעיון:״, ואחריה 2 עד 3 שאלות מנחות, כל אחת בשורה.\n" +
     "אמינות: הבא רק מקורות שאתה בטוח שהם קיימים ושכתוב בהם מה שאתה אומר. לעולם אל תמציא מקור, דף, פרק או סימן. מוטב דף קצר ונכון מדף ארוך ומפוקפק. " +
     "אל תצטט את לשון המקור אלא אם נוסחו צורף לבקשה. בגובה העיניים, בלשון בית המדרש.",
+  // "המשך עיון" (Moshe 23.11.2026): two open questions at the end of a discussion that has been quiet a week
+  iyun: "תפקידך: מציע לדיון בבית המדרש, שנרגע כבר שבוע, שתי שאלות פתוחות להמשך עיון.\n" +
+    "השאלות צומחות מתוך הדיון עצמו: מה שנשאר פתוח, הבחנה שלא נאמרה, השלכה למקרה אחר, או סתירה בין שתי דעות שנאמרו. לא שאלות כלליות, לא סיכום ולא חזרה על מה שנאמר.\n" +
+    "כל שאלה היא שאלה של ממש, שמסתיימת בסימן שאלה: 12 עד 35 מילים, שאפשר לשבת ולחשוב עליהן. לא כותרת ולא נושא.\n" +
+    "כל שאלה במשפט אחד או שניים, בלשון בית המדרש ובגובה העיניים, בלי שמות של חברים, בלי מקורות שאינך בטוח בהם, ובלי פתיחות כמו ״שאלה מעניינת״.\n" +
+    "החזר JSON בלבד: {\"q\": [\"השאלה הראשונה\", \"השאלה השנייה\"]}.",
   digest: "תפקידך: כותב פסקה אישית קצרה בראש המייל השבועי של חבר.\n" +
     "אורך: 3 עד 4 משפטים.\n" +
     "כתוב בחום ובכבוד, רק על פי הנתונים שקיבלת, בלי מחמאות מוגזמות ובלי לשון שיווקית. פנה אליו ביחיד. לכל היותר מספר אחד בפסקה: העדף דבר אחד מוחשי (דיון שבו כתב, מי ענה לו) על פני רשימת מספרים.",
@@ -730,6 +736,35 @@ Deno.serve(async (req) => {
     // the default texts of the instructions, for the editor in the AI settings (the management only)
     if (body.action === "prompts") return prof.is_admin ? reply({ defaults: PROMPTS }) : reply({ error: "הנהלת בית המדרש בלבד" }, 403);
     // the member's own Gemini key (update-221): checked with Google, kept in the Vault, and never sent back; the settings see only its last four
+    // "המשך עיון" (Moshe 23.11.2026, update-229): two open questions for a discussion quiet for a week. Read in the member's own view (asMe),
+    // so only a discussion he may read; written once on the free Gemini, kept in thread_iyun, and written again only when messages were added.
+    // The questions are shown in the discussion itself, to its readers only (thread_iyun's policy)
+    if (body.action === "iyun") {
+      if (!isId(body.thread)) return reply({ error: "בקשה לא תקינה" }, 400);
+      const { data: th } = await asMe.from("threads").select("id, title").eq("id", body.thread).is("deleted_at", null).maybeSingle();
+      if (!th) return reply({ error: "אין לך גישה לדיון הזה" }, 403);
+      const { data: ps0 } = await asMe.from("posts").select("text, created_at, deleted, hidden_at, by_ai, author").eq("thread_id", th.id).order("created_at").limit(400);
+      const ps = (ps0 || []).filter((p: any) => !p.deleted && !p.hidden_at && !p.by_ai && p.author && String(p.text || "").trim());
+      const last = ps.length ? new Date(ps[ps.length - 1].created_at).getTime() : 0;
+      if (ps.length < 4 || Date.now() - last < 7 * 86400000) return reply({ questions: [] });
+      const { data: kept } = await admin.from("thread_iyun").select("questions, n_posts").eq("thread_id", th.id).maybeSingle();
+      if (kept && kept.n_posts === ps.length) return reply({ questions: kept.questions || [], cached: true });
+      const [{ data: sbI }, { data: saI }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      const bI = sbI?.value || {}, cI = saI?.value || {};
+      if (cI.enabled === false || cI.features?.iyun?.on === false) return reply({ questions: [] });
+      const words = ps.slice(-40).map((p: any, i: number) => "— " + String(p.text || "").replace(/\s+/g, " ").slice(0, 900)).join("\n");
+      try {
+        // the strong model while its day has room (better questions); busy or used up, the light one
+        const strongM = await memberStrong(admin, cI).catch(() => null);
+        const run = (model: string | null) => PROVIDERS.gemini([{ role: "user", content: "נושא הדיון: " + th.title + "\n\nהדיון:\n" + words.slice(0, 30000) }],
+          systemFor("iyun", "gemini", true, cI.prompts || {}), true, { ...bI, gate: gateOf(admin, me, "iyun", cI, { auto: true }), ...(model ? { geminiModel: model } : {}) });
+        let ans;
+        try { ans = await run(strongM); } catch (e) { if (!strongM || !(e instanceof AIError)) throw e; ans = await run(null); }
+        const qs = (parseJSON(ans.text)?.q || []).map((x: any) => cleanAI(String(x || "")).trim()).filter((x: string) => x.split(/\s+/).length >= 8 && x.length < 400).slice(0, 2);   // a title is short; a question is a sentence
+        if (qs.length) await admin.from("thread_iyun").upsert({ thread_id: th.id, n_posts: ps.length, questions: qs, at: new Date().toISOString() });
+        return reply({ questions: qs, ...(qs.length ? {} : { why: "empty" }) });
+      } catch (e) { return reply({ questions: [], why: e instanceof AIError ? e.code : "failed" }); }
+    }
     if (body.action === "key_status") { const { data: st } = await admin.rpc("ai_key_status", { p_member: me }); return reply(st || { on: false }); }
     if (body.action === "key_set") {
       const key = String(body.key || "").replace(/\s+/g, "");

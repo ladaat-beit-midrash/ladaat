@@ -1,4 +1,33 @@
   // ----- thread as a reply tree -----
+  // "המשך עיון" (Moshe 23.11.2026, update-229): a discussion with at least four messages and none for a week gets two open questions at its
+  // end, in quiet writing. Written once on the free Gemini and kept (thread_iyun); read only by those who see the discussion. Closed by
+  // "הסתרה" for this discussion (prefs.iyunHide), or everywhere by its switch in the personal settings (prefs.off.iyun)
+  var iyunData = {};
+  function iyunEl(s, t) {
+    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum") return null;
+    var pref = prefsOf(state.me);
+    if ((pref.off || {}).iyun || (pref.iyunHide || {})[t.id]) return null;
+    var live = t.posts.filter(function (p) { return !p.deleted && !p.pending && p.author !== AI; });
+    if (live.length < 4 || Date.now() - Math.max.apply(null, live.map(function (p) { return p.ts || 0; })) < 7 * DAY) return null;
+    var d = iyunData[t.id];
+    if (!d) {
+      d = iyunData[t.id] = { loading: true };
+      window.LADAAT_DB.client.from("thread_iyun").select("questions, n_posts").eq("thread_id", t.id).maybeSingle().then(function (r) {
+        var row = r && r.data;
+        if (row && row.n_posts === live.length && (row.questions || []).length) { iyunData[t.id] = { qs: row.questions }; if (ui.thread === t.id) renderMain(); return; }
+        return window.LADAAT_DB.ai({ action: "iyun", thread: t.id }).then(function (x) { iyunData[t.id] = { qs: (x && x.questions) || [] }; if (ui.thread === t.id) renderMain(); });
+      }).catch(function () { iyunData[t.id] = { qs: [] }; });
+      return null;
+    }
+    if (!d.qs || !d.qs.length) return null;
+    return h("div", { class: "iyun" },
+      h("div", { class: "iy-head" }, h("span", { text: "המשך עיון" }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () {
+          (pref.iyunHide = pref.iyunHide || {})[t.id] = 1; save(); renderMain();
+          toast("״המשך עיון״ לא יוצג בדיון הזה. אפשר לכבות אותו בכל הדיונים בהגדרות האישיות");
+        } }, "הסתרה")),
+      d.qs.map(function (q) { return h("p", { text: q }); }));
+  }
   function renderThread(s, t) { return quietFirst("t:" + t.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderThreadBody(s, t); } finally { mentionPlace = was; } }); }
   // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): in an open discussion where several members wrote, the light model is asked once whether it
 // holds clearly different ways to understand it (the task "faces"; the server keeps the answer, so a discussion is checked once for all). If so, one
@@ -127,6 +156,7 @@ function renderThreadBody(s, t) {
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       facesOn ? null : facesOffer(s, t, posts),
+      iyunEl(s, t),
       relatedEl(s, t),
       composer(s, t)
     );

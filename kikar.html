@@ -3706,6 +3706,12 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .inbox-item .ct-answer { font-weight: 600; }
 .inbox-item .ct-talk { margin: 10px 0 0; }
 .inbox-item .ct-talk textarea { width: 100%; min-height: 54px; box-sizing: border-box; font: inherit; }
+/* "המשך עיון" at the end of a quiet discussion (15-forum-thread.js iyunEl; Moshe 23.11.2026, as in the mock-up he approved): a small gilt
+   heading, "הסתרה" as a quiet action, and two questions in quiet italic writing, no frame */
+.iyun { margin: 18px 0 8px; padding: 0 4px; }
+.iyun .iy-head { display: flex; align-items: center; font-size: .8rem; letter-spacing: .05em; font-weight: 600; color: var(--gilt); margin-bottom: 4px; }
+.iyun .iy-head .act { color: var(--muted); font-weight: 400; letter-spacing: 0; font-size: .8rem; }
+.iyun p { margin: 3px 0; font-size: .98rem; font-style: italic; line-height: 1.7; color: color-mix(in srgb, var(--ink) 70%, var(--bg)); }
 /* Moshe 12.11.2026, the postmodern ideas (1): margin notes, a short word beside one sentence, like Rashi and Tosafot around the page */
 /* the text makes room for its margin (Moshe 14.11.2026): the margin's width, and the same room on a message as on an article. The "air" layer
    (#main[data-air]) gives a message padding: 22px 0 !important, which had taken the room away and laid the notes over the text; here the room
@@ -10881,6 +10887,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." })),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
+        sw("iyun", "״המשך עיון״ בסוף דיון שקט", "שתי שאלות פתוחות להמשך, בדיון שלא נכתב בו כלום שבוע"),
         SRC_PEEK ? sw("srcPeek", "הצצה למקור כשהעכבר עומד עליו") : null,
         AUTO_REF ? sw("autoRef", "מראה מקום בבבלי שנכתב בהודעה נפתח בלחיצה", "למשל: ברכות ח ע״א") : null,
         // the top bar that turns into one slim line while the page is scrolled (Moshe 20.11.2026; off unless the member turns it on)
@@ -11905,6 +11912,35 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   }
 
   // ----- thread as a reply tree -----
+  // "המשך עיון" (Moshe 23.11.2026, update-229): a discussion with at least four messages and none for a week gets two open questions at its
+  // end, in quiet writing. Written once on the free Gemini and kept (thread_iyun); read only by those who see the discussion. Closed by
+  // "הסתרה" for this discussion (prefs.iyunHide), or everywhere by its switch in the personal settings (prefs.off.iyun)
+  var iyunData = {};
+  function iyunEl(s, t) {
+    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum") return null;
+    var pref = prefsOf(state.me);
+    if ((pref.off || {}).iyun || (pref.iyunHide || {})[t.id]) return null;
+    var live = t.posts.filter(function (p) { return !p.deleted && !p.pending && p.author !== AI; });
+    if (live.length < 4 || Date.now() - Math.max.apply(null, live.map(function (p) { return p.ts || 0; })) < 7 * DAY) return null;
+    var d = iyunData[t.id];
+    if (!d) {
+      d = iyunData[t.id] = { loading: true };
+      window.LADAAT_DB.client.from("thread_iyun").select("questions, n_posts").eq("thread_id", t.id).maybeSingle().then(function (r) {
+        var row = r && r.data;
+        if (row && row.n_posts === live.length && (row.questions || []).length) { iyunData[t.id] = { qs: row.questions }; if (ui.thread === t.id) renderMain(); return; }
+        return window.LADAAT_DB.ai({ action: "iyun", thread: t.id }).then(function (x) { iyunData[t.id] = { qs: (x && x.questions) || [] }; if (ui.thread === t.id) renderMain(); });
+      }).catch(function () { iyunData[t.id] = { qs: [] }; });
+      return null;
+    }
+    if (!d.qs || !d.qs.length) return null;
+    return h("div", { class: "iyun" },
+      h("div", { class: "iy-head" }, h("span", { text: "המשך עיון" }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () {
+          (pref.iyunHide = pref.iyunHide || {})[t.id] = 1; save(); renderMain();
+          toast("״המשך עיון״ לא יוצג בדיון הזה. אפשר לכבות אותו בכל הדיונים בהגדרות האישיות");
+        } }, "הסתרה")),
+      d.qs.map(function (q) { return h("p", { text: q }); }));
+  }
   function renderThread(s, t) { return quietFirst("t:" + t.id, function () { var was = mentionPlace; mentionPlace = s; try { return renderThreadBody(s, t); } finally { mentionPlace = was; } }); }
   // ״שבעים פנים״ offered by itself (Moshe 15.11.2026): in an open discussion where several members wrote, the light model is asked once whether it
 // holds clearly different ways to understand it (the task "faces"; the server keeps the answer, so a discussion is checked once for all). If so, one
@@ -12033,6 +12069,7 @@ function renderThreadBody(s, t) {
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       facesOn ? null : facesOffer(s, t, posts),
+      iyunEl(s, t),
       relatedEl(s, t),
       composer(s, t)
     );
