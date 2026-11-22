@@ -548,3 +548,23 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .pf-tabs button:hover { color: var(--accent); }
 .pf-tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .pf-list li button { display: flex; justify-content: space-between; gap: 10px; width: 100%; }
+/* the member's own Gemini key in the personal settings (update-221; Moshe 23.11.2026): three quiet steps with small line drawings, one paste
+   box and one full blue "חיבור" (a main action, rule 15א) */
+.key-panel { padding-bottom: 14px; }
+.key-steps { list-style: none; margin: 4px 20px 6px; padding: 0; }
+.key-steps li { display: flex; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); font-size: .95rem; }
+.key-steps li b { color: var(--accent); font-weight: 700; margin-inline-end: 6px; }
+.key-steps .btn.sm { display: table; margin-top: 8px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
+.key-sk svg { direction: ltr; display: block; width: 120px; height: 70px; flex: none; fill: none; stroke: color-mix(in srgb, var(--accent) 55%, var(--line)); stroke-width: 1.2; }
+.key-sk .fill { fill: var(--accent); stroke: none; }
+.key-sk .t { fill: var(--accent-ink); stroke: none; font: 600 7.5px var(--f-body); }
+.key-sk .mono { fill: var(--muted); font: 8px Consolas, monospace; }
+.key-paste { display: flex; gap: 10px; margin: 10px 20px 6px; }
+.key-paste input { flex: 1; font-family: Consolas, monospace; }
+.key-paste input::placeholder { font-family: var(--f-body); }
+.key-paste .key-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); padding: 0 22px; }
+.key-panel .err { margin: 4px 20px 6px; }
+.key-panel .err:empty { display: none; }
+.key-on { display: flex; justify-content: space-between; align-items: center; margin: 0 20px; padding: 10px 0 8px; font-size: .95rem; }
+.key-on .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 8px; vertical-align: middle; }
+.key-on .act { color: var(--muted); }

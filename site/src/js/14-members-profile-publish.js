@@ -159,6 +159,7 @@
           h("span", null, "סדר היום שלי", h("small", { text: "בכל כניסה לאתר, דף פתיחה שקט: מה ממתין לך, הלימוד היומי, החברותא ודיון אחד שכדאי להציץ בו." }))),
         sw("motion", "הנפשות ותנועה במעברים"),
         sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
+      keyPanel(),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
@@ -170,6 +171,73 @@
       blockedPanel(),
       LIVE ? passwordPanel() : null,
       signOutPanel());
+  }
+  // ---------- the member's own Gemini key, and its gift to the site (update-221; Moshe 23.11.2026) ----------
+  // A free key from Google AI Studio: the member pastes it, the server checks it with Google and keeps it encrypted in the Vault. It never
+  // comes back to the page; the page knows only that it is connected, its last four, and whether it is given to the site. Given, it helps
+  // other members when their share runs out (a number of uses a month is all the giver sees). Off, or disconnected, it leaves the pool at once.
+  var keyState = null, keyBusy = false;
+  // the three small drawings, as plain shapes: [tag, attributes, text]
+  var KEY_FRAME = [["rect", { x: 1, y: 1, width: 148, height: 86, rx: 6 }], ["path", { d: "M1 15h148" }]];
+  var KEY_SK = [
+    KEY_FRAME.concat([["circle", { cx: 10, cy: 8, r: 2 }], ["circle", { cx: 17, cy: 8, r: 2 }], ["circle", { cx: 75, cy: 38, r: 9 }], ["path", { d: "M60 62c3-8 27-8 30 0" }], ["rect", { x: 45, y: 68, width: 60, height: 10, rx: 3 }]]),
+    KEY_FRAME.concat([["path", { d: "M14 28h50M14 38h70M14 48h40" }], ["rect", { x: 84, y: 56, width: 56, height: 18, rx: 9, "class": "fill" }], ["text", { x: 112, y: 68.5, "text-anchor": "middle", "class": "t" }, "Create API key"]]),
+    KEY_FRAME.concat([["rect", { x: 14, y: 36, width: 96, height: 18, rx: 3 }], ["text", { x: 20, y: 48.5, "class": "t mono" }, "AIzaSy••••••••a7Kq"], ["rect", { x: 118, y: 38, width: 10, height: 12, rx: 2 }], ["rect", { x: 121, y: 35, width: 10, height: 12, rx: 2 }]])];
+  function keySketch(list) {
+    var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 150 88");
+    list.forEach(function (x) {
+      var el = document.createElementNS(NS, x[0]);
+      Object.keys(x[1]).forEach(function (k) { el.setAttribute(k, String(x[1][k])); });
+      if (x[2]) el.textContent = x[2];
+      svg.appendChild(el);
+    });
+    return svg;
+  }
+  function keyCall(body, er) {
+    keyBusy = true; renderMain();
+    return window.LADAAT_DB.ai(body).then(function (st) { keyBusy = false; keyState = st || { on: false }; renderMain(); return st; },
+      function (e) { keyBusy = false; renderMain(); var x = document.getElementById("key-err"); if (x) x.textContent = (e && e.message) || "לא הצלחתי כרגע. נסה שוב בעוד רגע."; throw e; });
+  }
+  function keyPanel() {
+    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || offlineNow()) return null;
+    if (!keyState) { keyState = { loading: true }; window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) { keyState = st || { on: false }; renderMain(); }, function () { keyState = { on: false }; renderMain(); }); }
+    var head = h("h4", null, "עוזר AI: מפתח אישי");
+    if (keyState.loading) return h("div", { class: "panel prefs-panel key-panel" }, head, h("p", { class: "sub", text: "רגע…" }));
+    var er = h("div", { class: "err", id: "key-err", "aria-live": "polite" });
+    if (keyState.on) return h("div", { class: "panel prefs-panel key-panel" }, head,
+      h("div", { class: "key-on" },
+        h("span", null, h("span", { class: "dot" }), "מחובר. המפתח שמסתיים ב-", h("bdi", { dir: "ltr", text: keyState.last4 || "" })),
+        h("button", { class: "act", type: "button", disabled: keyBusy, onclick: function () { keyCall({ action: "key_drop" }, er).then(function () { toast("המפתח נותק ונמחק"); }, function () {}); } }, "ניתוק")),
+      keyState.bad ? h("div", { class: "err", text: "Google הפסיק לקבל את המפתח הזה. אפשר לנתק ולחבר מפתח חדש." }) : null,
+      h("p", { class: "sub", text: "עוזר AI עונה לך דרך המפתח שלך, וכשהמכסה החינמית שלו נגמרת באותו יום, ממשיך כרגיל דרך האתר." }),
+      h("label", { class: "pref" },
+        h("input", { type: "checkbox", checked: !!keyState.donate, disabled: keyBusy, onchange: function (e) {
+          var on = e.target.checked;
+          keyCall({ action: "key_donate", on: on }, er).then(function () { toast(on ? "תודה. המפתח שלך יעזור גם לחברים אחרים" : "המפתח שלך כבר לא משמש חברים אחרים"); }, function () {});
+        } }),
+        h("span", null, "תרומה לבית המדרש", h("small", { text: keyState.donate
+          ? "תורם. השתמשו בו החודש " + (keyState.helped || 0) + " פעמים. אפשר לכבות בכל רגע."
+          : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
+      er);
+    var inp = h("input", { dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
+    function step(i, text, extra) { return h("li", null, h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[i])), h("span", null, h("b", { text: (i + 1) + "." }), text, extra || null)); }
+    return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
+      e.preventDefault();
+      var v = inp.value.replace(/\s+/g, "");
+      inp.value = "";   // the key is not kept on the page, also when it did not work
+      if (!v) { er.textContent = "צריך להדביק את המפתח שהעתקת."; return; }
+      keyCall({ action: "key_set", key: v }, er).then(function () { toast("המפתח חובר"); }, function () {});
+    } },
+      head,
+      h("p", { class: "sub", text: "עם מפתח חינמי משלך מ-Google, עוזר AI עונה לך בלי להיעצר במגבלה היומית של האתר. החיבור חינמי ולוקח כשתי דקות." }),
+      h("ol", { class: "key-steps" },
+        step(0, "נכנסים לדף המפתחות של Google, עם חשבון Google שלך.", h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות")),
+        step(1, "לוחצים על ״Create API key״."),
+        step(2, "מעתיקים את המפתח שנוצר, ומדביקים אותו כאן למטה.")),
+      h("div", { class: "key-paste" }, inp, h("button", { class: "btn key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
+      er,
+      h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה. שיחות פרטיות ותוכן לנשואים לא נשלחים גם איתו." }));
   }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------
   // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
