@@ -691,6 +691,8 @@
         voiceSaved[f.path] = r.text;
         // what was said is the request itself (Moshe 20.11.2026: the answer spoke about the recording instead of answering it)
         var said = String(r.text || "").trim().slice(0, 4000);
+        // a text that is only a note (״(לא נשמע דיבור)״, ״[שקט]״) is no speech too (Moshe 23.11.2026: the answer said it could not hear)
+        if (/^\s*$|^\s*[(\[][^)\]]*[)\]]\s*[.]?\s*$|^\s*[(\[]?\s*(אין (בהקלטה )?דיבור|לא נשמע|שקט|לא ברור|רעש|מוזיקה|inaudible|silence|no speech)/i.test(said)) said = "";
         if (!said) { toast("לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים."); return; }
         askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול.)", p.id);
       }, function (e) {

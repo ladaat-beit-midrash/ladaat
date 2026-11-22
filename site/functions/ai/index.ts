@@ -330,7 +330,7 @@ const PROMPTS: Record<string, string> = {
   transcribe: "אתה מתמלל הקלטה קולית של חבר בית המדרש, בעברית (לעיתים עם מילים בארמית או בלשון הקודש ומראי מקומות).\n" +
     "כתוב את מה שנאמר, ונקה אותו בעדינות: השמט גמגומים, חזרות ומילות מילוי ריקות (״אה״, ״אמממ״), הוסף פיסוק וחלק לפסקאות קצרות. אל תוסיף תוכן, אל תפרש ואל תשנה את המשמעות או את הסגנון. מילות תורה ומראי מקומות כתוב כפי שנאמרו.\n" +
     "ביטויי דיבור שנושאים טון (״נו״, ״כביכול״, ״אז ככה״) וארמית נשארים. ראשי תיבות כתוב כמקובל (רש״י, תוס׳, צ״ע).\n" +
-    "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור, החזר שורה ריקה.",
+    "החזר את הטקסט בלבד, בלי הקדמה ובלי Markdown. אם אין בהקלטה דיבור, או שהוא לא מובן, החזר שורה ריקה בלבד, בלי שום הערה ובלי סוגריים.",
   // the same text as the management's own "monthly" in the AI settings (15.11.2026): keep the two alike
   monthly: "תפקידך: כותב את ״מה למדנו החודש״, סיכום חודשי של הדיונים הציבוריים בבית המדרש, שכל החברים קוראים.\n" +
     "קיבלת את הדיונים, כל אחד עם מספר (ד1, ד2...), שמות הכותבים ודבריהם. סכם רק את מה שנכתב בהם, בנאמנות, בלי להוסיף דעה משלך ובלי להכריע במחלוקת.\n" +
@@ -1435,7 +1435,9 @@ async function voiceText(admin: any, asMe: any, me: string, postId: string): Pro
     && x.path.startsWith("spaces/" + post.space_id + "/") && !x.path.includes(".."));
   if (!post || !f) return "";
   const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", f.path).maybeSingle();
-  if (hit?.text) return String(hit.text).trim();
+  // a text that is only a note ״(לא נשמע דיבור)״, ״[שקט]״: no speech, and no answer (Moshe 23.11.2026)
+  const NO_SPEECH = /^\s*$|^\s*[(\[][^)\]]*[)\]]\s*[.]?\s*$|^\s*[(\[]?\s*(אין (בהקלטה )?דיבור|לא נשמע|שקט|לא ברור|רעש|מוזיקה|inaudible|silence|no speech)/i;
+  if (hit?.text) return NO_SPEECH.test(String(hit.text)) ? "" : String(hit.text).trim();
   const [{ data: sb0 }, { data: sa0 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
   const b0 = sb0?.value || {}, c0 = sa0?.value || {};
   if (c0.enabled === false || c0.features?.voice?.on === false) return "";
@@ -1452,7 +1454,7 @@ async function voiceText(admin: any, asMe: any, me: string, postId: string): Pro
       generationConfig: { maxOutputTokens: 4000 } }, bytes.length / 90 + 1000);
     const tx = cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 12000);
     if (tx) await admin.from("voice_transcripts").upsert({ post_id: post.id, file: f.path, text: tx, by_member: me });
-    return tx;
+    return NO_SPEECH.test(tx) ? "" : tx;
   } catch { return ""; }
 }
 
