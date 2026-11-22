@@ -305,7 +305,7 @@
       var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
       return "<article><header><b>" + E(user(p.author).name) + "</b><time>" + E(when.format(p.ts)) + "</time>" +
         (tgt ? "<span>בתגובה ל" + E(user(tgt.author).name) + "</span>" : "") + (p.edited && p.edited - p.ts > EDIT_GRACE ? "<span>נערך</span>" : "") + "</header>" +
-        qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " כתב:</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
+        qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " " + quoteSaid(q) + "</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
         "<div class=\"body\">" + body(p.text || "") + "</div>" +
         (p.heart && !p.pending ? "<p class=\"heart\"><b>איך זה נוגע בי:</b> " + E(p.heart) + "</p>" : "") +
         (p.sources || []).map(function (x) { return "<p class=\"src\">מקור: " + E(x.ref) + (x.text ? " · " + E(snippet(x.text, 400)) : "") + "</p>"; }).join("") +
@@ -349,7 +349,7 @@
       var hour = new Date(p.ts).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });   // the Hebrew date leaves the hour out
       lines.push("— " + user(p.author).name + " · " + when.format(p.ts) + " · " + hour + (tgt ? " · בתגובה ל" + user(tgt.author).name : ""));
       var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
-      qs.forEach(function (q) { if (q && typeof q.text === "string") lines.push("> " + user(q.author).name + " כתב: " + clean(q.text).replace(/\n/g, " ")); });
+      qs.forEach(function (q) { if (q && typeof q.text === "string") lines.push("> " + user(q.author).name + " " + quoteSaid(q) + " " + clean(q.text).replace(/\n/g, " ")); });
       var body = clean(p.text); if (body) lines.push(body);
       (p.sources || []).forEach(function (x) { if (x && x.ref) lines.push("מקור: " + x.ref + (x.text ? " · " + snippet(x.text, 400) : "")); });
       if (p.poll) lines.push("סקר: " + p.poll.q + " (" + p.poll.opts.map(function (o) { return o.t; }).join(" / ") + ")");

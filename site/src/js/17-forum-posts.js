@@ -86,7 +86,7 @@
       if (jump) { attrs.tabindex = "0"; attrs.role = "button"; attrs.title = "מעבר להודעה המקורית";
         attrs.onclick = function () { flash(jump); };
         attrs.onkeydown = function (e) { if (e.key === "Enter") flash(jump); }; }
-      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " כתב:" }), "\"" + plain(x.text) + "\"");
+      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"" + plain(x.text) + "\"");
     };
     if (!more.length) return one(q, jumpId);
     return h("div", { class: "qs" }, one(q, jumpId), more.map(function (x) { return one(x, null); }));

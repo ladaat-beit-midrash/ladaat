@@ -6573,6 +6573,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (!name || (s.length > 1 && s.charAt(1) !== " " && g !== "＋")) return null;
     return [icon(name, "glyph-ic"), s.slice(1).replace(/^ /, "")];
   }
+  // a quote of a voice message says "אמר:", any other "כתב:" (Moshe 22.11.2026). A voice post with nothing written carries the text
+  // "הקלטה קולית (0:17)" (29-attachments-polls-voice); one with written words is quoted as writing
+  function quoteSaid(q) { return q && (q.voice || /^\s*הקלטה קולית \(\d+:\d{2}\)\s*$/.test(String(q.text || ""))) ? "אמר:" : "כתב:"; }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
@@ -12346,7 +12349,7 @@ function renderThreadBody(s, t) {
       if (jump) { attrs.tabindex = "0"; attrs.role = "button"; attrs.title = "מעבר להודעה המקורית";
         attrs.onclick = function () { flash(jump); };
         attrs.onkeydown = function (e) { if (e.key === "Enter") flash(jump); }; }
-      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " כתב:" }), "\"" + plain(x.text) + "\"");
+      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"" + plain(x.text) + "\"");
     };
     if (!more.length) return one(q, jumpId);
     return h("div", { class: "qs" }, one(q, jumpId), more.map(function (x) { return one(x, null); }));
@@ -17203,7 +17206,7 @@ function renderThreadBody(s, t) {
       var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
       return "<article><header><b>" + E(user(p.author).name) + "</b><time>" + E(when.format(p.ts)) + "</time>" +
         (tgt ? "<span>בתגובה ל" + E(user(tgt.author).name) + "</span>" : "") + (p.edited && p.edited - p.ts > EDIT_GRACE ? "<span>נערך</span>" : "") + "</header>" +
-        qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " כתב:</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
+        qs.filter(function (q) { return q && typeof q.text === "string"; }).map(function (q) { return "<blockquote><b>" + E(user(q.author).name) + " " + quoteSaid(q) + "</b> " + E(plain(q.text)) + "</blockquote>"; }).join("") +
         "<div class=\"body\">" + body(p.text || "") + "</div>" +
         (p.heart && !p.pending ? "<p class=\"heart\"><b>איך זה נוגע בי:</b> " + E(p.heart) + "</p>" : "") +
         (p.sources || []).map(function (x) { return "<p class=\"src\">מקור: " + E(x.ref) + (x.text ? " · " + E(snippet(x.text, 400)) : "") + "</p>"; }).join("") +
@@ -17247,7 +17250,7 @@ function renderThreadBody(s, t) {
       var hour = new Date(p.ts).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });   // the Hebrew date leaves the hour out
       lines.push("— " + user(p.author).name + " · " + when.format(p.ts) + " · " + hour + (tgt ? " · בתגובה ל" + user(tgt.author).name : ""));
       var qs = p.quote ? [p.quote].concat(Array.isArray(p.quote.more) ? p.quote.more.slice(0, 6) : []) : [];
-      qs.forEach(function (q) { if (q && typeof q.text === "string") lines.push("> " + user(q.author).name + " כתב: " + clean(q.text).replace(/\n/g, " ")); });
+      qs.forEach(function (q) { if (q && typeof q.text === "string") lines.push("> " + user(q.author).name + " " + quoteSaid(q) + " " + clean(q.text).replace(/\n/g, " ")); });
       var body = clean(p.text); if (body) lines.push(body);
       (p.sources || []).forEach(function (x) { if (x && x.ref) lines.push("מקור: " + x.ref + (x.text ? " · " + snippet(x.text, 400) : "")); });
       if (p.poll) lines.push("סקר: " + p.poll.q + " (" + p.poll.opts.map(function (o) { return o.t; }).join(" / ") + ")");

@@ -26,6 +26,9 @@
     if (!name || (s.length > 1 && s.charAt(1) !== " " && g !== "＋")) return null;
     return [icon(name, "glyph-ic"), s.slice(1).replace(/^ /, "")];
   }
+  // a quote of a voice message says "אמר:", any other "כתב:" (Moshe 22.11.2026). A voice post with nothing written carries the text
+  // "הקלטה קולית (0:17)" (29-attachments-polls-voice); one with written words is quoted as writing
+  function quoteSaid(q) { return q && (q.voice || /^\s*הקלטה קולית \(\d+:\d{2}\)\s*$/.test(String(q.text || ""))) ? "אמר:" : "כתב:"; }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
