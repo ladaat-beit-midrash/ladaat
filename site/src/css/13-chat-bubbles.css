@@ -3,6 +3,13 @@
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
    as a chip on the bubble's edge; a reply as a quotation inside the bubble with a blue line at its side; and the writing bar rounded,
    with a round send key */
+/* "הודעה חדשה" / "N הודעות חדשות" (Moshe 22.11.2026): a quiet label at the bottom of a talk the member reads up in, riding at the bottom of
+   what is seen and taking no room; a small thin-bordered pill like the site's standalone buttons, never filled, no arrow; a click glides to the end */
+.chat-new { position: sticky; bottom: 10px; height: 0; display: flex; justify-content: center; z-index: 3; pointer-events: none; }
+.chat-new button { pointer-events: auto; transform: translateY(-100%); font: 500 .8rem var(--f-body); color: var(--accent); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: var(--r-pill); padding: 4px 12px; cursor: pointer;
+  box-shadow: 0 2px 10px rgb(15 35 64 / .08); }
+.chat-new button:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .chat-panel .bubbles, #main .chat-panel .bubbles {
   background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
   background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px);

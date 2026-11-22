@@ -3919,6 +3919,13 @@ html body .modal .btn { border-radius: var(--r-s); }
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
    as a chip on the bubble's edge; a reply as a quotation inside the bubble with a blue line at its side; and the writing bar rounded,
    with a round send key */
+/* "הודעה חדשה" / "N הודעות חדשות" (Moshe 22.11.2026): a quiet label at the bottom of a talk the member reads up in, riding at the bottom of
+   what is seen and taking no room; a small thin-bordered pill like the site's standalone buttons, never filled, no arrow; a click glides to the end */
+.chat-new { position: sticky; bottom: 10px; height: 0; display: flex; justify-content: center; z-index: 3; pointer-events: none; }
+.chat-new button { pointer-events: auto; transform: translateY(-100%); font: 500 .8rem var(--f-body); color: var(--accent); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: var(--r-pill); padding: 4px 12px; cursor: pointer;
+  box-shadow: 0 2px 10px rgb(15 35 64 / .08); }
+.chat-new button:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 .chat-panel .bubbles, #main .chat-panel .bubbles {
   background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
   background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px);
@@ -12526,6 +12533,9 @@ function renderThreadBody(s, t) {
     var bubble = el.classList.contains("bubble");
     function off() {
       var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
+      // a chat bubble lands in the middle of its talk, and once the landing has settled it stays where it is on the screen: the list's own
+      // height may change under it (the writing bar, the "כותב…" line), and holding it at the middle moved it by that much (measured: 168 px)
+      if (lockTop != null && el.classList.contains("bubble")) return el.getBoundingClientRect().top - sc.getBoundingClientRect().top - lockTop;
       return landOff(el, sc);
     }
     // still arriving above the message: older messages of the discussion, or pictures not loaded yet
@@ -12540,6 +12550,7 @@ function renderThreadBody(s, t) {
     var watch = [], glideTill = 0;
     // the move that keeps the message in place, within what the scroller can do: a message near the end of a talk cannot come to its middle,
     // and is then simply left where it is (not asked to move again and again)
+    var lockTop = null;
     function keep(min) { var d = off(), to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d)); if (Math.abs(to - sc.scrollTop) > min) { sc.scrollTo({ top: to, behavior: "instant" }); quiet = Date.now(); } }
     function fix() { if (stop || Date.now() < glideTill || (!el.isConnected && !document.getElementById("post-" + id))) return; keep(1); }
     function done() { watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
@@ -12553,6 +12564,8 @@ function renderThreadBody(s, t) {
     if (window.MutationObserver) { var mo = new MutationObserver(function () { seeAll(); fix(); }); mo.observe(sc, { childList: true, subtree: true }); watch.push(mo); }
     // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
     sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
+    // the place a bubble is held at: taken when the landing (and the panel's own opening) is over, after one last move to the middle
+    if (el.classList.contains("bubble")) setTimeout(function () { if (stop) return; keep(1); lockTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top; }, glide ? 1300 : 700);
     // after the glide (if any), the place is held for at least 3 seconds, and on while anything above it still loads (12 at most):
     // whatever grows above the message, it stays where it landed
     setTimeout(function hold() {
@@ -12788,10 +12801,41 @@ function renderThreadBody(s, t) {
   // the list of a talk drawn anew alone (a message just sent): the writing box, the head and the page stay; the place in the talk is kept,
   // and only a member who was already at its end glides to the new end. Pictures that load after it keep an end-held list at its end
   var toEndAt = {};   // when the list last glided to its end: a second message sent mid-glide still follows it
+  // ---------- the reader's place (Moshe 22.11.2026) ----------
+  // A message that arrives never moves the reader. The talk follows to its end only for one who is right at its end (2 px) and has not
+  // touched the scrolling in the last seconds; when in doubt, it stays. Instead a quiet "הודעה חדשה" / "N הודעות חדשות" waits at the
+  // bottom (no arrow), and a click on it glides to the end. A message the member sends always goes to the end (swapBubbles).
+  // Writing in the box is not scrolling; a wheel, a touch, a scrolling key or a press on the scroll bar is
+  var userScrollAt = 0;
+  ["wheel", "touchmove", "keydown", "mousedown"].forEach(function (ev) {
+    window.addEventListener(ev, function (e) {
+      var t = e.target;
+      if (ev === "keydown" && (!/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key) || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))))) return;
+      if (ev === "mousedown" && !(t && (t.id === "scroller" || (t.classList && t.classList.contains("bubbles"))))) return;
+      userScrollAt = Date.now();
+    }, { passive: true, capture: true });
+  });
+  function atVeryEnd(sc) { return sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 2 && Date.now() - userScrollAt > 2500; }
+  function othersIn(list) { return list ? list.querySelectorAll(":scope > .bubble.theirs").length : 0; }
+  // the label at the bottom of the list: it rides at the bottom of what is seen (sticky) and takes no room; gone at the end
+  function newLabel(list, sc, n) {
+    var lab = list.querySelector(":scope > .chat-new");
+    list.__newN = n;
+    if (!n) { if (lab) lab.remove(); return; }
+    if (!lab) {
+      lab = h("div", { class: "chat-new" }, h("button", { type: "button", onclick: function () { newLabel(list, sc, 0); sc.scrollTo({ top: sc.scrollHeight, behavior: STILL ? "instant" : "smooth" }); } }));
+      list.appendChild(lab);
+    }
+    lab.firstChild.textContent = n === 1 ? "הודעה חדשה" : n + " הודעות חדשות";
+    if (!sc.__newWatch) { sc.__newWatch = true; sc.addEventListener("scroll", function () { var l = sc.__newList; if (l && l.__newN && sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 2) newLabel(l, sc, 0); }, { passive: true }); }
+    sc.__newList = list;
+  }
+  // after new bubbles came into a list the reader did not follow: the label counts the others' messages that came
+  function newCame(list, sc, before) { var d = othersIn(list) - before; if (d > 0) newLabel(list, sc, (list.__newN || 0) + d); }
   function swapBubbles(s, inDock) {
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
-    var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
+    var atEnd = true, y = sc.scrollTop;   // a message the member sends always takes them to the end (Moshe 22.11.2026)
     var freshPanel = renderChat(s, inDock), nl = freshPanel.querySelector("#" + list.id); if (!nl) return false;
     var oldPanel = list.closest(".chat-panel");
     // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
@@ -12805,6 +12849,15 @@ function renderThreadBody(s, t) {
     }
     if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
     if (atEnd) {
+      newLabel(list, sc, 0);
+      // and it stays at the end while the message settles (its "נשלחה" mark, a picture, the writing bar that grows back): for 3 s, after the glide, unless the member scrolls
+      var sentAt = Date.now(), settle = window.ResizeObserver ? new ResizeObserver(function () {
+        if (Date.now() - sentAt > 3000 || userScrollAt > sentAt) { settle.disconnect(); return; }
+        if (Date.now() - sentAt > 600 && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" });
+      }) : null;
+      if (settle) { settle.observe(sc); if (sc !== list) settle.observe(list); [].forEach.call(list.children, function (c) { settle.observe(c); }); setTimeout(function () { settle.disconnect(); }, 3100); }
+      // the smooth glide may stop a few pixels short of the end (measured: 4 px); once it is done, the rest is made at once
+      setTimeout(function () { if (userScrollAt <= sentAt && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, 700);
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
       sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
       keepAtEnd(fresh, sc);
@@ -12815,7 +12868,7 @@ function renderThreadBody(s, t) {
     [].forEach.call(list.querySelectorAll("img"), function (im) {
       if (im.complete) return;
       // only a reader still at the end (what the picture added aside): one who scrolled up meanwhile is not pulled down
-      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight - im.getBoundingClientRect().height < 60) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
+      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight - im.getBoundingClientRect().height <= 2 && Date.now() - userScrollAt > 2500) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
     });
   }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
@@ -13041,12 +13094,12 @@ function renderThreadBody(s, t) {
     });
     var cur = list.firstChild;
     kids.forEach(function (k) { if (cur === k) { cur = cur.nextSibling; return; } list.insertBefore(k, cur); });
-    while (cur) { var nx = cur.nextSibling; list.removeChild(cur); cur = nx; }
+    while (cur) { var nx = cur.nextSibling; if (!(cur.classList && cur.classList.contains("chat-new"))) list.removeChild(cur); cur = nx; }
   }
   // a list that is its own scroller (the side panel) keeps its place through fn: a reader at its end stays at the end (and pictures that load
   // later keep it there); anyone else stays on the same message, at the same height
   function keepPlace(sc, fn) {
-    var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40, top = sc.getBoundingClientRect().top, a = null, off = 0;
+    var atEnd = atVeryEnd(sc), top = sc.getBoundingClientRect().top, a = null, off = 0, before = othersIn(sc);
     // still gliding to the end after the member's own message (swapBubbles): it counts as at the end, or a live update stopped it midway
     var g = toEndAt[sc.id]; if (g && Date.now() - g.t < 900) atEnd = true;
     if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
@@ -13056,6 +13109,7 @@ function renderThreadBody(s, t) {
       var b = a.isConnected ? a : sc.querySelector('[id="' + a.id + '"]');
       if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
     }
+    if (!atEnd) newCame(sc, sc, before);
     return atEnd;
   }
   function renderChatList(s, inDock) {
@@ -13311,7 +13365,7 @@ function renderThreadBody(s, t) {
   document.addEventListener("load", function (e) {
     var t = e.target; if (!t || t.tagName !== "IMG" || !t.closest) return;
     var b = t.closest(".bubbles"); if (!b) return;
-    if (b.scrollHeight - b.scrollTop - b.clientHeight - t.getBoundingClientRect().height < 60) b.scrollTop = b.scrollHeight;
+    if (b.scrollHeight - b.scrollTop - b.clientHeight - t.getBoundingClientRect().height <= 2 && Date.now() - userScrollAt > 2500) b.scrollTop = b.scrollHeight;
   }, true);
 
   function srcForm(key) {
@@ -19564,15 +19618,17 @@ function renderThreadBody(s, t) {
   // A live redraw keeps the reader's place by the message at the top of what they see, not by a count of pixels (Moshe 22.11.2026: "הצ'אט
   // הכללי עדיין קופץ מדי פעם בגלילה"). What changed above it (a mark, a picture, the "new messages" line, a bubble drawn again) moved the
   // page: the browser's own anchoring kept the place, and the old restore by pixels then undid it. A reader at the end stays at the end
-  function keepReading(sc, fn) {
+  // (list: a chat's list, for the "N הודעות חדשות" label: only one right at the end follows it, atVeryEnd, 18-chat)
+  function keepReading(sc, fn, list) {
     if (!sc) { fn(); return; }
-    var top = sc.getBoundingClientRect().top, near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+    var top = sc.getBoundingClientRect().top, near = atVeryEnd(sc), before = othersIn(list);
     var a = near ? null : [].find.call(sc.querySelectorAll("[id^='post-']"), function (p) { return p.getBoundingClientRect().bottom > top + 1; });
     var id = a && a.id, off = a ? a.getBoundingClientRect().top - top : 0;
     fn();
     if (near) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
     var b = id && document.getElementById(id);
     if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); }
+    if (list) newCame(list, sc, before);
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
@@ -19584,7 +19640,7 @@ function renderThreadBody(s, t) {
       if (list && s.kind === "chat") {
         // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat); the place is kept at once, by the
         // message being read (keepReading), so a live redraw never shows as a movement
-        keepReading(sc, function () { mergeList(list, renderChat(s).querySelector("#bubbles")); });
+        keepReading(sc, function () { mergeList(list, renderChat(s).querySelector("#bubbles")); }, list);
         return true;
       }
       var posts = document.querySelector(".main .posts");

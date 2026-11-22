@@ -25,10 +25,41 @@
   // the list of a talk drawn anew alone (a message just sent): the writing box, the head and the page stay; the place in the talk is kept,
   // and only a member who was already at its end glides to the new end. Pictures that load after it keep an end-held list at its end
   var toEndAt = {};   // when the list last glided to its end: a second message sent mid-glide still follows it
+  // ---------- the reader's place (Moshe 22.11.2026) ----------
+  // A message that arrives never moves the reader. The talk follows to its end only for one who is right at its end (2 px) and has not
+  // touched the scrolling in the last seconds; when in doubt, it stays. Instead a quiet "הודעה חדשה" / "N הודעות חדשות" waits at the
+  // bottom (no arrow), and a click on it glides to the end. A message the member sends always goes to the end (swapBubbles).
+  // Writing in the box is not scrolling; a wheel, a touch, a scrolling key or a press on the scroll bar is
+  var userScrollAt = 0;
+  ["wheel", "touchmove", "keydown", "mousedown"].forEach(function (ev) {
+    window.addEventListener(ev, function (e) {
+      var t = e.target;
+      if (ev === "keydown" && (!/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/.test(e.key) || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ""))))) return;
+      if (ev === "mousedown" && !(t && (t.id === "scroller" || (t.classList && t.classList.contains("bubbles"))))) return;
+      userScrollAt = Date.now();
+    }, { passive: true, capture: true });
+  });
+  function atVeryEnd(sc) { return sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 2 && Date.now() - userScrollAt > 2500; }
+  function othersIn(list) { return list ? list.querySelectorAll(":scope > .bubble.theirs").length : 0; }
+  // the label at the bottom of the list: it rides at the bottom of what is seen (sticky) and takes no room; gone at the end
+  function newLabel(list, sc, n) {
+    var lab = list.querySelector(":scope > .chat-new");
+    list.__newN = n;
+    if (!n) { if (lab) lab.remove(); return; }
+    if (!lab) {
+      lab = h("div", { class: "chat-new" }, h("button", { type: "button", onclick: function () { newLabel(list, sc, 0); sc.scrollTo({ top: sc.scrollHeight, behavior: STILL ? "instant" : "smooth" }); } }));
+      list.appendChild(lab);
+    }
+    lab.firstChild.textContent = n === 1 ? "הודעה חדשה" : n + " הודעות חדשות";
+    if (!sc.__newWatch) { sc.__newWatch = true; sc.addEventListener("scroll", function () { var l = sc.__newList; if (l && l.__newN && sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 2) newLabel(l, sc, 0); }, { passive: true }); }
+    sc.__newList = list;
+  }
+  // after new bubbles came into a list the reader did not follow: the label counts the others' messages that came
+  function newCame(list, sc, before) { var d = othersIn(list) - before; if (d > 0) newLabel(list, sc, (list.__newN || 0) + d); }
   function swapBubbles(s, inDock) {
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
-    var g = toEndAt[list.id], atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 60 || (g && Date.now() - g.t < 900 && sc.scrollTop >= g.from - 2), y = sc.scrollTop;
+    var atEnd = true, y = sc.scrollTop;   // a message the member sends always takes them to the end (Moshe 22.11.2026)
     var freshPanel = renderChat(s, inDock), nl = freshPanel.querySelector("#" + list.id); if (!nl) return false;
     var oldPanel = list.closest(".chat-panel");
     // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
@@ -42,6 +73,15 @@
     }
     if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
     if (atEnd) {
+      newLabel(list, sc, 0);
+      // and it stays at the end while the message settles (its "נשלחה" mark, a picture, the writing bar that grows back): for 3 s, after the glide, unless the member scrolls
+      var sentAt = Date.now(), settle = window.ResizeObserver ? new ResizeObserver(function () {
+        if (Date.now() - sentAt > 3000 || userScrollAt > sentAt) { settle.disconnect(); return; }
+        if (Date.now() - sentAt > 600 && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" });
+      }) : null;
+      if (settle) { settle.observe(sc); if (sc !== list) settle.observe(list); [].forEach.call(list.children, function (c) { settle.observe(c); }); setTimeout(function () { settle.disconnect(); }, 3100); }
+      // the smooth glide may stop a few pixels short of the end (measured: 4 px); once it is done, the rest is made at once
+      setTimeout(function () { if (userScrollAt <= sentAt && sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, 700);
       toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop };
       sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" });
       keepAtEnd(fresh, sc);
@@ -52,7 +92,7 @@
     [].forEach.call(list.querySelectorAll("img"), function (im) {
       if (im.complete) return;
       // only a reader still at the end (what the picture added aside): one who scrolled up meanwhile is not pulled down
-      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight - im.getBoundingClientRect().height < 60) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
+      im.addEventListener("load", function () { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight - im.getBoundingClientRect().height <= 2 && Date.now() - userScrollAt > 2500) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); }, { once: true });
     });
   }
   function closeChatMenu() { if (!ui.chatMenu) return; ui.chatMenu = null; var el = document.getElementById("chat-menu"); if (el) dropOut(el); document.querySelectorAll(".bubble.menu-on").forEach(function (b) { b.classList.remove("menu-on"); }); }
@@ -278,12 +318,12 @@
     });
     var cur = list.firstChild;
     kids.forEach(function (k) { if (cur === k) { cur = cur.nextSibling; return; } list.insertBefore(k, cur); });
-    while (cur) { var nx = cur.nextSibling; list.removeChild(cur); cur = nx; }
+    while (cur) { var nx = cur.nextSibling; if (!(cur.classList && cur.classList.contains("chat-new"))) list.removeChild(cur); cur = nx; }
   }
   // a list that is its own scroller (the side panel) keeps its place through fn: a reader at its end stays at the end (and pictures that load
   // later keep it there); anyone else stays on the same message, at the same height
   function keepPlace(sc, fn) {
-    var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 40, top = sc.getBoundingClientRect().top, a = null, off = 0;
+    var atEnd = atVeryEnd(sc), top = sc.getBoundingClientRect().top, a = null, off = 0, before = othersIn(sc);
     // still gliding to the end after the member's own message (swapBubbles): it counts as at the end, or a live update stopped it midway
     var g = toEndAt[sc.id]; if (g && Date.now() - g.t < 900) atEnd = true;
     if (!atEnd) { a = [].find.call(sc.children, function (c) { return c.id && c.getBoundingClientRect().bottom > top + 1; }); if (a) off = a.getBoundingClientRect().top - top; }
@@ -293,6 +333,7 @@
       var b = a.isConnected ? a : sc.querySelector('[id="' + a.id + '"]');
       if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTop += d; }
     }
+    if (!atEnd) newCame(sc, sc, before);
     return atEnd;
   }
   function renderChatList(s, inDock) {
@@ -548,7 +589,7 @@
   document.addEventListener("load", function (e) {
     var t = e.target; if (!t || t.tagName !== "IMG" || !t.closest) return;
     var b = t.closest(".bubbles"); if (!b) return;
-    if (b.scrollHeight - b.scrollTop - b.clientHeight - t.getBoundingClientRect().height < 60) b.scrollTop = b.scrollHeight;
+    if (b.scrollHeight - b.scrollTop - b.clientHeight - t.getBoundingClientRect().height <= 2 && Date.now() - userScrollAt > 2500) b.scrollTop = b.scrollHeight;
   }, true);
 
   function srcForm(key) {

@@ -284,6 +284,9 @@
     var bubble = el.classList.contains("bubble");
     function off() {
       var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
+      // a chat bubble lands in the middle of its talk, and once the landing has settled it stays where it is on the screen: the list's own
+      // height may change under it (the writing bar, the "כותב…" line), and holding it at the middle moved it by that much (measured: 168 px)
+      if (lockTop != null && el.classList.contains("bubble")) return el.getBoundingClientRect().top - sc.getBoundingClientRect().top - lockTop;
       return landOff(el, sc);
     }
     // still arriving above the message: older messages of the discussion, or pictures not loaded yet
@@ -298,6 +301,7 @@
     var watch = [], glideTill = 0;
     // the move that keeps the message in place, within what the scroller can do: a message near the end of a talk cannot come to its middle,
     // and is then simply left where it is (not asked to move again and again)
+    var lockTop = null;
     function keep(min) { var d = off(), to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d)); if (Math.abs(to - sc.scrollTop) > min) { sc.scrollTo({ top: to, behavior: "instant" }); quiet = Date.now(); } }
     function fix() { if (stop || Date.now() < glideTill || (!el.isConnected && !document.getElementById("post-" + id))) return; keep(1); }
     function done() { watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
@@ -311,6 +315,8 @@
     if (window.MutationObserver) { var mo = new MutationObserver(function () { seeAll(); fix(); }); mo.observe(sc, { childList: true, subtree: true }); watch.push(mo); }
     // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
     sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
+    // the place a bubble is held at: taken when the landing (and the panel's own opening) is over, after one last move to the middle
+    if (el.classList.contains("bubble")) setTimeout(function () { if (stop) return; keep(1); lockTop = el.getBoundingClientRect().top - sc.getBoundingClientRect().top; }, glide ? 1300 : 700);
     // after the glide (if any), the place is held for at least 3 seconds, and on while anything above it still loads (12 at most):
     // whatever grows above the message, it stays where it landed
     setTimeout(function hold() {

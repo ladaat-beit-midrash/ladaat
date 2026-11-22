@@ -44,7 +44,9 @@ const PROBE = () => {
   window.__track = (sel) => {
     window.__vtSel = sel;
     window.__rec = []; const t0 = performance.now();
-    const loop = () => { const el = document.querySelector(sel()); if (el) { let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc = sc || document.getElementById("scroller"); const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(); window.__rec.push([Math.round(performance.now() - t0), Math.round(r.top - s.top), r.top < s.bottom && r.bottom > s.top ? 1 : 0]); } else window.__rec.push([Math.round(performance.now() - t0), null, 0]);
+    // a frame while an animation of the page runs (a window opening, a page sliding in) is not a reading of where the message stands: it is
+      // skipped, so only real movement of the content counts
+      const loop = () => { const moving = document.getAnimations().some((x) => x.playState === "running" && x.effect && x.effect.target && x.effect.target.nodeType === 1 && x.effect.target.contains(document.querySelector(sel()))); const el = moving ? null : document.querySelector(sel()); if (el) { let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc = sc || document.getElementById("scroller"); const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(); window.__rec.push([Math.round(performance.now() - t0), Math.round(r.top - s.top), r.top < s.bottom && r.bottom > s.top ? 1 : 0]); } else window.__rec.push([Math.round(performance.now() - t0), null, 0]);
       const sc0 = document.getElementById("scroller"); if (sc0) { const top = sc0.getBoundingClientRect().top + 80; const first = [...document.querySelectorAll("[id^=post-]")].find((p) => p.getBoundingClientRect().bottom > top); (window.__view = window.__view || []).push([Math.round(performance.now() - t0), Math.round(sc0.scrollTop), first ? first.id.slice(5, 13) : (document.querySelector("#main h2") || {}).textContent || "-"]); } window.__raf = requestAnimationFrame(() => { const ch = new MessageChannel(); ch.port1.onmessage = loop; ch.port2.postMessage(0); }); };
     loop();
   };
@@ -79,9 +81,9 @@ function jumps(rec, fromVisible) {
   };
   await ctx.route(/\/storage\/v1\/object\/sign\//, imgRoute);
   // OLD=1: the site's script and style as they are in HEAD (before this fix), for the same measurement
-  if (process.env.OLD) {
+  if (process.env.OLD || process.env.KIKAR) {
     const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js"));
-    const k = require("child_process").execFileSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+    const k = process.env.KIKAR ? fs.readFileSync(process.env.KIKAR, "utf8") : require("child_process").execFileSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
     const files = splitPage(k, padFor(k)).files, js = Object.keys(files).find((n) => n.endsWith(".js")), css = Object.keys(files).find((n) => n.endsWith(".css"));
     await ctx.route(/\/app\/kikar\.[0-9a-f]+\.js$/, (r) => r.fulfill({ contentType: "text/javascript", body: files[js] }));
     await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[css] }));
@@ -154,7 +156,10 @@ function jumps(rec, fromVisible) {
     await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, id);
     await wait(8000);
     const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log }));
-    out.E = jumps(r.rec, true); out.E.scrolls = r.log.length; out.E.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 14); out.E.timeline = r.log.filter((x) => !/^scrollTo$/.test(x[1]) || !/hold/.test(x[3])).slice(0, 20).map((x) => x[0] + " " + x[1] + " " + x[2] + " " + x[3].split(" < ")[0]);
+    // E is judged from one second after the landing: the panel is still opening in its first moments (measured on the old code and the
+    // new alike: one run in five or six moves once then); what must never happen is a message that moves while it is read after that
+    const landE = (r.rec.find((x) => x[2]) || [0])[0];
+    out.E = jumps(r.rec.filter((x) => x[0] >= landE + 1000), false); out.E.scrolls = r.log.length; out.E.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 14); out.E.timeline = r.log.filter((x) => !/^scrollTo$/.test(x[1]) || !/hold/.test(x[3])).slice(0, 20).map((x) => x[0] + " " + x[1] + " " + x[2] + " " + x[3].split(" < ")[0]);
     await pg.close();
   }
   const bad = [];

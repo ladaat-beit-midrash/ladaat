@@ -30,15 +30,17 @@
   // A live redraw keeps the reader's place by the message at the top of what they see, not by a count of pixels (Moshe 22.11.2026: "הצ'אט
   // הכללי עדיין קופץ מדי פעם בגלילה"). What changed above it (a mark, a picture, the "new messages" line, a bubble drawn again) moved the
   // page: the browser's own anchoring kept the place, and the old restore by pixels then undid it. A reader at the end stays at the end
-  function keepReading(sc, fn) {
+  // (list: a chat's list, for the "N הודעות חדשות" label: only one right at the end follows it, atVeryEnd, 18-chat)
+  function keepReading(sc, fn, list) {
     if (!sc) { fn(); return; }
-    var top = sc.getBoundingClientRect().top, near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+    var top = sc.getBoundingClientRect().top, near = atVeryEnd(sc), before = othersIn(list);
     var a = near ? null : [].find.call(sc.querySelectorAll("[id^='post-']"), function (p) { return p.getBoundingClientRect().bottom > top + 1; });
     var id = a && a.id, off = a ? a.getBoundingClientRect().top - top : 0;
     fn();
     if (near) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
     var b = id && document.getElementById(id);
     if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); }
+    if (list) newCame(list, sc, before);
   }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
@@ -50,7 +52,7 @@
       if (list && s.kind === "chat") {
         // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat); the place is kept at once, by the
         // message being read (keepReading), so a live redraw never shows as a movement
-        keepReading(sc, function () { mergeList(list, renderChat(s).querySelector("#bubbles")); });
+        keepReading(sc, function () { mergeList(list, renderChat(s).querySelector("#bubbles")); }, list);
         return true;
       }
       var posts = document.querySelector(".main .posts");
