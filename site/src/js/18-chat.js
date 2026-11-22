@@ -346,6 +346,10 @@
     // read time moves forward when a new message from the other arrives, so the other side sees the check.
     var partner = !s.public && s.members.length === 2 ? s.members.find(function (m) { return m !== state.me; }) : null;
     var partnerRead = partner ? ((state.reads[partner] || {})[key] || 0) : 0;
+    // "הגיעה": the other member came to the site after the message (his newest read anywhere, from the same "reads" rows), or is here now.
+    // In the talk with the AI helper the message is "נקראה" once the helper answered after it (Moshe 22.11.2026)
+    var partnerSeen = partner ? Object.keys(state.reads[partner] || {}).reduce(function (mx, k) { return Math.max(mx, +state.reads[partner][k] || 0); }, 0) : 0;
+    var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
     // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
     // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
     if (!document.hidden && document.hasFocus() && partner) {
@@ -381,9 +385,11 @@
               contentEl(s, null, m),
               h("div", { class: "tm" },
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
-                // one check when sent, two when the other member has read it
-                mine && !m.deleted && !m.pending ? (partner && m.ts <= partnerRead ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
-                  : LIVE ? sendMark(m, true) : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                // one grey check: sent; two grey: arrived (the other came to the site since); two in blue: read (Moshe 22.11.2026, as in WhatsApp)
+                mine && !m.deleted && !m.pending ? ((partner && m.ts <= partnerRead) || (aiAnswered && m.ts <= aiAnswered) ? h("span", { class: "seen-mark read", title: "נקראה", "aria-label": "נקראה" }, icon("tick2"))
+                  : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
+                  : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
+                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
                 m.deleted || ui.editing === m.id ? null : h("button", { class: "bub-more", type: "button", "aria-label": "אפשרויות להודעה", title: "אפשרויות: תגובה, העברה, עריכה, מחיקה", onclick: function (e) {
                   e.stopPropagation(); var r = e.currentTarget.getBoundingClientRect(); openChatMenu(s, m, r.left, r.bottom + 4);
