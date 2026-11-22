@@ -10797,7 +10797,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // A free key from Google AI Studio: the member pastes it, the server checks it with Google and keeps it encrypted in the Vault. It never
   // comes back to the page; the page knows only that it is connected, its last four, and whether it is given to the site. Given, it helps
   // other members when their share runs out (a number of uses a month is all the giver sees). Off, or disconnected, it leaves the pool at once.
-  var keyState = null, keyBusy = false;
+  var keyState = null, keyBusy = false, keyDemo = false;   // keyDemo: the guide shown on the demo site (ladaatKeyGuideDemo), with no server
   // The guide (Moshe 23.11.2026: the members "do not understand anything, act like robots, and do not read English"): one action in each
   // step, in very short Hebrew lines, with no word a member must already know. Each step that has a place to click shows Moshe's own
   // screenshot of Google's page with one thin arrow on the exact button: the one exception to "no arrows on the site", only here. Every
@@ -10849,7 +10849,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       function (e) { keyBusy = false; renderMain(); var x = document.getElementById("key-err"); if (x) x.textContent = (e && e.message) || "לא הצלחתי כרגע. נסה שוב בעוד רגע."; throw e; });
   }
   function keyPanel() {
-    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || offlineNow()) return null;
+    if (!(LIVE || keyDemo) || !FEATURES.ai || !aiCfg().enabled || offlineNow()) return null;
+    if (!keyState && keyDemo) keyState = { on: false };
     if (!keyState) { keyState = { loading: true }; window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) { keyState = st || { on: false }; renderMain(); }, function () { keyState = { on: false }; renderMain(); }); }
     var head = h("h4", null, "עוזר AI: מפתח אישי");
     if (keyState.loading) return h("div", { class: "panel prefs-panel key-panel" }, head, h("p", { class: "sub", text: "רגע…" }));
@@ -10899,7 +10900,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       head,
       h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
-      h("div", { class: "key-paste" }, inp, h("button", { class: "btn key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
+      h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
       h("div", { class: "key-stuck" }, h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
@@ -10911,7 +10912,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // marked as it is shown), so another computer does not show it again. Its own window (the site's modal frame), so no other part changes
   function keyNoteDue() {
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
-    if (prefsOf(state.me).keyNote || (user(state.me) || {}).name === "לדעת את השם") return false;
+    if (prefsOf(state.me).keyNote || state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     return !w && !ui.modal && ui.tour == null && !document.getElementById("overlay") && !document.getElementById("key-note");
   }
@@ -10935,8 +10936,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕"),
       h("h3", { text: "עוזר AI, כמעט בלי מגבלה" }),
       h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך, ואז רוב השימוש בו יהיה בלי מכסה." }),
-      h("p", { text: "החיבור קל: בהגדרות האישיות יש הדרכה קצרה שמראה בדיוק על מה ללחוץ." }),
-      h("p", { class: "legend", text: "ואם תרצה, אפשר גם לתרום את המפתח לבית המדרש, כדי שגם חברים אחרים ייהנו ממנו. נשמח מאוד." }),
+      h("p", { text: "החיבור קל מאוד, כמה לחיצות בלבד. בהגדרות האישיות יש הדרכה שמראה בדיוק על מה ללחוץ." }),
+      h("p", { class: "legend", text: "נשמח מאוד אם תאפשר גם לחברים אחרים להשתמש במפתח שלך, כדי שגם הם ייהנו ממנו." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: close }, "לא עכשיו"),
         h("button", { class: "btn", type: "button", onclick: function () {
@@ -10951,7 +10952,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   }
   if (LIVE) setTimeout(function () { keyNoteTick(); setInterval(keyNoteTick, 10000); }, 6000);
   // for a look in the demonstration (kikar.html without login): window.ladaatKeyNoteDemo() shows the window
-  else window.ladaatKeyNoteDemo = keyNote;
+  else { window.ladaatKeyNoteDemo = keyNote; window.ladaatKeyGuideDemo = function () { keyDemo = true; go("__settings"); }; }
   // ---------- browser notifications: from the page only (the Notification API), no push server ----------
   // asked once, in the personal settings, never on load. A notice shows only while the site is open in a background tab, only for a reply,
   // a tag or a message in a private chat that arrived since the last look, never in the Shabbat and Yom Tov quiet hours, and it follows
