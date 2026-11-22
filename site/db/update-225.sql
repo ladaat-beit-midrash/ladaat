@@ -8,7 +8,8 @@
 -- 4. contact_ask(id, question): ההנהלה בלבד. כותב לחבר בצ'אט ״שאלה על מה שכתבת: «…» — <השאלה>״, והפנייה מחכה לו ('waiting').
 -- 5. contact_answer_catch: ההודעה הבאה של החבר באותו צ'אט, אחרי שאלה כזו, מצטרפת לפנייה (answer), והפנייה חוזרת ל-'new'.
 -- 6. contact_ask_thin: פנייה חדשה עם מעט מאוד מילים של החבר (פחות מ-4 מילים או פחות מ-25 אותיות; לא דיווח מהדגל, שיש בו המקום
---    והצילום) מקבלת מיד, בחינם, בלי מודל: ״מה קרה, ואיפה באתר? כמה מילים יעזרו לנו לטפל בזה.״
+--    והצילום) מקבלת מיד, בחינם, בלי מודל: ״כדי שנוכל לטפל, אפשר לכתוב מה קרה ואיפה? צילום מסך יעזור.״ (משה 23.11: כל החלק האוטומטי
+--    חינמי, בלי Claude ובלי קרדיטים; כאן אין מודל בכלל: הזיהוי לפי מספר המילים, והשאלה קבועה)
 -- פרטיות: ההודעות רק בצ'אט הפרטי של החבר עם עוזר AI. בטוח להריץ שוב. ביטול: update-225-revert.sql.
 
 alter table public.contacts add column if not exists reply text;
@@ -112,7 +113,7 @@ create trigger contact_answer_catch after insert on public.posts for each row ex
 -- a new contact with very few words of the member's: the representative asks at once, free, with no model
 create or replace function public.contact_ask_thin() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare w text; q text := 'מה קרה, ואיפה באתר? כמה מילים יעזרו לנו לטפל בזה.';
+declare w text; q text := 'כדי שנוכל לטפל, אפשר לכתוב מה קרה ואיפה? צילום מסך יעזור.';
 begin
   if new.created_by is null or position('— פרטים טכניים —' in coalesce(new.text, '')) > 0 then return null; end if;
   w := public.contact_words(coalesce(nullif(new.text, ''), new.subject));

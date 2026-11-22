@@ -23,7 +23,7 @@ const fail = (m) => { bad++; console.log("נכשל: " + m); };
     if (row.status !== "waiting" || !row.ask) fail("פנייה דלה לא קיבלה שאלה (" + row.status + ")");
     room = row.ask_space;
     const q = await sql(STAGING, `select text from posts where space_id = '${room}' and by_ai order by created_at desc limit 1`);
-    if (!q.length || !/שאלה על מה שכתבת: «יש לך באג» — מה קרה/.test(q[0].text)) fail("השאלה לא נכתבה בצ'אט כמו שצריך: " + (q[0] && q[0].text));
+    if (!q.length || !/שאלה על מה שכתבת: «יש לך באג» — כדי שנוכל לטפל, אפשר לכתוב מה קרה ואיפה/.test(q[0].text)) fail("השאלה לא נכתבה בצ'אט כמו שצריך: " + (q[0] && q[0].text));
     const own = await sql(STAGING, `select count(*)::int n from space_members where space_id = '${room}'`);
     if (own[0].n !== 1) fail("הצ'אט של עוזר AI אינו פרטי לחבר");
     // 2
