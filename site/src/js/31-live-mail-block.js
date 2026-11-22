@@ -559,6 +559,7 @@
     // a shared draft has no place of its own: the notice reaches only the member it was shared with, and openNote opens "טיוטות משותפות" (QA 12.11.2026)
     if (n.target.sd) return true;
     if (n.target.ct) return true;   // the member's own report, handled (update-107): it opens in "פנייה להנהלה"
+    if (n.target.wl) return !!state.users.some(function (u) { return u.id === n.target.wl; });   // a line of blessing for a new member (update-228)
     var s = space(n.target.s); return !!s && canSee(s);
   }
   function openNote(n) {
@@ -566,6 +567,7 @@
     if (/^(בדיקה דחופה|ועדת הפיקוח):/.test(n.text || "") && isGuard()) { guardOpen("open"); return; }
     if (n.target.ev) { go("__events"); return; }
     if (n.target.ct) { openModal({ kind: "contact" }); return; }
+    if (n.target.wl) { openModal({ kind: "blessWrite", who: n.target.wl }); return; }
     if (n.target.sd) { ui.sdOpen = n.target.sd; SD.list = LIVE ? null : SD.list; SD.notes = {}; go("__sdrafts"); return; }
     go(n.target.s, n.target.t || null, n.target.p || null);
   }

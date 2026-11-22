@@ -18,6 +18,7 @@ css/14-openbook-wall.css
 css/15-bug-flag.css
 css/16-chag-pop.css
 css/17-open-questions.css
+css/18-welcome-lines.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
@@ -61,5 +62,6 @@ js/38-file-search.js
 js/39-booklets.js
 js/40-chag-pop.js
 js/41-open-questions.js
+js/42-welcome-lines.js
 js/35-top-bar-boot.js
 shell/end.html

@@ -1,0 +1,7 @@
+/* a line of blessing for a new member (Moshe 22.11.2026): the small window of the veteran, and the lines in the welcome's own look */
+.bless-modal { width: min(460px, 100%); }
+.bless-modal .bless-hint { color: var(--muted); margin: 0; line-height: 1.6; }
+.bless-show .bless-lines { list-style: none; margin: 0; padding: 0; width: 100%; text-align: start; }
+.bless-show .bless-lines li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--gilt) 28%, transparent); }
+.bless-show .bless-lines p { margin: 0; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.6; color: var(--ink); }
+.bless-show .bless-by { display: block; margin-top: 3px; font-size: .84rem; color: var(--muted); }

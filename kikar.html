@@ -4254,6 +4254,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
 /* "שאלות פתוחות" (Moshe 22.11.2026): a quiet word in gold after the title; no chip, no frame */
 .oq-mark { font-size: .78rem; color: var(--gilt); font-weight: 500; white-space: nowrap; letter-spacing: .01em; }
 .navitem .mk-oq { color: var(--gilt); }
+/* a line of blessing for a new member (Moshe 22.11.2026): the small window of the veteran, and the lines in the welcome's own look */
+.bless-modal { width: min(460px, 100%); }
+.bless-modal .bless-hint { color: var(--muted); margin: 0; line-height: 1.6; }
+.bless-show .bless-lines { list-style: none; margin: 0; padding: 0; width: 100%; text-align: start; }
+.bless-show .bless-lines li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, var(--gilt) 28%, transparent); }
+.bless-show .bless-lines p { margin: 0; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.6; color: var(--ink); }
+.bless-show .bless-by { display: block; margin-top: 3px; font-size: .84rem; color: var(--muted); }
 </style>
 
 <div dir="rtl" lang="he">
@@ -20698,6 +20705,7 @@ function renderThreadBody(s, t) {
     // a shared draft has no place of its own: the notice reaches only the member it was shared with, and openNote opens "טיוטות משותפות" (QA 12.11.2026)
     if (n.target.sd) return true;
     if (n.target.ct) return true;   // the member's own report, handled (update-107): it opens in "פנייה להנהלה"
+    if (n.target.wl) return !!state.users.some(function (u) { return u.id === n.target.wl; });   // a line of blessing for a new member (update-228)
     var s = space(n.target.s); return !!s && canSee(s);
   }
   function openNote(n) {
@@ -20705,6 +20713,7 @@ function renderThreadBody(s, t) {
     if (/^(בדיקה דחופה|ועדת הפיקוח):/.test(n.text || "") && isGuard()) { guardOpen("open"); return; }
     if (n.target.ev) { go("__events"); return; }
     if (n.target.ct) { openModal({ kind: "contact" }); return; }
+    if (n.target.wl) { openModal({ kind: "blessWrite", who: n.target.wl }); return; }
     if (n.target.sd) { ui.sdOpen = n.target.sd; SD.list = LIVE ? null : SD.list; SD.notes = {}; go("__sdrafts"); return; }
     go(n.target.s, n.target.t || null, n.target.p || null);
   }
@@ -20898,7 +20907,7 @@ function renderThreadBody(s, t) {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded") closeModal(); } }, box);
     document.body.appendChild(overlay);
@@ -22389,6 +22398,80 @@ function renderThreadBody(s, t) {
       onclick: function () { openTopic(OQ_NAME); } }, h("span", { class: "glyph mk-oq", "aria-hidden": "true", text: "?" }), h("span", { class: "nm", text: OQ_NAME }),
       h("span", { class: "ct", title: n === 1 ? "דיון אחד" : n + " דיונים", text: String(n) })));
   }
+  // ---------- a line of blessing for a new member, from veteran members (Moshe approved 22.11.2026; update-228) ----------
+  // When a new member joins, the database asks three veteran and active members, in the bell: "X הצטרף לבית המדרש. רוצה לכתוב לו שורת
+  // ברכה קצרה?". The notice opens a small window with one line. The new member sees the lines in a window of their own, once, at the first
+  // visit from the fourth day on, and only if at least one line was written ("ברוך הבא" of update-131 stays as it is).
+  // On the demonstration the lines live in state.welcomeLines ({ newcomer, author, text, ts }).
+  NOTE_ICON.welcomeline = "people";
+  function blessWriteModal(m) {
+    var name = user(m.who).name, ta = h("textarea", { id: "bless-text", rows: 2, maxlength: "300", placeholder: "שורה אחת מספיקה" });
+    var err = h("div", { class: "err", "aria-live": "polite" });
+    ta.value = m.text || ""; ta.oninput = function () { m.text = ta.value; };
+    setTimeout(function () { ta.focus(); }, 0);
+    function send(e) {
+      e.preventDefault();
+      var t = cleanPaste(ta.value).replace(/\s+/g, " ").trim();
+      if (!t) { err.textContent = "כתוב שורה אחת."; ta.focus(); return; }
+      if (m.busy) return;
+      var done = function () { closeModal(); toast("הברכה נשלחה. " + first(m.who) + " יראה אותה בימים הקרובים."); };
+      if (!LIVE) {
+        var list = state.welcomeLines = state.welcomeLines || [];
+        var row = list.find(function (x) { return x.newcomer === m.who && x.author === state.me; });
+        if (row) { row.text = t; row.ts = Date.now(); } else list.push({ newcomer: m.who, author: state.me, text: t, ts: Date.now() });
+        save(); done(); return;
+      }
+      m.busy = true; err.textContent = "";
+      window.LADAAT_DB.client.rpc("welcome_line_write", { p_newcomer: m.who, p_text: t }).then(function (r) {
+        m.busy = false;
+        if (r && r.error) { err.textContent = calmErr(r.error, "welcome line", "הברכה לא נשמרה. נסה שוב בעוד רגע."); return; }
+        done();
+      }, function (e2) { m.busy = false; err.textContent = calmErr(e2, "welcome line", "הברכה לא נשמרה. נסה שוב בעוד רגע."); });
+    }
+    return h("form", { class: "modal bless-modal", role: "dialog", "aria-modal": "true", "aria-label": "שורת ברכה", onsubmit: send },
+      h("h3", { text: "שורת ברכה ל" + name }),
+      h("p", { class: "bless-hint", text: "הוא הצטרף לבית המדרש בימים האחרונים. בעוד כמה ימים יראה את הברכות שנכתבו לו, עם שמות הכותבים." }),
+      h("label", { class: "field", for: "bless-text" }, "הברכה", ta),
+      err,
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "לא עכשיו"),
+        h("button", { class: "btn", type: "submit" }, "שליחת הברכה")));
+  }
+  function blessShowModal(m) {
+    var n = m.lines.length, many = { 1: "אחד מחברי בית המדרש כתב לך:", 2: "שניים מחברי בית המדרש כתבו לך:", 3: "שלושה מחברי בית המדרש כתבו לך:" };
+    return h("div", { class: "modal mazal-modal bless-show", role: "dialog", "aria-modal": "true", "aria-label": "ברכות מחברי בית המדרש" },
+      h("span", { class: "mazal-rule", "aria-hidden": "true" }),
+      h("span", { class: "mazal-kicker", text: "מחברי בית המדרש" }),
+      h("h3", { class: "mazal-title", text: "ברוך הבא, " + first(state.me) }),
+      h("p", { class: "mazal-line", text: many[n] || n + " מחברי בית המדרש כתבו לך:" }),
+      h("ul", { class: "bless-lines" }, m.lines.map(function (x) {
+        return h("li", null, h("p", { text: x.text }), h("span", { class: "bless-by", text: user(x.author).name }));
+      })),
+      h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "תודה")));
+  }
+  // the new member's window: from the fourth day (three full days after joining), within the first month, once; asked once a visit
+  var BLESS = { asked: false, t: 0 };
+  function blessLines() {
+    if (!LIVE) return Promise.resolve((state.welcomeLines || []).filter(function (x) { return x.newcomer === state.me && x.text; })
+      .sort(function (a, b) { return a.ts - b.ts; }).map(function (x) { return { author: x.author, text: x.text }; }));
+    return window.LADAAT_DB.client.rpc("welcome_lines_for_me").then(function (r) {
+      return r && !r.error ? (r.data || []).filter(function (x) { return x.text; }) : [];
+    });
+  }
+  function blessTick() {
+    if (BLESS.asked) { clearInterval(BLESS.t); return; }
+    if (!state || !state.me || DEMO_SITE || !me() || !me().joined) return;
+    var age = Date.now() - me().joined;
+    if (age < 3 * DAY || age > 30 * DAY || prefsOf(state.me).blessSeen) { BLESS.asked = true; return; }
+    if (ui.modal || ui.tour != null || document.hidden || writingNow() || quietNow()) return;
+    BLESS.asked = true;
+    blessLines().then(function (lines) {
+      if (!lines.length || prefsOf(state.me).blessSeen || ui.modal) { if (lines.length) BLESS.asked = false; return; }
+      prefsOf(state.me).blessSeen = true; save();
+      openModal({ kind: "blessShow", lines: lines });
+    }, function () {});
+  }
+  setTimeout(function () { blessTick(); BLESS.t = setInterval(blessTick, 20000); }, 15000);
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();
