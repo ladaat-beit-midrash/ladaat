@@ -743,8 +743,12 @@
     if (n === "NotReadableError") return "המיקרופון תפוס בתוכנה אחרת. סגור אותה ונסה שוב.";
     return "לא הצלחנו להפעיל את המיקרופון.";
   }
+  // While recording, the writing bar holds only a place for the recording (vrec-slot), and the one recording panel is moved into the place
+  // that is on the page (recHome). A live redraw builds a fresh copy of the chat to compare (a new message, "כותב…" of the AI helper):
+  // handing the panel itself to that copy took it off the page, and a second later the recording was taken as left and was cancelled
+  // (Moshe 22.11.2026). display: contents keeps the panel laid out as a direct part of the writing row, exactly as before
   function voiceBtn(key) {
-    if (rec && rec.key === key) return rec.panel;
+    if (rec && rec.key === key) return h("span", { class: "vrec-slot", "data-k": String(key), style: "display:contents" });
     if (offlineNow()) return null;
     return h("button", { class: "act tool-voice", type: "button", disabled: !!rec, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: function () { recStart(key); } }, icon("mic"));
   }
@@ -767,7 +771,7 @@
         h("button", { class: "vrec-btn vrec-cancel", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
       mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
       mr.onstop = function () {
-        clearInterval(r.timer);
+        clearInterval(r.timer); if (r.mo) r.mo.disconnect();
         r.stream.getTracks().forEach(function (t) { t.stop(); });
         try { if (r.ctx) r.ctx.close(); } catch (e) {}
         var dur = (Date.now() - r.t0) / 1000;
@@ -780,11 +784,21 @@
       };
       mr.start(1000);
       r.timer = setInterval(recTick, 80);
-      renderMain();
+      renderMain(); recHome(r);
+      if (window.MutationObserver) { r.mo = new MutationObserver(function () { if (rec === r) recHome(r); }); r.mo.observe(document.body, { childList: true, subtree: true }); }
     }, function (err) { toast(micMsg(err)); });
+  }
+  // the panel goes into the place for its writing bar that is on the page; with no such place, it stays where it is (recTick decides)
+  function recHome(r) {
+    if (!r || !r.panel) return;
+    var here = r.panel.parentNode && r.panel.parentNode.classList && r.panel.parentNode.classList.contains("vrec-slot") && r.panel.isConnected;
+    if (here) return;
+    var slot = [].find.call(document.querySelectorAll(".vrec-slot"), function (x) { return x.getAttribute("data-k") === String(r.key); });
+    if (slot) slot.appendChild(r.panel);
   }
   function recTick() {
     var r = rec; if (!r) return;
+    recHome(r);
     r.ticks++;
     var lv = 0;
     if (r.an) { r.an.getByteTimeDomainData(r.buf); var s = 0; for (var i = 0; i < r.buf.length; i++) { var v = (r.buf[i] - 128) / 128; s += v * v; } lv = Math.min(1, Math.sqrt(s / r.buf.length) * 3.2); }
@@ -801,7 +815,8 @@
       c.beginPath(); if (c.roundRect) c.roundRect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2, w2 / 2); else c.rect(x + (bw - w2) / 2, (H - h2) / 2, w2, h2); c.fill();
     }
     c.globalAlpha = 1;
-    // the recording belongs to the composer it started in: if that is gone (the member went elsewhere), it ends rather than listen on
+    // the recording belongs to the composer it started in: if no place for it is on the page (the member went to another discussion or
+    // chat, or closed the panel), it ends rather than listen on. A redraw of the same place never ends it (recHome puts it back first)
     if (!r.panel.isConnected) { if (++r.away > 12) { toast("ההקלטה בוטלה כי עזבת את מקום הכתיבה."); recStop(true); } } else r.away = 0;
     if (el >= VOICE_MAX) { toast("הגעת לחמש דקות, ההקלטה נעצרה והתווספה."); recStop(false); }
   }
