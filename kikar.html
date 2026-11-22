@@ -11703,16 +11703,19 @@ function renderThreadBody(s, t) {
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
     ta.value = d.text || "";
     var cnt = h("span");
-    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים · Ctrl+Enter להוספה"; }
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים · Enter להוספה · Shift+Enter לשורה חדשה"; }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
       ui.mnDraft = null; save(); renderMain(); toast("ההערה נוספה בשוליים");
     }
     ta.addEventListener("input", upd); upd();
+    // the tag list first, so its Enter (choosing a member) comes before ours and stops it
+    var tagList = mentionFor(ta, mentionPlace);
+    // Enter adds the note, as in the chat; Shift+Enter is a new line (Moshe 22.11.2026; was Ctrl+Enter). Not while a word is still being composed
     ta.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); add(); }
     });
     // the cursor comes here once, when the note opens; a later drawing (a live update, a click elsewhere) does not pull it back from another box
     // (Moshe 20.11.2026: "מתחילים להקליד והטקסט נכתב בשדה"): the page is often drawn again right after the note opens (the selection
@@ -11725,7 +11728,7 @@ function renderThreadBody(s, t) {
     }
     [30, 160, 420].forEach(function (ms) { setTimeout(grab, ms); }); setTimeout(function () { d.focused = true; }, 450);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
-      h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, mentionFor(ta, mentionPlace), ta),
+      h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
       h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
         h("button", { class: "act mn-add", type: "button", onclick: add }, "הוספה")));
