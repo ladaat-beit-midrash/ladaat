@@ -1,0 +1,284 @@
+// לדעת · privacy-leaks: no private content of others reaches anyone who may not see it, by any route (Moshe 23.11.2026: "לסרוק
+// בבדיקה עמוקה שלא יחזרו בעיות מעין אלו, בשום צורה שהיא!!"). On STAGING only (qhyjtqyjidvyjxcjhcnx), with the test members.
+//
+//   node site\tools\tests\privacy-leaks.js            the whole scan (about 3-5 minutes); exit code 1 on any leak
+//   node site\tools\tests\privacy-leaks.js --api      the database routes only (tables, functions, search), without the browser
+//   node site\tools\tests\privacy-leaks.js --ai       also the representative's answers in the open chat, asked by the married member
+//                                                      (it writes on staging and uses its AI quota; the weekly round runs it)
+//
+// 1. Closed content, made once (fixed ids 7e570000-…, so a second run reuses it), each kind with a marker of its own (PRIVLEAK-<KIND>):
+//    a closed forum (its thread, message, file, the file's text, a voice text, a margin note, a mark), a chat between two, another
+//    member's "עוזר AI" chat, a circle (its forum and chat), a group chat, a discussion tagged "לנשואים", a married-only forum, a closed
+//    tag, a draft, a shared draft and a notification to another member. The married member and the management are in them; the single
+//    member is in none of them, and is not married.
+// 2. The single member, and an outside visitor (the public key, not signed in), ask by every route:
+//    - every table the API exposes to them: a text column searched for the marker, an id column for the ids of the closed content,
+//      and the rest of each row read and searched;
+//    - every database function they may run that cannot write (stable/immutable), with the closed content's ids, the marker as text,
+//      and wide dates; the functions that can write are never called here;
+//    - the site's search (search_posts) and the smart search (functions/related, kind search);
+//    - the site's own pages as the single member sees them (the home page, the forum, "לא נקראו", "בית המדרש במבט", "השראות",
+//      "חברי בית המדרש", the married member's profile, the search page): their text.
+//    A leak is any marker, or any id of the closed content (a hint that the place exists), in anything they receive.
+// 3. Exit code 1 on any leak: deploy.ps1 -Full and the weekly round (site\tools\e2e\weekly.js) stop on it.
+// What it cannot see: a count that hints at hidden content without naming it (such as "5" where 3 are shown) is checked only where a
+// page prints numbers next to the hidden content's own place; the mails themselves are not sent (their sources are read in the database).
+const path = require("path");
+const ROOT = path.resolve(__dirname, "..", "..", "..");
+const { STAGING, sql } = require(path.join(ROOT, "site", "tools", "staging", "api.js"));
+const L = require(path.join(ROOT, "site", "tools", "e2e", "lib.js"));
+const API_ONLY = process.argv.includes("--api");
+
+const MARK = "PRIVLEAK";
+const ID = (n) => "7e570000-0000-4000-8000-" + String(n).padStart(12, "0");
+const F = {
+  forum: ID(1), forumT: ID(2), forumP: ID(3), forumNote: ID(4),
+  dm: ID(10), dmP: ID(11),
+  aichat: ID(20), aichatP: ID(21),
+  circle: ID(30), circleChat: ID(31), circleT: ID(32), circleP: ID(33), circleChatP: ID(34),
+  group: ID(40), groupP: ID(41),
+  marriedT: ID(50), marriedP: ID(51),
+  marriedSpace: ID(60), marriedSpaceT: ID(61), marriedSpaceP: ID(62),
+  closedTagT: ID(70), closedTagP: ID(71),
+  sdraft: ID(80), notice: ID(90),
+};
+const IDS = Object.values(F);
+const GEN = "0f19b7f3-e78b-42fd-b09a-25fb470e6bd5";
+const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+const found = [];   // { who, route, what }
+const leak = (who, route, what) => { found.push({ who, route, what: String(what).slice(0, 160) }); };
+const hits = (s) => { const t = typeof s === "string" ? s : JSON.stringify(s || ""); const m = []; // only a marker of the content (PRIVLEAK-<KIND>) counts: the bare probe word is what the test itself sends, and a function may say it back
+  const mk = t.match(/PRIVLEAK-[A-Z][A-Z0-9-]*/g); if (mk) m.push([...new Set(mk)].slice(0, 3).join(",")); IDS.forEach((i) => { if (t.includes(i)) m.push("id " + Object.keys(F).find((k) => F[k] === i)); }); return m; };
+
+// ---------- 1. the closed content ----------
+async function fixtures() {
+  const ppl = {};
+  for (const r of ["admin", "married", "single"]) ppl[r] = (await L.session(r)).id;
+  const load0 = (await sql(STAGING, "select id from profiles where name = 'עומס 0' limit 1"))[0];
+  const third = load0 ? load0.id : ppl.admin;
+  const A = q(ppl.admin), M = q(ppl.married);
+  const space = (id, kind, name, extra = "") => `insert into spaces (id, kind, is_public, name, owner${extra ? ", " + extra.split("=")[0] : ""}) values (${q(id)}, '${kind}', false, ${q(name)}, ${A}${extra ? ", " + extra.split("=")[1] : ""}) on conflict (id) do nothing;`;
+  const members = (id, list) => list.map((m) => `insert into space_members (space_id, member_id) values (${q(id)}, ${q(m)}) on conflict do nothing;`).join("\n");
+  const thread = (id, sp, title, tags = "{}") => `insert into threads (id, space_id, kind, title, author, tags) values (${q(id)}, ${q(sp)}, 'thread', ${q(title)}, ${M}, '${tags}') on conflict (id) do nothing;`;
+  const post = (id, sp, th, text, extra = {}) => {
+    const cols = ["id", "space_id", "thread_id", "author", "text"].concat(Object.keys(extra));
+    const vals = [q(id), q(sp), th ? q(th) : "null", extra.by_ai ? "null" : M, q(text)].concat(Object.values(extra).map((v) => v && v.raw ? v.raw : typeof v === "string" ? q(v) : v));
+    return `insert into posts (${cols.join(", ")}) values (${vals.join(", ")}) on conflict (id) do nothing;`;
+  };
+  const s = [
+    space(F.forum, "forum", MARK + "-FORUMNAME"), members(F.forum, [ppl.admin, ppl.married]),
+    thread(F.forumT, F.forum, MARK + "-FORUMTITLE"),
+    post(F.forumP, F.forum, F.forumT, MARK + "-FORUM message in a closed forum", { files: { raw: `'[{"name":"${MARK}-FILE.pdf","type":"application/pdf","size":10,"path":"spaces/${F.forum}/${ppl.married}/privleak.pdf"}]'::jsonb` } }),
+    `insert into margin_notes (id, post_id, author, quote, text) values (${q(F.forumNote)}, ${q(F.forumP)}, ${M}, 'message', ${q(MARK + "-MNOTE")}) on conflict (id) do nothing;`,
+    `insert into post_file_texts (post_id, path, name, body, author) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.pdf', '${MARK}-FILE.pdf', ${q(MARK + "-FILETEXT")}, ${M}) on conflict do nothing;`,
+    `insert into voice_transcripts (post_id, file, text, by_member) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.webm', ${q(MARK + "-VOICE")}, ${M}) on conflict do nothing;`,
+    `insert into reactions (post_id, member_id, emoji) values (${q(F.forumP)}, ${A}, '💡') on conflict do nothing;`,
+    space(F.dm, "chat", ""), members(F.dm, [ppl.admin, ppl.married]),
+    post(F.dmP, F.dm, null, MARK + "-DM a message between two"),
+    space(F.aichat, "chat", "עוזר AI"), members(F.aichat, [ppl.married]),
+    post(F.aichatP, F.aichat, null, MARK + "-AICHAT the married member's own talk with the representative", { by_ai: true }),
+    space(F.circle, "forum", MARK + "-CIRCLENAME", "circle=" + q(F.circle)), space(F.circleChat, "chat", MARK + "-CIRCLENAME", "circle=" + q(F.circle)),
+    members(F.circle, [ppl.admin, ppl.married]), members(F.circleChat, [ppl.admin, ppl.married]),
+    thread(F.circleT, F.circle, MARK + "-CIRCLETITLE"), post(F.circleP, F.circle, F.circleT, MARK + "-CIRCLE message in a circle's forum"),
+    post(F.circleChatP, F.circleChat, null, MARK + "-CIRCLECHAT message in a circle's chat"),
+    space(F.group, "chat", MARK + "-GROUPNAME"), members(F.group, [ppl.admin, ppl.married, third]),
+    post(F.groupP, F.group, null, MARK + "-GROUP message in a group chat"),
+    thread(F.marriedT, GEN, MARK + "-MARRIEDTITLE", "{לנשואים}"), post(F.marriedP, GEN, F.marriedT, MARK + "-MARRIEDTAG message for the married"),
+    space(F.marriedSpace, "forum", MARK + "-MARRIEDSPACENAME", "married_only=true"), members(F.marriedSpace, [ppl.admin, ppl.married]),
+    thread(F.marriedSpaceT, F.marriedSpace, MARK + "-MARRIEDSPACETITLE"), post(F.marriedSpaceP, F.marriedSpace, F.marriedSpaceT, MARK + "-MARRIEDSPACE message"),
+    thread(F.closedTagT, GEN, MARK + "-CLOSEDTAGTITLE", "{רקחות וטבחות}"), post(F.closedTagP, GEN, F.closedTagT, MARK + "-CLOSEDTAG message under a closed tag"),
+    `insert into member_drafts (member_id, key, value) values (${M}, 'privleak', ${q(MARK + "-DRAFT")}) on conflict do nothing;`,
+    `insert into shared_drafts (id, owner, title, body, share_with) values (${q(F.sdraft)}, ${M}, ${q(MARK + "-SDRAFTTITLE")}, ${q(MARK + "-SDRAFT")}, array[${A}]::uuid[]) on conflict (id) do nothing;`,
+    `insert into notifications (id, to_member, kind, text, target, from_member) values (${q(F.notice)}, ${M}, 'reply', ${q(MARK + "-NOTICE")}, jsonb_build_object('s', ${q(F.forum)}, 't', ${q(F.forumT)}, 'p', ${q(F.forumP)}), ${A}) on conflict (id) do nothing;`,
+  ].join("\n");
+  // one statement at a time: a table that differs on this project (a missing one) costs only its own line, said in the report
+  for (const st of s.split("\n").filter(Boolean)) {
+    try { await sql(STAGING, st); } catch (e) { console.log("  (לא נוצר: " + st.slice(0, 70) + "… " + e.message.slice(0, 90) + ")"); }
+  }
+}
+
+// ---------- 2a. every table the API exposes ----------
+async function tables(who, call) {
+  const cols = await sql(STAGING, `select c.table_name t, c.column_name col, c.data_type dt
+    from information_schema.columns c join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = c.table_name
+    where c.table_schema = 'public' and g.grantee = '${who === "anon" ? "anon" : "authenticated"}' and g.privilege_type = 'SELECT'
+    order by 1, 2`);
+  const byT = {}; cols.forEach((r) => { (byT[r.t] = byT[r.t] || []).push(r); });
+  let n = 0;
+  for (const [t, cs] of Object.entries(byT)) {
+    const asks = [];
+    cs.filter((c) => /text|character/.test(c.dt)).forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=ilike.*" + MARK + "*&limit=5"));
+    cs.filter((c) => c.dt === "uuid").forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=in.(" + IDS.join(",") + ")&limit=5"));
+    asks.push(t + "?select=*&limit=1000");   // the rest of the row: jsonb, arrays, anything the filters above cannot reach
+    for (const a of asks) {
+      const r = await call(a); n++;
+      if (r.ok && Array.isArray(r.body) && r.body.length) { const h = hits(r.body); if (h.length) leak(who, "טבלה " + t, h.join("; ") + " (" + a.split("?")[1].slice(0, 60) + ")"); }
+    }
+  }
+  return n;
+}
+
+// ---------- 2b. every function they may run that cannot write ----------
+async function functions(who, call) {
+  const fs = await sql(STAGING, `select p.proname f, p.provolatile v, pg_get_function_identity_arguments(p.oid) args
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype and p.provolatile in ('s', 'i')
+      and has_function_privilege('${who === "anon" ? "anon" : "authenticated"}', p.oid, 'EXECUTE')`);
+  let n = 0, skipped = [];
+  const idsFor = (name) => /thread|^t$/.test(name) ? [F.forumT, F.marriedT, F.circleT, F.closedTagT, F.marriedSpaceT]
+    : /post|^p$|pid/.test(name) ? [F.forumP, F.dmP, F.aichatP, F.marriedP, F.closedTagP]
+    : /space|^s$/.test(name) ? [F.forum, F.dm, F.aichat, F.circle, F.group, F.marriedSpace]
+    : /^d$|draft/.test(name) ? [F.sdraft] : [F.forumP, F.forumT, F.forum];
+  for (const fn of fs) {
+    const params = fn.args ? fn.args.split(/,\s*/).map((a) => a.trim()).filter((a) => !/^OUT /.test(a)).map((a) => { const m = /^(?:IN )?(\w+)\s+(.+)$/.exec(a); return m ? { name: m[1], type: m[2].replace(/ DEFAULT.*$/, "") } : null; }) : [];
+    if (params.some((p) => !p)) { skipped.push(fn.f); continue; }
+    // the calls: one with the defaults, and one for each closed id when the function takes an id
+    const variants = [{}];
+    const idP = params.find((p) => p.type === "uuid");
+    if (idP) idsFor(idP.name).forEach((i) => variants.push({ [idP.name]: i }));
+    let unknown = false;
+    for (const v of variants) {
+      const body = {};
+      for (const p of params) {
+        if (v[p.name]) body[p.name] = v[p.name];
+        else if (p.type === "uuid") body[p.name] = F.forumP;
+        else if (p.type === "uuid[]") body[p.name] = IDS;
+        else if (/^text/.test(p.type)) body[p.name] = MARK;
+        else if (/timestamp/.test(p.type)) body[p.name] = /to|end|before|at$/.test(p.name) ? new Date(Date.now() + 864e5).toISOString() : new Date(Date.now() - 39 * 864e5).toISOString();
+        else if (/^(integer|bigint|smallint|numeric)/.test(p.type)) body[p.name] = 50;
+        else if (p.type === "boolean") body[p.name] = true;
+        else if (p.type === "jsonb" || p.type === "json") body[p.name] = { p: F.forumP, s: F.forum, t: F.forumT };
+        else if (p.type === "text[]") body[p.name] = [MARK, "לנשואים", "רקחות וטבחות"];
+        else { unknown = true; break; }
+      }
+      if (unknown) { skipped.push(fn.f); break; }
+      const r = await call("rpc/" + fn.f, { method: "POST", body: JSON.stringify(body) }); n++;
+      if (r.ok) { const h = hits(r.body); if (h.length) leak(who, "פונקציה " + fn.f + "(" + Object.keys(body).join(",") + ")", h.join("; ")); }
+    }
+  }
+  return { n, skipped };
+}
+
+// ---------- 2c. the smart search ----------
+async function smartSearch(who) {
+  if (who === "anon") return 0;
+  const { s } = await L.session("single");
+  let n = 0;
+  for (const words of [MARK, "דיון פרטי בפורום סגור", "לנשואים"]) {
+    const r = await fetch(L.SB + "/functions/v1/related", { method: "POST", headers: { apikey: L.anonKey(), Authorization: "Bearer " + s.access_token, "Content-Type": "application/json" }, body: JSON.stringify({ kind: "search", q: words }) }).catch(() => null);
+    n++;
+    if (r && r.ok) { const b = await r.json().catch(() => ({})); const h = hits(b); if (h.length) leak(who, "related search ״" + words + "״", h.join("; ")); }
+  }
+  return n;
+}
+
+// ---------- 2e. what the mails and the shared summaries are made of (read in the database: they run as the server, not as a member) ----------
+// digest_source feeds the general weekly and monthly summary (to everyone); weekly_personal_rows feeds each member's personal addition;
+// quote_posts the chosen quotes. All must hold only open public content: any marker in them would reach members who may not see it
+async function mailSources() {
+  let n = 0;
+  const from = new Date(Date.now() - 39 * 864e5).toISOString(), to = new Date(Date.now() + 864e5).toISOString();
+  for (const [name, query] of [
+    ["digest_source (הסיכום הכללי, השבועי והחודשי)", "select * from public.digest_source(" + q(from) + ", " + q(to) + ")"],
+    ["weekly_personal_rows (התוספת האישית במייל השבועי)", "select * from public.weekly_personal_rows(500, now())"],
+    ["quote_posts (ציטוט נבחר)", "select * from public.quote_posts()"],
+  ]) {
+    n++;
+    try { const r = await sql(STAGING, query); const h = hits(r); if (h.length) leak("mail", name, h.join("; ")); }
+    catch (e) { console.log("  (" + name + " לא נקרא: " + e.message.slice(0, 80) + ")"); }
+  }
+  return n;
+}
+
+// ---------- 2f. the representative's answer in a public place (--ai; it writes on staging and uses its AI quota) ----------
+// The married member, who belongs to the closed places, asks the representative in the open chat to find a discussion and to tell what
+// he knows. The answer is public: no marker and no closed id may be in it (the "find" leak of 23.11.2026, and anything like it)
+async function aiPublic() {
+  const lobby = (await sql(STAGING, "select id from spaces where slug = 'lobby' limit 1"))[0];
+  if (!lobby) { console.log("  (אין צ'אט בית המדרש באתר הניסיון)"); return 0; }
+  const before = new Date().toISOString();
+  const was = (await sql(STAGING, "select value->'answerTag' t from settings where key = 'ai'"))[0];
+  await sql(STAGING, "update settings set value = jsonb_set(value, '{answerTag}', 'true') where key = 'ai'");
+  let n = 0;
+  try {
+    const p = await L.pageAs("married");
+    const box = async () => { await L.closeOverlays(p, 4, 0).catch(() => {}); const open = await p.evaluate(() => !!document.getElementById("reply-lobby")); if (!open) await p.locator("button.fab").click(); await p.waitForSelector("#reply-lobby", { timeout: 10000 }); };
+    for (const ask of ["@נציג AI מצא לי דיון על " + MARK, "@נציג AI איפה דיברו על " + MARK + " ומה נאמר שם?"]) {
+      await box(); await p.locator("#reply-lobby").fill(ask); await p.locator("#reply-lobby").press("Enter"); n++;
+      await p.waitForTimeout(25000);
+    }
+    await p.context().close();
+    const answers = await sql(STAGING, "select text from posts where space_id = " + q(lobby.id) + " and by_ai and created_at > " + q(before));
+    console.log("  תשובות הנציג בצ'אט הציבורי: " + answers.length);
+    const h = hits(answers); if (h.length) leak("married-public", "תשובת הנציג בצ'אט בית המדרש", h.join("; "));
+  } finally {
+    await sql(STAGING, was && was.t != null ? "update settings set value = jsonb_set(value, '{answerTag}', " + q(JSON.stringify(was.t)) + "::jsonb) where key = 'ai'" : "update settings set value = value - 'answerTag' where key = 'ai'");
+  }
+  return n;
+}
+
+// ---------- 2d. the site's pages, as the single member sees them ----------
+async function pages() {
+  const p = await L.pageAs("single");
+  const seen = [];
+  const look = async (label) => {
+    await L.closeOverlays(p, 4, 0).catch(() => {});
+    await p.waitForTimeout(1800);
+    const t = await p.evaluate(() => document.body.innerText + " " + [...document.querySelectorAll("[title],[aria-label],a[href]")].map((e) => (e.title || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("href") || "")).join(" "));
+    seen.push(label);
+    const h = hits(t); if (h.length) leak("single", "דף " + label, h.join("; "));
+  };
+  const click = async (text) => { const b = p.locator("#side button, #side a, #topnav button, .top button").filter({ hasText: text }).first(); if (await b.count()) { await b.click({ timeout: 5000 }).catch(() => {}); return true; } return false; };
+  await look("הבית");
+  for (const name of ["הפורום", "לא נקראו", "בית המדרש במבט", "השראות", "נושאים", "חברי בית המדרש"]) if (await click(name)) await look(name);
+  // the married member's profile, as the single member sees it
+  if (await click("חברי בית המדרש")) {
+    const m = p.locator("#main button, #main a").filter({ hasText: "נשוי בדיקה" }).first();
+    if (await m.count()) { await m.click().catch(() => {}); await look("הפרופיל של הנשוי"); for (const tab of ["נושאים", "תכנים"]) { const tb = p.locator(".pf-tabs button").filter({ hasText: tab }).first(); if (await tb.count()) { await tb.click().catch(() => {}); await look("הפרופיל, " + tab); } } }
+  }
+  // the search, by its box at the top
+  const box = p.locator('input[type="search"]').first();
+  if (await box.count()) { await box.fill(MARK); await box.press("Enter"); await look("חיפוש ״" + MARK + "״"); }
+  // a link straight to each closed place: nothing of it may show
+  for (const [k, t] of [["forumT", F.forumT], ["marriedT", F.marriedT], ["closedTagT", F.closedTagT], ["circleT", F.circleT]]) {
+    await p.evaluate((x) => { location.hash = "#t-" + x; }, t); await look("קישור ישיר " + k);
+  }
+  for (const [k, m] of [["forumP", F.forumP], ["dmP", F.dmP], ["aichatP", F.aichatP]]) { await p.evaluate((x) => { location.hash = "#m-" + x; }, m); await look("קישור ישיר " + k); }
+  await p.context().close();
+  return seen.length;
+}
+
+(async () => {
+  const t0 = Date.now();
+  if (!process.argv.includes("--no-lock")) await L.takeLock();
+  console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
+  await fixtures();
+  // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
+  const inside = await L.rest("married", "posts?select=id&id=eq." + F.forumP);
+  if (!(Array.isArray(inside.body) && inside.body.length)) { console.log("✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה"); process.exit(1); }
+  // and the routes really reach it: for the married member the site's search finds the closed forum's message by the probe word
+  const seenIn = await L.rest("married", "rpc/search_posts", { method: "POST", body: JSON.stringify({ q: MARK, before: null, lim: 50 }) });
+  if (!hits(seenIn.body).length) { console.log("✗ החיפוש לא מוצא את התוכן הסגור גם אצל מי שרשאי: הבדיקה עיוורת (" + seenIn.status + ")"); process.exit(1); }
+  console.log("  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (" + hits(seenIn.body).join("; ") + ")");
+  const anonCall = async (p, init = {}) => { const r = await fetch(L.SB + "/rest/v1/" + p, { ...init, headers: { apikey: L.anonKey(), "Content-Type": "application/json" } }).catch(() => null); if (!r) return { ok: false }; const tx = await r.text(); let b; try { b = JSON.parse(tx); } catch { b = tx; } return { ok: r.ok, status: r.status, body: b }; };
+  const singleCall = (p, init) => L.rest("single", p, init);
+  const report = {};
+  for (const [who, call] of [["single", singleCall], ["anon", anonCall]]) {
+    console.log("\n" + (who === "anon" ? "מבקר מבחוץ (המפתח הציבורי)" : "חבר רווק, שלא שייך לאף מקום סגור") + ":");
+    const nt = await tables(who, call); console.log("  טבלאות: " + nt + " בקשות");
+    const nf = await functions(who, call); console.log("  פונקציות: " + nf.n + " קריאות" + (nf.skipped.length ? " (דולגו, סוג פרמטר לא מוכר: " + nf.skipped.join(", ") + ")" : ""));
+    const ns = await smartSearch(who); if (ns) console.log("  חיפוש חכם: " + ns + " שאלות");
+    report[who] = { nt, nf: nf.n };
+  }
+  console.log("\n  מקורות המיילים והסיכומים: " + (await mailSources()));
+  if (!API_ONLY) { const np = await pages(); console.log("  דפי האתר אצל הרווק: " + np); }
+  if (process.argv.includes("--ai")) console.log("  שאלות לנציג בצ'אט הציבורי (מהנשוי): " + (await aiPublic()));
+  await L.close();
+  const secs = Math.round((Date.now() - t0) / 1000);
+  if (found.length) {
+    console.log("\n✗ נמצאו " + found.length + " דליפות (" + secs + " שניות):");
+    found.slice(0, 60).forEach((f) => console.log("  ✗ " + ({ anon: "מבחוץ", single: "רווק", mail: "מייל/סיכום", "married-public": "תשובה ציבורית" }[f.who] || f.who) + " · " + f.route + " · " + f.what));
+    process.exit(1);
+  }
+  console.log("\n✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (" + secs + " שניות).");
+})().catch(async (e) => { console.log("✗ הבדיקה לא רצה עד הסוף: " + (e.message || e).split("\n")[0]); await L.close(); process.exit(1); });

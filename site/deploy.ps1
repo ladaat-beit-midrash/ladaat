@@ -8,8 +8,9 @@
 # Before the live upload, the browser tests run (site\tools\e2e\run.js, about 2-3 minutes): they put the last commit on STAGING,
 # sign in there as the test members, and go through the main flows. A failed test STOPS the deploy.
 #   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests, and says so in a warning.
-#   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: after the regular tests, also the jumps test (site\tools\tests\jumps.js,
-#                                            about 3 more minutes, the code of the last commit). It runs weekly too: site\tools\e2e\weekly.js
+#   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: after the regular tests, also the jumps test (site\tools\tests\jumps.js)
+#                                            and the privacy test (site\tools\tests\privacy-leaks.js), about 8 more minutes. A jump or
+#                                            any leak of private content stops the deploy. Weekly, with more: site\tools\e2e\weekly.js
 param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full)
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -53,10 +54,10 @@ function E2E {
   }
   & node (Join-Path $e2e "run.js")
   if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הבדיקות בדפדפן לא עברו, או שאתר הבדיקה לא זמין. הסיבה כתובה למעלה. בחירום בלבד: -SkipE2E" }
-  # -Full: the jumps test as well (not in every deploy: it takes about 3 minutes)
+  # -Full: the jumps test and the privacy test as well (not in every deploy: together about 8 minutes)
   if ($Full) {
-    & node (Join-Path $e2e "weekly.js") --jumps-only
-    if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקת הקפיצות לא עברה (ראה למעלה). העלאה רגילה, בלי -Full, לא מריצה אותה." }
+    & node (Join-Path $e2e "weekly.js") --deploy
+    if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקת הקפיצות או בדיקת הפרטיות לא עברה (ראה למעלה). העלאה רגילה, בלי -Full, לא מריצה אותן." }
   }
 }
 

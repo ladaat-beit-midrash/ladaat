@@ -1,21 +1,27 @@
-// לדעת · the full round of browser tests: once a week, and before a big deploy (about 6 minutes)
+// לדעת · the full round of tests: once a week (about 25 minutes), and the shorter part of it before a big deploy (about 8 minutes)
 //
-//   node site\tools\e2e\weekly.js            the browser tests on staging (run.js, with the last commit put on staging),
-//                                            then the jumps test (site\tools\tests\jumps.js, five scenarios, about 3 minutes)
-//   .\site\deploy.ps1 -FromHead -Full         the same before a big deploy: the regular tests, and the jumps test after them
+//   node site\tools\e2e\weekly.js            the weekly round, in this order:
+//                                              1. the browser tests on staging (run.js, with the last commit put on staging)
+//                                              2. the jumps test (site\tools\tests\jumps.js, five scenarios, about 3 minutes)
+//                                              3. fast scrolling (site\tools\tests\scroll-fast.js, over 10 minutes)
+//                                              4. privacy (site\tools\tests\privacy-leaks.js --ai: no private content of others reaches anyone
+//                                                 who may not see it, by any route, the representative's public answers included)
+//   node site\tools\e2e\weekly.js --deploy   what .\site\deploy.ps1 -FromHead -Full adds after the regular tests: the jumps test, and privacy
+//                                            without --ai (no answers are written on staging, no AI quota)
 //
-// The jumps test runs on the local fake server with the code of the last commit (OLD=1), so it checks what goes up; a build first
-// gives it the page's other files (site\public). It is not in every deploy (it takes about 3 minutes): every deploy runs only run.js.
+// The jumps and scrolling tests run on the local fake server with the code of the last commit (OLD=1), so they check what goes up; a build
+// first gives them the page's other files (site\public). Privacy runs on staging. Not in every deploy (too long): every deploy runs only run.js.
 // Each round writes one line to משרד\סיכומים\בדיקות-דפדפן-שבועיות.md (the date, pass or fail, what failed, how long). Exit code 1 on a failure.
 const path = require("path"), fs = require("fs"), { spawnSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-דפדפן-שבועיות.md");
+const DEPLOY = process.argv.includes("--deploy") || process.argv.includes("--jumps-only");   // --jumps-only: the name it had before
 const started = Date.now(), parts = [];
 
-function step(name, file, args, env) {
+function step(name, file, args, env, mins) {
   const t = Date.now();
   console.log("\n== " + name);
-  const r = spawnSync(file, args, { cwd: ROOT, encoding: "utf8", env: Object.assign({}, process.env, env || {}), timeout: 10 * 60 * 1000 });
+  const r = spawnSync(file, args, { cwd: ROOT, encoding: "utf8", env: Object.assign({}, process.env, env || {}), timeout: (mins || 10) * 60 * 1000 });
   const text = String(r.stdout || "") + String(r.stderr || "");
   process.stdout.write(text);
   const ok = !r.error && r.status === 0;
@@ -23,20 +29,25 @@ function step(name, file, args, env) {
   parts.push({ name, ok, secs: Math.round((Date.now() - t) / 1000), fails: ok ? [] : (fails.length ? fails : [r.error ? String(r.error.message) : "קוד " + r.status]) });
   return ok;
 }
+const tests = (f) => path.join(ROOT, "site", "tools", "tests", f);
 
-// a build, so site\public holds the page's files (the jumps test swaps in the script and style of the last commit)
+// a build, so site\public holds the page's files (the jumps and scrolling tests swap in the script and style of the last commit)
 step("בנייה", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "site", "build.ps1")]);
-// --jumps-only: the deploy's -Full (run.js already ran as the deploy's own step)
-if (!process.argv.includes("--jumps-only")) step("בדיקות בדפדפן מול אתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")]);
-step("בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "jumps.js"), "all"], { OLD: "1" });
+if (!DEPLOY) step("בדיקות בדפדפן מול אתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")]);
+step("בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)", process.execPath, [tests("jumps.js"), "all"], { OLD: "1" });
+// fast scrolling (the loading and search department, 23.11.2026): the chat panel, a discussion, the forum list and the home page, with the
+// wheel, PageUp/PageDown, the scroll bar dragged, live messages and reads from the server. Weekly only: it takes over 10 minutes
+if (!DEPLOY) step("גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון)", process.execPath, [tests("scroll-fast.js")], { OLD: "1" }, 25);
+// privacy (Moshe 23.11.2026): every route, as the single member and as an outside visitor; weekly also the representative's public answers
+step("פרטיות (privacy-leaks.js" + (DEPLOY ? "" : " --ai") + ")", process.execPath, [tests("privacy-leaks.js")].concat(DEPLOY ? [] : ["--ai"]), null, 15);
 
 const bad = parts.filter((p) => !p.ok), mins = Math.round((Date.now() - started) / 6000) / 10;
 const when = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
-const line = "- " + when + " · " + (bad.length ? "**נכשל**" : "עבר") + " · " + mins + " דק׳ · " +
+const line = "- " + when + (DEPLOY ? " (לפני העלאה)" : "") + " · " + (bad.length ? "**נכשל**" : "עבר") + " · " + mins + " דק׳ · " +
   parts.map((p) => p.name.split(" (")[0] + ": " + (p.ok ? "עבר" : "נכשל — " + p.fails.join("; ")) + " (" + p.secs + " ש׳)").join(" | ");
 try {
-  if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, "# בדיקות דפדפן שבועיות\n\nהסבב המלא (site/tools/e2e/weekly.js): בדיקות הדפדפן מול אתר הבדיקה, ובדיקת הקפיצות. שורה לכל ריצה, החדשה למטה.\n\n");
+  if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, "# בדיקות דפדפן שבועיות\n\nהסבב המלא (site/tools/e2e/weekly.js). שורה לכל ריצה, החדשה למטה.\n\n");
   fs.appendFileSync(LOG, line + "\n");
 } catch (e) { console.log("היומן לא נכתב: " + e.message); }
-console.log("\n" + (bad.length ? "✗ הסבב המלא נכשל: " + bad.map((p) => p.name).join(", ") : "✓ הסבב המלא עבר") + " (" + mins + " דקות)");
+console.log("\n" + (bad.length ? "✗ הסבב נכשל: " + bad.map((p) => p.name).join(", ") : "✓ הסבב עבר") + " (" + mins + " דקות)");
 process.exit(bad.length ? 1 : 0);
