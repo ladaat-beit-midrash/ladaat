@@ -18,13 +18,15 @@ const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
 const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
 const SLOW = +process.env.SLOW || 0;   // SLOW=4: a computer four times slower (the jumps that come only on a busy machine)
-const WHICH = (process.argv[2] || "").toLowerCase().split(","), PORT = 8888, U = "http://127.0.0.1:" + PORT;
+const WHICH = (process.argv[2] || "").toLowerCase().split(","), PORT = +process.env.PORT || 8800 + (process.pid % 97),   // a port of its own: two runs at once (the weekly round and a department) shared one server and its messages
+  U = "http://127.0.0.1:" + PORT;
 const SP = "00000000-0000-4000-8000-0000000000aa", CH = "00000000-0000-4000-8000-0000000000ab", ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), ago = (d) => new Date(Date.now() - d * 864e5).toISOString();
 const rest = (t, body) => fetch(U + "/rest/v1/" + t, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const words = (n) => Array.from({ length: n }, (_, i) => ["בית המדרש", "סוגיא", "קושיא", "ותירוץ", "לכאורה", "ויש לעיין", "ברש״י", "והנה"][i % 8]).join(" ");
 const IMG = fs.readFileSync(path.join(ROOT, "media", "gevilim.jpg"));
-const img = (sp, k) => ({ name: "img" + k + ".jpg", type: "image/jpeg", size: IMG.length, path: "spaces/" + sp + "/" + ME + "/img-" + k + ".jpg" });
+// a picture as uploaded since 23.11.2026, with its size (w, h: the page holds its place before it arrives); NOSIZE=1: as the older ones were
+const img = (sp, k) => ({ name: "img" + k + ".jpg", type: "image/jpeg", size: IMG.length, path: "spaces/" + sp + "/" + ME + "/img-" + k + ".jpg", ...(process.env.NOSIZE ? {} : { w: 1920, h: 1080 }) });
 const PROBE = () => {
   window.__log = []; window.__at = [];
   const who = () => (new Error().stack || "").split("\n").slice(3, 5).map((s) => s.trim().replace(/^at /, "").split(" (")[0]).join(" < ");
