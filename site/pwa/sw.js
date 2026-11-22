@@ -6,7 +6,7 @@
 //   the site's style and script (app/kikar.<fingerprint>.css/.js): kept at install, then always the kept copy (a new site is a new name)
 // VERSION is stamped by site\build.ps1 on every build; a new version is a new service worker, and its activation clears the old shell.
 var VERSION = "__LADAAT_BUILD__";
-var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-1", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo
+var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-2", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo; static 2 (23.11.2026): the same for the key guide's pictures
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 // the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
@@ -139,7 +139,10 @@ self.addEventListener("fetch", function (e) {
     // the style and the script: a name is one content for ever, so the kept copy is always right and is never fetched again
     if (/^\/app\/kikar\.[0-9a-f]+\.(js|css)$/.test(url.pathname)) return appFile(e);
     if (/^\/media\//.test(url.pathname)) return keptFirst(e, MEDIA, MEDIA_MAX);
-    if (/\.(png|svg|webp|ico|woff2?)$/.test(name) || name === "mammoth.browser.min.js" || name === "otzaria-catalog.json") return keptFirst(e, STATIC);
+    // a site picture is kept only when it is really the site's own (ownPhoto, as for the photos): a filter's blank answer is shown this once and
+    // never kept (23.11.2026: the key guide's pictures came as an empty white frame)
+    if (/\.(png|webp)$/.test(name)) return keptFirst(e, MEDIA, MEDIA_MAX);
+    if (/\.(svg|ico|woff2?)$/.test(name) || name === "mammoth.browser.min.js" || name === "otzaria-catalog.json") return keptFirst(e, STATIC);
     return;
   }
   // the fonts, and the database library (a fixed version, so the kept copy is always right)

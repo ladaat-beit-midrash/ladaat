@@ -202,10 +202,25 @@
     var p = document.createElementNS(NS, "path"); p.setAttribute("d", "M44 44L8 8M8 8v15M8 8h15"); svg.appendChild(p);
     return svg;
   }
+  // A picture is shown only once it is really there (Moshe 23.11.2026: an empty white frame with the arrow alone, on the live site): the frame
+  // stays hidden until the picture has come, and a picture that did not come, or came as one flat colour (a filter answers a picture it has
+  // not approved with a blank of its own), is never shown, nor its arrow; the step's words stand alone
   function keyShot(s) {
-    var fig = h("button", { class: "key-shot", type: "button", title: "הגדלה", "aria-label": "הגדלת התמונה", onclick: function () { fig.classList.toggle("big"); } },
-      h("img", { src: s.src, alt: "", loading: "lazy" }));
+    var img = h("img", { src: s.src, alt: "" });
+    var fig = h("button", { class: "key-shot", type: "button", title: "הגדלה", "aria-label": "הגדלת התמונה", hidden: true, onclick: function () { fig.classList.toggle("big"); } }, img);
     fig.appendChild(h("span", { class: "key-at", style: "left:" + Math.max(0, Math.min(100, +s.x || 0)) + "%;top:" + Math.max(0, Math.min(100, +s.y || 0)) + "%" }, keyArrow(s.dir)));
+    function ok() {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      try {
+        var c = document.createElement("canvas"); c.width = 24; c.height = 16;
+        var g = c.getContext("2d"); g.drawImage(img, 0, 0, 24, 16);
+        var d = g.getImageData(0, 0, 24, 16).data, lo = 255, hi = 0;
+        for (var i = 0; i < d.length; i += 4) { var v = (d[i] + d[i + 1] + d[i + 2]) / 3; if (v < lo) lo = v; if (v > hi) hi = v; }
+        if (hi - lo < 6) return;   // one flat colour: not the picture
+      } catch (e) {}
+      fig.hidden = false;
+    }
+    if (img.complete) ok(); else img.addEventListener("load", ok);
     return fig;
   }
   // the English words of Google's page (written here in ״…״) are shown apart, left to right, as they look on the button
@@ -318,13 +333,33 @@
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
     return adding ? h("div", null, mine, form) : form;
   }
-  // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window once for every member, at the first visit after it went up,
-  // that leads to the key guide above. Not for a member whose key is already connected, not for the test account "לדעת את השם", not on the
-  // demo site, not on Shabbat or Yom Tov, and never over writing, another window or the tour. Seen is kept on the server (prefs.keyNote,
-  // marked as it is shown), so another computer does not show it again. Its own window (the site's modal frame), so no other part changes
+  // "עוזר AI, כמעט בלי מגבלה" (Moshe 23.11.2026, his own words): a window that leads to the key page, once in every ten visits until the
+  // member connects a key; then never again. A visit is as for the inspirations: an opening of the site (the first page of a tab), or a
+  // return after half an hour away; a refresh is not one. The count is kept on the server (prefs.keyVisits, and prefs.keyNoteAt: the visit it
+  // was last shown in), so it is one count on every computer; "לא עכשיו" closes it until the next time. Not for the test account "לדעת את
+  // השם", not on the demo site, not on Shabbat or Yom Tov, and never over writing, another window or the tour. Its own window (the site's modal frame)
+  var keyVisitCounted = false;
+  function keyVisit() {
+    if (keyVisitCounted || !LIVE || !state.me) return;
+    keyVisitCounted = true;
+    var fresh = false, at = 0;
+    try { fresh = !sessionStorage.getItem("ladaat-key-visit"); sessionStorage.setItem("ladaat-key-visit", "1"); } catch (e) { fresh = true; }
+    try { at = +localStorage.getItem("ladaat-key-at") || 0; localStorage.setItem("ladaat-key-at", String(Date.now())); } catch (e) {}
+    if (!fresh && Date.now() - at < 30 * 60 * 1000) return;
+    var p = prefsOf(state.me);
+    p.keyVisits = (p.keyVisits || 0) + 1;
+    // who saw the window once before this rule waits ten visits from now
+    if (p.keyNote && p.keyNoteAt == null) p.keyNoteAt = p.keyVisits;
+    save();
+  }
+  // the time of this visit is kept fresh while the member is here, so half an hour away is counted from when he left
+  setInterval(function () { if (LIVE && !document.hidden) try { localStorage.setItem("ladaat-key-at", String(Date.now())); } catch (e) {} }, 5 * 60 * 1000);
   function keyNoteDue() {
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
-    if (prefsOf(state.me).keyNote || state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
+    if (state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
+    keyVisit();
+    var p = prefsOf(state.me);
+    if (p.keyHas || !p.keyVisits || (p.keyNoteAt != null && p.keyVisits - p.keyNoteAt < 10)) return false;
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
     return !w && !ui.modal && ui.tour == null && !document.getElementById("overlay") && !document.getElementById("key-note");
   }
@@ -334,9 +369,10 @@
     // only for a member with no key: the server says (the key itself never comes to the page)
     window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) {
       keyNoteTick.busy = false;
-      if (st && st.on) { keyState = st; prefsOf(state.me).keyNote = true; save(); return; }
+      var p = prefsOf(state.me);
+      if (st && st.on) { keyState = st; p.keyHas = true; save(); return; }   // a key is connected: never again
       if (!keyNoteDue()) return;
-      prefsOf(state.me).keyNote = true; save();
+      p.keyNote = true; p.keyNoteAt = p.keyVisits; save();
       keyNote();
     }, function () { keyNoteTick.busy = false; });
   }
