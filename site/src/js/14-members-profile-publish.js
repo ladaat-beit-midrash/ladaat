@@ -532,6 +532,28 @@
     else body = recent.length ? h("ul", { class: "feed" }, recent.map(function (x) { return feedRow(x, false); })) : h("div", { class: "empty", text: "אין הודעות להצגה." });
     return h("div", { class: "panel" }, h("h4", null, mine ? "ההודעות האחרונות שלך" : "הודעות אחרונות", tabs), body);
   }
+  // the member's own actions on his page (Moshe 22.11.2026, "הצעה ב"): each in a row of its own, a small sign, its name in blue and a short line on
+  // what it does, fine lines between them and no frames; "יציאה מהחשבון" alone at the end, small and grey. Each action opens a page of its own:
+  // "עריכת הפרופיל" (__editprofile), "הגדרות אישיות" (__settings), and "הוספת מפתח AI אישי" (__aikey, built by the AI helper's department),
+  // which says "מפתח AI אישי: מחובר" once a key is connected
+  function profileActions() {
+    var showKey = (LIVE || keyDemo) && FEATURES.ai && aiCfg().enabled;
+    if (showKey && !keyState && LIVE && !offlineNow()) {
+      keyState = { loading: true };
+      window.LADAAT_DB.ai({ action: "key_status" }).then(function (st) { keyState = st || { on: false }; renderMain(); }, function () { keyState = { on: false }; renderMain(); });
+    }
+    var keyOn = !!(keyState && keyState.on);
+    function item(ic, name, sub, onclick) {
+      return h("li", null, h("button", { type: "button", onclick: onclick }, icon(ic), h("b", { text: name }), h("small", { text: sub })));
+    }
+    return h("div", { class: "pf-actions" },
+      h("ul", null,
+        item("edit", "עריכת הפרופיל", "תמונה, תואר, רקע וכמה מילים עליך", function () { go("__editprofile"); }),
+        PERSONAL_SETTINGS ? item("gear", "הגדרות אישיות", "קריאה, תצוגה, צליל והתראות", function () { go("__settings"); }) : null,
+        showKey ? item("lock", keyOn ? "מפתח AI אישי: מחובר" : "הוספת מפתח AI אישי",
+          keyOn ? "עוזר AI עונה לך דרך המפתח שלך" : "עוזר AI עונה לך דרך המפתח שלך, במכסה החינמית שלו", function () { go("__aikey"); }) : null),
+      LIVE ? h("div", { class: "pf-foot" }, h("button", { class: "pf-out", type: "button", onclick: signOutNow }, "יציאה מהחשבון")) : null);
+  }
   function renderProfile(id) {
     var u = user(id), mine = id === state.me;
     var items = allItems().filter(function (x) { return x.p.author === id; });
@@ -553,13 +575,11 @@
         u.bio && u.bio.length > BIO_ON_CARD ? h("p", { class: "pbio pbio-full" }, h("b", { text: "על עצמי: " }), u.bio) : null,
         !u.bio && mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null,
         mine ? learningEditor() : null,
-        h("div", { class: "row" },
-          mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
-               : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
+        mine ? profileActions() : h("div", { class: "row" },
+          h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
           !mine && id !== AI ? h("button", { class: "btn quiet sm fav-btn", type: "button", "aria-pressed": isFav(id) ? "true" : "false", title: "מועדפים באים ראשונים ברשימות, ואפשר לקבל התראה כשהם כותבים. ההגדרות בהגדרות האישיות.", onclick: function () { setFav(id, !isFav(id), false); toast(isFav(id) ? "נוסף למועדפים" : "הוסר מהמועדפים"); } }, icon("star"), isFav(id) ? "הסרה מהמועדפים" : "הוספה למועדפים") : null,
           !mine && !u.admin && id !== AI ? blockControls(id) : null,
-          mine && PERSONAL_SETTINGS ? h("button", { class: "btn quiet sm", type: "button", onclick: function () { go("__settings"); } }, "הגדרות אישיות") : null,
-          mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null)) :
+          null)) :
       h("div", { class: "profile-head panel" },
         avatar(id, "xl"),
         h("div", { class: "pinfo" },
@@ -590,7 +610,13 @@
     );
   }
 
-  function profileModal() {
+  // "עריכת הפרופיל" as a page of its own (Moshe 22.11.2026): the same form, with a quiet "חזרה"; saving or cancelling goes back to the profile
+  function renderEditProfile() {
+    return h("div", { class: "main edit-profile-page" },
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { goProfile(state.me); } }, "חזרה"), h("h2", { text: "עריכת הפרופיל" })),
+      profileModal(true));
+  }
+  function profileModal(asPage) {
     var u = me();
     var photo = u.photo || "";
     var prev = h("span", { id: "pf-prev" }, avatar(state.me, "xl"));
@@ -610,10 +636,10 @@
       if (!LIVE && !validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; return; }
       if (!LIVE && state.users.some(function (x) { return x.id !== u.id && (x.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה אצל חבר אחר."; return; }
       u.email = em; u.title = titleIn.value.trim(); u.bio = bioIn.value.trim(); if (PROFILE_PHOTOS) u.photo = photo || undefined;
-      save(); ui.modal = null; render(); toast("הפרופיל עודכן");
+      save(); ui.modal = null; if (asPage) goProfile(state.me); else render(); toast("הפרופיל עודכן");
     }
-    return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "עריכת הפרופיל", onsubmit: submit },
-      h("h3", { text: "עריכת הפרופיל" }),
+    return h("form", asPage ? { class: "panel edit-profile", "aria-label": "עריכת הפרופיל", onsubmit: submit } : { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "עריכת הפרופיל", onsubmit: submit },
+      asPage ? null : h("h3", { text: "עריכת הפרופיל" }),
       PROFILE_PHOTOS ? h("div", { class: "row", style: "gap:16px" }, prev,
         h("div", { class: "field", style: "flex:1" }, h("label", { for: "pf-photo" }, "תמונת פרופיל"), file,
           photo ? h("button", { class: "act", type: "button", style: "align-self:flex-start", onclick: function () {
@@ -625,8 +651,8 @@
       h("label", { class: "field", for: "pf-bio" }, "על עצמי", bioIn),
       err,
       h("div", { class: "row end" },
-        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, "שמירה")));
+        h("button", { class: "btn quiet", type: "button", onclick: asPage ? function () { goProfile(state.me); } : closeModal }, "ביטול"),
+        h("button", { class: asPage ? "btn btn-main" : "btn", type: "submit" }, "שמירה")));
   }
 
   function newThreadForm(s, fixedKind, opts) {

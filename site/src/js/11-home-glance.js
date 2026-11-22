@@ -552,7 +552,7 @@
     var u = me();
     if (!ui.learnEdit) return h("div", { class: "learn-edit" },
       u.learningNow ? learningLine(u, "learning-now big") : h("span", { class: "learning-none", text: "עוד לא כתבת מה אתה לומד כעת." }),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.learnEdit = true; renderMain(); setTimeout(function () { var i = document.getElementById("learn-in"); if (i) i.focus(); }, 0); } }, "עדכון ״לומד כעת״"));
+      h("button", { class: "act learn-upd", type: "button", onclick: function () { ui.learnEdit = true; renderMain(); setTimeout(function () { var i = document.getElementById("learn-in"); if (i) i.focus(); }, 0); } }, "עדכון"));
     var inp = h("input", { id: "learn-in", type: "text", maxlength: "60", value: u.learningNow || "", placeholder: "למשל: מסכת שבת, פרק כלל גדול", "aria-label": "לומד כעת" });
     function done(v) { u.learningNow = v; ui.learnEdit = false; save(); render(); toast(v ? "עודכן" : "נוקה"); }
     return h("form", { class: "learn-edit", onsubmit: function (e) { e.preventDefault(); done(inp.value.trim().slice(0, 60)); } },

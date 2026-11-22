@@ -587,3 +587,18 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-on { display: flex; justify-content: space-between; align-items: center; margin: 0 20px; padding: 10px 0 8px; font-size: .95rem; }
 .key-on .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-inline-end: 8px; vertical-align: middle; }
 .key-on .act { color: var(--muted); }
+/* the member's own actions on his page (Moshe 22.11.2026; 14-members-profile-publish: profileActions): rows with a sign, a blue name and a line,
+   fine lines between them, no frames; "יציאה מהחשבון" alone at the end, small and grey. "עריכת הפרופיל" is a page of its own (__editprofile) */
+.pf-actions { margin-top: 10px; }
+.pf-actions ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pf-actions li { border-bottom: 1px solid var(--line); }
+.pf-actions li button { display: grid; grid-template-columns: 22px 1fr; column-gap: 10px; width: 100%; text-align: start; background: none; border: 0; padding: 9px 2px; font: inherit; cursor: pointer; color: var(--ink); }
+.pf-actions li button .ic { grid-row: span 2; align-self: center; width: 16px; height: 16px; fill: none; stroke: var(--accent); }
+.pf-actions li button b { font-weight: 600; color: var(--accent); font-size: .93rem; }
+.pf-actions li button small { color: var(--muted); font-size: .8rem; }
+.pf-actions li button:hover b, .pf-actions li button:focus-visible b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.pf-actions .pf-foot { display: flex; margin-top: 10px; }
+.pf-actions .pf-out { background: none; border: 0; padding: 0; font: inherit; font-size: .84rem; color: var(--muted); cursor: pointer; }
+.pf-actions .pf-out:hover { color: var(--accent); }
+.learn-edit .learn-upd { background: none; border: 0; padding: 0; font: inherit; font-size: .9rem; color: var(--accent); cursor: pointer; }
+.edit-profile-page .edit-profile { max-width: 640px; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
