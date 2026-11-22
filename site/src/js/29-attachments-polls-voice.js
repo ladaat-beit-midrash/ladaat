@@ -878,6 +878,9 @@
     else { var fr = new FileReader(); fr.onload = function () { a.data = fr.result; delete a.uploading; renderMain(); }; fr.onerror = fail; fr.readAsDataURL(blob); }
   }
   function voiceOnly(p) { return VOICE_MARK.test(String(p.text || "").trim()) && (p.files || []).some(function (a) { return a.voice; }); }
+  // the text of a recording opens where the message is: the page, and the floating chat too (Moshe 23.11.2026: in the chats, private and
+  // general, as in the forum). It is shown only beside the message itself, so only those who may see the message see it
+  function vpRedraw() { renderMain(); if (typeof renderDock === "function" && ui.dockSpace) renderDock(); }
   function voiceEl(a, p) {
     var id = a.path || (p.id + "|" + a.name), total = a.dur || 0;
     var peaks = a.peaks && a.peaks.length ? a.peaks : new Array(VOICE_BARS).fill(45);
@@ -924,17 +927,17 @@
     var tx = voiceTx[id], box = null;
     if (tx && (tx.text || tx.err || tx.busy)) box = h("div", { class: "vp-tx" },
       h("div", { class: "vp-tx-top" }, h("span", { class: "vp-tx-h", text: "טקסט ההקלטה" }),
-        tx.busy ? null : h("button", { class: "act vp-tx-x", type: "button", onclick: function () { delete voiceTx[id]; renderMain(); } }, "סגירה")),
+        tx.busy ? null : h("button", { class: "act vp-tx-x", type: "button", onclick: function () { delete voiceTx[id]; vpRedraw(); } }, "סגירה")),
       tx.busy ? h("div", { class: "where", text: "מתמלל…" }) : tx.err ? h("div", { class: "err", text: tx.err }) : h("div", { class: "vp-tx-t", text: txPlain(tx.text) }),
       tx.text ? aiNote() : null);
     var txBtn = !a.path && LIVE ? null : h("button", { class: "act vp-txbtn" + (a.path && voiceSaved[a.path] ? " has-tx" : ""), "data-file": a.path || null, style: a.path && voiceSaved[a.path] ? "color:var(--accent)" : null, type: "button", title: tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", "aria-label": tx && tx.text ? "הסתרת הטקסט" : "טקסט ההקלטה", disabled: !!(tx && tx.busy), onclick: function () {
-      if (tx && tx.text) { delete voiceTx[id]; renderMain(); return; }
+      if (tx && tx.text) { delete voiceTx[id]; vpRedraw(); return; }
       // already written (by this member or another): shown at once, from the saved text
-      if (a.path && voiceSaved[a.path]) { voiceTx[id] = { text: voiceSaved[a.path] }; renderMain(); return; }
-      if (!LIVE) { voiceTx[id] = { err: "התמלול פועל באתר עצמו, לא בגרסת ההדגמה." }; renderMain(); return; }
-      voiceTx[id] = { busy: true }; renderMain();
-      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: a.path }).then(function (r) { voiceTx[id] = { text: r.text }; if (a.path) voiceSaved[a.path] = r.text; renderMain(); },
-        function (e) { voiceTx[id] = { err: calmErr(e, "voice text", "לא הצלחנו לכתוב את ההקלטה כרגע. נסה שוב בעוד רגע.") }; renderMain(); });
+      if (a.path && voiceSaved[a.path]) { voiceTx[id] = { text: voiceSaved[a.path] }; vpRedraw(); return; }
+      if (!LIVE) { voiceTx[id] = { err: "התמלול פועל באתר עצמו, לא בגרסת ההדגמה." }; vpRedraw(); return; }
+      voiceTx[id] = { busy: true }; vpRedraw();
+      window.LADAAT_DB.ai({ action: "transcribe", post: p.id, file: a.path }).then(function (r) { voiceTx[id] = { text: r.text }; if (a.path) voiceSaved[a.path] = r.text; vpRedraw(); },
+        function (e) { voiceTx[id] = { err: calmErr(e, "voice text", "לא הצלחנו לכתוב את ההקלטה כרגע. נסה שוב בעוד רגע.") }; vpRedraw(); });
     } }, icon("textlines"));
     return h("div", { class: "vp" }, h("div", { class: "vp-row" }, btn, wave, time, speed, txBtn), box);
   }
