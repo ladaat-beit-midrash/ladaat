@@ -187,10 +187,14 @@
   // exception to "no arrows on the site", only inside this guide. A step's picture is a file in site\pwa (copied beside the page by
   // build.ps1), and the arrow's tip is at x%, y% of the picture; "dir" is where it points ("nw", up and left, by default; "ne", "sw", "se"). A step with no
   // picture yet keeps its small drawing. More steps may be added here as the pictures come; the text of each step is kept with it
+  // (Moshe's own screenshots, made small; in the last one the key and the project's number are covered with solid blocks)
   var KEY_STEPS = [
-    { text: "נכנסים לדף המפתחות של Google, עם חשבון Google שלך.", link: true, shot: null },   // e.g. { src: "key-step-1.png", x: 62, y: 40, dir: "nw" }
-    { text: "לוחצים על ״Create API key״.", shot: null },
-    { text: "מעתיקים את המפתח שנוצר, ומדביקים אותו כאן למטה.", shot: null }];
+    { text: "נכנסים לדף המפתחות של Google, עם חשבון Google שלך, ולוחצים שם על ״Create API key״.", link: true, sk: 0 },
+    { text: "בחלון שנפתח בוחרים ״Create API key in new project״, ולוחצים ״Create key״.", shot: { src: "key-step-1.png", x: 74.5, y: 73.4, dir: "se" } },
+    { text: "נותנים לפרויקט שם, למשל ״לדעת״, ולוחצים ״Create project״.", shot: { src: "key-step-2.png", x: 69, y: 66.7, dir: "se" } },
+    { text: "הפרויקט נוצר. לוחצים שוב ״Create key״.", shot: { src: "key-step-3.png", x: 74.6, y: 74.4, dir: "se" } },
+    { text: "המפתח מוכן. לוחצים ״Copy key״, והוא מועתק.", shot: { src: "key-step-4.png", x: 79.9, y: 90.4, dir: "se" } },
+    { text: "חוזרים לכאן, מדביקים את המפתח בתיבה שלמטה ולוחצים ״חיבור״." }];
   // an arrow 46px long, drawn as plain shapes, its tip on the point
   function keyArrow(dir) {
     var NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
@@ -243,11 +247,13 @@
           : "המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       er);
     var inp = h("input", { dir: "ltr", type: "text", autocomplete: "off", spellcheck: "false", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
+    // the English words of Google's page, in their quotes, stay whole and in their order inside the Hebrew line
+    function keyText(t) { return String(t).split(/״([A-Za-z][^״]*)״/).map(function (x, j) { return j % 2 ? h("bdi", { dir: "ltr", text: "״" + x + "״" }) : x; }); }
     function step(st, i) {
       var link = st.link ? h("a", { class: "btn sm", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת דף המפתחות") : null;
       return h("li", { class: st.shot ? "has-shot" : null },
-        st.shot ? keyShot(st.shot) : h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[i] || KEY_FRAME)),
-        h("span", null, h("b", { text: (i + 1) + "." }), st.text, link));
+        st.shot ? keyShot(st.shot) : st.sk != null ? h("span", { class: "key-sk", "aria-hidden": "true" }, keySketch(KEY_SK[st.sk])) : h("span", { class: "key-sk none" }),
+        h("span", null, h("b", { text: (i + 1) + "." }), keyText(st.text), link));
     }
     return h("form", { class: "panel prefs-panel key-panel", onsubmit: function (e) {
       e.preventDefault();

@@ -700,7 +700,7 @@ Deno.serve(async (req) => {
     if (body.action === "key_status") { const { data: st } = await admin.rpc("ai_key_status", { p_member: me }); return reply(st || { on: false }); }
     if (body.action === "key_set") {
       const key = String(body.key || "").replace(/\s+/g, "");
-      if (!/^[A-Za-z0-9_\-]{30,80}$/.test(key)) return reply({ error: "זה לא נראה כמו מפתח של Gemini. מפתח מתחיל בדרך כלל ב-AIza, ואורכו כ-39 תווים." }, 400);
+      if (!/^[A-Za-z0-9_.\-]{30,200}$/.test(key)) return reply({ error: "זה לא נראה כמו מפתח של Gemini. כדאי להעתיק אותו שוב בכפתור ״Copy key״, ולהדביק כאן." }, 400);
       const { data: can } = await admin.rpc("ai_key_try", { p_member: me });
       if (can === false) return reply({ error: "היו הרבה ניסיונות חיבור בשעה האחרונה. אפשר לנסות שוב בעוד שעה." }, 429);
       let ok = false, status = 0;

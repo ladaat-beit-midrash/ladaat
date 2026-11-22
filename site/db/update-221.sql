@@ -64,7 +64,7 @@ create or replace function public.ai_key_save(p_member uuid, p_key text, p_last4
 language plpgsql security definer set search_path = public, vault as $$
 declare old uuid; sid uuid;
 begin
-  if p_member is null or coalesce(p_key, '') !~ '^[A-Za-z0-9_\-]{30,80}$' then raise exception 'bad key'; end if;
+  if p_member is null or coalesce(p_key, '') !~ '^[A-Za-z0-9_.\-]{30,200}$' then raise exception 'bad key'; end if;
   select secret_id into old from member_ai_keys where member_id = p_member;
   if old is not null and exists (select 1 from vault.secrets where id = old) then
     perform vault.update_secret(old, p_key);

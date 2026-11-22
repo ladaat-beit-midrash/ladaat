@@ -11,7 +11,7 @@ const { STAGING, sql } = require("./api");
 const lib = require(path.join(__dirname, "..", "e2e", "lib.js"));
 let bad = 0;
 const fail = (m) => { bad++; console.log("נכשל: " + m); };
-const FAKE = "TESTfake" + "Q".repeat(31);
+const FAKE = "AQ.TESTfake" + "Q".repeat(40);   // the new form of Google's keys, with a dot
 (async () => {
   const ss = await lib.session("single"), s = ss.s;
   const me = ss.id || s.user.id;
