@@ -300,7 +300,7 @@
       return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), h("div", { class: "heart-lbl", text: "איך זה נוגע בי" }), inp,
         h("div", { class: "heart-row" }, h("span", { text: "רשות, לא חובה · עד 240 תווים" }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { done(false); } }, "ביטול"),
-          h("button", { class: "act", type: "button", style: "color:var(--accent)", onclick: function () { done(true); } }, "שמירה")));
+          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { done(true); } }, "שמירה")));
     }
     if (p.heart) return h("div", { class: "heart-line" }, h("div", { class: "heart-rule" }), onceHint("heart"),
       h("div", { class: "heart-lbl" }, "איך זה נוגע בי",
