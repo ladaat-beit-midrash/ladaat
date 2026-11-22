@@ -137,7 +137,7 @@
   function renderBugs() {
     var list = bugList(), open = list.filter(function (b) { return b.status !== "resolved"; }), done = list.filter(function (b) { return b.status === "resolved"; });
     var reports = (state.contacts || []).filter(function (c) { return c.type === "bug"; }).sort(function (a, b) { return b.ts - a.ts; });
-    var repOpen = reports.filter(function (c) { return c.status === "new"; }), repDone = reports.filter(function (c) { return c.status !== "new"; });
+    var repOpen = reports.filter(function (c) { return c.status !== "done"; }), repDone = reports.filter(function (c) { return c.status === "done"; });
     function row(b) {
       var info = bugInfo(b);
       return h("li", null,
@@ -234,31 +234,58 @@
     wrap.appendChild(link);
     return wrap;
   }
+  // the update and the question to the member (Moshe 23.11.2026, a standing rule; update-225): written by עוזר AI in the member's own chat
+  // with it. "טופל ושלח עדכון" marks it handled and sends the answer; "שאלה לחבר" asks him there, and his answer comes back to this card
+  function contactTalk(c) {
+    if (!LIVE || !c.by || !window.LADAAT_DB.client) return null;
+    var box = h("textarea", { class: "ct-reply", rows: "2", placeholder: c.status === "done" ? "עדכון נוסף לחבר" : "תשובה לחבר, או שאלה אליו", "aria-label": "תשובה לחבר" });
+    function send(fn, what) {
+      var t = box.value.trim();
+      if (!t) { box.focus(); toast("צריך לכתוב קודם " + (what === "ask" ? "את השאלה" : "את התשובה")); return; }
+      window.LADAAT_DB.client.rpc(fn, { p_id: c.id, p_reply: what === "ask" ? undefined : t, p_question: what === "ask" ? t : undefined }).then(function (r) {
+        if (r && r.error) { toast("לא נשלח: " + r.error.message); return; }
+        if (what === "ask") { c.status = "waiting"; c.ask = t; c.askAt = Date.now(); c.answer = ""; adminLog("שאל את " + user(c.by).name + " על פנייה: " + t.slice(0, 60)); toast("השאלה נשלחה לחבר בצ'אט עוזר AI"); }
+        else { c.status = "done"; c.reply = t; c.replyAt = Date.now(); c.handledAt = c.handledAt || Date.now(); adminLog("ענה ל" + user(c.by).name + " וסימן כטופלה: " + t.slice(0, 60)); toast("העדכון נשלח לחבר בצ'אט עוזר AI"); }
+        box.value = ""; render();
+      }, function () { toast("לא נשלח. נסה שוב בעוד רגע."); });
+    }
+    return h("div", { class: "ct-talk" },
+      box,
+      h("div", { class: "row end" },
+        h("button", { class: "act", type: "button", onclick: function () { send("contact_ask", "ask"); } }, icon("chat"), "שאלה לחבר"),
+        h("button", { class: "act", type: "button", onclick: function () { send("contact_reply", "reply"); } }, icon("tick"), c.status === "done" ? "שליחת עדכון" : "טופל ושלח עדכון")));
+  }
   // one contact, as a card: in "פניות להנהלה", and a report of a fault in "תקלות ותיקונים"
   function contactItem(c) {
-    return h("div", { class: "panel inbox-item" + (c.status === "new" ? " new" : "") },
+    return h("div", { class: "panel inbox-item" + (c.status !== "done" ? " new" : "") },
       h("div", { class: "row", style: "gap:10px" }, avatar(c.by),
         h("div", { style: "flex:1;min-width:0" },
           h("div", { class: "row", style: "gap:8px" }, nameBtn(c.by), h("span", { class: "ct-badge ct-" + c.type, text: contactLabel(c.type) }),
-            c.status === "new" ? h("span", { class: "new-chip", text: "חדשה" }) : h("span", { class: "where", text: "טופלה " + ago(c.handledAt) })),
+            c.status === "new" ? h("span", { class: "new-chip", text: c.answer ? "החבר ענה" : "חדשה" })
+            : c.status === "waiting" ? h("span", { class: "where", text: "מחכה לתשובת החבר" })
+            : h("span", { class: "where", text: "טופלה " + ago(c.handledAt) })),
           h("div", { class: "where", text: dfmt.format(c.ts) + " · " + ago(c.ts) }))),
       c.subject ? h("b", { class: "inbox-subj", text: cleanPaste(c.subject) }) : null,
       bodyEl(cleanPaste(c.text)),
       c.type === "bug" ? inboxShot(c) : null,
+      c.ask ? h("p", { class: "ct-line" }, h("span", { class: "where", text: "שאלה לחבר" + (c.askAt ? " · " + ago(c.askAt) : "") + ": " }), c.ask) : null,
+      c.answer ? h("p", { class: "ct-line ct-answer" }, h("span", { class: "where", text: "החבר ענה" + (c.answerAt ? " · " + ago(c.answerAt) : "") + ": " }), c.answer) : null,
+      c.reply ? h("p", { class: "ct-line" }, h("span", { class: "where", text: "נשלח עדכון" + (c.replyAt ? " · " + ago(c.replyAt) : "") + ": " }), c.reply) : null,
+      contactTalk(c),
       h("div", { class: "row end" },
         h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
-        c.status === "new"
+        c.status !== "done"
           ? h("button", { class: "act", type: "button", onclick: function () {
               c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
               if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
               adminLog("סימן כטופלה פנייה של " + user(c.by).name + " (" + contactLabel(c.type) + ")"); save(); render(); toast("הפנייה סומנה כטופלה");
-            } }, icon("tick"), "סימון כטופלה")
+            } }, icon("tick"), LIVE && c.by ? "סימון כטופלה בלי עדכון" : "סימון כטופלה")
           : h("button", { class: "act", type: "button", onclick: function () { c.status = "new"; save(); render(); } }, icon("reply"), "החזרה לפתוחות")));
   }
   function renderInbox() {
     // a report of a fault lives in "תקלות ותיקונים" (Moshe 19.11.2026); here the requests, suggestions and the rest
     var all = (state.contacts || []).filter(function (c) { return c.type !== "bug"; })
-      .sort(function (a, b) { return (a.status === "new" ? 0 : 1) - (b.status === "new" ? 0 : 1) || b.ts - a.ts; });
+      .sort(function (a, b) { return (a.status !== "done" ? 0 : 1) - (b.status !== "done" ? 0 : 1) || b.ts - a.ts; });
     var fresh = all.filter(function (c) { return c.status === "new"; }).length;
     return h("div", { class: "main adm" },
       h("div", { class: "head" },

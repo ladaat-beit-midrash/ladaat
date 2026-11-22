@@ -613,3 +613,8 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .pf-actions .pf-out:hover { color: var(--accent); }
 .learn-edit .learn-upd { background: none; border: 0; padding: 0; font: inherit; font-size: .9rem; color: var(--accent); cursor: pointer; }
 .edit-profile-page .edit-profile { max-width: 640px; display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; }
+/* a contact card in the management (update-225): the question, the member's answer and the update, one quiet line each; the box for the answer */
+.inbox-item .ct-line { margin: 6px 0 0; font-size: .95rem; line-height: 1.6; }
+.inbox-item .ct-answer { font-weight: 600; }
+.inbox-item .ct-talk { margin: 10px 0 0; }
+.inbox-item .ct-talk textarea { width: 100%; min-height: 54px; box-sizing: border-box; font: inherit; }

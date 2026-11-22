@@ -696,7 +696,9 @@
       else if (s.key === "issue") st.issue = s.value || null;
       else if (s.key === "inactive") st.inactiveCfg = s.value || {};   // the days before a warm word and before the management is asked (update-66)   // "הסוגיה שעל הפרק", an option; absent = off
     });
-    contacts.forEach(function (c) { st.contacts.push({ id: c.id, by: c.created_by, type: c.type, subject: c.subject || "", text: c.text, ts: T(c.created_at), status: c.status, handledAt: T(c.handled_at), handledBy: c.handled_by }); });
+    contacts.forEach(function (c) { st.contacts.push({ id: c.id, by: c.created_by, type: c.type, subject: c.subject || "", text: c.text, ts: T(c.created_at), status: c.status, handledAt: T(c.handled_at), handledBy: c.handled_by,
+      // the update and the question to the member, in his chat with עוזר AI (update-225)
+      reply: c.reply || "", replyAt: T(c.reply_at), ask: c.ask || "", askAt: T(c.ask_at), answer: c.answer || "", answerAt: T(c.answer_at) }); });
     apps.forEach(function (a) {
       st.applications.push({ id: a.id, name: a.name, email: a.email, title: a.title || "", bio: a.bio, background: a.background || "", photo: a.photo_url || undefined,
         prefs: a.prefs || {}, status: a.status, ts: T(a.created_at), decidedAt: T(a.decided_at), decidedBy: a.decided_by, inviteId: a.invite_id || undefined,

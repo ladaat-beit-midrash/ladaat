@@ -878,7 +878,7 @@ Deno.serve(async (req) => {
     // only what needs the strong model goes to Claude. The site decides, not the member (body.engine is not read here). Going to Claude costs
     // the member credits, so the member is asked first, always (Moshe 18.11.2026: "שיאשר קודם"; code "needs_strong", and the click comes back
     // with body.strong). settings.ai.triage = false turns the whole step off
-    const triage = kind === "post" && c.triage !== false && body.strong !== true && route === "claude" && !!PROVIDERS.gemini;
+    let triage = kind === "post" && c.triage !== false && body.strong !== true && route === "claude" && !!PROVIDERS.gemini;
     if (triage) route = "gemini";
     const chosenGemini = !triage && body.strong !== true && body.engine === "gemini" && route === "claude" && b.memberGemini !== false && !!MAX_CHOSEN[kind] && !!PROVIDERS.gemini;
     if (chosenGemini) route = "gemini";
@@ -887,6 +887,13 @@ Deno.serve(async (req) => {
     // העוזר (ask) ובתשובה אחרי ״כן״ למחיר (post עם strong) אין שלב החלטה חינמי, ולכן לפני כל חיוב: סימן במילים, ואז אישור ב-Gemini
     // החינמי (במכסה האוטומטית). פנייה נשמרת ב-contacts, והחבר מקבל ״הבנתי, הועבר לטיפול.״ בלי שום קרדיט
     let preSite = false;
+    // the member's answer to a question about his contact (update-225: contact_answer_catch already joined it to the contact): no new
+    // contact and no long answer, only a short word that it was passed on
+    let preAnswer = false;
+    if (kind === "post" && ownRoom && isId(body.post?.replyTo)) {
+      const { data: ans } = await admin.from("contacts").select("id").eq("answer_post", body.post.replyTo).eq("created_by", me).limit(1);
+      if (ans?.length) { preAnswer = true; paid = false; route = "gemini"; triage = false; }
+    }
     if (paid && (kind === "ask" || kind === "post") && !triage) {
       const all = turns.map((t) => t.content).join("\n"), ri0 = all.lastIndexOf("הבקשה של "), re0 = ri0 < 0 ? -1 : all.indexOf("\n\nבצע את הבקשה", ri0);
       const mine = kind === "ask" ? String(turns[turns.length - 1]?.content || "") : ri0 < 0 ? all.slice(-600) : all.slice(ri0, re0 < 0 ? undefined : re0);
@@ -957,6 +964,7 @@ Deno.serve(async (req) => {
     const strongAsk = route === "gemini" && MEMBER_STRONG.includes(kind) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
+    if (preAnswer) a = { text: "תודה. צירפתי את זה לפנייה שלך, וההנהלה תמשיך משם.", tin: 0, tout: 0 };
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
     const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
     if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
