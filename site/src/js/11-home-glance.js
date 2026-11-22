@@ -783,7 +783,7 @@
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
           h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול.")),
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."), hanukkahLine()),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           allItems().forEach(function (x) { (state.reads[state.me] = state.reads[state.me] || {})[x.key] = Date.now(); });

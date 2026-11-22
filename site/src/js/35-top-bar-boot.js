@@ -207,3 +207,53 @@
       if (!on && y > 80) root.classList.add("top-slim"); else if (on && y < 12) root.classList.remove("top-slim");
     }, { passive: true });
   })();
+  // ----- Hanukkah (Moshe 22.11.2026): a small hanukiyah in gold under "לדעת" in the top bar, and a quiet line on the home page -----
+  // All by the Hebrew calendar, in Jerusalem's time: from the evening of 24 Kislev (the first candle, after sunset, taken as 16:40 in the winter)
+  // one more candle each evening, and gone after "זאת חנוכה" (the eighth day). The night is the Hebrew date of the evening: after sunset, tomorrow's
+  var CHAN_FMT = null, CHAN_ORD = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שביעי", "שמיני"];
+  function hanukkahNight(now) {
+    try {
+      CHAN_FMT = CHAN_FMT || new Intl.DateTimeFormat("en-u-ca-hebrew", { timeZone: "Asia/Jerusalem", month: "long", day: "numeric" });
+      var t = now ? new Date(now) : new Date();
+      var hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hour12: false }).format(t).split(":");
+      if (+hm[0] * 60 + +hm[1] >= 16 * 60 + 40) t = new Date(+t + 864e5);   // after sunset the evening belongs to the next day
+      for (var back = 0; back < 8; back++) {
+        var p = CHAN_FMT.formatToParts(new Date(+t - back * 864e5)), mo = "", dy = 0;
+        p.forEach(function (x) { if (x.type === "month") mo = x.value; if (x.type === "day") dy = +x.value; });
+        if (mo === "Kislev" && dy === 25) return back + 1;
+      }
+    } catch (e) {}
+    return 0;
+  }
+  function hanukkahText(n) { return "נר " + CHAN_ORD[n - 1] + " של חנוכה"; }
+  // the hanukiyah, drawn in code: eight thin candles, tonight's lit from the right with a soft flame, the shamash a little higher
+  function hanukiyah(n) {
+    var NS = "http://www.w3.org/2000/svg", g = 8.4, svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "-5 -1.2 76 24"); svg.setAttribute("class", "chan-menorah"); svg.setAttribute("aria-hidden", "true");
+    function el(tag, a) { var e = document.createElementNS(NS, tag); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); svg.appendChild(e); return e; }
+    function flame(x, y) { el("path", { class: "fl", d: "M" + (x + 1) + " " + y + "c1.8 2.4 1.8 4.3 0 6.5c-1.8-2.2-1.8-4.1 0-6.5z" }); }
+    for (var i = 0; i < 8; i++) { var x = 8 * g - i * g - 4.8, lit = i < n; el("rect", { class: lit ? "cd on" : "cd", x: x, y: 12, width: 1.9, height: 8.4, rx: .7 }); if (lit) flame(x, 3.8); }
+    var sx = 4 * g - 1.1; el("rect", { class: "cd on", x: sx, y: 7.8, width: 1.9, height: 12.6, rx: .7 }); flame(sx, -.4);
+    el("rect", { class: "base", x: -3.6, y: 20.4, width: 8 * g + 2.4, height: 1, rx: .5 });
+    return svg;
+  }
+  // the quiet line on the home page, under "שלום" (11-home-glance)
+  function hanukkahLine() {
+    var n = hanukkahNight(); if (!n) return null;
+    chanPaint();   // the top bar too, whenever the home page is drawn
+    var d = document.createElement("div"), fl = document.createElement("span"), tx = document.createElement("span");
+    d.className = "chan-line"; fl.className = "chan-flame"; fl.setAttribute("aria-hidden", "true"); tx.textContent = hanukkahText(n);
+    d.appendChild(fl); d.appendChild(tx); return d;
+  }
+  // the top bar: put in, changed or taken away by itself, every few minutes (the evening's candle comes without a reload)
+  function chanPaint() {
+      var box = document.querySelector("header.top .brand-box"); if (!box) return;
+      var n = hanukkahNight(), cur = box.querySelector(".chan-top");
+      if (!n) { if (cur) cur.remove(); return; }
+      if (cur && cur.getAttribute("data-n") === String(n)) return;
+      var d = document.createElement("div"); d.className = "chan-top"; d.setAttribute("data-n", String(n)); d.title = hanukkahText(n);
+      d.setAttribute("role", "img"); d.setAttribute("aria-label", hanukkahText(n)); d.appendChild(hanukiyah(n));
+      if (cur) cur.replaceWith(d); else box.appendChild(d);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", chanPaint); else chanPaint();
+  setInterval(chanPaint, 5 * 60 * 1000);
