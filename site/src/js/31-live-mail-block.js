@@ -27,25 +27,34 @@
     if (!window.LADAAT_DB || !window.LADAAT_DB.sendState) return;
     document.querySelectorAll(".send-mark").forEach(function (el) { paintMark(el, window.LADAAT_DB.sendState(el.dataset.pid)); });
   }
+  // A live redraw keeps the reader's place by the message at the top of what they see, not by a count of pixels (Moshe 22.11.2026: "הצ'אט
+  // הכללי עדיין קופץ מדי פעם בגלילה"). What changed above it (a mark, a picture, the "new messages" line, a bubble drawn again) moved the
+  // page: the browser's own anchoring kept the place, and the old restore by pixels then undid it. A reader at the end stays at the end
+  function keepReading(sc, fn) {
+    if (!sc) { fn(); return; }
+    var top = sc.getBoundingClientRect().top, near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+    var a = near ? null : [].find.call(sc.querySelectorAll("[id^='post-']"), function (p) { return p.getBoundingClientRect().bottom > top + 1; });
+    var id = a && a.id, off = a ? a.getBoundingClientRect().top - top : 0;
+    fn();
+    if (near) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight > 1) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
+    var b = id && document.getElementById(id);
+    if (b) { var d = b.getBoundingClientRect().top - top - off; if (Math.abs(d) >= 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); }
+  }
   // replaces only the messages of the open chat or discussion; false when this screen is something else
   function softLive() {
     var dockDone = softDock(), s = space(ui.space);
     if (!s) return dockDone;
     try {
-      var sc = document.getElementById("scroller"), y = sc ? sc.scrollTop : 0;
+      var sc = document.getElementById("scroller");
       var list = document.getElementById("bubbles"), t = s.kind === "forum" && ui.thread && thread(ui.thread);
       if (list && s.kind === "chat") {
-        var near = sc ? sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140 : false, own = list.scrollHeight - list.scrollTop - list.clientHeight < 140;
-        // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat)
-        mergeList(list, renderChat(s).querySelector("#bubbles"));
-        if (own && list.scrollHeight - list.scrollTop - list.clientHeight > 1) list.scrollTop = list.scrollHeight;
-        // the page keeps its place at once (no smooth glide), so a live redraw never shows as a movement
-        var want = near ? sc.scrollHeight - sc.clientHeight : y;
-        if (sc && Math.abs(sc.scrollTop - want) >= 1) sc.scrollTo({ top: near ? sc.scrollHeight : y, behavior: "instant" });
+        // the list on the screen stays, and only new or changed bubbles go into it (mergeList, 18-chat); the place is kept at once, by the
+        // message being read (keepReading), so a live redraw never shows as a movement
+        keepReading(sc, function () { mergeList(list, renderChat(s).querySelector("#bubbles")); });
         return true;
       }
       var posts = document.querySelector(".main .posts");
-      if (posts && t) { posts.replaceWith(renderThread(s, t).querySelector(".posts")); if (sc) sc.scrollTo({ top: y, behavior: "instant" }); return true; }
+      if (posts && t) { keepReading(sc, function () { posts.replaceWith(renderThread(s, t).querySelector(".posts")); }); return true; }
     } catch (e) {}
     return false;
   }

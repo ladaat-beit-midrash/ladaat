@@ -525,6 +525,34 @@
     if (resumeY) backY = resumeY;
     if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid, sid);
     function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
+    // Where the new page lands, decided once, as soon as it is drawn: a link's message, a chat's last message, or in a discussion the
+    // message the member stopped at ("המשך מאיפה שעצרת") or the first not read. preLand puts the page there in the same moment it is
+    // drawn, inside the animated page change, so the page arrives at its place: it is never seen at its top first and then jumping there
+    // (Moshe 22.11.2026, asked again and again: "הדף קופץ כמה פעמים עד שהוא מגיע למקום"). flash then only holds it there
+    function landing() {
+      if (pid) return { id: pid, link: true };
+      var s = space(sid);
+      if (s && s.kind === "chat") { var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child"); return target ? { el: target } : null; }
+      // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place).
+      // "המשך מאיפה שעצרת" (Moshe 15.11.2026): a discussion the member left in the middle opens at the message they were reading, with a
+      // quiet "כאן עצרת" over it (and over the first unread message when the page lands there). A member who had reached the end goes on as
+      // before: to the first message not read yet, if there is one
+      var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") ? stopGet(tid) : null;
+      var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
+      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) return { id: stop.p, resume: true };
+      if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread")) {
+        var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
+        if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
+      }
+      return null;
+    }
+    function preLand() {
+      var L = go.landing = landing(); if (!L) return;
+      var el = L.el || document.getElementById("post-" + L.id); if (!el) return;   // a message not drawn yet: flash waits for it
+      if (L.el) { el.scrollIntoView({ block: "center", behavior: "instant" }); return; }
+      var fold = el.querySelector(".body.folded"); if (fold) { (ui.unfold = ui.unfold || {})[L.id] = true; fold.classList.remove("folded"); var fm = el.querySelector(".fold-more"); if (fm) fm.remove(); }
+      var sc = scrollerOf(el); if (sc && sc !== document.scrollingElement) sc.scrollTo({ top: sc.scrollTop + landOff(el, sc), behavior: "instant" });
+    }
     // no animated transition while the guided tour is open (it measures the new page right away) or when the window is not in focus
     if (FEATURES.luxe && !STILL && document.startViewTransition && mainEl.isConnected && document.visibilityState === "visible" && ui.tour == null && document.hasFocus()) {
       // luxury layer: Mac-style move between pages; a message just clicked grows into the page it opens
@@ -534,7 +562,7 @@
       if (tap) { mainEl.style.viewTransitionName = "none"; tap.style.viewTransitionName = "lx-main"; }
       var drawn = false, shrinkRow = null; go.drawing = true;
       var vt = vtTrack(document.startViewTransition(function () {
-        drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place();
+        drawn = true; go.drawing = false; mainEl.style.viewTransitionName = ""; render(); place(); preLand();
         // back to the list from a discussion: the page closes into the row it was opened from, when that row is on the screen
         if (!tap && leftThread && !tid) {
           var row = mainEl.querySelector('.thread-row[data-t="' + leftThread + '"]'), rr = row && row.getBoundingClientRect();
@@ -553,7 +581,7 @@
       });
     } else {
       mainEl.classList.add("enter"); clearTimeout(go.t); go.t = setTimeout(function () { mainEl.classList.remove("enter"); }, 450);
-      render(); place();
+      render(); place(); preLand();
     }
     setTimeout(function () {
       // a link to one message: once the new page is drawn (the animated change draws it a moment later), it lands on the message
@@ -568,29 +596,15 @@
         }, function () { toast("ההודעה לא נטענה. אפשר לנסות שוב"); });
         return;
       }
-      var s = space(sid);
-      if (s && s.kind === "chat") {
-        var target = document.querySelector(".new-divider") || document.querySelector("#bubbles > :last-child");
-        // the chat page lands on its last message at once: a smooth scroll here moved the messages for almost a second, and a ⋯ being pressed slid out from under the pointer (Moshe 13.11.2026)
-        if (target) target.scrollIntoView({ block: "center", behavior: "instant" });
-      }
-      // a forum thread opens at the first message the member has not read yet (not when going back, which returns to its place)
-      if (topPill) topPill.hidden = true;
-      // "המשך מאיפה שעצרת" (Moshe 15.11.2026): a discussion the member left in the middle opens at the message they were reading, with a
-      // quiet "כאן עצרת" over it (and over the first unread message when the page lands there). Opening a discussion marks it read, so without this a long one left halfway opened again at its top.
-      // A member who had reached the end goes on as before: to the first message not read yet, if there is one
-      var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat") ? stopGet(tid) : null;
-      var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
-      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) {
-        flash(stop.p, true); resumeMark(stop.p); showTopPill();
-      } else if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !(s && s.kind === "chat")) {
-        var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
-        if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) {
-          // the same steady landing as a link: held in place while pictures and older messages above it still load
-          flash(first.id.replace(/^post-/, ""), true); resumeMark(first.id.replace(/^post-/, ""));
-          showTopPill();
-        }
-      }
+      // the place decided when the page was drawn (preLand): the chat is there already; a discussion's message is held there by flash.
+      // An animated change that has not drawn yet is waited for, as a link's landing does
+      (function after(n) {
+        if (go.drawing && n < 12) { setTimeout(function () { after(n + 1); }, 30); return; }
+        var L = go.landing !== undefined ? go.landing : landing(); go.landing = undefined;
+        if (topPill) topPill.hidden = true;
+        if (L && L.el) L.el.scrollIntoView({ block: "center", behavior: "instant" });
+        else if (L && L.resume) { flash(L.id, true); resumeMark(L.id); showTopPill(); }
+      })(0);
     }, 30);
   }
 

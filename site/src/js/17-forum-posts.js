@@ -258,6 +258,13 @@
   // change still running), puts its top just under the discussion's sticky bar, and keeps it there for a few seconds while pictures and
   // older messages above it load and push it down; a wheel, a key or a click of the member's own ends the holding at once.
   // instant: on arrival from another page (go); a jump inside the same page glides there first.
+  // where a landed message stands: a chat bubble in the middle of its talk, a message just under the discussion's sticky bar
+  function landOff(el, sc) {
+    var sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
+    if (el.classList.contains("bubble")) return er.top + er.height / 2 - (sr.top + sc.clientHeight / 2);
+    var nav = sc.querySelector(".thread-nav"), top = sr.top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
+    return er.top - top;
+  }
   function flash(id, instant, tries) {
     var el = document.getElementById("post-" + id);
     if (!el) {
@@ -277,11 +284,7 @@
     var bubble = el.classList.contains("bubble");
     function off() {
       var cur = document.getElementById("post-" + id); if (cur && cur !== el) el = cur;
-      var sr = sc.getBoundingClientRect(), er = el.getBoundingClientRect();
-      // a chat bubble sits in the middle of its talk; a message stands just under the discussion's sticky bar
-      if (bubble) return er.top + er.height / 2 - (sr.top + sc.clientHeight / 2);
-      var nav = sc.querySelector(".thread-nav"), top = sr.top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
-      return er.top - top;
+      return landOff(el, sc);
     }
     // still arriving above the message: older messages of the discussion, or pictures not loaded yet
     function settling() {
@@ -292,17 +295,27 @@
     }
     var stop = false, start = Date.now(), quiet = Date.now(), EVS = ["wheel", "keydown", "mousedown", "touchstart"];
     function quit() { stop = true; }
-    function done() { EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
+    var watch = [], glideTill = 0;
+    // the move that keeps the message in place, within what the scroller can do: a message near the end of a talk cannot come to its middle,
+    // and is then simply left where it is (not asked to move again and again)
+    function keep(min) { var d = off(), to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d)); if (Math.abs(to - sc.scrollTop) > min) { sc.scrollTo({ top: to, behavior: "instant" }); quiet = Date.now(); } }
+    function fix() { if (stop || Date.now() < glideTill || (!el.isConnected && !document.getElementById("post-" + id))) return; keep(1); }
+    function done() { watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
     flash.stop = quit;
     EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
     var glide = !instant && !STILL;
+    glideTill = glide ? Date.now() + 650 : 0;
+    // every child of the scroller is watched for its size, also one drawn again later (a bubble merged in anew: its picture loads after)
+    var ro = window.ResizeObserver ? new ResizeObserver(fix) : null, seeAll = function () { if (ro) [].forEach.call(sc.children, function (c) { ro.observe(c); }); };
+    if (ro) { seeAll(); watch.push(ro); }
+    if (window.MutationObserver) { var mo = new MutationObserver(function () { seeAll(); fix(); }); mo.observe(sc, { childList: true, subtree: true }); watch.push(mo); }
     // the scroller glides by its own CSS (scroll-behavior: smooth), so the holding moves are said to be instant
     sc.scrollTo({ top: sc.scrollTop + off(), behavior: glide ? "smooth" : "instant" });
     // after the glide (if any), the place is held for at least 3 seconds, and on while anything above it still loads (12 at most):
     // whatever grows above the message, it stays where it landed
     setTimeout(function hold() {
       if (stop || (!el.isConnected && !document.getElementById("post-" + id))) { done(); return; }
-      var d = off(); if (Math.abs(d) > 2) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); quiet = Date.now(); }
+      keep(2);
       var now = Date.now();
       if (now - start < 12000 && (now - start < 3000 || settling() || now - quiet < 1500)) setTimeout(hold, 50); else done();
     }, glide ? 650 : 50);

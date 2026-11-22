@@ -1,7 +1,8 @@
 // The whole of Supabase on this computer, just enough for the real client library to talk to: REST, sign-in and a real WebSocket for the live connection.
 // The page is the real build, with the real db.js and the real library, so what is tested is what members run. Nothing leaves this computer.
 // Run: node site\tools\tests\fake-server.js [path to supabase.js]     then open http://127.0.0.1:8794
-// Control and watch: /debug (what happened), /debug/drop (cut every socket), /debug/refuse?n=3 (refuse the next joins), /debug/push (a new post arrives live)
+// Control and watch: /debug (what happened), /debug/drop (cut every socket), /debug/refuse?n=3 (refuse the next joins), /debug/push (a new post arrives live;
+// ?space=<id>&thread=<id>&files=<json> sends it to another place, e.g. the chat)
 // --recent=90: the page reads in recent mode (config recentDays), and the forum and a chat get an old history to ask for
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const SITE = path.join(__dirname, "..", ".."), PUBLIC = path.join(SITE, "public");
@@ -155,7 +156,7 @@ http.createServer((req, res) => {
   if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
   if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
   if (p === "/debug/refuse") { refuseNext = +u.searchParams.get("n") || 1; return json(res, 200, { refuseNext }); }
-  if (p === "/debug/push") { const r = { id: crypto.randomUUID(), space_id: SP, thread_id: TH, author: OTHER, text: u.searchParams.get("text") || "הודעה חיה", created_at: new Date().toISOString() }; db.posts.push(r); push("posts", r); return json(res, 200, { pushed: r.id }); }
+  if (p === "/debug/push") { const sp = u.searchParams.get("space"); const r = { id: crypto.randomUUID(), space_id: sp || SP, thread_id: sp ? u.searchParams.get("thread") || null : TH, author: OTHER, text: u.searchParams.get("text") || "הודעה חיה", files: JSON.parse(u.searchParams.get("files") || "[]"), created_at: new Date().toISOString() }; db.posts.push(r); push("posts", r); return json(res, 200, { pushed: r.id }); }
   if (p.startsWith("/auth/v1/user")) return json(res, 200, user);
   if (p.startsWith("/auth/v1/token")) return json(res, 200, { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user });
   if (p.startsWith("/auth/v1/logout")) { res.writeHead(204, CORS); return res.end(); }

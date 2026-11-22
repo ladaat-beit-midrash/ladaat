@@ -1,0 +1,169 @@
+// לדעת · jumps (Moshe 22.11.2026, asked again and again: "הדף קופץ כמה פעמים עד שהוא מגיע למקום"; "הצ'אט הכללי עדיין קופץ").
+// The real build (sitepublic: build first) on the fake server, with pictures that arrive 1-3 s late and real fonts, in a window in focus
+// (the animated page change runs only then). Every frame, after it is painted, records where the watched message stands, and every
+// scroll the page makes is logged with its caller. A visible jump is a move of more than 3 px of the watched message after it landed.
+//   A  a link inside the site to a message deep in a long discussion: what the animated change captures must already be the landing place
+//   C  the site opened straight on the link (from a mail, the bell in another tab)
+//   D  a returning member: the offline copy first, the server answering 0.4-1.5 s late, then the link
+//   B  the general chat (the side panel) read in the middle: six messages arrive live, two with pictures
+//   E  a link to a message of the chat: the landing in the panel
+// Exit code 1 when any of them shows a jump.   node site	ools	estsjumps.js [a|b|c|d|e|all]     OLD=1: the code of HEAD instead of sitepublic
+const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
+const ROOT = path.resolve(__dirname, "..", "..", "..");   // site/tools/tests → the project
+const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
+const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
+const WHICH = process.argv[2] || "all", PORT = 8885, U = "http://127.0.0.1:" + PORT;
+const SP = "00000000-0000-4000-8000-0000000000aa", CH = "00000000-0000-4000-8000-0000000000ab", ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002";
+const IMG = fs.readFileSync(path.join(ROOT, "media", "gevilim.jpg"));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DAY = 864e5, ago = (d) => new Date(Date.now() - d * DAY).toISOString();
+const rest = (t, body) => fetch(U + "/rest/v1/" + t, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const lorem = (n) => Array.from({ length: n }, (_, i) => ["בית המדרש", "סוגיא", "קושיא חזקה", "ותירוץ", "לכאורה", "ויש לעיין", "ברש״י שם", "והנה"][i % 8]).join(" ");
+const img = (k) => ({ name: "img" + k + ".jpg", type: "image/jpeg", size: IMG.length, path: "spaces/" + SP + "/" + ME + "/img-" + k + ".jpg" });
+async function seed() {
+  const LT = crypto.randomUUID(), posts = [];
+  await rest("threads", { id: LT, space_id: SP, kind: "thread", title: "דיון ארוך לבדיקת קפיצות", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(200) });
+  for (let i = 0; i < 120; i++) {
+    const old = i < 30, id = crypto.randomUUID();
+    posts.push({ id, space_id: SP, thread_id: LT, author: i % 3 ? OTHER : ME, text: (i + 1) + ". " + lorem(10 + (i * 7) % 60), files: i % 8 === 3 ? [img(i)] : [], created_at: old ? ago(200 - i) : ago(29 - (i - 30) * 0.3) });
+  }
+  for (const p of posts) await rest("posts", p);
+  const chat = [];
+  for (let i = 0; i < 70; i++) chat.push({ id: crypto.randomUUID(), space_id: CH, thread_id: null, author: i % 2 ? OTHER : ME, text: "צ'אט " + (i + 1) + " " + lorem(3 + (i * 5) % 25), files: i % 9 === 4 ? [img(1000 + i)] : [], created_at: ago(5 - i * 0.05) });
+  for (const p of chat) await rest("posts", p);
+  return { LT, target: posts[99].id, chat };
+}
+// in the page: every scroll the page makes (with its caller), and a frame-by-frame record of where a message stands
+const PROBE = () => {
+  window.__log = [];
+  const who = () => (new Error().stack || "").split("\n").slice(3, 6).map((s) => s.trim().replace(/^at /, "").split(" (")[0]).join(" < ");
+  for (const n of ["scrollTo", "scrollBy", "scrollIntoView"]) { const o = Element.prototype[n]; Element.prototype[n] = function (...a) { window.__log.push([Math.round(performance.now()), n, this.id || String(this.className).slice(0, 24), who()]); return o.apply(this, a); }; }
+  const d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+  Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get() { return d.get.call(this); }, set(v) { window.__log.push([Math.round(performance.now()), "scrollTop=", this.id || String(this.className).slice(0, 24), who()]); d.set.call(this, v); } });
+  // what the animated page change captures as the new page: where the watched message stands when its update step ends
+  if (document.startViewTransition) { const sv = document.startViewTransition.bind(document); document.startViewTransition = function (cb) { return sv(function () { const r = cb(); const el = window.__vtSel && document.querySelector(window.__vtSel()); const scr = document.getElementById("scroller"); (window.__vtAfter = window.__vtAfter || []).push(el && scr ? Math.round(el.getBoundingClientRect().top - scr.getBoundingClientRect().top) : "none"); return r; }); }; }
+  window.__track = (sel) => {
+    window.__vtSel = sel;
+    window.__rec = []; const t0 = performance.now();
+    const loop = () => { const el = document.querySelector(sel()); if (el) { let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc = sc || document.getElementById("scroller"); const r = el.getBoundingClientRect(), s = sc.getBoundingClientRect(); window.__rec.push([Math.round(performance.now() - t0), Math.round(r.top - s.top), r.top < s.bottom && r.bottom > s.top ? 1 : 0]); } else window.__rec.push([Math.round(performance.now() - t0), null, 0]);
+      const sc0 = document.getElementById("scroller"); if (sc0) { const top = sc0.getBoundingClientRect().top + 80; const first = [...document.querySelectorAll("[id^=post-]")].find((p) => p.getBoundingClientRect().bottom > top); (window.__view = window.__view || []).push([Math.round(performance.now() - t0), Math.round(sc0.scrollTop), first ? first.id.slice(5, 13) : (document.querySelector("#main h2") || {}).textContent || "-"]); } window.__raf = requestAnimationFrame(() => { const ch = new MessageChannel(); ch.port1.onmessage = loop; ch.port2.postMessage(0); }); };
+    loop();
+  };
+  // a cold arrival on a link: watched from the very first frame
+  const m = /^#m-(.+)$/.exec(location.hash); if (m) { const id = m[1]; const go = () => window.__track(() => "#post-" + id); if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go(); }
+};
+function jumps(rec, fromVisible) {
+  const xs = rec.filter((r) => r[1] != null); if (!xs.length) return { landed: false, frames: rec.length }; let start = fromVisible ? xs.findIndex((r) => r[2]) : 0; if (start < 0) return { landed: false };
+  const tail = xs.slice(start), end = tail[tail.length - 1][1], moves = [];
+  for (let i = 1; i < tail.length; i++) { const d = tail[i][1] - tail[i - 1][1]; if (Math.abs(d) > 3) moves.push([tail[i][0], d]); }
+  const settle = tail.findIndex((r, i) => tail.slice(i).every((x) => Math.abs(x[1] - end) <= 3));
+  return { landedAt: tail[0][0], jumps: moves.length, moves: moves.slice(0, 12), settledAt: tail[settle] ? tail[settle][0] : null, maxOff: Math.max(...tail.map((r) => Math.abs(r[1] - end))) };
+}
+(async () => {
+  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: "ignore" });
+  await wait(2500);
+  const data = await seed();
+  const b = await chromium.launch({ executablePath: exe, headless: true });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 860 }, serviceWorkers: "block" });
+  // signed links and the pictures themselves, the pictures 1-3 s late (as on a slow connection or a filter that scans them)
+  const imgRoute = async (route) => {
+    const r = route.request();
+    if (r.method() === "POST") {
+      let body = {}; try { body = JSON.parse(r.postData() || "{}"); } catch (e) {}
+      const one = (p) => ({ path: p, signedURL: "/object/sign/files/" + p + "?token=t", signedUrl: U + "/storage/v1/object/sign/files/" + p + "?token=t", error: null });
+      if (Array.isArray(body.paths)) return route.fulfill({ contentType: "application/json", body: JSON.stringify(body.paths.map(one)) });
+      const p = decodeURIComponent(new URL(r.url()).pathname.replace(/^.*\/object\/sign\/files\//, ""));
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ signedURL: one(p).signedURL }) });
+    }
+    await wait(1000 + Math.random() * 2000);
+    route.fulfill({ contentType: "image/jpeg", body: IMG, headers: { etag: '"x"' } });
+  };
+  await ctx.route(/\/storage\/v1\/object\/sign\//, imgRoute);
+  // OLD=1: the site's script and style as they are in HEAD (before this fix), for the same measurement
+  if (process.env.OLD) {
+    const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js"));
+    const k = require("child_process").execFileSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
+    const files = splitPage(k, padFor(k)).files, js = Object.keys(files).find((n) => n.endsWith(".js")), css = Object.keys(files).find((n) => n.endsWith(".css"));
+    await ctx.route(/\/app\/kikar\.[0-9a-f]+\.js$/, (r) => r.fulfill({ contentType: "text/javascript", body: files[js] }));
+    await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[css] }));
+  }
+  await ctx.addInitScript(PROBE);
+  ctx.on("page", async (p) => { try { const c = await ctx.newCDPSession(p); await c.send("Emulation.setFocusEmulationEnabled", { enabled: true }); } catch (e) {} });
+  const out = {};
+  if (WHICH === "a" || WHICH === "all") {
+    // A. from the home page, a link inside the site to message #100 of the long discussion
+    const pg = await ctx.newPage();
+    await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, data.target);
+    await wait(9000);
+    const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log, where: location.hash + " · " + ((document.querySelector("#main h2, #main h1") || {}).textContent || "") + " · posts " + document.querySelectorAll("[id^=post-]").length }));
+    console.log("A where:", r.where, "| toasts:", await pg.evaluate(() => (document.querySelector(".toast") || {}).textContent));
+    const vA = await pg.evaluate(() => { const scenes = []; (window.__view || []).forEach((x) => { const l = scenes[scenes.length - 1]; if (!l || Math.abs(l.y - x[1]) > 3 || l.first !== x[2]) scenes.push({ at: x[0], y: x[1], first: x[2], frames: 1 }); else l.frames++; }); return scenes.map((x) => x.at + "ms y=" + x.y + " top=" + x.first + " (" + x.frames + ")"); });
+    out.A = jumps(r.rec, true); out.A.scenes = vA.slice(0, 16); out.A.vtCaptured = await pg.evaluate(() => window.__vtAfter); out.A.finalTop = (r.rec.filter((x) => x[1] != null).pop() || [])[1]; out.A.vt = await pg.evaluate(() => document.hasFocus()); out.A.scrolls = r.log.length; out.A.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3].split(" < ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    await pg.close();
+  }
+  if (WHICH === "c" || WHICH === "all") {
+    // C. a cold arrival: the site opened straight on the link (from the mail, or the bell in another tab), fonts and data still on their way
+    const ctx2 = await b.newContext({ viewport: { width: 1440, height: 860 }, serviceWorkers: "block" });
+    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute);
+    await ctx2.addInitScript(PROBE);
+    const pg = await ctx2.newPage();
+    await pg.goto(U + "/#m-" + data.target, { waitUntil: "commit" }); await wait(10000);
+    const r = await pg.evaluate(() => ({ rec: window.__rec || [], log: window.__log, where: location.hash + " · posts " + document.querySelectorAll("[id^=post-]").length }));
+    const v = await pg.evaluate(() => { const scenes = []; (window.__view || []).forEach((x) => { const l = scenes[scenes.length - 1]; if (!l || Math.abs(l.y - x[1]) > 3 || l.first !== x[2]) scenes.push({ at: x[0], y: x[1], first: x[2], frames: 1 }); else l.frames++; }); return { scenes: scenes.filter((x) => x.frames > 1).map((x) => x.at + "ms y=" + x.y + " top=" + x.first + " (" + x.frames + ")"), imgs: [...document.querySelectorAll(".att-img img")].map((i) => i.complete && i.naturalWidth > 0 ? 1 : 0).join("") }; });
+    out.C = jumps(r.rec, true); out.C.scenes = v.scenes.slice(0, 14); out.C.imgs = v.imgs; out.C.where = r.where; out.C.scrolls = r.log.length; out.C.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3].split(" < ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    await ctx2.close();
+  }
+  if (WHICH === "d" || WHICH === "all") {
+    // D. a returning member: the offline copy opens first, the server answers 0.4-1.5 s late; then the link: the site opened straight on the link (from the mail, or the bell in another tab), fonts and data still on their way
+    const ctx2 = await b.newContext({ viewport: { width: 1440, height: 860 }, serviceWorkers: "block" });
+    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute);
+    await ctx2.addInitScript(PROBE);
+    const warm = await ctx2.newPage(); await warm.goto(U + "/", { waitUntil: "load" }); await wait(6000); await warm.close();
+    await ctx2.route(/\/rest\/v1\//, async (route) => { await wait(400 + Math.random() * 1100); route.continue(); });
+    const pg = await ctx2.newPage();
+    await pg.goto(U + "/#m-" + data.target, { waitUntil: "commit" }); await wait(10000);
+    const r = await pg.evaluate(() => ({ rec: window.__rec || [], log: window.__log, where: location.hash + " · posts " + document.querySelectorAll("[id^=post-]").length }));
+    const v = await pg.evaluate(() => { const scenes = []; (window.__view || []).forEach((x) => { const l = scenes[scenes.length - 1]; if (!l || Math.abs(l.y - x[1]) > 3 || l.first !== x[2]) scenes.push({ at: x[0], y: x[1], first: x[2], frames: 1 }); else l.frames++; }); return { scenes: scenes.filter((x) => x.frames > 1).map((x) => x.at + "ms y=" + x.y + " top=" + x.first + " (" + x.frames + ")"), imgs: [...document.querySelectorAll(".att-img img")].map((i) => i.complete && i.naturalWidth > 0 ? 1 : 0).join("") }; });
+    out.D = jumps(r.rec, true); out.D.scenes = v.scenes.slice(0, 14); out.D.imgs = v.imgs; out.D.where = r.where; out.D.scrolls = r.log.length; out.D.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3].split(" < ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    await ctx2.close();
+  }
+  if (WHICH === "b" || WHICH === "all") {
+    // B. the chat page, reading in the middle: 6 new messages arrive (two with pictures), the pictures load late
+    const pg = await ctx.newPage();
+    await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    await pg.evaluate((id) => { location.hash = "#m-" + id; }, data.chat[65].id); await wait(6000);
+    const before = await pg.evaluate(() => document.querySelectorAll(".bubbles .bubble").length);
+    const mid = await pg.evaluate(() => { const bs = [...document.querySelectorAll(".bubble[id^=post-]")]; const el = bs[Math.max(0, bs.length - 12)]; if (!el) return null; let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 2; window.__chatSc = sc.className || sc.id; return el.id.slice(5); });
+    const scrolled = mid ? "ok · " + await pg.evaluate(() => window.__chatSc) : "no bubbles";
+    await wait(4000);
+    await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); }, mid);
+    for (let i = 0; i < 6; i++) { await fetch(U + "/debug/push?space=" + CH + "&text=" + encodeURIComponent("חדשה " + i) + (i % 3 === 1 ? "&files=" + encodeURIComponent(JSON.stringify([img(5000 + i)])) : "")); await wait(1500); }
+    await wait(4000);
+    const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log }));
+    out.B = jumps(r.rec, false); out.B.after = await pg.evaluate(() => ({ bubbles: document.querySelectorAll(".bubbles .bubble").length, newest: [...document.querySelectorAll(".bubbles .bubble")].slice(-6).map((b) => b.textContent.replace(/s+/g, " ").slice(0, 12)).join(" | "), imgs: [...document.querySelectorAll(".bubbles img")].map((i) => i.complete && i.naturalWidth ? 1 : 0).join("") })); out.B.setup = scrolled + " · bubbles before " + before; out.B.scrolls = r.log.length; out.B.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3].split(" < ")[0]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    await pg.close();
+  }
+  if (WHICH === "e" || WHICH === "all") {
+    // E. a link to a chat message (the bell, the search): the landing in the chat panel, watched from the link itself
+    const pg = await ctx.newPage();
+    await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    const id = data.chat[50].id;
+    await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, id);
+    await wait(8000);
+    const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log }));
+    out.E = jumps(r.rec, true); out.E.scrolls = r.log.length; out.E.byWhom = Object.entries(r.log.reduce((a, x) => { const k = x[1] + " · " + x[3]; a[k] = (a[k] || 0) + 1; return a; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 14); out.E.timeline = r.log.filter((x) => !/^scrollTo$/.test(x[1]) || !/hold/.test(x[3])).slice(0, 20).map((x) => x[0] + " " + x[1] + " " + x[2] + " " + x[3].split(" < ")[0]);
+    await pg.close();
+  }
+  const bad = [];
+  // A: no jump after the landing, and the animated page change captured the landing place itself (within 40 px of where the message rests)
+  if (out.A && (out.A.landed === false || out.A.jumps || !(out.A.vtCaptured || []).length || out.A.vtCaptured.some((t) => typeof t !== "number" || Math.abs(t - out.A.finalTop) > 40))) bad.push("A");
+  for (const k of ["B", "C", "D", "E"]) if (out[k] && (out[k].landed === false || out[k].jumps)) bad.push(k);
+  if (process.env.VERBOSE) console.log(JSON.stringify(out, null, 1));
+  for (const k of Object.keys(out)) console.log((bad.some((b) => b[0] === k) ? "  ✗ " : "  ✓ ") + k + ": " + (out[k].landed === false ? "the message was not reached" : out[k].jumps + " visible jumps" + (out[k].maxOff != null ? ", at most " + out[k].maxOff + " px off" : "") + (out[k].vtCaptured ? ", the animated change captured it at " + out[k].vtCaptured.join("/") + " px" : "")));
+  console.log(bad.length ? "✗ jumps: " + bad.join(", ") : "✓ no jumps");
+  process.exitCode = bad.length ? 1 : 0;
+  await b.close(); srv.kill();
+})().catch((e) => { console.log("ERR", e.message); process.exit(1); });
