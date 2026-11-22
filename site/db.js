@@ -2167,7 +2167,9 @@
   // push: [{key, value (null: deleted), at}]; false when it did not go (the next save tries again)
   async function draftsPush(rows) {
     if (!meNow || !rows.length) return true;
-    var r = await sb.from("member_drafts").upsert(rows.map(function (x) { return { member_id: meNow, key: String(x.key).slice(0, 200), value: x.value == null ? null : String(x.value).slice(0, 200000), updated_at: new Date(x.at || Date.now()).toISOString() }; }), { onConflict: "member_id,key" });
+    // half an emoji (a lone surrogate, e.g. cut by slice) makes the whole request invalid json (22P02, 20.11): mend it first
+    var whole = function (s) { return s.toWellFormed ? s.toWellFormed() : s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "�"); };
+    var r = await sb.from("member_drafts").upsert(rows.map(function (x) { return { member_id: meNow, key: whole(String(x.key).slice(0, 200)), value: x.value == null ? null : whole(String(x.value).slice(0, 200000)), updated_at: new Date(x.at || Date.now()).toISOString() }; }), { onConflict: "member_id,key" });
     if (r.error) { if (!/member_drafts|does not exist|42P01/.test(String(r.error.message || "") + r.error.code)) logFail("drafts push", r.error); return false; }
     return true;
   }
