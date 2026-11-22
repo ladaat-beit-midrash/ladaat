@@ -265,11 +265,25 @@
   // for three seconds, the anchor message is put back where it was each time the list is drawn again above it
   // its own name: 18-chat.js has a keepPlace(sc, fn) of its own, and the later one replaced this one in the joined page, so an older-messages
   // load got the chat's version with this anchor as its "scroller" (sc.getBoundingClientRect is not a function, Moshe's report 18.11.2026)
-  function keepAnchor(anchor) {
-    var until = Date.now() + 3000;
+  // It never fights the member's own scrolling (Moshe 22.11.2026: "עיקר הבעיה הייתה בקפיצות שקורים בגלילה מהירה"): it used to put the
+  // message back every frame for three seconds, also while the member went on scrolling (and by setting scrollTop, which the scroller's
+  // smooth CSS turned into a glide), so a fast scroll stuck and sprang back. Now, while the message is the same element, the browser's
+  // own anchoring keeps it in place through what changes above it, and the scrolling is the member's: nothing is done. Only when the
+  // message is drawn anew (the list built again above it, which the anchoring cannot follow) is it put back where it stood a frame before
+  function keepAnchor(anchor, ms) {
+    var until = Date.now() + (ms || 3000), node = null, prevTop = anchor.top;
     (function frame() {
       var el = document.getElementById(anchor.id);
-      if (el) { var d = el.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) scrollerOf(el).scrollTop += d; }
+      if (el) {
+        var top = el.getBoundingClientRect().top;
+        if (el !== node) {
+          var d = top - prevTop, sc = scrollerOf(el);
+          // instant: the scroller glides by its CSS (scroll-behavior), and a glide is a move of its own
+          if (Math.abs(d) > 1) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); top = el.getBoundingClientRect().top; }
+          node = el;
+        }
+        prevTop = top;
+      }
       if (Date.now() < until) requestAnimationFrame(frame);
     })();
   }
@@ -286,7 +300,15 @@
   // a message eases in only when it arrives while its list is already on the screen. The first drawing of a chat or a discussion (opening it,
   // switching the side panel to it) shows its messages still: otherwise every one of them would rise at once and the whole list would jump
   var listDrawn = {}, freshQuiet = false;
-  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return freshQuiet ? "" : " fresh"; }
+  // ...and only when it really arrives: newer than every message shown before. An older one that comes into view (the earlier messages
+  // of a discussion opening above, the side panel laying earlier ones, older ones read from the server) appears in its place, still:
+  // rising 8 px as it eased in, the messages on the screen moved under the member's eyes while scrolling (Moshe 22.11.2026)
+  var newestShown = 0;
+  function freshPost(id, ts) {
+    if (shownPosts[id]) return ""; shownPosts[id] = 1;
+    var arrived = ts == null || ts > newestShown; if (ts > newestShown) newestShown = ts;
+    return freshQuiet || !arrived ? "" : " fresh";
+  }
   function quietFirst(key, draw) {
     var was = freshQuiet; freshQuiet = !listDrawn[key]; listDrawn[key] = 1;
     try { return draw(); } finally { freshQuiet = was; }

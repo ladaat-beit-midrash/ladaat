@@ -340,7 +340,15 @@
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     // the side panel draws the last messages of a long talk only (dockStart, 09-chat-dock), more as the member scrolls up
     var start = inDock ? dockStart(s) : 0, shown = start ? s.messages.slice(start) : s.messages;
-    var key = keyOf(s, null), seen = seenTs(key), divided = false;
+    var key = keyOf(s, null), seen = seenTs(key);
+    // the "הודעות חדשות" line stays by the message it was first drawn above, as long as the talk is read from the same point: drawn
+    // before the first new message among those shown, it moved up when earlier new ones came above (the side panel laying them, older
+    // ones read from the server), and the messages under it rose by its height while the member scrolled (Moshe 22.11.2026: jumps in
+    // the general chat in the side panel)
+    var nl = (ui.newLine = ui.newLine || {})[key], newAt = -1;
+    if (nl && nl.seen === seen) newAt = s.messages.findIndex(function (m) { return m.id === nl.id; });
+    if (newAt < start) { newAt = -1; for (var ni = start; ni < s.messages.length && newAt < 0; ni++) if (isNew(s.messages[ni], key, seen)) newAt = ni; }
+    if (newAt >= 0) ui.newLine[key] = { id: s.messages[newAt].id, seen: seen }; else delete ui.newLine[key];
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
     // which arrive on the live connection (update-48.sql lets a chat partner see them): nothing is polled. While this chat is open, the member's own
     // read time moves forward when a new message from the other arrives, so the other side sees the check.
@@ -371,10 +379,10 @@
         var target = m.replyTo && byId[m.replyTo];
         var q = m.quote || (target ? { author: target.author, text: snippet(target.text, 120) } : null);
         var divider = null;
-        if (!divided && isNew(m, key, seen)) { divided = true; divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
+        if (i === newAt) { divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },

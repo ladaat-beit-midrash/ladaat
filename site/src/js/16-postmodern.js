@@ -337,7 +337,7 @@
     var nf = faces.length;
     function faceEl(p) {
       var n = ((p.reactions || {})["❤️"] || []).length, joined = ((p.reactions || {})["❤️"] || []).indexOf(state.me) !== -1, mine = p.author === state.me;
-      return h("div", { class: "face" + freshPost(p.id), id: "post-" + p.id, "data-post": p.id },
+      return h("div", { class: "face" + freshPost(p.id, p.ts), id: "post-" + p.id, "data-post": p.id },
         h("div", { class: "face-bar", "aria-hidden": "true" }),
         h("div", { class: "face-who" }, avatar(p.author), nameBtn(p.author), moodMark(p)),
         contentEl(s, t, p),

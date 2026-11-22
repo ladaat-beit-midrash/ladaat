@@ -8461,11 +8461,25 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // for three seconds, the anchor message is put back where it was each time the list is drawn again above it
   // its own name: 18-chat.js has a keepPlace(sc, fn) of its own, and the later one replaced this one in the joined page, so an older-messages
   // load got the chat's version with this anchor as its "scroller" (sc.getBoundingClientRect is not a function, Moshe's report 18.11.2026)
-  function keepAnchor(anchor) {
-    var until = Date.now() + 3000;
+  // It never fights the member's own scrolling (Moshe 22.11.2026: "עיקר הבעיה הייתה בקפיצות שקורים בגלילה מהירה"): it used to put the
+  // message back every frame for three seconds, also while the member went on scrolling (and by setting scrollTop, which the scroller's
+  // smooth CSS turned into a glide), so a fast scroll stuck and sprang back. Now, while the message is the same element, the browser's
+  // own anchoring keeps it in place through what changes above it, and the scrolling is the member's: nothing is done. Only when the
+  // message is drawn anew (the list built again above it, which the anchoring cannot follow) is it put back where it stood a frame before
+  function keepAnchor(anchor, ms) {
+    var until = Date.now() + (ms || 3000), node = null, prevTop = anchor.top;
     (function frame() {
       var el = document.getElementById(anchor.id);
-      if (el) { var d = el.getBoundingClientRect().top - anchor.top; if (Math.abs(d) > 1) scrollerOf(el).scrollTop += d; }
+      if (el) {
+        var top = el.getBoundingClientRect().top;
+        if (el !== node) {
+          var d = top - prevTop, sc = scrollerOf(el);
+          // instant: the scroller glides by its CSS (scroll-behavior), and a glide is a move of its own
+          if (Math.abs(d) > 1) { sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); top = el.getBoundingClientRect().top; }
+          node = el;
+        }
+        prevTop = top;
+      }
       if (Date.now() < until) requestAnimationFrame(frame);
     })();
   }
@@ -8482,7 +8496,15 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // a message eases in only when it arrives while its list is already on the screen. The first drawing of a chat or a discussion (opening it,
   // switching the side panel to it) shows its messages still: otherwise every one of them would rise at once and the whole list would jump
   var listDrawn = {}, freshQuiet = false;
-  function freshPost(id) { if (shownPosts[id]) return ""; shownPosts[id] = 1; return freshQuiet ? "" : " fresh"; }
+  // ...and only when it really arrives: newer than every message shown before. An older one that comes into view (the earlier messages
+  // of a discussion opening above, the side panel laying earlier ones, older ones read from the server) appears in its place, still:
+  // rising 8 px as it eased in, the messages on the screen moved under the member's eyes while scrolling (Moshe 22.11.2026)
+  var newestShown = 0;
+  function freshPost(id, ts) {
+    if (shownPosts[id]) return ""; shownPosts[id] = 1;
+    var arrived = ts == null || ts > newestShown; if (ts > newestShown) newestShown = ts;
+    return freshQuiet || !arrived ? "" : " fresh";
+  }
   function quietFirst(key, draw) {
     var was = freshQuiet; freshQuiet = !listDrawn[key]; listDrawn[key] = 1;
     try { return draw(); } finally { freshQuiet = was; }
@@ -12356,7 +12378,7 @@ function renderThreadBody(s, t) {
     var nf = faces.length;
     function faceEl(p) {
       var n = ((p.reactions || {})["❤️"] || []).length, joined = ((p.reactions || {})["❤️"] || []).indexOf(state.me) !== -1, mine = p.author === state.me;
-      return h("div", { class: "face" + freshPost(p.id), id: "post-" + p.id, "data-post": p.id },
+      return h("div", { class: "face" + freshPost(p.id, p.ts), id: "post-" + p.id, "data-post": p.id },
         h("div", { class: "face-bar", "aria-hidden": "true" }),
         h("div", { class: "face-who" }, avatar(p.author), nameBtn(p.author), moodMark(p)),
         contentEl(s, t, p),
@@ -12682,7 +12704,7 @@ function renderThreadBody(s, t) {
     var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "")
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
-    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
+    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id, p.ts), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
@@ -12801,16 +12823,9 @@ function renderThreadBody(s, t) {
       ui.thWin = ui.thWin || {}; ui.thWin[t.id] = (ui.thWin[t.id] || THREAD_WIN) + THREAD_STEP;
       renderMain();
       if (!aid) return;
-      // held there while the new messages settle above it: instantly (the scroller glides smoothly, and a glide would fight the hold),
-      // for up to two seconds, and let go at once when the member scrolls again, so the hold never fights their hand
-      var until = Date.now() + 2000, quit = false, EVS = ["wheel", "keydown", "mousedown"];
-      var stop = function () { quit = true; EVS.forEach(function (ev) { window.removeEventListener(ev, stop, true); }); };
-      setTimeout(function () { if (!quit) EVS.forEach(function (ev) { window.addEventListener(ev, stop, true); }); }, 120);
-      (function frame() {
-        var el = document.getElementById(aid);
-        if (el && !quit) { var d = el.getBoundingClientRect().top - top0; if (Math.abs(d) > 1) { var sc = scrollerOf(el); sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); } }
-        if (!quit && Date.now() < until) requestAnimationFrame(frame); else stop();
-      })();
+      // held there while the new messages settle above it, for two seconds, and never against the member's own scrolling: it went on
+      // with the wheel, and the hold let go at the first notch, so a shift that came a moment later was left (keepAnchor, 08)
+      keepAnchor({ id: aid, top: top0 }, 2000);
     }
     // by itself only when the member scrolls up towards it (a wheel up, ↑, PageUp, Home): never just because the discussion landed by it
     function up(e) {
@@ -13451,7 +13466,15 @@ function renderThreadBody(s, t) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     // the side panel draws the last messages of a long talk only (dockStart, 09-chat-dock), more as the member scrolls up
     var start = inDock ? dockStart(s) : 0, shown = start ? s.messages.slice(start) : s.messages;
-    var key = keyOf(s, null), seen = seenTs(key), divided = false;
+    var key = keyOf(s, null), seen = seenTs(key);
+    // the "הודעות חדשות" line stays by the message it was first drawn above, as long as the talk is read from the same point: drawn
+    // before the first new message among those shown, it moved up when earlier new ones came above (the side panel laying them, older
+    // ones read from the server), and the messages under it rose by its height while the member scrolled (Moshe 22.11.2026: jumps in
+    // the general chat in the side panel)
+    var nl = (ui.newLine = ui.newLine || {})[key], newAt = -1;
+    if (nl && nl.seen === seen) newAt = s.messages.findIndex(function (m) { return m.id === nl.id; });
+    if (newAt < start) { newAt = -1; for (var ni = start; ni < s.messages.length && newAt < 0; ni++) if (isNew(s.messages[ni], key, seen)) newAt = ni; }
+    if (newAt >= 0) ui.newLine[key] = { id: s.messages[newAt].id, seen: seen }; else delete ui.newLine[key];
     // read marks: in a private talk between two, a message of mine gets a check once the other member has read it. Built on the members' "reads" rows,
     // which arrive on the live connection (update-48.sql lets a chat partner see them): nothing is polled. While this chat is open, the member's own
     // read time moves forward when a new message from the other arrives, so the other side sees the check.
@@ -13482,10 +13505,10 @@ function renderThreadBody(s, t) {
         var target = m.replyTo && byId[m.replyTo];
         var q = m.quote || (target ? { author: target.author, text: snippet(target.text, 120) } : null);
         var divider = null;
-        if (!divided && isNew(m, key, seen)) { divided = true; divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
+        if (i === newAt) { divider = h("div", { class: "new-divider", text: "הודעות חדשות" }); }
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
-          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id), "data-post": m.id, id: "post-" + m.id,
+          divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
             oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },

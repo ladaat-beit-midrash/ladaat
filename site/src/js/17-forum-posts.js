@@ -98,7 +98,7 @@
     var quote = p.quote ? quoteBlock(p.quote, target ? target.id : null, "")
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
-    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id), "data-post": p.id, id: "post-" + p.id },
+    return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id, p.ts), "data-post": p.id, id: "post-" + p.id },
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
@@ -217,16 +217,9 @@
       ui.thWin = ui.thWin || {}; ui.thWin[t.id] = (ui.thWin[t.id] || THREAD_WIN) + THREAD_STEP;
       renderMain();
       if (!aid) return;
-      // held there while the new messages settle above it: instantly (the scroller glides smoothly, and a glide would fight the hold),
-      // for up to two seconds, and let go at once when the member scrolls again, so the hold never fights their hand
-      var until = Date.now() + 2000, quit = false, EVS = ["wheel", "keydown", "mousedown"];
-      var stop = function () { quit = true; EVS.forEach(function (ev) { window.removeEventListener(ev, stop, true); }); };
-      setTimeout(function () { if (!quit) EVS.forEach(function (ev) { window.addEventListener(ev, stop, true); }); }, 120);
-      (function frame() {
-        var el = document.getElementById(aid);
-        if (el && !quit) { var d = el.getBoundingClientRect().top - top0; if (Math.abs(d) > 1) { var sc = scrollerOf(el); sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); } }
-        if (!quit && Date.now() < until) requestAnimationFrame(frame); else stop();
-      })();
+      // held there while the new messages settle above it, for two seconds, and never against the member's own scrolling: it went on
+      // with the wheel, and the hold let go at the first notch, so a shift that came a moment later was left (keepAnchor, 08)
+      keepAnchor({ id: aid, top: top0 }, 2000);
     }
     // by itself only when the member scrolls up towards it (a wheel up, ↑, PageUp, Home): never just because the discussion landed by it
     function up(e) {
