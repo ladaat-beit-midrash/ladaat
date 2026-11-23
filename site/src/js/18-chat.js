@@ -59,7 +59,11 @@
   function swapBubbles(s, inDock) {
     var list = document.getElementById(inDock ? "bubbles-dock" : "bubbles"); if (!list) return false;
     var sc = inDock ? list : scrollerOf(list);
-    var atEnd = true, y = sc.scrollTop;   // a message the member sends always takes them to the end (Moshe 22.11.2026)
+    var atEnd = true, y = sc.scrollTop;
+    // already at the end (or nearly): the screen goes to the new bubble at once. A glide there first showed the bubble pushing the
+    // writing bar down by its own height and then sliding it back up, with every message sent (Yossi 22.11.2026: "רעידות כל הזמן בשורת
+    // הצ'אט"; measured: 108 px down and back in 0.2 s). A member who scrolled up still glides down to it
+    var wasAtEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 40;   // a message the member sends always takes them to the end (Moshe 22.11.2026)
     var freshPanel = renderChat(s, inDock), nl = freshPanel.querySelector("#" + list.id); if (!nl) return false;
     var oldPanel = list.closest(".chat-panel");
     // the list on the screen stays: only the new bubble (and any that changed) goes into it (mergeList)
@@ -73,7 +77,7 @@
     var oldBox = oldBar && oldBar !== fresh ? oldBar.querySelector("textarea, [contenteditable]") : null;
     if (oldBox) { if ("value" in oldBox && oldBox.tagName === "TEXTAREA") oldBox.value = ""; else oldBox.textContent = ""; }
     if (!inDock && Math.abs(sc.scrollTop - y) >= 1) sc.scrollTo({ top: y, behavior: "instant" });
-    if (atEnd) { toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop }; sc.scrollTo({ top: sc.scrollHeight, behavior: STILL || document.hidden ? "instant" : "smooth" }); }
+    if (atEnd) { toEndAt[list.id] = { t: Date.now(), from: sc.scrollTop }; sc.scrollTo({ top: sc.scrollHeight, behavior: wasAtEnd || STILL || document.hidden ? "instant" : "smooth" }); }
     afterPaint(function () {
       if (oldBox && newBar && oldBar.isConnected) {
         // what the member began to type in the meantime goes on in the new box
