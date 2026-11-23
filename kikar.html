@@ -6283,8 +6283,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
     }
     // the representative's word that the member's day is used (Moshe 22.11.2026): a blue button to the key page beside it
-    var keyCta = p.author === AI && /^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(String(p.text || ""))
-      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי")) : null;
+    // and the note the management sends (update-231): an AI message whose last line is "אפשר לחבר מפתח כאן:". Only a message of עוזר AI
+    // (by_ai, which no member can write), so no member can make the button
+    var aiT = p.author === AI ? String(p.text || "") : "";
+    var keyCta = aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
+      : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null;
     return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
   }
   // where a message lives: its space, its thread (null in a chat) and the list that holds it
@@ -9349,7 +9354,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("h3", { text: "בקצרה" }),
         h("ol", null,
           h("li", { text: "פותחים את העוזר בכפתור ״✦ עוזר AI״ שבראש הפורום או השיחה, ובוחרים ״שאלה״ או ״סיכום״." }),
-          free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + memberCap() + " פניות ביום לכל חבר." }) : null,
+          free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + memberCap() + " פניות ביום לכל חבר. עם מפתח AI אישי, בלי המגבלה הזו." }) : null,
           h("li", { text: "המשימות המעמיקות משולמות בקרדיטים, במחיר עלות. קונים אותם ב״קרדיטים ל-AI״ שבסרגל הצד." }),
           h("li", { text: "תוכן פרטי לא יוצא בלי אישור שלך, ושמות החברים מוחלפים בכינויים." })),
         h("div", { class: "row" },
@@ -9376,7 +9381,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("li", { text: "המשימות שרצות מעצמן לא נוגעות בתוכן פרטי לעולם." }),
         h("li", null, "בשירות החינמי של ", ltr("Gemini"), ", Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. ", ltr("Anthropic"), " אינה מאמנת את המודלים שלה על מה שנשלח אליה כך."))),
       sec("מגבלות", h("ul", null,
-        h("li", { text: "במשימות החינמיות כל חבר יכול לפנות עד " + memberCap() + " פעמים ביום. המכסה מתחדשת למחרת בבוקר. המספר נקבע לפי מה שהאתר יכול לתת ולפי מספר החברים הפעילים, או בידי ההנהלה." }),
+        h("li", { text: "במשימות החינמיות כל חבר יכול לפנות עד " + memberCap() + " פעמים ביום. המכסה מתחדשת למחרת בבוקר. המספר נקבע לפי מה שהאתר יכול לתת ולפי מספר החברים הפעילים, או בידי ההנהלה. עם מפתח AI אישי, בלי המגבלה הזו." }),
         h("li", { text: "לבית המדרש כולו יש גם מכסה יומית משותפת למשימות החינמיות. אם היא נגמרת, הן חוזרות למחרת." }),
         h("li", { text: "למשימות המעמיקות יש תקרת הוצאה חודשית לכל האתר, שההנהלה קובעת. אם מגיעים אליה, המשימות המעמיקות נחות עד תחילת החודש הבא, הקצרות ממשיכות כרגיל, והיתרה שלך נשמרת." }),
         h("li", { text: "הקרדיטים נמכרים לפי מה שבית המדרש שילם מראש. אם הם אוזלים לרגע, ההנהלה מחדשת אותם בקרוב." }))),
@@ -11048,8 +11053,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           } }, "ניתוק"));
       })),
       h("p", { class: "sub", text: keys.length > 1
-        ? "עוזר AI עונה לך דרך המפתחות שלך, אחד אחרי השני. כשהמכסה של כולם נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר."
-        : "עוזר AI עונה לך דרך המפתח שלך. כשהמכסה שלו נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר." }),
+        ? "המפתחות שלך קודם כול שלך: עוזר AI עונה לך דרכם, אחד אחרי השני, בלי המגבלה היומית של האתר. כשהמכסה של כולם נגמרת להיום, אתה ממשיך במכסה הרגילה של האתר."
+        : "המפתח שלך קודם כול שלך: כל עוד יש בו מכסה, עוזר AI עונה לך דרכו, בלי המגבלה היומית של האתר. כשהמכסה שלו נגמרת להיום, אתה ממשיך במכסה הרגילה של האתר." }),
       // on by default (Moshe 23.11.2026), and plain about it: on, and it can be turned off at any moment
       h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: !!keyState.donate, disabled: keyBusy, onchange: function (e) {
@@ -11057,8 +11062,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           keyCall({ action: "key_donate", on: on }, er).then(function () { toast(on ? "תודה. המפתח שלך יעזור גם לחברים אחרים" : "המפתח שלך כבר לא משמש חברים אחרים"); }, function () {});
         } }),
         h("span", null, "לאפשר לחברים אחרים להשתמש במפתח שלך", h("small", { text: keyState.donate
-          ? "דלוק. המפתח שלך עוזר לחברים אחרים כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
-          : "כבוי. אם תדליק, המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
+          ? "דלוק. אתה קודם: חברים אחרים מקבלים מהמפתח שלך רק מה שנשאר אחריך, כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
+          : "כבוי. אם תדליק, חברים אחרים יקבלו מהמפתח שלך רק מה שנשאר אחריך, כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       keyAdding || keys.length >= 5 ? null : h("div", { class: "key-more" },
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { keyAdding = true; renderMain(); } }, "הוספת מפתח נוסף"),
         h("span", { text: "מפתח נוסף עוזר רק אם הוא מפרויקט חדש ב-Google." })),
@@ -11098,7 +11103,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       adding ? h("h4", null, "מפתח נוסף") : head,
       adding
         ? h("p", { class: "key-warn" }, keyText("מפתח נוסף עוזר רק אם יצרת אותו בפרויקט חדש: בצעד 3 בוחרים ״Create API key in new project״, ובצעד 5 כותבים שם חדש. מפתח מאותו פרויקט חולק את אותה מכסה, ולא מוסיף כלום."))
-        : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
+        : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. עם המפתח שלך אין לך את המגבלה היומית של האתר: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
@@ -11106,7 +11111,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         adding ? h("button", { class: "act", type: "button", onclick: function () { keyAdding = false; renderMain(); } }, "ביטול") : null,
         h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
-      adding ? null : h("p", { class: "sub key-note", text: "אחרי החיבור, המפתח שלך יעזור גם לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות את זה בכל רגע." }),
+      adding ? null : h("p", { class: "sub key-note", text: "אחרי החיבור, המפתח שלך יעזור גם לחברים אחרים, רק ממה שנשאר אחריך. אפשר לכבות את זה בכל רגע." }),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
     return adding ? h("div", null, mine, form) : form;
   }
@@ -11160,9 +11165,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var box = h("div", { class: "modal key-note", role: "dialog", "aria-modal": "true", "aria-label": "עוזר AI, כמעט בלי מגבלה" },
       h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕"),
       h("h3", { text: "עוזר AI, כמעט בלי מגבלה" }),
-      h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך, ואז רוב השימוש בו יהיה בלי מכסה." }),
-      h("p", { text: "החיבור קל מאוד, כמה לחיצות בלבד. בהגדרות האישיות יש הדרכה שמראה בדיוק על מה ללחוץ." }),
-      h("p", { class: "legend", text: "נשמח מאוד אם תאפשר גם לחברים אחרים להשתמש במפתח שלך, כדי שגם הם ייהנו ממנו." }),
+      h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך. עם המפתח שלך אין לך את המגבלה היומית של האתר: כל עוד יש בו מכסה, הוא קודם כול שלך." }),
+      h("p", { text: "החיבור קל מאוד, כמה לחיצות בלבד. יש הדרכה שמראה בדיוק על מה ללחוץ." }),
+      h("p", { class: "legend", text: "נשמח מאוד אם תאפשר גם לחברים אחרים להשתמש במפתח שלך. הם יקבלו ממנו רק מה שנשאר אחריך." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: close }, "לא עכשיו"),
         h("button", { class: "btn", type: "button", onclick: function () {
@@ -11387,7 +11392,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         item("edit", "עריכת הפרופיל", "תמונה, תואר, רקע וכמה מילים עליך", function () { go("__editprofile"); }),
         PERSONAL_SETTINGS ? item("gear", "הגדרות אישיות", "קריאה, תצוגה, צליל והתראות", function () { go("__settings"); }) : null,
         showKey ? item("lock", keyOn ? "מפתח AI אישי: מחובר" : "הוספת מפתח AI אישי",
-          keyOn ? "עוזר AI עונה לך דרך המפתח שלך" : "עוזר AI עונה לך דרך המפתח שלך, במכסה החינמית שלו", function () { go("__aikey"); }) : null),
+          keyOn ? "המפתח שלך קודם, בלי המגבלה היומית של האתר" : "בלי המגבלה היומית של האתר, כל עוד יש במפתח מכסה", function () { go("__aikey"); }) : null),
       LIVE ? h("div", { class: "pf-foot" }, h("button", { class: "pf-out", type: "button", onclick: signOutNow }, "יציאה מהחשבון")) : null);
   }
   function renderProfile(id) {
@@ -19316,7 +19321,7 @@ function renderThreadBody(s, t) {
   // the representative could not answer (Moshe 22.11.2026): its own bubble in the conversation, written in the site with no model, and kept
   // as its post (update-230, ai_fail_post: one of two fixed texts only, in reply to the member's own message). Never a passing note
   var AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
-  var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
+  var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
   function aiFailBubble(s, t, replyToId, kind) {
     var id = uid("p"), post = { id: id, author: AI, text: kind === "cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, ts: Date.now(), reactions: {}, askedBy: state.me };
     if (replyToId) post.replyTo = replyToId;

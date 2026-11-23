@@ -173,6 +173,12 @@ function geminiKeys(c?: any): GKey[] {
   return out;
 }
 // a site key kept for one member (Moshe 23.11.2026, settings.ai.keyOwner: { "5": "<member id>" }): his own key, in every way
+// a key of his own: one he connected that Google has not refused, or a site key kept for him
+async function hasOwnKey(admin: any, c: any, member: string): Promise<boolean> {
+  if (keptKeys(c, member).length) return true;
+  const { data } = await admin.from("member_ai_keys").select("id").eq("member_id", member).eq("bad", false).limit(1);
+  return (data || []).length > 0;
+}
 function keptKeys(c: any, member: string | null): MKey[] {
   const kept = c?.keyOwner && typeof c.keyOwner === "object" ? c.keyOwner : {}, out: MKey[] = [];
   if (!member) return out;
@@ -470,7 +476,9 @@ const AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות
 // a key pasted into the chat (Moshe 23.11.2026): one fixed bubble that leads to the key page (03b draws the blue button beside it); the key
 // itself is never taken from the chat and kept, and it was hidden already (site/db.js keyHide, and the turns below)
 const AI_KEY_PASTED_TEXT = "נראה שהדבקת כאן מפתח. כדי לחבר אותו, לחץ על ״הוספת מפתח AI אישי״ והדבק אותו שם, בדף המפתח.\nכדאי למחוק את ההודעה עם המפתח.";
-const AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
+const AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
+// the same for a member who has a key of his own: his key's day is used too (Moshe 23.11.2026); 03b draws "למפתחות שלי" beside it
+const AI_CAP_KEY_TEXT = "המכסה של המפתח שלך נגמרה להיום, וגם המכסה היומית של האתר. שתיהן מתחדשות מחר בבוקר. אפשר להוסיף מפתח נוסף, מפרויקט חדש ב-Google.";
 const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד מתומללת. לעולם אל תכתוב שאינך יכול לשמוע או לקרוא הקלטה.\n" +
   "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
   "זהות: אתה עוזר AI, ולא אדם. לעולם אל תציג את עצמך כמי שלומד, אוכל, מתפלל, יש לו רב, משפחה, חוויות או רגשות. " +
@@ -1087,7 +1095,7 @@ Deno.serve(async (req) => {
         try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
         catch (e) {
           if (!(e instanceof AIError)) throw e;
-          if (e.code === "member_cap") { noAnswer = AI_CAP_TEXT; break; }
+          if (e.code === "member_cap") { noAnswer = (await hasOwnKey(admin, c, me)) ? AI_CAP_KEY_TEXT : AI_CAP_TEXT; break; }
           if (e.code === "free_quota") { noAnswer = AI_FAIL_TEXT; break; }
           if (e.code === "rate_limited" || e.code === "model_day") break;   // the gate has already waited and tried once: no second wait
         }
@@ -1153,7 +1161,7 @@ Deno.serve(async (req) => {
       if (strongAsk) { try { a = await PROVIDERS[route](turns, sys, json, { ...b, gate }); } catch (e2) { err = e2; } }
       // Gemini could not take a light task (its quota, the gate, or an error): the model router, open material only
       if (!a && route === "gemini" && ROUTER[kind] && openOnly) { const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null); if (r) { a = r; via = r.via; } }
-      if (!a && kind === "post" && isId(body.post?.id) && err instanceof AIError && err.code !== "needs_strong") a = { text: err.code === "member_cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, tin: 0, tout: 0 };
+      if (!a && kind === "post" && isId(body.post?.id) && err instanceof AIError && err.code !== "needs_strong") a = { text: err.code === "member_cap" ? ((await hasOwnKey(admin, c, me)) ? AI_CAP_KEY_TEXT : AI_CAP_TEXT) : AI_FAIL_TEXT, tin: 0, tout: 0 };
       if (!a) throw err;
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };

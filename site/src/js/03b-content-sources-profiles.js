@@ -475,8 +475,13 @@
         h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
     }
     // the representative's word that the member's day is used (Moshe 22.11.2026): a blue button to the key page beside it
-    var keyCta = p.author === AI && /^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(String(p.text || ""))
-      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי")) : null;
+    // and the note the management sends (update-231): an AI message whose last line is "אפשר לחבר מפתח כאן:". Only a message of עוזר AI
+    // (by_ai, which no member can write), so no member can make the button
+    var aiT = p.author === AI ? String(p.text || "") : "";
+    var keyCta = aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
+      : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null;
     return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
   }
   // where a message lives: its space, its thread (null in a chat) and the list that holds it

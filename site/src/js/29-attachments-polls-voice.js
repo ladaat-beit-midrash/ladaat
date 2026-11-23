@@ -603,7 +603,7 @@
   // the representative could not answer (Moshe 22.11.2026): its own bubble in the conversation, written in the site with no model, and kept
   // as its post (update-230, ai_fail_post: one of two fixed texts only, in reply to the member's own message). Never a passing note
   var AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
-  var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
+  var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
   function aiFailBubble(s, t, replyToId, kind) {
     var id = uid("p"), post = { id: id, author: AI, text: kind === "cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, ts: Date.now(), reactions: {}, askedBy: state.me };
     if (replyToId) post.replyTo = replyToId;

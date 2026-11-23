@@ -280,8 +280,8 @@
           } }, "ניתוק"));
       })),
       h("p", { class: "sub", text: keys.length > 1
-        ? "עוזר AI עונה לך דרך המפתחות שלך, אחד אחרי השני. כשהמכסה של כולם נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר."
-        : "עוזר AI עונה לך דרך המפתח שלך. כשהמכסה שלו נגמרת באותו יום, הוא ממשיך כרגיל דרך האתר." }),
+        ? "המפתחות שלך קודם כול שלך: עוזר AI עונה לך דרכם, אחד אחרי השני, בלי המגבלה היומית של האתר. כשהמכסה של כולם נגמרת להיום, אתה ממשיך במכסה הרגילה של האתר."
+        : "המפתח שלך קודם כול שלך: כל עוד יש בו מכסה, עוזר AI עונה לך דרכו, בלי המגבלה היומית של האתר. כשהמכסה שלו נגמרת להיום, אתה ממשיך במכסה הרגילה של האתר." }),
       // on by default (Moshe 23.11.2026), and plain about it: on, and it can be turned off at any moment
       h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: !!keyState.donate, disabled: keyBusy, onchange: function (e) {
@@ -289,8 +289,8 @@
           keyCall({ action: "key_donate", on: on }, er).then(function () { toast(on ? "תודה. המפתח שלך יעזור גם לחברים אחרים" : "המפתח שלך כבר לא משמש חברים אחרים"); }, function () {});
         } }),
         h("span", null, "לאפשר לחברים אחרים להשתמש במפתח שלך", h("small", { text: keyState.donate
-          ? "דלוק. המפתח שלך עוזר לחברים אחרים כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
-          : "כבוי. אם תדליק, המפתח שלך יעזור לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
+          ? "דלוק. אתה קודם: חברים אחרים מקבלים מהמפתח שלך רק מה שנשאר אחריך, כשהמכסה שלהם נגמרת" + (keyState.helped ? ", והשתמשו בו החודש " + keyState.helped + " פעמים" : "") + ". אפשר לכבות בכל רגע."
+          : "כבוי. אם תדליק, חברים אחרים יקבלו מהמפתח שלך רק מה שנשאר אחריך, כשהמכסה שלהם נגמרת. אפשר לכבות בכל רגע." }))),
       keyAdding || keys.length >= 5 ? null : h("div", { class: "key-more" },
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { keyAdding = true; renderMain(); } }, "הוספת מפתח נוסף"),
         h("span", { text: "מפתח נוסף עוזר רק אם הוא מפרויקט חדש ב-Google." })),
@@ -330,7 +330,7 @@
       adding ? h("h4", null, "מפתח נוסף") : head,
       adding
         ? h("p", { class: "key-warn" }, keyText("מפתח נוסף עוזר רק אם יצרת אותו בפרויקט חדש: בצעד 3 בוחרים ״Create API key in new project״, ובצעד 5 כותבים שם חדש. מפתח מאותו פרויקט חולק את אותה מכסה, ולא מוסיף כלום."))
-        : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. איתו עוזר AI עונה לך בלי להיעצר. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
+        : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. עם המפתח שלך אין לך את המגבלה היומית של האתר: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
       h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
@@ -338,7 +338,7 @@
         adding ? h("button", { class: "act", type: "button", onclick: function () { keyAdding = false; renderMain(); } }, "ביטול") : null,
         h("button", { class: "act", type: "button", onclick: keyHelp }, "לא הצלחתי"),
         h("span", { text: "עוזר AI יעזור לך, בחינם. אפשר לשלוח לו צילום מסך." })),
-      adding ? null : h("p", { class: "sub key-note", text: "אחרי החיבור, המפתח שלך יעזור גם לחברים אחרים כשהמכסה שלהם נגמרת. אפשר לכבות את זה בכל רגע." }),
+      adding ? null : h("p", { class: "sub key-note", text: "אחרי החיבור, המפתח שלך יעזור גם לחברים אחרים, רק ממה שנשאר אחריך. אפשר לכבות את זה בכל רגע." }),
       h("p", { class: "sub key-note", text: "המפתח נשמר מוצפן. אף אחד לא רואה אותו, גם לא ההנהלה." }));
     return adding ? h("div", null, mine, form) : form;
   }
@@ -392,9 +392,9 @@
     var box = h("div", { class: "modal key-note", role: "dialog", "aria-modal": "true", "aria-label": "עוזר AI, כמעט בלי מגבלה" },
       h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕"),
       h("h3", { text: "עוזר AI, כמעט בלי מגבלה" }),
-      h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך, ואז רוב השימוש בו יהיה בלי מכסה." }),
-      h("p", { text: "החיבור קל מאוד, כמה לחיצות בלבד. בהגדרות האישיות יש הדרכה שמראה בדיוק על מה ללחוץ." }),
-      h("p", { class: "legend", text: "נשמח מאוד אם תאפשר גם לחברים אחרים להשתמש במפתח שלך, כדי שגם הם ייהנו ממנו." }),
+      h("p", { text: "אפשר לחבר לעוזר AI מפתח חינמי משלך. עם המפתח שלך אין לך את המגבלה היומית של האתר: כל עוד יש בו מכסה, הוא קודם כול שלך." }),
+      h("p", { text: "החיבור קל מאוד, כמה לחיצות בלבד. יש הדרכה שמראה בדיוק על מה ללחוץ." }),
+      h("p", { class: "legend", text: "נשמח מאוד אם תאפשר גם לחברים אחרים להשתמש במפתח שלך. הם יקבלו ממנו רק מה שנשאר אחריך." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: close }, "לא עכשיו"),
         h("button", { class: "btn", type: "button", onclick: function () {
@@ -619,7 +619,7 @@
         item("edit", "עריכת הפרופיל", "תמונה, תואר, רקע וכמה מילים עליך", function () { go("__editprofile"); }),
         PERSONAL_SETTINGS ? item("gear", "הגדרות אישיות", "קריאה, תצוגה, צליל והתראות", function () { go("__settings"); }) : null,
         showKey ? item("lock", keyOn ? "מפתח AI אישי: מחובר" : "הוספת מפתח AI אישי",
-          keyOn ? "עוזר AI עונה לך דרך המפתח שלך" : "עוזר AI עונה לך דרך המפתח שלך, במכסה החינמית שלו", function () { go("__aikey"); }) : null),
+          keyOn ? "המפתח שלך קודם, בלי המגבלה היומית של האתר" : "בלי המגבלה היומית של האתר, כל עוד יש במפתח מכסה", function () { go("__aikey"); }) : null),
       LIVE ? h("div", { class: "pf-foot" }, h("button", { class: "pf-out", type: "button", onclick: signOutNow }, "יציאה מהחשבון")) : null);
   }
   function renderProfile(id) {
