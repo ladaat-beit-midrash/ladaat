@@ -160,6 +160,19 @@
     return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s); }));
   }
   // all the member's private forums, or all the private chats, as tiles: newest activity first (SIDE_LINKS)
+  // the circle of a private talk (Moshe 23.11.2026, from Yossi: "מדוע חלק מהחברים מסומנים בעיגול של השם וחלק לא?"): every talk has one.
+  // A talk with one member: that member's own circle, with both letters. A group: a circle in the same language, two rings and a very light
+  // paper of its own, the first letters of its name (or of its first two members), and a small sign of two people always at the same place on
+  // its rim. The talk with the AI helper: the helper's own sign. "side" is the size in the side bar, "tile" in the list of talks
+  function chatSign(s, where) {
+    var others = s.members.filter(function (m) { return m !== state.me; });
+    if (isAiChat(s) || !others.length) { var ai = avatar(AI); ai.classList.add("chat-sign", "cs-" + where); return ai; }
+    if (others.length === 1 && !s.name) { var one = avatar(others[0]); one.classList.add("chat-sign", "cs-" + where); return one; }
+    var name = s.name || others.slice(0, 2).map(function (id) { return first(id); }).join(" ");
+    var hu = avHue(s.id), g = h("span", { class: "av seal hued chat-sign grp cs-" + where, style: "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"),
+      "aria-hidden": "true", title: spaceTitle(s) }, h("span", { class: "grp-letters", text: initials(name) }), h("span", { class: "grp-badge" }, icon("people")));
+    return g;
+  }
   function renderSpaceTiles(kind) {
     var forum = kind === "forum";
     function lastOf(s) {
@@ -181,7 +194,7 @@
       }
       return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
         h("span", { class: "sp-top" },
-          forum ? h("span", { class: "bell-ic" }, icon("people")) : others.length === 1 && !s.name ? avatar(others[0], "sm") : h("span", { class: "bell-ic" }, icon("chat")),
+          forum ? h("span", { class: "bell-ic" }, icon("people")) : chatSign(s, "tile"),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
           n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
         h("p", { class: "sp-snip", text: snip }),
@@ -307,11 +320,7 @@
         h("div", null,
           myChats.length
             ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
-                var others = s.members.filter(function (m) { return m !== state.me; });
-                // the talk with the AI helper shows the helper's own sign, as beside its messages (Moshe 20.11.2026; it has no other member, so it was "1")
-                var sign = isAiChat(s) ? avatar(AI) : others.length === 1 && !s.name ? avatar(others[0], "sm") : mark(String(s.members.length));
-                if (isAiChat(s)) sign.classList.add("sm");
-                return item(s.id, sign, spaceTitle(s), spaceNew(s));
+                return item(s.id, chatSign(s, "side"), spaceTitle(s), spaceNew(s));
               }))
             : sideLine("עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); }),
           SIDE_LINKS && myChats.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__chats"); } }, "כל השיחות הפרטיות") : null),
