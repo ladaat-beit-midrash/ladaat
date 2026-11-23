@@ -507,6 +507,49 @@ html.chan-eve #side .side-cats, html.chan-eve .panel { background-color: color-m
   :root:not([data-theme="light"]).chan-eve #side .side-cats, :root:not([data-theme="light"]).chan-eve .panel { background-color: color-mix(in srgb, #e9c98a 3%, var(--surface)) !important; } }
 :root[data-theme="dark"].chan-eve body { background-color: color-mix(in srgb, #e9c98a 4%, var(--bg)) !important; }
 :root[data-theme="dark"].chan-eve #side .side-cats, :root[data-theme="dark"].chan-eve .panel { background-color: color-mix(in srgb, #e9c98a 3%, var(--surface)) !important; }
+/* The top bar in a narrow window (Moshe approved the mockup, 23.11.2026; Yossi's window of 529×638, the bar took 212 px, a third of it):
+   below 900 px the motto goes and the name is smaller, the tabs and the tools share one row; up to 760 px "כתיבה חדשה" and the member's
+   name show their sign only (the words stay in their title). 119 px at every width from 500 to 900; from 900 nothing changes */
+@media (max-width: 899.98px) {
+  .head-grid .motto, .head-grid .motto2 { display: none !important; }
+  .head-grid h1.brand { font-size: 2.1rem !important; line-height: 1.1 !important; }
+  .head-grid { row-gap: 2px !important; padding-top: 6px !important; padding-bottom: 6px !important; }
+  .head-grid .topnav, .head-grid .top-tools { margin-top: 0 !important; }
+}
+@media (max-width: 640px) {
+  .head-grid { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "brand brand" "nav tools" !important; }
+  .head-grid .topnav { justify-content: flex-start !important; }
+  .head-grid .top-tools { justify-content: flex-end !important; gap: 6px !important; }
+  #topnav button { padding: 8px 12px 10px !important; font-size: 1.02rem !important; }
+}
+/* "כתיבה חדשה" and the member's name: the sign only, the words in its title, up to 760 px. Wider, the tabs and the tools of one row ran into
+   each other (measured at 650 px: "מפגשים" over the tools, with the pin even under it) */
+@media (max-width: 760px) {
+  #pub { font-size: 0 !important; width: 38px; padding: 0 !important; justify-content: center; }
+  #pub svg { width: 15px !important; height: 15px !important; margin: 0 !important; }
+  #mebtn { font-size: 0 !important; padding: 0 3px !important; }
+}
+/* "נעץ" (Moshe 23.11.2026): only with the slimming bar chosen (sw-slimtop), a small quiet pin beside the tools, without a frame; pressed, the
+   bar stays whole (html.top-pinned, 35-top-bar-boot), pressed again it slims as before. The member's choice is kept (prefs.pinTop) */
+.top .pin-btn { display: none; }
+html.sw-slimtop .top .pin-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0 !important; background: none !important; box-shadow: none !important; color: var(--top-ink, currentColor); opacity: .62; cursor: pointer; border-radius: 50%; transition: opacity var(--m-fast, .15s) ease; }
+html.sw-slimtop .top .pin-btn:hover, html.sw-slimtop .top .pin-btn:focus-visible { opacity: 1; }
+html.sw-slimtop .top .pin-btn[aria-pressed="true"] { opacity: 1; }
+html.sw-slimtop .top .pin-btn .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html.sw-slimtop .top .pin-btn[aria-pressed="true"] .ic { fill: currentColor; fill-opacity: .28; }
+/* the slim line in a narrow window (below 900 px): the tabs and the tools only, the name stays in the whole bar. With the name too the row did
+   not hold: the last tab ran into "לדעת" and the member's button fell to a second line, cut off (measured at 529 px, 23.11.2026) */
+@media (max-width: 899.98px) {
+  html.sw-slimtop.top-slim header.top .head-grid { grid-template-columns: minmax(0, 1fr) auto !important; grid-template-areas: "nav tools" !important; }
+  html.sw-slimtop.top-slim header.top .brand-box { display: none !important; }
+}
+/* and below 640 px, where the pin joins the tools too: the tabs and the tools a little closer, so one row holds them all */
+@media (max-width: 640px) {
+  #topnav button { padding: 8px 9px 10px !important; }
+  .head-grid .top-tools { gap: 4px !important; }
+  .top .icon-btn, #pub, .top .pin-btn { width: 30px !important; height: 30px !important; }
+  #mebtn { padding: 0 2px !important; }
+}
 /* quick reactions: a thin row on the top edge of another member's message, shown while the pointer is on it */
 /* the quick marks belong to the bubble the pointer is on: just under its lower corner, touching it, never above it where they read as the
    previous message's (a member's report, 18.11.2026). On the right side of its lower edge (Moshe 19.11.2026: right to left), below the marks it already has.
@@ -6464,6 +6507,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // "ספר פתוח" (Moshe 15.11.2026): a message's sources and notes facing its words, in the margin (36-openbook-wall.js)
     root.classList.toggle("sw-openbook", !!(PERSONAL_SETTINGS && p.openBook));
     root.classList.toggle("sw-slimtop", !!(PERSONAL_SETTINGS && p.slimTop));   // the top bar that slims while scrolling (35-top-bar-boot)
+    root.classList.toggle("top-pinned", !!(PERSONAL_SETTINGS && p.slimTop && p.pinTop));   // ...and its pin, "נעץ": it stays whole (35)
+    if (typeof pinPaint === "function") pinPaint();
     if (typeof obSoon === "function") obSoon();
     var calm = !myPref("motion") || quiet;
     root.classList.toggle("sw-still", calm);
@@ -22998,6 +23043,25 @@ function renderThreadBody(s, t) {
   else if (window.claude && window.claude.use) {
     window.claude.use("sample").then(function (s) { sample = s ? meter(s) : null; }).catch(function () { sample = null; });
   }
+  // "נעץ" (Moshe 23.11.2026: "לבנות למי שפותח במתג את האופציה הזו"): for a member who chose the slimming bar, a small quiet pin among the
+  // tools (seen only with sw-slimtop, 02-type-header.css). Pressed, the bar stays whole while scrolling (html.top-pinned); pressed again, it
+  // slims as before. The choice is the member's own (prefs.pinTop), kept like the slimming itself, so it follows them to any computer
+  // the pin drawn as icon() draws (01-core-switches: the same thin line, 24×24)
+  function pinIcon() { var NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), pa = document.createElementNS(NS, "path"); sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("class", "ic"); sv.setAttribute("aria-hidden", "true"); pa.setAttribute("d", "M9 3.5h6M10 3.5v5.2L7 11.8v1.7h10v-1.7l-3-3.1V3.5M12 13.5V20.5"); sv.appendChild(pa); return sv; }
+  var pinBtn = h("button", { class: "pin-btn", id: "pinbtn", type: "button", "aria-pressed": "false", onclick: function () {
+    if (!state || !state.me) return;
+    var p = prefsOf(state.me); if (p.pinTop) delete p.pinTop; else p.pinTop = true;
+    save(); applyPersonal();
+    if (p.pinTop) document.documentElement.classList.remove("top-slim");
+  } }, pinIcon());
+  function pinPaint() {
+    if (!pinBtn) return;   // asked by applyPersonal (03b) before this part ran
+    var on = document.documentElement.classList.contains("top-pinned");
+    pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    var t = on ? "הסרגל נעוץ ונשאר מלא. לחיצה מחזירה את הצמצום בגלילה" : "לנעוץ את הסרגל, כך שיישאר מלא בגלילה";
+    pinBtn.title = t; pinBtn.setAttribute("aria-label", t);
+  }
+  (function () { var tools = document.querySelector(".top .top-tools"), bell = document.getElementById("bellslot"); if (tools) tools.insertBefore(pinBtn, bell || tools.firstChild); pinPaint(); })();
 })();
   // "סרגל עליון מצטמצם בגלילה" (Moshe 20.11.2026, a member's report: in a low window the bar took a quarter of the screen): with the personal
   // choice on (html.sw-slimtop), the bar becomes one slim line (html.top-slim) once the page is scrolled past 80px, and whole again near the top
@@ -23010,7 +23074,7 @@ function renderThreadBody(s, t) {
     // (ROOM), and the scrolls the change itself causes, in the moment after it, are not taken as the member's
     var quietUntil = 0, ROOM = 90;
     sc.addEventListener("scroll", function () {
-      if (!root.classList.contains("sw-slimtop")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
+      if (!root.classList.contains("sw-slimtop") || root.classList.contains("top-pinned")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
       if (Date.now() < quietUntil) return;
       var y = sc.scrollTop, on = root.classList.contains("top-slim");
       if (!on && y > 80 && sc.scrollHeight - sc.clientHeight - ROOM > 24) { root.classList.add("top-slim"); quietUntil = Date.now() + 500; }

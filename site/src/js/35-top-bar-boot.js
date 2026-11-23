@@ -212,6 +212,25 @@
   else if (window.claude && window.claude.use) {
     window.claude.use("sample").then(function (s) { sample = s ? meter(s) : null; }).catch(function () { sample = null; });
   }
+  // "נעץ" (Moshe 23.11.2026: "לבנות למי שפותח במתג את האופציה הזו"): for a member who chose the slimming bar, a small quiet pin among the
+  // tools (seen only with sw-slimtop, 02-type-header.css). Pressed, the bar stays whole while scrolling (html.top-pinned); pressed again, it
+  // slims as before. The choice is the member's own (prefs.pinTop), kept like the slimming itself, so it follows them to any computer
+  // the pin drawn as icon() draws (01-core-switches: the same thin line, 24×24)
+  function pinIcon() { var NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), pa = document.createElementNS(NS, "path"); sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("class", "ic"); sv.setAttribute("aria-hidden", "true"); pa.setAttribute("d", "M9 3.5h6M10 3.5v5.2L7 11.8v1.7h10v-1.7l-3-3.1V3.5M12 13.5V20.5"); sv.appendChild(pa); return sv; }
+  var pinBtn = h("button", { class: "pin-btn", id: "pinbtn", type: "button", "aria-pressed": "false", onclick: function () {
+    if (!state || !state.me) return;
+    var p = prefsOf(state.me); if (p.pinTop) delete p.pinTop; else p.pinTop = true;
+    save(); applyPersonal();
+    if (p.pinTop) document.documentElement.classList.remove("top-slim");
+  } }, pinIcon());
+  function pinPaint() {
+    if (!pinBtn) return;   // asked by applyPersonal (03b) before this part ran
+    var on = document.documentElement.classList.contains("top-pinned");
+    pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    var t = on ? "הסרגל נעוץ ונשאר מלא. לחיצה מחזירה את הצמצום בגלילה" : "לנעוץ את הסרגל, כך שיישאר מלא בגלילה";
+    pinBtn.title = t; pinBtn.setAttribute("aria-label", t);
+  }
+  (function () { var tools = document.querySelector(".top .top-tools"), bell = document.getElementById("bellslot"); if (tools) tools.insertBefore(pinBtn, bell || tools.firstChild); pinPaint(); })();
 })();
   // "סרגל עליון מצטמצם בגלילה" (Moshe 20.11.2026, a member's report: in a low window the bar took a quarter of the screen): with the personal
   // choice on (html.sw-slimtop), the bar becomes one slim line (html.top-slim) once the page is scrolled past 80px, and whole again near the top
@@ -224,7 +243,7 @@
     // (ROOM), and the scrolls the change itself causes, in the moment after it, are not taken as the member's
     var quietUntil = 0, ROOM = 90;
     sc.addEventListener("scroll", function () {
-      if (!root.classList.contains("sw-slimtop")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
+      if (!root.classList.contains("sw-slimtop") || root.classList.contains("top-pinned")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
       if (Date.now() < quietUntil) return;
       var y = sc.scrollTop, on = root.classList.contains("top-slim");
       if (!on && y > 80 && sc.scrollHeight - sc.clientHeight - ROOM > 24) { root.classList.add("top-slim"); quietUntil = Date.now() + 500; }
