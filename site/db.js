@@ -1854,8 +1854,17 @@
     if (storeGet(key) === day) return false;
     storeSet(key, day); return true;
   }
+  // A network that blocks the live connection altogether (close 1006, never live: a filter on the member's line) stays so from visit to
+  // visit. client_errors, 13-22.11.2026: three members, every visit, "never live · close 1006 · transport failure". Each visit tried the
+  // connection four times first, with growing pauses, and only then read by the beat: for about a minute nothing new arrived at all. Now
+  // the browser remembers it (BLOCKED_KEY, for two weeks, cleared the moment the connection does come up), and the next visit reads by the
+  // beat from the first failure (a first visit from the second), while the connection is still tried now and then as before. The note in client_errors is once a week
+  // for such a browser, not every day: it says nothing new
+  var BLOCKED_KEY = "ladaat-rt-blocked", BLOCKED_DAYS = 14;
+  function blockedBefore() { var at = +storeGet(BLOCKED_KEY) || 0; return at && Date.now() - at < BLOCKED_DAYS * 864e5; }
   function startPolling() {
     pollBeat();
+    if (!everLive) { var known = blockedBefore(), wk = String(Math.floor(Date.now() / (7 * 864e5))); storeSet(BLOCKED_KEY, String(Date.now())); if (known && storeGet(BLOCKED_KEY + "-note") === wk) return; storeSet(BLOCKED_KEY + "-note", wk); }
     if (outageLogs >= 5 || !meNow) return;
     if (!everLive && !noteOncePerDay("never live")) return;
     outageLogs++;
@@ -1994,7 +2003,7 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { if (storeGet(BLOCKED_KEY)) storeSet(BLOCKED_KEY, null); mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         // the channel's list of who is here is stale once it fell: the heartbeat's list stands alone until it is back
@@ -2004,6 +2013,9 @@
           rtFull = true; if (outage) outage.why = ("full · " + String(err.message || err)).slice(0, 80);
           if (failsInRow < POLL_AFTER) { failsInRow = POLL_AFTER; startPolling(); }
         }
+        // a connection that never came up: reading by the beat from its second failure (a filtered line fails at once, every time), or at once
+        // in a browser whose network blocked it before (BLOCKED_KEY); it stops by itself the moment the connection does come up
+        if (!everLive && failsInRow < POLL_AFTER && (failsInRow >= 1 || blockedBefore())) { failsInRow = POLL_AFTER; startPolling(); }
         healLive();
         // A channel that never came up, or failed twice in a row, is put away at once, and healLive alone tries again: one try at a time,
         // sooner at first, then by the beat with a try every few minutes, and at once when the network comes back or the page returns to
