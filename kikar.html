@@ -19008,6 +19008,15 @@ function renderThreadBody(s, t) {
     var hide = (spoil == null ? caretInSpoil(key) : !!spoil) && /^image\//.test(file && file.type || "");
     if (hide) toast("התמונה תוסתר כספוילר, כמו המילים סביבה. העין על התמונה מבטלת.");
     if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
+    // a screen recording pasted (Ctrl+V, a file copied in the explorer) or dragged into the box (Moshe 23.11.2026): the same way as the
+    // "סרטון" button, with its checks (20 seconds, 8MB, MP4/WebM/MOV), and only in the member's own chat with עוזר AI
+    if (/^video\//.test(file && file.type || "") || /\.(mp4|webm|mov|m4v)$/i.test(file && file.name || "")) {
+      var vs = space(key);
+      if (!vs || !isAiChat(vs)) { toast("סרטון אפשר לצרף רק בצ'אט שלך עם עוזר AI."); return; }
+      if (!/^video\//.test(file.type || "")) { try { file = new File([file], file.name, { type: /\.webm$/i.test(file.name) ? "video/webm" : /\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4" }); } catch (e) {} }
+      videoPick(key, file);
+      return;
+    }
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
