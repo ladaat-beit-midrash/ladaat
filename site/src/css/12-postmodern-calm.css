@@ -52,6 +52,8 @@
 .mn-ta { display: block; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--accent); background: transparent; font: .86rem/1.6 var(--f-display); color: var(--ink); resize: none; padding: 4px 0; outline: none; }
 .mn-row { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-family: var(--f-body); font-size: .72rem; color: var(--muted); }
 .mn-row .spacer { flex: 1; } .mn-row .act { font-size: .76rem; } .mn-add { color: var(--accent); font-weight: 500; }
+/* "הוספה" became a full blue button (btn-main) and kept the blue words of its quiet days, so it was an empty blue box (Yossi 23.11.2026, "כפתור לא ברור") */
+html body .mn-draft .mn-add.btn-main { color: #fff !important; }
 /* Moshe 12.11.2026, the postmodern ideas (4): "מחשבה בתהליך", a quiet mark that the writer is still thinking, an invitation to think together */
 .mood-mark { display: inline-flex; align-items: center; gap: 6px; font: .72rem var(--f-body); color: var(--accent); opacity: .85; border: 0; background: none; padding: 0; margin-inline-start: 4px; }
 button.mood-mark { cursor: pointer; } button.mood-mark:hover { opacity: 1; }
