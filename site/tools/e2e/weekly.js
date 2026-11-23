@@ -1,10 +1,11 @@
-// לדעת · the full round of tests: once a week (about 25 minutes), and the shorter part of it before a big deploy (about 8 minutes)
+// לדעת · the full round of tests: once a week (about 40 minutes), and the shorter part of it before a big deploy (about 8 minutes)
 //
 //   node site\tools\e2e\weekly.js            the weekly round, in this order:
 //                                              1. the browser tests on staging (run.js, with the last commit put on staging)
 //                                              2. the jumps test (site\tools\tests\jumps.js, five scenarios, about 3 minutes)
 //                                              3. fast scrolling (site\tools\tests\scroll-fast.js, over 10 minutes)
-//                                              4. privacy (site\tools\tests\privacy-leaks.js --ai: no private content of others reaches anyone
+//                                              4. the panels of the top bar (site\tools\tests\top-panels.js, every width 500-1600, about 15 minutes)
+//                                              5. privacy (site\tools\tests\privacy-leaks.js --ai: no private content of others reaches anyone
 //                                                 who may not see it, by any route, the representative's public answers included)
 //   node site\tools\e2e\weekly.js --deploy   what .\site\deploy.ps1 -FromHead -Full adds after the regular tests: the jumps test, and privacy
 //                                            without --ai (no answers are written on staging, no AI quota)
@@ -38,6 +39,15 @@ step("בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
 // fast scrolling (the loading and search department, 23.11.2026): the chat panel, a discussion, the forum list and the home page, with the
 // wheel, PageUp/PageDown, the scroll bar dragged, live messages and reads from the server. Weekly only: it takes over 10 minutes
 if (!DEPLOY) step("גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון)", process.execPath, [tests("scroll-fast.js")], { OLD: "1" }, 25);
+// the panels of the top bar (the loading department, 23.11.2026; Moshe: "שיהיה מושלם"): each panel in its place at every width from 500 to
+// 1600. Weekly only: about 15 minutes. It reads the kikar.html it is given (KIKAR), so it gets the one of the last commit
+if (!DEPLOY) {
+  const head = path.join(ROOT, "משרד", "זמני", "qa", "kikar-head.html");
+  const k = spawnSync("git", ["-C", ROOT, "show", "HEAD:kikar.html"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let env = null;
+  try { if (k.status === 0) { fs.mkdirSync(path.dirname(head), { recursive: true }); fs.writeFileSync(head, k.stdout); env = { KIKAR: head }; } } catch (e) {}
+  step("חלוניות הסרגל העליון (top-panels.js" + (env ? ", הקוד של ה-commit האחרון" : ", site\\public") + ")", process.execPath, [tests("top-panels.js")], env, 25);
+}
 // privacy (Moshe 23.11.2026): every route, as the single member and as an outside visitor; weekly also the representative's public answers
 step("פרטיות (privacy-leaks.js" + (DEPLOY ? "" : " --ai") + ")", process.execPath, [tests("privacy-leaks.js")].concat(DEPLOY ? [] : ["--ai"]), null, 15);
 
