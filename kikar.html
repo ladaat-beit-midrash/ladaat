@@ -22821,10 +22821,18 @@ function renderThreadBody(s, t) {
   // choice on (html.sw-slimtop), the bar becomes one slim line (html.top-slim) once the page is scrolled past 80px, and whole again near the top
   (function () {
     var sc = document.getElementById("scroller"), root = document.documentElement; if (!sc) return;
+    // It never swings (Yossi 22.11.2026: "רעידות כל הזמן בשורה", his recording: the bar 72 ↔ 150 px several times a second, untouched). The
+    // slim bar gives the page about 80 px more room, and on a page only a little longer than the window that room took the scroll back under
+    // the line by itself (the browser keeps it inside the page; a chat follows its end): the bar grew again, the room went, and round again.
+    // Now it slims only where the page can still be scrolled clear of the top (past the 12 px that bring it back) with the room it gains
+    // (ROOM), and the scrolls the change itself causes, in the moment after it, are not taken as the member's
+    var quietUntil = 0, ROOM = 90;
     sc.addEventListener("scroll", function () {
       if (!root.classList.contains("sw-slimtop")) { if (root.classList.contains("top-slim")) root.classList.remove("top-slim"); return; }
+      if (Date.now() < quietUntil) return;
       var y = sc.scrollTop, on = root.classList.contains("top-slim");
-      if (!on && y > 80) root.classList.add("top-slim"); else if (on && y < 12) root.classList.remove("top-slim");
+      if (!on && y > 80 && sc.scrollHeight - sc.clientHeight - ROOM > 24) { root.classList.add("top-slim"); quietUntil = Date.now() + 500; }
+      else if (on && y < 12) { root.classList.remove("top-slim"); quietUntil = Date.now() + 500; }
     }, { passive: true });
   })();
   // ----- Hanukkah (Moshe 22.11.2026): a small hanukiyah in gold under "לדעת" in the top bar, and a quiet line on the home page -----
