@@ -58,14 +58,86 @@
             if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק?"; setTimeout(function () { b.classList.remove("sure"); b.textContent = "מחיקה"; }, 3000); return; }
             state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); renderMain(); toast("ההערה נמחקה");
           } }, "מחיקה") : null;
+          var editing = ui.mnEdit === n.id;
           return h("div", { class: "mn-note" },
-            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }), del),
-            mnText(n.text), mnMarks(n));
+            h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }),
+              n.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(n.edited), text: "· נערך" }) : null, del),
+            editing ? mnEditBox(n) : mnText(n.text), editing ? null : mnMarks(n), editing ? null : mnActs(n), mnReplies(n));
         }));
       }),
       draft ? mnComposer(p, draft) : null);
     setTimeout(mnLayout, 0); setTimeout(mnLayout, 450);
     return col;
+  }
+  // ----- editing a margin note, and replies on it (Moshe 23.11.2026, from Yossi; update-231) -----
+  // Under each note a quiet row: "השב" for whoever sees it, "עריכה" for its writer (words only, no frame, no arrow). The replies stand open
+  // under the note, one flat thread, oldest first; after three, "עוד N תגובות" opens the rest, so a long thread does not push the next
+  // note far from its sentence. The line to write a reply opens only with "השב", sends with Enter (Shift+Enter a new line) or "שליחה", and
+  // closes after it. A reply, an edit and the line all keep the place's own rules: they are read and written as the note is (update-231)
+  var MN_REPLY_MAX = 500, MN_SHOWN = 3;
+  function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
+  function mnActs(n) {
+    return h("div", { class: "mn-acts" },
+      h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, "השב"),
+      n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
+  }
+  // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
+  function mnKeys(ta, send, close) {
+    ta.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); send(); }
+    });
+    setTimeout(function () { if (document.body.contains(ta)) { ta.focus({ preventScroll: true }); var k = ta.value.length; try { ta.setSelectionRange(k, k); } catch (x) {} } }, 30);
+  }
+  function mnEditBox(n) {
+    var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), "aria-label": "עריכת ההערה" }); ta.value = n.text;
+    var tags = mentionFor(ta, mentionPlace);
+    function close() { ui.mnEdit = null; renderMain(); }
+    function send() {
+      var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+      var cur = mnNow(n); if (v !== cur.text) { cur.text = v.slice(0, MN_MAX); cur.edited = Date.now(); save(); }
+      ui.mnEdit = null; renderMain();
+    }
+    mnKeys(ta, send, close);
+    return h("div", { class: "mn-edit" }, h("div", { class: "ta-wrap" }, tags, ta),
+      h("div", { class: "mn-row" }, h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: close }, "ביטול"),
+        h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שמירה")));
+  }
+  function mnReplies(n) {
+    var rs = n.replies || [], open = ui.mnReply === n.id;
+    if (!rs.length && !open) return null;
+    var all = (ui.mnAll || {})[n.id], shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
+    return h("div", { class: "mn-replies" },
+      shown.map(function (r) {
+        var del = r.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת התגובה", onclick: function (e) {
+          e.stopPropagation(); var b = e.currentTarget;
+          if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק?"; setTimeout(function () { b.classList.remove("sure"); b.textContent = "מחיקה"; }, 3000); return; }
+          var cur = mnNow(n); cur.replies = (cur.replies || []).filter(function (x) { return x.id !== r.id; }); save(); renderMain();
+        } }, "מחיקה") : null;
+        return h("div", { class: "mn-reply" },
+          h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }), del),
+          mnText(r.text));
+      }),
+      more > 0 ? h("button", { class: "mn-more", type: "button", onclick: function (e) { e.stopPropagation(); (ui.mnAll = ui.mnAll || {})[n.id] = true; renderMain(); } },
+        more === 1 ? "עוד תגובה אחת" : "עוד " + more + " תגובות") : null,
+      open ? mnReplyBox(n) : null);
+  }
+  function mnReplyBox(n) {
+    var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה… (Enter לשליחה)", "aria-label": "תגובה על ההערה" });
+    ta.value = (ui.mnReplyText || {})[n.id] || "";
+    ta.addEventListener("input", function () { (ui.mnReplyText = ui.mnReplyText || {})[n.id] = ta.value; });
+    var tags = mentionFor(ta, mentionPlace);
+    function close() { ui.mnReply = null; renderMain(); }
+    function send() {
+      var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+      var cur = mnNow(n); (cur.replies = cur.replies || []).push({ id: uid("r"), by: state.me, text: v.slice(0, MN_REPLY_MAX), ts: Date.now() });
+      if (ui.mnReplyText) delete ui.mnReplyText[n.id];
+      (ui.mnAll = ui.mnAll || {})[n.id] = true;   // the member sees his own reply at the end of the thread
+      ui.mnReply = null; save(); renderMain();
+    }
+    mnKeys(ta, send, close);
+    return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
   }
   // a note's words as they were written, with a tagged member drawn as a tag (only the tags: a note has no other marks)
   function mnText(text) {

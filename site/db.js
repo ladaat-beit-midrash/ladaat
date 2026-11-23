@@ -115,6 +115,7 @@
     margin_notes: { key: ["id"], read: "member", optional: true, live: true, deletable: true },
     // a like on a margin note (update-117.sql): the member's own, on another's note
     margin_note_likes: { key: ["note_id", "member_id", "emoji"], read: "member", optional: true, live: true, deletable: true },   // emoji: update-215
+    margin_note_replies: { key: ["id"], read: "member", optional: true, live: true, deletable: true },   // replies on a margin note: update-231
   };
   var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
   var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
@@ -748,7 +749,11 @@
     // the margin notes (update-98.sql), oldest first
     // and the marks on them, as in the chat (update-215: each row has its emoji; a row from before it is a like)
     var mnMarks = {}; L("margin_note_likes").forEach(function (x) { var r = mnMarks[x.note_id] = mnMarks[x.note_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
-    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), reactions: mnMarks[n.id] || {} }; })
+    if (L("margin_notes").some(function (n) { return "edited_at" in n; }) || L("margin_note_replies").length) st.v231 = true;   // update-231 is in
+    // and the replies on them, one flat thread each, oldest first (update-231); a note written over carries when (edited)
+    var mnReplies = {}; L("margin_note_replies").forEach(function (x) { (mnReplies[x.note_id] = mnReplies[x.note_id] || []).push({ id: x.id, by: x.author, text: x.text, ts: T(x.created_at) }); });
+    Object.keys(mnReplies).forEach(function (k) { mnReplies[k].sort(function (a, b) { return a.ts - b.ts; }); });
+    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), edited: n.edited_at ? T(n.edited_at) : undefined, reactions: mnMarks[n.id] || {}, replies: mnReplies[n.id] || [] }; })
       .sort(function (a, b) { return a.ts - b.ts; });
     // simchas, newest first, each with the members who wished mazal tov
     var wishes = groupBy(L("simcha_wishes"), "simcha_id");
@@ -1037,13 +1042,19 @@
     // each member writes only his own wish
     // the bug helper: the management marks a group as handled (or opens it again)
     if (isAdmin) (st.bugs || []).forEach(function (b) { add("bug_marks", b.sig, { status: b.status, resolved_at: ISO(b.resolvedAt), resolved_by: b.resolvedBy || null }, "update"); });
-    // a margin note is written once by its writer; the management may remove any (remembered unwritten, so a removal is sent)
+    // a margin note is its writer's, who may also write it over (update-231: only its words change, and the database marks when); the
+    // management may remove any (remembered unwritten, so a removal is sent). Before update-231 a note is only written once
     (st.margins || []).forEach(function (n) {
-      if (n.by === me) add("margin_notes", n.id, { id: n.id, post_id: n.post, author: me, quote: String(n.quote || "").slice(0, 600), text: String(n.text || "").slice(0, 280), created_at: ISO(n.ts) }, "insertOnly");
+      if (n.by === me) add("margin_notes", n.id, { id: n.id, post_id: n.post, author: me, quote: String(n.quote || "").slice(0, 600), text: String(n.text || "").slice(0, 280), created_at: ISO(n.ts) }, st.v231 ? "upsert" : "insertOnly");
       else if (isAdmin) add("margin_notes", n.id, { id: n.id }, "skip");
       // the member's own marks on another's note, one row for each kind; taking one back leaves it out, and its row is deleted
       if (n.by !== me) Object.keys(n.reactions || {}).forEach(function (e) {
         if ((n.reactions[e] || []).indexOf(me) !== -1) add("margin_note_likes", n.id + "|" + me + "|" + e, { note_id: n.id, member_id: me, emoji: e }, "insertOnly");
+      });
+      // the replies: each member writes his own once, and may take it back; the management may remove any
+      if (st.v231) (n.replies || []).forEach(function (r) {
+        if (r.by === me) add("margin_note_replies", r.id, { id: r.id, note_id: n.id, author: me, text: String(r.text || "").slice(0, 500), created_at: ISO(r.ts) }, "insertOnly");
+        else if (isAdmin) add("margin_note_replies", r.id, { id: r.id }, "skip");
       });
     });
     if (st.v28) (st.simchas || []).forEach(function (s) {

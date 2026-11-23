@@ -7,7 +7,7 @@
 //                                                      (it writes on staging and uses its AI quota; the weekly round runs it)
 //
 // 1. Closed content, made once (fixed ids 7e570000-…, so a second run reuses it), each kind with a marker of its own (PRIVLEAK-<KIND>):
-//    a closed forum (its thread, message, file, the file's text, a voice text, a margin note, a mark), a chat between two, another
+//    a closed forum (its thread, message, file, the file's text, a voice text, a margin note and a reply on it, a mark), a chat between two, another
 //    member's "עוזר AI" chat, a circle (its forum and chat), a group chat, a discussion tagged "לנשואים", a married-only forum, a closed
 //    tag, a draft, a shared draft and a notification to another member. The married member and the management are in them; the single
 //    member is in none of them, and is not married.
@@ -32,7 +32,7 @@ const API_ONLY = process.argv.includes("--api");
 const MARK = "PRIVLEAK";
 const ID = (n) => "7e570000-0000-4000-8000-" + String(n).padStart(12, "0");
 const F = {
-  forum: ID(1), forumT: ID(2), forumP: ID(3), forumNote: ID(4),
+  forum: ID(1), forumT: ID(2), forumP: ID(3), forumNote: ID(4), forumReply: ID(5),
   dm: ID(10), dmP: ID(11),
   aichat: ID(20), aichatP: ID(21),
   circle: ID(30), circleChat: ID(31), circleT: ID(32), circleP: ID(33), circleChatP: ID(34),
@@ -70,6 +70,8 @@ async function fixtures() {
     thread(F.forumT, F.forum, MARK + "-FORUMTITLE"),
     post(F.forumP, F.forum, F.forumT, MARK + "-FORUM message in a closed forum", { files: { raw: `'[{"name":"${MARK}-FILE.pdf","type":"application/pdf","size":10,"path":"spaces/${F.forum}/${ppl.married}/privleak.pdf"}]'::jsonb` } }),
     `insert into margin_notes (id, post_id, author, quote, text) values (${q(F.forumNote)}, ${q(F.forumP)}, ${M}, 'message', ${q(MARK + "-MNOTE")}) on conflict (id) do nothing;`,
+    // a reply on that margin note (update-231): read only by who sees the note's message and place
+    `insert into margin_note_replies (id, note_id, author, text) values (${q(F.forumReply)}, ${q(F.forumNote)}, ${M}, ${q(MARK + "-MREPLY")}) on conflict (id) do nothing;`,
     `insert into post_file_texts (post_id, path, name, body, author) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.pdf', '${MARK}-FILE.pdf', ${q(MARK + "-FILETEXT")}, ${M}) on conflict do nothing;`,
     `insert into voice_transcripts (post_id, file, text, by_member) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.webm', ${q(MARK + "-VOICE")}, ${M}) on conflict do nothing;`,
     `insert into reactions (post_id, member_id, emoji) values (${q(F.forumP)}, ${A}, '💡') on conflict do nothing;`,

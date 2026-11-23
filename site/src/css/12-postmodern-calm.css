@@ -310,3 +310,21 @@ h3.disc-head::after { display: none !important; }
 svg.ic.glyph-ic { display: inline-block; width: .95em; height: .95em; flex: none; vertical-align: -.14em; margin-inline-end: .3em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ml-add-plus svg.ic.glyph-ic { margin-inline-end: 0; }
 html body .modal .btn { border-radius: var(--r-s); }
+/* margin notes: editing and replies (Moshe 23.11.2026; 16-postmodern: mnActs, mnReplies, mnReplyBox, mnEditBox). The quiet row "השב · עריכה"
+   in small words, no frame, no arrow; "· נערך" by the time; the replies one flat thread with a fine line at their side; "שליחה" in blue */
+.mn-edited { color: var(--muted); font-size: .72rem; }
+.mn-acts { display: flex; gap: 12px; margin-top: 3px; }
+.mn-acts button { background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
+.mn-acts button:hover, .mn-acts button:focus-visible { color: var(--accent); }
+.mn-replies { margin: 6px 0 0; padding-inline-start: 10px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); display: flex; flex-direction: column; gap: 6px; }
+.mn-reply .mn-rwho { display: flex; align-items: center; gap: 5px; font-size: .74rem; color: var(--muted); }
+.mn-reply .mn-rwho .av { width: 16px !important; height: 16px !important; font-size: 7px !important; }
+.mn-reply .mn-rwho .name-link { font-size: .74rem; font-weight: 600; }
+.mn-reply .mn-text { font-size: .82rem; line-height: 1.5; }
+.mn-reply .mn-del { opacity: 0; }
+.mn-reply:hover .mn-del, .mn-reply .mn-del:focus-visible, .mn-reply .mn-del.sure { opacity: 1; }
+.mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
+.mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
+.mn-rbox .ta-wrap { flex: 1; min-width: 0; }
+.mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
+.mn-edit { margin-top: 4px; }
