@@ -2187,9 +2187,12 @@ td.num { font-variant-numeric: tabular-nums; }
 @media print { .ver-new { display: none; } }
 /* "פורום חדש", "שיחה חדשה", "קבוצה חדשה" in the side bar (Moshe 22.11.2026: everything new is blue): a small full blue pill, white sign and words */
 html #side .side-add, html #side.side-cats .cat-private h3 .side-add, html.side-groups .side h3 .side-add { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px !important;
-  border: 0 !important; border-radius: var(--r-pill) !important; background: var(--accent) !important; color: #fff !important; box-shadow: none !important; font-size: .72rem; text-decoration: none !important; }
-html #side .side-add .ic { stroke: #fff !important; fill: none !important; width: 11px; height: 11px; }
-html #side .side-add:hover, html #side .side-add:focus-visible { background: color-mix(in srgb, #000 12%, var(--accent)) !important; color: #fff !important; }
+  border: 0 !important; border-radius: var(--r-pill) !important; background: #dfe9f4 !important; color: #23405e !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #23405e 16%, transparent) !important; font-size: .72rem; text-decoration: none !important; }
+/* Moshe 23.11.2026, offer 3 of the mock-up, in the side bar only: a pale blue pill with the dark blue words and a fine inner line (8.7:1);
+   every other full blue button on the site stays as it is */
+html #side .side-add .ic { stroke: #23405e !important; fill: none !important; width: 11px; height: 11px; }
+html #side .side-add:hover, html #side .side-add:focus-visible { background: #cfdeee !important; color: #1c3550 !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, #23405e 26%, transparent) !important; }
+html #side .side-add:hover .ic, html #side .side-add:focus-visible .ic { stroke: #1c3550 !important; }
 /* chat, dense and whatsapp-like, in the site's colours */
 .chat-panel .bubbles { gap: 2px; padding: 12px 14px; background: color-mix(in srgb, var(--sunk) 70%, var(--bg)); }
 .chat-panel .bubble { max-width: 78%; gap: 6px; margin-top: 8px; position: relative; }
