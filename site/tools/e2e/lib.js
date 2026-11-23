@@ -92,7 +92,7 @@ async function closeOverlays(page, max = 8, settle = 1500) {
     const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
     if (!t) break;
     seen.push(t);
-    const btn = page.locator('#overlay button:text-is("סגירה"), #overlay button:text-is("אחר כך"), #overlay button[aria-label="סגירה"]').first();
+    const btn = page.locator('#overlay button:text-is("סגירה"), #overlay button:text-is("אחר כך"), #overlay button:text-is("הבנתי"), #overlay button[aria-label="סגירה"]').first();
     if (await btn.count()) await btn.click().catch(() => {}); else await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
   }
