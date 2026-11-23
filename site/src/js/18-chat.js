@@ -240,11 +240,13 @@
         }),
         mine || isAdmin() ? item("edit", "עריכה", function () { ui.editing = m.id; renderMain(); }) : null,
         // deleting asks once more inside the menu itself (the quiet two-click delete of the forum), never in the browser's grey window
-        mine || isAdmin() ? h("button", { type: "button", role: "menuitem", class: "danger", title: "במקום ההודעה יופיע ״ההודעה נמחקה״", onclick: function (e) {
+        mine || isAdmin() || aiMine(m) ? h("button", { type: "button", role: "menuitem", class: "danger", title: "במקום ההודעה יופיע ״ההודעה נמחקה״", onclick: function (e) {
           e.stopPropagation();
           var b = e.currentTarget;
           if (!b.classList.contains("armed")) { b.classList.add("armed"); b.lastChild.textContent = "ללחוץ שוב למחיקה"; return; }
           closeChatMenu();
+          // an answer of עוזר AI that this member asked for (update-236): through the server, which checks it again
+          if (!mine && !isAdmin()) { deleteAiReply(m); return; }
           if (m.author !== state.me) adminLog("מחק הודעה של " + user(m.author).name + ": ״" + snippet(m.text, 60) + "״");
           m.deleted = true; m.deletedBy = state.me; m.text = ""; m.sources = []; m.reactions = {}; m.reports = []; delete m.files; delete m.poll; delete m.edited;
           save(); render(); toast("ההודעה נמחקה");

@@ -542,12 +542,25 @@
   }
   // extra: the message's quieter actions (link, saving, "סימון כלא נקרא", editing), which since the simplification scan (12.11.2026) wait in this ⋯ menu;
   // a click on one of them closes the menu first
+  // an answer of עוזר AI that this member asked for (Yossi 23.11.2026): he may delete it, as the management may. The server checks it again
+  // (update-236, ai_post_delete: by_ai, asked_by, and a place he sees); it stays in its place as "ההודעה נמחקה", like any deleted message
+  function aiMine(p) { return !!p && p.author === AI && p.askedBy === state.me && !p.pending && !p.deleted; }
+  function deleteAiReply(p) {
+    var keep = { text: p.text, sources: p.sources, files: p.files, poll: p.poll };
+    p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; delete p.files; delete p.poll; delete p.edited;
+    ui.more = null; ui.confirmDel = null; render(); toast("ההודעה נמחקה");
+    if (LIVE && window.LADAAT_DB && window.LADAAT_DB.client) window.LADAAT_DB.client.rpc("ai_post_delete", { p_id: p.id }).then(function (r) {
+      if (!r || !r.error) { save(); return; }
+      p.deleted = false; delete p.deletedBy; p.text = keep.text; p.sources = keep.sources || []; if (keep.files) p.files = keep.files; if (keep.poll) p.poll = keep.poll;
+      render(); toast("לא הצלחתי למחוק את ההודעה. אפשר לנסות שוב.");
+    }); else save();
+  }
   function moreMenu(p, extra) {
-    var mine = p.author === state.me;
+    var mine = p.author === state.me, aiOwn = aiMine(p);
     var ext = (extra || []).filter(Boolean);
     ext.forEach(function (b) { b.addEventListener("click", function () { ui.more = null; }, true); });
     // another member's message: besides the quieter actions, the one thing to do is to tell the management, once (renderMod shows it to them)
-    if (!mine && !isAdmin()) {
+    if (!mine && !aiOwn && !isAdmin()) {
       var canTell = !(p.deleted || p.pending || p.author === AI || !LIVE);
       if (!canTell && !ext.length) return null;
       var told = (p.reports || []).indexOf(state.me) !== -1;
@@ -578,7 +591,8 @@
       ui.confirmDel === p.id
         ? h("button", { class: "act danger armed", type: "button", onclick: function () {
             glideSoon();   // the messages after it glide up into its place
-            if (p.author !== state.me) {   // the management removes someone else's message: it stays as "ההודעה הוסרה"
+            if (aiOwn && !isAdmin()) deleteAiReply(p);
+            else if (p.author !== state.me) {   // the management removes someone else's message: it stays as "ההודעה הוסרה"
               adminLog("מחק הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
               p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; p.reactions = {}; p.reports = []; delete p.files; delete p.poll; delete p.edited;
               ui.more = null; ui.confirmDel = null; save(); render(); toast("ההודעה נמחקה");

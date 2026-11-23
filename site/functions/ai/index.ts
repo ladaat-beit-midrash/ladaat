@@ -301,6 +301,9 @@ async function geminiRead(r: Response, onChunk?: (all: string) => void): Promise
 // short note per provider. These are the defaults; the management may rewrite any of them in the AI settings
 // (settings.ai.prompts: { base, gemini, claude, <kind> }), and an empty text there brings back the default.
 // The full list, explained, is in משרד\סיכומים\הנחיות-AI.md.
+// the site's own writing marks, which עוזר AI uses only when the member asks for them (Yossi 23.11.2026: "תכתוב את זה בספוילר")
+const SITE_MARKS = "סימני הכתיבה של האתר, רק כשהחבר מבקש אותם במפורש: ספוילר (טקסט מוסתר) בתוך שורה: ||הטקסט||. ספוילר של כמה שורות: || בתחילת השורה הראשונה, ו-|| בסוף השורה האחרונה. " +
+  "ציטוט: שורה שמתחילה ב-> . רשימה: שורות שמתחילות ב-• . קישור: [המילים](הכתובת). קו תחתון: __מילים__. כשביקשו ספוילר, כל מה שביקשו להסתיר בתוך הסימנים, ושום דבר מחוץ להם מלבד מה שביקשו.";
 // PROMPTS-BEGIN
 const PROMPTS: Record<string, string> = {
   // the same text as the management's own "base" in the AI settings (15.11.2026, שיפורי-הנחיות.md item 1): keep the two alike
@@ -337,7 +340,8 @@ const PROMPTS: Record<string, string> = {
     "אתה מכיר את השיחה עד עכשיו. ענה על ההודעה האחרונה בהתאם להקשר: למה שנאמר קודם, למה ששאלו אותך קודם, ולמה שענית.\n" +
     "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. קריאה בשמך בלבד, או ״עובד?״, מקבלת תשובה קצרה, ולא תשובה על הודעות קודמות. תגובה להודעה שלך היא פנייה אליך.\n" +
     "בסיכום של השיחה או בחזרה עליה, אל תחזור על מראה מקום שהופיע בה, גם בהודעה קודמת שלך, אם אינך בטוח שהוא נכון: ספר במילים על מה דיברו. " + "\n" +
-    "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.",
+    "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.\n" +
+    "עשה בדיוק את מה שנכתב אליך, ורק אותו: אל תסכם כשלא ביקשו סיכום, ואל תוסיף הקדמה, הערה או תוספת שלא ביקשו. הוראה מפורשת של החבר (אורך, צורה, מה לכתוב ומה לא) גוברת על הרגלי הכתיבה שלך.\n" + SITE_MARKS,
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
   postChat: "תפקידך: נציג ה-AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
     "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
@@ -347,7 +351,8 @@ const PROMPTS: Record<string, string> = {
     "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. ״עובד?״ או קריאה בשמך בלבד הם פנייה אליך, ומקבלים תשובה של שורה (״כאן, עובד. במה אפשר לעזור?״). שאלה עליך, על הסגנון שלך או על האתר, ענה עליה בפשטות, בלי לנתח אותה.\n" +
     "אל תפתח בשם מושגי לרעיון, ואל תפרש מה ״בעצם״ שאלו. אל תביא מקורות אלא אם ביקשו, ולעולם אל תמציא דף או פרק: כשאינך בטוח, בלי מראה מקום.\n" +
     "בסיכום של השיחה או בחזרה עליה, אל תחזור על מראה מקום שהופיע בה, גם בהודעה קודמת שלך, אם אינך בטוח שהוא נכון: ספר במילים על מה דיברו. " +
-    "תגובה להודעה שלך היא פנייה אליך: ענה עליה.",
+    "תגובה להודעה שלך היא פנייה אליך: ענה עליה.\n" +
+    "עשה בדיוק את מה שנכתב אליך, ורק אותו: אל תסכם כשלא ביקשו סיכום, ואל תוסיף הקדמה, הערה או תוספת שלא ביקשו.\n" + SITE_MARKS,
   summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
     "אורך: עד 300 מילים, אלא אם החומר מחייב יותר.\n" +
     "מבנה: כל כותרת בשורה נפרדת, ומתחתיה תבליטים שמתחילים ב-•.\n" +
@@ -1076,14 +1081,18 @@ Deno.serve(async (req) => {
     // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
-    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\"}}\n" +
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}}\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
       "שאלה על השיחה עצמה, על מה שנאמר בה, מה שאלו אותך או מה ענית (״מה שאלתי קודם?״, ״מה אמרת על…?״, ״תזכיר לי מה כתב…״, ״תסכם מה דיברנו״), " +
       "היא תמיד answer ולעולם לא strong: התשובה נמצאת בשיחה שלפניך.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
-      "• find: החבר מבקש למצוא דיון או הודעה באתר (״איפה דיברו על…״, ״יש דיון על…״, ״תביא קישור לדיון על…״, ״איפה כתבו ש…״). find.q הוא מה לחפש, בכמה מילים, בלי ״איפה״ ו״דיון״. text ריק.\n" +
+      "• find: החבר מבקש למצוא דיון או הודעה באתר (״איפה דיברו על…״, ״יש דיון על…״, ״תביא קישור לדיון על…״, ״איפה כתבו ש…״), או שואל על מה שנכתב באתר " +
+      "(״מה אמרו באתר על…״, ״מה החברים חושבים על…״, ״דיברו פה על…?״, ״איזה מקורות הביאו כאן על…״, ״מה יש באתר על…״). find.q הוא מה לחפש, בכמה מילים, בלי ״איפה״ ו״דיון״. " +
+      "find.answer הוא true כשהוא רוצה לדעת מה נאמר בדיונים, ו-false כשהוא מבקש רק את הדיון או את הקישור. text ריק.\n" +
+      "• stats: שאלה על נתוני האתר עצמו: כמה חברים רשומים, כמה דיונים, מה נוסף לאחרונה, כמה הצטרפו, כמה פעילים. text ריק.\n" +
+      "יש לך גישה לדיונים באתר ולנתונים שלו, דרך find ו-stats: לעולם אל תכתוב שאין לך גישה לאתר, לדיונים, לחברים או לנתונים.\n" +
       "• catchup: החבר שואל מה פספס או מה קרה מאז שהיה כאן (״מה פספסתי?״, ״מה חדש אצלי?״, ״מה קרה בדיונים שלי?״). text ריק.\n" +
       "• site: החבר מדווח על תקלה באתר, או מבקש שיפור או שינוי באתר עצמו או בהתנהגות שלך, גם בלשון ״תגדיר ש…״, ״תוסיף לאתר…״, ״תשנה ש…״ או ״מעכשיו תמיד…״. אז type הוא bug או idea, subject הוא סיכום של עד 10 מילים, ו-text ריק: התשובה קבועה.\n" +
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.\n" +
@@ -1131,7 +1140,7 @@ Deno.serve(async (req) => {
         d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
       }
       const own = String(d?.text || "").trim();
-      const what = ["answer", "strong", "reason", "site", "catchup", "find"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -1164,7 +1173,24 @@ Deno.serve(async (req) => {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
         // הפורומים הסגורים שהשואל חבר בהם (update-220) נכנסים רק בשיחה הפרטית שלו עם הנציג (ownRoom), שרק הוא קורא (תיקון אבטחה, 23.11.2026)
-        a = { ...a, text: await findThreads(auth, String(d?.find?.q || "").trim() || turns.map((t) => t.content).join(" ").slice(-200), pkind === "postChat", ownRoom) };
+        const fq = String(d?.find?.q || "").trim() || mineText.slice(0, 200) || turns.map((t) => t.content).join(" ").slice(-200);
+        // a question on what was said (Moshe 23.11.2026, "באג חמור מאוד: אין לו גישה לתוכן האתר"): the answer itself, from the discussions found,
+        // with a link to each. Only the open discussions' words go to the model; a closed forum of the asker's is a link, in his own chat only
+        if (d?.find?.answer === true) {
+          const sa = await siteAnswer(admin, auth, fq, pkind === "postChat", ownRoom, turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate });
+          a = { text: sa.text, tin: (a?.tin || 0) + sa.tin, tout: (a?.tout || 0) + sa.tout };
+        } else a = { ...a, text: await findThreads(auth, fq, pkind === "postChat", ownRoom) };
+      } else if (what === "stats") {
+        // the site's numbers (Moshe 23.11.2026, "לא יודע כמה חברים רשומים"): for a member, general numbers of the open places only; the
+        // management's full numbers only to an admin, in his own chat with עוזר AI, which nobody else reads
+        const st = await siteStats(admin, !!prof.is_admin && ownRoom);
+        let txt = st;
+        try {
+          const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך נתוני האתר, נכונים לרגע זה. ענה על שאלת החבר מתוכם בלבד, בקצרה ובגובה העיניים. " +
+            "כתוב כל מספר בספרות, כפי שהוא כאן. אל תוסיף מספר, שם או פרט שאינו כאן, ואל תעגל. כשהשאלה על נתון שאינו כאן, אמור שאין לך אותו.\n\n" + st, false, { ...b, gate });
+          if (String(r.text || "").trim()) { txt = r.text; a = { text: "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout }; }
+        } catch { /* the numbers themselves */ }
+        a = { ...(a || { tin: 0, tout: 0 }), text: txt };
       } else if (what === "catchup") {
         // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
         a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
@@ -1856,6 +1882,110 @@ async function findThreads(auth: string, q: string, chat: boolean, withPrivate =
       "• ״" + String(x.title || "דיון").slice(0, 100) + "״" + (x.space_name ? " (" + String(x.space_name).slice(0, 40) + ")" : "") + (x.why ? ": " + String(x.why).slice(0, 120) : "") +
       "\n" + SITE + "#t-" + x.thread_id).join("\n");
   } catch { return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר."; }
+}
+
+// ---------- תשובה מתוך הדיונים באתר (משה 23.11.2026: ״באג חמור מאוד!! אין לו גישה לתוכן האתר ולדיונים״) ----------
+// The smart search (site/functions/related), in the member's name: only what he may see. The words of the discussions found go to the model only
+// from places open to all (a public forum, not married-only, no closed tag), and without the writers' names. A closed forum of the asker's
+// (withPrivate: his own chat with עוזר AI only) is added as a link with its title, never sent to a model
+async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, withPrivate: boolean, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number }> {
+  const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+  let list: any[] = [];
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/related", { method: "POST",
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "search", q: q.slice(0, 300), private: withPrivate === true }), signal: AbortSignal.timeout(45000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j?.error) return { text: "החיפוש בדיונים לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.", tin: 0, tout: 0 };
+    list = (Array.isArray(j.results) ? j.results : []).filter((x: any) => isId(x?.thread_id)).slice(0, 6);
+  } catch { return { text: "החיפוש בדיונים לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.", tin: 0, tout: 0 }; }
+  if (!list.length) return { text: "לא מצאתי באתר דיון על " + q.slice(0, 80) + ".", tin: 0, tout: 0 };
+  // which of them are open to all: checked here again, from the database, never from the search's word
+  const { data: ths } = await admin.from("threads").select("id, title, space_id, tags").in("id", list.map((x) => x.thread_id)).is("deleted_at", null);
+  const spIds = [...new Set((ths || []).map((t: any) => t.space_id))];
+  const [{ data: sps }, { data: cats }] = await Promise.all([
+    spIds.length ? admin.from("spaces").select("id, kind, is_public, married_only, deleted_at").in("id", spIds) : Promise.resolve({ data: [] }),
+    admin.from("categories").select("name, restricted, married_only")]);
+  const closedTag = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
+  const sp: Record<string, any> = {}; (sps || []).forEach((x: any) => { sp[x.id] = x; });
+  const th: Record<string, any> = {}; (ths || []).forEach((t: any) => { th[t.id] = t; });
+  const isOpen = (id: string) => { const t = th[id], s = t && sp[t.space_id];
+    return !!s && s.kind === "forum" && s.is_public === true && !s.married_only && !s.deleted_at && !(t.tags || []).some((g: string) => closedTag.has(g)); };
+  const open = list.filter((x) => isOpen(x.thread_id)), closed = withPrivate ? list.filter((x) => th[x.thread_id] && !isOpen(x.thread_id)) : [];
+  const link = (x: any) => SITE + "#t-" + x.thread_id;
+  const closedLines = closed.length ? "\n\nגם בפורומים הסגורים שאתה חבר בהם:\n" + closed.map((x) => "• [" + String(th[x.thread_id]?.title || x.title || "דיון").slice(0, 100).replace(/[\[\]]/g, "") + "](" + link(x) + ")").join("\n") : "";
+  if (!open.length) return { text: (closed.length ? "לא מצאתי על זה דיון בפורומים הפתוחים." : "לא מצאתי באתר דיון על " + q.slice(0, 80) + ".") + closedLines, tin: 0, tout: 0 };
+  // from each discussion: the opening, the message the search found, and the two after it (without names)
+  const { data: ps } = await admin.from("posts").select("id, thread_id, text, by_ai, created_at").in("thread_id", open.map((x) => x.thread_id))
+    .is("hidden_at", null).or("deleted.is.null,deleted.eq.false").order("created_at").limit(1500);
+  const by: Record<string, any[]> = {}; (ps || []).forEach((p: any) => { (by[p.thread_id] = by[p.thread_id] || []).push(p); });
+  const flat = (t: string, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
+  const material = open.map((x, i) => {
+    const list2 = by[x.thread_id] || [], at = Math.max(0, list2.findIndex((p: any) => p.id === x.post_id));
+    const pick = [list2[0], ...list2.slice(at, at + 3)].filter((p, k, arr) => p && arr.indexOf(p) === k);
+    return "[" + (i + 1) + "] הדיון ״" + flat(th[x.thread_id]?.title || x.title, 120) + "״, הקישור: " + link(x) + "\n" +
+      pick.map((p: any) => (p === list2[0] ? "פתיחה" : p.by_ai ? "נציג ה-AI" : "חבר") + ": " + flat(p.text, p === list2[0] ? 900 : 600)).join("\n");
+  }).join("\n\n");
+  const ask = "\n\nלפניך קטעים מדיונים באתר שהחיפוש מצא לשאלת החבר. ענה על השאלה מתוכם בלבד: מה נאמר בהם, ובאיזה דיון. ציטוט קצר מותר, במירכאות. " +
+    "אחרי כל דבר שאתה מביא מדיון, הוסף את הקישור שלו כך: [שם הדיון](הקישור), בדיוק כפי שהוא ברשימה. אל תמציא דבר שאינו בקטעים, ואל תכתוב שמות של חברים. " +
+    "כשהקטעים לא עונים על השאלה, אמור זאת בפשטות, והבא את הקישורים לדיונים הקרובים ביותר." + (chat ? " זה צ'אט: עד חמש שורות." : "") + "\n\nהקטעים:\n" + material;
+  let text = "", tin = 0, tout = 0;
+  try { const r = await PROVIDERS.gemini(turns, sys + ask, false, opts); text = String(r.text || "").trim(); tin = r.tin; tout = r.tout; } catch { text = ""; }
+  // no answer, or one without a link: the discussions themselves, so the member can always reach them
+  if (!text || text.indexOf("#t-") === -1) text = (text ? text + "\n\n" : "מצאתי באתר:\n") + open.slice(0, chat ? 3 : 5).map((x) => "• [" + flat(th[x.thread_id]?.title || x.title, 100).replace(/[\[\]]/g, "") + "](" + link(x) + ")" + (x.why ? ": " + flat(x.why, 120) : "")).join("\n");
+  return { text: text + closedLines, tin, tout };
+}
+
+// ---------- נתוני האתר (משה 23.11.2026: ״לא יודע כמה חברים רשומים״) ----------
+// For a member: general numbers of the places open to all, never a name, a mail or a list of members, and never anything of married-only
+// places. full: an admin in his own chat with עוזר AI: the management's numbers too. The test account (״לדעת את השם״) is not counted
+async function siteStats(admin: any, full: boolean): Promise<string> {
+  const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/", TEST = "לדעת את השם";
+  const now = Date.now(), d7 = new Date(now - 7 * 86400000).toISOString(), d30 = new Date(now - 30 * 86400000).toISOString();
+  const [{ data: ppl }, { data: sps }, { data: cats }] = await Promise.all([
+    admin.from("profiles").select("id, name, joined_at, removed_at").limit(5000),
+    admin.from("spaces").select("id, kind, is_public, married_only, deleted_at").limit(5000),
+    admin.from("categories").select("name, restricted, married_only")]);
+  const members = (ppl || []).filter((p: any) => !p.removed_at && String(p.name || "").trim() !== TEST);
+  const fresh = members.filter((p: any) => p.joined_at && p.joined_at >= d30);
+  const closedTag = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
+  const openIds = (sps || []).filter((s: any) => s.kind === "forum" && s.is_public === true && !s.married_only && !s.deleted_at).map((s: any) => s.id);
+  let ths: any[] = [];
+  for (let i = 0; i < openIds.length; i += 200) {
+    const { data } = await admin.from("threads").select("id, title, tags, created_at").in("space_id", openIds.slice(i, i + 200)).is("deleted_at", null).limit(10000);
+    ths = ths.concat(data || []);
+  }
+  ths = ths.filter((t: any) => !(t.tags || []).some((g: string) => closedTag.has(g)));
+  const openSet = new Set(ths.map((t: any) => t.id));
+  const newT = ths.filter((t: any) => t.created_at >= d7).sort((x: any, y: any) => (x.created_at < y.created_at ? 1 : -1));
+  const { data: wk } = openIds.length ? await admin.from("posts").select("thread_id").in("space_id", openIds).gte("created_at", d7).or("deleted.is.null,deleted.eq.false").is("hidden_at", null).limit(20000) : { data: [] };
+  const wkPosts = (wk || []).filter((p: any) => p.thread_id && openSet.has(p.thread_id)).length;
+  const last = ths.slice().sort((x: any, y: any) => (x.created_at < y.created_at ? 1 : -1)).slice(0, 5);
+  let out = "נתוני האתר (בפורומים הפתוחים לכל החברים):\n" +
+    "• חברים רשומים: " + members.length + "\n" +
+    "• הצטרפו ב-30 הימים האחרונים: " + fresh.length + "\n" +
+    "• דיונים: " + ths.length + ", מתוכם " + newT.length + " נפתחו בשבוע האחרון\n" +
+    "• הודעות בשבוע האחרון: " + wkPosts + "\n" +
+    "• הדיונים האחרונים שנפתחו:\n" + last.map((t: any) => "  - [" + String(t.title || "דיון").slice(0, 90).replace(/[\[\]]/g, "") + "](" + SITE + "#t-" + t.id + ")").join("\n");
+  if (full) {
+    const active = new Set<string>();
+    const { data: aw } = await admin.from("posts").select("author").gte("created_at", d7).not("author", "is", null).limit(20000);
+    const real = new Set(members.map((p: any) => p.id));
+    (aw || []).forEach((p: any) => { if (real.has(p.author)) active.add(p.author); });
+    const { count: allT } = await admin.from("threads").select("id", { count: "exact", head: true }).is("deleted_at", null);
+    const { count: openC } = await admin.from("contacts").select("id", { count: "exact", head: true }).neq("status", "done");
+    const removed = (ppl || []).filter((p: any) => p.removed_at).length;
+    const day = new Date(); day.setUTCHours(0, 0, 0, 0);
+    const { count: aiDay } = await admin.from("ai_gemini_calls").select("member", { count: "exact", head: true }).gte("at", day.toISOString());
+    out += "\n\nלמנהל בלבד (רק בצ'אט הזה, שאיש מלבדך לא קורא):\n" +
+      "• חברים שכתבו בשבוע האחרון, בכל המקומות: " + active.size + "\n" +
+      "• המצטרפים ב-30 הימים האחרונים: " + (fresh.map((p: any) => p.name).join(", ") || "אין") + "\n" +
+      "• חברים שהוסרו: " + removed + "\n" +
+      "• כל הדיונים באתר, כולל פורומים סגורים ולנשואים: " + (allT ?? "?") + "\n" +
+      "• פניות להנהלה שעוד לא נסגרו: " + (openC ?? "?") + "\n" +
+      "• קריאות ל-Gemini היום (מאז חצות UTC): " + (aiDay ?? "?");
+  }
+  return out;
 }
 
 // ---------- ״מה פספסתי?״ (משה 19.11.2026) ----------

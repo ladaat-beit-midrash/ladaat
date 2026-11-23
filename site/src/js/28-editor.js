@@ -8,7 +8,7 @@
   var RICH_PFX = { H: /^##\s+$/, LI: /^•\s+$/, Q: /^>\s?$/ };
   var RICH_JUNK = new RegExp("[\\r\\n" + String.fromCharCode(0x2028, 0xE000) + "]", "g"), RICH_NBSP = new RegExp(String.fromCharCode(0xA0), "g"), RICH_ZW = new RegExp("[" + String.fromCharCode(0x200B, 0xFEFF) + "]", "g");
   var RICH_BAD = new RegExp("[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f" + String.fromCharCode(0x2028, 0x2029, 0xE000) + "]", "g");
-  var RICH_RE = /\*\*(\*[^*\n]+\*|[^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])|\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g;
+  var RICH_RE = /\*\*(\*[^*\n]+\*|[^*\n]+)\*\*|__([^_\n]+)__|(?<![*\w])\*([^*\n]+)\*(?![*\w])|\|\|((?:(?!\|\|)[^\n])+)\|\||\{\{([^|{}\n]+)\|([^{}\n]+)\}\}|\[([^\]\n]+)\]\(((?:https?|otzaria):\/\/[^\s)]+)\)|((?:https?|otzaria):\/\/[^\s<>"'()\[\]]*[^\s<>"'()\[\].,;:!?])|\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g;
   // a paste from Word or a web page keeps its basic shape: bold, italic, underline, headings, lists and paragraphs (Moshe, 10.11.2026).
   // The HTML is read in an inert document (nothing in it runs or loads), and only an allow-list is copied out of it into new elements:
   // b, i, u, a heading, a list item, a paragraph and a line break, plus an http(s) link. Colours, fonts, sizes, tables, pictures, scripts,
@@ -33,7 +33,7 @@
         if (/^H[1-6]$/.test(tg)) { at = el("h3", into); shape++; copy(c, at, true); continue; }
         if (tg === "LI" || (tg === "P" && /MsoListParagraph/i.test(c.className || ""))) { at = el("li", into); shape++; copy(c, at, head); continue; }
         if (PARA.test(tg)) { at = el("div", into); copy(c, at, head); if (tg === "P") el("br", el("div", into)); continue; }
-        if (tg === "A") { var hr = (c.getAttribute("href") || "").trim(); if (/^https?:\/\/[^\s<>"']+$/i.test(hr)) { at = el("a", into); at.setAttribute("data-href", hr); shape++; } copy(c, at, head); continue; }
+        if (tg === "A") { var hr = (c.getAttribute("href") || "").trim(); if (/^(https?|otzaria):\/\/[^\s<>"']+$/i.test(hr)) { at = el("a", into); at.setAttribute("data-href", hr); shape++; } copy(c, at, head); continue; }
         var bold = !head && (((tg === "B" || tg === "STRONG") && !/font-weight:(normal|[1-4]00)/.test(st)) || /font-weight:(bold|[6-9]00)/.test(st));
         var ital = tg === "I" || tg === "EM" || st.indexOf("font-style:italic") !== -1;
         var und = tg === "U" || /text-decoration[^;]*underline/.test(st);
@@ -66,7 +66,7 @@
       if (tg === "U") return mk("__", "__", k);
       if (tg === "SPAN" && n.classList.contains("sz-s")) return mk("{-", "-}", k);
       if (tg === "SPAN" && n.classList.contains("sz-l")) return mk("{+", "+}", k);
-      if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^https?:\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }
+      if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^(https?|otzaria):\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }
       if (tg === "SPAN" && n.classList.contains("spoil")) return k.trim() === "" || (n.closest && n.closest(".spoil-b")) ? k : "||" + k.replace(/\|\|/g, "| |").replace(/\n+$/, "") + "||";
       if (tg === "SPAN" && n.classList.contains("note-m")) {
         var ex = (n.getAttribute("data-note") || "").replace(/[{}\n]/g, " ").slice(0, 400), w = k.replace(/[|{}\n]/g, " ");
@@ -398,8 +398,9 @@
       reselectNew();
     }
     function linkCheck(v) {
-      if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^https?:\/\//i.test(v)) { toast("הכתובת צריכה להתחיל ב-http או ב-https."); return null; }
-      if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+      // an address copied in Otzaria (Yossi 23.11.2026) opens the member's own Otzaria program: otzaria:// only, no other scheme (javascript:, data:, file:…)
+      if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^(https?|otzaria):\/\//i.test(v)) { toast("הכתובת צריכה להתחיל ב-http, ב-https או ב-otzaria."); return null; }
+      if (!/^(https?|otzaria):\/\//i.test(v)) v = "https://" + v;
       v = v.replace(/\)/g, "%29");
       if (!URL_OK.test(v)) { toast("הכתובת אינה תקינה."); return null; }
       return v;
@@ -490,7 +491,7 @@
     else if (kind === "large") put("{+", sel || "טקסט", "+}");
     else if (kind === "spoiler") put("||", sel || "טקסט מוסתר", "||");
     else if (kind === "link") {
-      if (/^https?:\/\/\S+$/.test(sel)) put("[", "קישור", "](" + sel + ")");
+      if (/^(https?|otzaria):\/\/\S+$/.test(sel)) put("[", "קישור", "](" + sel + ")");
       else { var w = sel || "טקסט"; put("[", w, "](https://)", w.length + 2, w.length + 10); }
     } else if (kind === "note") { var w2 = sel || "מילה"; put("{{", w2, "|הסבר}}", w2.length + 1, w2.length + 5); }
     ta.focus(); ta.dispatchEvent(new Event("input"));
@@ -501,7 +502,7 @@
     var ta = e.target;
     if (!ta || ta.tagName !== "TEXTAREA" || ta.selectionStart === ta.selectionEnd || !e.clipboardData) return;
     var url = String(e.clipboardData.getData("text/plain") || "").trim(), sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
-    if (!/^https?:\/\/[^\s<>"'()\[\]]+$/.test(url) || /[\n\[\]]/.test(sel) || /^https?:\/\//.test(sel.trim())) return;
+    if (!/^(https?|otzaria):\/\/[^\s<>"'()\[\]]+$/.test(url) || /[\n\[\]]/.test(sel) || /^(https?|otzaria):\/\//.test(sel.trim())) return;
     e.preventDefault();
     var s = ta.selectionStart, md = "[" + sel + "](" + url + ")";
     ta.setRangeText(md, s, ta.selectionEnd, "end");
@@ -635,7 +636,17 @@
   }
   // every mark below becomes a DOM node made with textContent or a checked attribute: members' text is never taken as HTML,
   // and a link only opens when it is http or https
-  var URL_OK = /^https?:\/\/[^\s<>"']+$/i;
+  var URL_OK = /^(https?:\/\/[^\s<>"']+|otzaria:\/\/[^\s<>"'\\]+)$/i;
+  var OTZ_LINK = /^otzaria:\/\//i;
+  // an Otzaria link opens the member's program in this page (openOtzaria: when it is not installed, a quiet note says so beside the link)
+  function otzLinkOpen(ev) {
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button === 1) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var a = ev.currentTarget;
+    if (typeof openOtzaria === "function") openOtzaria(a.getAttribute("href"), a.parentNode); else window.location.href = a.getAttribute("href");
+  }
+  // a bare Otzaria address is shown by its words (the book and the place it searches), not as a long encoded address
+  function otzLinkText(u) { var t = u; try { t = decodeURIComponent(u); } catch (e) { } var q = /[?&]q=([^&]+)/.exec(t); return q ? "אוצריא: " + q[1].replace(/\+/g, " ") : "פתיחה באוצריא"; }
   // the site's own address with a place in it: opened in this page, through the same path as a link from a mail (openFromHash)
   function siteHash(url) {
     try {
@@ -668,7 +679,7 @@
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)|(https?:\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
@@ -681,8 +692,8 @@
         el.appendChild(spoilerEl(inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n")), false));
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7])); }
-      else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] })); }
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]))); }
+      else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : (OTZ_LINK.test(m[9]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[9]) ? m[9] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen, text: otzLinkText(m[9]) }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }))); }
       else if (m[10] != null) el.appendChild(inner("span", { class: "sz-s" }, m[10]));
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
       // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
