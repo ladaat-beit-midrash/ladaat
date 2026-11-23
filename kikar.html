@@ -13992,7 +13992,7 @@ function renderThreadBody(s, t) {
       pv ? pv.box : null,
       t ? extrasMenu("r-" + key, [heartField(key), moodPick(key)], [ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null, ui.heartDraft && String(ui.heartDraft[key] || "").trim() ? "איך זה נוגע בי" : null].filter(Boolean).join(" · ") || null) : null,
       h("div", { class: "row" },
-        t ? composerExtras(key, true) : voiceBtn(key),
+        t ? composerExtras(key, true) : [voiceBtn(key), videoBtn(key)],   // the video: only in the member's own chat with עוזר AI (29)
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
@@ -19052,6 +19052,7 @@ function renderThreadBody(s, t) {
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
+      if (a.video || /^video\//.test(a.type || "")) return videoEl(a);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
       // a PDF is shown inside the post, in a frame of its own that scrolls
@@ -19549,6 +19550,8 @@ function renderThreadBody(s, t) {
     if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }
     var request = text.replace(tagRe, " ");
     if (!tagged && called) request = request.slice(name.length);
+    var vid = room && (p.files || []).some(function (f) { return f && f.video && f.path; });
+    if (vid) request = (request.trim() ? request.trim() + "\n" : "") + "(החבר צירף סרטון קצר. הסתכל בו, וענה על מה שרואים בו ועל מה שביקש. אם אינך בטוח במה שרואים, אמור זאת.)";
     request = request.replace(/^[\s,:׃.!?]+/, "").trim() || "(החבר רק קרא לך בשמך, בלי בקשה. ענה בשורה אחת חמה, למשל ״כאן. במה אפשר לעזור?״, ואל תענה על הודעות קודמות.)";
     if (mine) request += "\n(זו תגובה להודעה שלך: «" + snippet(plain(mine.text), 400) + "»)";
     if (typeof directNet === "function") directNet();
@@ -19628,6 +19631,56 @@ function renderThreadBody(s, t) {
   // that is on the page (recHome). A live redraw builds a fresh copy of the chat to compare (a new message, "כותב…" of the AI helper):
   // handing the panel itself to that copy took it off the page, and a second later the recording was taken as left and was cancelled
   // (Moshe 22.11.2026). display: contents keeps the panel laid out as a direct part of the writing row, exactly as before
+  // a short video in the member's own chat with עוזר AI (Moshe 23.11.2026): up to 20 seconds and 8MB, checked here before anything is sent.
+  // It is kept in the conversation's own folder, like a recording (only the member, and the management as in every private place), seen by
+  // Gemini with his request (site/functions/ai, postImages), free, and deleted after 30 days (update-234: "הסרטון נמחק אחרי 30 יום")
+  var MAX_VIDEO = 8 * 1024 * 1024, MAX_VIDEO_SEC = 20;
+  ICONS.video = "M3 8.5A2.5 2.5 0 0 1 5.5 6h8A2.5 2.5 0 0 1 16 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 15.5zM16 10.5l5-3v9l-5-3";
+  function videoBtn(key) {
+    var s = space(key);
+    if (!s || !isAiChat(s) || offlineNow() || (rec && rec.key === key)) return null;
+    var inp = h("input", { type: "file", accept: "video/mp4,video/webm,video/quicktime", hidden: true, onchange: function () { var f = inp.files && inp.files[0]; inp.value = ""; if (f) videoPick(key, f); } });
+    return [inp, h("button", { class: "act tool-voice tool-video", type: "button", title: "סרטון קצר, עד 20 שניות", "aria-label": "סרטון קצר", onclick: function () { inp.click(); } }, icon("video"))];
+  }
+  function videoPick(key, file) {
+    var type = String(file.type || "").split(";")[0];
+    if (!/^video\/(mp4|webm|quicktime)$/.test(type)) { toast("אפשר לצרף סרטון מסוג MP4, WebM או MOV."); return; }
+    if (file.size > MAX_VIDEO) { toast("הסרטון גדול מדי. אפשר עד 8 מגה."); return; }
+    var url = URL.createObjectURL(file), v = document.createElement("video");
+    v.preload = "metadata"; v.muted = true;
+    function judge(dur) {
+      URL.revokeObjectURL(url);
+      if (!isFinite(dur) || dur <= 0) { toast("לא הצלחתי לקרוא את הסרטון. אפשר לנסות סרטון אחר."); return; }
+      if (dur > MAX_VIDEO_SEC + 0.5) { toast("הסרטון ארוך מדי. אפשר עד 20 שניות."); return; }
+      addVideo(key, file, type, dur);
+    }
+    v.onloadedmetadata = function () {
+      if (isFinite(v.duration) && v.duration > 0) { judge(v.duration); return; }
+      // a recording made in a browser (and many screen recordings) says nothing of its length until it is read to its end
+      v.ontimeupdate = function () { v.ontimeupdate = null; judge(v.duration); };
+      try { v.currentTime = 1e101; } catch (e) { judge(NaN); }
+    };
+    v.onerror = function () { URL.revokeObjectURL(url); toast("לא הצלחתי לקרוא את הסרטון. אפשר לנסות סרטון אחר."); };
+    v.src = url;
+  }
+  function addVideo(key, blob, type, dur) {
+    var list = ui.att[key] = ui.att[key] || [];
+    if (list.some(function (x) { return x.video; })) { toast("אפשר סרטון אחד בכל הודעה."); return; }
+    var ext = /webm/.test(type) ? "webm" : /quicktime/.test(type) ? "mov" : "mp4";
+    var a = { name: "סרטון." + ext, type: type, size: blob.size, video: true, dur: Math.round(dur), uploading: true };
+    list.push(a); renderMain(); if (typeof renderDock === "function" && ui.dockSpace) renderDock();
+    function fail() { var i = list.indexOf(a); if (i !== -1) list.splice(i, 1); renderMain(); toast("העלאת הסרטון לא הצליחה. נסה שוב."); }
+    function done() { delete a.uploading; renderMain(); if (typeof renderDock === "function" && ui.dockSpace) renderDock(); }
+    if (LIVE) window.LADAAT_DB.uploadFile(attSpace(key), blob, type).then(function (path) { a.path = path; done(); }, fail);
+    else { var fr = new FileReader(); fr.onload = function () { a.data = fr.result; done(); }; fr.onerror = fail; fr.readAsDataURL(blob); }
+  }
+  // for a look on the demo site only: the member's own chat with עוזר AI (the live site has its own)
+  if (!LIVE) window.ladaatAiChatDemo = function () { aiChatOpen(); };
+  function videoEl(a) {
+    if (a.gone) return h("div", { class: "att-file att-gone" }, icon("video"), h("span", { text: "הסרטון נמחק אחרי 30 יום" }));
+    return h("div", { class: "att-video" }, fileSrc(h("video", { controls: true, preload: "metadata", playsinline: true }), a),
+      a.dur ? h("span", { class: "where", text: "סרטון · " + fmtDur(a.dur) }) : null);
+  }
   function voiceBtn(key) {
     if (rec && rec.key === key) return h("span", { class: "vrec-slot", "data-k": String(key), style: "display:contents" });
     if (offlineNow()) return null;

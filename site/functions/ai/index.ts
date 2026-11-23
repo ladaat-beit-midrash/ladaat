@@ -558,8 +558,9 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     };
     // input tokens, counted high: about one token for every three characters of Hebrew
     // (a picture is about 300 tokens to Gemini, whatever its size: its bytes are not counted as words)
-    const pics = Array.isArray(b.images) ? b.images.length : 0;
-    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(turns.map((t) => t.content)).length) / 3 + pics * 300, b.onChunk);
+    // (a video: about 300 tokens a second, 20 seconds at most)
+    const pics = Array.isArray(b.images) ? b.images.reduce((n: number, im: any) => n + (/^video\//.test(im?.mimeType || "") ? 6500 : 300), 0) : 0;
+    const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(turns.map((t) => t.content)).length) / 3 + pics, b.onChunk);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
     // a stream that brought no words (a format the reader did not know): once more, the plain way, so the answer never depends on the live view
     if (b.onChunk && !text.trim()) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
@@ -735,6 +736,26 @@ Deno.serve(async (req) => {
         // deno-lint-ignore no-explicit-any
         (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
         return reply({ started: true });
+      }
+      // the videos of the chats with עוזר AI, deleted after 30 days (Moshe 23.11.2026; update-234 calls this once a day): the file leaves the
+      // storage, and the message keeps a mark ("הסרטון נמחק אחרי 30 יום")
+      if (peek?.kind === "video_cleanup" && typeof peek.key === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const since = new Date(Date.now() - 30 * 86400000).toISOString();
+        const { data: ps } = await admin.from("posts").select("id, files").lt("created_at", since).filter("files", "cs", JSON.stringify([{ video: true }])).limit(300);
+        let n = 0;
+        for (const p of ps || []) {
+          const files = Array.isArray(p.files) ? p.files : [];
+          const paths = files.filter((f: any) => f?.video && f.path && !f.gone).map((f: any) => String(f.path));
+          if (!paths.length) continue;
+          const { error: re } = await admin.storage.from("files").remove(paths);
+          if (re) continue;
+          // the path stays (post_files_ok wants one); the file it named is gone, and "gone" says so
+          await admin.from("posts").update({ files: files.map((f: any) => f?.video && f.path && !f.gone ? { ...f, gone: true } : f) }).eq("id", p.id);
+          n += paths.length;
+        }
+        return reply({ removed: n });
       }
       if (peek?.kind === "guard_run" && typeof peek.key === "string" && ["sweep", "night", "week"].includes(peek.mode)) {
         const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
@@ -926,7 +947,8 @@ Deno.serve(async (req) => {
     // up to two pictures of his own message it answers go to Gemini with the request, so it sees where he is stuck (postImages)
     if (kind === "post" && ownRoom && isId(body.post?.replyTo)) b.images = await postImages(admin, asMe, me, body.post.replyTo);
     // the key guide in the personal settings: the representative knows its steps, and helps there itself (it is not a message for the management)
-    const keyHelp = kind === "post" && ownRoom && (Array.isArray(b.images) && b.images.length > 0
+    const withVideo = Array.isArray(b.images) && b.images.some((im: any) => /^video\//.test(im?.mimeType || ""));
+    const keyHelp = kind === "post" && ownRoom && !withVideo && (Array.isArray(b.images) && b.images.length > 0
       || /מפתח|gemini|ג[׳']?מיני|create (api )?key|copy key|ladaat/i.test(String(turns[turns.length - 1]?.content || "").slice(-1500)));
     // a Gemini key pasted into a message never goes to a model (the security report, 23.11.2026; the page hides it before saving too)
     for (const t of turns) t.content = t.content.replace(/\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/g, "[מפתח הוסתר]");
@@ -1112,7 +1134,7 @@ Deno.serve(async (req) => {
       const what = ["answer", "strong", "reason", "site", "catchup", "find"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
-      else if (what === "strong" && mineLen < 80) {
+      else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
         // its own words, or a plain answer of the light model right after (the same model, without the decision's JSON)
         if (own) a = { ...a, text: own };
         else { sys = sys.slice(0, sys.length - TRIAGE_NOTE.length); a = null as unknown as Answer; }
@@ -1669,14 +1691,15 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
 async function postImages(admin: any, asMe: any, me: string, postId: string): Promise<{ mimeType: string; data: string }[]> {
   const { data: post } = await asMe.from("posts").select("id, space_id, author, files").eq("id", postId).maybeSingle();
   if (!post || post.author !== me) return [];
-  const fs = (post.files || []).filter((x: any) => /^image\/(png|jpeg|webp|gif)$/.test(String(x?.type || "").split(";")[0])
+  // a picture, or one short video (Moshe 23.11.2026: up to 20 seconds and 8MB, checked by the page too)
+  const fs = (post.files || []).filter((x: any) => /^(image\/(png|jpeg|webp|gif)|video\/(mp4|webm|quicktime))$/.test(String(x?.type || "").split(";")[0]) && !x?.gone
     && typeof x.path === "string" && x.path.startsWith("spaces/" + post.space_id + "/") && !x.path.includes("..")).slice(0, 2);
   const out: { mimeType: string; data: string }[] = [];
   for (const f of fs) {
     const dl = await admin.storage.from("files").download(f.path);
     if (dl.error || !dl.data) continue;
     const bytes = new Uint8Array(await dl.data.arrayBuffer());
-    if (bytes.length > 3 * 1024 * 1024) continue;
+    if (bytes.length > (/^video\//.test(String(f.type)) ? 8.5 * 1024 * 1024 : 3 * 1024 * 1024)) continue;
     let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
     out.push({ mimeType: String(f.type).split(";")[0], data: btoa(bin) });
   }
