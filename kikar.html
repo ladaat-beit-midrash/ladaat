@@ -19644,6 +19644,8 @@ function renderThreadBody(s, t) {
   // a short video in the member's own chat with עוזר AI (Moshe 23.11.2026): up to 20 seconds and 8MB, checked here before anything is sent.
   // It is kept in the conversation's own folder, like a recording (only the member, and the management as in every private place), seen by
   // Gemini with his request (site/functions/ai, postImages), free, and deleted after 30 days (update-234: "הסרטון נמחק אחרי 30 יום")
+  // "התקלה שדיווחת תוקנה" (update-233, Moshe approved 23.11.2026): a check in a circle in the list of updates
+  NOTE_ICON.fixed = "check";
   var MAX_VIDEO = 8 * 1024 * 1024, MAX_VIDEO_SEC = 20;
   ICONS.video = "M3 8.5A2.5 2.5 0 0 1 5.5 6h8A2.5 2.5 0 0 1 16 8.5v7a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 15.5zM16 10.5l5-3v9l-5-3";
   function videoBtn(key) {
