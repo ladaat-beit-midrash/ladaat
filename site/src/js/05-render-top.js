@@ -38,6 +38,9 @@
     // "ספר לנו מעט על עצמך" (update-105): asked of the server once a visit; when needed, the window comes before anything else and stays
     profileNeedCheck();
     if (PROFILE_NEED.need && (!ui.modal || ui.modal.kind !== "profileNeeded")) { ui.tour = null; ui.modal = { kind: "profileNeeded" }; }
+    // "בקשה קטנה מהנהלת בית המדרש" (Moshe 23.11.2026): every member who came in sees it until he presses "הבנתי"; it is kept in his prefs
+    // on the server (prefs.hushOk), so it does not come back on another computer. A visitor who is not in never gets here (the gate above)
+    if (!DEMO_SITE && !prefsOf(state.me).hushOk && !ui.modal && ui.tour == null) ui.modal = { kind: "hush" };
     // a member's first visit opens the guided tour, before anything else pops up;
     // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
     if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }
