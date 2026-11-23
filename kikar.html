@@ -11452,7 +11452,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       .sort(function (a, b) { return b.ts - a.ts; }).slice(0, 12);
     function works() {
       var out = [];
-      visibleThreads().forEach(function (t) { if (t.author === id && t.kind === "inspiration") out.push({ kind: "השראה", title: snippet(inspText(t), 90), ts: t.ts, open: function () { go(t.spaceId, t.id); } }); });
+      visibleThreads().forEach(function (t) { if (t.author === id && t.kind === "inspiration" && inspShown(t)) out.push({ kind: "השראה", title: snippet(inspText(t), 90), ts: t.ts, open: function () { go(t.spaceId, t.id); } }); });
       allItems().forEach(function (x) {
         if (x.p.author !== id || x.s.kind !== "forum" || x.p.deleted || x.p.pending || (x.t && threadHidden(x.t))) return;
         var at = function () { go(x.s.id, x.t ? x.t.id : null, x.p.id); };
@@ -11899,9 +11899,14 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("p", { text: "סמן כמה חברים כמועדפים, כדי שתראה קודם את מה שהם כותבים. הכוכב נמצא בפרופיל של כל חבר, ואפשר גם לבקש התראה כשהם כותבים, בהגדרות האישיות." }),
       h("div", { class: "row" }, h("button", { class: "btn sm", type: "button", onclick: function () { done(); go("__members"); } }, "לחברי בית המדרש"), h("button", { class: "btn quiet sm", type: "button", onclick: function () { done(); renderMain(); } }, "הבנתי")));
   }
-  function inspText(t) { var p = (t.posts || []).filter(function (q) { return !q.deleted; })[0]; return p ? String(p.text || "") : t.title; }
+  // an inspiration is its own opening message only (Yossi 23.11.2026: a reply of another member was shown on the home page as the inspiration,
+  // under its source, once the opening message was gone). With the opening message deleted or not yet approved there is nothing to show
+  function inspOpener(t) { var p = (t.posts || [])[0]; return p && !p.deleted && !p.pending ? p : null; }
+  function inspText(t) { var p = inspOpener(t); return p ? String(p.text || "") : (t.posts || []).length ? "" : t.title; }
+  function inspShown(t) { return !(t.posts || []).length || !!inspOpener(t); }
   function inspirationList(list) {
     if (!list.length) return h("div", { class: "panel empty", text: "עוד אין השראות. משפט קצר שנגע בך, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״." });
+    list = list.filter(inspShown);
     return h("ul", { class: "insp-list" }, list.map(function (t) {
       return h("li", null, h("button", { type: "button", class: "insp-item", onclick: function () { go(t.spaceId, t.id); } },
         h("span", { class: "insp-text", text: snippet(inspText(t), 420) }),
@@ -11940,7 +11945,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   }
   function inspirationStrip() {
     if (!navOn()) return null;
-    var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public; }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3);
+    var list = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return t.kind === "inspiration" && sp && sp.public && inspShown(t); }).sort(function (a, b) { return b.ts - a.ts; }).slice(0, 3);
     list = list.filter(inspShowNow);
     if (!list.length) return null;
     return h("section", { class: "insp-strip", "aria-label": "השראות" },
@@ -11948,7 +11953,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("button", { class: "act", type: "button", onclick: function () { if (INSP_PAGE) go("__insp"); else { ui.forumTab = "insp"; go("general"); } } }, "כל ההשראות")),
       h("div", { class: "insp-row" }, list.map(function (t) {
         return h("button", { type: "button", class: "insp-card", onclick: function () { go(t.spaceId, t.id); } },
-          h("span", { class: "insp-text", text: snippet(inspText(t), 200) }), t.abstract ? h("span", { class: "insp-src", text: "— " + t.abstract }) : null);
+          h("span", { class: "insp-text", text: snippet(inspText(t), 200) }), t.abstract ? h("span", { class: "insp-src", text: "— " + t.abstract }) : null,
+          h("span", { class: "insp-by", text: "שיתף " + user((inspOpener(t) || t).author || t.author).name }));
       })));
   }
   // "אחרונות" (FORUM_RECENT): the newest messages of the discussions in view (the filters above still apply), newest first: a few words of each,
