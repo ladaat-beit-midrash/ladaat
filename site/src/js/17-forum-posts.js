@@ -79,6 +79,23 @@
            : free.length ? h("button", { class: "tag-btn add-tag", type: "button", onclick: function () { ui.tagAdd = t.id; renderMain(); } }, "＋ תגית") : null);
   }
 
+  // a like on a quote (Moshe 24.11.2026, from Yossi: option 2, "זה"): a plain like, counted for the writer of the quoted words. It is the 👍 on the
+  // quoted message itself (toggleReact: the same rule, the same notice, the same count in the rankings), so nothing new is kept. Only on a real
+  // quote whose message is still here, and not on one's own words or the AI helper's
+  function quoteLike(id) {
+    var p = postNow({ id: id });
+    if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
+    var cnt = h("span", { class: "ql-n" });
+    var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
+      onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
+      onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
+    function paint() {
+      var who = ((p.reactions || {})["👍"] || []), on = who.indexOf(state.me) !== -1;
+      cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
+      b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
+    }
+    paint(); return b;
+  }
   function quoteBlock(q, jumpId, label) {
     var more = Array.isArray(q.more) ? q.more.slice(0, 6).filter(function (x) { return x && typeof x.text === "string"; }) : [];
     var one = function (x, jump) {
@@ -86,7 +103,7 @@
       if (jump) { attrs.tabindex = "0"; attrs.role = "button"; attrs.title = "מעבר להודעה המקורית";
         attrs.onclick = function () { flash(jump); };
         attrs.onkeydown = function (e) { if (e.key === "Enter") flash(jump); }; }
-      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"" + plain(x.text) + "\"");
+      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"" + plain(x.text) + "\"", jump && !label ? quoteLike(jump) : null);
     };
     if (!more.length) return one(q, jumpId);
     return h("div", { class: "qs" }, one(q, jumpId), more.map(function (x) { return one(x, null); }));

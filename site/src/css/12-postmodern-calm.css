@@ -330,6 +330,17 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
+   its count; quiet until the pointer is on the quote, and always seen once it has likes. It is the like of the quoted message */
+blockquote.q:has(> .q-like) { position: relative; margin-bottom: 12px; }
+blockquote.q > .q-like { position: absolute; inset-inline-end: 6px; bottom: -10px; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 7px;
+  border: 0; border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-size: .72rem; line-height: 1; cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--line)); opacity: 0; transition: opacity .15s ease; }
+blockquote.q:hover > .q-like, blockquote.q > .q-like.has, blockquote.q > .q-like:focus-visible { opacity: 1; }
+blockquote.q > .q-like .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+blockquote.q > .q-like.on { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-weight: 600; }
+blockquote.q > .q-like:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ql-n:empty { display: none; }
 /* the field that opens from "השב" and from "עריכה" (Moshe 23.11.2026: "תעשה את המסגרת של שדה הכתיבה יותר אלגנטית"): a fine soft frame in the
    colour of the quiet lines, a light round corner, and on focus a gentle blue, like the idea window's field; no thick ring, no form look */
 html body .mn-note .mn-rta, html body .mn-note .mn-edit .mn-ta { border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)) !important; border-radius: 10px !important;
