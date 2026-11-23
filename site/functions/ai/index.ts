@@ -467,6 +467,9 @@ const PROMPTS: Record<string, string> = {
 // what holds in every task, whatever the management wrote in its own texts (Moshe 18.11.2026): who the assistant is, and no invented source
 // the representative's two fixed words when it cannot answer (Moshe 22.11.2026): no model writes them, and update-230 (ai_fail_post) keeps the same two
 const AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
+// a key pasted into the chat (Moshe 23.11.2026): one fixed bubble that leads to the key page (03b draws the blue button beside it); the key
+// itself is never taken from the chat and kept, and it was hidden already (site/db.js keyHide, and the turns below)
+const AI_KEY_PASTED_TEXT = "נראה שהדבקת כאן מפתח. כדי לחבר אותו, לחץ על ״הוספת מפתח AI אישי״ והדבק אותו שם, בדף המפתח.\nכדאי למחוק את ההודעה עם המפתח.";
 const AI_CAP_TEXT = "המכסה היומית שלך נגמרה. אפשר לקבל כמעט בלי מגבלה אם תחבר מפתח AI אישי. זה קל מאוד, כמה לחיצות.";
 const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד מתומללת. לעולם אל תכתוב שאינך יכול לשמוע או לקרוא הקלטה.\n" +
   "לשון: כתוב בעברית תקנית בלבד, בלי שגיאות כתיב ובלי אותיות של שפות אחרות בתוך מילה. קרא שוב כל משפט לפני שאתה מחזיר.\n" +
@@ -477,7 +480,10 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "**אל תמציא. לעולם.** לא עובדה, לא מקור, לא ציטוט, לא שם, לא תאריך, ולא הסבר על המערכת עצמה או על מה שקרה בה. אסור לכתוב משפטים כמו " +
   "״יש עיכוב קל במעבר הודעות״, ״לא קיבלתי את ההודעה״, ״יש תקלה בשרת״ או ״המערכת עמוסה״: אינך יודע דבר על זה. " +
   "כשאינך יודע או אינך בטוח, אמור זאת בכנות: ״אני לא יודע״, ״אני לא בטוח, כדאי לבדוק ב…״, או שאל שאלה. " +
-  "כששואלים אותך למה לא ענית או למה התעכבת: ״אני לא יודע למה זה קרה. אדווח על זה להנהלה.״ ותו לא.";
+  "כששואלים אותך למה לא ענית או למה התעכבת: ״אני לא יודע למה זה קרה. אדווח על זה להנהלה.״ ותו לא.\n" +
+  // keep alike with site/src/js/01-core-switches.js (REACT, CHAT_REACT)
+  "האתר עצמו: הסימונים על הודעה בפורום הם לייק, בריונות, יישר כח, חידוש, מסכים, צריך עיון; בצ'אט: לייק, בריונות, חיוך, וואו, עצוב, ישר-כוח. " +
+  "על כפתור, סימון, הגדרה או אפשרות באתר ענה רק לפי מה שכתוב כאן ובבקשה. אם שואלים על משהו שאינו כתוב, אמור שאינך מכיר כזה באתר, ולא תנחש ולא תתקן את מה שכתבו.";
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
   return [pick("base"), ALWAYS, pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
@@ -960,6 +966,9 @@ Deno.serve(async (req) => {
         // the report says enough by itself, so it is never a "thin" contact that asks the member back (update-225, contact_ask_thin)
         mineText.slice(0, 1200) + "\n(דיווח אוטומטי: החבר שאל את עוזר AI למה לא ענה או התעכב. כדאי לבדוק את ההודעות האחרונות שלו בצ'אט עוזר AI, ומה החזיר השרת.)").catch(() => {});
     }
+    // a pasted key: the member's words held one (hidden already, "[מפתח הוסתר]", or a key whose form we know): the fixed bubble above
+    const preKey = kind === "post" && !preWhy && /\[מפתח הוסתר\]|\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/.test(mineText);
+    if (preKey) { paid = false; route = "gemini"; triage = false; }
     // the member's answer to a question about his contact (update-225: contact_answer_catch already joined it to the contact): no new
     // contact and no long answer, only a short word that it was passed on
     let preAnswer = false;
@@ -1057,6 +1066,7 @@ Deno.serve(async (req) => {
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
     if (preAnswer) a = { text: "תודה. צירפתי את זה לפנייה שלך, וההנהלה תמשיך משם.", tin: 0, tout: 0 };
     if (preWhy) a = { text: "אני לא יודע למה זה קרה. אדווח על זה להנהלה.", tin: 0, tout: 0 };
+    if (preKey) a = { text: AI_KEY_PASTED_TEXT, tin: 0, tout: 0 };
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
     const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
     if (route === "gemini" && first.includes(kind) && ROUTER[kind] && openOnly) {
