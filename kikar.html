@@ -4064,6 +4064,16 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* the field that opens from "השב" and from "עריכה" (Moshe 23.11.2026: "תעשה את המסגרת של שדה הכתיבה יותר אלגנטית"): a fine soft frame in the
+   colour of the quiet lines, a light round corner, and on focus a gentle blue, like the idea window's field; no thick ring, no form look */
+html body .mn-note .mn-rta, html body .mn-note .mn-edit .mn-ta { border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)) !important; border-radius: 10px !important;
+  background: var(--surface); padding: 6px 10px !important; line-height: 1.55; box-shadow: none !important; outline: none !important; field-sizing: content; min-height: 2.1em; max-height: 9em;
+  transition: border-color .15s ease, box-shadow .15s ease; }
+html body .mn-note .mn-edit .mn-ta { min-height: 4.2em; }
+html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html body .mn-note .mn-edit .mn-ta:focus, html body .mn-note .mn-edit .mn-ta:focus-visible {
+  outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
+html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
+html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -12341,7 +12351,7 @@ function renderThreadBody(s, t) {
       open ? mnReplyBox(n) : null);
   }
   function mnReplyBox(n) {
-    var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה… (Enter לשליחה)", "aria-label": "תגובה על ההערה" });
+    var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה…", title: "Enter לשליחה, Shift+Enter לשורה חדשה", "aria-label": "תגובה על ההערה" });
     ta.value = (ui.mnReplyText || {})[n.id] || "";
     ta.addEventListener("input", function () { (ui.mnReplyText = ui.mnReplyText || {})[n.id] = ta.value; });
     var tags = mentionFor(ta, mentionPlace);

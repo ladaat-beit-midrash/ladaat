@@ -124,7 +124,7 @@
       open ? mnReplyBox(n) : null);
   }
   function mnReplyBox(n) {
-    var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה… (Enter לשליחה)", "aria-label": "תגובה על ההערה" });
+    var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה…", title: "Enter לשליחה, Shift+Enter לשורה חדשה", "aria-label": "תגובה על ההערה" });
     ta.value = (ui.mnReplyText || {})[n.id] || "";
     ta.addEventListener("input", function () { (ui.mnReplyText = ui.mnReplyText || {})[n.id] = ta.value; });
     var tags = mentionFor(ta, mentionPlace);
