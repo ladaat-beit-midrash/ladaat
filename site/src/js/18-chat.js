@@ -420,6 +420,10 @@
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                // "השב" beside the three dots (Moshe 24.11.2026, from Yossi): the word alone, quiet, no frame and no arrow, seen with the dots
+                // when the pointer is on the bubble; it starts a reply, as "תגובה" in the menu does
+                m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-reply", type: "button", title: "תגובה להודעה הזאת",
+                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, "השב"),
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
                 m.deleted || ui.editing === m.id ? null : h("button", { class: "bub-more", type: "button", "aria-label": "אפשרויות להודעה", title: "אפשרויות: תגובה, העברה, עריכה, מחיקה", onclick: function (e) {
                   e.stopPropagation(); var r = e.currentTarget.getBoundingClientRect(); openChatMenu(s, m, r.left, r.bottom + 4);

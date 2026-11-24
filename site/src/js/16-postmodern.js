@@ -157,8 +157,10 @@
   function mnComposer(p, d) {
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
     ta.value = d.text || "";
-    var cnt = h("span");
-    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים · יופיע כאן בשוליים · Enter להוספה · Shift+Enter לשורה חדשה"; }
+    // the hint is one full line under the box, the keys kept whole in their own direction (Moshe 24.11.2026, from Yossi: it was squeezed
+    // beside the buttons into four broken lines, "Enter" jumping out of its place)
+    var cnt = h("span", { class: "mn-cnt" });
+    function upd() { d.text = ta.value; cnt.replaceChildren("עוד " + (MN_MAX - ta.value.length) + " תווים · ", h("bdi", { text: "Enter" }), " להוספה · ", h("bdi", { text: "Shift+Enter" }), " לשורה חדשה"); }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });

@@ -330,6 +330,14 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* the hint under a new margin note: one full line, the buttons in a row of their own (Moshe 24.11.2026; 16-postmodern: mnComposer) */
+.mn-draft .mn-row { flex-wrap: wrap; row-gap: 8px; }
+.mn-draft .mn-row > .mn-cnt { flex: 1 0 100%; }
+/* "השב" in a chat bubble, beside the three dots (Moshe 24.11.2026; 18-chat): the word alone, quiet, seen as the dots are */
+.bubble .bub-reply { display: inline-flex; align-items: center; border: 0; background: none; color: inherit; font: inherit; font-size: .74rem; line-height: 1.6;
+  padding: 0 6px; border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
+.bubble:hover .bub-reply, .bubble.menu-on .bub-reply, .bubble .bub-reply:focus-visible { opacity: .75; }
+.bubble .bub-reply:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
 /* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
    its count; quiet until the pointer is on the quote, and always seen once it has likes. It is the like of the quoted message */
 blockquote.q:has(> .q-like) { position: relative; margin-bottom: 12px; }
