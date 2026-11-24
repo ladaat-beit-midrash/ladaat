@@ -354,13 +354,8 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
 .prefs-adv > summary:hover small { color: var(--ink); }
 .prefs-adv[open] > summary { margin-bottom: 8px; }
 .prefs-adv > .panel + .panel, .prefs-adv > .panel { margin-top: 14px; }
-/* "כתיבה חדשה" (the site review 24.11.2026, item 18): "לאן" is one line of words, the chosen one bold with a thin blue frame (rule 16א); the
-   form sits on the page itself, no card, no shadow, no second heading (rule 10) */
-.dest-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 18px; }
-.dest-line .lbl { color: var(--muted); font-size: .86rem; margin-inline-end: 6px; }
-.dest-line .dest-word { border: 1px solid transparent; background: none; padding: 4px 11px; border-radius: 999px; font: inherit; font-size: .95rem; color: var(--ink); cursor: pointer; }
-.dest-line .dest-word:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.dest-line .dest-word[aria-checked="true"] { font-weight: 700; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+/* "כתיבה חדשה" (the site review 24.11.2026, item 18): the form sits on the page itself, no card, no shadow, no second heading (rule 10);
+   "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
 /* the tags' suggestion under the writing (item 23): one quiet line, the two answers as row actions */

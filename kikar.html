@@ -4210,13 +4210,8 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
 .prefs-adv > summary:hover small { color: var(--ink); }
 .prefs-adv[open] > summary { margin-bottom: 8px; }
 .prefs-adv > .panel + .panel, .prefs-adv > .panel { margin-top: 14px; }
-/* "כתיבה חדשה" (the site review 24.11.2026, item 18): "לאן" is one line of words, the chosen one bold with a thin blue frame (rule 16א); the
-   form sits on the page itself, no card, no shadow, no second heading (rule 10) */
-.dest-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 2px 0 18px; }
-.dest-line .lbl { color: var(--muted); font-size: .86rem; margin-inline-end: 6px; }
-.dest-line .dest-word { border: 1px solid transparent; background: none; padding: 4px 11px; border-radius: 999px; font: inherit; font-size: .95rem; color: var(--ink); cursor: pointer; }
-.dest-line .dest-word:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.dest-line .dest-word[aria-checked="true"] { font-weight: 700; color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+/* "כתיבה חדשה" (the site review 24.11.2026, item 18): the form sits on the page itself, no card, no shadow, no second heading (rule 10);
+   "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
 /* the tags' suggestion under the writing (item 23): one quiet line, the two answers as row actions */
@@ -9394,7 +9389,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
     { sel: "#bellslot", title: "התראות", text: "המספר על הפעמון מראה כמה דברים חדשים נוגעים אליך: מישהו תייג אותך, ענה לך, סימן לייק או הזמין אותך. לחיצה על התראה מובילה ישר למקום." },
     { sel: "#searchbtn", title: "חיפוש", text: "לחיצה כאן פותחת חיפוש. אפשר לחפש מילה, שם של ספר או נושא, בכל הדיונים שאתה רשאי לראות. קיצור מקלדת: Ctrl+K." },
-    { sel: "#pub", title: "כתיבה חדשה", text: function () { return navOn() ? "הכפתור הזה פותח כתיבה לכל דבר. בשורה ״לאן״ בוחרים איפה זה יופיע: בית המדרש, הצ'אט, פורום פרטי, צ'אט פרטי, השראות (משפט קצר שנגע בך, עם מקורו) או נושא. אחר כך כותבים, ובבית המדרש ובפורום פרטי בוחרים גם אם זה דיון או מאמר." : "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים."; } },
+    { sel: "#pub", title: "כתיבה חדשה", text: function () { return navOn() ? "הכפתור הזה פותח כתיבה לכל דבר. בוחרים באריח לאן זה הולך: בית המדרש, הצ'אט, פורום פרטי, צ'אט פרטי, השראות (משפט קצר שנגע בך, עם מקורו) או נושא. אחר כך כותבים, ובבית המדרש ובפורום פרטי בוחרים גם אם זה דיון או מאמר." : "לחיצה כאן פותחת עמוד כתיבה. כותבים כותרת ותוכן, בוחרים נושא (למשל הלכה או מחשבה) ומפרסמים."; } },
     { sel: "#side", title: "הסרגל הימני", text: function () { return navOn() ? "כאן החלקים האישיים שלך: החבר׳ה שלי, שיחות ופורומים פרטיים ונושאים, ובשוליים ״בית המדרש במבט״, קרדיטים, מדריך לאתר ופנייה להנהלה." : "כאן נמצאים: נושאים, הפורומים והשיחות הפרטיים שלך, חברותא, רשימת החברים, קרדיטים, מדריך לאתר ופנייה להנהלה."; } },
     { sel: function () { return sideItems(["לא נקראו", "השראות"]); }, when: function () { return INSP_PAGE; }, title: "לא נקראו והשראות", text: "״לא נקראו״ אוסף כל מה שעוד לא קראת, לפי דיון. ״השראות״ הוא מקום למשפטים קצרים ולקריאה איטית, ובראשו משפט שמתחלף בכל ביקור." },
     { sel: "#main .wq-strip", at: "home", when: function () { return weekQuestions().length > 0; }, title: "שאלת השבוע", text: "שאלה פתוחה שחבר בחר להציג השבוע. לחיצה עליה מובילה לדיון, ואפשר להצטרף אליו." },
@@ -9601,7 +9596,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     { key: "articles", when: function () { return ui.space === "__articles"; }, sel: "#main .head", title: "מאמרים לדיון",
       text: "מאמר הוא טקסט ארוך שחברי בית המדרש דנים בו מתחתיו. לחיצה על מאמר פותחת אותו עם הדיון שלו." },
     { key: "publish", when: function () { return ui.space === "__publish"; }, sel: "#main .composer", title: "כתיבה ופרסום",
-      text: function () { return navOn() ? "קודם בוחרים לאן זה הולך, בשורה ״לאן״ למעלה, ואז כותבים. הטיוטה נשמרת לבד, גם אם יוצאים באמצע." : "בוחרים אם זה מאמר או דיון, כותבים כותרת ותוכן, ומסמנים נושא. הטיוטה נשמרת לבד, גם אם יוצאים באמצע."; } },
+      text: function () { return navOn() ? "קודם בוחרים לאן זה הולך, באחד האריחים למעלה, ואז כותבים. הטיוטה נשמרת לבד, גם אם יוצאים באמצע." : "בוחרים אם זה מאמר או דיון, כותבים כותרת ותוכן, ומסמנים נושא. הטיוטה נשמרת לבד, גם אם יוצאים באמצע."; } },
     { key: "profile", when: function () { return ui.space === "__profile" && (!ui.profile || ui.profile === state.me); }, sel: "#main", title: "הפרופיל שלך",
       text: "כאן מעדכנים את הפרטים שלך ומה אתה לומד כעת. כל כמה זמן לקבל מייל עדכונים בוחרים ב״הגדרות אישיות״: מיד, פעם ביום, פעם בשבוע, או בכלל לא." },
     { key: "ai", when: function () { return ui.aiOpen && !!document.querySelector("#aside:not([hidden])"); }, sel: "#aside", title: "עוזר ה-AI",
@@ -9667,7 +9662,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         ["חזרה לדף הבית", "home", "לחיצה על ״לדעת״ בראש העמוד מחזירה תמיד לדף הבית."]
       ]],
       ["לומדים וכותבים", [
-        navOn() ? ["כתיבה חדשה", "edit", "הכפתור בסרגל העליון פותח כתיבה לכל דבר. בשורה ״לאן״ בוחרים איפה זה יופיע: ״בית המדרש״ (דיון או מאמר), ״הצ׳אט״, ״פורום פרטי״ או ״צ׳אט פרטי״ (שלך בלבד), ״השראות״ (משפט קצר שנגע בך, עם מקורו אם רוצים), או ״נושא״ (דיון בנושא שבחרת). הטיוטה נשמרת לבד.", function () { openPublish("general", "thread"); }, "לכתיבה חדשה"] : null,
+        navOn() ? ["כתיבה חדשה", "edit", "הכפתור בסרגל העליון פותח כתיבה לכל דבר. בוחרים באריח לאן זה הולך: ״בית המדרש״ (דיון או מאמר), ״הצ׳אט״, ״פורום פרטי״ או ״צ׳אט פרטי״ (שלך בלבד), ״השראות״ (משפט קצר שנגע בך, עם מקורו אם רוצים), או ״נושא״ (דיון בנושא שבחרת). הטיוטה נשמרת לבד.", function () { openPublish("general", "thread"); }, "לכתיבה חדשה"] : null,
         ["הדיונים", "msgs", "״" + forum + "״ פתוח לכל חברי בית המדרש. פותחים דיון, משיבים להודעה מסוימת, ומסמנים עליה ״לייק״, ״יישר כח״, ״חידוש״, ״מסכים״ או ״צריך עיון״. דיון נפתח בקריאה רציפה, ואפשר לעבור לעץ הדיון ולראות מי השיב למי.", function () { go("general"); }, "לדיונים"],
         FORUM_RECENT ? ["אחרונות", "msgs", "ליד רשימת הדיונים בפורום, ״אחרונות״ מציג את ההודעות החדשות מכל הדיונים, החדשה ראשונה, עם כמה מילים מכל אחת.", null, ""] : null,
         ["מאמרים", "book", "מאמר הוא טקסט ארוך עם תקציר, וחברי בית המדרש דנים בו מתחתיו. כותבים " + (navOn() ? "בכפתור ״כתיבה חדשה״" : "בכפתור הכתיבה") + " שבסרגל העליון" + (navOn() ? ": בוחרים ״בית המדרש״ או פורום פרטי, ואז ״מאמר״. המאמרים מרוכזים בלשונית ״מאמרים״ של הפורום." : ", ושם בוחרים אם לפרסם מאמר או דיון.") + (READ_TIME ? " בראש כל מאמר כתוב כמה זמן בערך תימשך הקריאה." : ""), function () { go("__articles"); }, "למאמרים"],
@@ -12166,11 +12161,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var dest = ui.pubDest;
     // one private place, or one topic: chosen for the member; several: the member chooses
     if ((dest === "pforum" || dest === "pchat") && !ui.pubSub) { var own = dest === "pforum" ? pforums : pchats; if (own.length === 1) ui.pubSub = own[0].id; }
-    // "לאן" is one line of words, not six boxes (the site review 24.11.2026, item 18); the chosen one bold with a thin frame (rule 16א)
-    var tiles = h("div", { class: "dest-line", role: "radiogroup", "aria-label": "לאן זה הולך" }, h("span", { class: "lbl", text: "לאן" }), PUB_DESTS.map(function (d) {
-      return h("button", { type: "button", class: "dest-word", role: "radio", title: d[3], "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
+    var tiles = h("div", { class: "dest-tiles", role: "radiogroup", "aria-label": "לאן זה הולך" }, PUB_DESTS.map(function (d) {
+      return h("button", { type: "button", class: "dest-tile", role: "radio", "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
         if (ui.pubDest !== d[0]) { ui.pubDest = d[0]; ui.pubSub = null; } renderMain();
-      } }, d[1]);
+      } }, icon(d[2]), h("b", { text: d[1] }), h("span", { text: d[3] }));
     }));
     var sub = null, body = null;
     function chips(label, list, key, mk) {

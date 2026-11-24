@@ -944,11 +944,10 @@
     var dest = ui.pubDest;
     // one private place, or one topic: chosen for the member; several: the member chooses
     if ((dest === "pforum" || dest === "pchat") && !ui.pubSub) { var own = dest === "pforum" ? pforums : pchats; if (own.length === 1) ui.pubSub = own[0].id; }
-    // "לאן" is one line of words, not six boxes (the site review 24.11.2026, item 18); the chosen one bold with a thin frame (rule 16א)
-    var tiles = h("div", { class: "dest-line", role: "radiogroup", "aria-label": "לאן זה הולך" }, h("span", { class: "lbl", text: "לאן" }), PUB_DESTS.map(function (d) {
-      return h("button", { type: "button", class: "dest-word", role: "radio", title: d[3], "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
+    var tiles = h("div", { class: "dest-tiles", role: "radiogroup", "aria-label": "לאן זה הולך" }, PUB_DESTS.map(function (d) {
+      return h("button", { type: "button", class: "dest-tile", role: "radio", "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
         if (ui.pubDest !== d[0]) { ui.pubDest = d[0]; ui.pubSub = null; } renderMain();
-      } }, d[1]);
+      } }, icon(d[2]), h("b", { text: d[1] }), h("span", { text: d[3] }));
     }));
     var sub = null, body = null;
     function chips(label, list, key, mk) {
