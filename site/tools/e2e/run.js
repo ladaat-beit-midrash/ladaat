@@ -177,7 +177,7 @@ async function main() {
     await step("פורום: תגובה עם ניקוד וטעמים", async () => {
       await pm.locator('[id^="reply-"]').first().click({ timeout: 20000 });
       await pm.keyboard.insertText("E2E תגובה " + NIQ);
-      await pm.keyboard.press("Control+Enter");
+      await pm.keyboard.press("Enter");   // Enter sends a reply in a discussion (Moshe 25.11.2026, 74cceda); Ctrl+Enter is a new line there now
       reply = await until(async () => (await L.rest("married", "posts?thread_id=eq." + tid + "&text=like.*E2E%20תגובה*")).body[0]);
       ok("פורום: תגובה נשמרה במסד", !!reply);
       ok("פורום: הניקוד והטעמים נשמרו", reply && reply.text.includes(NIQ));
@@ -188,7 +188,7 @@ async function main() {
     await step("פורום: ציטוט", async () => {
       await hoverClick(pm, P(opener), null, ['button:has-text("ציטוט")']);
       await pm.keyboard.insertText(" E2E ציטוט");
-      await pm.keyboard.press("Control+Enter");
+      await pm.keyboard.press("Enter");   // Enter sends a reply in a discussion (Moshe 25.11.2026, 74cceda); Ctrl+Enter is a new line there now
       quoted = await until(async () => (await L.rest("married", "posts?thread_id=eq." + tid + "&text=like.*E2E%20ציטוט*")).body[0]);
       ok("פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה", quoted && quoted.quote && quoted.reply_to === opener);
     }, pm);
