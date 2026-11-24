@@ -5065,6 +5065,11 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     };
     var swOffer = function () {
       if (swBtn || !document.body) return;
+      // the quiet entry (Moshe 24.11.2026): the slip waits for a minute on the site, and stays away in a visit that already had a window
+      // (05-render-top: ladaatCalmPopped); a newer version is simply loaded on the next visit
+      var up = (window.performance && performance.now) ? performance.now() : 60000;
+      if (up < 60000) { setTimeout(swOffer, 60000 - up + 200); return; }
+      if (window.ladaatCalmPopped && window.ladaatCalmPopped()) return;
       // Moshe 18.11.2026: a small slip of paper at the bottom right, in the site's own language (a gold hairline, ❦, the display font), not a
       // widget: one quiet rise as it comes, nothing more. "אחר כך" puts it away until the next page change
       var rule = document.createElement("span"); rule.className = "vn-rule"; rule.setAttribute("aria-hidden", "true");
@@ -7048,6 +7053,15 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
     return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
   }
+  // the quiet entry (Moshe 24.11.2026, "פתוחה, חלקה ונעימה"; משרד\סיכומים\תוכנית-כניסה-שקטה.md): at most one window a visit; the rest wait
+  // for the next visits. A visit is the inspirations' count (14: inspMemory, a new tab or a return after half an hour). Always come: the code
+  // lock, "ספר לנו מעט על עצמך", "בקשה קטנה", a new member's welcome and tour, and the management's waiting applications. Nothing else in a new
+  // member's first two visits, and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
+  function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
+  function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
+  function calmSlot() { if (calmTaken() || quietNow()) return false; return !(newMember() && calmVisit() <= 2); }
+  function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
+  window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
     var gate = document.getElementById("gate");
     // the demo has no entry page and no choosing who to be: it is always the one sample member
@@ -7083,7 +7097,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (PROFILE_NEED.need && (!ui.modal || ui.modal.kind !== "profileNeeded")) { ui.tour = null; ui.modal = { kind: "profileNeeded" }; }
     // "בקשה קטנה מהנהלת בית המדרש" (Moshe 23.11.2026): every member who came in sees it until he presses "הבנתי"; it is kept in his prefs
     // on the server (prefs.hushOk), so it does not come back on another computer. A visitor who is not in never gets here (the gate above)
-    if (!DEMO_SITE && !prefsOf(state.me).hushOk && !ui.modal && ui.tour == null) ui.modal = { kind: "hush" };
+    if (!DEMO_SITE && !prefsOf(state.me).hushOk && !ui.modal && ui.tour == null) { calmTake(); ui.modal = { kind: "hush" }; }
     // a member's first visit opens the guided tour, before anything else pops up;
     // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
     if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }
@@ -7092,9 +7106,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     else if (FEATURES.tour && !(state.toured || {})[state.me] && ui.tour == null && !ui.modal) ui.tour = 0;
     // the windows below wait while the member is writing (the cursor in a box, or words already in one); they come at the next redraw after that
     var writing = writingNow();
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var rq = nextRecRequest(); if (rq) ui.modal = { kind: "recommend", appId: rq.id }; }
-    // and an invitation to a forum or chat pops up on the invitee's next visit
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var iv = nextInvite(); if (iv) ui.modal = { kind: "invite", noteId: iv.id }; }
+    // an invitation to a forum or chat pops up on the invitee's next visit (it is his own, so it comes first among the quiet ones)
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var iv = nextInvite(); if (iv) { calmTake(); ui.modal = { kind: "invite", noteId: iv.id }; } }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var rq = nextRecRequest(); if (rq) { calmTake(); ui.modal = { kind: "recommend", appId: rq.id }; } }
     // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
@@ -7111,27 +7125,27 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     }
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
-    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing && calmSlot()) { var sm = nextSimcha(); if (sm) { calmTake(); nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
     // once a month, a quiet question (Moshe 18.11.2026): "איזו הצעת ייעול יש לך לאתר?", after half a minute on the site; never on Shabbat or
     // Yom Tov, never in a new member's first days, never over writing or another window; once shown, not again that month (prefs.ideaAsk)
     if (!askIdea.t && askIdeaDue()) askIdea.t = setTimeout(function () {
       var w2 = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
-      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue()) { askIdea.t = 0; return; }
-      prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
+      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue() || !calmSlot()) { askIdea.t = 0; return; }
+      calmTake(); prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
     }, 30000);
     // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
-    if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
+    if (!ui.modal && ui.tour == null && !writing && !welcomeDue() && calmSlot()) {
       var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
-      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
-    }
-    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
-    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
-      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
+      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { calmTake(); pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
     }
     // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
-    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && !quietNow()) { var gf = giftQueue.shift(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
+    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && calmSlot()) { var gf = giftQueue.shift(); calmTake(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
+    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
+    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && calmSlot() && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
+      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { calmTake(); pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
+    }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
     setTimeout(renderTip, 120);
     renderModal();
@@ -10071,8 +10085,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     function end() { closeModal(); render(); }   // the tour, offered to a new member, follows
     var box = h("div", { class: "modal mazal-modal welcome-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא לבית המדרש" }, h("span", { class: "mazal-rule", "aria-hidden": "true" }));
     if (m.step === 0) {
+      // "מה זה לדעת" is part of the welcome (Moshe 24.11.2026: only for new members, as a window), not a card on the home page
       box.append(h("span", { class: "mazal-kicker", text: "בית המדרש" }), h("h3", { class: "mazal-title", text: "ברוך הבא" }),
-        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }), dots,
+        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }),
+        h("p", { class: "mazal-sub welcome-about" }, h("b", { text: FEATURES.aboutTitle + " " }), T("home.about")), dots,
         h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: end }, "דילוג"), h("button", { class: "btn", type: "button", onclick: next }, "המשך")));
     } else if (m.step === 1) {
       var inp = h("input", { id: "wl-bio", type: "text", maxlength: "140", value: m.bio || me().title || "", placeholder: "למשל: לומד בכולל, אוהב סוגיות בנזיקין", "aria-label": "משפט על עצמך" });
@@ -10516,11 +10532,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   }
   // one notice at a time at the top of the home page (Moshe 12.11.2026), instead of a stack: the most needed one, by this order
   function homeNotice() {
-    var about = !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
+    // "מה זה לדעת" left the home page (Moshe 24.11.2026): a new member reads it in the welcome window; the card stays here, unused, for now
+    var about = false ? h("div", { class: "about-card" },
       h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
       h("p", { text: T("home.about") })) : null;
-    return phoneNotice() || about || favNudgeCard() || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
+    // the nudge to choose favourites waits for the fourth visit (the quiet entry)
+    return phoneNotice() || about || (calmVisit() >= 4 ? favNudgeCard() : null) || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
   }
   function renderHome() {
     // recent public discussions with the words of their latest message (public forums only; closed tags and removed items never get here:

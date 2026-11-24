@@ -315,8 +315,10 @@
     function end() { closeModal(); render(); }   // the tour, offered to a new member, follows
     var box = h("div", { class: "modal mazal-modal welcome-modal", role: "dialog", "aria-modal": "true", "aria-label": "ברוך הבא לבית המדרש" }, h("span", { class: "mazal-rule", "aria-hidden": "true" }));
     if (m.step === 0) {
+      // "מה זה לדעת" is part of the welcome (Moshe 24.11.2026: only for new members, as a window), not a card on the home page
       box.append(h("span", { class: "mazal-kicker", text: "בית המדרש" }), h("h3", { class: "mazal-title", text: "ברוך הבא" }),
-        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }), dots,
+        h("p", { class: "mazal-line", text: "טוב שהצטרפת. שלושה צעדים קצרים, ואפשר להתחיל. על כל אחד מהם אפשר לדלג." }),
+        h("p", { class: "mazal-sub welcome-about" }, h("b", { text: FEATURES.aboutTitle + " " }), T("home.about")), dots,
         h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: end }, "דילוג"), h("button", { class: "btn", type: "button", onclick: next }, "המשך")));
     } else if (m.step === 1) {
       var inp = h("input", { id: "wl-bio", type: "text", maxlength: "140", value: m.bio || me().title || "", placeholder: "למשל: לומד בכולל, אוהב סוגיות בנזיקין", "aria-label": "משפט על עצמך" });
@@ -760,11 +762,13 @@
   }
   // one notice at a time at the top of the home page (Moshe 12.11.2026), instead of a stack: the most needed one, by this order
   function homeNotice() {
-    var about = !(state.aboutSeen || {})[state.me] ? h("div", { class: "about-card" },
+    // "מה זה לדעת" left the home page (Moshe 24.11.2026): a new member reads it in the welcome window; the card stays here, unused, for now
+    var about = false ? h("div", { class: "about-card" },
       h("div", { class: "row" }, h("b", { text: FEATURES.aboutTitle }), h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function (ev) { dismissCard(ev.currentTarget.closest(".about-card"), function () { (state.aboutSeen = state.aboutSeen || {})[state.me] = true; save(); renderMain(); }); if (FEATURES.guide) toast("אפשר לקרוא שוב ב״מדריך לאתר״"); } }, "הבנתי, להסתיר")),
       h("p", { text: T("home.about") })) : null;
-    return phoneNotice() || about || favNudgeCard() || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
+    // the nudge to choose favourites waits for the fourth visit (the quiet entry)
+    return phoneNotice() || about || (calmVisit() >= 4 ? favNudgeCard() : null) || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
   }
   function renderHome() {
     // recent public discussions with the words of their latest message (public forums only; closed tags and removed items never get here:

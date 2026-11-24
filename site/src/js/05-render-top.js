@@ -5,6 +5,15 @@
     if (a && (a.tagName === "TEXTAREA" || a.isContentEditable || (a.tagName === "INPUT" && /^(text|search|email|)$/.test(a.type || "")))) return true;
     return [].some.call(document.querySelectorAll("#main textarea, #main .rich-ta, #dock textarea"), function (b) { return String(b.value || "").trim() !== ""; });
   }
+  // the quiet entry (Moshe 24.11.2026, "פתוחה, חלקה ונעימה"; משרד\סיכומים\תוכנית-כניסה-שקטה.md): at most one window a visit; the rest wait
+  // for the next visits. A visit is the inspirations' count (14: inspMemory, a new tab or a return after half an hour). Always come: the code
+  // lock, "ספר לנו מעט על עצמך", "בקשה קטנה", a new member's welcome and tour, and the management's waiting applications. Nothing else in a new
+  // member's first two visits, and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
+  function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
+  function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
+  function calmSlot() { if (calmTaken() || quietNow()) return false; return !(newMember() && calmVisit() <= 2); }
+  function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
+  window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
     var gate = document.getElementById("gate");
     // the demo has no entry page and no choosing who to be: it is always the one sample member
@@ -40,7 +49,7 @@
     if (PROFILE_NEED.need && (!ui.modal || ui.modal.kind !== "profileNeeded")) { ui.tour = null; ui.modal = { kind: "profileNeeded" }; }
     // "בקשה קטנה מהנהלת בית המדרש" (Moshe 23.11.2026): every member who came in sees it until he presses "הבנתי"; it is kept in his prefs
     // on the server (prefs.hushOk), so it does not come back on another computer. A visitor who is not in never gets here (the gate above)
-    if (!DEMO_SITE && !prefsOf(state.me).hushOk && !ui.modal && ui.tour == null) ui.modal = { kind: "hush" };
+    if (!DEMO_SITE && !prefsOf(state.me).hushOk && !ui.modal && ui.tour == null) { calmTake(); ui.modal = { kind: "hush" }; }
     // a member's first visit opens the guided tour, before anything else pops up;
     // a new member's first entry: the welcome comes first (the tour follows when it is closed); shown once, whatever is clicked
     if (welcomeDue() && !ui.modal && ui.tour == null) { prefsOf(state.me).welcomed = true; save(); ui.modal = { kind: "welcome", step: 0, bio: "" }; }
@@ -49,9 +58,9 @@
     else if (FEATURES.tour && !(state.toured || {})[state.me] && ui.tour == null && !ui.modal) ui.tour = 0;
     // the windows below wait while the member is writing (the cursor in a box, or words already in one); they come at the next redraw after that
     var writing = writingNow();
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var rq = nextRecRequest(); if (rq) ui.modal = { kind: "recommend", appId: rq.id }; }
-    // and an invitation to a forum or chat pops up on the invitee's next visit
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var iv = nextInvite(); if (iv) ui.modal = { kind: "invite", noteId: iv.id }; }
+    // an invitation to a forum or chat pops up on the invitee's next visit (it is his own, so it comes first among the quiet ones)
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var iv = nextInvite(); if (iv) { calmTake(); ui.modal = { kind: "invite", noteId: iv.id }; } }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var rq = nextRecRequest(); if (rq) { calmTake(); ui.modal = { kind: "recommend", appId: rq.id }; } }
     // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
@@ -68,27 +77,27 @@
     }
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
-    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing) { var sm = nextSimcha(); if (sm) { nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing && calmSlot()) { var sm = nextSimcha(); if (sm) { calmTake(); nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
     // once a month, a quiet question (Moshe 18.11.2026): "איזו הצעת ייעול יש לך לאתר?", after half a minute on the site; never on Shabbat or
     // Yom Tov, never in a new member's first days, never over writing or another window; once shown, not again that month (prefs.ideaAsk)
     if (!askIdea.t && askIdeaDue()) askIdea.t = setTimeout(function () {
       var w2 = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
-      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue()) { askIdea.t = 0; return; }
-      prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
+      if (ui.modal || ui.tour != null || w2 || document.hidden || !askIdeaDue() || !calmSlot()) { askIdea.t = 0; return; }
+      calmTake(); prefsOf(state.me).ideaAsk = askIdeaMonth(); save(); openModal({ kind: "askIdea" });
     }, 30000);
     // "ברוך הבא" (update-131): the new member sees who welcomed him, once, and again only when more have (prefs.welcomedSeen: how many he saw)
-    if (!ui.modal && ui.tour == null && !writing && !welcomeDue()) {
+    if (!ui.modal && ui.tour == null && !writing && !welcomeDue() && calmSlot()) {
       var wm = (state.simchas || []).find(function (x) { return x.kind === "welcome" && x.member === state.me; }), pw = prefsOf(state.me);
-      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
-    }
-    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
-    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
-      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
+      if (wm && (wm.wishes || []).length > (pw.welcomedSeen || 0)) { calmTake(); pw.welcomedSeen = wm.wishes.length; save(); ui.modal = { kind: "welcomed", id: wm.id }; }
     }
     // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
-    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && !quietNow()) { var gf = giftQueue.shift(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
+    if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && calmSlot()) { var gf = giftQueue.shift(); calmTake(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
+    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
+    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && calmSlot() && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
+      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { calmTake(); pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
+    }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
-    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
     setTimeout(renderTip, 120);
     renderModal();

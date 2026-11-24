@@ -495,6 +495,11 @@
     };
     var swOffer = function () {
       if (swBtn || !document.body) return;
+      // the quiet entry (Moshe 24.11.2026): the slip waits for a minute on the site, and stays away in a visit that already had a window
+      // (05-render-top: ladaatCalmPopped); a newer version is simply loaded on the next visit
+      var up = (window.performance && performance.now) ? performance.now() : 60000;
+      if (up < 60000) { setTimeout(swOffer, 60000 - up + 200); return; }
+      if (window.ladaatCalmPopped && window.ladaatCalmPopped()) return;
       // Moshe 18.11.2026: a small slip of paper at the bottom right, in the site's own language (a gold hairline, ❦, the display font), not a
       // widget: one quiet rise as it comes, nothing more. "אחר כך" puts it away until the next page change
       var rule = document.createElement("span"); rule.className = "vn-rule"; rule.setAttribute("aria-hidden", "true");
