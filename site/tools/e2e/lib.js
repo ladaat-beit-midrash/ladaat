@@ -84,15 +84,23 @@ async function pageAs(role, opts = {}) {
   if (!opts.keepOverlays) page.closed = await closeOverlays(page);
   return page;
 }
-// popups that come up by themselves after sign-in (ברוך הבא, an invitation, a tip): closed quietly, and their titles returned
+// popups that come up by themselves after sign-in (ברוך הבא, an invitation, a tip): closed quietly, and their titles returned.
+// Any open window on the page, not only #overlay: "עוזר AI, כמעט בלי מגבלה" lives in its own layer (#key-note), comes once in ten
+// visits some seconds after the page opened, and covered the messages in the middle of the tests (24.11.2026: deploys stopped on a hover)
 async function closeOverlays(page, max = 8, settle = 1500) {
   const seen = [];
   if (settle) await page.waitForTimeout(settle);
   for (let i = 0; i < max; i++) {
-    const t = await page.evaluate(() => { const o = document.getElementById("overlay"); return o && o.children.length && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? o.innerText.slice(0, 80).replace(/\s+/g, " ") : null; });
+    const t = await page.evaluate(() => {
+      const o = [...document.querySelectorAll("#overlay, #key-note, body > .overlay")].find((o) => o.children.length && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim());
+      if (!o) return null;
+      document.querySelectorAll("[data-e2e-open]").forEach((x) => x.removeAttribute("data-e2e-open"));
+      o.setAttribute("data-e2e-open", "1");
+      return o.innerText.slice(0, 80).replace(/s+/g, " ");
+    });
     if (!t) break;
     seen.push(t);
-    const btn = page.locator('#overlay button:text-is("סגירה"), #overlay button:text-is("אחר כך"), #overlay button:text-is("הבנתי"), #overlay button[aria-label="סגירה"]').first();
+    const btn = page.locator('[data-e2e-open] button:text-is("סגירה"), [data-e2e-open] button:text-is("אחר כך"), [data-e2e-open] button:text-is("לא עכשיו"), [data-e2e-open] button:text-is("הבנתי"), [data-e2e-open] button[aria-label="סגירה"]').first();
     if (await btn.count()) await btn.click().catch(() => {}); else await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
   }
