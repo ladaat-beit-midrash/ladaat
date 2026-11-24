@@ -793,9 +793,10 @@
     // Moshe (12.11.2026): a simple member sees one action; everything else waits behind one quiet "עוד" (extrasMenu, shared with the reply box)
     var moreHint = [flavors.map(function (k) { return FLAVORS[k]; }).join(", "), md.behind ? "מאחורי החידוש" : "", md.weekq ? "שאלת השבוע" : "", md.sd ? "משותפת" : ""].filter(Boolean).join(" · ");
     // the margin-notes worker's choices join the same menu: "שבעים פנים", "איך זה נוגע בי" (heartField) and the mood of the writing (moodPick)
-    var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת" },
-        h("input", { type: "checkbox", checked: !!md.faces, onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
-        "שבעים פנים: התשובות זו לצד זו, בלי תשובה נבחרת") : null;
+    // "שבעים פנים" is a quiet tag (Moshe 24.11.2026, design rule 16א); what it means comes on the pointer
+    var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות עומדות זו לצד זו, בלי תשובה נבחרת" },
+        h("input", { type: "checkbox", checked: !!md.faces, "aria-label": "שבעים פנים: התשובות עומדות זו לצד זו, בלי תשובה נבחרת", onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
+        "שבעים פנים") : null;
     if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
     var moreBlock = extrasMenu("w-" + s.id, [flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
       weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
@@ -841,6 +842,9 @@
           h("span", { class: "new-kicker", text: nav ? "פרסום" : kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
           h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
         nav ? null : kindSeg),
+      // "קול משותף" (Moshe 24.11.2026: "הרבה יותר אינטואיטיבי וברור"): one short line at the head of the page says what it is and how it goes
+      kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts["nt-title-" + s.id] || "")) ? h("p", { class: "chorus-intro" },
+        h("b", { text: "קול משותף: " }), "כותבים כאן שאלה אחת. כל חבר בקבוצה מוסיף לה משפט אחד, ובסוף נארגת מהמשפטים תשובה אחת משותפת.") : null,
       nav ? [bodyBlock, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock],
       moreBlock,
       pv ? pv.box : null,

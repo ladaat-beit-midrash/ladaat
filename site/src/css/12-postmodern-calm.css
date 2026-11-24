@@ -330,6 +330,10 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* "קול משותף": the line at the head of the writing page (Moshe 24.11.2026; 14-members-profile-publish) */
+.chorus-intro { margin: 2px 0 12px; padding: 9px 14px; border-inline-start: 2px solid color-mix(in srgb, var(--gilt) 70%, transparent); border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 4%, transparent); font-size: .92rem; line-height: 1.6; color: var(--ink); }
+.chorus-intro b { font-family: var(--f-display); color: var(--accent); }
 /* Moshe 24.11.2026, a rule for the whole site: a tag or an option to choose has no box to tick. It is a tag one presses: quiet while not
    chosen (no frame), and when chosen clearly marked, bold, with a blue frame. The box stays inside, out of sight, so a click, the keyboard
    and the page's own code work as before. Settings switches (.pref) stay switches */

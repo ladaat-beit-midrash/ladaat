@@ -4178,6 +4178,10 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* "קול משותף": the line at the head of the writing page (Moshe 24.11.2026; 14-members-profile-publish) */
+.chorus-intro { margin: 2px 0 12px; padding: 9px 14px; border-inline-start: 2px solid color-mix(in srgb, var(--gilt) 70%, transparent); border-radius: 0 8px 8px 0;
+  background: color-mix(in srgb, var(--accent) 4%, transparent); font-size: .92rem; line-height: 1.6; color: var(--ink); }
+.chorus-intro b { font-family: var(--f-display); color: var(--accent); }
 /* Moshe 24.11.2026, a rule for the whole site: a tag or an option to choose has no box to tick. It is a tag one presses: quiet while not
    chosen (no frame), and when chosen clearly marked, bold, with a blue frame. The box stays inside, out of sight, so a click, the keyboard
    and the page's own code work as before. Settings switches (.pref) stay switches */
@@ -11865,9 +11869,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // Moshe (12.11.2026): a simple member sees one action; everything else waits behind one quiet "עוד" (extrasMenu, shared with the reply box)
     var moreHint = [flavors.map(function (k) { return FLAVORS[k]; }).join(", "), md.behind ? "מאחורי החידוש" : "", md.weekq ? "שאלת השבוע" : "", md.sd ? "משותפת" : ""].filter(Boolean).join(" · ");
     // the margin-notes worker's choices join the same menu: "שבעים פנים", "איך זה נוגע בי" (heartField) and the mood of the writing (moodPick)
-    var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת" },
-        h("input", { type: "checkbox", checked: !!md.faces, onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
-        "שבעים פנים: התשובות זו לצד זו, בלי תשובה נבחרת") : null;
+    // "שבעים פנים" is a quiet tag (Moshe 24.11.2026, design rule 16א); what it means comes on the pointer
+    var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות עומדות זו לצד זו, בלי תשובה נבחרת" },
+        h("input", { type: "checkbox", checked: !!md.faces, "aria-label": "שבעים פנים: התשובות עומדות זו לצד זו, בלי תשובה נבחרת", onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
+        "שבעים פנים") : null;
     if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
     var moreBlock = extrasMenu("w-" + s.id, [flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
       weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
@@ -11913,6 +11918,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           h("span", { class: "new-kicker", text: nav ? "פרסום" : kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
           h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
         nav ? null : kindSeg),
+      // "קול משותף" (Moshe 24.11.2026: "הרבה יותר אינטואיטיבי וברור"): one short line at the head of the page says what it is and how it goes
+      kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts["nt-title-" + s.id] || "")) ? h("p", { class: "chorus-intro" },
+        h("b", { text: "קול משותף: " }), "כותבים כאן שאלה אחת. כל חבר בקבוצה מוסיף לה משפט אחד, ובסוף נארגת מהמשפטים תשובה אחת משותפת.") : null,
       nav ? [bodyBlock, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock],
       moreBlock,
       pv ? pv.box : null,
@@ -19874,7 +19882,8 @@ function renderThreadBody(s, t) {
   // זו הצעה בלבד: החבר רואה אותה ולוחץ ״להחליף״ (הכותרת והפסקה הראשונה מתחלפות) או ״לא״. בחינם, ב-Gemini (המשימה title)
   function phraseBox(s, titleId, bodyId, err) {
     var P = ui.phrase = ui.phrase || {}, v = P[titleId];
-    var btn = h("button", { class: "btn quiet sm", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "עזור לי לנסח");
+    // the AI's sign on its button, as on every AI action (Moshe 24.11.2026)
+    var btn = h("button", { class: "btn quiet sm ai", type: "button", disabled: !!(v && v.busy), onclick: function () { helpPhrase(s, titleId, bodyId, err); } }, v && v.busy ? "מנסח…" : "✦ עזור לי לנסח");
     if (!v || !v.title) return h("div", { class: "row" }, btn);
     return h("div", { class: "phrase-offer" },
       h("div", { class: "legend", text: "הצעת ניסוח. התוכן והטענות שלך לא השתנו." }),
