@@ -80,6 +80,9 @@ async function hoverClick(page, row, hoverOn, chain, total = 30000) {
   for (let n = 0; Date.now() < end; n++) {
     try {
       if (n) { await L.closeOverlays(page, 2, 0).catch(() => {}); await page.mouse.move(2, 2); await page.waitForTimeout(300 + 200 * Math.min(n, 5)); }
+      // to the middle of the screen first, as a member scrolls to what he reads: at the edge, a bar fixed to the bottom of the
+      // page (the reply box, "הודעה חדשה") can lie over the message's buttons, and the hover lands on the bar (24.11.2026)
+      await (hoverOn || row).evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {});
       await (hoverOn || row).hover({ timeout: 8000 });
       for (const sel of chain) {
         const t = typeof sel === "string" ? row.locator(sel).first() : sel;
@@ -89,6 +92,8 @@ async function hoverClick(page, row, hoverOn, chain, total = 30000) {
       return;
     } catch (e) { last = e; }
   }
+  // the report names what took the mouse (Playwright's log says it on a line of its own: "<…> intercepts pointer events")
+  if (last) { const by = String(last.message || "").split("\n").reverse().find((l) => /intercepts pointer events|not visible|detached/.test(l)); if (by) last.message = last.message.split("\n")[0] + " · " + by.trim().replace(/\s+/g, " ").slice(0, 160); }
   throw last || new Error("hoverClick: no time");
 }
 
