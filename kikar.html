@@ -2741,6 +2741,33 @@ html.sw-side-links .side h3 .side-add .ic { width: 14px; height: 14px; }
 html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
 /* the pages of all private forums and all private chats: hairline tiles in a grid */
 .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+/* the pages of all the private forums and all the private chats, in rows (Moshe 24.11.2026, option א): the sign, the name and the last words,
+   the facts at the far side; a fine line between rows, no tiles and no frames. A forum's quiet three dots sit at the row's end */
+.sp-grid.sp-rows { display: flex; flex-direction: column; gap: 0; }
+.sp-rows .sp-row { position: relative; border-bottom: 1px solid color-mix(in srgb, var(--accent) 9%, transparent); }
+.sp-rows .sp-tile { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "ic name meta" "ic snip meta"; column-gap: 14px; row-gap: 2px;
+  align-items: center; width: 100%; padding: 12px 6px !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.sp-rows .sp-row:has(.sp-more-wrap) .sp-tile { padding-inline-end: 44px !important; }
+.sp-rows .sp-tile .sp-top { display: contents; }
+.sp-rows .sp-tile .sp-top > :first-child { grid-area: ic; }
+.sp-rows .sp-tile .sp-name { grid-area: name; font-weight: 600; }
+.sp-rows .sp-tile .sp-top .unread-b { grid-area: meta; justify-self: end; align-self: start; }
+.sp-rows .sp-tile .sp-snip { grid-area: snip; margin: 0; color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-rows .sp-tile .sp-meta { grid-area: meta; align-self: end; display: flex; gap: 10px; color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.sp-rows .sp-tile:hover { background: color-mix(in srgb, var(--accent) 4%, transparent) !important; }
+.sp-more-wrap { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); }
+.sp-more { border: 0; background: none; color: var(--muted); font-size: 1rem; line-height: 1; padding: 3px 7px; border-radius: 999px; cursor: pointer; }
+.sp-more:hover, .sp-more[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sp-menu { position: absolute; z-index: 40; inset-inline-end: 0; top: calc(100% + 4px); min-width: 170px; padding: 5px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 26px rgb(20 36 58 / .14); display: flex; flex-direction: column; }
+.sp-menu button { text-align: start; border: 0; background: none; font: inherit; font-size: .86rem; padding: 7px 10px; border-radius: 7px; cursor: pointer; color: var(--ink); }
+.sp-menu button:hover, .sp-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* the side bar: the forums' heading words open their page, a fine line under them on the pointer; the chats are one line */
+#side .fold-title[role="link"] { cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
+#side .fold-title[role="link"]:hover, #side .fold-title[role="link"]:focus-visible { text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#side .chats-line .chats-link:hover .fold-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#side .chats-line.here .chats-link .fold-title { color: var(--accent); }
+html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
 .sp-tile { display: flex; flex-direction: column; gap: 8px; text-align: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface);
   color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .sp-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--sh-1); transform: translateY(-1px); }
@@ -7777,7 +7804,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       if (!forum) return s.messages.length ? s.messages[s.messages.length - 1].ts : s.created || 0;
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
     }
-    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return lastOf(b) - lastOf(a); });
+    // the chats with unread messages first, then all the rest by their last message (Moshe 24.11.2026)
+    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return (forum ? 0 : (spaceNew(b) ? 1 : 0) - (spaceNew(a) ? 1 : 0)) || lastOf(b) - lastOf(a); });
     var add = h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
     function tile(s) {
       var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
@@ -7790,21 +7818,48 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+      var tileEl = h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : chatSign(s, "tile"),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
           n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
         h("p", { class: "sp-snip", text: snip }),
         h("span", { class: "sp-meta" }, meta.filter(Boolean).map(function (x) { return h("span", { text: x }); })));
+      return h("div", { class: "sp-row" }, tileEl, forum ? forumRowMore(s) : null);
     }
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("h2", { text: forum ? "פורומים פרטיים" : "שיחות פרטיות" }), h("span", { class: "spacer" }), add),
       list.length ? h("p", { class: "legend", text: forum ? "כל הפורומים הפרטיים שאתה חבר בהם. רק המוזמנים רואים כל פורום." : "כל השיחות הפרטיות שלך. רק המשתתפים רואים כל שיחה." }) : null,
-      list.length ? h("div", { class: "sp-grid" }, list.map(tile)) :
+      list.length ? h("div", { class: "sp-grid sp-rows" }, list.map(tile)) :
         h("div", { class: "sp-empty" },
           h("p", { text: forum ? "עוד אין לך פורום פרטי. פורום פרטי הוא מקום לחבורת לימוד: פותחים אותו ומזמינים אליו את מי שרוצים." : "עוד אין לך שיחות פרטיות. אפשר לפתוח שיחה עם חבר אחד או עם כמה חברים יחד." }),
           h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
+  }
+  // a private forum's three dots on the page of all of them (Moshe 24.11.2026): deleting it, for the one who opened it while nobody else has
+  // written in it (delete_own_space, update-47), or for the management (the quiet removal, which "שרשורים שנמחקו" can bring back); a window
+  // asks first. With nothing to offer, there are no dots
+  function forumRowMore(s) {
+    var mine = ownSpaceDeletable(s), admin = isAdmin() && !s.fixed;
+    if (!mine && !admin) return null;
+    var open = ui.spRowMenu === s.id;
+    return h("span", { class: "sp-more-wrap" },
+      h("button", { class: "sp-more", type: "button", title: "אפשרויות", "aria-label": "אפשרויות לפורום " + s.name, "aria-expanded": open ? "true" : "false",
+        onclick: function (e) { e.stopPropagation(); ui.spRowMenu = open ? null : s.id; renderMain(); } }, "⋯"),
+      open ? h("div", { class: "sp-menu", role: "menu", onclick: function (e) { e.stopPropagation(); } },
+        h("button", { type: "button", role: "menuitem", onclick: function () { ui.spRowMenu = null; go(s.id); } }, "פתיחת הפורום"),
+        h("button", { type: "button", role: "menuitem", onclick: function () { ui.spRowMenu = null;
+          if (mine) openModal({ kind: "delForum", id: s.id }); else openModal({ kind: "hide", what: "space", id: s.id, title: s.name }); } }, "מחיקת הפורום…")) : null);
+  }
+  document.addEventListener("click", function () { if (ui && ui.spRowMenu) { ui.spRowMenu = null; renderMain(); } });
+  function delForumModal(m) {
+    var s = space(m.id);
+    if (!s) return h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("p", { text: "הפורום כבר לא קיים." }));
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "מחיקת הפורום" },
+      h("h3", { text: "למחוק את הפורום ״" + s.name + "״?" }),
+      h("p", { text: "הפורום וכל מה שנכתב בו יימחקו לכל החברים שבו. אי אפשר להחזיר אותו אחר כך." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "button", onclick: function () { ui.modal = null; renderModal(); deleteOwnSpace(s); } }, "מחיקת הפורום")));
   }
   // a group heading: with SIDE_LINKS it opens the page of the whole group
   // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
@@ -7899,31 +7954,36 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       ONE_NAV || mainList.querySelector("li:not(.one-nav-only)") ? h("div", { class: "side-cat cat-spaces" }, h("section", null, h("h3", null, "מרחבים"), mainList), recentSection()) : null,
       h("div", { class: "side-cat cat-private" },
       // "החבר'ה שלי": the member's own permanent groups, each with a forum and a chat; the count joins both
-      circlesOn() ? h("section", { class: "side-circles" },
-        h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
-        myCircles().length
-          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { return circleRow(s); }))
-          : sideEmpty("people", "בחר חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
+      // "החבר'ה שלי" has no heading of its own any more (Moshe 24.11.2026): each group is one row in the private forums' list below
       // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
       // and the page of all of them is the last line inside
-      foldSection("priv-forums", "פורומים פרטיים",
+      // Moshe 24.11.2026: the words of the heading open the page of all the private forums (a fine line under them on the pointer);
+      // the arrow beside them still folds the list open and shut
+      foldSection("priv-forums", h("span", { class: "fold-title", role: "link", tabindex: "0", title: "כל הפורומים הפרטיים",
+          onclick: function (e) { e.stopPropagation(); go("__forums"); },
+          onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go("__forums"); } } }, "פורומים פרטיים"),
         h("div", null,
-          myForums.length
-            ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
+          // the member's groups ("החבר'ה שלי") stand first in the list, one row each, and a click opens the group's chat at once, with its
+          // unread count (Moshe 24.11.2026); then the private forums. "קבוצה חדשה" is the quiet last line
+          myForums.length || (circlesOn() && myCircles().length)
+            ? h("ul", { class: "navlist" },
+                circlesOn() ? byActivity(myCircles()).map(function (s) { var c = circleChat(s), to = c && canSee(c) ? c : s; return item(to.id, icon("people"), s.name, spaceNew(to)); }) : null,
+                byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
             : sideLine("פורום ללימוד משותף, רק עם מי שתזמין.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
+          circlesOn() ? h("button", { class: "fold-all", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, "קבוצה חדשה") : null,
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
-        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
+        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }) || (circlesOn() && myCircles().some(function (s) { var c = circleChat(s); return s.id === ui.space || (c && c.id === ui.space); })),
         h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
-      foldSection("priv-chats", "שיחות פרטיות",
-        h("div", null,
-          myChats.length
-            ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
-                return item(s.id, chatSign(s, "side"), spaceTitle(s), spaceNew(s));
-              }))
-            : sideLine("עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); }),
-          SIDE_LINKS && myChats.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__chats"); } }, "כל השיחות הפרטיות") : null),
-        ui.space === "__chats" || myChats.some(function (s) { return s.id === ui.space; }),
-        h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")),
+      // the private chats are one line here, with how many messages wait unread in all of them (Moshe 24.11.2026: the list grew too long
+      // for the side bar); it opens the page of all the chats, where the ones with unread messages stand first. "שיחה חדשה" stays beside it
+      (function () {
+        var unread = myChats.reduce(function (a, s) { return a + (spaceNew(s) || 0); }, 0), here = ui.space === "__chats" || myChats.some(function (s) { return s.id === ui.space; });
+        return h("section", { class: "fold chats-line" + (here ? " here" : "") },
+          h("h3", null, h("button", { class: "fold-btn chats-link", type: "button", title: "כל השיחות הפרטיות", "aria-current": here ? "true" : "false", onclick: function () { go("__chats"); } },
+              h("span", { class: "fold-title" }, "שיחות פרטיות"),
+              unread ? h("span", { class: "unread-b fold-unread", title: unread + " הודעות שלא נקראו", text: String(unread) }) : null),
+            h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")));
+      })(),
       // the topics are the last section of the same category as the private places: only the plain hairline between sections
       !FEATURES.tags ? null : SIDE_COLLAPSE ? foldSection("tags", "נושאים", tagList, ui.space === "__topics") : h("section", null, h("h3", null, "נושאים"), tagList)),
       trackSide(),
@@ -7972,6 +8032,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), "חברי הקבוצה") : null,
       !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle ? "צירוף חברים" : "הזמנת משתתפים") : null,
       // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+      // deleting the forum: its opener while nobody else has written in it (delete_own_space, update-47), or the management (the quiet removal);
+      // a window asks first (delForumModal, or the removal's own window)
+      s.kind === "forum" && !s.public && !s.fixed && (ownSpaceDeletable(s) || isAdmin()) ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null;
+        if (ownSpaceDeletable(s)) openModal({ kind: "delForum", id: s.id }); else openModal({ kind: "hide", what: "space", id: s.id, title: s.name }); } }, icon("trash"), "מחיקת הפורום…") : null,
       s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "act", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { ui.spMore = null; dockChat(s); } }, icon("msgs"), "פתיחה בחלונית בצד") : null
     ].filter(Boolean);
     if (!items.length) return null;
@@ -8000,15 +8064,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
-        s.kind === "forum" ? wanderBtn() : null,
+        // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)
+        s.kind === "forum" && s.id === "general" ? wanderBtn() : null,
         chorusStartBtn(s),
-        // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
-        spaceMore(s),
-        // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
-        ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
-          onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
-          ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
-        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null
+        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null,
+        // the group's members, adding members, the side panel and deleting the forum wait in one ⋯, the last on the left (Moshe 24.11.2026:
+        // the red "מחיקת הפורום" moved inside it; the simplification scan, 12.11.2026)
+        spaceMore(s)
       )
     );
   }
@@ -9448,7 +9510,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     var tags = state.categories || [];
     return [
       ["חדש באתר", [
-        ["⋯ עוד", "more", "בתיבת הכתיבה יש פעולה אחת: לכתוב. כל השאר מחכה ב״⋯ עוד״: סוג הכתיבה (הגיג, שיר, שאלה פתוחה, סיפור, גילוי לב, חידוש), ״מאחורי החידוש״ (איך הרעיון נולד אצלך), ״שבעים פנים״, ״איך זה נוגע בי״ ושיתוף הטיוטה. בתגובה, אותו ״עוד״ מציע ״מחשבה בתהליך״."],
+        ["⋯ עוד", "more", "בתיבת הכתיבה יש פעולה אחת: לכתוב. כל השאר מחכה ב״⋯ עוד״: סוג הכתיבה (הגיג, שיר, שאלה פתוחה, סיפור, גילוי לב, חידוש), ״שבעים פנים״, ״איך זה נוגע בי״ ושיתוף הטיוטה. בתגובה, אותו ״עוד״ מציע ״מחשבה בתהליך״."],
         ["שבעים פנים", "msgs", "פותחים שאלה ומסמנים ״שבעים פנים״ ב״⋯ עוד״. התשובות עומדות זו לצד זו, בלי תשובה נבחרת, וכל אחד מוסיף את שלו ב״＋ פן נוסף״."],
         SHARED_DRAFTS ? ["טיוטה משותפת", "people", "רוצה לחשוב עם חבר לפני שאתה מפרסם? ״שיתוף הטיוטה״ ב״⋯ עוד״ שולח אותה לחבר אחד או שניים. הם כותבים עליה הערות, ואתה ממשיך לכתוב ומפרסם. היא נמצאת ב״הטיוטות שלי״.", function () { ui.sdOpen = null; go("__sdrafts"); }, "לטיוטות המשותפות"] : null,
         ["הערה בשוליים", "msgs", "בהודעה ארוכה או במאמר, מסמנים משפט ולוחצים ״הערה בשוליים״. ההערה עומדת ליד המשפט, וכולם רואים אותה."],
@@ -21493,7 +21555,7 @@ function renderThreadBody(s, t) {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "hush" ? hushModal() : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded" && m.kind !== "hush") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded" && m.kind !== "hush") closeModal(); } }, box);
     document.body.appendChild(overlay);

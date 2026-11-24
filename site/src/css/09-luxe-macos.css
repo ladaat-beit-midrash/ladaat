@@ -291,6 +291,33 @@ html.sw-side-links .side h3 .side-add .ic { width: 14px; height: 14px; }
 html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
 /* the pages of all private forums and all private chats: hairline tiles in a grid */
 .sp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+/* the pages of all the private forums and all the private chats, in rows (Moshe 24.11.2026, option א): the sign, the name and the last words,
+   the facts at the far side; a fine line between rows, no tiles and no frames. A forum's quiet three dots sit at the row's end */
+.sp-grid.sp-rows { display: flex; flex-direction: column; gap: 0; }
+.sp-rows .sp-row { position: relative; border-bottom: 1px solid color-mix(in srgb, var(--accent) 9%, transparent); }
+.sp-rows .sp-tile { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: "ic name meta" "ic snip meta"; column-gap: 14px; row-gap: 2px;
+  align-items: center; width: 100%; padding: 12px 6px !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.sp-rows .sp-row:has(.sp-more-wrap) .sp-tile { padding-inline-end: 44px !important; }
+.sp-rows .sp-tile .sp-top { display: contents; }
+.sp-rows .sp-tile .sp-top > :first-child { grid-area: ic; }
+.sp-rows .sp-tile .sp-name { grid-area: name; font-weight: 600; }
+.sp-rows .sp-tile .sp-top .unread-b { grid-area: meta; justify-self: end; align-self: start; }
+.sp-rows .sp-tile .sp-snip { grid-area: snip; margin: 0; color: var(--muted); font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-rows .sp-tile .sp-meta { grid-area: meta; align-self: end; display: flex; gap: 10px; color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.sp-rows .sp-tile:hover { background: color-mix(in srgb, var(--accent) 4%, transparent) !important; }
+.sp-more-wrap { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); }
+.sp-more { border: 0; background: none; color: var(--muted); font-size: 1rem; line-height: 1; padding: 3px 7px; border-radius: 999px; cursor: pointer; }
+.sp-more:hover, .sp-more[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.sp-menu { position: absolute; z-index: 40; inset-inline-end: 0; top: calc(100% + 4px); min-width: 170px; padding: 5px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 26px rgb(20 36 58 / .14); display: flex; flex-direction: column; }
+.sp-menu button { text-align: start; border: 0; background: none; font: inherit; font-size: .86rem; padding: 7px 10px; border-radius: 7px; cursor: pointer; color: var(--ink); }
+.sp-menu button:hover, .sp-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* the side bar: the forums' heading words open their page, a fine line under them on the pointer; the chats are one line */
+#side .fold-title[role="link"] { cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
+#side .fold-title[role="link"]:hover, #side .fold-title[role="link"]:focus-visible { text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#side .chats-line .chats-link:hover .fold-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#side .chats-line.here .chats-link .fold-title { color: var(--accent); }
+html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
 .sp-tile { display: flex; flex-direction: column; gap: 8px; text-align: start; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface);
   color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .sp-tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: var(--sh-1); transform: translateY(-1px); }

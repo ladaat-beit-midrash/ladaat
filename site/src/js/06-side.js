@@ -180,7 +180,8 @@
       if (!forum) return s.messages.length ? s.messages[s.messages.length - 1].ts : s.created || 0;
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
     }
-    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return lastOf(b) - lastOf(a); });
+    // the chats with unread messages first, then all the rest by their last message (Moshe 24.11.2026)
+    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return (forum ? 0 : (spaceNew(b) ? 1 : 0) - (spaceNew(a) ? 1 : 0)) || lastOf(b) - lastOf(a); });
     var add = h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
     function tile(s) {
       var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
@@ -193,21 +194,48 @@
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      return h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+      var tileEl = h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : chatSign(s, "tile"),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
           n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
         h("p", { class: "sp-snip", text: snip }),
         h("span", { class: "sp-meta" }, meta.filter(Boolean).map(function (x) { return h("span", { text: x }); })));
+      return h("div", { class: "sp-row" }, tileEl, forum ? forumRowMore(s) : null);
     }
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("h2", { text: forum ? "פורומים פרטיים" : "שיחות פרטיות" }), h("span", { class: "spacer" }), add),
       list.length ? h("p", { class: "legend", text: forum ? "כל הפורומים הפרטיים שאתה חבר בהם. רק המוזמנים רואים כל פורום." : "כל השיחות הפרטיות שלך. רק המשתתפים רואים כל שיחה." }) : null,
-      list.length ? h("div", { class: "sp-grid" }, list.map(tile)) :
+      list.length ? h("div", { class: "sp-grid sp-rows" }, list.map(tile)) :
         h("div", { class: "sp-empty" },
           h("p", { text: forum ? "עוד אין לך פורום פרטי. פורום פרטי הוא מקום לחבורת לימוד: פותחים אותו ומזמינים אליו את מי שרוצים." : "עוד אין לך שיחות פרטיות. אפשר לפתוח שיחה עם חבר אחד או עם כמה חברים יחד." }),
           h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));
+  }
+  // a private forum's three dots on the page of all of them (Moshe 24.11.2026): deleting it, for the one who opened it while nobody else has
+  // written in it (delete_own_space, update-47), or for the management (the quiet removal, which "שרשורים שנמחקו" can bring back); a window
+  // asks first. With nothing to offer, there are no dots
+  function forumRowMore(s) {
+    var mine = ownSpaceDeletable(s), admin = isAdmin() && !s.fixed;
+    if (!mine && !admin) return null;
+    var open = ui.spRowMenu === s.id;
+    return h("span", { class: "sp-more-wrap" },
+      h("button", { class: "sp-more", type: "button", title: "אפשרויות", "aria-label": "אפשרויות לפורום " + s.name, "aria-expanded": open ? "true" : "false",
+        onclick: function (e) { e.stopPropagation(); ui.spRowMenu = open ? null : s.id; renderMain(); } }, "⋯"),
+      open ? h("div", { class: "sp-menu", role: "menu", onclick: function (e) { e.stopPropagation(); } },
+        h("button", { type: "button", role: "menuitem", onclick: function () { ui.spRowMenu = null; go(s.id); } }, "פתיחת הפורום"),
+        h("button", { type: "button", role: "menuitem", onclick: function () { ui.spRowMenu = null;
+          if (mine) openModal({ kind: "delForum", id: s.id }); else openModal({ kind: "hide", what: "space", id: s.id, title: s.name }); } }, "מחיקת הפורום…")) : null);
+  }
+  document.addEventListener("click", function () { if (ui && ui.spRowMenu) { ui.spRowMenu = null; renderMain(); } });
+  function delForumModal(m) {
+    var s = space(m.id);
+    if (!s) return h("div", { class: "modal", role: "dialog", "aria-modal": "true" }, h("p", { text: "הפורום כבר לא קיים." }));
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "מחיקת הפורום" },
+      h("h3", { text: "למחוק את הפורום ״" + s.name + "״?" }),
+      h("p", { text: "הפורום וכל מה שנכתב בו יימחקו לכל החברים שבו. אי אפשר להחזיר אותו אחר כך." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
+        h("button", { class: "btn", type: "button", onclick: function () { ui.modal = null; renderModal(); deleteOwnSpace(s); } }, "מחיקת הפורום")));
   }
   // a group heading: with SIDE_LINKS it opens the page of the whole group
   // an empty private place in the sidebar: a quiet invitation (an icon, one line, and the action in the site's blue) that is itself the way in
@@ -302,31 +330,36 @@
       ONE_NAV || mainList.querySelector("li:not(.one-nav-only)") ? h("div", { class: "side-cat cat-spaces" }, h("section", null, h("h3", null, "מרחבים"), mainList), recentSection()) : null,
       h("div", { class: "side-cat cat-private" },
       // "החבר'ה שלי": the member's own permanent groups, each with a forum and a chat; the count joins both
-      circlesOn() ? h("section", { class: "side-circles" },
-        h("h3", null, "החבר'ה שלי", h("button", { class: "side-add", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, icon("plus"), "קבוצה חדשה")),
-        myCircles().length
-          ? h("ul", { class: "navlist" }, byActivity(myCircles()).map(function (s) { return circleRow(s); }))
-          : sideEmpty("people", "בחר חברים לקבוצה קבועה, עם פורום וצ'אט משלה.", "קבוצה חדשה", function () { openModal({ kind: "circle" }); })) : null,
+      // "החבר'ה שלי" has no heading of its own any more (Moshe 24.11.2026): each group is one row in the private forums' list below
       // private forums and private chats fold under their headings (closed on every page, see foldSection); "+" stays on the heading,
       // and the page of all of them is the last line inside
-      foldSection("priv-forums", "פורומים פרטיים",
+      // Moshe 24.11.2026: the words of the heading open the page of all the private forums (a fine line under them on the pointer);
+      // the arrow beside them still folds the list open and shut
+      foldSection("priv-forums", h("span", { class: "fold-title", role: "link", tabindex: "0", title: "כל הפורומים הפרטיים",
+          onclick: function (e) { e.stopPropagation(); go("__forums"); },
+          onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go("__forums"); } } }, "פורומים פרטיים"),
         h("div", null,
-          myForums.length
-            ? h("ul", { class: "navlist" }, byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
+          // the member's groups ("החבר'ה שלי") stand first in the list, one row each, and a click opens the group's chat at once, with its
+          // unread count (Moshe 24.11.2026); then the private forums. "קבוצה חדשה" is the quiet last line
+          myForums.length || (circlesOn() && myCircles().length)
+            ? h("ul", { class: "navlist" },
+                circlesOn() ? byActivity(myCircles()).map(function (s) { var c = circleChat(s), to = c && canSee(c) ? c : s; return item(to.id, icon("people"), s.name, spaceNew(to)); }) : null,
+                byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
             : sideLine("פורום ללימוד משותף, רק עם מי שתזמין.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
+          circlesOn() ? h("button", { class: "fold-all", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, "קבוצה חדשה") : null,
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
-        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }),
+        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }) || (circlesOn() && myCircles().some(function (s) { var c = circleChat(s); return s.id === ui.space || (c && c.id === ui.space); })),
         h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
-      foldSection("priv-chats", "שיחות פרטיות",
-        h("div", null,
-          myChats.length
-            ? h("ul", { class: "navlist" }, byActivity(myChats).map(function (s) {
-                return item(s.id, chatSign(s, "side"), spaceTitle(s), spaceNew(s));
-              }))
-            : sideLine("עוד אין שיחות פרטיות.", "שיחה חדשה", function () { openModal({ kind: "chat" }); }),
-          SIDE_LINKS && myChats.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__chats"); } }, "כל השיחות הפרטיות") : null),
-        ui.space === "__chats" || myChats.some(function (s) { return s.id === ui.space; }),
-        h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")),
+      // the private chats are one line here, with how many messages wait unread in all of them (Moshe 24.11.2026: the list grew too long
+      // for the side bar); it opens the page of all the chats, where the ones with unread messages stand first. "שיחה חדשה" stays beside it
+      (function () {
+        var unread = myChats.reduce(function (a, s) { return a + (spaceNew(s) || 0); }, 0), here = ui.space === "__chats" || myChats.some(function (s) { return s.id === ui.space; });
+        return h("section", { class: "fold chats-line" + (here ? " here" : "") },
+          h("h3", null, h("button", { class: "fold-btn chats-link", type: "button", title: "כל השיחות הפרטיות", "aria-current": here ? "true" : "false", onclick: function () { go("__chats"); } },
+              h("span", { class: "fold-title" }, "שיחות פרטיות"),
+              unread ? h("span", { class: "unread-b fold-unread", title: unread + " הודעות שלא נקראו", text: String(unread) }) : null),
+            h("button", { class: "side-add", type: "button", title: "פתיחת שיחה פרטית חדשה", onclick: function () { openModal({ kind: "chat" }); } }, icon("plus"), "שיחה חדשה")));
+      })(),
       // the topics are the last section of the same category as the private places: only the plain hairline between sections
       !FEATURES.tags ? null : SIDE_COLLAPSE ? foldSection("tags", "נושאים", tagList, ui.space === "__topics") : h("section", null, h("h3", null, "נושאים"), tagList)),
       trackSide(),
@@ -375,6 +408,10 @@
       s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), "חברי הקבוצה") : null,
       !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle ? "צירוף חברים" : "הזמנת משתתפים") : null,
       // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
+      // deleting the forum: its opener while nobody else has written in it (delete_own_space, update-47), or the management (the quiet removal);
+      // a window asks first (delForumModal, or the removal's own window)
+      s.kind === "forum" && !s.public && !s.fixed && (ownSpaceDeletable(s) || isAdmin()) ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null;
+        if (ownSpaceDeletable(s)) openModal({ kind: "delForum", id: s.id }); else openModal({ kind: "hide", what: "space", id: s.id, title: s.name }); } }, icon("trash"), "מחיקת הפורום…") : null,
       s.kind === "chat" && !s.public && FEATURES.chat ? h("button", { class: "act", type: "button", title: "לפתוח את השיחה בחלונית בצד ולהמשיך לגלוש באתר", onclick: function () { ui.spMore = null; dockChat(s); } }, icon("msgs"), "פתיחה בחלונית בצד") : null
     ].filter(Boolean);
     if (!items.length) return null;
@@ -403,15 +440,13 @@
       !s.public ? avatars(s.members) : null,
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
-        s.kind === "forum" ? wanderBtn() : null,
+        // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)
+        s.kind === "forum" && s.id === "general" ? wanderBtn() : null,
         chorusStartBtn(s),
-        // the group's members, adding members and the side panel wait in one ⋯ (the simplification scan, 12.11.2026)
-        spaceMore(s),
-        // the one who opened a private forum may delete it while nobody else has written in it (delete_own_space, update-47.sql)
-        ownSpaceDeletable(s) ? h("button", { class: "btn quiet sm danger" + (ui.confirmDelSpace === s.id ? " armed" : ""), type: "button", title: "אפשר למחוק את הפורום רק כל עוד אף אחד אחר לא כתב בו",
-          onclick: function () { if (ui.confirmDelSpace === s.id) deleteOwnSpace(s); else { ui.confirmDelSpace = s.id; renderMain(); } } },
-          ui.confirmDelSpace === s.id ? "ללחוץ שוב למחיקת הפורום" : "מחיקת הפורום") : null,
-        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null
+        aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null,
+        // the group's members, adding members, the side panel and deleting the forum wait in one ⋯, the last on the left (Moshe 24.11.2026:
+        // the red "מחיקת הפורום" moved inside it; the simplification scan, 12.11.2026)
+        spaceMore(s)
       )
     );
   }
