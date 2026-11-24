@@ -856,7 +856,11 @@
     else { var fr = new FileReader(); fr.onload = function () { a.data = fr.result; done(); }; fr.onerror = fail; fr.readAsDataURL(blob); }
   }
   // for a look on the demo site only: the member's own chat with עוזר AI (the live site has its own)
-  if (!LIVE) window.ladaatAiChatDemo = function () { aiChatOpen(); };
+  // reply: an answer of עוזר AI that this member asked for, for a mockup (the demo site has no AI that answers)
+  if (!LIVE) window.ladaatAiChatDemo = function (reply) {
+    var s = aiChatOpen();
+    if (reply && s) { s.messages.push({ id: uid("p"), author: AI, text: String(reply), ts: Date.now(), reactions: {}, askedBy: state.me }); render(); }
+  };
   function videoEl(a) {
     if (a.gone) return h("div", { class: "att-file att-gone" }, icon("video"), h("span", { text: "הסרטון נמחק אחרי 30 יום" }));
     return h("div", { class: "att-video" }, fileSrc(h("video", { controls: true, preload: "metadata", playsinline: true }), a),

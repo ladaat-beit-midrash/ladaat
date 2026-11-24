@@ -388,7 +388,7 @@
     } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"));
   }
   function contentEl(s, t, p) {
-    if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
+    if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author && !(p.author === AI && p.deletedBy === p.askedBy) ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
     // a message from a member the reader blocked stays folded until the reader opens it
     if (isBlocked(p.author) && ui.editing !== p.id && !(ui.blockShow || {})[p.id])
       return h("div", { class: "body", style: "color:var(--muted);font-size:.92em" }, "הודעה מחבר שחסמת. ",
@@ -544,7 +544,10 @@
   // a click on one of them closes the menu first
   // an answer of עוזר AI that this member asked for (Yossi 23.11.2026): he may delete it, as the management may. The server checks it again
   // (update-236, ai_post_delete: by_ai, asked_by, and a place he sees); it stays in its place as "ההודעה נמחקה", like any deleted message
-  function aiMine(p) { return !!p && p.author === AI && p.askedBy === state.me && !p.pending && !p.deleted; }
+  // Off until Moshe approves it (his rule, 24.11.2026: a member's suggestion waits for a mockup and his yes). Only the demo site shows it,
+  // for the mockup (window.LADAAT_AIDEL_DEMO). Approved: AI_DEL_ON = true, and update-236 on the live site first
+  var AI_DEL_ON = !LIVE && window.LADAAT_AIDEL_DEMO === true;
+  function aiMine(p) { return AI_DEL_ON && !!p && p.author === AI && p.askedBy === state.me && !p.pending && !p.deleted; }
   function deleteAiReply(p) {
     var keep = { text: p.text, sources: p.sources, files: p.files, poll: p.poll };
     p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; delete p.files; delete p.poll; delete p.edited;
