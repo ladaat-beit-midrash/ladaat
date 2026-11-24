@@ -4568,7 +4568,17 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer !important; }
 .bf-bar .bf-cancel:hover, .bf-bar .bf-cancel:focus-visible { opacity: 1; }
 html.bf-dragging, html.bf-dragging * { user-select: none !important; }
-@media print { .bug-flag, .bf-bar, .bf-box, .bf-area { display: none !important; } }
+/* the first time only: how it goes, in three short steps, under the bar (Moshe 25.11.2026); the light blue of the marking, no arrows */
+.bf-help { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 62; width: min(380px, calc(100vw - 32px)); box-sizing: border-box;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--bf-line); border-radius: var(--r-m); box-shadow: var(--sh-2); padding: 14px 16px 12px; text-align: start; cursor: default !important; }
+.bf-help * { cursor: default !important; }
+.bf-help b { display: block; color: var(--accent); margin-bottom: 6px; }
+.bf-help ol { margin: 0; padding-inline-start: 1.2em; font-size: .9rem; line-height: 1.6; }
+.bf-help ol li::marker { color: var(--bf-line); font-weight: 700; }
+.bf-help li span { font-weight: 600; }
+.bf-help .bf-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.bf-help .bf-row button { cursor: pointer !important; }
+@media print { .bug-flag, .bf-bar, .bf-box, .bf-area, .bf-help { display: none !important; } }
 /* "הלכות חג בחג" (Moshe 20.11.2026): a small window at the bottom right, once a holiday; a thin line, a soft shadow, no frame of colour */
 .chag-pop { position: fixed; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); right: 24px; z-index: 19; width: 352px; max-width: calc(100% - 48px);
   direction: rtl; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m);
@@ -9460,6 +9470,8 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     { sel: "#side .nav-credits", title: "קרדיטים לעוזר", text: "כל שימוש בעוזר עולה כמה קרדיטים. כאן רואים כמה נשארו לך וקונים עוד. המחיר הוא מחיר העלות בלבד, בלי רווח." },
     { sel: "#dock .fab", title: "צ'אט בית המדרש", text: "שיחה פתוחה לכל החברים, בחלון קטן בפינה. לחיצה פותחת אותו, ולחיצה נוספת על אותו כפתור, או על ״סגירה״, סוגרת אותו. שיחה פרטית אפשר לפתוח באותה חלונית, ב״פתיחה בצד״, ולהמשיך לגלוש. בצ׳אט, עמידה על הודעה של חבר מציגה שורת סימונים מהירים, ובשיחה עם חבר אחד שני סימנים אומרים שההודעה נקראה." },
     { sel: function () { return otherOnline(); }, when: function () { return !!otherOnline(); }, title: "מי באתר עכשיו", text: "נקודה ליד שם של חבר מראה שהוא באתר ברגע זה. עמידה על השם פותחת כרטיס קטן עליו, עם כפתור לשיחה פרטית." },
+    // the flag only pointed at: the tour never opens it (Moshe 25.11.2026: "תוסיף הסבר על הדגל")
+    { sel: ".bug-flag:not([hidden])", title: "דיווח על תקלה", text: "משהו לא עובד? לוחצים על הדגל הזה, מסמנים על המסך את המקום (בלחיצה) או אזור (בגרירה), וכותבים במשפט מה קרה. הדיווח מגיע ישר להנהלה, עם צילום של מה שסימנת." },
     { sel: "#mebtn", title: "הפרופיל שלך", text: "כאן כותבים כמה מילים על עצמך ומה אתה לומד כעת. ב״הגדרות אישיות״ בוחרים אילו מיילים לקבל ובאיזו תדירות." },
     { sel: function () { return [].slice.call(document.querySelectorAll("#main .prefs-panel .pref")).filter(function (l) { return /תצוגה שקטה/.test(l.textContent); })[0] || null; }, at: "settings", title: "תצוגה שקטה", text: "בהגדרות האישיות אפשר לבחור ״תצוגה שקטה״: בלי תמונות, כמעט בלי זהב, ועם מעט תנועה." },
     { sel: "#desk-panel", at: "settings", when: function () { return LIVE && deskSupported(); }, title: "התראות בדפדפן", text: "מתג אחד כאן מאפשר התראה על המסך כשמגיבים לך, מתייגים אותך או כותבים לך בשיחה פרטית, כשהאתר פתוח בלשונית ברקע. ההרשאה נשאלת רק כאן, ואין התראות בשבת ובחג." },
@@ -23042,7 +23054,7 @@ function renderThreadBody(s, t) {
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
-    bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true;
+    bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true; bfHelpHide();
     bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
@@ -23053,7 +23065,25 @@ function renderThreadBody(s, t) {
     // a pop-up message on the screen stays while choosing, so it can be the place reported (Yossi 20.11.2026: it was gone after 3 seconds)
     var t = document.querySelector(".toast"); if (t) { clearTimeout(toastTimer); t.classList.remove("out"); }
     loadHtml2Canvas().catch(function () {});   // ready by the time of sending
+    bfHelpShow();
   }
+  // the first time a member opens the flag, a small window under the bar says how it goes, in three short steps; "הבנתי" puts it away
+  // for good (Moshe 25.11.2026: "הדף שם נפתח, ואין עליו שום הסבר"). Kept per member, as the tips are (state.tips, 10-tour-guide.js)
+  var bfHelp = null;
+  function bfHelpSeen() { var t = (state.tips = state.tips || {}), mine = t[state.me] = t[state.me] || {}; return mine; }
+  function bfHelpShow() {
+    if (!state.me || bfHelpSeen().bugFlag) return;
+    if (bfHelp) bfHelp.remove();
+    bfHelp = h("div", { class: "bf-help bf-ui", role: "note", "aria-label": "איך מדווחים על תקלה" },
+      h("b", { text: "איך מדווחים על תקלה" }),
+      h("ol", null,
+        h("li", null, h("span", { text: "מסמנים: " }), "לחיצה על המקום שלא עובד, או גרירה סביב אזור."),
+        h("li", null, h("span", { text: "כותבים " }), "במשפט אחד מה קרה."),
+        h("li", null, h("span", { text: "שולחים. " }), "הדיווח מגיע ישר להנהלה, עם צילום של מה שסימנת.")),
+      h("div", { class: "bf-row" }, h("button", { class: "btn quiet sm", type: "button", onclick: function (e) { e.stopPropagation(); bfHelpSeen().bugFlag = true; save(); bfHelpHide(); } }, "הבנתי")));
+    document.body.appendChild(bfHelp);
+  }
+  function bfHelpHide() { if (bfHelp) { bfHelp.remove(); bfHelp = null; } }
   // the place a click means: the button or link it is on, else the element itself (never a piece of an icon)
   function bfTarget(t) {
     if (!t || t.nodeType !== 1 || t.closest(".bf-ui")) return null;
@@ -23104,7 +23134,7 @@ function renderThreadBody(s, t) {
   }, true);
   // area: a marked area (bfChooseArea); then the area itself is what is outlined, not the element in its middle
   function bfChoose(el, area) {
-    document.documentElement.classList.remove("bf-picking", "bf-dragging");
+    document.documentElement.classList.remove("bf-picking", "bf-dragging"); bfHelpHide();
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     bf.hover = null; bf.chosen = el; bf.area = area || null; bf.step = "write"; if (!area) el.classList.add("bf-chosen");
     bfBox.hidden = false; document.documentElement.classList.add("bf-writing");   // the flag stays lit while the box is open (15-bug-flag.css)

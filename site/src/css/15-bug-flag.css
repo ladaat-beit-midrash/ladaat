@@ -44,4 +44,14 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   text-decoration: underline; text-underline-offset: 3px; cursor: pointer !important; }
 .bf-bar .bf-cancel:hover, .bf-bar .bf-cancel:focus-visible { opacity: 1; }
 html.bf-dragging, html.bf-dragging * { user-select: none !important; }
-@media print { .bug-flag, .bf-bar, .bf-box, .bf-area { display: none !important; } }
+/* the first time only: how it goes, in three short steps, under the bar (Moshe 25.11.2026); the light blue of the marking, no arrows */
+.bf-help { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 62; width: min(380px, calc(100vw - 32px)); box-sizing: border-box;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--bf-line); border-radius: var(--r-m); box-shadow: var(--sh-2); padding: 14px 16px 12px; text-align: start; cursor: default !important; }
+.bf-help * { cursor: default !important; }
+.bf-help b { display: block; color: var(--accent); margin-bottom: 6px; }
+.bf-help ol { margin: 0; padding-inline-start: 1.2em; font-size: .9rem; line-height: 1.6; }
+.bf-help ol li::marker { color: var(--bf-line); font-weight: 700; }
+.bf-help li span { font-weight: 600; }
+.bf-help .bf-row { display: flex; justify-content: flex-end; margin-top: 8px; }
+.bf-help .bf-row button { cursor: pointer !important; }
+@media print { .bug-flag, .bf-bar, .bf-box, .bf-area, .bf-help { display: none !important; } }

@@ -25,11 +25,12 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.evaluate(() => { const x = [...document.querySelectorAll("#overlay button")].find((y) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(y.textContent.trim()) || y.getAttribute("aria-label") === "סגירה"); if (x) x.click(); }); await wait(300); }
     await pg.evaluate(() => { const x = [...document.querySelectorAll("#side .navitem")].find((y) => /מדריך לאתר/.test(y.textContent)); if (x) x.click(); }); await wait(1200);
     await pg.evaluate(() => { const x = [...document.querySelectorAll("#main button, #overlay button")].find((y) => /התחלת הסיור/.test(y.textContent)); if (x) x.click(); }); await wait(1500);
-    let last = "", end = false, out = [], flagOk = !flag, covered = [], pickClosed = !flag, steps = 0, total = 0, backward = false, passed = 0;
+    let last = "", end = false, out = [], flagOk = !flag, covered = [], pickClosed = !flag, steps = 0, total = 0, backward = false, passed = 0, flagStep = false, flagOpened = false;
     for (let k = 0; k < 40; k++) {
       const s = await pg.evaluate(() => { const c = document.querySelector("#tour .tour-card"); if (!c) return null; const r = c.getBoundingClientRect(); return { step: (c.querySelector(".tour-step") || {}).textContent, title: (c.querySelector("h3") || {}).textContent, inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; });
       if (!s) { end = /זהו/.test(last); break; }
       if (!s.inside) out.push(s.title);
+      if (/דיווח על תקלה/.test(s.title || "")) { flagStep = true; if (await pg.evaluate(() => /bf-(picking|writing)/.test(document.documentElement.className))) flagOpened = true; }
       if (s.step + s.title === last) break;
       const n = (/^(\d+) מתוך (\d+)/.exec(s.step || "") || []).slice(1).map(Number);
       if (n.length && n[0] <= steps) backward = true; if (n.length && n[0] > steps + 1) passed += n[0] - steps - 1; if (n.length) { steps = n[0]; total = n[1]; }
@@ -37,6 +38,7 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
       if (flag && k === 2) {
         const c = await pg.evaluate(() => { const r = document.querySelector("#tour .tour-card").getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
         await pg.click(".bug-flag"); await wait(300);
+        if (await pg.$(".bf-help button")) { await pg.click(".bf-help button"); await wait(200); }   // the first time's small window (37-bug-flag.js)
         await pg.mouse.move(c[0] + 5, c[1] + 5); await pg.mouse.down(); await pg.mouse.move(c[0] + c[2] - 5, c[1] + c[3] - 5, { steps: 6 }); await pg.mouse.up(); await wait(300);
         await pg.fill("#bf-line", "הסיור נתקע"); await pg.keyboard.press("Enter"); await wait(600);
         await pg.click(".bug-flag"); await wait(300); await pg.click(".bf-bar .bf-cancel"); await wait(300);
@@ -53,6 +55,7 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
     }
     ok(end, W + "×" + H + ": \"הבא\" leads to the end of the tour", "stopped at " + last);
     ok(!out.length, W + "×" + H + ": the card is always inside the window", out.join(", "));
+    ok(flagStep && !flagOpened, W + "×" + H + ": a step tells about the flag, and only points at it");
     ok(!covered.length, W + "×" + H + ": nothing stands over \"הבא\" at any step", covered.join(", "));
     ok(!backward && total > 0 && steps === total && passed === 0, W + "×" + H + ": step by step forward, to the last of " + total + " (none passed over: " + passed + ")", "last " + steps + " of " + total);
     if (flag) ok(pickClosed, W + "×" + H + ": with the flag's marking open, \"הבא\" goes on and puts the marking away");

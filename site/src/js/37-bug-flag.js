@@ -74,7 +74,7 @@
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
-    bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true;
+    bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true; bfHelpHide();
     bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
@@ -85,7 +85,25 @@
     // a pop-up message on the screen stays while choosing, so it can be the place reported (Yossi 20.11.2026: it was gone after 3 seconds)
     var t = document.querySelector(".toast"); if (t) { clearTimeout(toastTimer); t.classList.remove("out"); }
     loadHtml2Canvas().catch(function () {});   // ready by the time of sending
+    bfHelpShow();
   }
+  // the first time a member opens the flag, a small window under the bar says how it goes, in three short steps; "הבנתי" puts it away
+  // for good (Moshe 25.11.2026: "הדף שם נפתח, ואין עליו שום הסבר"). Kept per member, as the tips are (state.tips, 10-tour-guide.js)
+  var bfHelp = null;
+  function bfHelpSeen() { var t = (state.tips = state.tips || {}), mine = t[state.me] = t[state.me] || {}; return mine; }
+  function bfHelpShow() {
+    if (!state.me || bfHelpSeen().bugFlag) return;
+    if (bfHelp) bfHelp.remove();
+    bfHelp = h("div", { class: "bf-help bf-ui", role: "note", "aria-label": "איך מדווחים על תקלה" },
+      h("b", { text: "איך מדווחים על תקלה" }),
+      h("ol", null,
+        h("li", null, h("span", { text: "מסמנים: " }), "לחיצה על המקום שלא עובד, או גרירה סביב אזור."),
+        h("li", null, h("span", { text: "כותבים " }), "במשפט אחד מה קרה."),
+        h("li", null, h("span", { text: "שולחים. " }), "הדיווח מגיע ישר להנהלה, עם צילום של מה שסימנת.")),
+      h("div", { class: "bf-row" }, h("button", { class: "btn quiet sm", type: "button", onclick: function (e) { e.stopPropagation(); bfHelpSeen().bugFlag = true; save(); bfHelpHide(); } }, "הבנתי")));
+    document.body.appendChild(bfHelp);
+  }
+  function bfHelpHide() { if (bfHelp) { bfHelp.remove(); bfHelp = null; } }
   // the place a click means: the button or link it is on, else the element itself (never a piece of an icon)
   function bfTarget(t) {
     if (!t || t.nodeType !== 1 || t.closest(".bf-ui")) return null;
@@ -136,7 +154,7 @@
   }, true);
   // area: a marked area (bfChooseArea); then the area itself is what is outlined, not the element in its middle
   function bfChoose(el, area) {
-    document.documentElement.classList.remove("bf-picking", "bf-dragging");
+    document.documentElement.classList.remove("bf-picking", "bf-dragging"); bfHelpHide();
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     bf.hover = null; bf.chosen = el; bf.area = area || null; bf.step = "write"; if (!area) el.classList.add("bf-chosen");
     bfBox.hidden = false; document.documentElement.classList.add("bf-writing");   // the flag stays lit while the box is open (15-bug-flag.css)

@@ -26,11 +26,17 @@ function jpegSize(b) { const s0 = b.indexOf(Buffer.from([0xff, 0xd8, 0xff])); if
   // 1. the bar, and "ביטול"
   await pg.click(".bug-flag"); await wait(300);
   ok(/לחץ על המקום שלא עובד, או גרור כדי לסמן אזור/.test(await pg.textContent(".bf-bar")), "the bar says to click or drag");
+  // the first time: a small window with three steps (Moshe 25.11.2026), put away for good by "הבנתי"
+  const help = await pg.evaluate(() => { const x = document.querySelector(".bf-help"); return x ? x.innerText : ""; });
+  ok(/מסמנים/.test(help) && /כותבים/.test(help) && /שולחים/.test(help), "the first time, a window says how it goes: mark, write, send", help.slice(0, 80));
+  await pg.click(".bf-help button"); await wait(200);
+  ok(!(await pg.$(".bf-help")) && (await pg.evaluate(() => document.documentElement.classList.contains("bf-picking"))), "\"הבנתי\" puts it away, and the marking goes on");
   await pg.click(".bf-bar .bf-cancel"); await wait(300);
   ok(!(await pg.evaluate(() => document.documentElement.classList.contains("bf-picking"))), "\"ביטול\" puts it away");
   // 2. a drag
   const hash0 = await pg.evaluate(() => location.hash);
   await pg.click(".bug-flag"); await wait(300);
+  ok(!(await pg.$(".bf-help")), "and it does not come again");
   await pg.mouse.move(520, 300); await pg.mouse.down(); await pg.mouse.move(700, 380, { steps: 5 });
   const mid = await pg.evaluate(() => { const a = document.querySelector(".bf-area"); return a && !a.hidden ? a.getBoundingClientRect().width : 0; });
   ok(mid > 150, "the area is drawn as the pointer goes", "width " + mid);
