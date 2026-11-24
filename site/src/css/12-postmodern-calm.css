@@ -467,3 +467,15 @@ html body #overlay .modal.msg-frame .row { justify-content: center; }
 .msg-frame .msg-orn .g { color: var(--gilt); font-size: .95rem; line-height: 1; text-align: center; }
 /* "לדעת" on the business card (Moshe 24.11.2026: ״ביניים 2״): the gold of the site with a faint, wide sheen across it, like a small spark */
 html body .mcard-mark { background: linear-gradient(115deg, #9a7843 0%, #ad8a53 36%, #cdb17e 50%, #ad8a53 64%, #9a7843 100%); -webkit-background-clip: text; background-clip: text; }
+/* the tour's "הקודם" and "הבא" (Moshe 25.11.2026: "תעדן את הלחצנים, ושיהיו כחלחלים"): small and soft blue like the side bar's "חדש" buttons,
+   the words in blue, no grey frame; "הבא" a little more present than "הקודם". The progress dots in the same blue */
+html body .tour-card .row .btn.sm { height: 30px; min-height: 30px; padding: 0 15px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  border: 0 !important; border-radius: 999px; font-size: .84rem; font-weight: 600; color: var(--accent); transition: background .15s ease, box-shadow .15s ease; }
+html body .tour-card .row .btn.sm.quiet { background: #eef3f9; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 12%, transparent); }
+html body .tour-card .row .btn.sm:not(.quiet) { background: #dfe9f4; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 700; }
+html body .tour-card .row .btn.sm:hover { background: #d3e1f0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent); }
+html body .tour-card .tour-dots span { background: #d6e2ef; }
+html body .tour-card .row .btn.sm:focus { outline: none; }
+/* the tour puts the focus on "הבא" itself: the site's heavy focus ring (html.macos :focus-visible) becomes a thin soft one here */
+html.macos body .tour-card .row .btn.sm:focus-visible, html body .tour-card .row .btn.sm:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent) !important; outline-offset: 2px; }
+html body .tour-card .tour-dots span.on { background: color-mix(in srgb, var(--accent) 70%, var(--surface)); }
