@@ -628,7 +628,9 @@
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         // the keys are explained in "מדריך לאתר" ("כתיבה ושליחה"), not under every box (the site review 24.11.2026, item 24); the space
         // they took stays, so the send button keeps its place at the row's end
-        h("span", { class: "spacer" }),
+        // only in a discussion: in a chat the row is display: contents (13-chat-bubbles.css), so a spacer there took half of the writing box's line
+        // (Moshe, the live site, 25.11.2026: "למה חלונית הכתיבה צרה בחצי?")
+        t ? h("span", { class: "spacer" }) : null,
         // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
         t ? h("button", { class: "btn btn-main", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),
