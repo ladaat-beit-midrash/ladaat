@@ -13,6 +13,8 @@
 // picture that comes 1-3 s late. P is the general chat in the left panel, where Moshe saw the jumps (22.11.2026). filter: a word of
 // the scenario's name (P, keys, drag...); all when left out
 //   node site\tools\tests\scroll-fast.js [filter]   OLD=1: the code of HEAD; KIKAR=<file>: that kikar.html
+// Each result is printed the moment it is ready, and the fake server's own log is always kept (SRVLOG=<file>, else
+// משרד\זמני\scroll-fast-server-<port>.log): a server that stops in the middle of the weekly round loses nothing already measured (24.11)
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn, execFileSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
@@ -59,7 +61,10 @@ function judge(rec, dir, drag) {
   return bad;
 }
 (async () => {
-  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: process.env.SRVLOG ? ["ignore", "ignore", fs.openSync(process.env.SRVLOG, "w")] : "ignore" });
+  const SRVLOG = process.env.SRVLOG || path.join(ROOT, "משרד", "זמני", "scroll-fast-server-" + PORT + ".log"), logFd = fs.openSync(SRVLOG, "w");
+  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: ["ignore", logFd, logFd] });
+  let srvDone = false;
+  srv.on("exit", (code, sig) => { if (!srvDone) console.log("  ! the fake server stopped (" + (sig || "exit " + code) + "), " + new Date().toLocaleTimeString("he-IL") + "; its log: " + SRVLOG); });
   await wait(2500);
   const LT = crypto.randomUUID();
   await rest("threads", { id: LT, space_id: SP, kind: "thread", title: "דיון ארוך לגלילה מהירה", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(30) });
@@ -101,7 +106,7 @@ function judge(rec, dir, drag) {
     await open(pg); await wait(4000);
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     const box = await pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 300) }; }, scSel);
-    if (!box) { out[name] = { error: "no scroller " + scSel }; await pg.close(); return; }
+    if (!box) { out[name] = { error: "no scroller " + scSel }; await pg.close(); say(name, out[name]); return; }
     await pg.mouse.move(box.x, box.y);
     // down: start from the middle of the talk (the windows above it opened and settled)
     if (o.start) { await pg.evaluate(([s, f]) => { const e = document.querySelector(s); e.scrollTo({ top: e.scrollHeight * f, behavior: "instant" }); }, [scSel, o.start]); await wait(4000); }
@@ -110,7 +115,7 @@ function judge(rec, dir, drag) {
     if (o.mode === "drag") await pg.evaluate((s) => document.querySelector(s).dispatchEvent(new MouseEvent("mousedown", { bubbles: true })), scSel);
     const ITEMS = o.items || "[id^='post-']", n0 = await pg.evaluate(([s, it]) => document.querySelector(s).querySelectorAll(it).length, [scSel, ITEMS]);
     await pg.evaluate((s) => { window.__info = !!s[1]; window.__watch(s[0], s[2]); }, [scSel, !!process.env.VERBOSE, ITEMS]);
-    if (!n0) { out[name] = { error: "no messages in " + scSel }; await pg.close(); return; }
+    if (!n0) { out[name] = { error: "no messages in " + scSel }; await pg.close(); say(name, out[name]); return; }
     const dir = o.dir || (o.mode === "down" ? 1 : -1);
     let pushed = 0; const live = o.live && setInterval(() => { pushed++; fetch(U + "/debug/push?" + (typeof o.live === "function" ? o.live() : o.live) + "&text=" + encodeURIComponent("הודעה חיה " + pushed)).catch(() => {}); }, 350);
     // fast: bursts of 25 steps 16 ms apart, with short pauses (as a member flicking the wheel, holding PageUp, or dragging the bar)
@@ -130,7 +135,11 @@ function judge(rec, dir, drag) {
     const bad = judge(r.rec, dir, o.mode === "drag");
     out[name] = { frames: r.rec.length, drawnBefore: n0, drawnAfter: n1, jumps: bad.length, first: bad.slice(0, 6), near: process.env.VERBOSE ? bad.slice(0, 3).map((j) => ({ frames: r.rec.slice(Math.max(0, j[1] - 2), j[1] + 2).map((q) => q.y + " " + JSON.stringify(Object.entries(q.seen).slice(0, 3)) + (q.info ? " ‖ " + q.info.join(" ‖ ") : "")), writes: r.at.filter((w) => w[0] >= j[1] - 2 && w[0] <= j[1] + 1) })) : undefined, scrolls: Object.entries(r.log.reduce((a, x) => ((a[x] = (a[x] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1]).slice(0, 6), errors: errs };
     await pg.close();
+    say(name, out[name]);
   }
+  // one result, printed at once
+  function okOf(v) { return !v.error && !v.jumps && !(v.errors || []).length; }
+  function say(k, v) { console.log((okOf(v) ? "  ✓ " : "  ✗ ") + k + ": " + (v.error || v.jumps + " jumps in " + v.frames + " frames, messages drawn " + v.drawnBefore + " → " + v.drawnAfter) + ((v.errors || []).length ? " · errors: " + v.errors.join(" | ") : "")); }
   const toChat = (pg) => pg.evaluate((id) => { location.hash = "#m-" + id; }, lastChat), toTalk = (pg) => pg.evaluate((id) => { location.hash = "#t-" + id; }, LT);
   const lobbyLive = "space=" + CH, talkLive = "space=" + SP + "&thread=" + LT;
   for (const [k, open, sel, live] of [["P (chat panel)", toChat, "#bubbles-dock", lobbyLive], ["T (discussion)", toTalk, "#scroller", talkLive]]) {
@@ -156,12 +165,8 @@ function judge(rec, dir, drag) {
     await run(k + " far down", open, "#scroller", { items, dir: 1, bursts: 12 });
   }
   if (process.env.VERBOSE) console.log(JSON.stringify(out, null, 1));
-  let fail = 0;
-  for (const [k, v] of Object.entries(out)) {
-    const okk = !v.error && !v.jumps && !(v.errors || []).length; if (!okk) fail++;
-    console.log((okk ? "  ✓ " : "  ✗ ") + k + ": " + (v.error || v.jumps + " jumps in " + v.frames + " frames, messages drawn " + v.drawnBefore + " → " + v.drawnAfter) + ((v.errors || []).length ? " · errors: " + v.errors.join(" | ") : ""));
-  }
+  const fail = Object.values(out).filter((v) => !okOf(v)).length;
   console.log(fail ? "✗ jumps while scrolling fast" : "✓ no jumps while scrolling fast");
   process.exitCode = fail ? 1 : 0;
-  await b.close(); srv.kill();
+  srvDone = true; await b.close(); srv.kill();
 })().catch((e) => { console.log("ERR", e.message); process.exitCode = 1; process.exit(1); });

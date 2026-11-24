@@ -3208,6 +3208,9 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 75%, transparent), transparent); }
 .older-line .skel { padding: 4px 0; align-items: center; }
 .older-line .skel i { width: 40%; }
+/* the line keeps one height, its button and the loading lines alike: at the top of the chat side panel each live message drew it again as a
+   button (42 px) over the loading lines (37 px), and everything under it rose and fell by 5 px while the member scrolled (24.11, "P live up") */
+.older-line { min-height: 42px; box-sizing: border-box; }
 @keyframes lx-new-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes lx-new-glow { 0% { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; } 100% { outline: 2px solid transparent; outline-offset: 6px; } }
 /* the member's business card (MEMBER_CARD): ivory cotton stock with a visible laid texture, the top bar's sunrise faded into its upper edge,
