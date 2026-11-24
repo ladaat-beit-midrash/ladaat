@@ -99,7 +99,7 @@
       var box = "reply-" + (fx.thread || fx.space);
       state.drafts = state.drafts || {}; var mine = state.drafts[state.me] = state.drafts[state.me] || {};
       mine[box] = fx.text;
-      window.LADAAT_DB.dropSave(fx.k);
+      window.LADAAT_DB.dropSave(fx.k, true);   // its discussion stays: the message is written in it again
       go(fx.space, fx.thread || null);
       toast("ההודעה חזרה לתיבת הכתיבה. שנה את מה שהמסנן חסם ושלח שוב.");
     }

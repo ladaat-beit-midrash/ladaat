@@ -151,9 +151,11 @@ const CASES = {
     ear.fn({ new: { id: 1, tbl: "posts", h: require("crypto").createHash("sha256").update(gone.id, "utf8").digest("hex") } });
     // wait for the real outcome (the message gone and a redraw asked for), up to 3s: two fixed 30ms waits failed now and then on a busy
     // computer, and stopped a deploy for nothing (the gate, 22.11.2026). The test is as strict as before; only the waiting changed
-    const gotIt = () => !threadOf(DB.build(), w.fresh).posts.some((p) => p.id === gone.id) && redraw >= 1;
+    // (its only message: the discussion is left with none, and so is no longer shown at all, update-240 / db.js build)
+    const postsNow = () => (threadOf(DB.build(), w.fresh) || { posts: [] }).posts;
+    const gotIt = () => !postsNow().some((p) => p.id === gone.id) && redraw >= 1;
     for (let t = 0; t < 3000 && !gotIt(); t += 30) await settle();
-    assert(!threadOf(DB.build(), w.fresh).posts.some((p) => p.id === gone.id), "ההודעה ירדה");
+    assert(!postsNow().some((p) => p.id === gone.id), "ההודעה ירדה");
     assert(redraw >= 1, "הדף התבקש לצייר");
     ear.fn({ new: { id: 2, tbl: "posts", h: "0".repeat(64) } });   // a fingerprint of nothing this page holds: no redraw
     // "nothing happens" has no event to wait for: a wait well past the time the real redraw above took

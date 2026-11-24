@@ -102,6 +102,35 @@ const CASES = {
     DB.dropSave(s1.filtered[0].k);
     assert.strictEqual(DB.saveState().filtered.length, 0, "בוטלה");
   },
+  // Eliyahu, 15-16.11.2026: three discussions with no message in them
+  "דיון חדש שההודעה הראשונה שלו נחסמה: ויתור עליה מוחק גם את הדיון, ״לערוך״ משאיר אותו, ודיון ריק לא מוצג לאחרים": async () => {
+    const sv = server(seed()); sv.filter = { posts: true };
+    const { DB, st } = await open(sv, browserStorage());
+    const T1 = "00000000-0000-4000-8000-0000000000e1", P1 = "00000000-0000-4000-8000-0000000000e2";
+    st.threads.push({ id: T1, spaceId: "general", title: "מזמור קז", author: ME, ts: Date.now(), tags: [], posts: [{ id: P1, author: ME, text: "מילים שהמסנן לא אוהב", ts: Date.now(), reactions: {} }] });
+    await DB.sync(st); await pause(120);
+    assert(sv.db.threads.some((t) => t.id === T1), "הדיון נשלח");
+    const f = DB.saveState().filtered[0];
+    assert.strictEqual(f.thread, T1, "ההודעה הראשונה חסומה");
+    DB.dropSave(f.k, true); await pause(30);
+    assert(!sv.calls.some((c) => c.table === "rpc:drop_my_empty_thread"), "״לערוך״: הדיון נשאר, ההודעה נכתבת בו שוב");
+    // written again in its place, and stopped again: given up this time
+    st.threads.find((t) => t.id === T1).posts.push({ id: "00000000-0000-4000-8000-0000000000e5", author: ME, text: "שוב מילים שהמסנן לא אוהב", ts: Date.now(), reactions: {} });
+    await DB.sync(st); await pause(120);
+    DB.dropSave(DB.saveState().filtered[0].k); await pause(30);
+    const call = sv.calls.find((c) => c.table === "rpc:drop_my_empty_thread");
+    assert(call && call.row.t === T1, "ויתור: השרת מתבקש למחוק את הדיון הריק");
+    // a discussion with no message, opened by another member more than two minutes ago, is not in the lists; one of mine is
+    const sv2 = server(seed());
+    sv2.db.threads.push({ id: T1, space_id: SPACE, kind: "thread", title: "ריק", author: OTHER, tags: [], views: 1, pinned: false, created_at: new Date(Date.now() - 3600e3).toISOString() });
+    sv2.db.threads.push({ id: "00000000-0000-4000-8000-0000000000e3", space_id: SPACE, kind: "thread", title: "ריק שלי", author: ME, tags: [], views: 1, pinned: false, created_at: new Date(Date.now() - 3600e3).toISOString() });
+    sv2.db.threads.push({ id: "00000000-0000-4000-8000-0000000000e4", space_id: SPACE, kind: "thread", title: "רגע נפתח", author: OTHER, tags: [], views: 1, pinned: false, created_at: new Date().toISOString() });
+    const two = await open(sv2, browserStorage()), ids = two.st.threads.map((t) => t.id);
+    assert(!ids.includes(T1), "דיון ריק של חבר אחר לא מוצג");
+    assert(ids.includes("00000000-0000-4000-8000-0000000000e3"), "דיון ריק שלי מוצג לי");
+    assert(ids.includes("00000000-0000-4000-8000-0000000000e4"), "דיון שנפתח לפני רגע מוצג (ההודעה הראשונה בדרך)");
+    assert(ids.includes(THREAD), "דיון רגיל מוצג");
+  },
   "ביטול שינוי שתקוע בדרך": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     sv.mode = "offline"; write(st); await DB.sync(st);

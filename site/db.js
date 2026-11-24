@@ -724,6 +724,11 @@
       st.spaces.push(sp);
     });
     threads.forEach(function (t) {
+      // a discussion with no message at all (its first message never came: Eliyahu, 15-16.11.2026) is not shown to other members: all of
+      // a recent discussion's messages are here, so none means none. Its author sees it (to write the first message in it again), and so
+      // does the management; one just opened waits two minutes, its first message may be a moment behind it
+      if (!(threadPosts[t.id] || []).length && t.author !== meId && !isAdmin && !(RECENT_DAYS && recentSince && t.created_at < recentSince && !complete.threads[t.id])
+        && Date.now() - T(t.created_at) > 120000) return;
       if ("flavor" in t) st.v43 = true;   // thread kinds (update-43.sql): written back only once the column exists
       if ("flavors" in t) st.v47 = true;  // several kinds on one discussion (update-47.sql), the same way
       if ("tag_suggest" in t) st.v61 = true;   // the AI's tag suggestion waiting for the management (update-61.sql), the same way
@@ -900,6 +905,8 @@
     if (!was && !r) return;
     if (was) was.list.splice(was.at, 1);
     var list = r && listOf(st, r);
+    // a discussion with no message is not shown to the others (build): one left with none, or one that gets its first, is a whole build
+    if ((was && !was.list.length) || (r && r.thread_id && !list && raw.threads.get(String(r.thread_id)))) emptied = true;
     if (lastChanges) lastChanges.push({ id: String(id), was: !!old, now: !!list });
     if (list) {
       p = postOfRow(r);
@@ -933,7 +940,7 @@
   }
   // what the last in-place change touched ({id, was, now} for a message, {note} for a notification), so the page draws only that;
   // null after a whole build
-  var lastChanges = null;
+  var lastChanges = null, emptied = false;
   function current() {
     var st = cur;
     lastChanges = null;
@@ -947,7 +954,10 @@
     var posts = {}, notes = {};
     changedRows.forEach(function (c) { if (c[0] === "notifications") notes[c[1]] = true; else posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
     changedRows = [];
+    emptied = false;
     Object.keys(posts).forEach(function (id) { placePost(st, id); });
+    // (into the same object: the page holds it)
+    if (emptied) { var whole = build(); Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, whole); lastChanges = null; cur = st; return st; }
     Object.keys(notes).forEach(function (id) { placeNote(st, id); });
     shownSig = null;
     return st;
@@ -1492,10 +1502,29 @@
     return !e ? "sent" : e.state === "refused" ? "failed" : e.state === "filtered" ? "blocked" : "sending";
   }
   // the member gives up one change (k), or every change still on its way (k omitted): it leaves the queue, and the page reads again,
-  // so it shows what the database holds
-  function dropSave(k) {
-    queueWrite(queue().filter(function (x) { return k ? x.k !== k : x.state !== "wait"; })); announce();
+  // so it shows what the database holds (stays: it goes back to be written again in its place, so a first message given up this way keeps
+  // its discussion)
+  function dropSave(k, stays) {
+    var all = queue(), keep = all.filter(function (x) { return k ? x.k !== k : x.state !== "wait"; });
+    queueWrite(keep); if (!stays) dropOpeners(all.filter(function (x) { return keep.indexOf(x) === -1; })); announce();
     if (onLive) onLive(true);
+  }
+  // a new discussion is two rows, the discussion and its first message, and only the message can be stopped (the member's filter, a
+  // refusal). Given up, it left the discussion behind with no message in it (Eliyahu, 15-16.11.2026: three such). Now a first message
+  // given up takes its discussion with it: the discussion's row still waiting here is dropped too, and one already sent is removed by
+  // the server, only if it is this member's own, new, and holds no message at all (update-240.sql, drop_my_empty_thread)
+  function dropOpeners(gone) {
+    var ids = {};
+    gone.forEach(function (x) { if (x.table === "posts" && !x.had && x.row && x.row.thread_id && x.how !== "delete") ids[x.row.thread_id] = 1; });
+    Object.keys(ids).forEach(function (tid) {
+      var list = queue();
+      if (list.some(function (x) { return x.table === "posts" && x.row && x.row.thread_id === tid; })) return;   // another message of it still goes
+      var t = list.find(function (x) { return x.table === "threads" && x.row && x.row.id === tid; });
+      if (t && !t.had) { queueWrite(list.filter(function (x) { return x !== t; })); return; }
+      sb.rpc("drop_my_empty_thread", { t: tid }).then(function (r) {
+        if (r && r.data && raw && raw.threads) { raw.threads.delete(String(tid)); if (onLive) onLive(true); }
+      }, function () {});
+    });
   }
   function announce() { try { if (window.LADAAT_DB.onSaveState) window.LADAAT_DB.onSaveState(saveState()); } catch (e) {} }
 
@@ -1637,7 +1666,8 @@
   }
   // the member gave up on what the database refused: it leaves the queue, and the page goes back to what the database holds
   function dropRefused() {
-    queueWrite(queue().filter(function (x) { return x.state !== "refused"; })); announce();
+    var all = queue();
+    queueWrite(all.filter(function (x) { return x.state !== "refused"; })); dropOpeners(all.filter(function (x) { return x.state === "refused"; })); announce();
     if (onLive) onLive(true);
   }
 
