@@ -112,7 +112,7 @@
           : h("div", { class: "dock-sw-empty", text: "לא נמצא חבר בשם הזה." }));
     }
     function last(c) { return c.messages && c.messages.length ? c.messages[c.messages.length - 1].ts : c.created || 0; }
-    var lobby = space("lobby"), chats = myChatsList().slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
+    var lobby = space("lobby"), chats = myChatsList(true).slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
     return h("div", { class: "dock-sw", role: "menu", "aria-label": "מעבר לשיחה", onclick: stop, onkeydown: esc },
       lobby ? row(h("span", { class: "dock-sw-ic" }, icon("chat")), "צ'אט בית המדרש", spaceNew(lobby), function () { dockChat(lobby); }, s.id === "lobby") : null,
       chats.length ? h("div", { class: "dock-sw-sep" }) : null,
@@ -144,7 +144,7 @@
       onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
       icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null,
       // something unread in a private chat: only a tiny soft blue dot, no number (Moshe 12.11.2026)
-      !ui.dockOpen && myChatsList().some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
+      !ui.dockOpen && myChatsList(true).some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),
@@ -232,7 +232,8 @@
     if (ui.space === "__guide") { main.replaceChildren(renderGuide()); return; }
     if (ui.space === "__settings" && PERSONAL_SETTINGS) { main.replaceChildren(renderSettings()); return; }
     if (ui.space === "__editprofile" && state.me) { main.replaceChildren(renderEditProfile()); return; }   // עריכת הפרופיל, a page of its own (Moshe 22.11.2026)
-    if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }   // the member's own Gemini key (14, Moshe 23.11.2026)
+    if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }
+    if (ui.space === "__ai" && FEATURES.ai) { main.replaceChildren(renderAiHub()); return; }   // עמוד עוזר AI (23, Moshe 24.11.2026)   // the member's own Gemini key (14, Moshe 23.11.2026)
     if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
     if (ui.space === "__notice") {
       if (isAdmin()) { main.replaceChildren(renderNotice()); return; }

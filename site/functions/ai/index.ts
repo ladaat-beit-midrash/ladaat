@@ -828,6 +828,18 @@ Deno.serve(async (req) => {
         return reply({ questions: qs, ...(qs.length ? {} : { why: "empty" }) });
       } catch (e) { return reply({ questions: [], why: e instanceof AIError ? e.code : "failed" }); }
     }
+    // the member's own day, for the page of עוזר AI (Moshe 24.11.2026): his calls today (the gate's day, midnight in Los Angeles, as
+    // ai_gemini_take counts them), his cap, and whether a key of his is connected. Only his own numbers; no model is called
+    if (body.action === "my_day") {
+      const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+      const L = { ...LIMITS, ...((sa?.value || {}).limits || {}) };
+      const now = new Date(), la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+      const start = new Date(Date.UTC(la.getFullYear(), la.getMonth(), la.getDate()) + (now.getTime() - Date.UTC(la.getFullYear(), la.getMonth(), la.getDate(), la.getHours(), la.getMinutes(), la.getSeconds(), la.getMilliseconds())));
+      const [{ count }, { data: st }, cap] = await Promise.all([
+        admin.from("ai_gemini_calls").select("id", { count: "exact", head: true }).eq("member", me).eq("auto", false).gte("at", start.toISOString()),
+        admin.rpc("ai_key_status", { p_member: me }), memberCapNow(admin, L.perMember)]);
+      return reply({ used: count || 0, cap: prof.is_admin ? 0 : cap, own: !!st?.on });
+    }
     if (body.action === "key_status") { const { data: st } = await admin.rpc("ai_key_status", { p_member: me }); return reply(st || { on: false }); }
     if (body.action === "key_set") {
       const key = String(body.key || "").replace(/\s+/g, "");

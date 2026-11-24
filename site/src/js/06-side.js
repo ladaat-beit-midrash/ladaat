@@ -155,9 +155,10 @@
   function byActivity(list) { return list.map(function (sp) { return [sp, placeScore(sp), spaceLastTs(sp)]; }).sort(function (a, b) { return b[1] - a[1] || b[2] - a[2]; }).map(function (x) { return x[0]; }); }
   function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && !s.circle && canSee(s); }); }
   // the inner circle's chat sits first among the chats, looking like any other (a circle's chat lives under "החבר'ה שלי")
-  function myChatsList() {
+  // the chat with עוזר AI is not one of them (Moshe 24.11.2026): it has its own row and page ("__ai"). withAi: the small chat panel, which lists it too
+  function myChatsList(withAi) {
     var inner = innerSpace();
-    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s); }));
+    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s) && (withAi || !isAiChat(s)); }));
   }
   // all the member's private forums, or all the private chats, as tiles: newest activity first (SIDE_LINKS)
   // the circle of a private talk (Moshe 23.11.2026, from Yossi: "מדוע חלק מהחברים מסומנים בעיגול של השם וחלק לא?"): every talk has one.
@@ -332,6 +333,13 @@
       h("div", { class: "side-cat cat-tools" },
       h("section", { class: "side-foot" },
         h("ul", { class: "navlist" },
+          // עוזר AI (Moshe 24.11.2026): its own page, everything it does, above חברותא; the number is its unread answers in the member's chat with it
+          FEATURES.ai ? (function () {
+            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = avatar(AI);
+            sign.classList.add("chat-sign", "cs-side");
+            return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
+              sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
+          })() : null,
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },

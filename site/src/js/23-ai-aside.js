@@ -8,6 +8,38 @@
   // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
   function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
   // the member's private chat with the representative: the one he has (also one the management opened, "עוזר AI"), or a new one
+  // עמוד עוזר AI (Moshe 24.11.2026: "חלון לכל הדברים שקשורים ל-AI"): what עוזר AI does, each with the way to it. Only paths that exist
+  // already; nothing here calls a model, so nothing costs. One main action (the member's own chat, 15א), the rest a quiet list, one line each,
+  // with no frames, tiles or arrows (10, 17א). The day's count comes from the server ("my_day": the member's own calls today, his cap, his key)
+  var aiDay = null;
+  function aiChatWith(words) {
+    var s = aiChatOpen();
+    if (s && words) { ui.drafts["reply-" + s.id] = words; renderMain(); setTimeout(function () { var ta = document.querySelector("#main form.composer textarea"); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } } }, 30); }
+  }
+  function renderAiHub() {
+    if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
+    var d = aiDay || {}, keyLine = d.own ? "המפתח שלך מחובר: עוזר AI עונה לך דרכו קודם, בלי המגבלה היומית."
+      : d.cap ? "היום: " + Math.min(d.used || 0, d.cap) + " מתוך " + d.cap + " שאלות חינמיות. עם מפתח אישי, בלי המגבלה הזו."
+      : "עם מפתח AI אישי, עוזר AI עונה לך בלי המגבלה היומית של האתר.";
+    function row(title, line, go1) {
+      return h("li", { class: "ai-hub-row" }, h("button", { class: "ai-hub-go", type: "button", onclick: go1 }, title), h("p", { class: "ai-hub-line", text: line }));
+    }
+    var sign = avatar(AI); sign.classList.add("chat-sign", "ai-hub-sign");
+    return h("div", { class: "main ai-hub" },
+      h("div", { class: "head" }, sign, h("h2", { text: "עוזר AI" })),
+      h("p", { class: "ai-hub-lead", text: "מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
+      h("div", { class: "ai-hub-main" },
+        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatOpen(); } }, "השיחה שלי עם עוזר AI"),
+        h("p", { class: "ai-hub-line", text: "שאלה, בקשה או מחשבה. רק אתה רואה את השיחה הזו." })),
+      h("ul", { class: "ai-hub-list" },
+        row("דף מקורות או סוגיה", "כותבים לו ״תבנה לי סוגיה על…״, והוא מסדר מקורות לפי סדר הלימוד ובודק כל מראה מקום מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
+        row("חיפוש בכל הדיונים", "חיפוש לפי הכוונה, לא רק לפי המילים. אפשר גם לשאול אותו בשיחה: ״מה אמרו באתר על…״.", function () { go("__search"); }),
+        row("סיכום דיון והמשך עיון", "בתוך כל דיון, ב״✦ עוזר AI״: סיכום, הסבר, ושאלות להמשך הלימוד.", function () { go("general"); }),
+        row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?"); }),
+        row("הקלטה או סרטון קצר", "בשיחה שלך: הקלטה בכפתור המיקרופון, וסרטון עד 20 שניות בהדבקה (Ctrl+V) או בגרירה לשורת ההודעה.", function () { aiChatOpen(); }),
+        row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
+        row("פנייה להנהלה", "תקלה, בקשה או הצעה. אפשר גם לכתוב לו בשיחה, והוא מעביר להנהלה.", function () { openModal({ kind: "contact" }); })));
+  }
   function aiChatOpen() {
     var s = state.spaces.find(isAiChat);
     if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }

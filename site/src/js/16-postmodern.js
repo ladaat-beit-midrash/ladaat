@@ -78,8 +78,8 @@
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
   function mnActs(n) {
     return h("div", { class: "mn-acts" },
-      // "השב" is the same sign as in the chat, the word on the pointer (Moshe 24.11.2026)
-      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, replyDownIc()),
+      // "השב" is a sign, the speech bubble, with the word on the pointer (Moshe 24.11.2026, from Yossi), as in the chat
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, icon("chat")),
       n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
@@ -459,13 +459,6 @@
   }
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
-  // the sign of "השב" (Moshe 24.11.2026, option 4 turned over): a short curved arrow that comes down from above and turns to the left, in the
-  // site's thin line. It is the "reply" icon with its own path, so it keeps the icon's size, line and colour
-  function replyDownIc() {
-    var s = icon("reply"), p = s && s.querySelector("path");
-    if (p) p.setAttribute("d", "M9 16L5 12l4-4M5 12h8.5a5.5 5.5 0 0 0 5.5-5.5V5");
-    return s;
-  }
   function wanderBtn() {
     var w = h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
     // "אחרונות", the first of its three looks (RECENT_LOOK 1, 14-members-profile-publish: recentBtn): a quiet link of the same family, beside it

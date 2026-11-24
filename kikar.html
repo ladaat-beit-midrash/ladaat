@@ -1083,6 +1083,22 @@ kbd, .qs-kbd { font: 500 .74rem/1 ui-monospace, "SF Mono", Consolas, monospace; 
 img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .av.ai { background: var(--ai) !important; color: #fff !important; border: none; font-family: var(--f-body); }
 .top .me-btn .av { background: rgb(255 255 255 / .14) !important; color: var(--head-ink) !important; border-color: rgb(255 255 255 / .25); }
+
+/* עמוד עוזר AI (משה, 24.11.2026): פעולה ראשית אחת, ומתחתיה רשימה שקטה, שורה אחת לכל דבר, בלי מסגרות, משבצות או חצים */
+.ai-hub { max-width: 680px; }
+.ai-hub .head { display: flex; align-items: center; gap: 10px; }
+.ai-hub .ai-hub-sign { width: 30px; height: 30px; font-size: .72rem; flex: none; }
+.ai-hub-lead { color: var(--muted); margin: 2px 0 18px; }
+.ai-hub-main { padding: 0 0 18px; border-bottom: 1px solid var(--line); }
+.ai-hub-main .ai-hub-line { margin-top: 8px; }
+.ai-hub-list { list-style: none; margin: 0; padding: 0; }
+.ai-hub-row { padding: 13px 0; border-bottom: 1px solid var(--line); }
+.ai-hub-row:last-child { border-bottom: 0; }
+.ai-hub-go { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent, #23405e); cursor: pointer; }
+.ai-hub-go:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ai-hub-go:focus-visible { outline: 2px solid var(--accent, #23405e); outline-offset: 3px; border-radius: 3px; }
+.ai-hub-line { margin: 3px 0 0; color: var(--muted); font-size: .92em; line-height: 1.55; }
+#side .nav-ai .chat-sign { width: 20px; height: 20px; font-size: .58rem; }
 /* profile: a quiet cover band, the portrait overlapping it, serif name */
 .profile-head { position: relative; padding: 120px 28px 24px !important; border-top: none !important; overflow: hidden; align-items: flex-end !important; }
 .profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.webp?v=2") center 55% / cover, var(--head); }
@@ -4125,20 +4141,6 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
-/* Moshe 24.11.2026, a rule for the whole site: a tag or an option to choose has no box to tick. It is a tag one presses: quiet while not
-   chosen (no frame), and when chosen clearly marked, bold, with a blue frame. The box stays inside, out of sight, so a click, the keyboard
-   and the page's own code work as before. Settings switches (.pref) stay switches */
-html body label.tag-btn:has(> input[type="checkbox"]), html body label.face-pick, html body label.weekq-pick, html body button.tag-btn[aria-pressed], html body .mood-pick button[aria-pressed] {
-  position: relative; align-self: flex-start; justify-self: start; max-width: max-content; display: inline-flex !important; align-items: center; gap: 0 !important; width: auto !important; padding: 3px 12px !important;
-  border: 1.5px solid transparent !important; border-radius: 999px !important; background: color-mix(in srgb, var(--accent) 5%, transparent) !important;
-  color: var(--muted) !important; font-weight: 400; cursor: pointer; box-shadow: none !important; transition: color .15s ease, border-color .15s ease, background-color .15s ease; }
-html body label.tag-btn:has(> input[type="checkbox"]) > input[type="checkbox"], html body label.face-pick > input[type="checkbox"], html body label.weekq-pick > input[type="checkbox"] {
-  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-html body label.tag-btn:has(> input[type="checkbox"]):hover, html body label.face-pick:hover, html body label.weekq-pick:hover, html body button.tag-btn[aria-pressed]:hover, html body .mood-pick button[aria-pressed]:hover { color: var(--accent) !important; }
-html body label.tag-btn:has(> input:checked), html body label.face-pick:has(> input:checked), html body label.weekq-pick:has(> input:checked), html body button.tag-btn[aria-pressed="true"], html body .mood-pick button[aria-pressed="true"] {
-  color: var(--accent) !important; font-weight: 700; border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
-html body label.tag-btn:has(> input:focus-visible), html body label.face-pick:has(> input:focus-visible), html body label.weekq-pick:has(> input:focus-visible) {
-  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 /* the hint under a new margin note: one full line, the buttons in a row of their own (Moshe 24.11.2026; 16-postmodern: mnComposer) */
 .mn-draft .mn-row { flex-wrap: wrap; row-gap: 8px; }
 .mn-draft .mn-row > .mn-cnt { flex: 1 0 100%; }
@@ -4148,7 +4150,7 @@ html body label.tag-btn:has(> input:focus-visible), html body label.face-pick:ha
 .bubble .bub-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { opacity: .7; }
 .bubble .bub-ic:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-/* "השב" under a margin note: the same sign, quiet, the word on the pointer */
+/* "השב" under a margin note: the same speech bubble, quiet, the word on the pointer */
 .mn-acts .mn-reply-ic { display: inline-flex; align-items: center; }
 .mn-acts .mn-reply-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
@@ -7388,7 +7390,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
   var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות", __editprofile: "עריכת הפרופיל", __aikey: "מפתח AI אישי",
-    __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול" };
+    __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול", __ai: "עוזר AI" };
   function histName(v) {
     if (!v) return "";
     var t = v.thread && thread(v.thread), sp = space(v.space);
@@ -7707,9 +7709,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function byActivity(list) { return list.map(function (sp) { return [sp, placeScore(sp), spaceLastTs(sp)]; }).sort(function (a, b) { return b[1] - a[1] || b[2] - a[2]; }).map(function (x) { return x[0]; }); }
   function myForumsList() { return state.spaces.filter(function (s) { return s.kind === "forum" && !s.public && !s.circle && canSee(s); }); }
   // the inner circle's chat sits first among the chats, looking like any other (a circle's chat lives under "החבר'ה שלי")
-  function myChatsList() {
+  // the chat with עוזר AI is not one of them (Moshe 24.11.2026): it has its own row and page ("__ai"). withAi: the small chat panel, which lists it too
+  function myChatsList(withAi) {
     var inner = innerSpace();
-    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s); }));
+    return (canSee(inner) ? [inner] : []).concat(state.spaces.filter(function (s) { return s.kind === "chat" && !s.public && !s.fixed && !s.circle && canSee(s) && (withAi || !isAiChat(s)); }));
   }
   // all the member's private forums, or all the private chats, as tiles: newest activity first (SIDE_LINKS)
   // the circle of a private talk (Moshe 23.11.2026, from Yossi: "מדוע חלק מהחברים מסומנים בעיגול של השם וחלק לא?"): every talk has one.
@@ -7884,6 +7887,13 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("div", { class: "side-cat cat-tools" },
       h("section", { class: "side-foot" },
         h("ul", { class: "navlist" },
+          // עוזר AI (Moshe 24.11.2026): its own page, everything it does, above חברותא; the number is its unread answers in the member's chat with it
+          FEATURES.ai ? (function () {
+            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = avatar(AI);
+            sign.classList.add("chat-sign", "cs-side");
+            return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
+              sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
+          })() : null,
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
@@ -8929,7 +8939,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
           : h("div", { class: "dock-sw-empty", text: "לא נמצא חבר בשם הזה." }));
     }
     function last(c) { return c.messages && c.messages.length ? c.messages[c.messages.length - 1].ts : c.created || 0; }
-    var lobby = space("lobby"), chats = myChatsList().slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
+    var lobby = space("lobby"), chats = myChatsList(true).slice().sort(function (a, b) { return last(b) - last(a); }).slice(0, 12);
     return h("div", { class: "dock-sw", role: "menu", "aria-label": "מעבר לשיחה", onclick: stop, onkeydown: esc },
       lobby ? row(h("span", { class: "dock-sw-ic" }, icon("chat")), "צ'אט בית המדרש", spaceNew(lobby), function () { dockChat(lobby); }, s.id === "lobby") : null,
       chats.length ? h("div", { class: "dock-sw-sep" }) : null,
@@ -8961,7 +8971,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
       icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null,
       // something unread in a private chat: only a tiny soft blue dot, no number (Moshe 12.11.2026)
-      !ui.dockOpen && myChatsList().some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
+      !ui.dockOpen && myChatsList(true).some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),
@@ -9049,7 +9059,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (ui.space === "__guide") { main.replaceChildren(renderGuide()); return; }
     if (ui.space === "__settings" && PERSONAL_SETTINGS) { main.replaceChildren(renderSettings()); return; }
     if (ui.space === "__editprofile" && state.me) { main.replaceChildren(renderEditProfile()); return; }   // עריכת הפרופיל, a page of its own (Moshe 22.11.2026)
-    if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }   // the member's own Gemini key (14, Moshe 23.11.2026)
+    if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }
+    if (ui.space === "__ai" && FEATURES.ai) { main.replaceChildren(renderAiHub()); return; }   // עמוד עוזר AI (23, Moshe 24.11.2026)   // the member's own Gemini key (14, Moshe 23.11.2026)
     if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
     if (ui.space === "__notice") {
       if (isAdmin()) { main.replaceChildren(renderNotice()); return; }
@@ -12438,8 +12449,8 @@ function renderThreadBody(s, t) {
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
   function mnActs(n) {
     return h("div", { class: "mn-acts" },
-      // "השב" is the same sign as in the chat, the word on the pointer (Moshe 24.11.2026)
-      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, replyDownIc()),
+      // "השב" is a sign, the speech bubble, with the word on the pointer (Moshe 24.11.2026, from Yossi), as in the chat
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, icon("chat")),
       n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
@@ -12819,13 +12830,6 @@ function renderThreadBody(s, t) {
   }
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
-  // the sign of "השב" (Moshe 24.11.2026, option 4 turned over): a short curved arrow that comes down from above and turns to the left, in the
-  // site's thin line. It is the "reply" icon with its own path, so it keeps the icon's size, line and colour
-  function replyDownIc() {
-    var s = icon("reply"), p = s && s.querySelector("path");
-    if (p) p.setAttribute("d", "M9 16L5 12l4-4M5 12h8.5a5.5 5.5 0 0 0 5.5-5.5V5");
-    return s;
-  }
   function wanderBtn() {
     var w = h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
     // "אחרונות", the first of its three looks (RECENT_LOOK 1, 14-members-profile-publish: recentBtn): a quiet link of the same family, beside it
@@ -13971,11 +13975,11 @@ function renderThreadBody(s, t) {
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
-                // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): quiet thin-line signs, no frame, the word on the pointer.
-                // "השב" is the short curved arrow coming down and turning left (option 4, turned over; Moshe allowed this arrow against 17א),
-                // "ציטוט" the quotation marks. Seen with the dots when the pointer is on the bubble; they start a reply or a quote, as the menu does
+                // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): each a quiet thin-line sign, no frame and no arrow (17א):
+                // a speech bubble and the quotation marks, the word on the pointer. Seen with the dots when the pointer is on the bubble; they start
+                // a reply or a quote, as "תגובה" and "ציטוט" in the menu do
                 m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-reply bub-ic", type: "button", title: "השב", "aria-label": "השב",
-                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, replyDownIc()),
+                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, icon("chat")),
                 m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-quote bub-ic", type: "button", title: "ציטוט", "aria-label": "ציטוט",
                   onmousedown: function () { captureSel(m.id); }, onclick: function (e) { e.stopPropagation(); captureSel(m.id); startReply(s.id, m, true); } }, icon("quote")),
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
@@ -15362,6 +15366,38 @@ function renderThreadBody(s, t) {
   // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
   function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
   // the member's private chat with the representative: the one he has (also one the management opened, "עוזר AI"), or a new one
+  // עמוד עוזר AI (Moshe 24.11.2026: "חלון לכל הדברים שקשורים ל-AI"): what עוזר AI does, each with the way to it. Only paths that exist
+  // already; nothing here calls a model, so nothing costs. One main action (the member's own chat, 15א), the rest a quiet list, one line each,
+  // with no frames, tiles or arrows (10, 17א). The day's count comes from the server ("my_day": the member's own calls today, his cap, his key)
+  var aiDay = null;
+  function aiChatWith(words) {
+    var s = aiChatOpen();
+    if (s && words) { ui.drafts["reply-" + s.id] = words; renderMain(); setTimeout(function () { var ta = document.querySelector("#main form.composer textarea"); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } } }, 30); }
+  }
+  function renderAiHub() {
+    if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
+    var d = aiDay || {}, keyLine = d.own ? "המפתח שלך מחובר: עוזר AI עונה לך דרכו קודם, בלי המגבלה היומית."
+      : d.cap ? "היום: " + Math.min(d.used || 0, d.cap) + " מתוך " + d.cap + " שאלות חינמיות. עם מפתח אישי, בלי המגבלה הזו."
+      : "עם מפתח AI אישי, עוזר AI עונה לך בלי המגבלה היומית של האתר.";
+    function row(title, line, go1) {
+      return h("li", { class: "ai-hub-row" }, h("button", { class: "ai-hub-go", type: "button", onclick: go1 }, title), h("p", { class: "ai-hub-line", text: line }));
+    }
+    var sign = avatar(AI); sign.classList.add("chat-sign", "ai-hub-sign");
+    return h("div", { class: "main ai-hub" },
+      h("div", { class: "head" }, sign, h("h2", { text: "עוזר AI" })),
+      h("p", { class: "ai-hub-lead", text: "מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
+      h("div", { class: "ai-hub-main" },
+        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatOpen(); } }, "השיחה שלי עם עוזר AI"),
+        h("p", { class: "ai-hub-line", text: "שאלה, בקשה או מחשבה. רק אתה רואה את השיחה הזו." })),
+      h("ul", { class: "ai-hub-list" },
+        row("דף מקורות או סוגיה", "כותבים לו ״תבנה לי סוגיה על…״, והוא מסדר מקורות לפי סדר הלימוד ובודק כל מראה מקום מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
+        row("חיפוש בכל הדיונים", "חיפוש לפי הכוונה, לא רק לפי המילים. אפשר גם לשאול אותו בשיחה: ״מה אמרו באתר על…״.", function () { go("__search"); }),
+        row("סיכום דיון והמשך עיון", "בתוך כל דיון, ב״✦ עוזר AI״: סיכום, הסבר, ושאלות להמשך הלימוד.", function () { go("general"); }),
+        row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?"); }),
+        row("הקלטה או סרטון קצר", "בשיחה שלך: הקלטה בכפתור המיקרופון, וסרטון עד 20 שניות בהדבקה (Ctrl+V) או בגרירה לשורת ההודעה.", function () { aiChatOpen(); }),
+        row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
+        row("פנייה להנהלה", "תקלה, בקשה או הצעה. אפשר גם לכתוב לו בשיחה, והוא מעביר להנהלה.", function () { openModal({ kind: "contact" }); })));
+  }
   function aiChatOpen() {
     var s = state.spaces.find(isAiChat);
     if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }
