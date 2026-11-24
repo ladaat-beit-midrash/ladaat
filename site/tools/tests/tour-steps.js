@@ -19,7 +19,15 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
   for (let i = 0; i < 3; i++) await rest("posts", { id: crypto.randomUUID(), space_id: SP, thread_id: T, author: OTHER, text: "הודעה " + (i + 1) + " בדיון", created_at: new Date(Date.now() - (3 - i) * 600e3).toISOString() });
   const b = await chromium.launch({ executablePath: exe, headless: true });
   for (const [W, H, flag] of [[1280, 559, true], [1440, 900, false], [1024, 700, false]]) {
-    const ctx = await b.newContext({ viewport: { width: W, height: H }, serviceWorkers: "block" }), pg = await ctx.newPage(), errs = [];
+    const ctx = await b.newContext({ viewport: { width: W, height: H }, serviceWorkers: "block" });
+    // KIKAR=<file>: that kikar.html instead of the one in site/public (the upload passes the last commit's: site/tools/e2e/local-head.js)
+    if (process.env.KIKAR) {
+      const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js"));
+      const k = fs.readFileSync(process.env.KIKAR, "utf8"), files = splitPage(k, padFor(k)).files;
+      await ctx.route(/\/app\/kikar\.[0-9a-f]+\.js$/, (r) => r.fulfill({ contentType: "text/javascript", body: files[Object.keys(files).find((n) => n.endsWith(".js"))] }));
+      await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[Object.keys(files).find((n) => n.endsWith(".css"))] }));
+    }
+    const pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", (e) => /reading .update./.test(e.message) || errs.push(e.message));
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3500);
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.evaluate(() => { const x = [...document.querySelectorAll("#overlay button")].find((y) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(y.textContent.trim()) || y.getAttribute("aria-label") === "סגירה"); if (x) x.click(); }); await wait(300); }
