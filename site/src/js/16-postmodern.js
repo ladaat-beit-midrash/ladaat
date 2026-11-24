@@ -78,7 +78,8 @@
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
   function mnActs(n) {
     return h("div", { class: "mn-acts" },
-      h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, "השב"),
+      // "השב" is a sign, the speech bubble, with the word on the pointer (Moshe 24.11.2026, from Yossi), as in the chat
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, icon("chat")),
       n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member

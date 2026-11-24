@@ -4129,10 +4129,14 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-draft .mn-row { flex-wrap: wrap; row-gap: 8px; }
 .mn-draft .mn-row > .mn-cnt { flex: 1 0 100%; }
 /* "השב" in a chat bubble, beside the three dots (Moshe 24.11.2026; 18-chat): the word alone, quiet, seen as the dots are */
-.bubble .bub-reply { display: inline-flex; align-items: center; border: 0; background: none; color: inherit; font: inherit; font-size: .74rem; line-height: 1.6;
-  padding: 0 6px; border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity .15s ease; }
-.bubble:hover .bub-reply, .bubble.menu-on .bub-reply, .bubble .bub-reply:focus-visible { opacity: .75; }
-.bubble .bub-reply:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+.bubble .bub-ic { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 20px; border: 0; background: none; color: inherit; font: inherit;
+  padding: 0; border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity .15s ease; vertical-align: middle; }
+.bubble .bub-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { opacity: .7; }
+.bubble .bub-ic:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+/* "השב" under a margin note: the same speech bubble, quiet, the word on the pointer */
+.mn-acts .mn-reply-ic { display: inline-flex; align-items: center; }
+.mn-acts .mn-reply-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
    its count; quiet until the pointer is on the quote, and always seen once it has likes. It is the like of the quoted message */
 blockquote.q:has(> .q-like) { position: relative; margin-bottom: 12px; }
@@ -12413,7 +12417,8 @@ function renderThreadBody(s, t) {
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
   function mnActs(n) {
     return h("div", { class: "mn-acts" },
-      h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, "השב"),
+      // "השב" is a sign, the speech bubble, with the word on the pointer (Moshe 24.11.2026, from Yossi), as in the chat
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, icon("chat")),
       n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
@@ -13937,10 +13942,13 @@ function renderThreadBody(s, t) {
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
-                // "השב" beside the three dots (Moshe 24.11.2026, from Yossi): the word alone, quiet, no frame and no arrow, seen with the dots
-                // when the pointer is on the bubble; it starts a reply, as "תגובה" in the menu does
-                m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-reply", type: "button", title: "תגובה להודעה הזאת",
-                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, "השב"),
+                // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): each a quiet thin-line sign, no frame and no arrow (17א):
+                // a speech bubble and the quotation marks, the word on the pointer. Seen with the dots when the pointer is on the bubble; they start
+                // a reply or a quote, as "תגובה" and "ציטוט" in the menu do
+                m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-reply bub-ic", type: "button", title: "השב", "aria-label": "השב",
+                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, icon("chat")),
+                m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-quote bub-ic", type: "button", title: "ציטוט", "aria-label": "ציטוט",
+                  onmousedown: function () { captureSel(m.id); }, onclick: function (e) { e.stopPropagation(); captureSel(m.id); startReply(s.id, m, true); } }, icon("quote")),
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…
                 m.deleted || ui.editing === m.id ? null : h("button", { class: "bub-more", type: "button", "aria-label": "אפשרויות להודעה", title: "אפשרויות: תגובה, העברה, עריכה, מחיקה", onclick: function (e) {
                   e.stopPropagation(); var r = e.currentTarget.getBoundingClientRect(); openChatMenu(s, m, r.left, r.bottom + 4);
