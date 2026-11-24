@@ -35,7 +35,56 @@
       return new Response(JSON.stringify({ error: "not_the_server", error_description: "the answer came from something on the way" }), { status: 503, headers: { "Content-Type": "application/json" } });
     });
   }
-  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true }, global: { fetch: guardedFetch },
+  // ---------- the code lock for this computer (Moshe 24.11.2026: "סיסמה לאפליקציה במחשב") ----------
+  // A member who turns it on (הגדרות אישיות › החשבון) sets a code of 4 digits for this browser alone. The code is kept nowhere: a key is
+  // drawn from it (PBKDF2-SHA256, as many rounds as take about a second here, with a random salt), and what the site keeps on this
+  // computer is kept sealed with that key (AES-GCM): the sign-in itself, the queue of what was not sent yet, the drafts and the
+  // assistant's talks (through vGet/vSet), the offline copy and its archive (IndexedDB), and the files seen (fetched with no-store into
+  // memory, fileUrl). Until the code is given nothing of it can be read, and the library's sign-in waits (lockStorage). Wrong codes on the
+  // lock screen: a growing wait after five, and after ten everything kept here is wiped and the member is signed out (lockTry). The lock
+  // lives in this browser's own storage (LOCK_KEY: the salt, the rounds, a sealed check, the count of wrong codes); a member who never turns
+  // it on meets none of it: every path below is the plain one when lockConf is null.
+  var LOCK_KEY = "ladaat-lock", SEAL = "lk1:", LOCK_CHECK = "ladaat-lock-ok";
+  var lockConf = (function () { try { return JSON.parse(localStorage.getItem(LOCK_KEY) || "null"); } catch (e) { return null; } })();
+  var vaultKey = null, vaultCache = {}, vaultWaiters = [], vaultQ = Promise.resolve();
+  function vaultOpen() { return !lockConf || !!vaultKey; }
+  function vaultReady() { return vaultOpen() ? Promise.resolve() : new Promise(function (ok) { vaultWaiters.push(ok); }); }
+  function lockSave() { try { if (lockConf) localStorage.setItem(LOCK_KEY, JSON.stringify(lockConf)); else localStorage.removeItem(LOCK_KEY); } catch (e) {} }
+  function b64(u8) { var s = ""; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+  function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  async function lockDerive(code, salt, iter) {
+    var base = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(code)), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  }
+  async function sealWith(key, text) {
+    var iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(text)));
+    var out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return SEAL + b64(out);
+  }
+  async function openWith(key, s) { var u = unb64(String(s).slice(SEAL.length)); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, key, u.subarray(12))); }
+  // this browser's storage through the lock: read at once from what the code opened; written sealed a moment later, in order
+  function vGet(k) {
+    if (!lockConf) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    return Object.prototype.hasOwnProperty.call(vaultCache, k) ? vaultCache[k] : null;
+  }
+  function vSet(k, v) {
+    if (!lockConf) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return; }
+    if (v == null) { delete vaultCache[k]; try { localStorage.removeItem(k); } catch (e) {} return; }
+    vaultCache[k] = v; var key = vaultKey; if (!key) return;
+    vaultQ = vaultQ.then(function () { return sealWith(key, v); }).then(function (s) { if (vaultCache[k] === v) try { localStorage.setItem(k, s); } catch (e) {} }, function () {});
+  }
+  // another tab of this browser wrote one of them: its new value comes in sealed
+  window.addEventListener("storage", function (e) {
+    if (!lockConf || !vaultKey || !e.key) return;
+    if (e.newValue == null) { delete vaultCache[e.key]; return; }
+    if (e.newValue.indexOf(SEAL) === 0) openWith(vaultKey, e.newValue).then(function (v) { vaultCache[e.key] = v; }, function () {});
+  });
+  // the database library keeps its sign-in through here: plain without the lock; with it, sealed, and only once the code was given
+  var lockStorage = {
+    getItem: function (k) { if (!lockConf) { try { return localStorage.getItem(k); } catch (e) { return null; } } return vaultReady().then(function () { return vGet(k); }); },
+    setItem: function (k, v) { if (!lockConf) { try { localStorage.setItem(k, v); } catch (e) {} return; } return vaultReady().then(function () { vSet(k, v); }); },
+    removeItem: function (k) { if (!lockConf) { try { localStorage.removeItem(k); } catch (e) {} return; } return vaultReady().then(function () { vSet(k, null); }); }
+  };
+  var sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storage: lockStorage }, global: { fetch: guardedFetch },
     realtime: { worker: !!window.Worker, heartbeatCallback: function (status) { if (status === "disconnected") try { sb.realtime.connect(); } catch (e) {} } } });
 
   // the two open spaces and the inner circle keep the short names the site uses
@@ -1188,7 +1237,7 @@
   }
   function offRead(meId) {
     if (!offOn()) return Promise.resolve(null);
-    return offDo("readonly", function (st) { return st.get(String(meId)); }).then(function (c) {
+    return offDo("readonly", function (st) { return st.get(String(meId)); }).then(offUnseal).then(function (c) {
       if (!c || c.v !== 1) return null;
       if (Date.now() - c.at > OFF_DAYS * 86400000) { offDo("readwrite", function (st) { st.delete(String(meId)); st.delete(String(meId) + ":archive"); }).catch(function () {}); return null; }
       return archRead(meId).then(function (a) { c.arch = a; return c; }, function () { return c; });
@@ -1210,7 +1259,10 @@
     });
     var copy = { v: 1, me: String(meNow), at: Date.now(), tables: tables, tally: pollTally, unread: unreadNow, v44: hasV44 };
     var who = String(meNow);
-    offDo("readwrite", function (st) { st.put(copy, who); }).catch(function (e) { logFail("offline copy write", e); });
+    // with the code lock, the copy is kept sealed (a key the code alone opens); without it, as it was
+    if (lockConf && !vaultKey) return;
+    Promise.resolve(lockConf ? sealWith(vaultKey, JSON.stringify(copy)).then(function (s) { return { v: 1, sealed: s, at: copy.at }; }) : copy)
+      .then(function (rec) { return offDo("readwrite", function (st) { st.put(rec, who); }); }).catch(function (e) { logFail("offline copy write", e); });
   }
   // after a change, at most once in 20 seconds; and at once when the page goes to the background or closes
   function offSoon(ms) {
@@ -1238,7 +1290,7 @@
   // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
   function storedUser() {
     try {
-      var j = JSON.parse(localStorage.getItem(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);
+      var j = JSON.parse(vGet(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);   // sealed with the code lock: known once it is open
       if (!sess || !sess.user || !sess.user.id) return null;
       return { id: sess.user.id, expired: !sess.expires_at || sess.expires_at * 1000 < Date.now() + 10000 };
     } catch (e) { return null; }
@@ -1308,7 +1360,13 @@
   // place reaches only a member allowed to read it. It is merged into the page only when the page opens from the copy (fromCopy).
   // The smaller tables (members, places, events, inspirations…) are read whole by every sign-in, and the copy already holds them.
   var ARCH_TABLES = ["posts", "threads", "reactions"], ARCH_MAX_POSTS = 60000, archDays = 90, archT = null, archBusy = false, archLast = 0, archAsked = false;
-  function archRead(meId) { return offDo("readonly", function (st) { return st.get(String(meId) + ":archive"); }); }
+  function archRead(meId) { return offDo("readonly", function (st) { return st.get(String(meId) + ":archive"); }).then(offUnseal); }
+  // a record kept sealed by the code lock, opened (null while the lock is closed, or once it is turned off and the record is still sealed)
+  function offUnseal(c) {
+    if (!c || !c.sealed) return c;
+    if (!vaultKey) return null;
+    return openWith(vaultKey, c.sealed).then(function (t) { return JSON.parse(t); }, function () { return null; });
+  }
   function archSoon() {
     if (!RECENT_DAYS || archT || archBusy || !offOn() || Date.now() - archLast < 600000) return;   // without recentDays the page already reads everything
     // gently: 15 seconds after the sign-in, and then only at an idle moment of the browser, so the site itself never waits for it
@@ -1357,7 +1415,9 @@
     var out = { v: 1, me: who, at: Date.now(), days: archDays, syncAt: mark || (a && a.syncAt) || ISO(Date.now()),
       tables: { posts: plist, threads: Array.from(maps.threads.values()), reactions: Array.from(maps.reactions.values()).filter(function (r) { return ids[r.post_id]; }) } };
     if (String(meNow) !== who || !offOn()) { archBusy = false; return; }   // signed out or turned off meanwhile: nothing is written
-    try { await offDo("readwrite", function (st) { st.put(out, who + ":archive"); }); }
+    if (lockConf && !vaultKey) { archBusy = false; return; }
+    var rec = lockConf ? { v: 1, sealed: await sealWith(vaultKey, JSON.stringify(out)), at: out.at } : out;
+    try { await offDo("readwrite", function (st) { st.put(rec, who + ":archive"); }); }
     catch (e) { if (/quota/i.test(String(e && (e.name + e.message)))) { archDays = 30; archLast = 0; } throw e; }
     finally { archBusy = false; }
   }
@@ -1371,12 +1431,12 @@
   function queueName() { return "ladaat-outbox:" + meNow; }
   function queue() {
     if (memQueue) return memQueue;
-    try { return JSON.parse(localStorage.getItem(queueName()) || "[]"); } catch (e) { return []; }
+    try { return JSON.parse(vGet(queueName()) || "[]"); } catch (e) { return []; }   // through the code lock, when it is on (vGet)
   }
   function queueWrite(list) {
     sendMap = null;
     if (memQueue) { memQueue = list; return; }
-    try { if (list.length) localStorage.setItem(queueName(), JSON.stringify(list)); else localStorage.removeItem(queueName()); }
+    try { if (list.length) { if (lockConf) vSet(queueName(), JSON.stringify(list)); else localStorage.setItem(queueName(), JSON.stringify(list)); } else vSet(queueName(), null); }
     catch (e) { memQueue = list; }   // the browser's storage is full or closed: the queue goes on in memory, and only a reload can lose it
   }
   // a row already waiting is replaced where it stands, so what depends on it (a post, then its notification) still goes out after it
@@ -1703,7 +1763,7 @@
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
   // signing out leaves nothing of this member in the browser: the offline copy, and the queue of what was not sent (the page asks first)
-  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); offClear(); setOffline(false); if (meNow) storeSet(queueName(), null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; }
+  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); offClear(); lockForget(); setOffline(false); if (meNow) storeSet(queueName(), null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; }
     // with no connection the server cannot be told, and the library would keep the sign-in: it is removed from this browser alone
     var out = navigator.onLine === false ? { error: true } : await sb.auth.signOut().catch(function (e) { return { error: e }; });
     return out && out.error ? sb.auth.signOut({ scope: "local" }) : out;
@@ -2131,7 +2191,7 @@
   var urls = {}, refused = {}, waiting = {}, flushT = null;
   function fileUrlNow(ref) { var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
-    return fileUrl(ref).then(function (u) { return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
+    return fileUrl(ref).then(function (u) { if (urls[ref] && urls[ref].signed) u = urls[ref].signed; return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
   }
   // the saved texts of recordings in these messages (update-45: read by whoever may read the message); nothing is sent to Gemini here
   async function voiceTexts(postIds) {
@@ -2160,7 +2220,17 @@
       try { r = await sb.storage.from(b).createSignedUrls(paths, 3600); } catch (e) { r = { error: e }; }
       paths.forEach(function (p, i) {
         var ref = b + ":" + p, x = r.data && (r.data.find(function (d) { return d.path === p; }) || r.data[i]);
-        if (x && x.signedUrl && !x.error) { urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl); }
+        if (x && x.signedUrl && !x.error) {
+          // with the code lock the file is fetched past the browser's cache (no-store) and shown from memory, so no picture or file stays on
+          // this computer (Moshe 24.11.2026); the signed link itself is kept for a download
+          if (lockConf) {
+            (function (ref, signed) {
+              fetch(signed, { cache: "no-store" }).then(function (res) { if (!res.ok) throw new Error("file " + res.status); return res.blob(); }).then(function (blob) {
+                var u = URL.createObjectURL(blob); urls[ref] = { url: u, signed: signed, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(u);
+              }, function () { urls[ref] = { url: signed, signed: signed, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(signed); });
+            })(ref, x.signedUrl);
+          } else { urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl); }
+        }
         else { if (!r.error) refused[ref] = Date.now(); batch[ref].no(r.error || new Error("no access")); }
       });
     }
@@ -2344,8 +2414,95 @@
     }, function (e) { corpusP = null; throw e; });
     return corpusP;
   }
+
+  // ---------- the code lock: giving the code, turning it on and off, and the wipe (the sealing itself is above, by createClient) ----------
+  // what is kept sealed: the sign-in, the queue of what was not sent, and the drafts and the assistant's talks (kikar's KEY:local:, its drafts'
+  // shadow KEY:drafts-sync:). The offline copy is sealed where it is written (offWrite, archSync)
+  var LOCK_KEYS = /^sb-.*-auth-token|^ladaat-outbox:|:local:|:drafts-sync:/;
+  function lockIdleMin() { return lockConf ? Math.max(0, +lockConf.idle || 0) : 0; }
+  // the rounds: as many as take about a second on this computer (Moshe: "שלא יהיה קשה לעקוף אותו"), never fewer than 600,000
+  async function lockRounds() {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), t0 = performance.now();
+    await lockDerive("0000", salt, 100000);
+    var ms = Math.max(1, performance.now() - t0);
+    return Math.max(600000, Math.min(6000000, Math.round(100000 * 1000 / ms / 10000) * 10000));
+  }
+  // the code given on the lock screen: { ok } · { wrong, left, wait } · { wait } while a wait is on · { wiped } after the tenth wrong code
+  async function lockTry(code) {
+    if (!lockConf) return { ok: true };
+    var now = Date.now();
+    if (lockConf.waitUntil && now < lockConf.waitUntil) return { wait: lockConf.waitUntil - now, left: 10 - (lockConf.fails || 0) };
+    var key = await lockDerive(code, unb64(lockConf.salt), lockConf.iter), right = false;
+    try { right = (await openWith(key, lockConf.check)) === LOCK_CHECK; } catch (e) { right = false; }
+    if (!right) {
+      lockConf.fails = (lockConf.fails || 0) + 1;
+      if (lockConf.fails >= 10) { await lockWipe(); return { wiped: true }; }
+      lockConf.waitUntil = lockConf.fails >= 5 ? Date.now() + Math.min(15 * 60000, 30000 * Math.pow(2, lockConf.fails - 5)) : 0;
+      lockSave();
+      return { wrong: true, left: 10 - lockConf.fails, wait: lockConf.waitUntil ? lockConf.waitUntil - Date.now() : 0 };
+    }
+    // everything kept sealed here is opened into memory at once, so the site reads it as before
+    var cache = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i), v = localStorage.getItem(k);
+      if (v && v.indexOf(SEAL) === 0) { try { cache[k] = await openWith(key, v); } catch (e) {} }
+    }
+    vaultCache = cache; vaultKey = key; lockConf.fails = 0; lockConf.waitUntil = 0; lockSave();
+    vaultWaiters.splice(0).forEach(function (f) { f(); });
+    return { ok: true };
+  }
+  // turning the lock on, or a new code for it: what is kept here is sealed anew with the new key. idle: minutes without use that lock it again (0: never)
+  // who: { name, initials, av, avp }, shown on the lock screen (kept plain: it is what the lock screen shows anyway)
+  async function lockSet(code, idle, who) {
+    if (!/^\d{4}$/.test(String(code))) throw new Error("the code is four digits");
+    var plain = {};
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (LOCK_KEYS.test(k) || Object.prototype.hasOwnProperty.call(vaultCache, k)) plain[k] = vGet(k); }
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iter = await lockRounds(), key = await lockDerive(code, salt, iter);
+    var conf = { v: 1, salt: b64(salt), iter: iter, check: await sealWith(key, LOCK_CHECK), idle: idle == null ? (lockConf ? lockConf.idle : 15) : idle, fails: 0, waitUntil: 0, at: Date.now(), who: who || (lockConf && lockConf.who) || null };
+    var sealed = {};
+    for (var k2 in plain) if (plain[k2] != null) sealed[k2] = await sealWith(key, plain[k2]);
+    lockConf = conf; vaultKey = key; vaultCache = {};
+    for (var k3 in plain) if (plain[k3] != null) { vaultCache[k3] = plain[k3]; try { localStorage.setItem(k3, sealed[k3]); } catch (e) {} }
+    lockSave();
+    offDirty = true; offWrite(); archLast = 0;   // the offline copy sealed now; its archive at its next round
+    return true;
+  }
+  // the lock's own minutes, changed while it is open
+  function lockIdle(min) { if (!lockConf || !vaultKey) return; lockConf.idle = Math.max(0, +min || 0); lockSave(); }
+  // turning it off (only while it is open): everything back to plain, and the offline copy written plain again
+  function lockOff() {
+    if (!lockConf || !vaultKey) return false;
+    var keep = vaultCache; lockConf = null; vaultKey = null; vaultCache = {}; lockSave();
+    for (var k in keep) { try { localStorage.setItem(k, keep[k]); } catch (e) {} }
+    offDirty = true; offWrite(); archLast = 0;
+    return true;
+  }
+  // a sign-out by hand: the lock goes with the member (whoever signs in here next turns it on for himself); what was sealed goes too
+  function lockForget() {
+    if (!lockConf) return;
+    var gone = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), v = localStorage.getItem(k); if (v && v.indexOf(SEAL) === 0) gone.push(k); }
+    gone.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    lockConf = null; vaultKey = null; vaultCache = {}; lockSave();
+    vaultWaiters.splice(0).forEach(function (f) { f(); });
+  }
+  // the wipe ("שכחתי את הקוד", or the tenth wrong code): everything this site keeps on this computer goes, and the member signs in anew
+  async function lockWipe() {
+    var gone = [];
+    for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), v = localStorage.getItem(k); if (LOCK_KEYS.test(k) || (v && v.indexOf(SEAL) === 0)) gone.push(k); }
+    gone.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
+    lockConf = null; vaultKey = null; vaultCache = {}; lockSave();
+    offClear(); memQueue = null;
+    // the library's sign-in, still waiting for the code, is let go first (it finds nothing now); its sign-out waits for it, and never longer than three seconds
+    vaultWaiters.splice(0).forEach(function (f) { f(); });
+    try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
+  }
   window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
+    // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
+    // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
+    lockOn: function () { return !!lockConf; }, lockOpen: vaultOpen, lockTry: lockTry, lockSet: lockSet, lockOff: lockOff, lockIdle: lockIdle, lockIdleMin: lockIdleMin,
+    lockWipe: lockWipe, lockWho: function () { return lockConf && lockConf.who || null; }, lockLeft: function () { return lockConf ? { left: 10 - (lockConf.fails || 0), wait: Math.max(0, (lockConf.waitUntil || 0) - Date.now()) } : null }, vGet: vGet, vSet: vSet,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // a private chat's note goes only on that chat's own channel (update-162); the shared channel reaches every member online, so from it
     // "מקליד…" is never sent from a married place (update-59.sql)

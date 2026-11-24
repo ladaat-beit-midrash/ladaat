@@ -137,7 +137,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const FAR = Math.floor(Date.now() / 1000) + 86400;
 const token = b64({ alg: "HS256" }) + "." + b64({ sub: ME, role: "authenticated", exp: FAR, aud: "authenticated" }) + ".x";
 const user = { id: ME, aud: "authenticated", role: "authenticated", email: "a@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
-const SEED = `<script>localStorage.setItem("sb-127-auth-token", ${JSON.stringify(JSON.stringify({ access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user }))});
+// the member signed in on every load, unless the code lock keeps the sign-in sealed here, or a test signed out on purpose (code-lock.js)
+const SEED = `<script>if (!localStorage.getItem("ladaat-lock") && !sessionStorage.getItem("fake-no-seed")) localStorage.setItem("sb-127-auth-token", ${JSON.stringify(JSON.stringify({ access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user }))});
 window.__workers = 0; (function () { var W = window.Worker; window.Worker = function (u) { window.__workers++; window.__workerUrl = String(u).slice(0, 5); return new W(u); }; })();</script>`;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*", "Access-Control-Expose-Headers": "*" };
 const json = (res, status, o) => { res.writeHead(status, { ...CORS, "Content-Type": "application/json" }); res.end(JSON.stringify(o)); };

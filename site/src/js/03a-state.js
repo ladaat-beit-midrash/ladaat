@@ -69,13 +69,16 @@
   var quotaWarned = false;
   // on the real site only personal conveniences stay in this browser (drafts, the private AI chats);
   // everything else goes to the database, a moment after the change
+  // the drafts and the assistant's talks kept in this browser go through the code lock when it is on (site/db.js vGet/vSet: sealed)
+  function lsGet(k) { return LIVE && window.LADAAT_DB && window.LADAAT_DB.vGet ? window.LADAAT_DB.vGet(k) : localStorage.getItem(k); }
+  function lsSet(k, v) { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.vSet) window.LADAAT_DB.vSet(k, v); else localStorage.setItem(k, v); }
   function saveLocal() {
     if (!state.me) return;
-    try { localStorage.setItem(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
+    try { lsSet(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
     draftsSyncSoon();
   }
   function loadLocal() {
-    try { var l = JSON.parse(localStorage.getItem(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
+    try { var l = JSON.parse(lsGet(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
     draftsMerge(0);
   }
   // ---------- drafts that move between computers (Moshe 15.11.2026; update-128) ----------
@@ -84,8 +87,8 @@
   // on entry the server's drafts come in: one newer than the shadow and not changed here meanwhile replaces this browser's; a draft changed
   // here and not sent yet stays, and goes out. A deleted draft is sent as null, so it is gone on the other computer too.
   function draftsShadowKey() { return KEY + ":drafts-sync:" + state.me; }
-  function draftsShadow() { try { return JSON.parse(localStorage.getItem(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
-  function draftsShadowSave(sh) { try { localStorage.setItem(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
+  function draftsShadow() { try { return JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function draftsShadowSave(sh) { try { lsSet(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
   function draftsSyncSoon() {
     if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPush || !draftsMerge.done) return;
     clearTimeout(draftsSyncSoon.t);

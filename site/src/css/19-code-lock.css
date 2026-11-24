@@ -1,0 +1,26 @@
+/* the code lock (Moshe 24.11.2026; option 1 of the mockup): the entry page's landscape over the whole window, darkened a little, and one
+   calm card: "לדעת" in the display face, a gold hairline, the member's seal and name, one line, the code, and "כניסה" (the one full
+   button in the window). No arrows; the words quiet. 43-code-lock.js */
+.lock-screen { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: #1d2f43 var(--lock-img) center / cover no-repeat; }
+.lock-screen::before { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(16 26 40 / .35), rgb(16 26 40 / .62)); }
+.lock-screen.out { opacity: 0; transition: opacity .25s ease; }
+.lock-card { position: relative; width: 360px; max-width: calc(100% - 32px); box-sizing: border-box; padding: 34px 34px 24px; border-radius: 18px; background: rgb(255 255 255 / .93); box-shadow: 0 18px 50px rgb(0 0 0 / .28); text-align: center; color: #1d2533; }
+.lock-brand { font-family: var(--f-display); font-size: 2.6rem; line-height: 1; color: var(--accent); }
+.lock-rule { width: 120px; height: 1px; margin: 12px auto 18px; background: linear-gradient(90deg, transparent, #c9a35c, transparent); }
+.lock-who { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
+.lock-who b { font-size: 1.08rem; }
+.lock-say { margin: 0 0 16px; color: #4b5567; font-size: .95rem; }
+.lock-code { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.25rem; letter-spacing: .45em; text-align: center; padding: 10px 12px; border: 1px solid #d5d9e0; border-radius: 10px; background: #fff; color: #1d2533; }
+.lock-code:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.lock-go { width: 100%; margin-top: 12px; }
+.lock-msg { min-height: 1.4em; margin: 10px 0 0; font-size: .88rem; color: #4b5567; }
+.lock-msg.warn { color: #9a3b2f; }
+.lock-forgot { margin-top: 6px; padding: 0; border: 0; background: none; font: inherit; font-size: .86rem; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lock-forgot:disabled { opacity: .5; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .lock-screen.out { transition: none; } }
+/* the row in הגדרות אישיות › החשבון: as its neighbours (label.pref), and under it, quietly, the minutes, a new code, the small forms */
+.prefs-panel .lock-more, .prefs-panel .lock-form, .prefs-panel .lock-offer { padding: 0 16px 12px; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: .92rem; }
+.prefs-panel .lock-idle { font: inherit; padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.prefs-panel .lock-in { width: 9.5em; font: inherit; letter-spacing: .25em; text-align: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.prefs-panel .lock-more .act, .prefs-panel .lock-form .act, .prefs-panel .lock-offer .act { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
+.prefs-panel .lock-offer .act { text-decoration: underline; text-underline-offset: 3px; }

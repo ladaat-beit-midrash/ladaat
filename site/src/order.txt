@@ -20,6 +20,7 @@ css/16-chag-pop.css
 css/17-open-questions.css
 css/18-welcome-lines.css
 css/20-saved-later.css
+css/19-code-lock.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
@@ -66,5 +67,6 @@ js/41-open-questions.js
 js/42-welcome-lines.js
 js/43-profile-photos.js
 js/44-saved-later.js
+js/43-code-lock.js
 js/35-top-bar-boot.js
 shell/end.html

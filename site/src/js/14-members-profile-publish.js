@@ -103,6 +103,8 @@
         : INSTALL_EVT ? h("div", { class: "row", style: "padding:0 16px 10px;gap:10px;align-items:baseline;flex-wrap:wrap" },
           h("button", { class: "btn sm", type: "button", onclick: installApp }, "להתקין את לדעת כאפליקציה במחשב"),
           h("span", { class: "sub", text: "בחלון משלו, נפתח מיד, וגם בלי רשת." })) : null,
+      // by the app, a quiet offer of the code lock (Moshe 24.11.2026; 43-code-lock.js), for whoever has not turned it on
+      appInstalled() || INSTALL_EVT ? lockOffer() : null,
       // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
       window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
@@ -111,6 +113,8 @@
           toast(on ? "מצב אופליין פועל: התוכן נשמר במחשב הזה, לקריאה ולכתיבה גם בלי רשת." : "מצב אופליין כבוי. מה שנשמר במחשב הזה נמחק.");
         } }),
         h("span", null, "להפעיל מצב אופליין (פורום בלי רשת)", h("small", { text: "התוכן של החודשים האחרונים נשמר במחשב הזה בלבד. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
+      // the code lock for this computer, with its minutes and a new code (43-code-lock.js)
+      lockPrefRow(),
       h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך. ביציאה נמחק מהמחשב כל מה שנשמר בו." }),
       h("div", { class: "row", style: "padding:0 16px 14px" },
         h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון")));

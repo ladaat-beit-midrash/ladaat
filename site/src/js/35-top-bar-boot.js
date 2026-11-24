@@ -150,11 +150,15 @@
     window.LADAAT_DB.onError = function (errs) { if (window.console) console.warn(errs); };
     // the entry page first; if this browser is already signed in, the site opens a moment later
     if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;
-    render(); openFromHash();
-    // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
-    Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
-      .then(function () { return window.LADAAT_DB.session(); })
-      .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
+    // the code lock for this computer (43-code-lock.js): its screen first, and the site starts only once the code opened what is kept here
+    var liveStart = function () {
+      render(); openFromHash();
+      // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
+      Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
+        .then(function () { return window.LADAAT_DB.session(); })
+        .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
+    };
+    if (lockShut()) lockScreen(liveStart); else liveStart();
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
