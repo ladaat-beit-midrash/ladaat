@@ -333,11 +333,19 @@
     var s = ui.space && ui.space.charAt(0) !== "_" ? space(ui.space) : null; if (s && s.kind === "chat") return null;
     var sc = document.getElementById("scroller"); if (!sc || sc.scrollTop < 2) return null;
     var top = sc.getBoundingClientRect().top, bottom = top + sc.clientHeight, before = {}, rows = "#main [data-t], #main [data-post], #main .feed-row";
-    [].forEach.call(sc.querySelectorAll(rows), function (e) { var r = e.getBoundingClientRect(); if (r.height && r.bottom > top && r.top < bottom) before[rowKey(e)] = r.top; });
+    // a row is followed only by a key that is its own on the page: on the home page one discussion can stand in two places (a card and the
+    // feed) with the same key, and the other one was measured; the page then threw the reader back a screen while live replies came (24.11, "H live down")
+    function twice(list) { var n = {}, out = {}; list.forEach(function (e) { var k = rowKey(e); if (n[k]) out[k] = 1; n[k] = 1; }); return out; }
+    // and a reader at the very end of the page stays at the end: there the screen held one row, a live reply moved that very discussion up
+    // the list, and the page followed it up a screen (24.11, "H live down")
+    var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 2;
+    var all0 = [].slice.call(sc.querySelectorAll(rows)), dup0 = twice(all0);
+    all0.forEach(function (e) { var r = e.getBoundingClientRect(), k = rowKey(e); if (!dup0[k] && r.height && r.bottom > top && r.top < bottom) before[k] = r.top; });
     return function () {
       if (pageSig() !== sig || !sc.isConnected) return;
-      var d = [];
-      [].forEach.call(sc.querySelectorAll(rows), function (e) { var k = rowKey(e); if (k in before) d.push(e.getBoundingClientRect().top - before[k]); });
+      if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight >= 2) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
+      var d = [], all1 = [].slice.call(sc.querySelectorAll(rows)), dup1 = twice(all1);
+      all1.forEach(function (e) { var k = rowKey(e); if (k in before && !dup1[k]) d.push(e.getBoundingClientRect().top - before[k]); });
       if (!d.length) return;
       d.sort(function (a, b) { return a - b; });
       var m = d[d.length >> 1];
