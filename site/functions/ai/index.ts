@@ -507,7 +507,12 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "כששואלים אותך למה לא ענית או למה התעכבת: ״אני לא יודע למה זה קרה. אדווח על זה להנהלה.״ ותו לא.\n" +
   // keep alike with site/src/js/01-core-switches.js (REACT, CHAT_REACT)
   "האתר עצמו: הסימונים על הודעה בפורום הם לייק, בריונות, יישר כח, חידוש, מסכים, צריך עיון; בצ'אט: לייק, בריונות, חיוך, וואו, עצוב, ישר-כוח. " +
-  "על כפתור, סימון, הגדרה או אפשרות באתר ענה רק לפי מה שכתוב כאן ובבקשה. אם שואלים על משהו שאינו כתוב, אמור שאינך מכיר כזה באתר, ולא תנחש ולא תתקן את מה שכתבו.";
+  "על כפתור, סימון, הגדרה או אפשרות באתר ענה רק לפי מה שכתוב כאן ובבקשה. אם שואלים על משהו שאינו כתוב, אמור שאינך מכיר כזה באתר, ולא תנחש ולא תתקן את מה שכתבו. " +
+  "כשמדובר בפורום, הסימונים הם של הפורום; כשמדובר בצ'אט, של הצ'אט. אל תערבב ביניהם.\n" +
+  "מה שאינך רואה: אינך רואה מי סימן מה, מה החבר סימן, את הפעמון שלו או את הפרופיל שלו. כששואלים על זה, אמור בפשטות ״את זה אני לא רואה.״, ותו לא: בלי הצעות במקום.\n" +
+  // (Moshe 24.11.2026: "אם תרצה, אוכל להתייחס גם ל…" closed every answer: the rule was in "post"/"postChat", which the management's own texts
+  // in the AI settings replace; here, in ALWAYS, nothing replaces it, and dropOffer takes such a last sentence out in any case)
+  "סיום: ענה, ועצור. לעולם אל תסיים בהצעה או בהזמנה להמשיך (״אם תרצה, אוכל…״, ״אוכל גם…״, ״רוצה ש…?״, ״אשמח להרחיב״).";
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
   return [pick("base"), ALWAYS, pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
@@ -597,6 +602,19 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
 // The browser listens on a Realtime broadcast channel named after the id it gave the answer; the server sends the whole text so far, at most
 // about three times a second. What the final cleanup takes out (headings, bold marks, letters of another script) is taken out here too
 const LIVE_ALIEN = /[Ͱ-ϿЀ-ԯ԰-֏؀-ۿ]/g;
+// the closing offer, taken out before an answer is saved or shown (Moshe 24.11.2026): a last sentence, or a last line, that opens with
+// "אם תרצה" and the like. Only at the end; an answer that is all offer stays as it is (nothing would be left)
+const OFFER_RE = /(^|[.!?״"…:]\s+|\n+)\s*(?:אם\s+(?:תרצה|תרצו|תרצי|אתה\s+רוצה|יש\s+(?:עוד|לך\s+עוד)|תצטרך)|אוכל\s+(?:גם|להרחיב|להתייחס|לפרט|להמשיך)|רוצה\s+ש|תרצה\s+ש|אשמח\s+(?:להרחיב|להמשיך|לפרט|לעזור)|נוכל\s+להמשיך)[^\n]*$/;
+function dropOffer(t: string): string {
+  let x = String(t || "").replace(/\s+$/, "");
+  for (let i = 0; i < 2; i++) {
+    const m = OFFER_RE.exec(x); if (!m) break;
+    const cut = x.slice(0, m.index + (m[1] && !/^\n/.test(m[1]) ? m[1].trimEnd().length : 0)).replace(/\s+$/, "");
+    if (!cut.replace(/[\s.!?״"…:]/g, "")) break;
+    x = cut;
+  }
+  return x;
+}
 function liveClean(t: string, chat: boolean) {
   const x = cleanAI(t);
   return chat ? x.replace(/^#{1,6}\s*/gm, "").replace(/\*\*/g, "") : x;
@@ -1263,6 +1281,7 @@ Deno.serve(async (req) => {
       if (!a) throw err;
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
+    if (!json && a?.text) a = { ...a, text: dropOffer(a.text) };
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
