@@ -378,10 +378,14 @@
     if (!topPill) {
       topPill = document.createElement("button"); topPill.type = "button"; topPill.className = "lx-top-pill"; topPill.textContent = "לתחילת הדיון"; topPill.hidden = true;
       topPill.addEventListener("click", function () { sc.scrollTo({ top: 0 }); topPill.hidden = true; });
-      document.body.appendChild(topPill);
+      // at the top of the page, a tab hanging from the reading bar beside "הודעה שלא נקראה", not floating at the foot over the reply box
+      // (the site review 24.11.2026, item 21; Moshe approved). Without the bar (LX off), at the foot as before
+      var lxb = document.getElementById("lx-bar"); if (lxb) topPill.classList.add("in-bar");
+      (lxb || document.body).appendChild(topPill);
       sc.addEventListener("scroll", function () { if (sc.scrollTop < 120) topPill.hidden = true; }, { passive: true });
     }
     topPill.hidden = false;
+    sc.dispatchEvent(new Event("scroll"));   // the bar places it (below)
   }
   // writing boxes grow gently with the text, up to most of the screen (AUTO_GROW)
   // the publish form's quiet word count follows the writing (DRAFTS_LIST)
@@ -442,6 +446,7 @@
         if (nx.textContent !== lbl) { nx.textContent = lbl; nx.title = "מעבר להודעה הבאה שלא קראת (מקש n)"; }
         nx.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10) + "px";
       }
+      if (topPill && topPill.parentNode === bar) topPill.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10 + (nx.hidden ? 0 : nx.offsetWidth + 8)) + "px";
       if (!h2) { bar.classList.remove("stuck"); unr.hidden = true; return; }
       var max = sc.scrollHeight - sc.clientHeight;
       var sr = sc.getBoundingClientRect(), hr = h2.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), br = bar.getBoundingClientRect();

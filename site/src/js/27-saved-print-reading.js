@@ -398,7 +398,7 @@
     stamp.textContent = "לדעת · בית המדרש · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(Date.now());
     var done = function () { document.body.classList.remove("printing"); var st = document.getElementById("print-stamp"); if (st) st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
-    try { window.print(); } catch (e) { done(); toast("הדפדפן לא אפשר להדפיס מכאן. אפשר ללחוץ Ctrl+P."); return; }
+    try { window.print(); } catch (e) { done(); toast("הדפדפן לא אפשר להדפיס מכאן. אפשר להדפיס מהתפריט של הדפדפן."); return; }
     setTimeout(done, 1500);
   }
 

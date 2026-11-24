@@ -438,7 +438,7 @@
     setTimeout(function () { inp.focus(); inp.select(); }, 0);
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "קישור להודעה" },
       h("h3", { text: "קישור להודעה" }),
-      h("p", { text: "הקישור מסומן. לחץ Ctrl+C כדי להעתיק. מי שיפתח אותו יגיע ישר להודעה, אם הוא חבר במרחב שבו היא נכתבה." }),
+      h("p", { text: "הקישור מסומן ומוכן להעתקה. מי שיפתח אותו יגיע ישר להודעה, אם הוא חבר במרחב שבו היא נכתבה." }),
       inp,
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
   }

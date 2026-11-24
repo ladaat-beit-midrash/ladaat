@@ -436,3 +436,15 @@ html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html
   outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
+/* "לתחילת הדיון" at the top of the page (the site review 24.11.2026, item 21): a tab hanging from the reading bar like its neighbour
+   "הודעה שלא נקראה", the same height and glass, no gold dot; never over the reply box or a line of text */
+html body #lx-bar .lx-top-pill.in-bar { position: absolute; top: 0; bottom: auto; transform: none; height: 34px; padding: 0 14px; box-sizing: border-box; display: inline-flex; align-items: center;
+  border: 1px solid var(--line); border-top: none; border-radius: 0 0 10px 10px; pointer-events: auto; cursor: pointer; white-space: nowrap; animation: none;
+  font: inherit; font-size: .82rem; font-weight: 500; color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 6px 14px -10px rgb(15 35 64 / .3); }
+html body #lx-bar .lx-top-pill.in-bar:hover { color: var(--accent); }
+html body #lx-bar:not(.on) .lx-top-pill.in-bar { display: none; }
+/* the reply bar's tools as signs (item 22): each a small square of the row, its name on the pointer; "סקר" keeps its word */
+html body .tools-row .tool-ic { width: 30px; padding: 0 !important; justify-content: center; }
+html body .tools-row .tool-ic .ic { width: 17px; height: 17px; }
+html body .act.ai-ask.tool-ic .ai-spark { font-size: 1rem; line-height: 1; }

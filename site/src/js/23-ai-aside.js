@@ -298,7 +298,7 @@
     var el = document.getElementById("sum-out"); if (!el) return;
     var r = document.createRange(); r.selectNodeContents(el);
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
-    toast("הטקסט מסומן. לחץ Ctrl+C כדי להעתיק");
+    toast("הטקסט מסומן ומוכן להעתקה");
   }
 
   function summaryMaterial(ctx, scope, days) {

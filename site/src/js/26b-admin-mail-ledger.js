@@ -407,7 +407,7 @@
   }
   function searchModal() {
     var inp = h("input", { id: "search-q", type: "search", placeholder: W("מה לחפש? כותרת, מילה מתוך דיון, מקור או נושא", "מה לחפש? מסכת, דף, מילה מתוך חידוש או מקור"), "aria-label": "חיפוש" });
-    var kbd = h("kbd", { class: "qs-kbd", "aria-hidden": "true", text: "Ctrl+K" });
+    var kbd = null;   // no key on the screen: the keys are in "מדריך לאתר" (the site review 24.11.2026, item 24)
     inp.value = ui.q || "";
     inp.setAttribute("role", "combobox"); inp.setAttribute("aria-controls", "qs-list"); inp.setAttribute("aria-autocomplete", "list"); inp.autocomplete = "off";
     setTimeout(function () { inp.focus(); inp.select(); paint(); }, 0);
