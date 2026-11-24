@@ -48,6 +48,15 @@ function tab(sv, storage) {
   const on = {};
   const rpc = (name, args) => {
     if (name !== "poll_tally") sv.calls.push({ table: "rpc:" + name, how: "rpc", row: args });
+    // the server's open_thread (update-240), when the test turns it on: the discussion and its first message in one action, both or neither
+    if (name === "open_thread" && sv.openThread) {
+      if (sv.mode === "offline") return Promise.resolve({ data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 });
+      if (sv.refuse.posts || sv.refuse.threads) return Promise.resolve({ data: null, error: { message: "new row violates row-level security policy", code: "42501" }, status: 403 });
+      const T0 = sv.db.threads = sv.db.threads || [], P0 = sv.db.posts = sv.db.posts || [];
+      if (!T0.some((x) => x.id === args.t.id)) T0.push({ ...args.t });
+      if (!P0.some((x) => x.id === args.p.id)) P0.push({ ...args.p });
+      return Promise.resolve({ data: true, error: null, status: 200 });
+    }
     return Promise.resolve(sv.mode === "offline" && name !== "poll_tally" ? { data: null, error: { message: "TypeError: Failed to fetch", code: "" }, status: 0 } : { data: null, error: null, status: 200 });
   };
   box.window = { addEventListener: (n, f) => { on[n] = f; }, LADAAT_CONFIG: { againMs: 40 }, supabase: { createClient: () => ({ from: query, rpc, auth: sv.auth || {}, storage: {}, functions: {}, channel: () => ({}), removeChannel() {} }) } };
@@ -130,6 +139,33 @@ const CASES = {
     assert(ids.includes("00000000-0000-4000-8000-0000000000e3"), "דיון ריק שלי מוצג לי");
     assert(ids.includes("00000000-0000-4000-8000-0000000000e4"), "דיון שנפתח לפני רגע מוצג (ההודעה הראשונה בדרך)");
     assert(ids.includes(THREAD), "דיון רגיל מוצג");
+  },
+  // Eliyahu, 15-16.11.2026, on a network that blocks the live connection and drops now and then
+  "דיון חדש וההודעה הראשונה שלו נשמרים בפעולה אחת: שניהם או אף אחד, גם בלי רשת באמצע; ובלי הפונקציה בשרת, כמו קודם": async () => {
+    const T1 = "00000000-0000-4000-8000-0000000000f1", P1 = "00000000-0000-4000-8000-0000000000f2";
+    const opened = (st) => st.threads.push({ id: T1, spaceId: "general", title: "מזמור קז", author: ME, ts: Date.now(), tags: [], posts: [{ id: P1, author: ME, text: "הודו לה׳ כי טוב", ts: Date.now(), reactions: {} }] });
+    // with the function: one action, no separate rows
+    let sv = server(seed()); sv.openThread = true;
+    let t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(120);
+    assert.strictEqual(sv.calls.filter((c) => c.table === "rpc:open_thread").length, 1, "פעולה אחת");
+    assert(!sv.calls.some((c) => (c.table === "threads" || c.table === "posts") && c.how !== "select"), "בלי שורות נפרדות");
+    assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "שניהם נשמרו");
+    assert.strictEqual(t.DB.saveState().waiting, 0, "התור ריק");
+    // no network in the middle: neither is saved, and both go when it comes back
+    sv = server(seed()); sv.openThread = true;
+    t = await open(sv, browserStorage()); sv.mode = "offline"; opened(t.st); await t.DB.sync(t.st); await pause(60);
+    assert(!sv.db.threads.some((x) => x.id === T1) && !(sv.db.posts || []).some((x) => x.id === P1), "בלי רשת: אף אחד");
+    sv.mode = "ok"; await t.DB.retrySaves(); await pause(120);
+    assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "כשהרשת חוזרת: שניהם");
+    // the message refused: the discussion is not saved either
+    sv = server(seed()); sv.openThread = true; sv.refuse.posts = true;
+    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(200);
+    assert(!sv.db.threads.some((x) => x.id === T1), "ההודעה נדחתה: גם הדיון לא נשמר");
+    assert(t.DB.saveState().refused.length >= 1, "ונאמר לחבר");
+    // without the function on the server (update-240 not installed): one by one, as before
+    sv = server(seed());
+    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(120);
+    assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "בלי הפונקציה: שניהם, בנפרד");
   },
   "ביטול שינוי שתקוע בדרך": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());

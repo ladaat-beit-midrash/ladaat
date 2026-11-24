@@ -1568,6 +1568,13 @@
     if (onLive) onLive(false);
   }
   var flushing = null, retryT = null, retryN = 0;
+  // a new discussion of this member's (its row not yet in the database) and its first message waiting with it: sent together (drain)
+  var openNo = false;   // the server has no open_thread (update-240 not installed): one by one, as before
+  function openPair(e) {
+    if (openNo || e.table !== "threads" || e.how !== "upsert" || e.had || !e.row || !e.row.id || e.row.author !== meNow) return null;
+    var id = e.row.id;
+    return queue().find(function (x) { return x.table === "posts" && x.state === "wait" && !x.had && x.how === "upsert" && x.row && x.row.thread_id === id; }) || null;
+  }
   async function drain() {
     var errors = [];
     // no sign-in in hand (it expired and is not renewed yet): every row would be refused as a visitor's, so the queue waits, as for a connection
@@ -1591,7 +1598,15 @@
           }
         }
       }
-      try { r = await sendRow(e); } catch (x) { r = { error: x }; }
+      // a new discussion goes with its first message, in one action of the server (update-240, open_thread): both are saved or neither.
+      // Sent one by one, the discussion was saved and its message could be lost on the way, and three discussions stayed empty
+      // (Eliyahu, 15-16.11.2026, on a network that blocks the live connection). Without the function installed: one by one, as before
+      var pair = openPair(e);
+      try { r = pair ? await sb.rpc("open_thread", { t: e.row, p: pair.row }) : await sendRow(e); } catch (x) { r = { error: x }; }
+      if (pair && r && (r.error ? /PGRST202|open_thread/.test(String(r.error.code || "") + " " + String(r.error.message || "")) : r.data !== true)) {
+        openNo = true; pair = null;
+        try { r = await sendRow(e); } catch (x) { r = { error: x }; }
+      }
       if (r && r.error && !/duplicate key/.test(r.error.message || "")) {
         // the member's content filter (NetFree, Etrog…) stopped this request because of its words, and answered with its own page:
         // sending it again would meet the same filter, so the row waits for the member (edit or discard) and the rest goes on
@@ -1626,7 +1641,7 @@
         if (mine) { mine.state = "refused"; mine.why = String(r.error.message || "").slice(0, 200); queueWrite(list); }
         errors.push(e.table + ": " + r.error.message);
         logFail("save " + e.table + " " + e.how, r.error);
-      } else { queueDone(e.k, sent); retryN = 0; }
+      } else { queueDone(e.k, sent); if (pair) queueDone(pair.k, JSON.stringify(pair.row)); retryN = 0; }
       announce();
     }
     announce();
