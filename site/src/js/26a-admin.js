@@ -366,7 +366,7 @@
     });
     if (FEATURES.ai) {
       (state.proposals || []).forEach(function (p) {
-        out.push({ key: "prop:" + p.id, kind: p.kind === "idea" ? "רעיון מנציג ה-AI" : "הנחיה לנציג ה-AI", title: snippet(p.text, 110),
+        out.push({ key: "prop:" + p.id, kind: p.kind === "idea" ? "רעיון מעוזר AI" : "הנחיה לעוזר AI", title: snippet(p.text, 110),
           why: p.reason ? "למה: " + snippet(p.reason, 140) : p.kind === "idea" ? "אחרי אישור המנהל מבצע" : "חלה על: " + scopeLabel(p.scope),
           details: function () { return [h("p", { text: p.text }), p.reason ? h("p", { class: "where", text: "למה: " + p.reason }) : null,
             h("button", { class: "act", type: "button", onclick: function () { go("__advice"); } }, "לעריכת הנוסח לפני אישור")]; },
@@ -439,7 +439,7 @@
   }
   function weekFixes(w) {
     var out = ((w.note && w.note.fixes) || []).map(String);
-    (w.ideas_done || []).forEach(function (i) { out.push("רעיון של נציג ה-AI בוצע: " + snippet(i.text, 90)); });
+    (w.ideas_done || []).forEach(function (i) { out.push("רעיון של עוזר AI בוצע: " + snippet(i.text, 90)); });
     if (w.bugs_fixed) out.push(w.bugs_fixed === 1 ? "תקלה אחת שחברים נתקלו בה תוקנה" : w.bugs_fixed + " תקלות שחברים נתקלו בהן תוקנו");
     return out;
   }
@@ -505,7 +505,7 @@
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); })]),
       F("content", "תוכן ופורומים", "דיווחים, תגיות, מה שנמחק, ומה שעומד בראש דף הבית", [
-        K("תוכן ודיווחים", "הודעות שדווחו, ותגיות שהציע הנציג", function () { go("__mod"); }),
+        K("תוכן ודיווחים", "הודעות שדווחו, ותגיות שהציע עוזר AI", function () { go("__mod"); }),
         K("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", function () { go("__tags"); }, 0, !!FEATURES.tags),
         K("שרשורים שנמחקו", "מה שנמחק בשקט, עם אפשרות לשחזר", function () { hiddenList = null; go("__hidden"); }),
         K("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", function () { go("__spaces"); }),
@@ -517,10 +517,10 @@
       F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
         K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
         K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),
-      F("ai", "נציג ה-AI", "היועץ, ההצעות, התגיות שהנציג מציע וההגדרות שלו", [
-        K("יועץ ה-AI", "ההצעות של היועץ ושל הנציג, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
-        K("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
-        K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+      F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
+        K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
+        K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
+        K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
         K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
       F("faults", "תקלות ופניות", "מה שהחברים כותבים להנהלה, והתקלות באתר ומה שתוקן", [
         K("תקלות ותיקונים", "דיווחי החברים על תקלות, מה שהאתר נתקל בו, ומה כבר תוקן. בחלון אחד", function () { go("__bugs"); }),

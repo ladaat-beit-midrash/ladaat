@@ -420,7 +420,7 @@
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "ניהול תוכן" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("div", { class: "panel" }, h("h4", null, "תוויות נושא שממתינות לאישור (" + pending.length + ")"),
-        h("p", { class: "sub", text: "תוויות שהציעו הכותבים או נציג ה-AI. הן מופיעות לציבור רק אחרי אישור." }),
+        h("p", { class: "sub", text: "תוויות שהציעו הכותבים או עוזר AI. הן מופיעות לציבור רק אחרי אישור." }),
         h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
           ui.tagging ? "מסווג…" : "✦ הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
         pending.length ? h("ul", { class: "guides props", style: "padding:0 16px 16px" }, pending.map(function (t) {
@@ -430,7 +430,7 @@
               h("input", { type: "checkbox", value: c, checked: t.tagSuggest.tags.indexOf(c) !== -1 }), c, state.categories.indexOf(c) === -1 ? h("span", { class: "new-pill", style: "font-size:.66rem;padding:0 6px", text: "תגית חדשה" }) : null);
           }));
           return h("li", null,
-            h("span", { class: "scope", text: (t.tagSuggest.by === AI ? "הצעת נציג ה-AI" : "הצעת " + user(t.tagSuggest.by).name) + " · " + spaceTitleNeutral(space(t.spaceId)) }),
+            h("span", { class: "scope", text: (t.tagSuggest.by === AI ? "הצעה של עוזר AI" : "הצעת " + user(t.tagSuggest.by).name) + " · " + spaceTitleNeutral(space(t.spaceId)) }),
             h("b", { text: t.title }),
             t.tagSuggest.reason ? h("small", { text: "למה: " + t.tagSuggest.reason }) : null,
             picks,

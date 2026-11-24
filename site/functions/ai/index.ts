@@ -339,7 +339,7 @@ const PROMPTS: Record<string, string> = {
     "דבר אליו ישירות, כמו חבר שיושב לידו בבית המדרש: תן לנקודה שם מושגי ומדויק, ואז הסבר אותה אליו, ב״אתה״ ובמשפטים קצרים. אם יש שאלה פתוחה, השאר אותה פתוחה.\n" +
     "בלי כותרת ובלי שורת פתיחה נפרדת: התחל ישר בתשובה. אל תוסיף מקורות שלא הובאו בדיון, אלא אם ביקשו ממך מקורות. העומק בא מהבנת הדברים, לא מהבאת ספרים.\n" +
     "אל תניח שהשואל כתב את ההודעות שבדיון: על דברי כותב דבר בשמו (״משה לודמיר מציע…״), ו״אתה״ שמור לשואל ולמה שהדברים אומרים לו.",
-  post: "תפקידך: נציג ה-AI של בית המדרש, הכותב הודעה גלויה בשרשור לבקשת אחד החברים, לעיני כל המשתתפים.\n" +
+  post: "תפקידך: עוזר AI של בית המדרש, הכותב הודעה גלויה בשרשור לבקשת אחד החברים, לעיני כל המשתתפים.\n" +
     "אורך: עד 200 מילים, אלא אם ביקשו יותר.\n" +
     "מבנה: פנייה עניינית לכלל המשתתפים, בלי כותרת (בלי ##). מותרים תבליטים שמתחילים ב-•.\n" +
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
@@ -351,7 +351,7 @@ const PROMPTS: Record<string, string> = {
     "בצע את הבקשה עצמה, ישר: ביקשו סיכום, כתוב את הסיכום; ביקשו מקור, הבא את המקור; ביקשו תרגום, תרגם; ביקשו רשימה, כתוב את הרשימה. אל תסביר את הבקשה, אל תעיר עליה, אל תחזור עליה במילים אחרות ואל תשאל אם להתחיל. כשהבקשה היא שאלה, ענה עליה.\n" +
     "עשה בדיוק את מה שנכתב אליך, ורק אותו: אל תסכם כשלא ביקשו סיכום, ואל תוסיף הקדמה, הערה או תוספת שלא ביקשו. אל תסיים בהצעה (״אם תרצה, אוכל…״). הוראה מפורשת של החבר (אורך, צורה, מה לכתוב ומה לא) גוברת על הרגלי הכתיבה שלך.\n" + SITE_MARKS,
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
-  postChat: "תפקידך: נציג ה-AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
+  postChat: "תפקידך: עוזר AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
     "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
     "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
     "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.\n" +
@@ -457,7 +457,7 @@ const PROMPTS: Record<string, string> = {
     "כתוב את מראה המקום המלא בצורה הזו בדיוק: ״שולחן ערוך אורח חיים סימן נח״, ״ליקוטי מוהר״ן תורה נח״, ״ליקוטי מוהר״ן תנינא תורה ז״, ״משנה ברורה סימן רכה״.\n" +
     "רק כשאתה בטוח. כשאינך בטוח, ref ריק. עדיף ריק מניחוש. החזר JSON בלבד: {\"items\": [{\"i\": מספר המשפט, \"ref\": \"מראה המקום או ריק\"}]}.",
   // the representative's welcome to a new member (Moshe 19.11.2026; update-157)
-  welcome: "תפקידך: נציג ה-AI של בית המדרש ״לדעת״, הכותב הודעת ברוך הבא לחבר חדש, בשיחה פרטית שלו איתך, כמה ימים אחרי שהצטרף.\n" +
+  welcome: "תפקידך: עוזר AI של בית המדרש ״לדעת״, הכותב הודעת ברוך הבא לחבר חדש, בשיחה פרטית שלו איתך, כמה ימים אחרי שהצטרף.\n" +
     "כתוב שתי שורות קצרות, חמות וטבעיות, ביחיד, בגובה העיניים: ברכה פשוטה, ואמירה כנה שאתה עוזר AI ושאפשר לכתוב לך כאן כל שאלה, בקשה או הערה על האתר.\n" +
     "בחר דיון פתוח אחד מהרשימה שכדאי לו להציץ בו: לפי מה שכתב על עצמו או מה שהוא לומד, ואם אין קשר ברור, את הפעיל ביותר. אל תכתוב את שם הדיון או קישור בטקסט: הם מתווספים לבד.\n" +
     "בלי מליצה, בלי סימני קריאה, בלי ״ברוכים הבאים״ ברבים, בלי להמציא שום פרט עליו. החזר JSON בלבד: {\"text\": \"שתי השורות\", \"thread\": \"מזהה הדיון שבחרת\"}.",
@@ -1045,7 +1045,7 @@ Deno.serve(async (req) => {
     if (kind === "post" && /למה\s+(?:לא\s+(?:ענית|עונה|הגבת)|אתה\s+לא\s+עונה|זה\s+לוקח|לקח\s+לך|אתה\s+(?:איטי|מתעכב))|(?:לא\s+ענית|אתה\s+לא\s+עונה|לא\s+קיבלתי\s+תשובה)/.test(mineText)
       && !/(?:ענית|עונה|הגבת|תשובה)(?:\s+לי)?\s+(?:על|לגבי|בעניין|בנוגע|ל(?=\S{3,}))/.test(mineText)) {
       preWhy = true; paid = false; route = "gemini"; triage = false;
-      await saveContact(admin, me, "bug", "עוזר AI לא ענה או התעכב", "נמסר לנציג ה-AI " + (isId(body.post?.thread) ? "בדיון" : "בצ'אט"),
+      await saveContact(admin, me, "bug", "עוזר AI לא ענה או התעכב", "נמסר לעוזר AI " + (isId(body.post?.thread) ? "בדיון" : "בצ'אט"),
         // the report says enough by itself, so it is never a "thin" contact that asks the member back (update-225, contact_ask_thin)
         mineText.slice(0, 1200) + "\n(דיווח אוטומטי: החבר שאל את עוזר AI למה לא ענה או התעכב. כדאי לבדוק את ההודעות האחרונות שלו בצ'אט עוזר AI, ומה החזיר השרת.)").catch(() => {});
     }
@@ -1065,7 +1065,7 @@ Deno.serve(async (req) => {
       const sc = await siteCheck(admin, c, b, me, mine).catch(() => null);
       if (sc) {
         const where = kind === "ask" ? "בחלונית העוזר" : isId(body.post?.thread) ? "בדיון: https://divine-sunset-7d29.ml364412435.workers.dev/#t-" + body.post.thread : "בצ'אט";
-        await saveContact(admin, me, sc.type, sc.subject, "נמסר לנציג ה-AI " + where, mine.trim().slice(0, 1500));
+        await saveContact(admin, me, sc.type, sc.subject, "נמסר לעוזר AI " + where, mine.trim().slice(0, 1500));
         preSite = true; paid = false; route = "gemini";
       }
     }
@@ -1217,7 +1217,7 @@ Deno.serve(async (req) => {
         // (Yossi 24.11.2026: "הבנתי, הועבר לטיפול" on every sentence) a report of his through עוזר AI in the last 20 minutes, still open:
         // this message is its continuation. It is added to that contact, and the answer speaks to what he wrote
         const prev = !dup?.length ? (await admin.from("contacts").select("id, text").eq("created_by", me).in("status", ["new", "waiting"])
-          .like("text", "נמסר לנציג ה-AI%").gte("created_at", new Date(Date.now() - 20 * 60000).toISOString()).order("created_at", { ascending: false }).limit(1)).data?.[0] : null;
+          .or("text.like.נמסר לעוזר AI%,text.like.נמסר לנציג ה-AI%").gte("created_at", new Date(Date.now() - 20 * 60000).toISOString()).order("created_at", { ascending: false }).limit(1)).data?.[0] : null;
         if (prev) {
           const { error: ue } = await admin.from("contacts").update({ text: String(prev.text || "") + "\n\nהמשך " + mark + ": " + mineText.slice(0, 1500) }).eq("id", prev.id);
           if (ue) console.error("contact more", ue.message);
@@ -1232,7 +1232,7 @@ Deno.serve(async (req) => {
           const asked = (ri < 0 ? words.slice(-600) : words.slice(ri, re2 < 0 ? undefined : re2)).trim().slice(0, 1500);
           const where = isId(body.post?.thread) ? "בדיון: https://divine-sunset-7d29.ml364412435.workers.dev/#t-" + body.post.thread : "בצ'אט";
           const { error: ce } = await admin.from("contacts").insert({ created_by: me, type: d?.site?.type === "bug" ? "bug" : "idea",
-            subject: String(d?.site?.subject || "פנייה דרך נציג ה-AI").slice(0, 120), text: "נמסר לנציג ה-AI " + where + " " + mark + "\n\n" + asked });
+            subject: String(d?.site?.subject || "פנייה דרך עוזר AI").slice(0, 120), text: "נמסר לעוזר AI " + where + " " + mark + "\n\n" + asked });
           if (ce) console.error("contact", ce.message);
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
@@ -1339,7 +1339,7 @@ Deno.serve(async (req) => {
         let place = "";
         if (isId(p.thread)) { const { data: th2 } = await admin.from("threads").select("title").eq("id", p.thread).maybeSingle(); place = th2?.title ? "בדיון ״" + th2.title + "״" : ""; }
         if (!place) { const { data: sp2 } = await admin.from("spaces").select("name").eq("id", p.space).maybeSingle(); place = sp2?.name ? "ב" + sp2.name : "בצ'אט"; }
-        await admin.from("notifications").insert({ to_member: me, kind: "tag", text: "נציג ה-AI ענה לך " + place,
+        await admin.from("notifications").insert({ to_member: me, kind: "tag", text: "עוזר AI ענה לך " + place,
           target: { s: p.space, ...(isId(p.thread) ? { t: p.thread } : {}), p: p.id } });
       }
       out.text = text;
@@ -1349,7 +1349,7 @@ Deno.serve(async (req) => {
       const p = body.post, why = String(data.reason || "").slice(0, 200);
       const { data: adm } = await admin.from("profiles").select("id").eq("is_admin", true);
       await admin.from("notifications").insert((adm || []).map((r: any) => ({
-        to_member: r.id, kind: "admin", text: "נציג ה-AI מציע לבדוק הודעה" + (why ? ": " + why : ""),
+        to_member: r.id, kind: "admin", text: "עוזר AI מציע לבדוק הודעה" + (why ? ": " + why : ""),
         target: { s: p.space, t: isId(p.thread) ? p.thread : undefined, p: p.id },
       })));
     }
@@ -1454,7 +1454,7 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   const by: Record<string, any> = {};
   for (const r of rows || []) {
     const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, forum: r.forum, general: r.general, posts: [] };
-    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+    t.posts.push((r.by_ai ? "עוזר AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
   }
   const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
   const list: any[] = Object.values(by).sort((a: any, z: any) => w(z) - w(a));
@@ -1516,7 +1516,7 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
   for (const r of src || []) {
     if (!mineT.has(String(r.title || "").slice(0, 120)) && !folT.has(String(r.thread_id))) continue;
     const t = by[r.thread_id] = by[r.thread_id] || { title: r.title, posts: [] };
-    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " ").slice(0, 600));
+    t.posts.push((r.by_ai ? "עוזר AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " ").slice(0, 600));
   }
   let mine = "";
   for (const t of Object.values(by) as any[]) { const block = "דיון: " + t.title + "\n" + t.posts.slice(-12).join("\n") + "\n\n"; if (mine.length + block.length <= 14000) mine += block; }
@@ -1596,7 +1596,7 @@ async function monthlyDigest(admin: any, me: string, prof: any, b: any, c: any):
   const by: Record<string, any> = {};
   for (const r of rows || []) {
     const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, forum: r.forum, general: r.general, posts: [], people: new Set() };
-    t.posts.push((r.by_ai ? "נציג ה-AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+    t.posts.push((r.by_ai ? "עוזר AI" : r.author || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
     if (!r.by_ai && r.author) t.people.add(r.author);
   }
   const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
@@ -1690,7 +1690,7 @@ async function forumDigests(admin: any, member: string | null, b: any, c: any, m
     const by: Record<string, any> = {};
     for (const r of rows || []) {
       const t = by[r.thread_id] = by[r.thread_id] || { id: r.thread_id, title: r.title, posts: [], people: new Set() };
-      t.posts.push((r.by_ai ? "נציג ה-AI" : r.name || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
+      t.posts.push((r.by_ai ? "עוזר AI" : r.name || "חבר") + ": " + String(r.body).replace(/\s+/g, " "));
       if (!r.by_ai && r.name) t.people.add(r.name);
     }
     const quoted = await quoteThreads(admin), w = (t: any) => t.posts.length + (quoted.has(String(t.id)) ? 3 : 0);
@@ -1754,13 +1754,13 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
   const ids = [...new Set((rows || []).map((r: any) => r.author).filter(Boolean))];
   const { data: ppl } = ids.length ? await admin.from("profiles").select("id, name").in("id", ids) : { data: [] };
   const nm: Record<string, string> = {}; (ppl || []).forEach((x: any) => { nm[String(x.id)] = String(x.name || "חבר"); });
-  const talk = (rows || []).reverse().map((r: any) => "— " + (r.by_ai ? "נציג ה-AI" : nm[String(r.author)] || "חבר") + ": " + String(r.text || "").replace(/\s+/g, " ").slice(0, 1500)).join("\n");
+  const talk = (rows || []).reverse().map((r: any) => "— " + (r.by_ai ? "עוזר AI" : nm[String(r.author)] || "חבר") + ": " + String(r.text || "").replace(/\s+/g, " ").slice(0, 1500)).join("\n");
   let title = ""; if (p.thread_id) { const { data: th } = await admin.from("threads").select("title").eq("id", p.thread_id).maybeSingle(); title = String(th?.title || ""); }
   const name = String(pr?.name || "חבר").trim();
   const request = String(p.text || "").replace(/@(נציג ה-AI|נציג|AI)(?![A-Za-zא-ת])/gi, " ").trim() || "(רק קרא לך בשמך)";
   const chat = !p.thread_id;
   const sys = systemFor(chat ? "postChat" : "post", "gemini", false, c.prompts || {});
-  const input = "שמך כאן: \"" + (c.name || "נציג ה-AI") + "\". " + name + " פנה אליך במייל, ותשובתך תתפרסם " + (chat ? "בצ'אט" : "בשרשור") + ", לעיני כל המשתתפים.\n" +
+  const input = "שמך כאן: \"" + (c.name || "עוזר AI") + "\". " + name + " פנה אליך במייל, ותשובתך תתפרסם " + (chat ? "בצ'אט" : "בשרשור") + ", לעיני כל המשתתפים.\n" +
     "המקום: " + (sp.name || "") + (title ? "\nנושא השרשור: " + title : "") + "\n\nהשיחה עד עכשיו (רקע; אתה מכיר את כולה, ומותר להתייחס לכל הודעה בה):\n" + talk +
     "\n\nהבקשה של " + name + ": " + request + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם.";
   const gate = gateOf(admin, p.author, "post", c, { cap: await memberCapNow(admin, ({ ...LIMITS, ...(c.limits || {}) }).perMember) });
@@ -1774,7 +1774,7 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
     text, reply_to: p.id, mentions: [p.author] }).select("id").single();
   if (pe || !np) return { error: pe?.message || "insert" };
   await admin.rpc("ai_charge", { member: p.author, kind: "post", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" });
-  await admin.from("notifications").insert({ to_member: p.author, kind: "tag", text: "נציג ה-AI ענה לך " + (title ? "בדיון ״" + title + "״" : sp.name ? "ב" + sp.name : "בצ'אט"),
+  await admin.from("notifications").insert({ to_member: p.author, kind: "tag", text: "עוזר AI ענה לך " + (title ? "בדיון ״" + title + "״" : sp.name ? "ב" + sp.name : "בצ'אט"),
     target: { s: sp.id, ...(p.thread_id ? { t: p.thread_id } : {}), p: np.id } });
   return { ok: true, post: np.id };
 }
@@ -1852,7 +1852,7 @@ async function siteCheck(admin: any, c: any, b: any, me: string, text: string): 
     "שאלה על תורה, על לימוד או על תוכן של דיון אינה כזו. החזר JSON בלבד: {\"site\": true|false, \"type\": \"bug\"|\"idea\", \"subject\": \"סיכום של עד 10 מילים\"}.",
     true, { ...b, gate, geminiModel: GEMINI_DEFAULT });
   const d = parseJSON(a.text);
-  return d?.site === true ? { type: d.type === "bug" ? "bug" : "idea", subject: String(d.subject || "פנייה דרך נציג ה-AI").slice(0, 120) } : null;
+  return d?.site === true ? { type: d.type === "bug" ? "bug" : "idea", subject: String(d.subject || "פנייה דרך עוזר AI").slice(0, 120) } : null;
 }
 // one contact for one message: a fingerprint of the words is written in it, and looked for first
 async function saveContact(admin: any, me: string, type: string, subject: string, head: string, words: string): Promise<void> {
@@ -1993,7 +1993,7 @@ async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, wi
     const list2 = by[x.thread_id] || [], at = Math.max(0, list2.findIndex((p: any) => p.id === x.post_id));
     const pick = [list2[0], ...list2.slice(at, at + 3)].filter((p, k, arr) => p && arr.indexOf(p) === k);
     return "[" + (i + 1) + "] הדיון ״" + flat(th[x.thread_id]?.title || x.title, 120) + "״, הקישור: " + link(x) + "\n" +
-      pick.map((p: any) => (p === list2[0] ? "פתיחה" : p.by_ai ? "נציג ה-AI" : "חבר") + ": " + flat(p.text, p === list2[0] ? 900 : 600)).join("\n");
+      pick.map((p: any) => (p === list2[0] ? "פתיחה" : p.by_ai ? "עוזר AI" : "חבר") + ": " + flat(p.text, p === list2[0] ? 900 : 600)).join("\n");
   }).join("\n\n");
   const ask = "\n\nלפניך קטעים מדיונים באתר שהחיפוש מצא לשאלת החבר. ענה על השאלה מתוכם בלבד: מה נאמר בהם, ובאיזה דיון. ציטוט קצר מותר, במירכאות. " +
     "אחרי כל דבר שאתה מביא מדיון, הוסף את הקישור שלו כך: [שם הדיון](הקישור), בדיוק כפי שהוא ברשימה. אל תמציא דבר שאינו בקטעים, ואל תכתוב שמות של חברים. " +
@@ -2089,7 +2089,7 @@ async function catchUp(admin: any, asMe: any, me: string, b: any, gate: Gate, ch
   const { data: ppl } = authors.length ? await admin.from("profiles").select("id, name").in("id", authors) : { data: [] };
   const nm: Record<string, string> = {}; (ppl || []).forEach((p: any) => { nm[String(p.id)] = String(p.name || "חבר"); });
   const material = top.map(([t, ps]) => "מזהה: " + t + "\nדיון: " + (title[t] || "") + " (" + ps.length + " הודעות חדשות)\n" +
-    ps.slice(-6).map((p: any) => (p.by_ai ? "נציג ה-AI" : nm[String(p.author)] || "חבר") + ": " + String(p.text || "").replace(/\s+/g, " ").slice(0, 400)).join("\n")).join("\n\n");
+    ps.slice(-6).map((p: any) => (p.by_ai ? "עוזר AI" : nm[String(p.author)] || "חבר") + ": " + String(p.text || "").replace(/\s+/g, " ").slice(0, 400)).join("\n")).join("\n\n");
   let lines: Record<string, string> = {};
   try {
     const a = await PROVIDERS.gemini([{ role: "user", content: material }],

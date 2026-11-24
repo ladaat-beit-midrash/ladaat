@@ -472,7 +472,8 @@
         h("button", { class: "btn btn-main sm", type: "button", onclick: done }, "שמירה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { endEdit(); renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),
-        h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
+        // the keys are in "מדריך לאתר" only (Moshe 24.11.2026, the site review, item 24)
+        null));
     }
     // the representative's word that the member's day is used (Moshe 22.11.2026): a blue button to the key page beside it
     // and the note the management sends (update-231): an AI message whose last line is "אפשר לחבר מפתח כאן:". Only a message of עוזר AI

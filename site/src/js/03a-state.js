@@ -196,7 +196,7 @@
   function toTop() { var sc = document.getElementById("scroller"), gt = document.getElementById("gate"); if (sc) sc.scrollTo({ top: 0, behavior: "instant" }); if (gt) gt.scrollTo({ top: 0, behavior: "instant" }); }
   function uid(p) { if (LIVE) return crypto.randomUUID(); return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function user(id) {
-    if (id === AI) return { id: AI, name: (state.aiCfg && state.aiCfg.name) || "נציג ה-AI", color: "" };
+    if (id === AI) return { id: AI, name: (state.aiCfg && state.aiCfg.name) || "עוזר AI", color: "" };
     return state.users.find(function (u) { return u.id === id; }) || { id: id, name: "משתמש", color: "#777" };
   }
   function me() { return user(state.me); }

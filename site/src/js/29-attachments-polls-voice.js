@@ -538,11 +538,11 @@
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     return h("div", { class: "ai-req" },
       h("b", { text: "בקשה מ" + aiCfg().name }),
-      h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
+      h("span", { class: "where", text: "עוזר AI יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
       ta, triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
-        h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה לנציג")));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה לעוזר AI")));
   }
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
@@ -660,7 +660,7 @@
     // the demonstration (kikar.html without login) shows how the offer looks, with a fixed example
     if (!LIVE) { P[titleId] = { title: "לימוד בשעת הסעודה: מצווה או זלזול?", open: "האם מותר ללמוד בשעת הסעודה, או שיש בזה זלזול בברכה ובסעודה עצמה? אשמח לשמוע מקורות לכאן ולכאן." }; renderMain(); return; }
     if ((P[titleId] && P[titleId].busy) || !needSample()) return;
-    if (body.trim().length < 20) { err.textContent = "כתוב קודם את מה שרצית לשאול, והנציג יציע לו ניסוח."; return; }
+    if (body.trim().length < 20) { err.textContent = "כתוב קודם את מה שרצית לשאול, ועוזר AI יציע לו ניסוח."; return; }
     if (!ok) return aiGate("title", [s], function (c) { helpPhrase(s, titleId, bodyId, err, { consent: c }); });
     if (!charge("title")) return;
     aiBegin();

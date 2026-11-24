@@ -36,7 +36,10 @@
       h("div", { class: "head" }, sign, h("h2", { text: "עוזר AI" })),
       h("p", { class: "ai-hub-lead", text: "כל מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
       h("div", { class: "ai-hub-main" },
-        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
+        h("div", { class: "ai-hub-acts" },
+          h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
+          // the credits (Moshe 24.11.2026, the site review, item 8): here too, beside the side bar's line ("זה בסדר שזה כפול")
+          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null),
         h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
@@ -430,7 +433,7 @@
           added++;
         });
         save();
-        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
+        if (!quiet) toast(added ? "עוזר AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
       })
       .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
       .then(function () { ui.learning = false; render(); });

@@ -3,7 +3,7 @@
   // Design and code suggestions are only recorded; an approved one waits for the manager (update-18.sql). It never changes the site itself.
   var ADVICE_KINDS = { tag: "תגית", pin: "נעיצה", remind: "תזכורת", setting: "הגדרה", design: "עיצוב", code: "קוד", note: "הערה" };
   // the only settings the advisor may propose to change; privacy settings are never among them
-  var ADVICE_SETTINGS = { allowPublic: "מותר לבקש מהנציג לכתוב בשרשור", "auto:flag": "בדיקת הודעות חדשות מעצמה", "auto:tags": "הצעת תגיות מעצמה",
+  var ADVICE_SETTINGS = { allowPublic: "מותר לבקש מעוזר AI לכתוב בשרשור", "auto:flag": "בדיקת הודעות חדשות מעצמה", "auto:tags": "הצעת תגיות מעצמה",
     "auto:chazara": "שאלות חזרה מעצמן" };
   function adviceNew() { return (state.advice || []).filter(function (a) { return a.status === "new"; }); }
   function adviceStats() {
@@ -146,8 +146,8 @@
       decided.length ? h("div", { class: "panel" }, h("h4", null, "הוחלט"),
         h("ul", { class: "guides props", style: "padding:0 16px 16px" }, decided.map(function (a) { return item(a, false); }))) : null,
       // the representative's own suggestions (guidelines and ideas) wait here too, so every AI suggestion is decided in one page
-      h("h3", { class: "disc-head", text: "נציג ה-AI · הנחיות ורעיונות שהציע" }),
-      h("p", { class: "legend", text: "הנציג לומד את השפה והסגנון של בית המדרש ומציע לעצמו הנחיות ורעיונות. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
+      h("h3", { class: "disc-head", text: "עוזר AI · הנחיות ורעיונות שהציע" }),
+      h("p", { class: "legend", text: "עוזר AI לומד את השפה והסגנון של בית המדרש ומציע לעצמו הנחיות ורעיונות. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
       h("div", { class: "panel" }, h("h4", null, "ממתינות לאישור (" + (state.proposals || []).length + ")"), h("div", { style: "padding:0 16px 14px" }, aiPropList()),
         h("div", { class: "row", style: "padding:0 16px 14px" },
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "train", tab: "learn" }); } }, "הנחיות פעילות, רעיונות שאושרו ולמידה מהפורומים"))));

@@ -6,7 +6,7 @@
   function aiCfg() {
     var c = state.aiCfg = state.aiCfg || {};
     if (c.enabled == null) c.enabled = true;
-    c.name = c.name || "נציג ה-AI";
+    c.name = c.name || "עוזר AI";
     if (c.profile == null) c.profile = "עוזר למידה של בית המדרש. משיב רק כשפונים אליו, מסכם דיונים לפי בקשה, ואינו מתערב מעצמו.";
     if (c.style == null) c.style = "";
     if (c.answerRules == null) c.answerRules = "ענה לעניין ובקיצור. כשמביאים עובדה היסטורית או מקור, ציין מאיפה היא ידועה, וכתוב במפורש כשאינך בטוח.";

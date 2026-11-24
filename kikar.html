@@ -1099,6 +1099,11 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-hub-go:focus-visible { outline: 2px solid var(--accent, #23405e); outline-offset: 3px; border-radius: 3px; }
 .ai-hub-line { margin: 3px 0 0; color: var(--muted); font-size: .92em; line-height: 1.55; }
 #side .nav-ai .chat-sign { width: 20px; height: 20px; font-size: .58rem; }
+.ai-hub-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* the credits: a standalone button with a thin border (14), and the balance in the blue of the site */
+.ai-hub-credits { background: transparent; border: 1px solid var(--line-strong, #b9c6d3); color: var(--ink); gap: 8px; }
+.ai-hub-credits b { color: var(--accent, #23405e); font-variant-numeric: tabular-nums; margin-inline-start: 8px; }
+.ai-hub-credits:hover { border-color: var(--accent, #23405e); }
 /* profile: a quiet cover band, the portrait overlapping it, serif name */
 .profile-head { position: relative; padding: 120px 28px 24px !important; border-top: none !important; overflow: hidden; align-items: flex-end !important; }
 .profile-head::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 110px; background: linear-gradient(0deg, rgb(20 18 14 / .35), rgb(20 18 14 / .1)), url("media/beit-midrash-1.webp?v=2") center 55% / cover, var(--head); }
@@ -5747,7 +5752,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function toTop() { var sc = document.getElementById("scroller"), gt = document.getElementById("gate"); if (sc) sc.scrollTo({ top: 0, behavior: "instant" }); if (gt) gt.scrollTo({ top: 0, behavior: "instant" }); }
   function uid(p) { if (LIVE) return crypto.randomUUID(); return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
   function user(id) {
-    if (id === AI) return { id: AI, name: (state.aiCfg && state.aiCfg.name) || "נציג ה-AI", color: "" };
+    if (id === AI) return { id: AI, name: (state.aiCfg && state.aiCfg.name) || "עוזר AI", color: "" };
     return state.users.find(function (u) { return u.id === id; }) || { id: id, name: "משתמש", color: "#777" };
   }
   function me() { return user(state.me); }
@@ -6584,7 +6589,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("button", { class: "btn btn-main sm", type: "button", onclick: done }, "שמירה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { endEdit(); renderMain(); } }, "ביטול"),
         pv ? pv.btn : null, h("span", { class: "spacer" }),
-        h("span", { class: "hint", text: inForum ? "Ctrl+Enter שומר · Enter לשורה חדשה · @ לתיוג" : "Enter שומר · Shift+Enter לשורה חדשה · @ לתיוג" })));
+        // the keys are in "מדריך לאתר" only (Moshe 24.11.2026, the site review, item 24)
+        null));
     }
     // the representative's word that the member's day is used (Moshe 22.11.2026): a blue button to the key page beside it
     // and the note the management sends (update-231): an AI message whose last line is "אפשר לחבר מפתח כאן:". Only a message of עוזר AI
@@ -9680,6 +9686,9 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         ["השבה מהמייל", "bell", "חבר שההנהלה קבעה לו לקבל את ההודעות במייל מקבל את הדיונים והשיחות שלו בתיבת הדואר, ויכול להשיב להן ישירות מהמייל. התשובה נכנסת לדיון כהודעה רגילה. מי שלא נקבע לו כך ממשיך כרגיל באתר.", null, ""]
       ]],
       ["התמצאות ונוחות", [
+        // the writing keys live here only (Moshe 24.11.2026, the site review, item 24): the writing boxes no longer carry a line of them
+        ["כתיבה ושליחה", "msgs", ["בדיון בפורום ", kb("Ctrl+Enter"), " שולח, ו-", kb("Enter"), " יורד שורה. בצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה. ",
+          kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון."], null, ""],
         ["חיפוש" + (KEY_SHORTCUTS ? " וקיצורי מקלדת" : ""), "search", KEY_SHORTCUTS
           ? ["החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים. מהמקלדת: ", kb("Ctrl+K"), " או ", kb("/"), " פותחים את החיפוש, ", kb("Alt+→"), " חוזר אחורה, ו-", kb("Alt+←"), " מתקדם שוב."]
           : "החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים.", function () { openModal({ kind: "search" }); }, "לחיפוש"],
@@ -12535,7 +12544,7 @@ function renderThreadBody(s, t) {
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         chorusPanel(s, t),   // "קול משותף" in a group (below, at the end of this part)
-        t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעת נציג ה-AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
+        t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעה של עוזר AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
       lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
           h("div", null, nameBtn(lead.author), h("div", { class: "where", text: (user(lead.author).title || "") + " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(lead.ts)
@@ -14719,7 +14728,7 @@ function renderThreadBody(s, t) {
   function aiCfg() {
     var c = state.aiCfg = state.aiCfg || {};
     if (c.enabled == null) c.enabled = true;
-    c.name = c.name || "נציג ה-AI";
+    c.name = c.name || "עוזר AI";
     if (c.profile == null) c.profile = "עוזר למידה של בית המדרש. משיב רק כשפונים אליו, מסכם דיונים לפי בקשה, ואינו מתערב מעצמו.";
     if (c.style == null) c.style = "";
     if (c.answerRules == null) c.answerRules = "ענה לעניין ובקיצור. כשמביאים עובדה היסטורית או מקור, ציין מאיפה היא ידועה, וכתוב במפורש כשאינך בטוח.";
@@ -15175,7 +15184,7 @@ function renderThreadBody(s, t) {
   // Design and code suggestions are only recorded; an approved one waits for the manager (update-18.sql). It never changes the site itself.
   var ADVICE_KINDS = { tag: "תגית", pin: "נעיצה", remind: "תזכורת", setting: "הגדרה", design: "עיצוב", code: "קוד", note: "הערה" };
   // the only settings the advisor may propose to change; privacy settings are never among them
-  var ADVICE_SETTINGS = { allowPublic: "מותר לבקש מהנציג לכתוב בשרשור", "auto:flag": "בדיקת הודעות חדשות מעצמה", "auto:tags": "הצעת תגיות מעצמה",
+  var ADVICE_SETTINGS = { allowPublic: "מותר לבקש מעוזר AI לכתוב בשרשור", "auto:flag": "בדיקת הודעות חדשות מעצמה", "auto:tags": "הצעת תגיות מעצמה",
     "auto:chazara": "שאלות חזרה מעצמן" };
   function adviceNew() { return (state.advice || []).filter(function (a) { return a.status === "new"; }); }
   function adviceStats() {
@@ -15318,8 +15327,8 @@ function renderThreadBody(s, t) {
       decided.length ? h("div", { class: "panel" }, h("h4", null, "הוחלט"),
         h("ul", { class: "guides props", style: "padding:0 16px 16px" }, decided.map(function (a) { return item(a, false); }))) : null,
       // the representative's own suggestions (guidelines and ideas) wait here too, so every AI suggestion is decided in one page
-      h("h3", { class: "disc-head", text: "נציג ה-AI · הנחיות ורעיונות שהציע" }),
-      h("p", { class: "legend", text: "הנציג לומד את השפה והסגנון של בית המדרש ומציע לעצמו הנחיות ורעיונות. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
+      h("h3", { class: "disc-head", text: "עוזר AI · הנחיות ורעיונות שהציע" }),
+      h("p", { class: "legend", text: "עוזר AI לומד את השפה והסגנון של בית המדרש ומציע לעצמו הנחיות ורעיונות. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
       h("div", { class: "panel" }, h("h4", null, "ממתינות לאישור (" + (state.proposals || []).length + ")"), h("div", { style: "padding:0 16px 14px" }, aiPropList()),
         h("div", { class: "row", style: "padding:0 16px 14px" },
           h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "train", tab: "learn" }); } }, "הנחיות פעילות, רעיונות שאושרו ולמידה מהפורומים"))));
@@ -15690,7 +15699,10 @@ function renderThreadBody(s, t) {
       h("div", { class: "head" }, sign, h("h2", { text: "עוזר AI" })),
       h("p", { class: "ai-hub-lead", text: "כל מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
       h("div", { class: "ai-hub-main" },
-        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
+        h("div", { class: "ai-hub-acts" },
+          h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
+          // the credits (Moshe 24.11.2026, the site review, item 8): here too, beside the side bar's line ("זה בסדר שזה כפול")
+          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null),
         h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
@@ -16084,14 +16096,14 @@ function renderThreadBody(s, t) {
           added++;
         });
         save();
-        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
+        if (!quiet) toast(added ? "עוזר AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
       })
       .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
       .then(function () { ui.learning = false; render(); });
   }
 
   // ---------- credits: each person pays for their own AI use ----------
-  var PRICE_LABEL = { tsrc: "מקורות שכדאי להכיר", faces: "הצעת ״שבעים פנים״ בדיון", ask: "שאלה לעוזר", post: "בקשה מהנציג לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
+  var PRICE_LABEL = { tsrc: "מקורות שכדאי להכיר", faces: "הצעת ״שבעים פנים״ בדיון", ask: "שאלה לעוזר", post: "בקשה מעוזר AI לכתוב בשרשור", summary: "סיכום", digest: "פסקה אישית במייל השבועי", learn: "לימוד הפורומים והצעות", tags: "הצעת תוויות לשרשורים", sheet: "הכנת דף מקורות לשיעור",
     daf: "ביאור קצר לקטע מהדף", dafdeep: "עיון מעמיק בקטע מהדף", chazara: "שאלות חזרה על דפי היום", title: "הצעת כותרת לשרשור", flag: "בדיקת הודעות בבית המדרש", advise: "היועץ החכם: סקירה שבועית", invite: "ניסוח הזמנה להצטרפות", monthly: "סיכום חודשי: מה למדנו החודש" };
   // simple tasks go to Gemini's free tier, deep ones to Claude with credits; the management may move any of them (same table in site/functions/ai)
   var AI_ROUTES = { tags: "gemini", learn: "gemini", title: "gemini", flag: "gemini", chazara: "gemini", daf: "gemini", advise: "gemini", invite: "gemini", monthly: "gemini", views: "gemini", chorus: "gemini", faces: "gemini", tsrc: "gemini", srcfind: "gemini",
@@ -16144,7 +16156,7 @@ function renderThreadBody(s, t) {
     var cur = myEngine();
     return h("div", { class: "engine-pick" },
       h("span", { class: "engine-lbl", text: "מי עונה" }),
-      h("div", { class: "seg", role: "group", "aria-label": "המנוע שעונה" }, [["claude", "Claude · בקרדיטים"], ["gemini", "Gemini · חינם"]].map(function (x) {
+      h("div", { class: "seg", role: "group", "aria-label": "המנוע שעונה" }, [["claude", "בקרדיטים"], ["gemini", "חינם"]].map(function (x) {
         return h("button", { type: "button", "aria-pressed": cur === x[0] ? "true" : "false", title: x[0] === "gemini" ? "חינם, עם מכסה יומית. נשמר כבחירה שלך." : "מעמיק יותר, משלמים בקרדיטים. נשמר כבחירה שלך.", onclick: function () { setEngine(x[0], opts && opts.after); } }, x[1]);
       })));
   }
@@ -16308,7 +16320,7 @@ function renderThreadBody(s, t) {
     var uses = [
       ["ask", "שאלה", "שואלים בחלונית העוזר על הדיון או השיחה הפתוחים: הבהרה, מקורות, עמדות הצדדים."],
       ["summary", "סיכום", "מסכם דיון ארוך, או מכין את מפת העמדות שלו: מה העמדות, מה המקורות, ומה נשאר פתוח."],
-      ["post", "כתיבה בשרשור", "מבקשים מהנציג לכתוב הודעה בדיון עצמו, בשמו, כשרוצים שכולם יראו את התשובה."],
+      ["post", "כתיבה בשרשור", "מבקשים מעוזר AI לכתוב הודעה בדיון עצמו, בשמו, כשרוצים שכולם יראו את התשובה."],
       ["sheet", "דף מקורות", "מכין דף מקורות לשיעור או לערב עיון, עם שאלות לדיון."],
       ["title", "כותרת", "מציע כותרת לדיון חדש."]
     ].filter(function (u) { return aiFeat(u[0]); });
@@ -16322,25 +16334,25 @@ function renderThreadBody(s, t) {
       { t: "מה חינם", body: function () {
         var free = uses.filter(function (u) { return routeFree(u[0]); });
         return [
-          free.length ? h("p", null, "את הפעולות האלה עושה ", ltr("Gemini"), " של Google, בלי קרדיטים: ", free.map(function (u) { return u[1]; }).join(", "), ".") : h("p", { text: "כרגע כל הפעולות של העוזר נעשות בקרדיטים." }),
+          free.length ? h("p", null, "הפעולות האלה חינם, בלי קרדיטים: ", free.map(function (u) { return u[1]; }).join(", "), ".") : h("p", { text: "כרגע כל הפעולות של העוזר נעשות בקרדיטים." }),
           h("p", { text: "בחינם יש מכסה: עד " + per + " פניות ביום לכל חבר, ומכסה יומית משותפת לכל בית המדרש. כשהיא נגמרת, היא חוזרת למחרת בבוקר." }),
-          h("p", { text: "מי שרוצה, יכול לשלוח גם שאלה מעמיקה ל-Gemini, ולא לשלם עליה. על זה בהמשך הסיור." })]; } },
+          h("p", { text: "מי שרוצה, יכול לשלוח גם שאלה מעמיקה בחינם, ולא לשלם עליה. על זה בהמשך הסיור." })]; } },
       { t: "מה בקרדיטים", body: function () {
         var paid = uses.filter(function (u) { return !routeFree(u[0]); });
         return [
-          paid.length ? h("p", null, "הפעולות המעמיקות נעשות ב-", ltr("Claude"), " של Anthropic, ומשלמים עליהן בקרדיטים: ", paid.map(function (u) { return u[1]; }).join(", "), ".") : h("p", { text: "כרגע אין פעולות שעולות קרדיטים." }),
-          h("p", { text: "קרדיט שווה " + credit + ". כל תשובה מחויבת לפי מה שעלתה בפועל, בלי רווח, ועוד תוספת קטנה שמכסה מע״מ, שער דולר ועיגול." }),
+          paid.length ? h("p", null, "הפעולות המעמיקות נעשות בקרדיטים: ", paid.map(function (u) { return u[1]; }).join(", "), ".") : h("p", { text: "כרגע אין פעולות שעולות קרדיטים." }),
+          h("p", { text: "קרדיט שווה " + credit + ". כל תשובה מחויבת לפי העלות בפועל. התוספת מכסה מע״מ ושער, לא רווח." }),
           h("p", { text: "החיוב נעשה רק אחרי שהתשובה הגיעה. אם משהו נכשל, לא מחויבים. הקרדיטים אישיים, ואף פעם לא נגבה ממך בלי שידעת." })]; } },
       { t: "כל אפשרות, ולמה היא", body: function () { return [
         h("table", { class: "price-table tour-uses" }, h("tbody", null, uses.map(function (u) {
           return h("tr", null, h("td", null, h("b", { text: u[1] }), h("span", { class: "tour-use", text: u[2] })), h("td", { class: "num", text: cost(u[0]) }));
         }))),
         h("p", { class: "legend", text: "המחירים משוערים: שאלה קצרה עולה פחות, ודיון ארוך יותר." })]; } },
-      { t: "Gemini במקום Claude, לפי בחירתך", body: function () { return b.memberGemini === false ? [h("p", { text: "ההנהלה קבעה שהפעולות המעמיקות נעשות רק ב-Claude." })] : [
-        h("p", null, "לכל שאלה אפשר לבחור מי יענה. ", ltr("Gemini"), " חינם, והתשובות שלו קצרות ופשוטות יותר, בתוך המכסה היומית. ", ltr("Claude"), " מעמיק יותר, ועולה קרדיטים."),
+      { t: "חינם או בקרדיטים, לפי בחירתך", body: function () { return b.memberGemini === false ? [h("p", { text: "ההנהלה קבעה שהפעולות המעמיקות נעשות רק בקרדיטים." })] : [
+        h("p", { text: "לכל שאלה אפשר לבחור. חינם: תשובה קצרה ופשוטה יותר, בתוך המכסה היומית. בקרדיטים: תשובה מעמיקה יותר." }),
         h("p", { text: "הבחירה נשמרת אצלך, ואפשר להחליף אותה בכל רגע: מתחת לתיבת השאלה בחלונית העוזר, ופה." }),
         engineRow(),
-        h("p", { class: "legend", text: "בשירות החינמי של Gemini, Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. תוכן ממרחב פרטי נשלח רק באישורך, ובכל פעם החלון אומר לאן הוא נשלח." })]; } },
+        h("p", { class: "legend", text: "בשירות החינמי, Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. תוכן ממרחב פרטי נשלח רק באישורך, ובכל פעם החלון אומר לאן הוא נשלח." })]; } },
       { t: "קונים, ורואים את היתרה", body: function () { return [
         h("p", { text: "היתרה מופיעה בראש חלונית העוזר ובדף הקרדיטים. שם בוחרים חבילה, או כותבים סכום משלך, ורואים את הסכום המדויק לתשלום לפני שמשלמים." }),
         h("p", { text: "הקרדיטים נוספים ליתרה כשהתשלום מאושר. ״סכום אחר״ הוא רק עוד דרך לבחור סכום." })]; } }
@@ -16410,8 +16422,8 @@ function renderThreadBody(s, t) {
       h("div", { class: "credits-sheet" },
       h("div", { class: "credits-head" },
         h("div", null,
-          h("h3", { text: "קרדיטים לעוזר ה-AI" }),
-          h("p", { text: "קרדיט שווה " + (b.agorot === 1 ? "אגורה אחת" : b.agorot + " אגורות") + ". כל פעולה מחויבת לפי מה שעלתה בפועל, בלי רווח, ועוד " + marginPct() + "% שמכסים מע״מ, שער דולר ועיגול. הקרדיטים אישיים." }),
+          h("h3", { text: "קרדיטים לעוזר AI" }),
+          h("p", { text: "קרדיט שווה " + (b.agorot === 1 ? "אגורה אחת" : b.agorot + " אגורות") + ". כל פעולה מחויבת לפי העלות בפועל. התוספת (" + marginPct() + "%) מכסה מע״מ ושער, לא רווח. הקרדיטים אישיים." }),
           h("button", { class: "act credits-guide", type: "button", onclick: function () { closeModal(); openAiTour(); } }, "סיור: מה חינם, מה בקרדיטים, ולמה כל אפשרות")),
         h("div", { class: "credits-balance" }, h("span", { text: "היתרה שלך" }), h("b", { text: String(balance()) }), h("small", { text: "קרדיטים" }))),
       m.need ? h("p", { class: "credits-need", text: "אין לך מספיק קרדיטים ל" + PRICE_LABEL[m.need] + ". פעולה כזו עולה בדרך כלל כ-" + price(m.need) + " קרדיטים, ויש לך " + balance() + "." }) : null,
@@ -16458,7 +16470,7 @@ function renderThreadBody(s, t) {
         h("table", { class: "price-table" },
           h("tbody", null, Object.keys(PRICE_LABEL).filter(function (k) { return k !== "learn" && k !== "tags" || isAdmin(); }).map(function (k) {
             var free = aiFeat(k) && billing().routes && billing().routes[k] === "gemini";
-            return h("tr", null, h("td", { text: PRICE_LABEL[k] }), h("td", { class: "num", text: free ? "חינם, ב-Gemini" : "כ-" + price(k) + " קרדיטים (" + nis(price(k) * b.agorot / 100) + ")" }));
+            return h("tr", null, h("td", { text: PRICE_LABEL[k] }), h("td", { class: "num", text: free ? "חינם" : "כ-" + price(k) + " קרדיטים (" + nis(price(k) * b.agorot / 100) + ")" }));
           }))),
         h("p", { class: "credits-note", text: "המספרים משוערים: שאלה קצרה תעלה פחות, וסיכום של דיון ארוך יעלה יותר. החיוב נעשה רק אחרי שהתשובה התקבלה, ואם משהו נכשל לא מחויבים." })),
       used.length ? h("details", { class: "credits-more" },
@@ -16906,7 +16918,7 @@ function renderThreadBody(s, t) {
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "ניהול תוכן" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
       h("div", { class: "panel" }, h("h4", null, "תוויות נושא שממתינות לאישור (" + pending.length + ")"),
-        h("p", { class: "sub", text: "תוויות שהציעו הכותבים או נציג ה-AI. הן מופיעות לציבור רק אחרי אישור." }),
+        h("p", { class: "sub", text: "תוויות שהציעו הכותבים או עוזר AI. הן מופיעות לציבור רק אחרי אישור." }),
         h("div", { style: "padding:0 16px 10px" }, aiUse("tags", null) ? h("button", { class: "btn quiet sm ai-ask", type: "button", disabled: !!ui.tagging, onclick: function () { suggestTags(false); } },
           ui.tagging ? "מסווג…" : "✦ הצעת תוויות לשרשורים בלי נושא" + (freeAI("tags") ? "" : " (כ-" + price("tags") + " קרדיטים)")) : null),
         pending.length ? h("ul", { class: "guides props", style: "padding:0 16px 16px" }, pending.map(function (t) {
@@ -16916,7 +16928,7 @@ function renderThreadBody(s, t) {
               h("input", { type: "checkbox", value: c, checked: t.tagSuggest.tags.indexOf(c) !== -1 }), c, state.categories.indexOf(c) === -1 ? h("span", { class: "new-pill", style: "font-size:.66rem;padding:0 6px", text: "תגית חדשה" }) : null);
           }));
           return h("li", null,
-            h("span", { class: "scope", text: (t.tagSuggest.by === AI ? "הצעת נציג ה-AI" : "הצעת " + user(t.tagSuggest.by).name) + " · " + spaceTitleNeutral(space(t.spaceId)) }),
+            h("span", { class: "scope", text: (t.tagSuggest.by === AI ? "הצעה של עוזר AI" : "הצעת " + user(t.tagSuggest.by).name) + " · " + spaceTitleNeutral(space(t.spaceId)) }),
             h("b", { text: t.title }),
             t.tagSuggest.reason ? h("small", { text: "למה: " + t.tagSuggest.reason }) : null,
             picks,
@@ -17315,7 +17327,7 @@ function renderThreadBody(s, t) {
     });
     if (FEATURES.ai) {
       (state.proposals || []).forEach(function (p) {
-        out.push({ key: "prop:" + p.id, kind: p.kind === "idea" ? "רעיון מנציג ה-AI" : "הנחיה לנציג ה-AI", title: snippet(p.text, 110),
+        out.push({ key: "prop:" + p.id, kind: p.kind === "idea" ? "רעיון מעוזר AI" : "הנחיה לעוזר AI", title: snippet(p.text, 110),
           why: p.reason ? "למה: " + snippet(p.reason, 140) : p.kind === "idea" ? "אחרי אישור המנהל מבצע" : "חלה על: " + scopeLabel(p.scope),
           details: function () { return [h("p", { text: p.text }), p.reason ? h("p", { class: "where", text: "למה: " + p.reason }) : null,
             h("button", { class: "act", type: "button", onclick: function () { go("__advice"); } }, "לעריכת הנוסח לפני אישור")]; },
@@ -17388,7 +17400,7 @@ function renderThreadBody(s, t) {
   }
   function weekFixes(w) {
     var out = ((w.note && w.note.fixes) || []).map(String);
-    (w.ideas_done || []).forEach(function (i) { out.push("רעיון של נציג ה-AI בוצע: " + snippet(i.text, 90)); });
+    (w.ideas_done || []).forEach(function (i) { out.push("רעיון של עוזר AI בוצע: " + snippet(i.text, 90)); });
     if (w.bugs_fixed) out.push(w.bugs_fixed === 1 ? "תקלה אחת שחברים נתקלו בה תוקנה" : w.bugs_fixed + " תקלות שחברים נתקלו בהן תוקנו");
     return out;
   }
@@ -17454,7 +17466,7 @@ function renderThreadBody(s, t) {
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); })]),
       F("content", "תוכן ופורומים", "דיווחים, תגיות, מה שנמחק, ומה שעומד בראש דף הבית", [
-        K("תוכן ודיווחים", "הודעות שדווחו, ותגיות שהציע הנציג", function () { go("__mod"); }),
+        K("תוכן ודיווחים", "הודעות שדווחו, ותגיות שהציע עוזר AI", function () { go("__mod"); }),
         K("תגיות", "הוספה, עריכה והסרה של תגיות הנושא", function () { go("__tags"); }, 0, !!FEATURES.tags),
         K("שרשורים שנמחקו", "מה שנמחק בשקט, עם אפשרות לשחזר", function () { hiddenList = null; go("__hidden"); }),
         K("מרחבים פרטיים", "צפייה בפורומים ובשיחות הפרטיים, בלי להשתתף", function () { go("__spaces"); }),
@@ -17466,10 +17478,10 @@ function renderThreadBody(s, t) {
       F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
         K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
         K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),
-      F("ai", "נציג ה-AI", "היועץ, ההצעות, התגיות שהנציג מציע וההגדרות שלו", [
-        K("יועץ ה-AI", "ההצעות של היועץ ושל הנציג, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
-        K("תגיות שהציע נציג ה-AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
-        K("ניהול נציג ה-AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+      F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
+        K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
+        K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
+        K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
         K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
       F("faults", "תקלות ופניות", "מה שהחברים כותבים להנהלה, והתקלות באתר ומה שתוקן", [
         K("תקלות ותיקונים", "דיווחי החברים על תקלות, מה שהאתר נתקל בו, ומה כבר תוקן. בחלון אחד", function () { go("__bugs"); }),
@@ -18006,7 +18018,7 @@ function renderThreadBody(s, t) {
             }),
             h("label", { class: "field", for: "gemini-model" }, "דגם Gemini", h("input", { type: "text", id: "gemini-model", dir: "ltr", value: b.geminiModel, style: "width:170px" }))),
           h("span", { class: "legend", text: "משימה שמסומנת Gemini לא עולה כלום ולא יורדת מהקרדיטים, אבל יש לה מכסה יומית. משימה שמסומנת Claude משולמת בקרדיטים של מי שביקש אותה. ההמלצה: הדברים הפשוטים ב-Gemini, והעמוקים ב-Claude." }),
-          h("span", { class: "legend", text: "במכסה החינמית Google רשאית להשתמש במה שנשלח אליה לשיפור המוצרים שלה. לכן נשלחים רק הפורומים הפתוחים, ושמות החברים מוחלפים בכינויים. פורום או צ'אט פרטי נשלח רק אם החבר אישר זאת באותו רגע. את המכסות קובעים בהגדרות נציג ה-AI." }),
+          h("span", { class: "legend", text: "במכסה החינמית Google רשאית להשתמש במה שנשלח אליה לשיפור המוצרים שלה. לכן נשלחים רק הפורומים הפתוחים, ושמות החברים מוחלפים בכינויים. פורום או צ'אט פרטי נשלח רק אם החבר אישר זאת באותו רגע. את המכסות קובעים בהגדרות של עוזר AI." }),
           h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: function () {
             Object.keys(AI_ROUTES).forEach(function (k) { b.routes[k] = document.getElementById("route-" + k).value; });
             var gm = document.getElementById("gemini-model").value.trim();
@@ -19953,11 +19965,11 @@ function renderThreadBody(s, t) {
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     return h("div", { class: "ai-req" },
       h("b", { text: "בקשה מ" + aiCfg().name }),
-      h("span", { class: "where", text: "הנציג יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
+      h("span", { class: "where", text: "עוזר AI יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
       ta, triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
-        h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה לנציג")));
+        h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה לעוזר AI")));
   }
   function askPublic(s, t, request, replyToId, ok) {
     if (!needSample()) return;
@@ -20075,7 +20087,7 @@ function renderThreadBody(s, t) {
     // the demonstration (kikar.html without login) shows how the offer looks, with a fixed example
     if (!LIVE) { P[titleId] = { title: "לימוד בשעת הסעודה: מצווה או זלזול?", open: "האם מותר ללמוד בשעת הסעודה, או שיש בזה זלזול בברכה ובסעודה עצמה? אשמח לשמוע מקורות לכאן ולכאן." }; renderMain(); return; }
     if ((P[titleId] && P[titleId].busy) || !needSample()) return;
-    if (body.trim().length < 20) { err.textContent = "כתוב קודם את מה שרצית לשאול, והנציג יציע לו ניסוח."; return; }
+    if (body.trim().length < 20) { err.textContent = "כתוב קודם את מה שרצית לשאול, ועוזר AI יציע לו ניסוח."; return; }
     if (!ok) return aiGate("title", [s], function (c) { helpPhrase(s, titleId, bodyId, err, { consent: c }); });
     if (!charge("title")) return;
     aiBegin();
@@ -22422,7 +22434,7 @@ function renderThreadBody(s, t) {
     pShow();
     function saveCfg(e) {
       e.preventDefault();
-      if (!nameIn.value.trim()) { err.textContent = "תן לנציג שם."; return; }
+      if (!nameIn.value.trim()) { err.textContent = "תן לעוזר AI שם."; return; }
       Object.keys(pe.drafts).forEach(function (k) {
         var v = String(pe.drafts[k] || "").trim();
         if (!v || v === pDefault(k).trim()) delete c.prompts[k]; else c.prompts[k] = v.slice(0, 6000);
@@ -22444,20 +22456,20 @@ function renderThreadBody(s, t) {
       c.spaces = {}; c.users = {};
       form.querySelectorAll('input[data-k="space"]').forEach(function (i) { if (!i.checked) c.spaces[i.value] = false; });
       form.querySelectorAll('input[data-k="user"]').forEach(function (i) { if (!i.checked) c.users[i.value] = false; });
-      adminLog("עדכן את הגדרות נציג ה-AI"); save(); render(); toast("הגדרות הנציג נשמרו");
+      adminLog("עדכן את ההגדרות של עוזר AI"); save(); render(); toast("ההגדרות של עוזר AI נשמרו");
     }
     var form = h("form", { class: "main", style: "gap:14px", onsubmit: saveCfg },
       h("label", { class: "pref", for: "ai-on", style: "padding:0" }, on,
-        h("span", null, h("b", null, "הנציג פעיל ברשת"), h("small", { text: "כשהוא כבוי, הוא לא זמין לאף אחד, כולל סיכומים." }))),
-      h("label", { class: "field", for: "ai-name" }, "שם הנציג", nameIn),
+        h("span", null, h("b", null, "עוזר AI פעיל ברשת"), h("small", { text: "כשהוא כבוי, הוא לא זמין לאף אחד, כולל סיכומים." }))),
+      h("label", { class: "field", for: "ai-name" }, "השם של עוזר AI", nameIn),
       h("label", { class: "field", for: "ai-prof" }, "פרופיל: מי הוא ומה תפקידו", prof),
       h("label", { class: "field", for: "ai-style" }, "סגנון והוראות כלליות", style),
       h("div", { class: "rules-box" },
-        h("b", { text: "הוראות לנציג" }),
+        h("b", { text: "הוראות לעוזר AI" }),
         h("label", { class: "field", for: "ai-ans" }, "איך להשיב לשאלות", ansR),
         h("label", { class: "field", for: "ai-sum" }, "איך לסכם דיונים ותקופות", sumR),
         h("label", { class: "pref", for: "ai-pubon", style: "padding:0" }, pubOn,
-          h("span", null, h("b", null, "מותר לבקש מהנציג לכתוב בשרשור"), h("small", { text: "חברים יוכלו לבקש ממנו לפרסם בדיון את דעתו או מידע, תחת השם ״" + c.name + "״." }))),
+          h("span", null, h("b", null, "מותר לבקש מעוזר AI לכתוב בשרשור"), h("small", { text: "חברים יוכלו לבקש ממנו לפרסם בדיון את דעתו או מידע, תחת השם ״" + c.name + "״." }))),
         h("label", { class: "field", for: "ai-pub" }, "איך לכתוב כשהוא מפרסם בשרשור", pubR)),
       h("div", { class: "field" }, "זמין בפורומים ובשיחות", h("div", { class: "pick" }, spaceBoxes)),
       h("div", { class: "field" }, "רשאים לפנות אליו", h("div", { class: "pick" }, userBoxes)),
@@ -22521,7 +22533,7 @@ function renderThreadBody(s, t) {
     // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
     state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
     (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
-    adminLog("דחה הצעה של נציג ה-AI: ״" + snippet(p.text, 60) + "״");
+    adminLog("דחה הצעה של עוזר AI: ״" + snippet(p.text, 60) + "״");
     save(); render(); toast("ההצעה נדחתה");
   }
   function aiPropApprove(p, text) {
@@ -22530,7 +22542,7 @@ function renderThreadBody(s, t) {
     if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
     else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
     state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
+    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מעוזר AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לעוזר AI");
     save();
     // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
     render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
@@ -22567,16 +22579,16 @@ function renderThreadBody(s, t) {
       [["settings", "הגדרות ופרופיל"], ["learn", "הנחיות והצעות" + (props.length ? " (" + props.length + ")" : "")]].map(function (x) {
         return h("button", { type: "button", "aria-pressed": tab === x[0] ? "true" : "false", onclick: function () { m.tab = x[0]; renderModal(); } }, x[1]);
       }));
-    if (tab === "settings") return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
-      h("h3", { text: "ניהול נציג ה-AI" }), tabs, aiSettings(),
+    if (tab === "settings") return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול עוזר AI" },
+      h("h3", { text: "ניהול עוזר AI" }), tabs, aiSettings(),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
     // only what the manager has not done yet; a done idea leaves the list (update-132)
     var ideas = (state.aiIdeas || []).filter(function (i) { return !i.done; });
 
-    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
-      h("h3", { text: "ניהול נציג ה-AI" }),
+    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול עוזר AI" },
+      h("h3", { text: "ניהול עוזר AI" }),
       tabs,
-      h("p", { text: "הנציג לומד את השפה, הסגנון והכיוון של בית המדרש ושל כל פורום, מנסח לעצמו הנחיות ומציע רעיונות לשיפור. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
+      h("p", { text: "עוזר AI לומד את השפה, הסגנון והכיוון של בית המדרש ושל כל פורום, מנסח לעצמו הנחיות ומציע רעיונות לשיפור. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
       ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת ועוד בביצוע" }),
         h("ul", { class: "guides" }, ideas.map(function (i) {
           return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + " · אצל המנהל, בביצוע" })),

@@ -256,7 +256,7 @@
     pShow();
     function saveCfg(e) {
       e.preventDefault();
-      if (!nameIn.value.trim()) { err.textContent = "תן לנציג שם."; return; }
+      if (!nameIn.value.trim()) { err.textContent = "תן לעוזר AI שם."; return; }
       Object.keys(pe.drafts).forEach(function (k) {
         var v = String(pe.drafts[k] || "").trim();
         if (!v || v === pDefault(k).trim()) delete c.prompts[k]; else c.prompts[k] = v.slice(0, 6000);
@@ -278,20 +278,20 @@
       c.spaces = {}; c.users = {};
       form.querySelectorAll('input[data-k="space"]').forEach(function (i) { if (!i.checked) c.spaces[i.value] = false; });
       form.querySelectorAll('input[data-k="user"]').forEach(function (i) { if (!i.checked) c.users[i.value] = false; });
-      adminLog("עדכן את הגדרות נציג ה-AI"); save(); render(); toast("הגדרות הנציג נשמרו");
+      adminLog("עדכן את ההגדרות של עוזר AI"); save(); render(); toast("ההגדרות של עוזר AI נשמרו");
     }
     var form = h("form", { class: "main", style: "gap:14px", onsubmit: saveCfg },
       h("label", { class: "pref", for: "ai-on", style: "padding:0" }, on,
-        h("span", null, h("b", null, "הנציג פעיל ברשת"), h("small", { text: "כשהוא כבוי, הוא לא זמין לאף אחד, כולל סיכומים." }))),
-      h("label", { class: "field", for: "ai-name" }, "שם הנציג", nameIn),
+        h("span", null, h("b", null, "עוזר AI פעיל ברשת"), h("small", { text: "כשהוא כבוי, הוא לא זמין לאף אחד, כולל סיכומים." }))),
+      h("label", { class: "field", for: "ai-name" }, "השם של עוזר AI", nameIn),
       h("label", { class: "field", for: "ai-prof" }, "פרופיל: מי הוא ומה תפקידו", prof),
       h("label", { class: "field", for: "ai-style" }, "סגנון והוראות כלליות", style),
       h("div", { class: "rules-box" },
-        h("b", { text: "הוראות לנציג" }),
+        h("b", { text: "הוראות לעוזר AI" }),
         h("label", { class: "field", for: "ai-ans" }, "איך להשיב לשאלות", ansR),
         h("label", { class: "field", for: "ai-sum" }, "איך לסכם דיונים ותקופות", sumR),
         h("label", { class: "pref", for: "ai-pubon", style: "padding:0" }, pubOn,
-          h("span", null, h("b", null, "מותר לבקש מהנציג לכתוב בשרשור"), h("small", { text: "חברים יוכלו לבקש ממנו לפרסם בדיון את דעתו או מידע, תחת השם ״" + c.name + "״." }))),
+          h("span", null, h("b", null, "מותר לבקש מעוזר AI לכתוב בשרשור"), h("small", { text: "חברים יוכלו לבקש ממנו לפרסם בדיון את דעתו או מידע, תחת השם ״" + c.name + "״." }))),
         h("label", { class: "field", for: "ai-pub" }, "איך לכתוב כשהוא מפרסם בשרשור", pubR)),
       h("div", { class: "field" }, "זמין בפורומים ובשיחות", h("div", { class: "pick" }, spaceBoxes)),
       h("div", { class: "field" }, "רשאים לפנות אליו", h("div", { class: "pick" }, userBoxes)),
@@ -355,7 +355,7 @@
     // a rejected suggestion is kept apart (update-155), so the learning never suggests it again
     state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
     (state.proposalsRejected = state.proposalsRejected || []).push(Object.assign({}, p, { rejected: Date.now() }));
-    adminLog("דחה הצעה של נציג ה-AI: ״" + snippet(p.text, 60) + "״");
+    adminLog("דחה הצעה של עוזר AI: ״" + snippet(p.text, 60) + "״");
     save(); render(); toast("ההצעה נדחתה");
   }
   function aiPropApprove(p, text) {
@@ -364,7 +364,7 @@
     if (p.kind === "idea") { idea = (state.aiIdeas || []).find(function (x) { return x.text === text; }) || null; if (!idea) { idea = { id: uid("i"), text: text, reason: p.reason, ts: Date.now() }; (state.aiIdeas = state.aiIdeas || []).push(idea); } idea.sent = Date.now(); idea.done = null; }
     else state.guides.push({ id: uid("g"), scope: p.scope, author: state.me, ts: Date.now(), text: text, learned: true });
     state.proposals = state.proposals.filter(function (x) { return x.id !== p.id; });
-    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מנציג ה-AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לנציג ה-AI");
+    adminLog(p.kind === "idea" ? "אישר רעיון לשיפור מעוזר AI: ״" + snippet(text, 60) + "״" : "אישר הנחיה לעוזר AI");
     save();
     // an approved idea needs no copying to Claude any more (Moshe 18.11.2026; update-132) it goes to the manager by itself: the site check reads the approved ideas not done yet
     render(); toast(idea ? "הרעיון אושר ועבר למנהל לביצוע" : "ההנחיה אושרה ונכנסה לתוקף");
@@ -401,16 +401,16 @@
       [["settings", "הגדרות ופרופיל"], ["learn", "הנחיות והצעות" + (props.length ? " (" + props.length + ")" : "")]].map(function (x) {
         return h("button", { type: "button", "aria-pressed": tab === x[0] ? "true" : "false", onclick: function () { m.tab = x[0]; renderModal(); } }, x[1]);
       }));
-    if (tab === "settings") return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
-      h("h3", { text: "ניהול נציג ה-AI" }), tabs, aiSettings(),
+    if (tab === "settings") return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול עוזר AI" },
+      h("h3", { text: "ניהול עוזר AI" }), tabs, aiSettings(),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה")));
     // only what the manager has not done yet; a done idea leaves the list (update-132)
     var ideas = (state.aiIdeas || []).filter(function (i) { return !i.done; });
 
-    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול נציג ה-AI" },
-      h("h3", { text: "ניהול נציג ה-AI" }),
+    return h("div", { class: "modal wide", role: "dialog", "aria-modal": "true", "aria-label": "ניהול עוזר AI" },
+      h("h3", { text: "ניהול עוזר AI" }),
       tabs,
-      h("p", { text: "הנציג לומד את השפה, הסגנון והכיוון של בית המדרש ושל כל פורום, מנסח לעצמו הנחיות ומציע רעיונות לשיפור. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
+      h("p", { text: "עוזר AI לומד את השפה, הסגנון והכיוון של בית המדרש ושל כל פורום, מנסח לעצמו הנחיות ומציע רעיונות לשיפור. שום דבר לא נכנס לתוקף בלי אישור שלך." }),
       ideas.length ? h("div", null, h("h4", { text: "רעיונות שאישרת ועוד בביצוע" }),
         h("ul", { class: "guides" }, ideas.map(function (i) {
           return h("li", null, h("div", { class: "g" }, h("div", { text: i.text }), h("small", { text: dfmt.format(i.ts) + " · אצל המנהל, בביצוע" })),

@@ -364,7 +364,7 @@
             }),
             h("label", { class: "field", for: "gemini-model" }, "דגם Gemini", h("input", { type: "text", id: "gemini-model", dir: "ltr", value: b.geminiModel, style: "width:170px" }))),
           h("span", { class: "legend", text: "משימה שמסומנת Gemini לא עולה כלום ולא יורדת מהקרדיטים, אבל יש לה מכסה יומית. משימה שמסומנת Claude משולמת בקרדיטים של מי שביקש אותה. ההמלצה: הדברים הפשוטים ב-Gemini, והעמוקים ב-Claude." }),
-          h("span", { class: "legend", text: "במכסה החינמית Google רשאית להשתמש במה שנשלח אליה לשיפור המוצרים שלה. לכן נשלחים רק הפורומים הפתוחים, ושמות החברים מוחלפים בכינויים. פורום או צ'אט פרטי נשלח רק אם החבר אישר זאת באותו רגע. את המכסות קובעים בהגדרות נציג ה-AI." }),
+          h("span", { class: "legend", text: "במכסה החינמית Google רשאית להשתמש במה שנשלח אליה לשיפור המוצרים שלה. לכן נשלחים רק הפורומים הפתוחים, ושמות החברים מוחלפים בכינויים. פורום או צ'אט פרטי נשלח רק אם החבר אישר זאת באותו רגע. את המכסות קובעים בהגדרות של עוזר AI." }),
           h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: function () {
             Object.keys(AI_ROUTES).forEach(function (k) { b.routes[k] = document.getElementById("route-" + k).value; });
             var gm = document.getElementById("gemini-model").value.trim();
