@@ -728,11 +728,37 @@
         h("button", { class: asPage ? "btn btn-main" : "btn", type: "submit" }, "שמירה")));
   }
 
+  // two writings at once (Yossi 24.11.2026: "אי אפשר לכתוב שני פוסטים במקביל"): a new post's draft is one per place, so a second browser
+  // tab that opened the same place wrote over the first. Now a tab marks in this browser the places whose writing form it shows, every few
+  // seconds; a tab that opens a place another tab is writing in gets a draft of its own ("general~2"), and "הטיוטות שלי" lists both.
+  // A mark not renewed for two and a half minutes is free (a hidden tab renews it only once a minute)
+  var PUB_TAB = Math.random().toString(36).slice(2, 10), PUB_HOLD = "ladaat-pubhold", PUB_HOLD_MS = 150000;
+  function pubHolds() { try { return JSON.parse(localStorage.getItem(PUB_HOLD) || "{}") || {}; } catch (e) { return {}; } }
+  function pubHold(key, on) {
+    try {
+      var hs = pubHolds(), now = Date.now();
+      Object.keys(hs).forEach(function (k) { if (!hs[k] || now - hs[k].at > PUB_HOLD_MS) delete hs[k]; });
+      if (on) hs[key] = { tab: PUB_TAB, at: now }; else if (hs[key] && hs[key].tab === PUB_TAB) delete hs[key];
+      localStorage.setItem(PUB_HOLD, JSON.stringify(hs));
+    } catch (e) {}
+  }
+  function pubSlot(sid) {
+    ui.pubSlots = ui.pubSlots || {};
+    var hs = pubHolds(), now = Date.now(), k = ui.pubSlots[sid] || sid, n = 1;
+    function taken(x) { return hs[x] && hs[x].tab !== PUB_TAB && now - hs[x].at < PUB_HOLD_MS; }
+    if (taken(k)) { k = sid; while (taken(k)) k = sid + "~" + (++n); }
+    ui.pubSlots[sid] = k; pubHold(k, true);
+    return k;
+  }
+  function pubPlace(k) { return String(k).split("~")[0]; }
+  setInterval(function () { Object.keys(ui.pubSlots || {}).forEach(function (sid) { var k = ui.pubSlots[sid]; if (document.getElementById("nt-body-" + k)) pubHold(k, true); }); }, 5000);
+  window.addEventListener("pagehide", function () { Object.keys(ui.pubSlots || {}).forEach(function (sid) { pubHold(ui.pubSlots[sid], false); }); });
   function newThreadForm(s, fixedKind, opts) {
-    var titleId = "nt-title-" + s.id, bodyId = "nt-body-" + s.id, absId = "nt-abs-" + s.id, srcKey = "new-" + s.id;
+    var did = pubSlot(s.id);
+    var titleId = "nt-title-" + did, bodyId = "nt-body-" + did, absId = "nt-abs-" + did, srcKey = "new-" + did;
     var err = h("div", { class: "err", "aria-live": "polite" });
     // the draft keeps more than the words: the kind, the discussion types, the tags and the sources, one set per place (ui.drafts["nt-meta-…"])
-    var metaId = "nt-meta-" + s.id;
+    var metaId = "nt-meta-" + did;
     function meta() { try { return JSON.parse(ui.drafts[metaId] || "{}") || {}; } catch (e0) { return {}; } }
     function setMeta(patch) {
       var m = meta(); for (var k in patch) m[k] = patch[k];
@@ -844,7 +870,7 @@
           h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
         nav ? null : kindSeg),
       // "קול משותף" (Moshe 24.11.2026: "הרבה יותר אינטואיטיבי וברור"): one short line at the head of the page says what it is and how it goes
-      kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts["nt-title-" + s.id] || "")) ? h("p", { class: "chorus-intro" },
+      kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts[titleId] || "")) ? h("p", { class: "chorus-intro" },
         h("b", { text: "קול משותף: " }), "כותבים כאן שאלה אחת. כל חבר בקבוצה מוסיף לה משפט אחד, ובסוף נארגת מהמשפטים תשובה אחת משותפת.") : null,
       nav ? [bodyBlock, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock],
       moreBlock,
@@ -863,7 +889,8 @@
         h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
   }
   // publishing has its own page; buttons elsewhere just lead here
-  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; go("__publish"); }
+  // a draft just put in the place's own key (a sources sheet, a shared draft, "קול משותף") is opened there, unless another tab writes in it
+  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
   // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
   // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
   var PUB_DESTS = [["open", "בית המדרש", "book", "הפורום הפתוח לכולם"], ["chat", "הצ'אט", "chat", "הצ'אט הפתוח"], ["pforum", "פורום פרטי", "people", "לחבורה שלך"],
@@ -898,7 +925,7 @@
     else if (dest === "topic") {
       var topics = shownTags();
       sub = chips("נושא", topics, function (x) { return x; }, function (x) {
-        var mid = "nt-meta-general", m = {}; try { m = JSON.parse(ui.drafts[mid] || "{}") || {}; } catch (e0) { m = {}; }
+        var mid = "nt-meta-" + pubSlot("general"), m = {}; try { m = JSON.parse(ui.drafts[mid] || "{}") || {}; } catch (e0) { m = {}; }
         m.tags = [x]; m.kind = "thread"; ui.drafts[mid] = JSON.stringify(m); saveSoon();
       });
       body = ui.pubSub && general ? newThreadForm(general, "thread") : null;
@@ -937,13 +964,15 @@
   function wordCount(t) { var n = String(t || "").split(/\s+/).filter(Boolean).length; return n ? n + " מילים" : ""; }
   function draftsPanel(curId) {
     var ids = [];
-    Object.keys(ui.drafts || {}).forEach(function (k) { var m = /^nt-(?:title|body|abs)-(.+)$/.exec(k); if (m && ui.drafts[k] && ids.indexOf(m[1]) === -1 && space(m[1]) && canSee(space(m[1]))) ids.push(m[1]); });
+    // a key is a place, or a place's second draft from another tab ("general~2", newThreadForm)
+    Object.keys(ui.drafts || {}).forEach(function (k) { var m = /^nt-(?:title|body|abs)-(.+)$/.exec(k); if (m && ui.drafts[k] && ids.indexOf(m[1]) === -1 && space(pubPlace(m[1])) && canSee(space(pubPlace(m[1])))) ids.push(m[1]); });
     if (!ids.length) return null;
+    var curSlot = (ui.pubSlots || {})[curId] || curId;
     return h("div", { class: "panel drafts-panel" }, h("h4", null, "הטיוטות שלי"),
       h("ul", { class: "act-list" }, ids.map(function (id) {
         var title = (ui.drafts["nt-title-" + id] || "").trim(), body = (ui.drafts["nt-body-" + id] || "").trim();
-        var label = title || body.split(/\s+/).slice(0, 8).join(" ") || "טיוטה ללא כותרת", sp = space(id);
-        return h("li", null, h("button", { type: "button", "aria-current": id === curId ? "true" : "false", onclick: function () { ui.pubSpace = id; renderMain(); } },
+        var label = title || body.split(/\s+/).slice(0, 8).join(" ") || "טיוטה ללא כותרת", sp = space(pubPlace(id));
+        return h("li", null, h("button", { type: "button", "aria-current": id === curSlot ? "true" : "false", onclick: function () { ui.pubSpace = sp.id; (ui.pubSlots = ui.pubSlots || {})[sp.id] = id; renderMain(); } },
           h("span", { class: "nm", text: label }),
           h("span", { class: "where", text: (sp.public ? "בית המדרש" : sp.name) + (body ? " · " + wordCount(body) : "") })));
       })));
@@ -954,7 +983,7 @@
     var D = ui.drafts || {}, posts = [], replies = [], seen = {};
     Object.keys(D).forEach(function (k) {
       var m = /^nt-(?:title|body|abs|meta)-(.+)$/.exec(k);
-      if (m && D[k] && !seen[m[1]] && space(m[1]) && canSee(space(m[1]))) {
+      if (m && D[k] && !seen[m[1]] && space(pubPlace(m[1])) && canSee(space(pubPlace(m[1])))) {
         seen[m[1]] = true;
         var meta; try { meta = JSON.parse(D["nt-meta-" + m[1]] || "{}") || {}; } catch (e) { meta = {}; }
         var title = (D["nt-title-" + m[1]] || "").trim(), body = (D["nt-body-" + m[1]] || "").trim();
@@ -980,10 +1009,10 @@
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "הטיוטות שלי" }), h("span", { class: "chip pub", text: String(d.n) })),
       h("p", { class: "legend", text: LIVE && draftsMerge.done ? "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, רק לך, והן מחכות לך גם במחשב אחר שתיכנס ממנו. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." : "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." }),
       d.posts.length ? h("div", { class: "panel" }, h("h4", null, "פרסומים חדשים"), h("ul", { class: "feed" }, d.posts.map(function (x) {
-        var sp = space(x.sid), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
+        var sp = space(pubPlace(x.sid)), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
         var extras = [(x.meta.kind === "article" ? "מאמר" : null), (x.meta.flavors || []).map(function (k) { return FLAVORS[k]; }).join(" · ") || null, (x.meta.tags || []).length ? (x.meta.tags || []).join(", ") : null, x.body ? wordCount(x.body) : null].filter(Boolean);
         return row(label, (sp.public ? "בית המדרש" : sp.name) + (extras.length ? " · " + extras.join(" · ") : ""),
-          function () { ui.pubSpace = x.sid; ui.newKind = x.meta.kind || "thread"; go("__publish"); },
+          function () { ui.pubSpace = sp.id; ui.newKind = x.meta.kind || "thread"; (ui.pubSlots = ui.pubSlots || {})[sp.id] = x.sid; go("__publish"); },
           function () { discard(["nt-title-" + x.sid, "nt-body-" + x.sid, "nt-abs-" + x.sid, "nt-meta-" + x.sid]); });
       }))) : null,
       d.replies.length ? h("div", { class: "panel" }, h("h4", null, "תגובות והודעות"), h("ul", { class: "feed" }, d.replies.map(function (x) {

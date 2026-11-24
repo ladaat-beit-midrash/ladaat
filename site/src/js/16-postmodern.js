@@ -40,7 +40,7 @@
       return h("button", { type: "button", class: on ? "on" : null, title: info.label, "aria-label": info.label, "aria-pressed": on ? "true" : "false",
         onclick: function (ev) { ev.stopPropagation(); mnToggle(n, e); } }, icon(info.icon));
     }));
-    return [quick, pills ? h("div", { class: "mn-marks" }, pills) : null];
+    return [pills ? h("div", { class: "mn-marks" }, pills) : null, quick];
   }
   function marginEl(t, p) {
     if (!mnOk(t, p)) return null;
@@ -62,7 +62,9 @@
           return h("div", { class: "mn-note" },
             h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }),
               n.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(n.edited), text: "· נערך" }) : null, del),
-            editing ? mnEditBox(n) : mnText(n.text), editing ? null : mnMarks(n), editing ? null : mnActs(n), mnReplies(n));
+            // the marks come after the words (Yossi 24.11.2026: "השורה של לייקים נמצאת למעלה, צריך להוריד לאחרי ההודעה"): the pills under the
+            // note's words in the row of "השב", and the small quick row at that row's far side, when the pointer is over the note
+            editing ? mnEditBox(n) : mnText(n.text), editing ? null : mnActs(n, mnMarks(n)), mnReplies(n));
         }));
       }),
       draft ? mnComposer(p, draft) : null);
@@ -76,11 +78,25 @@
   // closes after it. A reply, an edit and the line all keep the place's own rules: they are read and written as the note is (update-231)
   var MN_REPLY_MAX = 500, MN_SHOWN = 3;
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
-  function mnActs(n) {
+  // "השב" tags the one answered (Yossi 24.11.2026: "צריך שכתיבת הערה בשוליים ותגובה יתייגו אוטומטית"): the line opens with "@name " of the
+  // note's writer, or of the reply's writer when "השב" is on a reply, so he hears of it; the tag may be erased like any word. Not one's own
+  // name, and not twice: a line that already holds that tag stays as it is
+  function mnReplyTo(n, who) {
+    var open = ui.mnReply === n.id && !who;
+    ui.mnReply = open ? null : n.id; ui.mnEdit = null;
+    if (!open && who && who !== state.me && !user(who).removed) {
+      var tag = "@" + user(who).name + " ", cur = (ui.mnReplyText = ui.mnReplyText || {})[n.id] || "", auto = ui.mnAutoTag = ui.mnAutoTag || {};
+      if (cur === auto[n.id]) cur = "";   // a tag put in a moment ago, nothing written after it: the new one takes its place
+      if (cur.indexOf(tag.trim()) === -1) { ui.mnReplyText[n.id] = cur ? cur.replace(/\s*$/, " ") + tag : tag; if (!cur) auto[n.id] = tag; }
+    }
+    renderMain();
+  }
+  function mnActs(n, marks) {
     return h("div", { class: "mn-acts" },
       // "השב" is the same sign as in the chat, the word on the pointer (Moshe 24.11.2026)
-      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, replyDownIc()),
-      n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); mnReplyTo(n, ui.mnReply === n.id ? null : n.by); } }, replyDownIc()),
+      n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null,
+      marks || null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
   function mnKeys(ta, send, close) {
@@ -117,7 +133,9 @@
           var cur = mnNow(n); cur.replies = (cur.replies || []).filter(function (x) { return x.id !== r.id; }); save(); renderMain();
         } }, "מחיקה") : null;
         return h("div", { class: "mn-reply" },
-          h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }), del),
+          h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
+            r.by !== state.me ? h("button", { type: "button", class: "mn-reply-ic mn-rreply", title: "השב", "aria-label": "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc()) : null,
+            del),
           mnText(r.text));
       }),
       more > 0 ? h("button", { class: "mn-more", type: "button", onclick: function (e) { e.stopPropagation(); (ui.mnAll = ui.mnAll || {})[n.id] = true; renderMain(); } },

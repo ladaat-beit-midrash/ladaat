@@ -325,6 +325,16 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-reply .mn-text { font-size: .82rem; line-height: 1.5; }
 .mn-reply .mn-del { opacity: 0; }
 .mn-reply:hover .mn-del, .mn-reply .mn-del:focus-visible, .mn-reply .mn-del.sure { opacity: 1; }
+/* the marks after the note's words (Yossi 24.11.2026): the pills in the row of "השב", and the quick row at its far side, quiet, without a frame,
+   shown while the pointer is over the note; it sits in the row, so nothing floats over the words above it */
+.mn-acts { align-items: center; flex-wrap: wrap; }
+.mn-acts .mn-marks { margin-top: 0; }
+html body .mn-note .mn-acts .mn-quick { position: static; margin-inline-start: auto; top: auto; left: auto; border: 0; background: none; box-shadow: none; padding: 0; }
+/* "השב" on a reply: the same small sign, shown with the reply's other quiet actions */
+.mn-reply .mn-rreply { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; opacity: 0; transition: opacity .2s; }
+.mn-reply .mn-rreply .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.mn-reply:hover .mn-rreply, .mn-reply .mn-rreply:focus-visible { opacity: 1; }
+.mn-reply .mn-rreply:hover { color: var(--accent); }
 .mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
 .mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }

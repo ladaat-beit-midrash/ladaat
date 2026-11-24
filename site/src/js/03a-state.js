@@ -72,15 +72,48 @@
   // the drafts and the assistant's talks kept in this browser go through the code lock when it is on (site/db.js vGet/vSet: sealed)
   function lsGet(k) { return LIVE && window.LADAAT_DB && window.LADAAT_DB.vGet ? window.LADAAT_DB.vGet(k) : localStorage.getItem(k); }
   function lsSet(k, v) { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.vSet) window.LADAAT_DB.vSet(k, v); else localStorage.setItem(k, v); }
+  // two tabs of one member (Yossi 24.11.2026: "אי אפשר לכתוב שני פוסטים במקביל. גזרתי והכול נהרס"): each tab wrote its whole set of drafts
+  // over the other's, in this browser and from there to the server, so a draft written in one tab was replaced by the other tab's old copy.
+  // A tab now remembers the drafts as it last read or wrote them (draftsBase). On each save, and when the other tab writes, a draft this
+  // tab did not change since takes the other tab's version; only what this tab itself changed is written over it
+  var draftsBase = null;
+  function draftsTabMerge() {
+    var me = state.me; state.drafts = state.drafts || {};
+    var cur = state.drafts[me] = state.drafts[me] || {}, adopted = [];
+    if (draftsBase) {
+      var other = null;
+      try { var l = JSON.parse(lsGet(KEY + ":local:" + me) || "null"); other = l && l.drafts ? (l.drafts[me] || {}) : null; } catch (e) { other = null; }
+      if (other) Object.keys(other).concat(Object.keys(draftsBase)).forEach(function (k) {
+        if (cur[k] !== draftsBase[k] || other[k] === draftsBase[k] || other[k] === cur[k]) return;
+        if (other[k] == null) delete cur[k]; else cur[k] = other[k];
+        adopted.push(k);
+      });
+    }
+    draftsBase = Object.assign({}, cur);
+    return adopted;
+  }
   function saveLocal() {
     if (!state.me) return;
-    try { lsSet(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
+    try { draftsTabMerge(); lsSet(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
     draftsSyncSoon();
   }
   function loadLocal() {
     try { var l = JSON.parse(lsGet(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
+    draftsBase = Object.assign({}, (state.drafts || {})[state.me] || {});
     draftsMerge(0);
   }
+  // the other tab saved: its drafts come in here (a box open on the screen shows the new words, unless the member is writing in it);
+  // under the code lock the new value is opened a moment later (site/db.js), so the merge waits for it
+  window.addEventListener("storage", function (e) {
+    if (!state.me || !draftsBase || !e.key || e.key !== KEY + ":local:" + state.me) return;
+    setTimeout(function () {
+      var ad = draftsTabMerge();
+      ad.forEach(function (k) {
+        var el = document.getElementById(k), a = document.activeElement;
+        if (el && el !== a && !el.contains(a) && "value" in el) el.value = ui.drafts && ui.drafts[k] || "";
+      });
+    }, 400);
+  });
   // ---------- drafts that move between computers (Moshe 15.11.2026; update-128) ----------
   // The drafts stay in this browser as before, and each one also goes to the server, private to the member. A shadow, kept here too, is
   // what this browser knows the server holds ({key: {v, at}}): a save sends only what differs from it (2 s after the last change), and
