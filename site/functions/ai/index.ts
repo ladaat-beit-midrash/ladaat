@@ -273,22 +273,30 @@ async function geminiRead(r: Response, onChunk?: (all: string) => void): Promise
   {
     if (onChunk && r.ok && r.body) {
       // the stream: "data: {...}" lines, each with the next piece; the answer is put together as if it came at once
-      let all = "", usage: any = null, rest = "";
+      let all = "", usage: any = null, rest = "", finish = "";
       const rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+      const take = (lines: string[]) => {
+        for (const line of lines) {
+          if (!line.startsWith("data:")) continue;
+          let c: any = null; try { c = JSON.parse(line.slice(5)); } catch { continue; }
+          all += (c?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+          if (c?.candidates?.[0]?.finishReason) finish = c.candidates[0].finishReason;
+          if (c?.usageMetadata) usage = c.usageMetadata;
+          try { onChunk(all); } catch { /* the live view never stops the answer */ }
+        }
+      };
       for (;;) {
         const { value, done } = await rd.read();
         if (done) break;
         rest += value;
         const lines = rest.split("\n"); rest = lines.pop() || "";
-        for (const line of lines) {
-          if (!line.startsWith("data:")) continue;
-          let c: any = null; try { c = JSON.parse(line.slice(5)); } catch { continue; }
-          all += (c?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
-          if (c?.usageMetadata) usage = c.usageMetadata;
-          try { onChunk(all); } catch { /* the live view never stops the answer */ }
-        }
+        take(lines);
       }
-      return { r, j: { candidates: [{ content: { parts: [{ text: all }] } }], usageMetadata: usage || {} } };
+      // the last piece, when the stream ends without a line break after it (Yossi's chat, 24.11.2026: answers cut in the middle of a word,
+      // "…אוכל להתייחס גם ל"): before this, it was left in "rest" and never read
+      if (rest.trim()) take([rest]);
+      if (!finish) console.error("gemini stream closed early", all.length);
+      return { r, j: { candidates: [{ content: { parts: [{ text: all }] }, finishReason: finish }], usageMetadata: usage || {} } };
     }
     const j = await r.json().catch(() => ({}));
     if (r.status === 429 || r.status === 503) throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה.");
@@ -353,6 +361,8 @@ const PROMPTS: Record<string, string> = {
     "בסיכום של השיחה או בחזרה עליה, אל תחזור על מראה מקום שהופיע בה, גם בהודעה קודמת שלך, אם אינך בטוח שהוא נכון: ספר במילים על מה דיברו. " +
     "תגובה להודעה שלך היא פנייה אליך: ענה עליה.\n" +
     "עשה בדיוק את מה שנכתב אליך, ורק אותו: אל תסכם כשלא ביקשו סיכום, ואל תוסיף הקדמה, הערה או תוספת שלא ביקשו.\n" +
+    "ההודעות בשמך בשיחה הן שלך, גם אלה שהנהלת בית המדרש כתבה בשמך (שאלה לחבר, בקשה שיבדוק משהו): כשהחבר עונה עליהן או שואל עליהן, המשך מהן ישר, " +
+    "ואל תאמר שאינך יודע על מה מדובר.\n" +
     "אל תסיים בהצעה (״אם תרצה, אוכל…״, ״רוצה שארחיב?״): ענה, ועצור. ״קדימה״ או ״כן״ אחרי הודעה שלך הם בקשה להמשיך באותו עניין, לא היתר להביא מקור שאינך בטוח בו.\n" + SITE_MARKS,
   summary: "תפקידך: מסכם נאמן של דיון, של פורום או של תקופה.\n" +
     "אורך: עד 300 מילים, אלא אם החומר מחייב יותר.\n" +
@@ -568,8 +578,13 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     const pics = Array.isArray(b.images) ? b.images.reduce((n: number, im: any) => n + (/^video\//.test(im?.mimeType || "") ? 6500 : 300), 0) : 0;
     const { j } = await geminiFetch(b.gate, model, payload, (system.length + JSON.stringify(turns.map((t) => t.content)).length) / 3 + pics, b.onChunk);
     const text = (j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+    const fin = j.candidates?.[0]?.finishReason;
+    if (fin && fin !== "STOP") console.error("gemini finish", model, fin, text.length, JSON.stringify(j.usageMetadata || {}).slice(0, 200), JSON.stringify(text.slice(-80)));
     // a stream that brought no words (a format the reader did not know): once more, the plain way, so the answer never depends on the live view
     if (b.onChunk && !text.trim()) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
+    // a stream that Google closed before it said it finished (no finishReason): only part of the answer came, cut in the middle of a word
+    // (Yossi's chat, 23-24.11.2026: "…אוכל להתייחס גם ל"; seen on staging in about half the streams). Once more, the plain way: the whole answer
+    if (b.onChunk && !fin) return PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined });
     // an answer with a letter of another script: one more try, so the word stays whole; whatever is left is cleaned
     if (hasAlien(text) && !b.again) {
       try { const a2 = await PROVIDERS.gemini(turns, system, json, { ...b, onChunk: undefined, again: true }); if (!hasAlien(a2.text.replace(/[\uFB1D-\uFB4F]/g, ""))) return a2; } catch { /* keep the first */ }
@@ -996,7 +1011,9 @@ Deno.serve(async (req) => {
     let noAnswer = "";
     // "למה לא ענית?" (Moshe 22.11.2026): never a made-up reason. The fixed honest answer, and a report of a fault to the management, free
     let preWhy = false;
-    if (kind === "post" && /למה\s+(?:לא\s+(?:ענית|עונה|הגבת)|אתה\s+לא\s+עונה|זה\s+לוקח|לקח\s+לך|אתה\s+(?:איטי|מתעכב))|(?:לא\s+ענית|אתה\s+לא\s+עונה|לא\s+קיבלתי\s+תשובה)/.test(mineText)) {
+    // (Yossi 24.11.2026: "לא ענית לי על העוגיות" got "אני לא יודע למה זה קרה": a question with its subject, "על…", "לגבי…", is answered from the talk)
+    if (kind === "post" && /למה\s+(?:לא\s+(?:ענית|עונה|הגבת)|אתה\s+לא\s+עונה|זה\s+לוקח|לקח\s+לך|אתה\s+(?:איטי|מתעכב))|(?:לא\s+ענית|אתה\s+לא\s+עונה|לא\s+קיבלתי\s+תשובה)/.test(mineText)
+      && !/(?:ענית|עונה|הגבת|תשובה)(?:\s+לי)?\s+(?:על|לגבי|בעניין|בנוגע|ל(?=\S{3,}))/.test(mineText)) {
       preWhy = true; paid = false; route = "gemini"; triage = false;
       await saveContact(admin, me, "bug", "עוזר AI לא ענה או התעכב", "נמסר לנציג ה-AI " + (isId(body.post?.thread) ? "בדיון" : "בצ'אט"),
         // the report says enough by itself, so it is never a "thin" contact that asks the member back (update-225, contact_ask_thin)
@@ -1124,8 +1141,13 @@ Deno.serve(async (req) => {
       let tried = 0;
       while (!d && tried < 2) {
         tried++;
-        try { const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk }); d = parseJSON(ta.text); via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout }; }
+        try {
+          const ta = await PROVIDERS.gemini(turns, sys, true, { ...b, gate, onChunk });
+          try { d = parseJSON(ta.text); } catch (pe) { console.error("triage json", ta.text.length, JSON.stringify(ta.text.slice(0, 60)), JSON.stringify(ta.text.slice(-80))); throw pe; }
+          via = "gemini"; a = { text: "", tin: ta.tin, tout: ta.tout };
+        }
         catch (e) {
+          if (e instanceof AIError) console.error("triage fail", tried, e.code, String(e.message).slice(0, 160));
           if (!(e instanceof AIError)) throw e;
           if (e.code === "member_cap") { noAnswer = (await hasOwnKey(admin, c, me)) ? AI_CAP_KEY_TEXT : AI_CAP_TEXT; break; }
           if (e.code === "free_quota") { noAnswer = AI_FAIL_TEXT; break; }
@@ -1162,7 +1184,17 @@ Deno.serve(async (req) => {
         const src = body.post?.replyTo && isId(body.post.replyTo) ? body.post.replyTo : null;
         const mark = src ? "[הודעה " + src + "]" : "";
         const dup = mark ? (await admin.from("contacts").select("id").eq("created_by", me).like("text", "%" + mark + "%").limit(1)).data : null;
-        if (!dup?.length) {
+        // (Yossi 24.11.2026: "הבנתי, הועבר לטיפול" on every sentence) a report of his through עוזר AI in the last 20 minutes, still open:
+        // this message is its continuation. It is added to that contact, and the answer speaks to what he wrote
+        const prev = !dup?.length ? (await admin.from("contacts").select("id, text").eq("created_by", me).in("status", ["new", "waiting"])
+          .like("text", "נמסר לנציג ה-AI%").gte("created_at", new Date(Date.now() - 20 * 60000).toISOString()).order("created_at", { ascending: false }).limit(1)).data?.[0] : null;
+        if (prev) {
+          const { error: ue } = await admin.from("contacts").update({ text: String(prev.text || "") + "\n\nהמשך " + mark + ": " + mineText.slice(0, 1500) }).eq("id", prev.id);
+          if (ue) console.error("contact more", ue.message);
+          sys = sys.replace(TRIAGE_NOTE, "") + "\n\nהחבר ממשיך את מה שדיווח להנהלה לפני רגע, וזה צורף לפנייה שלו. אמור בקצרה שצירפת את זה לפנייה, ואם יש בדבריו שאלה, ענה עליה, " +
+            "בשורה או שתיים, כמו בשיחה. אל תכתוב ״הבנתי, הועבר לטיפול״, אל תבטיח תיקון ואל תציע הצעות.";
+          a = null as unknown as Answer;
+        } else if (!dup?.length) {
           const words = turns.map((t) => t.content).join("\n");
           // the member's own request: the LAST "הבקשה של …" (the instructions above it say "ענה על הבקשה של עכשיו" too), up to the line
           // that follows it, and with every line of it (a voice text has several). Before 21.11 the first one was taken, and contacts said only "עכשיו):"
@@ -1174,7 +1206,7 @@ Deno.serve(async (req) => {
           if (ce) console.error("contact", ce.message);
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
-        a = { ...a, text: "הבנתי, הועבר לטיפול." };
+        if (!prev) a = { ...a, text: "הבנתי, הועבר לטיפול." };
       } else if (what === "find") {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
