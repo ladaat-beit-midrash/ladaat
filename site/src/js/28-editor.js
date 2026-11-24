@@ -465,6 +465,44 @@
       hit.forEach(function (m) { while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); });
       return true;
     }
+    // a link or a hover note inside the box being written (Yossi 23.11.2026, 15:18: "אין בהם תצוגה מקדימה"): the pointer on it shows, as in a
+    // message already sent, the note's words or the link's address, with a way to open the link in a new tab, to change it or to take it off;
+    // a click on it does the same. Changing goes through the same small line the toolbar uses (ask), so the same checks hold
+    var markPop = null, markFor = null, markHide = 0;
+    function popOff() { clearTimeout(markHide); if (markPop) markPop.remove(); markPop = null; markFor = null; }
+    function popSoon() { clearTimeout(markHide); markHide = setTimeout(popOff, 280); }
+    function popOn(m) {
+      if (markFor === m && markPop) { clearTimeout(markHide); return; }
+      popOff(); markFor = m;
+      var link = m.tagName === "A", href = link ? (m.getAttribute("data-href") || m.getAttribute("href") || "") : "", safe = /^(https?|otzaria):\/\//i.test(href);
+      function selectIt() { var r = document.createRange(); r.selectNodeContents(m); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      function editIt() {
+        popOff(); selectIt();
+        if (link) ask("כתובת הקישור", href, true, linkCheck, function (v) { m.setAttribute("data-href", v); m.setAttribute("title", v); });
+        else ask("ההסבר שיופיע בעמידה על המילה", m.getAttribute("data-note") || "", false, function (v) { v = v.replace(/[{}\n]/g, " ").slice(0, 400); return v.trim() ? v : null; },
+          function (v) { m.setAttribute("data-note", v); m.setAttribute("aria-label", v); });
+      }
+      function dropIt() { popOff(); while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); fire(); fmtSync(); }
+      markPop = h("div", { class: "mark-pop", role: "dialog", "aria-label": link ? "קישור" : "הערת ריחוף",
+          onmouseenter: function () { clearTimeout(markHide); }, onmouseleave: popSoon, onmousedown: function (e) { if (e.target.tagName !== "A") e.preventDefault(); } },
+        link ? (safe ? h("a", { class: "mp-url", href: href, target: "_blank", rel: "noopener noreferrer", dir: "ltr", title: href, text: href.length > 64 ? href.slice(0, 61) + "…" : href })
+                     : h("span", { class: "mp-url", dir: "ltr", text: href || "אין כתובת" }))
+             : h("span", { class: "mp-note", text: m.getAttribute("data-note") || "" }),
+        h("span", { class: "mp-acts" },
+          link && safe ? h("a", { class: "act", href: href, target: "_blank", rel: "noopener noreferrer", onclick: function () { setTimeout(popOff, 0); } }, "פתיחה בלשונית חדשה") : null,
+          h("button", { class: "act", type: "button", onclick: editIt }, "עריכה"),
+          h("button", { class: "act", type: "button", onclick: dropIt }, "הסרה")));
+      document.body.appendChild(markPop);
+      var r = m.getBoundingClientRect(), pw = markPop.offsetWidth;
+      markPop.style.top = Math.round(r.bottom + 6) + "px";
+      markPop.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, r.right - pw))) + "px";
+    }
+    function markAt(t) { var m = t && t.closest ? t.closest("a, .note-m") : null; return m && el.contains(m) ? m : null; }
+    el.addEventListener("mouseover", function (e) { var m = markAt(e.target); if (m) popOn(m); });
+    el.addEventListener("mouseout", function (e) { var m = markAt(e.target); if (m && !(e.relatedTarget && m.contains(e.relatedTarget))) popSoon(); });
+    el.addEventListener("click", function (e) { var m = markAt(e.target); if (m) { if (m.tagName === "A") e.preventDefault(); popOn(m); } });
+    el.addEventListener("keydown", function () { popOff(); });
+    el.addEventListener("blur", function () { popSoon(); });
     return el;
   }
 

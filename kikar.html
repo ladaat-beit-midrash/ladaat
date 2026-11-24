@@ -1201,6 +1201,16 @@ div.spoiler.blk.open > .spoil-txt, div.spoiler.blk.closing > .spoil-txt { displa
 .rich-ta ul { margin: 2px 0; padding-inline-start: 1.4rem; }
 .rich-ta a { color: var(--accent); text-decoration: underline; cursor: text; }
 .rich-ta .note-m { border-bottom: 1px dotted var(--gilt); }
+/* a link or a hover note in the box being written (Yossi 23.11.2026; 28-editor: popOn): a small quiet card under it, with the note's words or the
+   link's address, and "פתיחה בלשונית חדשה · עריכה · הסרה" in small words, no frames */
+.mark-pop { position: fixed; z-index: 80; direction: rtl; display: flex; flex-direction: column; gap: 6px; max-width: 360px; padding: 9px 12px; background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)); border-radius: 10px; box-shadow: 0 10px 26px rgb(20 36 58 / .14); font-size: .84rem; line-height: 1.5; color: var(--ink); }
+.mark-pop .mp-url { color: var(--accent); text-decoration: none; overflow-wrap: anywhere; font-size: .8rem; text-align: left; }
+.mark-pop a.mp-url:hover { text-decoration: underline; }
+.mark-pop .mp-note { white-space: pre-wrap; }
+.mark-pop .mp-acts { display: flex; gap: 12px; align-items: center; }
+.mark-pop .mp-acts .act { background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; text-decoration: none; }
+.mark-pop .mp-acts .act:hover, .mark-pop .mp-acts .act:focus-visible { color: var(--accent); }
 /* in the writing box a hidden passage stays readable for its writer: a light blue wash with a dashed edge and a small eye before it */
 .rich-ta .spoil { background: color-mix(in srgb, var(--accent) 8%, transparent); color: inherit; border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: var(--r-s); padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
@@ -18937,6 +18947,44 @@ function renderThreadBody(s, t) {
       hit.forEach(function (m) { while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); });
       return true;
     }
+    // a link or a hover note inside the box being written (Yossi 23.11.2026, 15:18: "אין בהם תצוגה מקדימה"): the pointer on it shows, as in a
+    // message already sent, the note's words or the link's address, with a way to open the link in a new tab, to change it or to take it off;
+    // a click on it does the same. Changing goes through the same small line the toolbar uses (ask), so the same checks hold
+    var markPop = null, markFor = null, markHide = 0;
+    function popOff() { clearTimeout(markHide); if (markPop) markPop.remove(); markPop = null; markFor = null; }
+    function popSoon() { clearTimeout(markHide); markHide = setTimeout(popOff, 280); }
+    function popOn(m) {
+      if (markFor === m && markPop) { clearTimeout(markHide); return; }
+      popOff(); markFor = m;
+      var link = m.tagName === "A", href = link ? (m.getAttribute("data-href") || m.getAttribute("href") || "") : "", safe = /^(https?|otzaria):\/\//i.test(href);
+      function selectIt() { var r = document.createRange(); r.selectNodeContents(m); var s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      function editIt() {
+        popOff(); selectIt();
+        if (link) ask("כתובת הקישור", href, true, linkCheck, function (v) { m.setAttribute("data-href", v); m.setAttribute("title", v); });
+        else ask("ההסבר שיופיע בעמידה על המילה", m.getAttribute("data-note") || "", false, function (v) { v = v.replace(/[{}\n]/g, " ").slice(0, 400); return v.trim() ? v : null; },
+          function (v) { m.setAttribute("data-note", v); m.setAttribute("aria-label", v); });
+      }
+      function dropIt() { popOff(); while (m.firstChild) m.parentNode.insertBefore(m.firstChild, m); m.remove(); fire(); fmtSync(); }
+      markPop = h("div", { class: "mark-pop", role: "dialog", "aria-label": link ? "קישור" : "הערת ריחוף",
+          onmouseenter: function () { clearTimeout(markHide); }, onmouseleave: popSoon, onmousedown: function (e) { if (e.target.tagName !== "A") e.preventDefault(); } },
+        link ? (safe ? h("a", { class: "mp-url", href: href, target: "_blank", rel: "noopener noreferrer", dir: "ltr", title: href, text: href.length > 64 ? href.slice(0, 61) + "…" : href })
+                     : h("span", { class: "mp-url", dir: "ltr", text: href || "אין כתובת" }))
+             : h("span", { class: "mp-note", text: m.getAttribute("data-note") || "" }),
+        h("span", { class: "mp-acts" },
+          link && safe ? h("a", { class: "act", href: href, target: "_blank", rel: "noopener noreferrer", onclick: function () { setTimeout(popOff, 0); } }, "פתיחה בלשונית חדשה") : null,
+          h("button", { class: "act", type: "button", onclick: editIt }, "עריכה"),
+          h("button", { class: "act", type: "button", onclick: dropIt }, "הסרה")));
+      document.body.appendChild(markPop);
+      var r = m.getBoundingClientRect(), pw = markPop.offsetWidth;
+      markPop.style.top = Math.round(r.bottom + 6) + "px";
+      markPop.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, r.right - pw))) + "px";
+    }
+    function markAt(t) { var m = t && t.closest ? t.closest("a, .note-m") : null; return m && el.contains(m) ? m : null; }
+    el.addEventListener("mouseover", function (e) { var m = markAt(e.target); if (m) popOn(m); });
+    el.addEventListener("mouseout", function (e) { var m = markAt(e.target); if (m && !(e.relatedTarget && m.contains(e.relatedTarget))) popSoon(); });
+    el.addEventListener("click", function (e) { var m = markAt(e.target); if (m) { if (m.tagName === "A") e.preventDefault(); popOn(m); } });
+    el.addEventListener("keydown", function () { popOff(); });
+    el.addEventListener("blur", function () { popSoon(); });
     return el;
   }
 
