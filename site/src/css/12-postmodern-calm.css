@@ -517,3 +517,24 @@ html body .prefs-panel .lock-offer .act { margin-inline-start: auto; display: in
 html body .prefs-panel .lock-offer .act::after { content: ""; flex: none; width: 36px; height: 21px; border-radius: 999px; background-color: #cddbea;
   background-image: radial-gradient(circle at calc(100% - 10.5px) 50%, #fff 7.6px, transparent 8.4px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
 html body .prefs-panel .lock-offer .act:hover { background: #dfe9f4; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent); }
+/* the code lock's rows in the settings (Moshe 25.11.2026: "מעצב יותר שורה ומתגים"; 43-code-lock: lockPrefRow, lockForm), clean and light blue, in
+   the family of "התראות" and "מתקדם": the form sits in one soft blue box with small even code boxes and a light-blue button; the row under
+   the switch ("לנעול גם אחרי", "החלפת הקוד") a quiet line with a light-blue choice and a light-blue pill */
+html body .prefs-panel .lock-form { margin: 0 16px 12px; padding: 12px 14px !important; gap: 10px; align-items: center; background: #f4f7fb; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)); border-radius: 10px; }
+html body .prefs-panel .lock-form .lock-in { width: 7.4em; height: 32px; box-sizing: border-box; padding: 0 10px; font-size: .95rem; letter-spacing: .3em; text-align: center; background: #fff;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line)); border-radius: 8px; }
+html body .prefs-panel .lock-form .lock-in::placeholder { letter-spacing: 0; color: color-mix(in srgb, var(--muted) 85%, transparent); font-size: .86rem; }
+html body .prefs-panel .lock-form .lock-in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
+html body .prefs-panel .lock-form .btn.sm { height: 32px; min-height: 32px; padding: 0 18px; border: 0 !important; border-radius: 999px; background: #dfe9f4 !important; color: var(--accent) !important; font-weight: 700;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); display: inline-flex; align-items: center; }
+html body .prefs-panel .lock-form .btn.sm:hover { background: #d3e1f0 !important; }
+html body .prefs-panel .lock-form .act { color: var(--muted); font-size: .88rem; }
+html body .prefs-panel .lock-form .act:hover { color: var(--accent); }
+html body .prefs-panel .lock-form .lock-msg2 { flex-basis: 100%; margin: 0; }
+html body .prefs-panel .lock-form .lock-msg2:empty { display: none; }
+html body .prefs-panel .lock-more { padding: 10px 16px 14px !important; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+html body .prefs-panel .lock-more .lock-idle { height: 32px; padding: 0 12px; border-radius: 999px; background: #eef3f9; color: var(--accent); font-weight: 600;
+  border: 0; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
+html body .prefs-panel .lock-more .act { margin-inline-start: auto; height: 32px; padding: 0 16px; border-radius: 999px; background: #eef3f9; font-weight: 600; font-size: .88rem;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); display: inline-flex; align-items: center; }
+html body .prefs-panel .lock-more .act:hover { background: #dfe9f4; }
