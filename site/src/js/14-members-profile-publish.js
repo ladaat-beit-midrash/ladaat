@@ -159,7 +159,7 @@
       h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
         FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
-        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש · j ו-k הודעה הבאה וקודמת · r תגובה · c דיון חדש · Alt+חצים אחורה וקדימה · ? כל הקיצורים") : null),
+        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "הקיצורים עצמם מפורטים ב״מדריך לאתר״") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
@@ -922,7 +922,7 @@
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
-        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
+        h("span", { class: "spacer" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));   // the keys: in "מדריך לאתר" (the site review, item 24)
   }
   // publishing has its own page; buttons elsewhere just lead here
   // a draft just put in the place's own key (a sources sheet, a shared draft, "קול משותף") is opened there, unless another tab writes in it

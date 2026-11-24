@@ -4191,30 +4191,9 @@ html body .mn-note .mn-acts .mn-quick { position: static; margin-inline-start: a
 .mn-reply .mn-rreply .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mn-reply:hover .mn-rreply, .mn-reply .mn-rreply:focus-visible { opacity: 1; }
 .mn-reply .mn-rreply:hover { color: var(--accent); }
-/* three shapes of button for the whole site (the site review 24.11.2026, item 14; Moshe: ״בסדר גמור״), each with one height and one
-   rounding, in place of the 94 the review measured:
-   1. the main action, filled blue: a window's confirming button, "שליחה", "פרסום" (.btn-main, and .btn inside a window): 36, rounded 10;
-   2. a quiet button standing alone, a thin frame (.btn.quiet, and .btn outside a window): 36, a full pill;
-   3. an action in a row of actions, no frame and no fill (.act): its own line's height, rounded 6 only for the light hover.
-   The side bar's own light-blue buttons stay as they are (Moshe), as do the round icon buttons, the tags, the segmented choices and the chat's send */
-:root { --btn-h: 36px; }
-html body :is(.btn, .btn-main):not(.icon-btn):not(.send-round):not(:is(.side, #side) *) {
-  height: var(--btn-h); min-height: var(--btn-h) !important; padding-block: 0 !important; box-sizing: border-box;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.2; }
-html body :is(.btn-main, :where(.overlay, .modal, .gate-card) .btn:not(.quiet)):not(.icon-btn):not(.send-round):not(:is(.side, #side) *) { border-radius: 10px !important; }
-html body :is(.btn.quiet, .btn:not(.btn-main):not(:where(.overlay, .modal, .gate-card) .btn)):not(.icon-btn):not(.send-round):not(:is(.side, #side) *) { border-radius: 999px !important; }
-html body .btn.sm:not(:is(.side, #side) *) { padding-inline: 14px; }
-html body :is(.btn.quiet, .btn:not(.btn-main):not(:where(.overlay, .modal, .gate-card) .btn)):not(.icon-btn):not(.send-round):not(.danger):not(:is(.side, #side) *) { border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)) !important; }
-/* the framed way back at a page's head ("כל המרחבים", "לבית המדרש") is a quiet button too */
-html body #main .head > .back { height: var(--btn-h); min-height: var(--btn-h); padding: 0 14px !important; box-sizing: border-box; align-items: center; border-radius: 999px !important;
-  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)) !important; box-shadow: none !important; }
-html body #main .head > .back:not([hidden]) { display: inline-flex; }
-html body .act:not(:is(.side, #side) *) { height: 28px; min-height: 28px; padding-block: 0 !important; box-sizing: border-box; }
-html body .act:not(.qx):not(:is(.side, #side) *) { border: 0 !important; box-shadow: none !important; border-radius: 6px; }
-html body .act.qx:not(:is(.side, #side) *) { width: 28px; }
 /* the purchase buttons on one line (the site review 24.11.2026, item 15): one height for all four, each at its column's foot, so the row is
    straight whatever is written above it */
-html body .credits-page .pack > .btn { margin-top: auto; height: var(--btn-h); min-height: var(--btn-h) !important; padding-block: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+html body .credits-page .pack > .btn { margin-top: auto; height: 42px; min-height: 42px; padding-block: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
 html body .credits-page .pack > .btn:not(:first-child) { margin-block-start: auto; }
 html body .credits-page .pack { justify-content: flex-start; }
 html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
@@ -11400,7 +11379,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
         FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
-        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "Ctrl+K לחיפוש · j ו-k הודעה הבאה וקודמת · r תגובה · c דיון חדש · Alt+חצים אחורה וקדימה · ? כל הקיצורים") : null),
+        KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "הקיצורים עצמם מפורטים ב״מדריך לאתר״") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.quiet, onchange: function (e) { pref.quiet = e.target.checked; change(); } }),
@@ -12163,7 +12142,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
-        h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
+        h("span", { class: "spacer" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));   // the keys: in "מדריך לאתר" (the site review, item 24)
   }
   // publishing has its own page; buttons elsewhere just lead here
   // a draft just put in the place's own key (a sources sheet, a shared draft, "קול משותף") is opened there, unless another tab writes in it
@@ -12940,7 +12919,9 @@ function renderThreadBody(s, t) {
     // the hint is one full line under the box, the keys kept whole in their own direction (Moshe 24.11.2026, from Yossi: it was squeezed
     // beside the buttons into four broken lines, "Enter" jumping out of its place)
     var cnt = h("span", { class: "mn-cnt" });
-    function upd() { d.text = ta.value; cnt.replaceChildren("עוד " + (MN_MAX - ta.value.length) + " תווים · ", h("bdi", { text: "Enter" }), " להוספה · ", h("bdi", { text: "Shift+Enter" }), " לשורה חדשה"); }
+    // the keys are on the pointer over the box, as in the reply line (the site review 24.11.2026, item 24: no key line under the boxes)
+    ta.title = "Enter להוספה, Shift+Enter לשורה חדשה";
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים"; }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
@@ -14598,7 +14579,7 @@ function renderThreadBody(s, t) {
         t ? composerExtras(key, true) : [voiceBtn(key)],
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
-        h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
+        // the keys are explained in "מדריך לאתר" ("כתיבה ושליחה"), not under every box (the site review 24.11.2026, item 24)
         // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
         t ? h("button", { class: "btn btn-main", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),

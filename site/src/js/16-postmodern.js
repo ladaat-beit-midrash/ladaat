@@ -179,7 +179,9 @@
     // the hint is one full line under the box, the keys kept whole in their own direction (Moshe 24.11.2026, from Yossi: it was squeezed
     // beside the buttons into four broken lines, "Enter" jumping out of its place)
     var cnt = h("span", { class: "mn-cnt" });
-    function upd() { d.text = ta.value; cnt.replaceChildren("עוד " + (MN_MAX - ta.value.length) + " תווים · ", h("bdi", { text: "Enter" }), " להוספה · ", h("bdi", { text: "Shift+Enter" }), " לשורה חדשה"); }
+    // the keys are on the pointer over the box, as in the reply line (the site review 24.11.2026, item 24: no key line under the boxes)
+    ta.title = "Enter להוספה, Shift+Enter לשורה חדשה";
+    function upd() { d.text = ta.value; cnt.textContent = "עוד " + (MN_MAX - ta.value.length) + " תווים"; }
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
