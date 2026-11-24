@@ -335,6 +335,15 @@ html body .mn-note .mn-acts .mn-quick { position: static; margin-inline-start: a
 .mn-reply .mn-rreply .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mn-reply:hover .mn-rreply, .mn-reply .mn-rreply:focus-visible { opacity: 1; }
 .mn-reply .mn-rreply:hover { color: var(--accent); }
+/* the purchase buttons on one line (the site review 24.11.2026, item 15): one height for all four, each at its column's foot, so the row is
+   straight whatever is written above it */
+html body .credits-page .pack > .btn { margin-top: auto; height: 42px; min-height: 42px; padding-block: 0; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+html body .credits-page .pack > .btn:not(:first-child) { margin-block-start: auto; }
+html body .credits-page .pack { justify-content: flex-start; }
+html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
+/* an empty page ends with its line, not with the page's closing picture (the site review 24.11.2026, item 20: in "שמורים" it stood under
+   "עוד לא שמרת כלום" as a large grey blur) */
+#main:has(.panel.empty) .sw-scene.sw-end { display: none; }
 .mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
 .mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }

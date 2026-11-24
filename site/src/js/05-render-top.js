@@ -11,7 +11,8 @@
   // member's first two visits, and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
   function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
-  function calmSlot() { if (calmTaken() || quietNow()) return false; return !(newMember() && calmVisit() <= 2); }
+  // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
+  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 2); }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -536,6 +537,9 @@
     var backY = fromHist && SCROLL_MEMORY ? go.y : null; go.y = null;
     var resumeY = tid ? go.resume : null; go.resume = null;   // "קראתי לאחרונה": back to where the member stopped reading
     if (resumeY) backY = resumeY;
+    // a discussion the member never opened (no place where he stopped, not among the last he read) opens at its head, at the opening message,
+    // even when a "סימון הכול כנקרא" left only its last replies unread (the site review 24.11.2026, item 3)
+    var neverOpened = !!tid && !stopGet(tid) && !recentList().some(function (x) { return x.t === tid; });
     if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid, sid);
     function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
     // Where the new page lands, decided once, as soon as it is drawn: a link's message, a chat's last message, or in a discussion the
@@ -553,7 +557,7 @@
       var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") ? stopGet(tid) : null;
       var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
       if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) return { id: stop.p, resume: true };
-      if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread")) {
+      if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
       }

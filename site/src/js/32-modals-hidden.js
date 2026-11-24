@@ -13,6 +13,25 @@
     var ov = document.getElementById("overlay");
     if (FEATURES.luxe && !STILL && ov) { ov.removeAttribute("id"); ov.classList.add("lx-out"); setTimeout(function () { ov.remove(); }, 300); }
     ui.modal = null; renderModal();
+    modalBackTo();
+  }
+  // a window does not cut the member off (the site review 24.11.2026, item 1): when it closes, he is where he was: the same box with the
+  // cursor where it stood, and the page scrolled as it was. Kept when the first window opens, given back when the last one closes; a window
+  // that leads to another page (closeModal, then go) lands there, since the page changed after this
+  function modalBackKeep() {
+    var a = document.activeElement, sc = document.getElementById("scroller");
+    ui.modalBack = { el: a && a !== document.body ? a : null, id: a && a.id || null, s: a && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null,
+      y: sc ? sc.scrollTop : 0, x: window.scrollY, page: ui.space + "|" + (ui.thread || "") };
+  }
+  function modalBackTo() {
+    var b = ui.modalBack; ui.modalBack = null;
+    if (!b || ui.modal || b.page !== ui.space + "|" + (ui.thread || "")) return;
+    var sc = document.getElementById("scroller");
+    if (sc && Math.abs(sc.scrollTop - b.y) > 1) sc.scrollTo({ top: b.y, behavior: "instant" });
+    if (Math.abs(window.scrollY - b.x) > 1) window.scrollTo({ top: b.x, behavior: "instant" });
+    var el = b.el && b.el.isConnected ? b.el : b.id ? document.getElementById(b.id) : null;
+    if (!el || !el.focus) return;
+    try { el.focus({ preventScroll: true }); if (b.s && typeof el.setSelectionRange === "function") el.setSelectionRange(b.s[0], b.s[1]); } catch (e) {}
   }
 
   // ---------- "ספר לנו מעט על עצמך" (Moshe 12.11.2026, update-105): a member who came in without "מה עשית בחיים" or "כמה מילים על עצמך"
@@ -76,6 +95,7 @@
   function renderModal() {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
+    if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
     var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     if (m.kind !== "profileNeeded" && m.kind !== "hush") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);

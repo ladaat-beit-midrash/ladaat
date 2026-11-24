@@ -37,7 +37,7 @@ const F = {
   aichat: ID(20), aichatP: ID(21),
   circle: ID(30), circleChat: ID(31), circleT: ID(32), circleP: ID(33), circleChatP: ID(34),
   group: ID(40), groupP: ID(41),
-  marriedT: ID(50), marriedP: ID(51),
+  marriedT: ID(50), marriedP: ID(51), marriedNote: ID(52), marriedTagReply: ID(53), forumTagReply: ID(6),
   marriedSpace: ID(60), marriedSpaceT: ID(61), marriedSpaceP: ID(62),
   closedTagT: ID(70), closedTagP: ID(71),
   sdraft: ID(80), notice: ID(90),
@@ -97,6 +97,32 @@ async function fixtures() {
   for (const st of s.split("\n").filter(Boolean)) {
     try { await sql(STAGING, st); } catch (e) { console.log("  (לא נוצר: " + st.slice(0, 70) + "… " + e.message.slice(0, 90) + ")"); }
   }
+}
+
+// ---------- 1b. a tag in a reply on a margin note (update-241; the manager, 24.11.2026) ----------
+// The married member replies, signed in as himself (so the trigger runs), on a margin note in the married discussion and on the one in the
+// closed forum, and tags the single member in both, and the admin in the forum. The single member sees neither place: no notification
+// may reach him, not even one his own rules would hide (the database is read here directly). The admin, who is in the forum, gets
+// his: otherwise the trigger is not there and the test proves nothing. Fixed ids: a second run adds nothing and reads the same rows.
+async function marginTags() {
+  const ppl = {};
+  for (const r of ["admin", "married", "single"]) ppl[r] = (await L.session(r)).id;
+  const nm = async (id) => ((await sql(STAGING, `select name from profiles where id = ${q(id)}`))[0] || {}).name;
+  const single = await nm(ppl.single), admin = await nm(ppl.admin), M = q(ppl.married);
+  const has241 = (await sql(STAGING, `select position('member_sees_space' in prosrc) > 0 ok from pg_proc where proname = 'notes_on_margin_reply'`))[0];
+  if (!has241 || !has241.ok) return "update-241 לא מותקן באתר הניסיון: דולג";
+  const as = `select set_config('request.jwt.claims', json_build_object('sub', ${M}, 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const st = [
+    `insert into margin_notes (id, post_id, author, quote, text) values (${q(F.marriedNote)}, ${q(F.marriedP)}, ${M}, 'message', ${q(MARK + "-MARRIEDNOTE")}) on conflict (id) do nothing;`,
+    `begin; ${as} insert into margin_note_replies (id, note_id, author, text) values (${q(F.marriedTagReply)}, ${q(F.marriedNote)}, ${M}, ${q("@" + single + " " + MARK + "-MARRIEDTAGREPLY")}) on conflict (id) do nothing; commit;`,
+    `begin; ${as} insert into margin_note_replies (id, note_id, author, text) values (${q(F.forumTagReply)}, ${q(F.forumNote)}, ${M}, ${q("@" + single + " @" + admin + " " + MARK + "-FORUMTAGREPLY")}) on conflict (id) do nothing; commit;`,
+  ];
+  for (const s of st) { try { await sql(STAGING, s); } catch (e) { return "לא נוצר: " + e.message.slice(0, 120); } }
+  const toSingle = await sql(STAGING, `select text from notifications where to_member = ${q(ppl.single)} and text like '%${MARK}-%TAGREPLY%'`);
+  toSingle.forEach((r) => leak("single", "התראת תיוג בתגובה על הערה בשוליים", r.text));
+  const toAdmin = await sql(STAGING, `select count(*)::int n from notifications where to_member = ${q(ppl.admin)} and kind = 'tag' and text like '%${MARK}-FORUMTAGREPLY%'`);
+  if (!toAdmin[0] || !toAdmin[0].n) { leak("staging", "ביקורת", "המנהל, שבפורום, לא קיבל את התיוג: הטריגר לא רץ והבדיקה עיוורת"); return "עיוורת"; }
+  return "לרווק: " + toSingle.length + " התראות (צריך 0); למנהל שבפורום: " + toAdmin[0].n + " (צריך 1)";
 }
 
 // ---------- 2a. every table the API exposes ----------
@@ -292,6 +318,7 @@ async function pages() {
   if (!process.argv.includes("--no-lock")) await L.takeLock(15 * 60 * 1000);
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
+  console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
   const inside = await L.rest("married", "posts?select=id&id=eq." + F.forumP);
   if (!(Array.isArray(inside.body) && inside.body.length)) { console.log("✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה"); process.exit(1); }

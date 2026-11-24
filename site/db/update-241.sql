@@ -3,7 +3,8 @@
 -- עד עכשיו notes_on_margin_reply (update-231) הודיע רק לכותב ההערה, ורק על התגובה הראשונה. תיוג בתוך תגובה לא הודיע לאף אחד.
 -- עכשיו כל מי שתויג ב-@ בתגובה מקבל הודעה מסוג tag, כמו תיוג בהערה עצמה (update-216), עד עשרה בתגובה אחת.
 -- כותב ההערה מקבל את ההודעה הרגילה על התגובה הראשונה, כמו קודם. כשהוא גם תויג, הוא מקבל רק את הודעת התיוג.
--- הפרטיות לא משתנה: note_send שולח רק למי שרואה את המקום (note_visible_to), כולל מקומות לנשואים.
+-- הפרטיות: חבר שתויג ולא רואה את המקום, כמו פורום פרטי, צ'אט פרטי או תוכן לנשואים, לא מקבל כלום. הבדיקה נעשית פעמיים:
+-- כאן (member_sees_space, ו-thread_open_to לדיון לנשואים בתוך מקום פתוח), וב-note_send עצמה (note_visible_to, update-57: נשואים, חברי המקום, הדיון וההודעה).
 -- ביטול: update-241-revert.sql
 
 create or replace function public.notes_on_margin_reply() returns trigger
@@ -24,6 +25,10 @@ begin
              where pr.id <> new.author and btrim(coalesce(pr.name, '')) <> '' order by length(pr.name) desc loop
       if position('@' || m.nm in flat) > 0 then
         flat := replace(flat, '@' || m.nm, '');
+        -- only a member who sees the place (a private forum or chat: its members; married content: the married), so neither the title nor the words
+        -- reach anyone else. note_send checks it again (update-57: note_visible_to)
+        continue when not public.member_sees_space(m.id, po.space_id)
+          or (po.thread_id is not null and not public.thread_open_to(po.thread_id, m.id));
         perform public.note_send(m.id, 'tag',
           coalesce(who, 'מישהו') || ' תייג אותך בתגובה על הערה בשוליים' || case when th_title is not null then ' בדיון "' || public.note_plain(th_title, 80) || '"' else '' end
             || ': «' || public.note_plain(new.text, 60) || '»',
