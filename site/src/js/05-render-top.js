@@ -289,13 +289,7 @@
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
-        // the size of the letters, right here (Moshe 18.11.2026): the same four sizes as the settings, kept in the account
-        PERSONAL_SETTINGS ? h("div", { class: "me-fs", role: "group", "aria-label": "גודל האות" }, h("span", { class: "me-l", text: "גודל האות" }),
-          h("span", { class: "me-fs-row" }, [["s", "קטן"], ["m", "רגיל"], ["l", "גדול"], ["xl", "גדול מאוד"]].map(function (x, i) {
-            var cur = prefsOf(state.me).font || "m";
-            return h("button", { type: "button", class: "me-fs-b fs-" + x[0], title: x[1], "aria-label": x[1], "aria-pressed": cur === x[0] ? "true" : "false",
-              onclick: function () { prefsOf(state.me).font = x[0]; save(); applyPersonal(); renderMe(); var b2 = document.querySelector(".me-fs-b.fs-" + x[0]); if (b2) b2.focus(); } }, "א");
-          }))) : null,
+        // the size of the letters lives only in "הגדרות אישיות", at the head of the page (Moshe 25.11.2026: "שלא יופיע בחלונית בצד")
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
     slot.appendChild(panel);
