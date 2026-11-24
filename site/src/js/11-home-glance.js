@@ -489,11 +489,13 @@
   // From the open discussions only (glItems), like the rest of this page; the author's own mark is not counted, nor members who asked not to be ranked.
   // The weekly mail carries the same (update-91.sql, week_chiddush), and so does the weekly summary's preview (digest)
   // the visit is the inspirations' own count (14: inspMemory, a new one after half an hour away or in a new tab); within a visit the same card stays
+  // Moshe 24.11.2026: once in seven visits (the first, the eighth, the fifteenth…), one card, a different one each time; no card in the others
   function oneInspCard() {
+    var v = Math.max(1, (inspMemory() || {}).visit || 1);
+    if ((v - 1) % 7) return null;
     var cards = [weekQuestion(), issueCard(), inspirationStrip(), monthlyCard()].filter(Boolean);
     if (!cards.length) return null;
-    var v = (inspMemory() || {}).visit || 0;
-    return cards[v % cards.length];
+    return cards[Math.floor((v - 1) / 7) % cards.length];
   }
   function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
   function weekChiddush(xs) {
