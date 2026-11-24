@@ -229,3 +229,60 @@
       }))) : h("div", { class: "panel empty", text: "לא נמחק דבר." }));
   }
 
+  // ---------- the keyboard shortcuts, on the pointer (Moshe 25.11.2026: "כל מקשי הקיצור יופיעו כשעומדים על הכפתור, בחלונית צפה קטנה,
+  // עדינה, אלגנטית וברורה") ----------
+  // One small floating note for the whole site: half a second over a button that has a key, and it shows the action's name and the key
+  // in a small box beside it. No shortcut line stays on the screen (the site review, item 24). The buttons are found by a map of
+  // selectors, so the code that draws them is untouched; the same keys as the "?" window (26b: keysModal)
+  (function () {
+    var KEYS = [
+      // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
+      [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
+      [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
+      [function (b) { return b.type === "submit" && b.closest("form.composer") && !b.closest(".new-card"); }, "שליחה", "Ctrl+Enter"],
+      [function (b) { return b.type === "submit" && b.closest(".new-card"); }, "פרסום", "Ctrl+Enter"],
+      [function (b) { return b.id === "searchbtn"; }, "חיפוש", "Ctrl+K"],
+      [function (b) { return b.id === "pub"; }, "כתיבה חדשה", "C"],
+      [function (b) { return b.classList.contains("modal-x"); }, "סגירה", "Esc"],
+      [function (b) { return b.getAttribute("aria-label") === "השב" || b.textContent.trim() === "השב"; }, "השב", "R"],
+      [function (b) { return b.classList.contains("hist") && /^חזרה/.test(b.getAttribute("aria-label") || ""); }, "חזרה", "Alt+→"],
+      [function (b) { return b.classList.contains("hist") && /^קדימה/.test(b.getAttribute("aria-label") || ""); }, "קדימה", "Alt+←"],
+      [function (b) { return b.classList.contains("lx-next"); }, "ההודעה הבאה שלא קראת", "N"],
+      [function (b) { return b.closest("#side") && b.textContent.trim() === "לא נקראו"; }, "לא נקראו", "G U"],
+      [function (b) { return b.classList.contains("me-item") && b.textContent.trim() === "שמורים"; }, "שמורים", "G S"]];
+    var tip = null, timer = 0, on = null;
+    function keyOf(b) {
+      for (var i = 0; i < KEYS.length; i++) {
+        var k = KEYS[i]; if (!k[0](b)) continue;
+        return { label: typeof k[1] === "function" ? k[1](b) : k[1], key: typeof k[2] === "function" ? k[2](b) : k[2] };
+      }
+      return null;
+    }
+    function hide() {
+      clearTimeout(timer); timer = 0;
+      if (on && on.hasAttribute("data-kbd-title")) { on.setAttribute("title", on.getAttribute("data-kbd-title")); on.removeAttribute("data-kbd-title"); }
+      on = null; if (tip) tip.hidden = true;
+    }
+    function show(b, k) {
+      if (!b.isConnected) return;
+      // the browser's own title would stand beside ours: it waits while ours is shown
+      if (b.hasAttribute("title")) { b.setAttribute("data-kbd-title", b.getAttribute("title")); b.removeAttribute("title"); }
+      if (!tip) { tip = h("div", { class: "kbd-tip", role: "tooltip", hidden: true }); document.body.appendChild(tip); }
+      tip.replaceChildren(h("span", { class: "kbd-l", text: k.label }), h("kbd", { dir: "ltr", text: k.key }));
+      tip.hidden = false;
+      var r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+      var left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), top = r.bottom + 8;
+      if (top + th > innerHeight - 8) top = r.top - th - 8;
+      tip.style.left = Math.round(left) + "px"; tip.style.top = Math.round(top) + "px";
+    }
+    document.addEventListener("mouseover", function (e) {
+      var b = e.target && e.target.closest ? e.target.closest("button") : null;
+      if (b === on) return;
+      hide(); if (!b || b.disabled) return;
+      var k = keyOf(b); if (!k || !k.label) return;
+      on = b; timer = setTimeout(function () { if (on === b) show(b, k); }, 500);
+    });
+    document.addEventListener("mouseout", function (e) { if (on && (!e.relatedTarget || !on.contains(e.relatedTarget))) hide(); });
+    ["mousedown", "keydown", "wheel"].forEach(function (t) { document.addEventListener(t, hide, true); });
+    window.addEventListener("blur", hide);
+  })();

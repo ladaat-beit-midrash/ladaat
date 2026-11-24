@@ -488,3 +488,14 @@ html body .tour-card .tour-dots span.on { background: color-mix(in srgb, var(--a
 .pref-fold .pf-chev { margin-inline-start: auto; width: 8px; height: 8px; border-right: 1.6px solid var(--accent); border-bottom: 1.6px solid var(--accent); transform: rotate(45deg); transition: transform .2s ease; margin-top: -3px; }
 .pref-fold[aria-expanded="true"] .pf-chev { transform: rotate(-135deg); margin-top: 3px; }
 .pref-fold-body { padding-top: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+/* the keyboard shortcut on the pointer (Moshe 25.11.2026; 32-modals-hidden): one small white note with a thin shadow, the action's name and
+   the key in a small box beside it; it fades in after half a second over the button */
+.kbd-tip { position: fixed; z-index: 60; display: inline-flex; align-items: center; gap: 8px; padding: 5px 9px 5px 10px; direction: rtl; pointer-events: none;
+  background: var(--surface); color: var(--ink); font-size: .8rem; line-height: 1.2; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line));
+  box-shadow: 0 6px 18px -8px rgb(15 35 64 / .28); white-space: nowrap; }
+.kbd-tip[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) { .kbd-tip:not([hidden]) { animation: kbd-tip-in .14s ease both; } }
+@keyframes kbd-tip-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+.kbd-tip .kbd-l { color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
+.kbd-tip kbd { font: 600 .74rem/1 var(--f-body); color: var(--accent); padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 18%, transparent); letter-spacing: .02em; }
