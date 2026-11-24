@@ -358,17 +358,17 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
    "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
-/* the tags' suggestion under the writing (item 23; Moshe: "תשפר עיצוב"): one quiet line under the box, a small gold dot as in the reading
-   bar's tabs, the words in grey, the tags as the site's quiet tags (rule 16א: no frame, a faint blue ground), and two gentle words, no frame */
-.tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 2px 4px; font-size: .86rem; color: var(--muted); }
-.tag-ask::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--gilt); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gilt) 18%, transparent); margin-inline-end: 2px; }
+/* the tags' suggestion under the writing (item 23; Moshe 24.11.2026): a gentle box that belongs to the writing, the AI sign ✦ in place of a
+   dot (no gold dots on the site), a simple warm line, the tags as the site's quiet tags (rule 16א), and two small real buttons, never filled */
+.tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 4px; padding: 10px 14px; font-size: .9rem; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 3%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)); border-radius: 10px; }
+.tag-ask .ta-ic { color: var(--ai, var(--accent)); font-size: 1rem; line-height: 1; }
+.tag-ask .ta-q { color: color-mix(in srgb, var(--ink) 82%, var(--muted)); }
 .tag-ask .ta-tags { display: inline-flex; flex-wrap: wrap; gap: 5px; }
-.tag-ask .ta-tag { padding: 2px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); font-size: .84rem; }
-html body .tag-ask .act { height: auto; min-height: 0; padding: 2px 4px !important; font-size: .86rem; font-weight: 500; background: none; }
-html body .tag-ask .act.ta-ok { color: var(--accent) !important; font-weight: 600; }
-html body .tag-ask .act.ta-change { color: var(--muted) !important; }
-html body .tag-ask .act:hover { color: var(--accent) !important; background: none; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 70%, transparent); text-underline-offset: 4px; }
-.tag-ask .ta-sep { color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.tag-ask .ta-tag { padding: 2px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--accent); font-weight: 600; font-size: .86rem; }
+.tag-ask .ta-btns { display: inline-flex; gap: 8px; margin-inline-start: auto; }
+html body .tag-ask .btn.sm { padding: 3px 14px; font-size: .84rem; }
+html body .tag-ask .btn.ta-change { color: var(--muted); }
 .mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
 .mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }

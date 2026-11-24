@@ -2192,7 +2192,7 @@ td.num { font-variant-numeric: tabular-nums; }
 .bubble.mine .mention { color: inherit; text-decoration: underline; }
 /* without a connection (13.11.2026): a quiet line at the bottom corner, not a warning. A small gold point, the words, and how many wait */
 .offline-note { position: fixed; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); inset-inline-start: 22px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--surface); color: var(--muted); border: 1px solid var(--line); border-radius: 999px; font-size: .84rem; line-height: 1.4; box-shadow: 0 2px 10px rgba(20, 32, 43, .06); }
-.offline-note::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pres-gold); opacity: .8; flex: none; }
+/* .offline-note had a small gold dot before it: none on the site (Moshe 24.11.2026) */
 .offline-note b { font-weight: 600; color: var(--accent); }
 .offline-note .wait { color: var(--ink); }
 .send-mark .waiting { color: var(--muted); font-style: italic; }
@@ -3139,7 +3139,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   font: inherit; font-size: .82rem; font-weight: 500; letter-spacing: .01em; color: color-mix(in srgb, var(--accent) 88%, var(--ink)); font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
   box-shadow: 0 6px 14px -10px rgb(15 35 64 / .3); transition: color var(--m-fast) var(--m-hover); }
-#lx-bar .lx-next::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--gilt); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gilt) 18%, transparent); }
+/* no gold dot before the words (Moshe 24.11.2026: "הנקודה... הזהב החום, תוריד אותה מכל האתר") */
 #lx-bar .lx-next:hover { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 75%, transparent); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 #lx-bar .lx-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #lx-bar:not(.on) .lx-next, #lx-bar .lx-next[hidden] { display: none; }
@@ -4214,17 +4214,17 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
    "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
-/* the tags' suggestion under the writing (item 23; Moshe: "תשפר עיצוב"): one quiet line under the box, a small gold dot as in the reading
-   bar's tabs, the words in grey, the tags as the site's quiet tags (rule 16א: no frame, a faint blue ground), and two gentle words, no frame */
-.tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 2px 4px; font-size: .86rem; color: var(--muted); }
-.tag-ask::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--gilt); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gilt) 18%, transparent); margin-inline-end: 2px; }
+/* the tags' suggestion under the writing (item 23; Moshe 24.11.2026): a gentle box that belongs to the writing, the AI sign ✦ in place of a
+   dot (no gold dots on the site), a simple warm line, the tags as the site's quiet tags (rule 16א), and two small real buttons, never filled */
+.tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 4px; padding: 10px 14px; font-size: .9rem; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 3%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)); border-radius: 10px; }
+.tag-ask .ta-ic { color: var(--ai, var(--accent)); font-size: 1rem; line-height: 1; }
+.tag-ask .ta-q { color: color-mix(in srgb, var(--ink) 82%, var(--muted)); }
 .tag-ask .ta-tags { display: inline-flex; flex-wrap: wrap; gap: 5px; }
-.tag-ask .ta-tag { padding: 2px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); font-size: .84rem; }
-html body .tag-ask .act { height: auto; min-height: 0; padding: 2px 4px !important; font-size: .86rem; font-weight: 500; background: none; }
-html body .tag-ask .act.ta-ok { color: var(--accent) !important; font-weight: 600; }
-html body .tag-ask .act.ta-change { color: var(--muted) !important; }
-html body .tag-ask .act:hover { color: var(--accent) !important; background: none; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 70%, transparent); text-underline-offset: 4px; }
-.tag-ask .ta-sep { color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.tag-ask .ta-tag { padding: 2px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--accent); font-weight: 600; font-size: .86rem; }
+.tag-ask .ta-btns { display: inline-flex; gap: 8px; margin-inline-start: auto; }
+html body .tag-ask .btn.sm { padding: 3px 14px; font-size: .84rem; }
+html body .tag-ask .btn.ta-change { color: var(--muted); }
 .mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
 .mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
@@ -12046,20 +12046,21 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         askSug = String(bodyTa.value || "").split(/\s+/).filter(Boolean).length >= 12 ? tagGuess(text) : [];
         if (!askSug.length) { tagAsk.hidden = true; tagAsk.replaceChildren(); return; }
         tagAsk.hidden = false;
-        // one quiet line (Moshe 24.11.2026: "תשפר עיצוב"): the words, the tags as the site's quiet tags (rule 16א), and two gentle answers
-        tagAsk.replaceChildren(h("span", { class: "ta-q", text: "אלה התגיות שמתאימות לדעתנו" }),
+        // in a gentle box that belongs to the writing (Moshe 24.11.2026): the AI sign, a simple warm line, the tags as the site's quiet tags
+        // (rule 16א), and two small real buttons
+        tagAsk.replaceChildren(h("span", { class: "ta-ic", "aria-hidden": "true", text: "✦" }),
+          h("span", { class: "ta-q", text: "נראה לנו שהתגיות האלה מתאימות למה שכתבת:" }),
           h("span", { class: "ta-tags" }, askSug.map(function (g) { return h("span", { class: "ta-tag", text: g }); })),
-          h("span", { class: "ta-q", text: "לאשר?" }),
-          h("button", { class: "act ta-ok", type: "button", onclick: function () {
+          h("span", { class: "ta-btns" },
+          h("button", { class: "btn quiet sm ta-ok", type: "button", onclick: function () {
             setMeta({ tags: askSug.slice(), tagAsk: 1 });
             [].forEach.call(picks.querySelectorAll("input"), function (i) { i.checked = askSug.indexOf(i.value) !== -1; });
             renderMain(); toast("נוספו התגיות: " + askSug.join(", "));
           } }, "אישור"),
-          h("span", { class: "ta-sep", "aria-hidden": "true", text: "·" }),
-          h("button", { class: "act ta-change", type: "button", onclick: function () {
+          h("button", { class: "btn quiet sm ta-change", type: "button", onclick: function () {
             setMeta({ tagAsk: 1 }); (ui.moreOpen = ui.moreOpen || {})["w-" + s.id] = true; renderMain();
             setTimeout(function () { var tf = document.querySelector(".tags-field"); if (tf) tf.scrollIntoView({ block: "nearest" }); }, 0);
-          } }, "שינוי"));
+          } }, "שינוי")));
       };
       var askSoon = function () { clearTimeout(askT); askT = setTimeout(askDraw, 700); };
       bodyTa.addEventListener("input", askSoon); setTimeout(askDraw, 0);

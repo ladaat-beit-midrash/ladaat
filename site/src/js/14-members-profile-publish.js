@@ -822,20 +822,21 @@
         askSug = String(bodyTa.value || "").split(/\s+/).filter(Boolean).length >= 12 ? tagGuess(text) : [];
         if (!askSug.length) { tagAsk.hidden = true; tagAsk.replaceChildren(); return; }
         tagAsk.hidden = false;
-        // one quiet line (Moshe 24.11.2026: "תשפר עיצוב"): the words, the tags as the site's quiet tags (rule 16א), and two gentle answers
-        tagAsk.replaceChildren(h("span", { class: "ta-q", text: "אלה התגיות שמתאימות לדעתנו" }),
+        // in a gentle box that belongs to the writing (Moshe 24.11.2026): the AI sign, a simple warm line, the tags as the site's quiet tags
+        // (rule 16א), and two small real buttons
+        tagAsk.replaceChildren(h("span", { class: "ta-ic", "aria-hidden": "true", text: "✦" }),
+          h("span", { class: "ta-q", text: "נראה לנו שהתגיות האלה מתאימות למה שכתבת:" }),
           h("span", { class: "ta-tags" }, askSug.map(function (g) { return h("span", { class: "ta-tag", text: g }); })),
-          h("span", { class: "ta-q", text: "לאשר?" }),
-          h("button", { class: "act ta-ok", type: "button", onclick: function () {
+          h("span", { class: "ta-btns" },
+          h("button", { class: "btn quiet sm ta-ok", type: "button", onclick: function () {
             setMeta({ tags: askSug.slice(), tagAsk: 1 });
             [].forEach.call(picks.querySelectorAll("input"), function (i) { i.checked = askSug.indexOf(i.value) !== -1; });
             renderMain(); toast("נוספו התגיות: " + askSug.join(", "));
           } }, "אישור"),
-          h("span", { class: "ta-sep", "aria-hidden": "true", text: "·" }),
-          h("button", { class: "act ta-change", type: "button", onclick: function () {
+          h("button", { class: "btn quiet sm ta-change", type: "button", onclick: function () {
             setMeta({ tagAsk: 1 }); (ui.moreOpen = ui.moreOpen || {})["w-" + s.id] = true; renderMain();
             setTimeout(function () { var tf = document.querySelector(".tags-field"); if (tf) tf.scrollIntoView({ block: "nearest" }); }, 0);
-          } }, "שינוי"));
+          } }, "שינוי")));
       };
       var askSoon = function () { clearTimeout(askT); askT = setTimeout(askDraw, 700); };
       bodyTa.addEventListener("input", askSoon); setTimeout(askDraw, 0);

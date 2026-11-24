@@ -344,7 +344,7 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   font: inherit; font-size: .82rem; font-weight: 500; letter-spacing: .01em; color: color-mix(in srgb, var(--accent) 88%, var(--ink)); font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
   box-shadow: 0 6px 14px -10px rgb(15 35 64 / .3); transition: color var(--m-fast) var(--m-hover); }
-#lx-bar .lx-next::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: var(--gilt); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gilt) 18%, transparent); }
+/* no gold dot before the words (Moshe 24.11.2026: "הנקודה... הזהב החום, תוריד אותה מכל האתר") */
 #lx-bar .lx-next:hover { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 75%, transparent); text-decoration-thickness: 1px; text-underline-offset: 4px; }
 #lx-bar .lx-next:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #lx-bar:not(.on) .lx-next, #lx-bar .lx-next[hidden] { display: none; }
