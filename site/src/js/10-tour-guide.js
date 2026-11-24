@@ -122,7 +122,9 @@
   // where the card stands: beside a thing in the sidebar (on the page's side of it), or anything tall; under the top bar; else below it,
   // or above it when there is no room below; and if it would still cover the lit part, beside it on the roomier side
   function tourCardPlace(r, cw, ch, vw, vh, target) {
-    var gap = 18, clampX = function (x) { return Math.min(Math.max(12, x), vw - cw - 12); }, clampY = function (y) { return Math.min(Math.max(12, y), vh - ch - 12); };
+    // (never at the very left edge, where the flag "דיווח על תקלה" stands above the tour: a press on "הבא" there opened the flag's
+    // marking instead, and the tour was stuck behind it; Moshe 25.11.2026)
+    var gap = 18, clampX = function (x) { return Math.min(Math.max(44, x), vw - cw - 12); }, clampY = function (y) { return Math.min(Math.max(12, y), vh - ch - 12); };
     var beside = function () {
       var leftRoom = r.left - gap - 12, rightRoom = vw - r.right - gap - 12;
       var x = leftRoom >= cw || leftRoom >= rightRoom ? r.left - gap - cw : r.right + gap;
@@ -166,6 +168,8 @@
       document.body.appendChild(layer);
     }
     var spot = layer.querySelector(".tour-spot"), card = layer.querySelector(".tour-card");
+    // going on in the tour puts away the flag's marking, if it was opened meanwhile (37-bug-flag.js); a report being written stays
+    if (typeof bf !== "undefined" && bf && bf.step === "pick") bfReset();
     card.classList.add("fading");
     if (tourGo(step)) return;   // the page changed; it draws the tour again once it has settled
     var targets = tourTargets(step), target = targets[0] || null;

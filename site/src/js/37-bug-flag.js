@@ -97,7 +97,8 @@
   // area is drawn as the pointer goes, and letting go chooses it (the click that follows a drag is not a choice of a place)
   ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
     window.addEventListener(type, function (e) {
-      if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui"))) return;
+      // (the guided tour's own buttons, "הבא", "הקודם", "דילוג", always work: the tour is never stuck behind the marking; Moshe 25.11.2026)
+      if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui, #tour .tour-card button"))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (type === "pointerdown" && e.button === 0) { bf.drag = { x: e.clientX, y: e.clientY }; bf.dragged = false; }
       if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) bfChooseArea(a); else if (bf.dragged) { bfArea.hidden = true; } }
