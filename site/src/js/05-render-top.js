@@ -64,14 +64,15 @@
     // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
-      if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; ui.modal = { kind: "waitingApps" }; }
+      // it always comes, and it takes the visit's one window, so no other window follows it (the quiet entry)
+      if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; calmTake(); ui.modal = { kind: "waitingApps" }; }
     }
     // a member who was invited finished registering: the management is told once per event
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var jn = joinedNotes();
       if (jn.length) {
         jn.forEach(function (n) { n.popped = true; });
-        ui.modal = { kind: "invJoined", names: jn.map(function (n) { return String(n.text).replace(/\s*הצטרף בהזמנה.*$/, ""); }) };
+        calmTake(); ui.modal = { kind: "invJoined", names: jn.map(function (n) { return String(n.text).replace(/\s*הצטרף בהזמנה.*$/, ""); }) };
         save();
       }
     }

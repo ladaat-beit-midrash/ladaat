@@ -7115,14 +7115,15 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     // the management: applications waiting for a decision pop up once a visit (again only when the waiting set changes)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var waitKey = waitingApps().map(function (a) { return a.id; }).join(",");
-      if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; ui.modal = { kind: "waitingApps" }; }
+      // it always comes, and it takes the visit's one window, so no other window follows it (the quiet entry)
+      if (waitKey && ui.appsPopped !== waitKey) { ui.appsPopped = waitKey; calmTake(); ui.modal = { kind: "waitingApps" }; }
     }
     // a member who was invited finished registering: the management is told once per event
     if (!ui.modal && ui.tour == null && !DEMO_SITE && isAdmin() && !writing) {
       var jn = joinedNotes();
       if (jn.length) {
         jn.forEach(function (n) { n.popped = true; });
-        ui.modal = { kind: "invJoined", names: jn.map(function (n) { return String(n.text).replace(/\s*הצטרף בהזמנה.*$/, ""); }) };
+        calmTake(); ui.modal = { kind: "invJoined", names: jn.map(function (n) { return String(n.text).replace(/\s*הצטרף בהזמנה.*$/, ""); }) };
         save();
       }
     }
@@ -11494,6 +11495,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
     if (state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
     keyVisit();
+    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
     var p = prefsOf(state.me);
     if (p.keyHas || !p.keyVisits || (p.keyNoteAt != null && p.keyVisits - p.keyNoteAt < 10)) return false;
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
@@ -11508,7 +11510,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       var p = prefsOf(state.me);
       if (st && st.on) { keyState = st; p.keyHas = true; save(); return; }   // a key is connected: never again
       if (!keyNoteDue()) return;
-      p.keyNote = true; p.keyNoteAt = p.keyVisits; save();
+      calmTake(); p.keyNote = true; p.keyNoteAt = p.keyVisits; save();
       keyNote();
     }, function () { keyNoteTick.busy = false; });
   }
@@ -21679,7 +21681,8 @@ function renderThreadBody(s, t) {
   // the title in the display face and the ornament between two gold lines under it; no warning sign. The words are Moshe's, as he wrote them.
   // No X and no closing by a click outside: it goes only with "הבנתי", which is saved in the member's prefs (05-render-top)
   function hushModal() {
-    function ok() { prefsOf(state.me).hushOk = Date.now(); save(); closeModal(); }
+    // the page is drawn again, so a new member's welcome (and the tour after it) comes next, as after the welcome's own end()
+    function ok() { prefsOf(state.me).hushOk = Date.now(); save(); closeModal(); render(); }
     return h("div", { class: "modal hush-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "hush-title" },
       h("div", { class: "hush-in" },
         h("h2", { id: "hush-title", text: "בקשה קטנה מהנהלת בית המדרש" }),

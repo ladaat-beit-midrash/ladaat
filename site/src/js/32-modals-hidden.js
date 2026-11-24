@@ -90,7 +90,8 @@
   // the title in the display face and the ornament between two gold lines under it; no warning sign. The words are Moshe's, as he wrote them.
   // No X and no closing by a click outside: it goes only with "הבנתי", which is saved in the member's prefs (05-render-top)
   function hushModal() {
-    function ok() { prefsOf(state.me).hushOk = Date.now(); save(); closeModal(); }
+    // the page is drawn again, so a new member's welcome (and the tour after it) comes next, as after the welcome's own end()
+    function ok() { prefsOf(state.me).hushOk = Date.now(); save(); closeModal(); render(); }
     return h("div", { class: "modal hush-modal", role: "dialog", "aria-modal": "true", "aria-labelledby": "hush-title" },
       h("div", { class: "hush-in" },
         h("h2", { id: "hush-title", text: "בקשה קטנה מהנהלת בית המדרש" }),

@@ -371,6 +371,7 @@
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
     if (state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
     keyVisit();
+    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
     var p = prefsOf(state.me);
     if (p.keyHas || !p.keyVisits || (p.keyNoteAt != null && p.keyVisits - p.keyNoteAt < 10)) return false;
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);
@@ -385,7 +386,7 @@
       var p = prefsOf(state.me);
       if (st && st.on) { keyState = st; p.keyHas = true; save(); return; }   // a key is connected: never again
       if (!keyNoteDue()) return;
-      p.keyNote = true; p.keyNoteAt = p.keyVisits; save();
+      calmTake(); p.keyNote = true; p.keyNoteAt = p.keyVisits; save();
       keyNote();
     }, function () { keyNoteTick.busy = false; });
   }
