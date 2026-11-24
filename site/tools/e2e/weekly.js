@@ -39,6 +39,9 @@ step("בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
 // fast scrolling (the loading and search department, 23.11.2026): the chat panel, a discussion, the forum list and the home page, with the
 // wheel, PageUp/PageDown, the scroll bar dragged, live messages and reads from the server. Weekly only: it takes over 10 minutes
 if (!DEPLOY) step("גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון)", process.execPath, [tests("scroll-fast.js")], { OLD: "1" }, 25);
+// and the home page with live messages on a slow computer (SLOW=4): a reader at the bottom was thrown a screen back only there, never
+// at full speed (the loading department, c35caf7, 24.11.2026). A few minutes
+if (!DEPLOY) step("גלילה איטית בדף הבית (scroll-fast.js h,live, SLOW=4)", process.execPath, [tests("scroll-fast.js"), "h,live"], { OLD: "1", SLOW: "4" }, 10);
 // the panels of the top bar (the loading department, 23.11.2026; Moshe: "שיהיה מושלם"): each panel in its place at every width from 500 to
 // 1600. Weekly only: about 15 minutes. It reads the kikar.html it is given (KIKAR), so it gets the one of the last commit
 if (!DEPLOY) {
