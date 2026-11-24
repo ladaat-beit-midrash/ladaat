@@ -9550,8 +9550,9 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     };
     if ((target && target.closest("#side")) || r.height > vh * .6) return beside();
     var x = clampX(r.left + r.width / 2 - cw / 2);
-    if (r.bottom + gap + ch <= vh - 12) return [x, r.bottom + gap];
-    if (r.top - gap - ch >= 12) return [x, r.top - gap - ch];
+    // (a thing beyond the window, above or below it, never takes the card out with it: the card stays inside, with "הבא")
+    if (r.bottom + gap + ch <= vh - 12) return [x, clampY(r.bottom + gap)];
+    if (r.top - gap - ch >= 12) return [x, clampY(r.top - gap - ch)];
     return beside();
   }
   // while a stop is open, the light and the card follow the page if it scrolls or the window changes size
@@ -9588,6 +9589,12 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     card.classList.add("fading");
     if (tourGo(step)) return;   // the page changed; it draws the tour again once it has settled
     var targets = tourTargets(step), target = targets[0] || null;
+    // a stop's thing inside a closed section (״מתקדם״ in the personal settings, <details>) has a size but is not drawn, and could not be
+    // scrolled to: the card stood off the screen and the tour was stuck (Moshe 25.11.2026, "תצוגה שקטה" in a window 559 px high). The
+    // section is opened first, as the member would open it (and stays open, ui.prefsAdv)
+    targets.forEach(function (e) {
+      for (var d = e.closest("details:not([open])"); d; d = d.parentElement && d.parentElement.closest("details:not([open])")) { d.open = true; if (d.classList.contains("prefs-adv")) ui.prefsAdv = true; }
+    });
     // a stop whose thing is not on the screen now (a switch is off, or this member has none of it) is passed over, in the direction of travel
     if (step.sel && !target) {
       var nx = i + (ui.tourBack ? -1 : 1);
