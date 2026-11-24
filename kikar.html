@@ -23206,20 +23206,23 @@ function renderThreadBody(s, t) {
     document.body.appendChild(scr);
     setTimeout(function () { input.focus(); }, 60);
     function say(t, warn) { msg.textContent = t; msg.classList.toggle("warn", !!warn); }
-    // a wait after wrong codes: the box and the button rest, and the time left is said quietly in the button's place
+    // a wait after wrong codes: the box and the button rest, and when they open again is said quietly. From the tenth wrong code on the
+    // wait is an hour (Moshe 24.11.2026: nothing is wiped, no sign-out), said as the hour on the clock; before it, a countdown
     var waitT = null;
-    function resting(ms) {
+    function resting(ms, left) {
       clearInterval(waitT); input.disabled = true; btn.disabled = true;
-      var until = Date.now() + ms;
-      (function tick() {
-        var left = until - Date.now();
-        if (left <= 0) { clearInterval(waitT); input.disabled = false; btn.disabled = false; say(""); input.focus(); return; }
-        say("אפשר לנסות שוב בעוד " + lockWait(left) + ".");
-      })();
-      waitT = setInterval(function () { var left = until - Date.now(); if (left <= 0) { clearInterval(waitT); input.disabled = false; btn.disabled = false; say(""); input.focus(); } else say("אפשר לנסות שוב בעוד " + lockWait(left) + "."); }, 1000);
+      var until = Date.now() + ms, long = left != null && left <= 0;
+      var at = new Date(until).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" });
+      function tick() {
+        var rest = until - Date.now();
+        if (rest <= 0) { clearInterval(waitT); input.disabled = false; btn.disabled = false; say(""); input.focus(); return; }
+        say(long ? "הקוד ננעל לשעה אחרי כמה ניסיונות שגויים. אפשר לנסות שוב ב-" + at + "."
+          : "אפשר לנסות שוב בעוד " + lockWait(rest) + "." + (left != null && left <= 3 ? " " + lastWords(left) : ""));
+      }
+      tick(); waitT = setInterval(tick, 1000);
     }
     var start = window.LADAAT_DB.lockLeft ? window.LADAAT_DB.lockLeft() : null;
-    if (start && start.wait > 0) resting(start.wait);
+    if (start && start.wait > 0) resting(start.wait, start.left);
     function go() {
       if (busy || input.disabled) return;
       var code = input.value;
@@ -23228,12 +23231,11 @@ function renderThreadBody(s, t) {
       window.LADAAT_DB.lockTry(code).then(function (r) {
         busy = false; btn.disabled = false; input.disabled = false; input.value = "";
         if (r.ok) { scr.classList.add("out"); setTimeout(function () { scr.remove(); }, STILL ? 0 : 260); done(); return; }
-        if (r.wiped) { say("כל מה שנשמר במחשב הזה נמחק. צריך להיכנס מחדש עם הסיסמה שלך.", true); input.disabled = true; btn.disabled = true; setTimeout(function () { location.reload(); }, 2600); return; }
-        if (r.wait) { say(r.left <= 3 ? lastWords(r.left) : "", r.left <= 3); resting(r.wait); if (r.left <= 3) setTimeout(function () { if (input.disabled) say(lastWords(r.left) + " ", true); }, 0); return; }
-        say(r.left <= 3 ? "הקוד לא נכון. " + lastWords(r.left) : "הקוד לא נכון.", r.left <= 3); input.focus();
+        if (r.wait) { resting(r.wait, r.left); return; }
+        say(r.left <= 3 ? "הקוד לא נכון. " + lastWords(r.left) : "הקוד לא נכון."); input.focus();
       }, function () { busy = false; btn.disabled = false; input.disabled = false; say("משהו לא עבד. אפשר לנסות שוב."); });
     }
-    function lastWords(left) { return left === 1 ? "עוד ניסיון שגוי אחד, וכל מה שנשמר במחשב הזה יימחק." : "עוד " + left + " ניסיונות שגויים, וכל מה שנשמר במחשב הזה יימחק."; }
+    function lastWords(left) { return left === 1 ? "אחרי עוד ניסיון שגוי אחד, הקוד יינעל לשעה." : "אחרי עוד " + left + " ניסיונות שגויים, הקוד יינעל לשעה."; }
     // "שכחתי את הקוד": said plainly first, done on the second press
     function askForget() {
       askWipe = true;
@@ -23302,8 +23304,7 @@ function renderThreadBody(s, t) {
       if (!four(a.value)) return fail("הקוד הוא ארבע ספרות.");
       if (kind === "change" && (!four(b.value) || b.value !== c.value)) return fail(!four(b.value) ? "הקוד החדש הוא ארבע ספרות." : "שני הקודים החדשים לא זהים.");
       window.LADAAT_DB.lockTry(a.value).then(function (r) {
-        if (r.wiped) { location.reload(); return; }
-        if (!r.ok) return fail(r.wait ? "אפשר לנסות שוב בעוד " + lockWait(r.wait) + "." : "הקוד לא נכון." + (r.left <= 3 ? " עוד " + r.left + " ניסיונות, וכל מה שנשמר כאן יימחק." : ""));
+        if (!r.ok) return fail(r.wait ? "אפשר לנסות שוב בעוד " + lockWait(r.wait) + "." : "הקוד לא נכון." + (r.left <= 3 ? " אחרי עוד " + r.left + " ניסיונות שגויים, הקוד יינעל לשעה." : ""));
         if (kind === "off") { window.LADAAT_DB.lockOff(); done("הנעילה בוטלה במחשב הזה."); return; }
         window.LADAAT_DB.lockSet(b.value, null, who()).then(function () { done("הקוד הוחלף."); }, function () { fail("הקוד לא הוחלף. אפשר לנסות שוב."); });
       });

@@ -39,9 +39,9 @@
   // A member who turns it on (הגדרות אישיות › החשבון) sets a code of 4 digits for this browser alone. The code is kept nowhere: a key is
   // drawn from it (PBKDF2-SHA256, as many rounds as take about a second here, with a random salt), and what the site keeps on this
   // computer is kept sealed with that key (AES-GCM): the sign-in itself, the queue of what was not sent yet, the drafts and the
-  // assistant's talks (through vGet/vSet), the offline copy and its archive (IndexedDB), and the files seen (fetched with no-store into
-  // memory, fileUrl). Until the code is given nothing of it can be read, and the library's sign-in waits (lockStorage). Wrong codes on the
-  // lock screen: a growing wait after five, and after ten everything kept here is wiped and the member is signed out (lockTry). The lock
+  // assistant's talks (through vGet/vSet), and the offline copy and its archive (IndexedDB). Pictures and files are kept by the browser as
+  // always (Moshe 24.11.2026: "לשמור"). Until the code is given nothing of it can be read, and the library's sign-in waits (lockStorage). Wrong codes on the
+  // lock screen: a growing wait after five, and after ten the lock rests for an hour; nothing is wiped (Moshe 24.11.2026; lockTry). The lock
   // lives in this browser's own storage (LOCK_KEY: the salt, the rounds, a sealed check, the count of wrong codes); a member who never turns
   // it on meets none of it: every path below is the plain one when lockConf is null.
   var LOCK_KEY = "ladaat-lock", SEAL = "lk1:", LOCK_CHECK = "ladaat-lock-ok";
@@ -2191,7 +2191,7 @@
   var urls = {}, refused = {}, waiting = {}, flushT = null;
   function fileUrlNow(ref) { var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
-    return fileUrl(ref).then(function (u) { if (urls[ref] && urls[ref].signed) u = urls[ref].signed; return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
+    return fileUrl(ref).then(function (u) { return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
   }
   // the saved texts of recordings in these messages (update-45: read by whoever may read the message); nothing is sent to Gemini here
   async function voiceTexts(postIds) {
@@ -2221,15 +2221,7 @@
       paths.forEach(function (p, i) {
         var ref = b + ":" + p, x = r.data && (r.data.find(function (d) { return d.path === p; }) || r.data[i]);
         if (x && x.signedUrl && !x.error) {
-          // with the code lock the file is fetched past the browser's cache (no-store) and shown from memory, so no picture or file stays on
-          // this computer (Moshe 24.11.2026); the signed link itself is kept for a download
-          if (lockConf) {
-            (function (ref, signed) {
-              fetch(signed, { cache: "no-store" }).then(function (res) { if (!res.ok) throw new Error("file " + res.status); return res.blob(); }).then(function (blob) {
-                var u = URL.createObjectURL(blob); urls[ref] = { url: u, signed: signed, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(u);
-              }, function () { urls[ref] = { url: signed, signed: signed, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(signed); });
-            })(ref, x.signedUrl);
-          } else { urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl); }
+          urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl);
         }
         else { if (!r.error) refused[ref] = Date.now(); batch[ref].no(r.error || new Error("no access")); }
       });
@@ -2427,19 +2419,19 @@
     var ms = Math.max(1, performance.now() - t0);
     return Math.max(600000, Math.min(6000000, Math.round(100000 * 1000 / ms / 10000) * 10000));
   }
-  // the code given on the lock screen: { ok } · { wrong, left, wait } · { wait } while a wait is on · { wiped } after the tenth wrong code
+  // the code given on the lock screen: { ok } · { wrong, left, wait } · { wait } while a wait is on. From the tenth wrong code on, each
+  // rests the lock for an hour (Moshe 24.11.2026: no wipe and no sign-out; "שכחתי את הקוד" still wipes, on the member's own word)
   async function lockTry(code) {
     if (!lockConf) return { ok: true };
     var now = Date.now();
-    if (lockConf.waitUntil && now < lockConf.waitUntil) return { wait: lockConf.waitUntil - now, left: 10 - (lockConf.fails || 0) };
+    if (lockConf.waitUntil && now < lockConf.waitUntil) return { wait: lockConf.waitUntil - now, left: Math.max(0, 10 - (lockConf.fails || 0)) };
     var key = await lockDerive(code, unb64(lockConf.salt), lockConf.iter), right = false;
     try { right = (await openWith(key, lockConf.check)) === LOCK_CHECK; } catch (e) { right = false; }
     if (!right) {
       lockConf.fails = (lockConf.fails || 0) + 1;
-      if (lockConf.fails >= 10) { await lockWipe(); return { wiped: true }; }
-      lockConf.waitUntil = lockConf.fails >= 5 ? Date.now() + Math.min(15 * 60000, 30000 * Math.pow(2, lockConf.fails - 5)) : 0;
+      lockConf.waitUntil = lockConf.fails >= 10 ? Date.now() + 3600000 : lockConf.fails >= 5 ? Date.now() + Math.min(15 * 60000, 30000 * Math.pow(2, lockConf.fails - 5)) : 0;
       lockSave();
-      return { wrong: true, left: 10 - lockConf.fails, wait: lockConf.waitUntil ? lockConf.waitUntil - Date.now() : 0 };
+      return { wrong: true, left: Math.max(0, 10 - lockConf.fails), wait: lockConf.waitUntil ? lockConf.waitUntil - Date.now() : 0 };
     }
     // everything kept sealed here is opened into memory at once, so the site reads it as before
     var cache = {};
@@ -2486,7 +2478,7 @@
     lockConf = null; vaultKey = null; vaultCache = {}; lockSave();
     vaultWaiters.splice(0).forEach(function (f) { f(); });
   }
-  // the wipe ("שכחתי את הקוד", or the tenth wrong code): everything this site keeps on this computer goes, and the member signs in anew
+  // the wipe ("שכחתי את הקוד"): everything this site keeps on this computer goes, and the member signs in anew
   async function lockWipe() {
     var gone = [];
     for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i), v = localStorage.getItem(k); if (LOCK_KEYS.test(k) || (v && v.indexOf(SEAL) === 0)) gone.push(k); }
@@ -2502,7 +2494,7 @@
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
     lockOn: function () { return !!lockConf; }, lockOpen: vaultOpen, lockTry: lockTry, lockSet: lockSet, lockOff: lockOff, lockIdle: lockIdle, lockIdleMin: lockIdleMin,
-    lockWipe: lockWipe, lockWho: function () { return lockConf && lockConf.who || null; }, lockLeft: function () { return lockConf ? { left: 10 - (lockConf.fails || 0), wait: Math.max(0, (lockConf.waitUntil || 0) - Date.now()) } : null }, vGet: vGet, vSet: vSet,
+    lockWipe: lockWipe, lockWho: function () { return lockConf && lockConf.who || null; }, lockLeft: function () { return lockConf ? { left: Math.max(0, 10 - (lockConf.fails || 0)), wait: Math.max(0, (lockConf.waitUntil || 0) - Date.now()) } : null }, vGet: vGet, vSet: vSet,
     signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // a private chat's note goes only on that chat's own channel (update-162); the shared channel reaches every member online, so from it
     // "מקליד…" is never sent from a married place (update-59.sql)

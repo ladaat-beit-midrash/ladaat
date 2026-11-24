@@ -2,9 +2,10 @@
 //  1. turned on in הגדרות אישיות › החשבון with a code of four digits: what the site keeps in this browser is sealed (the sign-in, the queue,
 //     the drafts, the offline copy) and nothing of it reads as text
 //  2. a fresh opening: the lock screen, and nothing of the site drawn under it; a wrong code is refused; the right one opens the site as it was
-//  3. a picture in a message, with the lock on: shown from memory (blob:), fetched with no-store
+//  3. a picture in a message, with the lock on: shown and kept by the browser as always (Moshe 24.11: "לשמור")
 //  4. turned off with the code: everything plain again
-//  5. "שכחתי את הקוד": everything kept here is wiped, and the member is signed out; and ten wrong codes do the same
+//  5. "שכחתי את הקוד": everything kept here is wiped, and the member is signed out. Ten wrong codes wipe nothing (Moshe 24.11): the
+//     lock rests for an hour, the screen says gently when, and after it the right code opens as before
 // Exit code 1 on any failure.   node site\tools\tests\code-lock.js
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
@@ -36,7 +37,6 @@ const results = []; const ok = (cond, what, more) => { results.push([!!cond, wha
     imgReq.push({ cache: r.headers()["cache-control"] || "", pragma: r.headers()["pragma"] || "" });
     route.fulfill({ contentType: "image/jpeg", body: IMG, headers: { "cache-control": "max-age=3600" } });
   });
-  await ctx.addInitScript(() => { const f = window.fetch; window.__fileFetch = []; window.fetch = function (u, o) { if (String(u && u.url || u).indexOf("/storage/v1/object/sign/") >= 0 && !(o && o.method === "POST")) window.__fileFetch.push((o && o.cache) || "default"); return f.apply(this, arguments); }; });
   ctx.on("page", async (p) => { try { const c = await ctx.newCDPSession(p); await c.send("Emulation.setFocusEmulationEnabled", { enabled: true }); } catch (e) {} });
   let pg = await ctx.newPage(); const errs = []; const watch = (p) => p.on("pageerror", (e) => errs.push(e.message)); watch(pg);
   const closeWindows = async (p) => { for (let i = 0; i < 4 && (await p.$("#overlay")); i++) { const shut = await p.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await p.keyboard.press("Escape"); await wait(250); } };
@@ -77,9 +77,7 @@ const results = []; const ok = (cond, what, more) => { results.push([!!cond, wha
   // 3. the picture: from memory, not from the browser's cache
   await wait(2500);
   const src = await pg.evaluate(() => { const i = document.querySelector(".att-img img"); return i ? i.getAttribute("src") || "" : ""; });
-  ok(src.startsWith("blob:"), "with the lock on, a picture is shown from memory (blob:)", src.slice(0, 60));
-  const ff = await pg.evaluate(() => window.__fileFetch || []);
-  ok(imgReq.length > 0 && ff.length > 0 && ff.every((c) => c === "no-store"), "and fetched with no-store, past the browser's cache", JSON.stringify(ff));
+  ok(src && !src.startsWith("blob:") && imgReq.length > 0, "with the lock on, a picture is shown as always (its own address, kept by the browser)", src.slice(0, 60));
   // 4. turned off with the code
   await toSettings(pg);
   await pg.click("#lock-pref input"); await wait(400);
@@ -108,16 +106,22 @@ const results = []; const ok = (cond, what, more) => { results.push([!!cond, wha
   await p2.evaluate(() => window.LADAAT_DB.lockSet("1111", 15, { name: "משה בדיקה", initials: "מב" })); await wait(1000);
   await p2.close(); p2 = await ctx2.newPage(); watch(p2);
   await p2.goto(U + "/", { waitUntil: "load" }); await wait(2000);
-  await p2.evaluate(() => sessionStorage.setItem("fake-no-seed", "1"));
   let last = "";
   for (let i = 1; i <= 10; i++) {
     await p2.evaluate(() => { const real = window.__realNow || (window.__realNow = Date.now.bind(Date)); window.__ahead = (window.__ahead || 0) + 16 * 60000; Date.now = () => real() + window.__ahead; });
     last = await p2.evaluate(() => window.LADAAT_DB.lockTry("2222").then((r) => JSON.stringify(r)));
     if (i === 8) ok(/"left":2/.test(last), "after eight wrong codes: two are left, and it is said", last);
   }
-  ok(/wiped/.test(last), "the tenth wrong code wipes", last);
-  const s2 = await stored(p2);
-  ok(!s2.ls["ladaat-lock"] && !Object.keys(s2.ls).some((k) => /-auth-token$/.test(k)), "and nothing is left of it here");
+  let r10 = {}; try { r10 = JSON.parse(last); } catch (e) {}
+  ok(r10.wrong && r10.left === 0 && r10.wait > 59 * 60000 && r10.wait <= 3600000, "the tenth wrong code rests the lock for an hour", last);
+  const s2 = await stored(p2), tk3 = Object.keys(s2.ls).find((k) => /-auth-token$/.test(k));
+  ok(s2.ls["ladaat-lock"] && tk3 && String(s2.ls[tk3]).startsWith("lk1:"), "nothing is wiped, and the member is still signed in here (sealed)");
+  await p2.reload({ waitUntil: "load" }); await wait(2000);
+  const m10 = await p2.textContent(".lock-msg");
+  ok(/לשעה/.test(m10) && /\d{1,2}:\d{2}/.test(m10) && (await p2.$eval(".lock-code", (e) => e.disabled)), "the lock screen says gently when to try again, and the box rests", m10);
+  ok(/"wait"/.test(await p2.evaluate(() => window.LADAAT_DB.lockTry("1111").then((r) => JSON.stringify(r)))), "within the hour even the right code waits");
+  await p2.evaluate(() => { const real = Date.now.bind(Date); Date.now = () => real() + 5 * 3600000; });
+  ok(/"ok":true/.test(await p2.evaluate(() => window.LADAAT_DB.lockTry("1111").then((r) => JSON.stringify(r)))), "after the hour the right code opens as before");
   ok(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
   const bad = results.filter((r) => !r[0]).length;
   console.log(bad ? "✗ " + bad + " failed" : "✓ the code lock works");
