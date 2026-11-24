@@ -4223,8 +4223,13 @@ html body .publish-page .new-card.pub-flat::before, html body .publish-page .new
 .tag-ask .ta-tags { display: inline-flex; flex-wrap: wrap; gap: 5px; }
 .tag-ask .ta-tag { padding: 2px 11px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--accent); font-weight: 600; font-size: .86rem; }
 .tag-ask .ta-btns { display: inline-flex; gap: 8px; margin-inline-start: auto; }
-html body .tag-ask .btn.sm { padding: 3px 14px; font-size: .84rem; }
-html body .tag-ask .btn.ta-change { color: var(--muted); }
+/* the two answers (Moshe 24.11.2026: "במעט יותר מעודן ונוכח"): small and clear; "אישור" in blue on a faint blue ground with a blue frame,
+   "שינוי" quiet with a thin frame; neither is filled */
+html body .tag-ask .btn.sm { padding: 4px 16px; font-size: .86rem; font-weight: 600; border-radius: 999px; transition: background .15s ease, border-color .15s ease; }
+html body .tag-ask .btn.ta-ok { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); }
+html body .tag-ask .btn.ta-ok:hover { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); border-color: var(--accent); }
+html body .tag-ask .btn.ta-change { color: color-mix(in srgb, var(--ink) 70%, var(--muted)); background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line)); font-weight: 500; }
+html body .tag-ask .btn.ta-change:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 .mn-more { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: .76rem; color: var(--accent); cursor: pointer; }
 .mn-rbox { display: flex; gap: 6px; align-items: flex-end; }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
@@ -4299,6 +4304,22 @@ html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html
   outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
+/* the windows that bring a message (Moshe 24.11.2026, offer ב; 32-modals-hidden: MSG_FRAME): the frame of "בקשה קטנה", a fine blue line
+   outside and a gold hairline inside it, a short gold line along the top, ❦ under the title between two gold lines. The words stand in
+   the true middle: the padding is the same on both sides and the close button floats above, taking no room from them */
+html body #overlay .modal.msg-frame { position: relative; border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)) !important; border-radius: 14px !important;
+  box-shadow: inset 0 0 0 7px var(--surface), inset 0 0 0 8px color-mix(in srgb, var(--gilt) 70%, transparent), 0 24px 60px -20px rgb(15 35 64 / .35) !important;
+  padding: 34px 40px 28px !important; text-align: center; }
+html body #overlay .modal.msg-frame::before { content: ""; position: absolute; top: 0; inset-inline: 22%; height: 2px; border-radius: 0 0 2px 2px; background: linear-gradient(90deg, transparent, var(--gilt), transparent); }
+html body #overlay .modal.msg-frame > .modal-x { position: absolute; top: 16px; inset-inline-end: 16px; margin: 0; }
+html body #overlay .modal.msg-frame :is(h2, h3, p) { text-align: center; text-wrap: pretty; margin-inline: auto; padding-inline: 0 !important; }   /* a title kept 40px on one side for the close button, so its words stood 20px off the middle */
+html body #overlay .modal.msg-frame .row { justify-content: center; }
+.msg-frame .msg-orn { display: grid; grid-template-columns: 110px 1.2em 110px; align-items: center; justify-content: center; column-gap: 12px; margin: 8px auto 16px; direction: ltr; }
+.msg-frame .msg-orn .l { height: 1px; background: linear-gradient(90deg, transparent, var(--gilt)); }
+.msg-frame .msg-orn .l.e { background: linear-gradient(270deg, transparent, var(--gilt)); }
+.msg-frame .msg-orn .g { color: var(--gilt); font-size: .95rem; line-height: 1; text-align: center; }
+/* "לדעת" on the business card (Moshe 24.11.2026: ״ביניים 2״): the gold of the site with a faint, wide sheen across it, like a small spark */
+html body .mcard-mark { background: linear-gradient(115deg, #9a7843 0%, #ad8a53 36%, #cdb17e 50%, #ad8a53 64%, #9a7843 100%); -webkit-background-clip: text; background-clip: text; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -21938,12 +21959,21 @@ function renderThreadBody(s, t) {
         on ? h("button", { class: "btn", type: "button", onclick: done }, "הבנתי")
           : h("button", { class: "btn", type: "button", onclick: function () { window.LADAAT_DB.offlineCopy(true); closeModal(); toast("מצב אופליין פועל."); } }, "להפעיל")));
   }
+  var MSG_FRAME = { mazal: 1, gift: 1, welcomed: 1, blessShow: 1, welcome: 1, offlineIntro: 1, invite: 1, invJoined: 1, profileNeeded: 1 };
   function renderModal() {
     var old = document.getElementById("overlay"); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
     var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    // a window that brings a message (Moshe 24.11.2026, offer ב of the mock-up): the frame of "בקשה קטנה", a fine blue line outside and a
+    // gold hairline inside, a short gold line along the top, and ❦ under the title. Only the messages: never the tour, the guide, a form or a
+    // delete confirmation
+    if (MSG_FRAME[m.kind]) {
+      box.classList.add("msg-frame");
+      var ttl = box.querySelector("h2, h3");
+      if (ttl && !box.querySelector(".hush-orn, .msg-orn")) ttl.after(h("div", { class: "msg-orn", "aria-hidden": "true" }, h("span", { class: "l" }), h("span", { class: "g", text: "❦︎" }), h("span", { class: "l e" })));
+    }
     if (m.kind !== "profileNeeded" && m.kind !== "hush") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded" && m.kind !== "hush") closeModal(); } }, box);
     document.body.appendChild(overlay);
