@@ -4521,7 +4521,16 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
 .bf-box input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink); }
 .bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
 .bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
-@media print { .bug-flag, .bf-bar, .bf-box { display: none !important; } }
+/* the area marked by dragging (Moshe 24.11.2026, as a snipping tool): a fine gold line, the rest of the screen dimmed a little; it stays
+   while the member writes. "ביטול" in the bar: a quiet word, no frame */
+.bf-area { position: fixed; z-index: 61; border: 2px solid var(--gilt); border-radius: 6px; background: rgb(160 124 66 / .08);
+  box-shadow: 0 0 0 9999px rgb(20 30 45 / .18); pointer-events: none; box-sizing: border-box; }
+.bf-area[hidden] { display: none; }
+.bf-bar .bf-cancel { margin-inline-start: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; opacity: .85;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer !important; }
+.bf-bar .bf-cancel:hover, .bf-bar .bf-cancel:focus-visible { opacity: 1; }
+html.bf-dragging, html.bf-dragging * { user-select: none !important; }
+@media print { .bug-flag, .bf-bar, .bf-box, .bf-area { display: none !important; } }
 /* "הלכות חג בחג" (Moshe 20.11.2026): a small window at the bottom right, once a holiday; a thin line, a soft shadow, no frame of colour */
 .chag-pop { position: fixed; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); right: 24px; z-index: 19; width: 352px; max-width: calc(100% - 48px);
   direction: rtl; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m);
@@ -22938,20 +22947,24 @@ function renderThreadBody(s, t) {
     return bfLib;
   }
 
-  var bf = { step: null, hover: null, chosen: null, sending: false };
+  // A click chooses one place; a press and drag marks an area, as a snipping tool does, and the report's picture is of that area alone
+  // (Moshe 24.11.2026: "אם לוחצים זו בחירה של השדה, ואם לוחצים ומותחים קו, זו בדיוק כמו צילום מסך"). bf.area: the area, in screen pixels
+  var bf = { step: null, hover: null, chosen: null, area: null, drag: null, dragged: false, sending: false };
   var bfFlag = h("button", { class: "bug-flag bf-ui", type: "button", "aria-label": "דיווח על תקלה", hidden: true,
     onclick: function (e) { e.stopPropagation(); if (bf.step) bfReset(); else bfPick(); } },
     icon("flag"), h("span", { class: "bf-tip", text: "דיווח על תקלה" }));
-  var bfBar = h("div", { class: "bf-bar bf-ui", role: "status" }, "לחץ על המקום שבו משהו לא עובד · ", h("b", { text: "Esc" }), " לביטול");
+  var bfBar = h("div", { class: "bf-bar bf-ui", role: "status" }, "לחץ על המקום שלא עובד, או גרור כדי לסמן אזור",
+    h("button", { class: "bf-cancel", type: "button", onclick: function (e) { e.stopPropagation(); bfReset(); } }, "ביטול"));
+  var bfArea = h("div", { class: "bf-area bf-ui", "aria-hidden": "true", hidden: true });
   var bfInput = h("input", { id: "bf-line", type: "text", maxlength: "200", placeholder: "שורה אחת מספיקה", autocomplete: "off",
     onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); bfSend(); } } });
   var bfBox = h("div", { class: "bf-box bf-ui", role: "dialog", "aria-label": "דיווח על תקלה", hidden: true },
     h("label", { for: "bf-line", text: "מה לא עובד כאן?" }), bfInput,
-    h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום של המסך ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
+    h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום שלו ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
     h("div", { class: "bf-row" },
       h("button", { class: "btn btn-main sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { bfReset(); } }, "ביטול")));
-  document.body.appendChild(bfFlag); document.body.appendChild(bfBar); document.body.appendChild(bfBox);
+  document.body.appendChild(bfFlag); document.body.appendChild(bfBar); document.body.appendChild(bfArea); document.body.appendChild(bfBox);
 
   // the flag is for a member inside the site: not on the entry page
   function bfShow() {
@@ -22962,11 +22975,11 @@ function renderThreadBody(s, t) {
   (function () { var gate = document.getElementById("gate"); if (gate && window.MutationObserver) new MutationObserver(bfShow).observe(gate, { attributes: true, attributeFilter: ["hidden"] }); setTimeout(bfShow, 0); })();
 
   function bfReset() {
-    document.documentElement.classList.remove("bf-picking");
+    document.documentElement.classList.remove("bf-picking", "bf-dragging");
     if (bf.hover) bf.hover.classList.remove("bf-hover");
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
-    bf.step = bf.hover = bf.chosen = null;
+    bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true;
     bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
@@ -22985,16 +22998,37 @@ function renderThreadBody(s, t) {
     var c = t.closest("button, a, [role=button], input, textarea, select, label");
     return c || (t === document.documentElement || t === document.body ? null : t);
   }
-  // while choosing, the page underneath does nothing: the press is the choice
+  // while choosing, the page underneath does nothing: the press is the choice. A press that moves more than a few pixels is a drag: the
+  // area is drawn as the pointer goes, and letting go chooses it (the click that follows a drag is not a choice of a place)
   ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
     window.addEventListener(type, function (e) {
       if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui"))) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (type === "click") { var el = bfTarget(e.target); if (el) bfChoose(el); }
+      if (type === "pointerdown" && e.button === 0) { bf.drag = { x: e.clientX, y: e.clientY }; bf.dragged = false; }
+      if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) bfChooseArea(a); else if (bf.dragged) { bfArea.hidden = true; } }
+      if (type === "click") { if (bf.dragged) { bf.dragged = false; return; } var el = bfTarget(e.target); if (el) bfChoose(el); }
     }, true);
   });
+  function bfRect(p, e) {
+    var x = Math.max(0, Math.min(p.x, e.clientX)), y = Math.max(0, Math.min(p.y, e.clientY));
+    return { x: x, y: y, w: Math.min(innerWidth, Math.max(p.x, e.clientX)) - x, h: Math.min(innerHeight, Math.max(p.y, e.clientY)) - y };
+  }
+  function bfAreaAt(a) { bfArea.style.left = a.x + "px"; bfArea.style.top = a.y + "px"; bfArea.style.width = a.w + "px"; bfArea.style.height = a.h + "px"; bfArea.hidden = false; }
+  window.addEventListener("pointermove", function (e) {
+    if (bf.step !== "pick" || !bf.drag) return;
+    if (!bf.dragged && Math.abs(e.clientX - bf.drag.x) + Math.abs(e.clientY - bf.drag.y) < 6) return;
+    if (!bf.dragged) { bf.dragged = true; document.documentElement.classList.add("bf-dragging"); if (bf.hover) { bf.hover.classList.remove("bf-hover"); bf.hover = null; } }
+    e.preventDefault(); bfAreaAt(bfRect(bf.drag, e));
+  }, true);
+  // the area chosen: it stays marked while the member writes, and the place named in the report is what stands in its middle
+  function bfChooseArea(a) {
+    document.documentElement.classList.remove("bf-picking", "bf-dragging");
+    bfAreaAt(a); bf.area = a;
+    var mid = document.elementFromPoint(a.x + a.w / 2, a.y + a.h / 2);
+    bfChoose(bfTarget(mid) || document.getElementById("main") || document.body, a);
+  }
   window.addEventListener("mouseover", function (e) {
-    if (bf.step !== "pick") return;
+    if (bf.step !== "pick" || bf.dragged) return;
     var el = bfTarget(e.target);
     if (el === bf.hover) return;
     if (bf.hover) bf.hover.classList.remove("bf-hover");
@@ -23004,12 +23038,13 @@ function renderThreadBody(s, t) {
     if (e.key !== "Escape" || !bf.step) return;
     e.preventDefault(); e.stopImmediatePropagation(); bfReset();
   }, true);
-  function bfChoose(el) {
-    document.documentElement.classList.remove("bf-picking");
+  // area: a marked area (bfChooseArea); then the area itself is what is outlined, not the element in its middle
+  function bfChoose(el, area) {
+    document.documentElement.classList.remove("bf-picking", "bf-dragging");
     if (bf.hover) bf.hover.classList.remove("bf-hover");
-    bf.hover = null; bf.chosen = el; bf.step = "write"; el.classList.add("bf-chosen");
+    bf.hover = null; bf.chosen = el; bf.area = area || null; bf.step = "write"; if (!area) el.classList.add("bf-chosen");
     bfBox.hidden = false; document.documentElement.classList.add("bf-writing");   // the flag stays lit while the box is open (15-bug-flag.css)
-    var r = el.getBoundingClientRect(), bw = bfBox.offsetWidth, bh = bfBox.offsetHeight, vw = innerWidth, vh = innerHeight;
+    var r = area ? { left: area.x, top: area.y, bottom: area.y + area.h } : el.getBoundingClientRect(), bw = bfBox.offsetWidth, bh = bfBox.offsetHeight, vw = innerWidth, vh = innerHeight;
     var top = r.bottom + 12 + bh <= vh - 8 ? r.bottom + 12 : r.top - 12 - bh >= 8 ? r.top - 12 - bh : Math.max(8, Math.min(vh - bh - 8, r.top + 12));
     bfBox.style.top = Math.round(top) + "px";
     bfBox.style.left = Math.round(Math.max(8, Math.min(vw - bw - 8, r.left))) + "px";
@@ -23070,7 +23105,8 @@ function renderThreadBody(s, t) {
     [].forEach.call(document.querySelectorAll(".sp-tile .sp-snip"), function (x) { clip(x.getBoundingClientRect(), view); });
     return rects;
   }
-  function bfShot(chosen) {
+  // area: only that part of the screen is kept (the place marked by dragging), with no outline
+  function bfShot(chosen, area) {
     return loadHtml2Canvas().then(function (h2c) {
       var covers = bfCovers(chosen), cr = chosen.getBoundingClientRect(), W = innerWidth, H = innerHeight;
       var bg = getComputedStyle(document.body).backgroundColor || "#f3f6f5";
@@ -23078,7 +23114,7 @@ function renderThreadBody(s, t) {
         scale: 1, useCORS: true, logging: false, backgroundColor: bg,
         x: window.scrollX, y: window.scrollY, width: W, height: H, windowWidth: W, windowHeight: H,
         // bf-secret: a box that holds a secret (the member's Gemini key, 14-members-profile-publish.js) is never in the picture
-        ignoreElements: function (n) { return n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret")); },
+        ignoreElements: function (n) { return (n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret"))) || (n.tagName === "INPUT" && String(n.type).toLowerCase() === "password"); },
         onclone: function (doc) {
           doc.documentElement.classList.remove("bf-picking");
           [].forEach.call(doc.querySelectorAll(".bf-chosen, .bf-hover"), function (n) { n.classList.remove("bf-chosen", "bf-hover"); });
@@ -23088,8 +23124,14 @@ function renderThreadBody(s, t) {
         var ctx = c.getContext("2d"), k = c.width / W;
         ctx.fillStyle = "#5b6977";
         covers.forEach(function (r) { ctx.fillRect(r[0] * k, r[1] * k, r[2] * k, r[3] * k); });
-        ctx.strokeStyle = "#a07c42"; ctx.lineWidth = 3 * k;
-        ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
+        if (area) {
+          var cut = document.createElement("canvas"); cut.width = Math.max(1, Math.round(area.w * k)); cut.height = Math.max(1, Math.round(area.h * k));
+          cut.getContext("2d").drawImage(c, Math.round(area.x * k), Math.round(area.y * k), cut.width, cut.height, 0, 0, cut.width, cut.height);
+          c = cut;
+        } else {
+          ctx.strokeStyle = "#a07c42"; ctx.lineWidth = 3 * k;
+          ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
+        }
         if (c.width <= 1600) return c;
         var out = document.createElement("canvas"), f = 1600 / c.width;
         out.width = 1600; out.height = Math.round(c.height * f);
@@ -23141,10 +23183,10 @@ function renderThreadBody(s, t) {
     if (bf.step !== "write" || bf.sending) return;
     var line = cleanPaste(bfInput.value).replace(/\s+/g, " ").trim();
     if (!line) { bfInput.focus(); return; }
-    var el = bf.chosen, me = state.me;
+    var el = bf.chosen, area = bf.area, me = state.me;
     var info = [
       "דף: " + (location.hash || "#") + " · מרחב: " + (ui.space || "") + (ui.thread ? " · דיון: " + ui.thread : ""),
-      "מקום: " + bfSelector(el),
+      (area ? "אזור שסומן: " + Math.round(area.x) + "," + Math.round(area.y) + " · " + Math.round(area.w) + "×" + Math.round(area.h) + " · באמצעו: " : "מקום: ") + bfSelector(el),
       "תווית: " + (bfLabel(el) || "(בלי טקסט)"),
       "חלון: " + innerWidth + "×" + innerHeight,
       "דפדפן: " + String(navigator.userAgent || "").slice(0, 300),
@@ -23171,7 +23213,7 @@ function renderThreadBody(s, t) {
     }
     // the picture is begun once the screen has shown the box closed and the thanks (copying the page for it held them back by a third of
     // a second); the thanks itself is left out of the picture (bfShot: .toast)
-    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el), 12000); });
+    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el, area), 12000); });
     if (!LIVE) {
       shot.then(function (c) { file("נשמר בהדגמה", c.toDataURL("image/jpeg", 0.7)); }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); file("לא נשמר"); });
       return;
