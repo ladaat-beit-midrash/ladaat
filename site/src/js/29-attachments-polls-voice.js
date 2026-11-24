@@ -997,13 +997,29 @@
       btn.classList.toggle("on", !aud.paused); btn.setAttribute("aria-label", aud.paused ? "ניגון" : "עצירה");
     }
     aud.ontimeupdate = paint; aud.onplay = paint; aud.onpause = paint; aud.onended = function () { aud.currentTime = 0; paint(); };
-    aud.onerror = function () { if (!aud.dataset.retry) { aud.dataset.retry = "1"; aud.removeAttribute("src"); fileSrc(aud, a); } else toast("ההקלטה לא זמינה כרגע."); };
+    // a failed address is asked for once more, and if the member had pressed play, it plays from the new one
+    aud.onerror = function () {
+      if (aud.dataset.retry) { toast("ההקלטה לא זמינה כרגע."); return; }
+      aud.dataset.retry = "1"; aud.removeAttribute("src");
+      if (!a.path || !LIVE) { fileSrc(aud, a); return; }
+      window.LADAAT_DB.fileUrl("files:" + a.path).then(function (u) { aud.src = u; if (aud.dataset.want) aud.play().catch(function () {}); }, function () { toast("ההקלטה לא זמינה כרגע."); });
+    };
+    aud.onplaying = function () { delete aud.dataset.want; delete aud.dataset.retry; };
     speed.textContent = (aud.playbackRate || 1) + "×";
     speed.onclick = function () { var i = (rates.indexOf(aud.playbackRate) + 1) % rates.length; aud.playbackRate = rates[i]; speed.textContent = rates[i] + "×"; };
     btn.onclick = function () {
       if (!aud.paused) { aud.pause(); return; }
       Object.keys(voiceAud).forEach(function (k) { if (voiceAud[k] !== aud) voiceAud[k].pause(); });
-      var pl = aud.play(); if (pl && pl.catch) pl.catch(function () { toast("ההקלטה לא זמינה כרגע."); });
+      // the player is kept for the whole visit, and its signed address lasts an hour: an older one was first refused by the server, then
+      // asked for anew, and the member had to press again (Moshe 24.11.2026: "לפתוח את ההקלטות זה מאוד איטי"). A fresh one is taken first
+      aud.dataset.want = "1";
+      var go = function () { var pl = aud.play(); if (pl && pl.catch) pl.catch(function (e) { if (!e || e.name !== "AbortError") toast("ההקלטה לא זמינה כרגע."); }); };
+      if (a.path && LIVE && !window.LADAAT_DB.fileUrlNow("files:" + a.path)) {
+        window.LADAAT_DB.fileUrl("files:" + a.path).then(function (u) { if (aud.getAttribute("src") !== u) aud.src = u; go(); }, function () { toast("ההקלטה לא זמינה כרגע."); });
+        return;
+      }
+      if (a.path && LIVE && aud.getAttribute("src") !== window.LADAAT_DB.fileUrlNow("files:" + a.path)) aud.src = window.LADAAT_DB.fileUrlNow("files:" + a.path);
+      go();
     };
     function seek(e) {
       var r = wave.getBoundingClientRect(), frac = Math.max(0, Math.min(1, (r.right - e.clientX) / r.width));   // right to left
