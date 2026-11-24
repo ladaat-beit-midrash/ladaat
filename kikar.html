@@ -4513,17 +4513,19 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 html.bf-picking .bf-bar { transform: none; visibility: visible; transition: transform .2s var(--m-out); }
 html.bf-picking, html.bf-picking * { cursor: crosshair !important; }
 html.bf-picking .bug-flag { cursor: pointer !important; }
-.bf-hover { outline: 1.5px solid var(--gilt) !important; outline-offset: 3px; }
-.bf-chosen { outline: 2px solid var(--gilt) !important; outline-offset: 3px; box-shadow: 0 0 0 7px rgb(160 124 66 / .12) !important; }
+/* the marking line is a soft light blue (Moshe 24.11.2026: "תעשה קו כחלחל"), on the hover, the place chosen and the area alike */
+:root { --bf-line: color-mix(in srgb, var(--accent) 45%, #8fbce8); }
+.bf-hover { outline: 1.5px solid var(--bf-line) !important; outline-offset: 3px; }
+.bf-chosen { outline: 2px solid var(--bf-line) !important; outline-offset: 3px; box-shadow: 0 0 0 7px color-mix(in srgb, var(--bf-line) 16%, transparent) !important; }
 .bf-box { position: fixed; z-index: 62; width: 320px; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
   border-radius: var(--r-m); box-shadow: var(--sh-2); padding: 14px; text-align: start; }
 .bf-box label { display: block; font-weight: 600; margin-bottom: 6px; }
 .bf-box input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink); }
 .bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
 .bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
-/* the area marked by dragging (Moshe 24.11.2026, as a snipping tool): a fine gold line, the rest of the screen dimmed a little; it stays
+/* the area marked by dragging (Moshe 24.11.2026, as a snipping tool): a fine light blue line, the rest of the screen dimmed a little; it stays
    while the member writes. "ביטול" in the bar: a quiet word, no frame */
-.bf-area { position: fixed; z-index: 61; border: 2px solid var(--gilt); border-radius: 6px; background: rgb(160 124 66 / .08);
+.bf-area { position: fixed; z-index: 61; border: 2px solid var(--bf-line); border-radius: 6px; background: color-mix(in srgb, var(--bf-line) 10%, transparent);
   box-shadow: 0 0 0 9999px rgb(20 30 45 / .18); pointer-events: none; box-sizing: border-box; }
 .bf-area[hidden] { display: none; }
 .bf-bar .bf-cancel { margin-inline-start: 18px; padding: 0; border: 0; background: none; color: inherit; font: inherit; opacity: .85;
@@ -22905,7 +22907,7 @@ function renderThreadBody(s, t) {
   }
   // ---------- "דיווח על תקלה": the flag every member has (Moshe approved the mockup, 18.11.2026) ----------
   // A thin blue tab at the left edge, almost transparent. A click asks for the place ("לחץ על המקום שבו משהו לא עובד"), the element under
-  // the pointer gets a fine gold outline, and a click on it opens a small box for one line. Sending writes a contact of type "bug" with the
+  // the pointer gets a fine light blue outline, and a click on it opens a small box for one line. Sending writes a contact of type "bug" with the
   // line and a technical block (the page, the place, the screen size, the browser, the last errors), and a screenshot of the visible page
   // (update-170: bugshots:<member>/<random>.jpg, read by the management only). The private talks on the screen are covered in the picture:
   // a talk that is not the reported place is covered whole; in the reported talk only the reporter's own messages stay. A screenshot that
@@ -23129,7 +23131,7 @@ function renderThreadBody(s, t) {
           cut.getContext("2d").drawImage(c, Math.round(area.x * k), Math.round(area.y * k), cut.width, cut.height, 0, 0, cut.width, cut.height);
           c = cut;
         } else {
-          ctx.strokeStyle = "#a07c42"; ctx.lineWidth = 3 * k;
+          ctx.strokeStyle = "#6d9fd3";   // the light blue of the marking (15-bug-flag.css --bf-line) ctx.lineWidth = 3 * k;
           ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
         }
         if (c.width <= 1600) return c;

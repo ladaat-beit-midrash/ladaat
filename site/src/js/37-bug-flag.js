@@ -1,6 +1,6 @@
   // ---------- "דיווח על תקלה": the flag every member has (Moshe approved the mockup, 18.11.2026) ----------
   // A thin blue tab at the left edge, almost transparent. A click asks for the place ("לחץ על המקום שבו משהו לא עובד"), the element under
-  // the pointer gets a fine gold outline, and a click on it opens a small box for one line. Sending writes a contact of type "bug" with the
+  // the pointer gets a fine light blue outline, and a click on it opens a small box for one line. Sending writes a contact of type "bug" with the
   // line and a technical block (the page, the place, the screen size, the browser, the last errors), and a screenshot of the visible page
   // (update-170: bugshots:<member>/<random>.jpg, read by the management only). The private talks on the screen are covered in the picture:
   // a talk that is not the reported place is covered whole; in the reported talk only the reporter's own messages stay. A screenshot that
@@ -224,7 +224,7 @@
           cut.getContext("2d").drawImage(c, Math.round(area.x * k), Math.round(area.y * k), cut.width, cut.height, 0, 0, cut.width, cut.height);
           c = cut;
         } else {
-          ctx.strokeStyle = "#a07c42"; ctx.lineWidth = 3 * k;
+          ctx.strokeStyle = "#6d9fd3";   // the light blue of the marking (15-bug-flag.css --bf-line) ctx.lineWidth = 3 * k;
           ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
         }
         if (c.width <= 1600) return c;
