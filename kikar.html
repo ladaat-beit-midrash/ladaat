@@ -4214,6 +4214,13 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubble .bub-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { opacity: .7; }
 .bubble .bub-ic:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
+/* the row under a bubble (Moshe 24.11.2026): "השב" and "ציטוט" at the right, the time and the three dots at the left, the dots the last */
+.bubble .bx > .tm { width: 100%; justify-content: flex-start !important; }
+.bubble .tm > .bub-reply { order: 1; } .bubble .tm > .bub-quote { order: 2; margin-inline-end: auto; }
+.bubble .tm > time { order: 3; } .bubble .tm > .seen-mark, .bubble .tm > .send-mark { order: 4; } .bubble .tm > .bub-more { order: 5; }
+/* a sign out of sight does not catch the pointer, so it never stands over a like or a mark beside it (the deploy check "לייק ואז 💡") */
+.bubble .bub-ic { pointer-events: none; }
+.bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { pointer-events: auto; }
 /* "השב" under a margin note: the same sign, quiet, the word on the pointer */
 .mn-acts .mn-reply-ic { display: inline-flex; align-items: center; }
 .mn-acts .mn-reply-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -4224,6 +4231,8 @@ blockquote.q > .q-like { position: absolute; inset-inline-end: 6px; bottom: -10p
   border: 0; border-radius: 999px; background: var(--surface); color: var(--accent); font: inherit; font-size: .72rem; line-height: 1; cursor: pointer;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--line)); opacity: 0; transition: opacity .15s ease; }
 blockquote.q:hover > .q-like, blockquote.q > .q-like.has, blockquote.q > .q-like:focus-visible { opacity: 1; }
+blockquote.q > .q-like { pointer-events: none; }
+blockquote.q:hover > .q-like, blockquote.q > .q-like.has, blockquote.q > .q-like:focus-visible { pointer-events: auto; }
 blockquote.q > .q-like .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.9; }
 blockquote.q > .q-like.on { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); font-weight: 600; }
 blockquote.q > .q-like:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, var(--line)); }
@@ -12974,11 +12983,11 @@ function renderThreadBody(s, t) {
   }
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
-  // the sign of "השב" (Moshe 24.11.2026, option 4 turned over): a short curved arrow that comes down from above and turns to the left, in the
-  // site's thin line. It is the "reply" icon with its own path, so it keeps the icon's size, line and colour
+  // the sign of "השב" (Moshe 24.11.2026, option 3 turned over: "ארוך יותר"): a long gentle curved arrow that comes down from above and
+  // turns to the left, in the site's thin line. It is the "reply" icon with its own path, so it keeps the icon's size, line and colour
   function replyDownIc() {
     var s = icon("reply"), p = s && s.querySelector("path");
-    if (p) p.setAttribute("d", "M9 16L5 12l4-4M5 12h8.5a5.5 5.5 0 0 0 5.5-5.5V5");
+    if (p) p.setAttribute("d", "M9.5 9.5L4.5 14.5l5 5M4.5 14.5H14a6 6 0 0 0 6-6v-4");
     return s;
   }
   function wanderBtn() {
