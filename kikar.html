@@ -4141,6 +4141,20 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* Moshe 24.11.2026, a rule for the whole site: a tag or an option to choose has no box to tick. It is a tag one presses: quiet while not
+   chosen (no frame), and when chosen clearly marked, bold, with a blue frame. The box stays inside, out of sight, so a click, the keyboard
+   and the page's own code work as before. Settings switches (.pref) stay switches */
+html body label.tag-btn:has(> input[type="checkbox"]), html body label.face-pick, html body label.weekq-pick, html body button.tag-btn[aria-pressed], html body .mood-pick button[aria-pressed] {
+  position: relative; align-self: flex-start; justify-self: start; max-width: max-content; display: inline-flex !important; align-items: center; gap: 0 !important; width: auto !important; padding: 3px 12px !important;
+  border: 1.5px solid transparent !important; border-radius: 999px !important; background: color-mix(in srgb, var(--accent) 5%, transparent) !important;
+  color: var(--muted) !important; font-weight: 400; cursor: pointer; box-shadow: none !important; transition: color .15s ease, border-color .15s ease, background-color .15s ease; }
+html body label.tag-btn:has(> input[type="checkbox"]) > input[type="checkbox"], html body label.face-pick > input[type="checkbox"], html body label.weekq-pick > input[type="checkbox"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+html body label.tag-btn:has(> input[type="checkbox"]):hover, html body label.face-pick:hover, html body label.weekq-pick:hover, html body button.tag-btn[aria-pressed]:hover, html body .mood-pick button[aria-pressed]:hover { color: var(--accent) !important; }
+html body label.tag-btn:has(> input:checked), html body label.face-pick:has(> input:checked), html body label.weekq-pick:has(> input:checked), html body button.tag-btn[aria-pressed="true"], html body .mood-pick button[aria-pressed="true"] {
+  color: var(--accent) !important; font-weight: 700; border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
+html body label.tag-btn:has(> input:focus-visible), html body label.face-pick:has(> input:focus-visible), html body label.weekq-pick:has(> input:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 /* the hint under a new margin note: one full line, the buttons in a row of their own (Moshe 24.11.2026; 16-postmodern: mnComposer) */
 .mn-draft .mn-row { flex-wrap: wrap; row-gap: 8px; }
 .mn-draft .mn-row > .mn-cnt { flex: 1 0 100%; }
@@ -4150,7 +4164,7 @@ html body .modal .btn { border-radius: var(--r-s); }
 .bubble .bub-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { opacity: .7; }
 .bubble .bub-ic:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-/* "השב" under a margin note: the same speech bubble, quiet, the word on the pointer */
+/* "השב" under a margin note: the same sign, quiet, the word on the pointer */
 .mn-acts .mn-reply-ic { display: inline-flex; align-items: center; }
 .mn-acts .mn-reply-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
@@ -12449,8 +12463,8 @@ function renderThreadBody(s, t) {
   function mnNow(n) { return (state.margins || []).find(function (x) { return x.id === n.id; }) || n; }
   function mnActs(n) {
     return h("div", { class: "mn-acts" },
-      // "השב" is a sign, the speech bubble, with the word on the pointer (Moshe 24.11.2026, from Yossi), as in the chat
-      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, icon("chat")),
+      // "השב" is the same sign as in the chat, the word on the pointer (Moshe 24.11.2026)
+      h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); ui.mnReply = ui.mnReply === n.id ? null : n.id; ui.mnEdit = null; renderMain(); } }, replyDownIc()),
       n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
@@ -12830,6 +12844,13 @@ function renderThreadBody(s, t) {
   }
 
   // ----- "נדודים" (Moshe 12.11.2026): a quiet button that takes the member to a random old discussion -----
+  // the sign of "השב" (Moshe 24.11.2026, option 4 turned over): a short curved arrow that comes down from above and turns to the left, in the
+  // site's thin line. It is the "reply" icon with its own path, so it keeps the icon's size, line and colour
+  function replyDownIc() {
+    var s = icon("reply"), p = s && s.querySelector("path");
+    if (p) p.setAttribute("d", "M9 16L5 12l4-4M5 12h8.5a5.5 5.5 0 0 0 5.5-5.5V5");
+    return s;
+  }
   function wanderBtn() {
     var w = h("button", { class: "wander-btn", type: "button", title: "לדיון ישן, באקראי", onclick: wander }, icon("wander"), "נדודים");
     // "אחרונות", the first of its three looks (RECENT_LOOK 1, 14-members-profile-publish: recentBtn): a quiet link of the same family, beside it
@@ -13975,11 +13996,11 @@ function renderThreadBody(s, t) {
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
                   : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
-                // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): each a quiet thin-line sign, no frame and no arrow (17א):
-                // a speech bubble and the quotation marks, the word on the pointer. Seen with the dots when the pointer is on the bubble; they start
-                // a reply or a quote, as "תגובה" and "ציטוט" in the menu do
+                // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): quiet thin-line signs, no frame, the word on the pointer.
+                // "השב" is the short curved arrow coming down and turning left (option 4, turned over; Moshe allowed this arrow against 17א),
+                // "ציטוט" the quotation marks. Seen with the dots when the pointer is on the bubble; they start a reply or a quote, as the menu does
                 m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-reply bub-ic", type: "button", title: "השב", "aria-label": "השב",
-                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, icon("chat")),
+                  onclick: function (e) { e.stopPropagation(); startReply(s.id, m, false); } }, replyDownIc()),
                 m.deleted || m.pending || ui.editing === m.id ? null : h("button", { class: "bub-quote bub-ic", type: "button", title: "ציטוט", "aria-label": "ציטוט",
                   onmousedown: function () { captureSel(m.id); }, onclick: function (e) { e.stopPropagation(); captureSel(m.id); startReply(s.id, m, true); } }, icon("quote")),
                 // the same options as the right click, in plain sight when the pointer is on the bubble: reply, forward, edit, delete…

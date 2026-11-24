@@ -330,6 +330,20 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-rbox .ta-wrap { flex: 1; min-width: 0; }
 .mn-rta { width: 100%; box-sizing: border-box; font: inherit; font-size: .8rem; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); resize: none; }
 .mn-edit { margin-top: 4px; }
+/* Moshe 24.11.2026, a rule for the whole site: a tag or an option to choose has no box to tick. It is a tag one presses: quiet while not
+   chosen (no frame), and when chosen clearly marked, bold, with a blue frame. The box stays inside, out of sight, so a click, the keyboard
+   and the page's own code work as before. Settings switches (.pref) stay switches */
+html body label.tag-btn:has(> input[type="checkbox"]), html body label.face-pick, html body label.weekq-pick, html body button.tag-btn[aria-pressed], html body .mood-pick button[aria-pressed] {
+  position: relative; align-self: flex-start; justify-self: start; max-width: max-content; display: inline-flex !important; align-items: center; gap: 0 !important; width: auto !important; padding: 3px 12px !important;
+  border: 1.5px solid transparent !important; border-radius: 999px !important; background: color-mix(in srgb, var(--accent) 5%, transparent) !important;
+  color: var(--muted) !important; font-weight: 400; cursor: pointer; box-shadow: none !important; transition: color .15s ease, border-color .15s ease, background-color .15s ease; }
+html body label.tag-btn:has(> input[type="checkbox"]) > input[type="checkbox"], html body label.face-pick > input[type="checkbox"], html body label.weekq-pick > input[type="checkbox"] {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+html body label.tag-btn:has(> input[type="checkbox"]):hover, html body label.face-pick:hover, html body label.weekq-pick:hover, html body button.tag-btn[aria-pressed]:hover, html body .mood-pick button[aria-pressed]:hover { color: var(--accent) !important; }
+html body label.tag-btn:has(> input:checked), html body label.face-pick:has(> input:checked), html body label.weekq-pick:has(> input:checked), html body button.tag-btn[aria-pressed="true"], html body .mood-pick button[aria-pressed="true"] {
+  color: var(--accent) !important; font-weight: 700; border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
+html body label.tag-btn:has(> input:focus-visible), html body label.face-pick:has(> input:focus-visible), html body label.weekq-pick:has(> input:focus-visible) {
+  outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 2px; }
 /* the hint under a new margin note: one full line, the buttons in a row of their own (Moshe 24.11.2026; 16-postmodern: mnComposer) */
 .mn-draft .mn-row { flex-wrap: wrap; row-gap: 8px; }
 .mn-draft .mn-row > .mn-cnt { flex: 1 0 100%; }
@@ -339,7 +353,7 @@ html body .modal .btn { border-radius: var(--r-s); }
 .bubble .bub-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { opacity: .7; }
 .bubble .bub-ic:hover { opacity: 1; background: color-mix(in srgb, currentColor 10%, transparent); }
-/* "השב" under a margin note: the same speech bubble, quiet, the word on the pointer */
+/* "השב" under a margin note: the same sign, quiet, the word on the pointer */
 .mn-acts .mn-reply-ic { display: inline-flex; align-items: center; }
 .mn-acts .mn-reply-ic .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* a like on a quote (Moshe 24.11.2026, option 2; 17-forum-posts: quoteLike): a small pill on the quote's lower corner with the site's like and
