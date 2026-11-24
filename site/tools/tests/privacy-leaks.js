@@ -288,7 +288,8 @@ async function pages() {
 
 (async () => {
   const t0 = Date.now();
-  if (!process.argv.includes("--no-lock")) await L.takeLock();
+  // the lock says how long this run may take (with --ai over 10 minutes): until then no other test takes it over (lib.js, 24.11)
+  if (!process.argv.includes("--no-lock")) await L.takeLock(15 * 60 * 1000);
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)

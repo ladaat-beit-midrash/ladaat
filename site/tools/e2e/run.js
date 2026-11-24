@@ -69,6 +69,29 @@ async function step(name, fn, page) {
   }
 }
 
+// a click on what appears only while the mouse is over a message (its buttons, its "פעולות נוספות" menu, the marks' popup). While
+// staging is slow (other departments' tests on it, 24.11.2026: 4 deploys stopped by a hover or click timeout, each passing when run
+// again), the server's echo of the last action comes late and draws the message again under the mouse: the new row never got the
+// mouseenter, so its buttons never show, and a click waited 10s for nothing. So: the mouse leaves and comes back, the target must be
+// visible, and the whole chain is tried again, up to `total` ms. Nothing is weakened: every result is still checked in the database
+async function hoverClick(page, row, hoverOn, chain, total = 30000) {
+  const end = Date.now() + total;
+  let last;
+  for (let n = 0; Date.now() < end; n++) {
+    try {
+      if (n) { await L.closeOverlays(page, 2, 0).catch(() => {}); await page.mouse.move(2, 2); await page.waitForTimeout(300 + 200 * Math.min(n, 5)); }
+      await (hoverOn || row).hover({ timeout: 8000 });
+      for (const sel of chain) {
+        const t = typeof sel === "string" ? row.locator(sel).first() : sel;
+        await t.waitFor({ state: "visible", timeout: 4000 });
+        await t.click({ timeout: 4000 });
+      }
+      return;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error("hoverClick: no time");
+}
+
 // errors of the page itself fail the test; a server's 5xx on one request is staging's load, counted and said, not a failure
 const warnings = [];
 function consoleOk(who, page) {
@@ -158,23 +181,21 @@ async function main() {
     }, pm);
     let quoted = null;
     await step("פורום: ציטוט", async () => {
-      await P(opener).hover(); await P(opener).locator('button:has-text("ציטוט")').click({ timeout: 10000 });
+      await hoverClick(pm, P(opener), null, ['button:has-text("ציטוט")']);
       await pm.keyboard.insertText(" E2E ציטוט");
       await pm.keyboard.press("Control+Enter");
       quoted = await until(async () => (await L.rest("married", "posts?thread_id=eq." + tid + "&text=like.*E2E%20ציטוט*")).body[0]);
       ok("פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה", quoted && quoted.quote && quoted.reply_to === opener);
     }, pm);
     await step("פורום: עריכה", async () => {
-      await P(reply.id).hover(); await P(reply.id).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
-      await P(reply.id).locator('button:has-text("עריכה")').click({ timeout: 10000 });
+      await hoverClick(pm, P(reply.id), null, ['button[aria-label="פעולות נוספות"]', 'button:has-text("עריכה")']);
       await pm.waitForTimeout(400); await pm.keyboard.press("Control+End"); await pm.keyboard.insertText(" E2E-נערך");
       await P(reply.id).locator('button:has-text("שמירה")').first().click({ timeout: 10000 });
       const e = await until(async () => { const r = (await L.rest("married", "posts?id=eq." + reply.id)).body[0]; return r && r.text.includes("E2E-נערך") && r; });
       ok("פורום: עריכה נשמרה, והניקוד נשאר", e && e.text.includes(NIQ));
     }, pm);
     await step("פורום: העתקת הודעה", async () => {
-      await P(opener).hover(); await P(opener).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
-      await P(opener).locator('button:has-text("העתקת הודעה")').click({ timeout: 10000 });
+      await hoverClick(pm, P(opener), null, ['button[aria-label="פעולות נוספות"]', 'button:has-text("העתקת הודעה")']);
       const c = await pm.evaluate(() => navigator.clipboard.readText());
       ok("פורום: העתקת הודעה (טקסט, כותב וקישור)", /פתיחת דיון הבדיקה/.test(c) && /מנהל בדיקה/.test(c) && /#m-/.test(c), c.slice(0, 120));
     }, pm);
@@ -184,9 +205,7 @@ async function main() {
       ok("פורום: העתקת הדיון (הכותרת וכל ההודעות)", c.includes(title) && c.includes("פתיחת דיון הבדיקה") && c.includes("E2E ציטוט"), c.slice(0, 120));
     }, pm);
     await step("פורום: מחיקה", async () => {
-      await P(quoted.id).hover(); await P(quoted.id).locator('button[aria-label="פעולות נוספות"]').click({ timeout: 10000 });
-      await P(quoted.id).locator('button:has-text("מחיקה")').first().click({ timeout: 10000 });
-      await P(quoted.id).locator('button:has-text("ללחוץ שוב למחיקה")').click({ timeout: 10000 });
+      await hoverClick(pm, P(quoted.id), null, ['button[aria-label="פעולות נוספות"]', 'button:has-text("מחיקה")', 'button:has-text("ללחוץ שוב למחיקה")']);
       ok("פורום: מחיקת הודעה של עצמי", await until(async () => { const r = (await L.rest("married", "posts?id=eq." + quoted.id)).body[0]; return !r || r.deleted; }));
     }, pm);
     consoleOk("נשוי", pm);
@@ -205,11 +224,11 @@ async function main() {
       if (!(await openThread(ps, tid, title))) throw new Error("הדיון לא נפתח אצל הרווק");
       const S = ps.locator('[data-post="' + reply.id + '"]').first();
       const marks = async () => (await L.rest("single", "reactions?post_id=eq." + reply.id + "&member_id=eq." + (await L.session("single")).id)).body.map((x) => x.emoji).sort();
-      await S.hover(); await S.locator("button.like-btn").click({ timeout: 15000 });
+      await hoverClick(ps, S, null, ["button.like-btn"]);
       // the like saved and shown pressed first (up to 6s, inside the old rule's 8s), so 💡 is never picked while the like is on its way
       await until(async () => (await S.locator("button.like-btn").getAttribute("aria-pressed")) === "true" && (await marks()).includes("👍"), 6000);
-      await S.locator(".like-wrap").hover(); await ps.waitForTimeout(700);
-      await S.locator('.react-pop button[title="חידוש"]').click({ timeout: 10000 });
+      // the like's own echo from the server can draw the message again right now: the popup is opened by a hover on the new row
+      await hoverClick(ps, S, S.locator(".like-wrap").first(), ['.react-pop button[title="חידוש"]']);
       if (swapRule) {
         const rx = await until(async () => { const l = await marks(); return l.length === 1 && l[0] === "💡" && l; }, 8000);
         ok("סימונים: לייק ואז 💡 משאיר רק 💡", !!rx, "במסד: " + JSON.stringify(await marks()));
@@ -218,7 +237,7 @@ async function main() {
       // Moshe 22.11.2026: several different marks on one message, as in the margin notes; clicking a mark given takes back only that one
       const both = await until(async () => { const l = await marks(); return l.length === 2 && l.includes("👍") && l.includes("💡") && l; }, 8000);
       ok("סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת", !!both, "במסד: " + JSON.stringify(await marks()));
-      await S.hover(); await S.locator("button.like-btn").click({ timeout: 10000 });
+      await hoverClick(ps, S, null, ["button.like-btn"]);
       const onlyIdea = await until(async () => { const l = await marks(); return l.length === 1 && l[0] === "💡" && l; }, 8000);
       ok("סימונים: לחיצה שנייה על 👍 מסירה רק אותו", !!onlyIdea, "במסד: " + JSON.stringify(await marks()));
     }, ps);

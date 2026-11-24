@@ -99,25 +99,31 @@ async function closeOverlays(page, max = 8, settle = 1500) {
   return seen;
 }
 
-// one run at a time on this computer: two runs together overload staging and fail each other. The lock is a file in משרד\זמני
-// with the run's process id; a run that finds it waits up to 2 minutes and says so. A lock whose process is gone, or older than
-// the longest run, is stale and is taken over. The file is removed when the run ends, however it ends.
+// one run at a time on this computer: two runs together overload staging and fail each other. The lock is a file in משרדזמני
+// with the run's process id, what it is, and how long it may take (max). A run that finds it waits for it: as long as the holder may
+// still take, at most 20 minutes, and says who holds it. A lock is stale, and taken over, only when its process is gone or it is older
+// than its OWN max (24.11.2026: the age was measured by the waiting run's limit, so run.js, 4.5 minutes, took over the lock of
+// privacy-leaks.js --ai, which runs over 10, and both ran on staging together: deploys stopped on hover and click timeouts).
+// The file is removed when the run ends, however it ends.
 const LOCK = path.join(SITE, "..", "משרד", "זמני", "e2e-run.lock");
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
-function lockHolder(LIMIT_MS) {
-  try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < LIMIT_MS + 60000 ? j : null; } catch (e) { return null; }
+function lockHolder() {
+  try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < (j.max || 20 * 60 * 1000) + 60000 ? j : null; } catch (e) { return null; }
 }
 async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
   fs.mkdirSync(path.dirname(LOCK), { recursive: true });
-  const until = Date.now() + 2 * 60 * 1000;
+  const what = path.basename(process.argv[1] || "?") + (process.argv.slice(2).filter((x) => /^--/.test(x)).length ? " " + process.argv.slice(2).filter((x) => /^--/.test(x)).join(" ") : "");
+  const started = Date.now();
   let said = false;
   for (;;) {
-    if (!lockHolder(LIMIT_MS)) {
-      try { fs.rmSync(LOCK, { force: true }); fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: Date.now() }), { flag: "wx" }); break; }
-      catch (e) { if (e.code !== "EEXIST") throw e; }   // another run took it at the same moment: wait like for any other
+    const h = lockHolder();
+    if (!h) {
+      try { fs.rmSync(LOCK, { force: true }); fs.writeFileSync(LOCK, JSON.stringify({ pid: process.pid, at: Date.now(), max: LIMIT_MS, what }), { flag: "wx" }); break; }
+      catch (e) { if (e.code !== "EEXIST") throw e; continue; }   // another run took it at the same moment: wait like for any other
     }
-    if (Date.now() > until) throw new Error("ריצה אחרת של הבדיקות עדיין פעילה אחרי 2 דקות המתנה (" + LOCK + "). נסה שוב בעוד כמה דקות.");
-    if (!said) { const h = lockHolder(LIMIT_MS); console.log("ריצה אחרת של הבדיקות פעילה עכשיו" + (h ? " (התחילה לפני " + Math.round((Date.now() - h.at) / 1000) + " שניות)" : "") + ". מחכה שתסתיים, עד 2 דקות…"); said = true; }
+    const left = (h.max || 20 * 60 * 1000) + 60000 - (Date.now() - h.at);
+    if (Date.now() - started > 20 * 60 * 1000) throw new Error("ריצה אחרת של הבדיקות (" + (h.what || "pid " + h.pid) + ") עדיין פעילה אחרי 20 דקות המתנה (" + LOCK + ").");
+    if (!said) { console.log("ריצה אחרת של הבדיקות פעילה עכשיו: " + (h.what || "pid " + h.pid) + ", התחילה לפני " + Math.round((Date.now() - h.at) / 1000) + " שניות. מחכה שתסתיים (עד " + Math.ceil(Math.min(left, 20 * 60 * 1000) / 60000) + " דקות)…"); said = true; }
     await new Promise((r) => setTimeout(r, 3000));
   }
   const free = () => { try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); if (j.pid === process.pid) fs.rmSync(LOCK, { force: true }); } catch (e) {} };
