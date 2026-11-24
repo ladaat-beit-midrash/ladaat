@@ -38,6 +38,7 @@
   }
 
   function emailPrefsPanel() {
+    var foldCount = function () {};
     if (offlineNow()) return null;   // mail is not there without a connection
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
@@ -61,13 +62,24 @@
             h("label", { class: "pref", for: "pref-followall" },
               h("input", { type: "checkbox", id: "pref-followall", checked: !!pref.followAll, onchange: function (e) { pref.followAll = e.target.checked; save(); } }),
               h("span", null, "לעקוב אחרי כל הדיונים: התראה על כל הודעה חדשה, בכל דיון שאני רואה")),
-            h("div", { class: "field", style: "padding:0 16px 6px" }, "אילו עדכונים להביא",
-              h("small", { class: "pref-hint", text: "לייקים ותיוגים מגיעים רק בסיכום, ולא מיד." })),
-            NOTE_KINDS.map(function (k) {
-              return h("label", { class: "pref" },
-                h("input", { type: "checkbox", checked: (pref.kinds || {})[k[0]] !== false, onchange: function (e) { pref.kinds = pref.kinds || {}; if (e.target.checked) delete pref.kinds[k[0]]; else pref.kinds[k[0]] = false; save(); renderBell(); } }),
-                h("span", null, k[1]));
-            }),
+            // the kinds of update in one folded line "התראות", with a small chevron and how many are on (Moshe 25.11.2026: "תכניס את כל המתגים
+            // על התראות לשורה אחת עם חץ פותח"); a click opens them, another closes them
+            (function () {
+              var open = !!ui.noteKindsOpen, cnt = h("small", { class: "pf-n" });
+              foldCount = function () { var on = NOTE_KINDS.filter(function (k) { return (pref.kinds || {})[k[0]] !== false; }).length; cnt.textContent = on + " מתוך " + NOTE_KINDS.length + " דולקים"; };
+              foldCount();
+              return [h("button", { class: "pref-fold", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.noteKindsOpen = !open; renderMain(); } },
+                  h("span", { class: "pf-t", text: "התראות" }), cnt, h("span", { class: "pf-chev", "aria-hidden": "true" })),
+                open ? h("div", { class: "pref-fold-body" },
+                h("div", { class: "field", style: "padding:0 16px 6px" }, "אילו עדכונים להביא",
+                  h("small", { class: "pref-hint", text: "לייקים ותיוגים מגיעים רק בסיכום, ולא מיד." })),
+                NOTE_KINDS.map(function (k) {
+                  return h("label", { class: "pref" },
+                    h("input", { type: "checkbox", checked: (pref.kinds || {})[k[0]] !== false, onchange: function (e) { pref.kinds = pref.kinds || {}; if (e.target.checked) delete pref.kinds[k[0]]; else pref.kinds[k[0]] = false; save(); renderBell(); foldCount(); } }),
+                    h("span", null, k[1]));
+                }))
+                  : null];
+            })(),
             h("div", { class: "row", style: "padding:0 16px 14px" },
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים (" + myNotes(pref.lastMail || Date.now() - 7 * DAY).length + ")"),
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "week" }); } }, "תצוגה מקדימה של הסיכום"),

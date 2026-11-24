@@ -4335,6 +4335,15 @@ html body .tour-card .row .btn.sm:focus { outline: none; }
 /* the tour puts the focus on "הבא" itself: the site's heavy focus ring (html.macos :focus-visible) becomes a thin soft one here */
 html.macos body .tour-card .row .btn.sm:focus-visible, html body .tour-card .row .btn.sm:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent) !important; outline-offset: 2px; }
 html body .tour-card .tour-dots span.on { background: color-mix(in srgb, var(--accent) 70%, var(--surface)); }
+/* the kinds of update folded into one line "התראות" (Moshe 25.11.2026): the line like the other settings rows, how many are on in a quiet grey,
+   and a small chevron that turns when the line opens (an arrow that opens, Moshe asked for it; not a way back) */
+.pref-fold { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; color: var(--ink); cursor: pointer; text-align: start; }
+.pref-fold:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.pref-fold .pf-t { font-weight: 600; }
+.pref-fold .pf-n { color: var(--muted); font-size: .84rem; }
+.pref-fold .pf-chev { margin-inline-start: auto; width: 8px; height: 8px; border-right: 1.6px solid var(--accent); border-bottom: 1.6px solid var(--accent); transform: rotate(45deg); transition: transform .2s ease; margin-top: -3px; }
+.pref-fold[aria-expanded="true"] .pf-chev { transform: rotate(-135deg); margin-top: 3px; }
+.pref-fold-body { padding-top: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -11329,6 +11338,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
   }
 
   function emailPrefsPanel() {
+    var foldCount = function () {};
     if (offlineNow()) return null;   // mail is not there without a connection
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
@@ -11352,13 +11362,24 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
             h("label", { class: "pref", for: "pref-followall" },
               h("input", { type: "checkbox", id: "pref-followall", checked: !!pref.followAll, onchange: function (e) { pref.followAll = e.target.checked; save(); } }),
               h("span", null, "לעקוב אחרי כל הדיונים: התראה על כל הודעה חדשה, בכל דיון שאני רואה")),
-            h("div", { class: "field", style: "padding:0 16px 6px" }, "אילו עדכונים להביא",
-              h("small", { class: "pref-hint", text: "לייקים ותיוגים מגיעים רק בסיכום, ולא מיד." })),
-            NOTE_KINDS.map(function (k) {
-              return h("label", { class: "pref" },
-                h("input", { type: "checkbox", checked: (pref.kinds || {})[k[0]] !== false, onchange: function (e) { pref.kinds = pref.kinds || {}; if (e.target.checked) delete pref.kinds[k[0]]; else pref.kinds[k[0]] = false; save(); renderBell(); } }),
-                h("span", null, k[1]));
-            }),
+            // the kinds of update in one folded line "התראות", with a small chevron and how many are on (Moshe 25.11.2026: "תכניס את כל המתגים
+            // על התראות לשורה אחת עם חץ פותח"); a click opens them, another closes them
+            (function () {
+              var open = !!ui.noteKindsOpen, cnt = h("small", { class: "pf-n" });
+              foldCount = function () { var on = NOTE_KINDS.filter(function (k) { return (pref.kinds || {})[k[0]] !== false; }).length; cnt.textContent = on + " מתוך " + NOTE_KINDS.length + " דולקים"; };
+              foldCount();
+              return [h("button", { class: "pref-fold", type: "button", "aria-expanded": open ? "true" : "false", onclick: function () { ui.noteKindsOpen = !open; renderMain(); } },
+                  h("span", { class: "pf-t", text: "התראות" }), cnt, h("span", { class: "pf-chev", "aria-hidden": "true" })),
+                open ? h("div", { class: "pref-fold-body" },
+                h("div", { class: "field", style: "padding:0 16px 6px" }, "אילו עדכונים להביא",
+                  h("small", { class: "pref-hint", text: "לייקים ותיוגים מגיעים רק בסיכום, ולא מיד." })),
+                NOTE_KINDS.map(function (k) {
+                  return h("label", { class: "pref" },
+                    h("input", { type: "checkbox", checked: (pref.kinds || {})[k[0]] !== false, onchange: function (e) { pref.kinds = pref.kinds || {}; if (e.target.checked) delete pref.kinds[k[0]]; else pref.kinds[k[0]] = false; save(); renderBell(); foldCount(); } }),
+                    h("span", null, k[1]));
+                }))
+                  : null];
+            })(),
             h("div", { class: "row", style: "padding:0 16px 14px" },
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "updates" }); } }, "מייל העדכונים (" + myNotes(pref.lastMail || Date.now() - 7 * DAY).length + ")"),
               h("button", { class: "btn quiet sm", type: "button", onclick: function () { openModal({ kind: "mail", tab: "week" }); } }, "תצוגה מקדימה של הסיכום"),

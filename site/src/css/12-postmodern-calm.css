@@ -479,3 +479,12 @@ html body .tour-card .row .btn.sm:focus { outline: none; }
 /* the tour puts the focus on "הבא" itself: the site's heavy focus ring (html.macos :focus-visible) becomes a thin soft one here */
 html.macos body .tour-card .row .btn.sm:focus-visible, html body .tour-card .row .btn.sm:focus-visible { outline: 1.5px solid color-mix(in srgb, var(--accent) 28%, transparent) !important; outline-offset: 2px; }
 html body .tour-card .tour-dots span.on { background: color-mix(in srgb, var(--accent) 70%, var(--surface)); }
+/* the kinds of update folded into one line "התראות" (Moshe 25.11.2026): the line like the other settings rows, how many are on in a quiet grey,
+   and a small chevron that turns when the line opens (an arrow that opens, Moshe asked for it; not a way back) */
+.pref-fold { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 16px; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; color: var(--ink); cursor: pointer; text-align: start; }
+.pref-fold:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.pref-fold .pf-t { font-weight: 600; }
+.pref-fold .pf-n { color: var(--muted); font-size: .84rem; }
+.pref-fold .pf-chev { margin-inline-start: auto; width: 8px; height: 8px; border-right: 1.6px solid var(--accent); border-bottom: 1.6px solid var(--accent); transform: rotate(45deg); transition: transform .2s ease; margin-top: -3px; }
+.pref-fold[aria-expanded="true"] .pf-chev { transform: rotate(-135deg); margin-top: 3px; }
+.pref-fold-body { padding-top: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
