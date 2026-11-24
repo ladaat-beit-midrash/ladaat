@@ -97,9 +97,9 @@ function judge(rec, dir, drag) {
     if (WHICH[0] && !WHICH.every((w) => name.toLowerCase().split(/[ ()]+/).includes(w))) return;
     const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => /reading .update./.test(e.message) || errs.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 4).join(" < ")));
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     await open(pg); await wait(4000);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     const box = await pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 300) }; }, scSel);
     if (!box) { out[name] = { error: "no scroller " + scSel }; await pg.close(); return; }
     await pg.mouse.move(box.x, box.y);

@@ -22983,8 +22983,10 @@ function renderThreadBody(s, t) {
       clearTimeout(saveQuietT);
       // without a connection the quiet line in the corner already says what waits: no second notice about it
       var off = window.LADAAT_DB.offline && window.LADAAT_DB.offline();
-      var refused = s.refused.length, filtered = (s.filtered || []).length, slow = !off && s.waiting && Date.now() - s.since >= SAVE_QUIET;
-      if (s.waiting && !slow) saveQuietT = setTimeout(function () { showSaveState(window.LADAAT_DB.saveState()); }, SAVE_QUIET - (Date.now() - s.since) + 50);
+      // only the member's own changes (db.js saveState: waitingMine, sinceMine): a read mark the page sends by itself is never "בדרך" to them
+      var mineW = s.waitingMine != null ? s.waitingMine : s.waiting, mineSince = s.waitingMine != null ? s.sinceMine : s.since;
+      var refused = s.refused.length, filtered = (s.filtered || []).length, slow = !off && mineW && Date.now() - mineSince >= SAVE_QUIET;
+      if (mineW && !slow) saveQuietT = setTimeout(function () { showSaveState(window.LADAAT_DB.saveState()); }, SAVE_QUIET - (Date.now() - mineSince) + 50);
       if (!state.me || (!refused && !slow && !filtered)) { if (old) old.remove(); dropAsked = false; return; }
       var box = h("div", { id: "save-state", class: "save-state", role: "status" });
       if (filtered) {
@@ -23008,7 +23010,7 @@ function renderThreadBody(s, t) {
             dropAsked = false; window.LADAAT_DB.dropRefused();
           } }),
           said ? h("span", { class: "said", text: said.text }) : null]);
-      } else add(box, [h("b", { text: "לא נשמר עדיין" }), h("span", { text: (s.waiting === 1 ? "שינוי אחד" : s.waiting + " שינויים") + " בדרך. אפשר להמשיך, וזה יישלח לבד כשהחיבור יחזור." }),
+      } else add(box, [h("b", { text: "לא נשמר עדיין" }), h("span", { text: (mineW === 1 ? "שינוי אחד" : mineW + " שינויים") + " בדרך. אפשר להמשיך, וזה יישלח לבד כשהחיבור יחזור." }),
         h("button", { type: "button", text: "לנסות עכשיו", onclick: function () { window.LADAAT_DB.retrySaves(); } }),
         // a change that stays stuck can be given up, after a second click
         h("button", { type: "button", text: dropAsked ? "לבטל את מה שבדרך?" : "לבטל", onclick: function () {

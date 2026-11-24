@@ -32,7 +32,7 @@ const out = []; let bad = 0; const ok = (n, c, x) => { if (!c) bad++; out.push((
   await pg.addInitScript(() => { const g = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); if (g) navigator.mediaDevices.getUserMedia = (c) => g(c).then((st) => { (window.__streams = window.__streams || []).push(st); return st; }); });
   await pg.addInitScript(() => { const go = () => new MutationObserver(() => { const t = document.querySelector(".toast"); if (t && t.__seen !== t.textContent) { t.__seen = t.textContent; window.__toast(t.textContent); } }).observe(document.documentElement, { childList: true, subtree: true }); if (document.documentElement) go(); else document.addEventListener("DOMContentLoaded", go); });
   await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
   const recState = () => pg.evaluate(() => { const p = document.querySelector(".vrec"); return p ? { on: p.isConnected, time: (p.querySelector(".vrec-time") || {}).textContent } : { on: false }; });
   // 1. the chat panel
   await pg.evaluate((id) => { location.hash = "#m-" + id; }, chatMsg); await wait(3000);
@@ -47,7 +47,7 @@ const out = []; let bad = 0; const ok = (n, c, x) => { if (!c) bad++; out.push((
   ok("chat panel: \"סיום והוספה\" adds the recording", await pg.evaluate(() => !!document.querySelector("#dock .chip-voice, #dock .src-chip")), toasts.join(" | "));
   // 2. a discussion's reply box
   await pg.evaluate((id) => { location.hash = "#t-" + id; }, TH); await wait(2500);
-  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
   const started2 = await pg.evaluate(() => { const f = [...document.querySelectorAll("#main form")].find((x) => x.querySelector('[id^="reply-"]')); const b = f && f.querySelector(".tool-voice"); if (!b) return false; b.click(); return true; });
   await wait(1500);
   ok("discussion: recording started", started2 && (await recState()).on, JSON.stringify(await recState()));

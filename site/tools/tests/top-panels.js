@@ -26,7 +26,7 @@ if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(
     }
     const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(2500);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(250); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(250); }
     for (const mode of ["whole", "whole+pin", "slim"]) {
       // the state held for the whole round: the page's own drawing puts the member's choices back on <html> (applyPersonal), so it is kept
       await pg.evaluate((mode) => {
@@ -58,7 +58,7 @@ if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(
         await pg.evaluate(() => { window.__before = new Set([...document.querySelectorAll("body *")].filter((e) => { const cs = getComputedStyle(e); return cs.position === "fixed" || cs.position === "absolute"; })); });
         const br = await pg.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }, sel);
         // a button something else covers cannot be pressed: that is itself a fault of the bar
-        try { await btn.click({ timeout: 3000 }); } catch (e) { const by = String(e.message).split(String.fromCharCode(10)).find((l) => l.includes("intercepts")) || "something"; bad.push(w + " " + mode + " " + sel + ": the button cannot be pressed, covered (" + by.slice(0, 90) + ")"); for (let i = 0; i < 3 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(200); } continue; }
+        try { await btn.click({ timeout: 3000 }); } catch (e) { const by = String(e.message).split(String.fromCharCode(10)).find((l) => l.includes("intercepts")) || "something"; bad.push(w + " " + mode + " " + sel + ": the button cannot be pressed, covered (" + by.slice(0, 90) + ")"); for (let i = 0; i < 3 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(200); } continue; }
         await wait(600);
         const p = await pg.evaluate(() => {
           const vw = innerWidth, vh = innerHeight, cand = [...document.querySelectorAll("body *")].filter((e) => {
@@ -91,7 +91,7 @@ if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(
         await pg.keyboard.press("Escape"); await wait(200);
         if (await pg.evaluate(() => !!document.querySelector(".bell-panel, .me-panel"))) { await pg.mouse.click(w / 2, H - 20); await wait(200); }
         if (await pg.evaluate(() => location.hash && location.hash !== "#")) { await pg.evaluate(() => { location.hash = ""; }); await wait(600); }
-        for (let i = 0; i < 3 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(200); }
+        for (let i = 0; i < 3 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(200); }
       }
       if (process.env.SHOTS_ALL) await pg.screenshot({ path: path.join(ROOT, "משרד", "זמני", "perf", "bar-" + w + "-" + mode.replace("+", "-") + ".png"), clip: { x: 0, y: 0, width: w, height: Math.min(H, bar.bottom + 40) } });
     }

@@ -24,7 +24,7 @@ const out = []; let bad = 0; const ok = (n, c, x) => { if (!c) bad++; out.push((
   }
   const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
   await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+  for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
   await pg.evaluate((id) => { location.hash = "#m-" + id; }, last); await wait(4000);
   const st = () => pg.evaluate(() => {
     const sc = document.getElementById("bubbles-dock"); if (!sc) return null;

@@ -1395,7 +1395,10 @@
   }
   // only the version that was really sent leaves the queue: a change made while it was on its way stays and goes next
   // a later version of the same row that stays was written over this member's own: no conflict to check for it
-  function queueDone(k, sent) { queueWrite(queue().filter(function (x) { return !(x.k === k && JSON.stringify(x.row) === sent); }).map(function (x) { if (x.k === k) { x.had = true; x.base = null; } return x; })); }
+  // A newer version of the row that waited behind the one just sent waits from now: it kept the first one's time, so a row that changes
+  // again and again (a read mark, while new messages come every few seconds) looked stuck for longer and longer although every send went
+  // through, and "לא נשמר עדיין" showed for nothing (Yossi 23.11.2026: "הוא עושה את זה הרבה פעמים")
+  function queueDone(k, sent) { var now = Date.now(); queueWrite(queue().filter(function (x) { return !(x.k === k && JSON.stringify(x.row) === sent); }).map(function (x) { if (x.k === k) { x.had = true; x.base = null; x.since = now; } return x; })); }
   function applyToRaw(e) {
     var m = raw && raw[e.table]; if (!m) return;
     var key = keyOf(e.table, e.row, e.id), before = m.get(key);
@@ -1405,9 +1408,14 @@
   }
   function overlay() { queue().forEach(applyToRaw); }
 
+  // mine: what the member did and may be told about. A read mark (reads) is the page's own note that something was seen: it goes quietly,
+  // and its wait is never shown as "לא נשמר עדיין". why: what holds the queue now ("signin": the sign-in is being renewed; "net": the
+  // server did not answer; "": nothing known)
+  var QUIET_TABLES = { reads: true }, waitWhy = "";
   function saveState() {
-    var list = queue(), wait = list.filter(function (x) { return x.state === "wait"; });
+    var list = queue(), wait = list.filter(function (x) { return x.state === "wait"; }), mine = wait.filter(function (x) { return !QUIET_TABLES[x.table]; });
     return { waiting: wait.length, since: wait.length ? wait[0].since : 0,
+      waitingMine: mine.length, sinceMine: mine.length ? Math.min.apply(null, mine.map(function (x) { return x.since || Date.now(); })) : 0, why: waitWhy,
       refused: list.filter(function (x) { return x.state === "refused"; }).map(function (x) { return { table: x.table, why: x.why, text: x.row && x.row.text ? String(x.row.text).slice(0, 80) : "" }; }),
       // stopped by the member's content filter: the whole text, and where it was going, so the page can offer to edit it
       filtered: list.filter(function (x) { return x.state === "filtered"; }).map(function (x) {
@@ -1474,7 +1482,8 @@
   async function drain() {
     var errors = [];
     // no sign-in in hand (it expired and is not renewed yet): every row would be refused as a visitor's, so the queue waits, as for a connection
-    if (queue().some(function (x) { return x.state === "wait"; }) && !(await signedIn(meNow))) { retryLater(); announce(); return; }
+    if (queue().some(function (x) { return x.state === "wait"; }) && !(await signedIn(meNow))) { waitWhy = "signin"; retryLater(); announce(); return; }
+    waitWhy = "";
     for (;;) {
       var e = queue().find(function (x) { return x.state === "wait" && !(x.notBefore > Date.now()); });
       if (!e) break;
@@ -1504,7 +1513,7 @@
           announce();
           continue;
         }
-        if (!isRefusal(r)) { logFail("save waiting for connection", r.error); if (netErr(r.error)) setOffline(true); retryLater(); break; }
+        if (!isRefusal(r)) { logFail("save waiting for connection", r.error); waitWhy = "net"; if (netErr(r.error)) setOffline(true); retryLater(); break; }
         // a rule's refusal while the sign-in slipped away on the way: not the place, the sign-in. The row waits for its renewal
         if (placeGone(r) && !(await signedIn(meNow))) { retryLater(); break; }
         // the place is no longer open to this member, or the discussion was deleted, while this waited: a new message goes back to

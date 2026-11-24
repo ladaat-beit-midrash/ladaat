@@ -15,8 +15,10 @@ const PARTIAL = process.argv.includes("--partial");   // --partial: phase 2b ste
 const PORT = +process.env.PORT || 8794,   // PORT lets a second copy run beside one already up
    ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
 
+// the member here already pressed "הבנתי" on "בקשה קטנה מהנהלת בית המדרש" (b122fc5, prefs.hushOk), as every member does once: the window, which
+// goes only by that button, stood over every test of the page and stopped them (chat-follow failed on HEAD)
 const db = {
-  profiles: [{ id: ME, name: "משה בדיקה", email: "a@example.com", is_admin: false, is_inner: false, joined_at: "2026-01-01T00:00:00Z", prefs: { ui: { toured: true, noTips: true, aboutSeen: true, aiToured: true } } }, { id: OTHER, name: "ראובן בדיקה", email: "b@example.com", is_admin: false, joined_at: "2026-01-01T00:00:00Z", prefs: {} }],
+  profiles: [{ id: ME, name: "משה בדיקה", email: "a@example.com", is_admin: false, is_inner: false, joined_at: "2026-01-01T00:00:00Z", prefs: { hushOk: 1, ui: { toured: true, noTips: true, aboutSeen: true, aiToured: true } } }, { id: OTHER, name: "ראובן בדיקה", email: "b@example.com", is_admin: false, joined_at: "2026-01-01T00:00:00Z", prefs: {} }],
   spaces: [{ id: SP, slug: "general", kind: "forum", is_public: true, name: "", created_at: "2026-01-01T00:00:00Z" }],
   threads: [{ id: TH, space_id: SP, kind: "thread", title: "דיון לבדיקה", author: OTHER, tags: [], views: 1, pinned: false, created_at: "2026-11-01T00:00:00Z" }],
   posts: [{ id: "00000000-0000-4000-8000-0000000000cc", space_id: SP, thread_id: TH, author: OTHER, text: "הודעה ראשונה", created_at: "2026-11-01T00:00:00Z" }],

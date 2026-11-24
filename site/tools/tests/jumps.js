@@ -95,7 +95,7 @@ function jumps(rec, fromVisible) {
     // A. from the home page, a link inside the site to message #100 of the long discussion
     const pg = await ctx.newPage();
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, data.target);
     await wait(9000);
     const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log, where: location.hash + " · " + ((document.querySelector("#main h2, #main h1") || {}).textContent || "") + " · posts " + document.querySelectorAll("[id^=post-]").length }));
@@ -134,7 +134,7 @@ function jumps(rec, fromVisible) {
     // B. the chat page, reading in the middle: 6 new messages arrive (two with pictures), the pictures load late
     const pg = await ctx.newPage();
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     await pg.evaluate((id) => { location.hash = "#m-" + id; }, data.chat[65].id); await wait(6000);
     const before = await pg.evaluate(() => document.querySelectorAll(".bubbles .bubble").length);
     const mid = await pg.evaluate(() => { const bs = [...document.querySelectorAll(".bubble[id^=post-]")]; const el = bs[Math.max(0, bs.length - 12)]; if (!el) return null; let sc = el.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc.scrollTop += el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 2; window.__chatSc = sc.className || sc.id; return el.id.slice(5); });
@@ -151,7 +151,7 @@ function jumps(rec, fromVisible) {
     // E. a link to a chat message (the bell, the search): the landing in the chat panel, watched from the link itself
     const pg = await ctx.newPage();
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
-    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.keyboard.press("Escape"); await wait(300); }
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     const id = data.chat[50].id;
     await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, id);
     await wait(8000);
