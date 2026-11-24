@@ -133,13 +133,21 @@
     return h("div", { class: "main profile-page settings-page" },
       h("div", { class: "head" }, h("h2", { text: "הגדרות אישיות" })),
       h("p", { class: "legend", text: "הבחירות שלך נשמרות בחשבון, ועוברות איתך לכל מחשב." }),
-      h("div", { class: "panel prefs-panel" }, h("h4", null, "קריאה"),
+      // the site review (24.11.2026, item 28): first the three things a member looks for, the size of the letters, the mails and the
+      // notifications; everything else waits under "מתקדם", closed until opened (and kept open for this visit)
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "גודל האות"),
         h("div", { class: "field" }, "גודל האות בהודעות ובמאמרים",
           h("div", { class: "seg", role: "group", "aria-label": "גודל האות" }, sizes.map(function (x) {
             return h("button", { type: "button", "aria-pressed": (pref.font || "m") === x[0] ? "true" : "false", onclick: function () { pref.font = x[0]; change(); renderMain(); } }, x[1]);
           })),
           // how the words will look, at once (Moshe 18.11.2026): the same size the messages, the articles and the chats take
-          h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." })),
+          h("p", { class: "fs-preview", text: "״ותלמוד תורה כנגד כולם״. כך ייראו ההודעות, המאמרים והשיחות." }))),
+      emailPrefsPanel(),
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות"),
+        sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
+      LIVE && deskSupported() ? deskPanel() : null,
+      h("details", { class: "prefs-adv", open: !!ui.prefsAdv, ontoggle: function (e) { ui.prefsAdv = e.target.open; } }, h("summary", null, "מתקדם", h("small", { text: "קריאה, כתיבה, תצוגה, פרטיות והחשבון" })),
+      h("div", { class: "panel prefs-panel" }, h("h4", null, "קריאה"),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
         READ_TIME ? sw("readTime", "זמן קריאה משוער במאמרים") : null,
         sw("iyun", "״המשך עיון״ בסוף דיון שקט", "שתי שאלות פתוחות להמשך, בדיון שלא נכתב בו כלום שבוע"),
@@ -162,19 +170,16 @@
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.myDay, onchange: function (e) { pref.myDay = e.target.checked; change(); } }),
           h("span", null, "סדר היום שלי", h("small", { text: "בכל כניסה לאתר, דף פתיחה שקט: מה ממתין לך, הלימוד היומי, החברותא ודיון אחד שכדאי להציץ בו." }))),
-        sw("motion", "הנפשות ותנועה במעברים"),
-        sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
+        sw("motion", "הנפשות ותנועה במעברים")),
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
           h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
       sigAllowed() ? sigPanel() : null,
-      emailPrefsPanel(),
-      LIVE && deskSupported() ? deskPanel() : null,
       favoritesPanel(),
       blockedPanel(),
       LIVE ? passwordPanel() : null,
-      signOutPanel());
+      signOutPanel()));
   }
   // ---------- the member's own Gemini key, and its gift to the site (update-221; Moshe 23.11.2026) ----------
   // A free key from Google AI Studio: the member pastes it, the server checks it with Google and keeps it encrypted in the Vault. It never
@@ -647,7 +652,8 @@
         // the card has room for one short line; a longer "על עצמי" is shown whole under it
         u.bio && u.bio.length > BIO_ON_CARD ? h("p", { class: "pbio pbio-full" }, h("b", { text: "על עצמי: " }), u.bio) : null,
         !u.bio && mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null,
-        mine ? learningEditor() : null,
+        // "לומד כעת" is set in "עריכת הפרופיל" (the site review 24.11.2026, item 29): here only its line, with no "עדכון" beside it
+        mine && LEARNING_STATUS && u.learningNow ? h("div", { class: "learn-edit" }, learningLine(u, "learning-now big")) : null,
         mine ? profileActions() : h("div", { class: "row" },
           h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
           !mine && id !== AI ? h("button", { class: "btn quiet sm fav-btn", type: "button", "aria-pressed": isFav(id) ? "true" : "false", title: "מועדפים באים ראשונים ברשימות, ואפשר לקבל התראה כשהם כותבים. ההגדרות בהגדרות האישיות.", onclick: function () { setFav(id, !isFav(id), false); toast(isFav(id) ? "נוסף למועדפים" : "הוסר מהמועדפים"); } }, icon("star"), isFav(id) ? "הסרה מהמועדפים" : "הוספה למועדפים") : null,
@@ -696,6 +702,7 @@
     var err = h("div", { class: "err", "aria-live": "polite" });
     var titleIn = h("input", { id: "pf-title", type: "text", placeholder: "לדוגמה: מגיד שיעור, חוקר מחשבה" }); titleIn.value = u.title || "";
     var bioIn = h("textarea", { id: "pf-bio", rows: 4, placeholder: "כמה מילים על עצמך: מה אתה לומד, מה מעניין אותך" }); bioIn.value = u.bio || "";
+    var learnIn = LEARNING_STATUS ? h("input", { id: "pf-learn", type: "text", maxlength: "60", placeholder: "למשל: מסכת שבת, פרק כלל גדול" }) : null; if (learnIn) learnIn.value = u.learningNow || "";
     // on the real site the address is the one the member signs in with, and the database does not take a change from here: it is shown, not edited
     var emailIn = h("input", { id: "pf-email", type: "email", dir: "ltr", readonly: LIVE }); emailIn.value = u.email || "";
     var file = h("input", { id: "pf-photo", type: "file", accept: "image/*", onchange: function (e) {
@@ -709,6 +716,7 @@
       if (!LIVE && !validEmail(em)) { err.textContent = "כתובת המייל לא תקינה."; return; }
       if (!LIVE && state.users.some(function (x) { return x.id !== u.id && (x.email || "").toLowerCase() === em.toLowerCase(); })) { err.textContent = "הכתובת הזו כבר רשומה אצל חבר אחר."; return; }
       u.email = em; u.title = titleIn.value.trim(); u.bio = bioIn.value.trim(); if (PROFILE_PHOTOS) u.photo = photo || undefined;
+      if (learnIn) u.learningNow = learnIn.value.trim().slice(0, 60);
       save(); ui.modal = null; if (asPage) goProfile(state.me); else render(); toast("הפרופיל עודכן");
     }
     return h("form", asPage ? { class: "panel edit-profile", "aria-label": "עריכת הפרופיל", onsubmit: submit } : { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "עריכת הפרופיל", onsubmit: submit },
@@ -722,6 +730,7 @@
         LIVE ? h("small", { class: "where", text: "זו הכתובת שאיתה נכנסים לאתר. לשינוי שלה, כתוב להנהלה ב״פנייה להנהלה״." }) : null),
       h("label", { class: "field", for: "pf-title" }, "תפקיד או תיאור קצר", titleIn),
       h("label", { class: "field", for: "pf-bio" }, "על עצמי", bioIn),
+      learnIn ? h("label", { class: "field", for: "pf-learn" }, "לומד כעת", learnIn) : null,
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: asPage ? function () { goProfile(state.me); } : closeModal }, "ביטול"),
@@ -762,7 +771,7 @@
     function meta() { try { return JSON.parse(ui.drafts[metaId] || "{}") || {}; } catch (e0) { return {}; } }
     function setMeta(patch) {
       var m = meta(); for (var k in patch) m[k] = patch[k];
-      var empty = (!m.kind || m.kind === "thread") && !(m.flavors || []).length && !(m.tags || []).length && !(m.src || []).length && !m.behind && !m.weekq && !m.sd;
+      var empty = (!m.kind || m.kind === "thread") && !(m.flavors || []).length && !(m.tags || []).length && !(m.src || []).length && !m.behind && !m.weekq && !m.sd && !m.tagAsk;
       if (empty) delete ui.drafts[metaId]; else ui.drafts[metaId] = JSON.stringify(m);
       saveSoon();
     }
@@ -800,7 +809,33 @@
       }));
     var titleBlock = kind === "inspiration" ? null : draftInput("input", titleId, kind === "article" ? "כותרת המאמר" : "כותרת", { type: "text" });
     var absBlock = kind === "article" ? draftInput("input", absId, "תקציר בשורה או שתיים (לא חובה)", { type: "text" }) : kind === "inspiration" ? draftInput("input", absId, "מקור: ספר, מאמר או אומר (לא חובה)", { type: "text" }) : null;
+    var tagsOn = FEATURES.tags && kind !== "inspiration";
     var bodyBlock = [fmtBar(bodyId), h("div", { class: "ta-wrap" }, mentionFor(bodyTa, s), bodyTa)];
+    // "אלה התגיות שמתאימות לדעתנו" (the site review 24.11.2026, item 23): once the member has written a little and chosen no tag, one quiet
+    // line suggests one or two, and he confirms or changes them. Worked out here in the browser from the tags the open discussions already
+    // have (tagGuess): no model, no cost, and the words never leave the page. Answered once per draft (meta.tagAsk)
+    var tagAsk = tagsOn && !(md.tags || []).length && !md.tagAsk ? h("div", { class: "tag-ask", "aria-live": "polite", hidden: true }) : null;
+    if (tagAsk) {
+      var askT = 0, askSug = [];
+      var askDraw = function () {
+        var tEl = document.getElementById(titleId), text = ((tEl ? tEl.value : "") + " " + (bodyTa.value || "")).trim();
+        askSug = String(bodyTa.value || "").split(/\s+/).filter(Boolean).length >= 12 ? tagGuess(text) : [];
+        if (!askSug.length) { tagAsk.hidden = true; tagAsk.replaceChildren(); return; }
+        tagAsk.hidden = false;
+        tagAsk.replaceChildren(h("span", { class: "ta-q" }, "אלה התגיות שמתאימות לדעתנו: ", h("b", { text: askSug.join(", ") }), ". לאשר?"),
+          h("button", { class: "act", type: "button", onclick: function () {
+            setMeta({ tags: askSug.slice(), tagAsk: 1 });
+            [].forEach.call(picks.querySelectorAll("input"), function (i) { i.checked = askSug.indexOf(i.value) !== -1; });
+            renderMain(); toast("נוספו התגיות: " + askSug.join(", "));
+          } }, "אישור"),
+          h("button", { class: "act", type: "button", onclick: function () {
+            setMeta({ tagAsk: 1 }); (ui.moreOpen = ui.moreOpen || {})["w-" + s.id] = true; renderMain();
+            setTimeout(function () { var tf = document.querySelector(".tags-field"); if (tf) tf.scrollIntoView({ block: "nearest" }); }, 0);
+          } }, "שינוי"));
+      };
+      var askSoon = function () { clearTimeout(askT); askT = setTimeout(askDraw, 700); };
+      bodyTa.addEventListener("input", askSoon); setTimeout(askDraw, 0);
+    }
     var choose = !nav || fixedKind || KINDS.length < 2 ? null : h("div", { class: "nav-pick" }, h("span", { class: "lbl", text: "סוג" }), kindSeg);
     setMeta({ src: (ui.src[srcKey] || []).slice() });
     // "מאחורי החידוש": one optional line, how the idea came to be; closed until the member opens it
@@ -818,16 +853,17 @@
       openModal({ kind: "sdShare", title: tEl ? tEl.value.trim() : "", body: bEl ? bEl.value.trim() : "", sd: meta().sd || null, onDone: function (id) { setMeta({ sd: id }); } });
     } }, icon("people"), meta().sd ? "עדכון הטיוטה המשותפת" : "שיתוף הטיוטה") : null;
     // Moshe (12.11.2026): a simple member sees one action; everything else waits behind one quiet "עוד" (extrasMenu, shared with the reply box)
-    var moreHint = [flavors.map(function (k) { return FLAVORS[k]; }).join(", "), md.behind ? "מאחורי החידוש" : "", md.weekq ? "שאלת השבוע" : "", md.sd ? "משותפת" : ""].filter(Boolean).join(" · ");
+    var moreHint = [tagsOn ? (md.tags || []).join(", ") : "", flavors.map(function (k) { return FLAVORS[k]; }).join(", "), md.behind ? "מאחורי החידוש" : "", md.weekq ? "שאלת השבוע" : "", md.sd ? "משותפת" : ""].filter(Boolean).join(" · ");
     // the margin-notes worker's choices join the same menu: "שבעים פנים", "איך זה נוגע בי" (heartField) and the mood of the writing (moodPick)
     // "שבעים פנים" is a quiet tag (Moshe 24.11.2026, design rule 16א); what it means comes on the pointer
     var facesBlock = kind === "thread" ? h("label", { class: "face-pick", title: "התשובות עומדות זו לצד זו, בלי תשובה נבחרת" },
         h("input", { type: "checkbox", checked: !!md.faces, "aria-label": "שבעים פנים: התשובות עומדות זו לצד זו, בלי תשובה נבחרת", onchange: function (e) { setMeta({ faces: e.target.checked || undefined }); } }),
         "שבעים פנים") : null;
     if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
-    var moreBlock = extrasMenu("w-" + s.id, [flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
+    // the tags wait here (the site review 24.11.2026, item 23), and after the writing a line suggests them by itself (tagAsk, below)
+    var moreBlock = extrasMenu("w-" + s.id, [tagsOn ? h("div", { class: "field tags-field", style: "font-weight:600" }, "תגיות", picks) : null, flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
       weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
-    return h("form", { class: "new-card composer", onsubmit: function (e) {
+    return h("form", { class: "new-card composer" + (nav ? " pub-flat" : ""), onsubmit: function (e) {
       e.preventDefault();
       var titleEl = document.getElementById(titleId), title = titleEl ? titleEl.value.trim() : "", body = document.getElementById(bodyId).value.trim();
       if (kind === "inspiration") {
@@ -864,7 +900,8 @@
       if (QUIET_CONFIRM) toast(kind === "article" ? "המאמר פורסם" : kind === "inspiration" ? "ההשראה עלתה" : "השרשור נפתח");
       aiCheckPost(s, t, p);
     } },
-      h("div", { class: "row" },
+      // the publish page (navOn) has its own heading: the form adds none (the site review 24.11.2026, item 18)
+      nav ? null : h("div", { class: "row" },
         h("div", { style: "flex:1" },
           h("span", { class: "new-kicker", text: nav ? "פרסום" : kind === "article" ? "כתיבה חדשה" : W("פתיחת דיון", "חידוש נוסף") }),
           h("h3", { class: "new-title", text: nav ? "כתיבה חדשה" : kind === "article" ? "מאמר חדש לדיון" : W("שרשור חדש", "חידוש חדש") })),
@@ -872,7 +909,7 @@
       // "קול משותף" (Moshe 24.11.2026: "הרבה יותר אינטואיטיבי וברור"): one short line at the head of the page says what it is and how it goes
       kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts[titleId] || "")) ? h("p", { class: "chorus-intro" },
         h("b", { text: "קול משותף: " }), "כותבים כאן שאלה אחת. כל חבר בקבוצה מוסיף לה משפט אחד, ובסוף נארגת מהמשפטים תשובה אחת משותפת.") : null,
-      nav ? [bodyBlock, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock],
+      nav ? [bodyBlock, tagAsk, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock, tagAsk],
       moreBlock,
       pv ? pv.box : null,
       DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
@@ -883,7 +920,6 @@
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
-      FEATURES.tags && kind !== "inspiration" ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", picks) : null,
       h("div", { class: "row" },
         composerExtras(srcKey, true), pv ? pv.btn : null,
         h("span", { class: "spacer" }), h("span", { class: "hint", text: "Ctrl+Enter מפרסם · Enter לשורה חדשה · @ לתיוג" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));
@@ -908,10 +944,11 @@
     var dest = ui.pubDest;
     // one private place, or one topic: chosen for the member; several: the member chooses
     if ((dest === "pforum" || dest === "pchat") && !ui.pubSub) { var own = dest === "pforum" ? pforums : pchats; if (own.length === 1) ui.pubSub = own[0].id; }
-    var tiles = h("div", { class: "dest-tiles", role: "radiogroup", "aria-label": "לאן זה הולך" }, PUB_DESTS.map(function (d) {
-      return h("button", { type: "button", class: "dest-tile", role: "radio", "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
+    // "לאן" is one line of words, not six boxes (the site review 24.11.2026, item 18); the chosen one bold with a thin frame (rule 16א)
+    var tiles = h("div", { class: "dest-line", role: "radiogroup", "aria-label": "לאן זה הולך" }, h("span", { class: "lbl", text: "לאן" }), PUB_DESTS.map(function (d) {
+      return h("button", { type: "button", class: "dest-word", role: "radio", title: d[3], "aria-checked": dest === d[0] ? "true" : "false", onclick: function () {
         if (ui.pubDest !== d[0]) { ui.pubDest = d[0]; ui.pubSub = null; } renderMain();
-      } }, icon(d[2]), h("b", { text: d[1] }), h("span", { text: d[3] }));
+      } }, d[1]);
     }));
     var sub = null, body = null;
     function chips(label, list, key, mk) {
@@ -959,6 +996,37 @@
       h("label", { class: "field", for: "pub-space", style: "max-width:420px" }, "איפה לפרסם", sel),
       newThreadForm(s, null),
       DRAFTS_LIST && myPref("drafts") ? draftsPanel(s.id) : null);
+  }
+  // tagGuess (the site review 24.11.2026, item 23): the one or two tags a new writing most resembles. Each tag is known by the words of the
+  // open discussions that carry it (their titles and opening messages); a word counts by how particular it is to a tag, and a tag's own
+  // name in the text counts most. Worked out in the page from what it already holds: nothing is sent anywhere. Kept until the discussions change
+  var tagModel = { n: -1, m: null };
+  function tagWords(s) {
+    return String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EAa-z\s]/gi, " ").split(/\s+/).filter(function (w) { return w.length > 2; })
+      .map(function (w) { return w.length > 4 && /^[והבלמשכ]/.test(w) ? w.slice(1) : w; });
+  }
+  function tagGuess(text) {
+    var tags = shownTags(); if (!tags.length) return [];
+    if (tagModel.n !== state.threads.length) {
+      var m = {}, df = {}, docs = 0;
+      visibleThreads().forEach(function (t) {
+        var sp = space(t.spaceId); if (!sp || !sp.public || !(t.tags || []).length) return;
+        var ws = {}; tagWords(t.title + " " + ((t.posts[0] || {}).text || "")).forEach(function (w) { ws[w] = 1; });
+        docs++; Object.keys(ws).forEach(function (w) { df[w] = (df[w] || 0) + 1; });
+        t.tags.forEach(function (g) { var c = m[g] = m[g] || { n: 0, w: {} }; c.n++; Object.keys(ws).forEach(function (w) { c.w[w] = (c.w[w] || 0) + 1; }); });
+      });
+      tagModel = { n: state.threads.length, m: m, df: df, docs: docs };
+    }
+    var mine = {}; tagWords(text).forEach(function (w) { mine[w] = 1; });
+    var flat = " " + tagWords(text).join(" ") + " ";
+    var scored = tags.map(function (g) {
+      var c = tagModel.m[g], sc = 0;
+      if (flat.indexOf(" " + g + " ") !== -1 || tagWords(g).some(function (w) { return mine[w]; })) sc += 3;
+      if (c) Object.keys(mine).forEach(function (w) { if (c.w[w]) sc += (c.w[w] / c.n) * Math.log(1 + tagModel.docs / (tagModel.df[w] || 1)); });
+      return [g, sc];
+    }).filter(function (x) { return x[1] >= 1.2; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (!scored.length) return [];
+    return scored.filter(function (x, i) { return i < 2 && x[1] >= scored[0][1] * .6; }).map(function (x) { return x[0]; });
   }
   // DRAFTS_LIST: the member's unfinished drafts, one per place, each opening back in the publish form
   function wordCount(t) { var n = String(t || "").split(/\s+/).filter(Boolean).length; return n ? n + " מילים" : ""; }
