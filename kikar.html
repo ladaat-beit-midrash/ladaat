@@ -4304,6 +4304,9 @@ html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html
   outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
+/* a window drawn again as it stands (32-modals-hidden: renderModal, "redraw") does not rise or fade in a second time: it stays still
+   (Moshe, the live site, 24.11.2026: "בקשה קטנה" flickered on every redraw of the page) */
+html .overlay.redraw, html .overlay.redraw .modal, html .overlay.redraw .modal * { animation: none !important; }
 /* the windows that bring a message (Moshe 24.11.2026, offer ב; 32-modals-hidden: MSG_FRAME): the frame of "בקשה קטנה", a fine blue line
    outside and a gold hairline inside it, a short gold line along the top, ❦ under the title between two gold lines. The words stand in
    the true middle: the padding is the same on both sides and the close button floats above, taking no room from them */
@@ -7270,7 +7273,10 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
     setTimeout(renderTip, 120);
-    renderModal();
+    // "בקשה קטנה" stays as it is while it is on the screen: the page is drawn again many times at entry (the data comes in parts, live
+    // updates), and each time the window was built anew and rose again, so it flickered without end (Moshe, the live site, 24.11.2026)
+    var ovNow = document.getElementById("overlay");
+    if (!(ui.modal && ui.modal.kind === "hush" && ovNow && ovNow.__m === ui.modal)) renderModal();
   }
 
   // the row of back and forward buttons; kept by reference, since with HIST_FLOAT it moves into the sidebar, which is redrawn often
@@ -21961,7 +21967,8 @@ function renderThreadBody(s, t) {
   }
   var MSG_FRAME = { mazal: 1, gift: 1, welcomed: 1, blessShow: 1, welcome: 1, offlineIntro: 1, invite: 1, invJoined: 1, profileNeeded: 1 };
   function renderModal() {
-    var old = document.getElementById("overlay"); if (old) old.remove();
+    // the same window drawn again (a redraw of the page) comes back as it stands, with no rise and no fade: only a window opened now moves in
+    var old = document.getElementById("overlay"), again = !!(old && old.__m && old.__m === ui.modal); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
@@ -21976,9 +21983,10 @@ function renderThreadBody(s, t) {
     }
     if (m.kind !== "profileNeeded" && m.kind !== "hush") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded" && m.kind !== "hush") closeModal(); } }, box);
+    overlay.__m = m; if (again) overlay.classList.add("redraw");
     document.body.appendChild(overlay);
     // the window grows from the button that opened it (its spring stays the shared MODAL_RISE one)
-    if (!STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
+    if (!again && !STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
     if (m.kind !== "train" && m.kind !== "credits" && m.kind !== "aitour") { var f = overlay.querySelector("input:not([type=checkbox])"); if (f) f.focus(); }
   }
 

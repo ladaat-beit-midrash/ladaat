@@ -448,6 +448,9 @@ html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html
   outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
+/* a window drawn again as it stands (32-modals-hidden: renderModal, "redraw") does not rise or fade in a second time: it stays still
+   (Moshe, the live site, 24.11.2026: "בקשה קטנה" flickered on every redraw of the page) */
+html .overlay.redraw, html .overlay.redraw .modal, html .overlay.redraw .modal * { animation: none !important; }
 /* the windows that bring a message (Moshe 24.11.2026, offer ב; 32-modals-hidden: MSG_FRAME): the frame of "בקשה קטנה", a fine blue line
    outside and a gold hairline inside it, a short gold line along the top, ❦ under the title between two gold lines. The words stand in
    the true middle: the padding is the same on both sides and the close button floats above, taking no room from them */

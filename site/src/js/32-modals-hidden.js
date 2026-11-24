@@ -94,7 +94,8 @@
   }
   var MSG_FRAME = { mazal: 1, gift: 1, welcomed: 1, blessShow: 1, welcome: 1, offlineIntro: 1, invite: 1, invJoined: 1, profileNeeded: 1 };
   function renderModal() {
-    var old = document.getElementById("overlay"); if (old) old.remove();
+    // the same window drawn again (a redraw of the page) comes back as it stands, with no rise and no fade: only a window opened now moves in
+    var old = document.getElementById("overlay"), again = !!(old && old.__m && old.__m === ui.modal); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
@@ -109,9 +110,10 @@
     }
     if (m.kind !== "profileNeeded" && m.kind !== "hush") box.insertBefore(h("button", { class: "modal-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: closeModal }, icon("close")), box.firstChild);
     var overlay = h("div", { class: "overlay", id: "overlay", onclick: function (e) { if (e.target === overlay && m.kind !== "profileNeeded" && m.kind !== "hush") closeModal(); } }, box);
+    overlay.__m = m; if (again) overlay.classList.add("redraw");
     document.body.appendChild(overlay);
     // the window grows from the button that opened it (its spring stays the shared MODAL_RISE one)
-    if (!STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
+    if (!again && !STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
     if (m.kind !== "train" && m.kind !== "credits" && m.kind !== "aitour") { var f = overlay.querySelector("input:not([type=checkbox])"); if (f) f.focus(); }
   }
 

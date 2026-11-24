@@ -102,7 +102,10 @@
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
     setTimeout(renderTip, 120);
-    renderModal();
+    // "בקשה קטנה" stays as it is while it is on the screen: the page is drawn again many times at entry (the data comes in parts, live
+    // updates), and each time the window was built anew and rose again, so it flickered without end (Moshe, the live site, 24.11.2026)
+    var ovNow = document.getElementById("overlay");
+    if (!(ui.modal && ui.modal.kind === "hush" && ovNow && ovNow.__m === ui.modal)) renderModal();
   }
 
   // the row of back and forward buttons; kept by reference, since with HIST_FLOAT it moves into the sidebar, which is redrawn often
