@@ -1098,7 +1098,7 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-hub-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ai-hub-go:focus-visible { outline: 2px solid var(--accent, #23405e); outline-offset: 3px; border-radius: 3px; }
 .ai-hub-line { margin: 3px 0 0; color: var(--muted); font-size: .92em; line-height: 1.55; }
-#side .nav-ai .chat-sign { width: 20px; height: 20px; font-size: .58rem; }
+/* the side bar's sign of עוזר AI is the thin-line "spark" (01: ICONS.spark), like the other lines of the list */
 .ai-hub-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* the credits: a standalone button with a thin border (14), and the balance in the blue of the site */
 .ai-hub-credits { background: transparent; border: 1px solid var(--line-strong, #b9c6d3); color: var(--ink); gap: 8px; }
@@ -5180,6 +5180,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   function reactInfo(e) { return CHAT_REACT[e] || REACT[e] || { icon: "like", label: "סימון" }; }
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
+    // עוזר AI in the side bar (Moshe 24.11.2026, the site review, item 7: "ניצוץ"): four rays, and a small spark beside them
+    spark: "M12 4c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7zM19 3v3.4M17.3 4.7h3.4",
     wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
     textlines: "M5 7h14M5 12h14M5 17h9",
@@ -8127,8 +8129,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         h("ul", { class: "navlist" },
           // עוזר AI (Moshe 24.11.2026): its own page, everything it does, above חברותא; the number is its unread answers in the member's chat with it
           FEATURES.ai ? (function () {
-            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = avatar(AI);
-            sign.classList.add("chat-sign", "cs-side");
+            // its sign here is a thin line, like its neighbours (Moshe 24.11.2026, item 7: "ניצוץ"); everywhere else עוזר AI keeps its own sign
+            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = icon("spark");
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,

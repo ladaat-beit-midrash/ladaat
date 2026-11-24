@@ -560,6 +560,8 @@
   function reactInfo(e) { return CHAT_REACT[e] || REACT[e] || { icon: "like", label: "סימון" }; }
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
+    // עוזר AI in the side bar (Moshe 24.11.2026, the site review, item 7: "ניצוץ"): four rays, and a small spark beside them
+    spark: "M12 4c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7zM19 3v3.4M17.3 4.7h3.4",
     wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
     textlines: "M5 7h14M5 12h14M5 17h9",

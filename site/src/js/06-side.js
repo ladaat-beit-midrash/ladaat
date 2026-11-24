@@ -368,8 +368,8 @@
         h("ul", { class: "navlist" },
           // עוזר AI (Moshe 24.11.2026): its own page, everything it does, above חברותא; the number is its unread answers in the member's chat with it
           FEATURES.ai ? (function () {
-            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = avatar(AI);
-            sign.classList.add("chat-sign", "cs-side");
+            // its sign here is a thin line, like its neighbours (Moshe 24.11.2026, item 7: "ניצוץ"); everywhere else עוזר AI keeps its own sign
+            var room = state.spaces.find(isAiChat), n = room ? spaceNew(room) || 0 : 0, sign = icon("spark");
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,

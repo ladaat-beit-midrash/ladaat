@@ -283,7 +283,7 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-hub-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ai-hub-go:focus-visible { outline: 2px solid var(--accent, #23405e); outline-offset: 3px; border-radius: 3px; }
 .ai-hub-line { margin: 3px 0 0; color: var(--muted); font-size: .92em; line-height: 1.55; }
-#side .nav-ai .chat-sign { width: 20px; height: 20px; font-size: .58rem; }
+/* the side bar's sign of עוזר AI is the thin-line "spark" (01: ICONS.spark), like the other lines of the list */
 .ai-hub-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* the credits: a standalone button with a thin border (14), and the balance in the blue of the site */
 .ai-hub-credits { background: transparent; border: 1px solid var(--line-strong, #b9c6d3); color: var(--ink); gap: 8px; }
