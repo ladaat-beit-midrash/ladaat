@@ -4299,18 +4299,6 @@ html body .mn-note .mn-rta:focus, html body .mn-note .mn-rta:focus-visible, html
   outline: none !important; border-color: color-mix(in srgb, var(--accent) 42%, var(--line)) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 7%, transparent) !important; }
 html body .mn-note .mn-rta::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
 html body .mn-note .mn-edit .mn-row { margin-top: 6px; }
-/* "לתחילת הדיון" at the top of the page (the site review 24.11.2026, item 21): a tab hanging from the reading bar like its neighbour
-   "הודעה שלא נקראה", the same height and glass, no gold dot; never over the reply box or a line of text */
-html body #lx-bar .lx-top-pill.in-bar { position: absolute; top: 0; bottom: auto; transform: none; height: 34px; padding: 0 14px; box-sizing: border-box; display: inline-flex; align-items: center;
-  border: 1px solid var(--line); border-top: none; border-radius: 0 0 10px 10px; pointer-events: auto; cursor: pointer; white-space: nowrap; animation: none;
-  font: inherit; font-size: .82rem; font-weight: 500; color: color-mix(in srgb, var(--accent) 88%, var(--ink));
-  background: color-mix(in srgb, var(--surface) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 6px 14px -10px rgb(15 35 64 / .3); }
-html body #lx-bar .lx-top-pill.in-bar:hover { color: var(--accent); }
-html body #lx-bar:not(.on) .lx-top-pill.in-bar { display: none; }
-/* the reply bar's tools as signs (item 22): each a small square of the row, its name on the pointer; "סקר" keeps its word */
-html body .tools-row .tool-ic { width: 30px; padding: 0 !important; justify-content: center; }
-html body .tools-row .tool-ic .ic { width: 17px; height: 17px; }
-html body .act.ai-ask.tool-ic .ai-spark { font-size: 1rem; line-height: 1; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -5012,14 +5000,10 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
     if (!topPill) {
       topPill = document.createElement("button"); topPill.type = "button"; topPill.className = "lx-top-pill"; topPill.textContent = "לתחילת הדיון"; topPill.hidden = true;
       topPill.addEventListener("click", function () { sc.scrollTo({ top: 0 }); topPill.hidden = true; });
-      // at the top of the page, a tab hanging from the reading bar beside "הודעה שלא נקראה", not floating at the foot over the reply box
-      // (the site review 24.11.2026, item 21; Moshe approved). Without the bar (LX off), at the foot as before
-      var lxb = document.getElementById("lx-bar"); if (lxb) topPill.classList.add("in-bar");
-      (lxb || document.body).appendChild(topPill);
+      document.body.appendChild(topPill);
       sc.addEventListener("scroll", function () { if (sc.scrollTop < 120) topPill.hidden = true; }, { passive: true });
     }
     topPill.hidden = false;
-    sc.dispatchEvent(new Event("scroll"));   // the bar places it (below)
   }
   // writing boxes grow gently with the text, up to most of the screen (AUTO_GROW)
   // the publish form's quiet word count follows the writing (DRAFTS_LIST)
@@ -5080,7 +5064,6 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
         if (nx.textContent !== lbl) { nx.textContent = lbl; nx.title = "מעבר להודעה הבאה שלא קראת (מקש n)"; }
         nx.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10) + "px";
       }
-      if (topPill && topPill.parentNode === bar) topPill.style.left = (mainEl.getBoundingClientRect().left - bar.getBoundingClientRect().left + 10 + (nx.hidden ? 0 : nx.offsetWidth + 8)) + "px";
       if (!h2) { bar.classList.remove("stuck"); unr.hidden = true; return; }
       var max = sc.scrollHeight - sc.clientHeight;
       var sr = sc.getBoundingClientRect(), hr = h2.getBoundingClientRect(), mr = mainEl.getBoundingClientRect(), br = bar.getBoundingClientRect();
@@ -19687,7 +19670,7 @@ function renderThreadBody(s, t) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
     } });
-    return h("span", null, inp, h("button", { class: "act tool-ic", type: "button", title: "צירוף קובץ", "aria-label": "צירוף קובץ", onclick: function () { inp.click(); } }, icon("clip")));
+    return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
   }
   var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   // Word: only .docx (a .docm or an old .doc may carry macros); a browser that gives no type for it gets it from the name
@@ -20065,7 +20048,7 @@ function renderThreadBody(s, t) {
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
     ui.aiReq = ui.aiReq || {};
-    return h("button", { class: "act ai-ask tool-ic", type: "button", title: "בקשה מ" + aiCfg().name, "aria-label": "בקשה מ" + aiCfg().name, onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, h("span", { class: "ai-spark", "aria-hidden": "true", text: "✦" }));
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
   }
   function aiReqForm(s, t, key) {
     var rep = ui.reply[key];
@@ -20598,8 +20581,7 @@ function renderThreadBody(s, t) {
 
   function composerExtras(key, withSources) {
     return h("span", { class: "tools-row" },
-      // the reply bar's tools are signs, their names on the pointer; "סקר" keeps its word (Moshe 24.11.2026, the site review, item 22)
-      withSources ? h("button", { class: "act tool-src tool-ic", type: "button", title: "הוספת מקור", "aria-label": "הוספת מקור", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, icon("book")) : null,
+      withSources ? h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור") : null,
       attachBtn(key), voiceBtn(key),
       h("button", { class: "act tool-poll", type: "button", onclick: function () { ui.pollOpen[key] = !ui.pollOpen[key]; renderMain(); } }, icon("chart"), "סקר"));
   }

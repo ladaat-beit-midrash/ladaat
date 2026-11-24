@@ -141,7 +141,7 @@
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
     } });
-    return h("span", null, inp, h("button", { class: "act tool-ic", type: "button", title: "צירוף קובץ", "aria-label": "צירוף קובץ", onclick: function () { inp.click(); } }, icon("clip")));
+    return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
   }
   var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   // Word: only .docx (a .docm or an old .doc may carry macros); a browser that gives no type for it gets it from the name
@@ -519,7 +519,7 @@
   // ---------- asking the AI to write in the thread, under its own name ----------
   function aiAskBtn(key) {
     ui.aiReq = ui.aiReq || {};
-    return h("button", { class: "act ai-ask tool-ic", type: "button", title: "בקשה מ" + aiCfg().name, "aria-label": "בקשה מ" + aiCfg().name, onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, h("span", { class: "ai-spark", "aria-hidden": "true", text: "✦" }));
+    return h("button", { class: "act ai-ask", type: "button", onclick: function () { ui.aiReq[key] = !ui.aiReq[key]; ui.aiReqShown = null; renderMain(); } }, "✦ בקשה מ" + aiCfg().name);
   }
   function aiReqForm(s, t, key) {
     var rep = ui.reply[key];
@@ -1052,8 +1052,7 @@
 
   function composerExtras(key, withSources) {
     return h("span", { class: "tools-row" },
-      // the reply bar's tools are signs, their names on the pointer; "סקר" keeps its word (Moshe 24.11.2026, the site review, item 22)
-      withSources ? h("button", { class: "act tool-src tool-ic", type: "button", title: "הוספת מקור", "aria-label": "הוספת מקור", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, icon("book")) : null,
+      withSources ? h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור") : null,
       attachBtn(key), voiceBtn(key),
       h("button", { class: "act tool-poll", type: "button", onclick: function () { ui.pollOpen[key] = !ui.pollOpen[key]; renderMain(); } }, icon("chart"), "סקר"));
   }
