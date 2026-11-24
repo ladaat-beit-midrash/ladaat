@@ -86,7 +86,8 @@
   // Moshe's content ideas (12.11.2026), update-97.sql: writing types and opening questions in the writing box, "מאחורי החידוש", "שאלת השבוע",
   // "השראות" as a page of its own with "קריאה איטית", "קולות החודש" in the monthly card, and a draft shared with one or two members.
   // "ספר בהמשכים" waits behind a switch in ניהול (state.serialOn, the setting "serial_book"), off
-  var OPENING_PROMPTS = true, BEHIND_LINE = true, WEEK_QUESTION = true, INSP_PAGE = true, SLOW_READING = true, MONTH_VOICES = true, SHARED_DRAFTS = true;
+  // BEHIND_LINE: "מאחורי החידוש" is off at Moshe's word (24.11.2026): not shown and not offered; what was written stays in the database
+  var OPENING_PROMPTS = true, BEHIND_LINE = false, WEEK_QUESTION = true, INSP_PAGE = true, SLOW_READING = true, MONTH_VOICES = true, SHARED_DRAFTS = true;
   function serialOn() { return !!state && state.serialOn === true; }
   // "סגירת דף" (Moshe 12.11.2026): "סיימתי את הלימוד היום" on the daily learning card covers it for a moment in deep blue, like a page turned, and it comes back.
   // A switch in ניהול › האתר עצמו (state.dafCloseOn, the setting "daf_close"), off until Moshe opens it. The card itself shows only while the daily learning is on (STUDY_ON)
