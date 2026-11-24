@@ -63,5 +63,6 @@ js/39-booklets.js
 js/40-chag-pop.js
 js/41-open-questions.js
 js/42-welcome-lines.js
+js/43-profile-photos.js
 js/35-top-bar-boot.js
 shell/end.html
