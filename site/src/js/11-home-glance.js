@@ -488,6 +488,13 @@
   // ---------- "חידוש השבוע" (Moshe, 12.11.2026): the message written this week that got the most "חידוש" marks (💡), counted, no AI.
   // From the open discussions only (glItems), like the rest of this page; the author's own mark is not counted, nor members who asked not to be ranked.
   // The weekly mail carries the same (update-91.sql, week_chiddush), and so does the weekly summary's preview (digest)
+  // the visit is the inspirations' own count (14: inspMemory, a new one after half an hour away or in a new tab); within a visit the same card stays
+  function oneInspCard() {
+    var cards = [weekQuestion(), issueCard(), inspirationStrip(), monthlyCard()].filter(Boolean);
+    if (!cards.length) return null;
+    var v = (inspMemory() || {}).visit || 0;
+    return cards[v % cards.length];
+  }
   function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
   function weekChiddush(xs) {
     return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
@@ -795,11 +802,10 @@
           });
           save(); render(); toast("הכול סומן כנקרא");
         } }, "סימון הכול כנקרא") : null),
-      weekQuestion(),
       homeNotice(),
-      issueCard(),
-      inspirationStrip(),
-      monthlyCard(),
+      // one inspiration card a visit (Moshe 24.11.2026, the simplification scan 12.11, item 10): "שאלת השבוע", the issue on the agenda,
+      // the inspirations' strip and the monthly summary take turns, one in each visit, so the page opens light; each stays on its own page
+      oneInspCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
           // Moshe 19.11.2026: the right column opens with the latest discussions, with a quiet "כל ההודעות האחרונות" at the left of their heading
