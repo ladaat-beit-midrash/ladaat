@@ -51,6 +51,8 @@ if (!DEPLOY) {
   try { if (k.status === 0) { fs.mkdirSync(path.dirname(head), { recursive: true }); fs.writeFileSync(head, k.stdout); env = { KIKAR: head }; } } catch (e) {}
   step("חלוניות הסרגל העליון (top-panels.js" + (env ? ", הקוד של ה-commit האחרון" : ", site\\public") + ")", process.execPath, [tests("top-panels.js")], env, 25);
 }
+// the guided tour to its end in three windows (the loading department, 25.11.2026, after Moshe was stuck in it): also before every deploy
+if (!DEPLOY) step("הסיור עד הסוף (tour-steps.js, הקוד של ה-commit האחרון)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], null, 8);
 // privacy (Moshe 23.11.2026): every route, as the single member and as an outside visitor; weekly also the representative's public answers
 step("פרטיות (privacy-leaks.js" + (DEPLOY ? "" : " --ai") + ")", process.execPath, [tests("privacy-leaks.js")].concat(DEPLOY ? [] : ["--ai"]), null, 15);
 

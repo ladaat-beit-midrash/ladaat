@@ -6,7 +6,8 @@
 # Every run also tidies up: worktrees git no longer knows, and deploy-* copies older than a day. Before uploading, it checks
 # the free space on C: (under 500MB it stops, under 1.5GB it warns). The npm cache is left alone: wrangler needs it.
 # Before the live upload, the browser tests run (site\tools\e2e\run.js, about 2-3 minutes): they put the last commit on STAGING,
-# sign in there as the test members, and go through the main flows. A failed test STOPS the deploy.
+# sign in there as the test members, and go through the main flows. Then the guided tour to its end in three windows, on this computer
+# with the code of the last commit (site\tools\tests\tour-steps.js, about 2 minutes). A failed test STOPS the deploy.
 #   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests, and says so in a warning.
 #   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: after the regular tests, also the jumps test (site\tools\tests\jumps.js)
 #                                            and the privacy test (site\tools\tests\privacy-leaks.js), about 8 more minutes. A jump or
@@ -54,6 +55,9 @@ function E2E {
   }
   & node (Join-Path $e2e "run.js")
   if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הבדיקות בדפדפן לא עברו, או שאתר הבדיקה לא זמין. הסיבה כתובה למעלה. בחירום בלבד: -SkipE2E" }
+  # the guided tour to its end in three windows, on this computer with the code of the last commit (about 2 minutes; 25.11.2026)
+  & node (Join-Path $e2e "local-head.js") tour-steps.js
+  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הסיור נתקע או דילג על צעד (site\tools\tests\tour-steps.js, ראה למעלה). בחירום בלבד: -SkipE2E" }
   # -Full: the jumps test and the privacy test as well (not in every deploy: together about 8 minutes)
   if ($Full) {
     & node (Join-Path $e2e "weekly.js") --deploy
