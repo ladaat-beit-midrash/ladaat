@@ -379,6 +379,7 @@
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
       p.pending ? null : h("button", { class: "act", type: "button", title: "העתקת ההודעה כטקסט נקי, עם שם הכותב והקישור אליה", onclick: function () { copyMessage(p); renderMain(); } }, icon("copy"), "העתקת הודעה"),
       t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
+      t && !p.pending && p.author !== AI ? laterBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
         markUnread("t:" + t.id, p.ts - 1);

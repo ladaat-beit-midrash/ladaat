@@ -48,7 +48,7 @@
     return h("button", { class: "act save-btn", type: "button", "aria-pressed": on ? "true" : "false", title: on ? "להסיר מהשמורים" : "לשמור, לחזור אליו מעמוד ״שמורים״",
       onclick: function () {
         var l = savedList(), i = savedIdx(t.id, p ? p.id : null);
-        if (i === -1) l.push({ t: t.id, p: p ? p.id : null, ts: Date.now() }); else l.splice(i, 1);
+        if (i === -1) l.push({ t: t.id, p: p ? p.id : null, ts: Date.now() }); else { l.splice(i, 1); laterMark(t.id, p ? p.id : null, false); }
         save(); render(); toast(i === -1 ? "נשמר ב״שמורים״" : "הוסר מהשמורים");
         // a small confirming pop on the button that was just saved
         if (i === -1) popOn(p ? "#post-" + p.id + " .save-btn" : "#main .save-btn[aria-pressed=\"true\"]");
@@ -76,6 +76,11 @@
       if (x.p && (!p || p.deleted)) return null;
       return { x: x, t: t, s: s, p: p };
     }).filter(Boolean).sort(function (a, b) { return b.x.ts - a.x.ts; });
+    // "לעיון בהמשך" (update-238): the marked ones, under a filter of their own; the filter shows only while something is marked
+    rows.forEach(function (r) { r.later = isLater(r.t.id, r.p ? r.p.id : null); });
+    var nLater = rows.filter(function (r) { return r.later; }).length, nAll = rows.length;
+    if (!nLater) ui.savedLater = false;
+    if (ui.savedLater) rows = rows.filter(function (r) { return r.later; });
     function row(r) {
       var lead = r.p || r.t.posts.find(function (q) { return !q.deleted; });
       // something saved in the last minute settles in at the top, once
@@ -83,15 +88,23 @@
       return h("li", { class: nw ? "saved-in" : null }, h("div", { class: "feed-row saved-row" },
         h("button", { class: "saved-open", type: "button", onclick: function () { go(r.s.id, r.t.id, r.p ? r.p.id : null); } },
           h("span", { class: "t" },
-            h("span", { class: "row", style: "gap:6px" }, h("b", { text: r.t.title }), h("span", { class: "chip", text: r.p ? "הודעה" : "שרשור" })),
+            h("span", { class: "row", style: "gap:6px" }, h("b", { text: r.t.title }), h("span", { class: "chip", text: r.p ? "הודעה" : "שרשור" }),
+              r.later ? h("span", { class: "later-mark" }, icon("later"), "לעיון בהמשך") : null),
             h("span", { class: "where", text: (lead ? user(lead.author).name + " · " : "") + spaceTitle(r.s) + " · נשמר " + ago(r.x.ts) }),
             lead ? bodyEl(snippet(lead.text, 200)) : null)),
+        r.later ? h("button", { class: "act", type: "button", title: "להוריד מ״לעיון בהמשך״. ההודעה נשארת בשמורים", onclick: function () {
+          laterMark(r.t.id, r.p ? r.p.id : null, false); renderMain(); toast("סומן שסיימת. ההודעה נשארת בשמורים");
+        } }, icon("tick"), "סיימתי") : null,
         h("button", { class: "act", type: "button", onclick: function () {
-          var l = savedList(), i = savedIdx(r.t.id, r.p ? r.p.id : null); if (i !== -1) l.splice(i, 1); save(); renderMain(); toast("הוסר מהשמורים");
+          var l = savedList(), i = savedIdx(r.t.id, r.p ? r.p.id : null); if (i !== -1) l.splice(i, 1); laterMark(r.t.id, r.p ? r.p.id : null, false); save(); renderMain(); toast("הוסר מהשמורים");
         } }, "הסרה")));
     }
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(rows.length) })),
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(nAll) }),
+        nLater ? h("span", { class: "spacer" }) : null,
+        nLater ? h("div", { class: "seg", role: "group", "aria-label": "מה להציג" }, [[false, "הכול · " + nAll], [true, "לעיון בהמשך · " + nLater]].map(function (x) {
+          return h("button", { type: "button", "aria-pressed": !!ui.savedLater === x[0] ? "true" : "false", onclick: function () { ui.savedLater = x[0]; renderMain(); } }, x[1]);
+        })) : null),
       h("p", { class: "legend", text: "הודעות ושרשורים ששמרת. הרשימה אישית, ואף חבר אחר לא רואה אותה." }),
       waiting ? h("p", { class: "legend", text: waiting === 1 ? "טוען פריט שמור אחד מדיון ישן…" : "טוען " + waiting + " פריטים שמורים מדיונים ישנים…" }) : null,
       rows.length ? h("div", { class: "panel" }, h("ul", { class: "feed" }, rows.map(row)))
