@@ -6472,19 +6472,21 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
   // extra: the message's quieter actions (link, saving, "סימון כלא נקרא", editing), which since the simplification scan (12.11.2026) wait in this ⋯ menu;
   // a click on one of them closes the menu first
   // an answer of עוזר AI that this member asked for (Yossi 23.11.2026): he may delete it, as the management may. The server checks it again
-  // (update-236, ai_post_delete: by_ai, asked_by, and a place he sees); it stays in its place as "ההודעה נמחקה", like any deleted message
-  // Off until Moshe approves it (his rule, 24.11.2026: a member's suggestion waits for a mockup and his yes). Only the demo site shows it,
-  // for the mockup (window.LADAAT_AIDEL_DEMO). Approved: AI_DEL_ON = true, and update-236 on the live site first
-  var AI_DEL_ON = !LIVE && window.LADAAT_AIDEL_DEMO === true;
+  // (update-236, ai_post_delete: by_ai, asked_by or an admin, and a place he sees). Moshe approved it (24.11.2026) as a permanent, quiet
+  // deletion: "שלא יכתוב הודעה במחיקה". The message goes away whole, with no "ההודעה נמחקה" in its place; a reply to it keeps its quote
+  var AI_DEL_ON = true;
   function aiMine(p) { return AI_DEL_ON && !!p && p.author === AI && p.askedBy === state.me && !p.pending && !p.deleted; }
   function deleteAiReply(p) {
-    var keep = { text: p.text, sources: p.sources, files: p.files, poll: p.poll };
-    p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; delete p.files; delete p.poll; delete p.edited;
-    ui.more = null; ui.confirmDel = null; render(); toast("ההודעה נמחקה");
+    // where it is: a discussion's messages, or a chat's
+    var list = null, at = -1;
+    state.threads.some(function (t) { var i = (t.posts || []).indexOf(p); if (i !== -1) { list = t.posts; at = i; } return i !== -1; });
+    if (!list) state.spaces.some(function (s) { var i = (s.messages || []).indexOf(p); if (i !== -1) { list = s.messages; at = i; } return i !== -1; });
+    if (!list) return;
+    list.splice(at, 1);
+    ui.more = null; ui.confirmDel = null; render();
     if (LIVE && window.LADAAT_DB && window.LADAAT_DB.client) window.LADAAT_DB.client.rpc("ai_post_delete", { p_id: p.id }).then(function (r) {
       if (!r || !r.error) { save(); return; }
-      p.deleted = false; delete p.deletedBy; p.text = keep.text; p.sources = keep.sources || []; if (keep.files) p.files = keep.files; if (keep.poll) p.poll = keep.poll;
-      render(); toast("לא הצלחתי למחוק את ההודעה. אפשר לנסות שוב.");
+      list.splice(Math.min(at, list.length), 0, p); render(); toast("לא הצלחתי למחוק את ההודעה. אפשר לנסות שוב.");
     }); else save();
   }
   function moreMenu(p, extra) {
@@ -6523,7 +6525,7 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
       ui.confirmDel === p.id
         ? h("button", { class: "act danger armed", type: "button", onclick: function () {
             glideSoon();   // the messages after it glide up into its place
-            if (aiOwn && !isAdmin()) deleteAiReply(p);
+            if (p.author === AI && !p.pending && (aiOwn || isAdmin())) deleteAiReply(p);
             else if (p.author !== state.me) {   // the management removes someone else's message: it stays as "ההודעה הוסרה"
               adminLog("מחק הודעה של " + user(p.author).name + ": ״" + snippet(p.text, 60) + "״");
               p.deleted = true; p.deletedBy = state.me; p.text = ""; p.sources = []; p.reactions = {}; p.reports = []; delete p.files; delete p.poll; delete p.edited;
@@ -13768,7 +13770,7 @@ function renderThreadBody(s, t) {
           if (!b.classList.contains("armed")) { b.classList.add("armed"); b.lastChild.textContent = "ללחוץ שוב למחיקה"; return; }
           closeChatMenu();
           // an answer of עוזר AI that this member asked for (update-236): through the server, which checks it again
-          if (!mine && !isAdmin()) { deleteAiReply(m); return; }
+          if (m.author === AI && !m.pending && (aiMine(m) || isAdmin())) { deleteAiReply(m); return; }
           if (m.author !== state.me) adminLog("מחק הודעה של " + user(m.author).name + ": ״" + snippet(m.text, 60) + "״");
           m.deleted = true; m.deletedBy = state.me; m.text = ""; m.sources = []; m.reactions = {}; m.reports = []; delete m.files; delete m.poll; delete m.edited;
           save(); render(); toast("ההודעה נמחקה");

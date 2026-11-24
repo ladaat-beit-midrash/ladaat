@@ -57,8 +57,8 @@ async function ask(who, text) {
   const x = await del(married);
   if (x.ok) fail("חבר אחר מחק תשובה שלא ביקש");
   const y = await del(single);
-  const row = (await sql(STAGING, `select deleted, text from posts where id = '${p5}'`))[0];
-  if (!y.ok || !row || !row.deleted || row.text) fail("מי שהפעיל לא הצליח למחוק: " + y.status + " " + JSON.stringify(row));
+  const row = (await sql(STAGING, `select id from posts where id = '${p5}'`))[0];
+  if (!y.ok || row) fail("מי שהפעיל לא מחק לגמרי (update-236: מחיקה לצמיתות): " + y.status + " " + JSON.stringify(row));
   else console.log("5. חבר אחר: נדחה (" + x.status + "); מי שהפעיל: נמחק");
   await sql(STAGING, `delete from posts where id in (${made.map((i) => "'" + i + "'").join(",")})`).catch(() => {});
   if (bad) process.exit(1);
