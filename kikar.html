@@ -23024,7 +23024,11 @@ function renderThreadBody(s, t) {
             dropAsked = false; window.LADAAT_DB.dropRefused();
           } }),
           said ? h("span", { class: "said", text: said.text }) : null]);
-      } else add(box, [h("b", { text: "לא נשמר עדיין" }), h("span", { text: (mineW === 1 ? "שינוי אחד" : mineW + " שינויים") + " בדרך. אפשר להמשיך, וזה יישלח לבד כשהחיבור יחזור." }),
+      // said by what really holds it (db.js saveState.why): "כשהחיבור יחזור" told a member whose sign-in was being renewed something untrue
+      // (Yossi 23.11.2026). The words are the mockup's, approved as a fix (24.11.2026)
+      } else add(box, [h("b", { text: "עוד לא נשמר." }), h("span", { text: s.why === "signin"
+          ? "הכניסה שלך לאתר מתחדשת, ומיד אחר כך זה יישלח לבד. אם זה לא קורה תוך דקה, כדאי לרענן את הדף."
+          : "מה שעשית עכשיו עדיין בדרך לשרת, כי החיבור איטי כרגע. זה יישלח לבד, ואפשר להמשיך." }),
         h("button", { type: "button", text: "לנסות עכשיו", onclick: function () { window.LADAAT_DB.retrySaves(); } }),
         // a change that stays stuck can be given up, after a second click
         h("button", { type: "button", text: dropAsked ? "לבטל את מה שבדרך?" : "לבטל", onclick: function () {
