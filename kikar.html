@@ -4355,6 +4355,14 @@ html body .tour-card .tour-dots span.on { background: color-mix(in srgb, var(--a
 .kbd-tip .kbd-l { color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
 .kbd-tip kbd { font: 600 .74rem/1 var(--f-body); color: var(--accent); padding: 3px 6px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 6%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 18%, transparent); letter-spacing: .02em; }
+/* "מתקדם" in the settings as an opening line, exactly like "התראות" (Moshe 25.11.2026: "תעצב את זה כשורת פתיחה עם חץ, ועיצוב מתאים"):
+   the same height and look, the word, what is inside it in a quiet grey, and the same small chevron that turns when it opens */
+html body .prefs-adv > summary { padding: 12px 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); gap: 10px; align-items: center; color: var(--ink); font-weight: 600; }
+html body .prefs-adv > summary:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+html body .prefs-adv > summary small { font-size: .84rem; }
+html body .prefs-adv > summary::after { content: ""; margin-inline-start: auto; width: 8px; height: 8px; border-right: 1.6px solid var(--accent); border-bottom: 1.6px solid var(--accent);
+  transform: rotate(45deg); transition: transform .2s ease; margin-top: -3px; flex: none; }
+html body .prefs-adv[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -9801,7 +9809,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
       ]],
       ["התמצאות ונוחות", [
         // the writing keys live here only (Moshe 24.11.2026, the site review, item 24): the writing boxes no longer carry a line of them
-        ["כתיבה ושליחה", "msgs", ["בדיון בפורום ", kb("Ctrl+Enter"), " שולח, ו-", kb("Enter"), " יורד שורה. בצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה. ",
+        ["כתיבה ושליחה", "msgs", ["בתגובה בדיון ובצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה (בתגובה בדיון גם ", kb("Ctrl+Enter"), "). בכתיבה חדשה ", kb("Ctrl+Enter"), " מפרסם. ",
           kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון."], null, ""],
         ["חיפוש" + (KEY_SHORTCUTS ? " וקיצורי מקלדת" : ""), "search", KEY_SHORTCUTS
           ? ["החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים. מהמקלדת: ", kb("Ctrl+K"), " או ", kb("/"), " פותחים את החיפוש, ", kb("Alt+→"), " חוזר אחורה, ו-", kb("Alt+←"), " מתקדם שוב."]
@@ -14623,8 +14631,13 @@ function renderThreadBody(s, t) {
           if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(popItems[popActive]); return; }
           if (e.key === "Escape") { e.stopPropagation(); hidePop(); return; }
         }
-        // in the forum Enter is a new line and only the button (or Ctrl+Enter) sends; in a chat Enter sends and Shift+Enter is a new line
-        if (e.key === "Enter" && !e.isComposing && (t ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); send(); }
+        // Enter sends, in a discussion's reply as in a chat; Shift+Enter is a new line. In a discussion's reply Ctrl+Enter is a new line too
+        // (Moshe 25.11.2026: "תגדיר את Ctrl+Enter בתגובה כירידת שורה"): it is passed on as Shift+Enter, so the editor's own new line (with its
+        // hidden passages) makes it. A key held down sends once
+        if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
+        }
+        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
     ta.addEventListener("input", updatePop);
@@ -18255,7 +18268,7 @@ function renderThreadBody(s, t) {
     var rows = [["Ctrl+K", "חיפוש וקפיצה לכל מקום"], ["/", "גם הוא פותח את החיפוש"], ["Alt+→", "חזרה לעמוד הקודם"], ["Alt+←", "קדימה"],
       ["j / k", "ההודעה הבאה / הקודמת, בדיון ובצ'אט"], ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["r", "תגובה להודעה המסומנת, או לדיון"],
       ["c", "דיון חדש"], ["g h", "בית המדרש (קודם g, ואחריו h)"], ["g u", "לא נקראו (קודם g, ואחריו u)"], ["g s", "שמורים (קודם g, ואחריו s)"],
-      ["Ctrl+Enter", "שליחה בדיון"], ["Enter", "שליחה בצ'אט (Shift+Enter: שורה חדשה)"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
+      ["Enter", "שליחה, בתגובה בדיון ובצ'אט"], ["Shift+Enter", "שורה חדשה (בתגובה בדיון גם Ctrl+Enter)"], ["Ctrl+Enter", "פרסום, בכתיבה חדשה"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
     return h("div", { class: "modal keys-modal", role: "dialog", "aria-modal": "true", "aria-label": "קיצורי מקלדת" },
       h("h3", { text: "קיצורי מקלדת" }),
       h("dl", { class: "keys-list" }, rows.map(function (r) { return [h("dt", null, h("kbd", { text: r[0] })), h("dd", { text: r[1] })]; })),
@@ -22175,7 +22188,7 @@ function renderThreadBody(s, t) {
       // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
       [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
       [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
-      [function (b) { return b.type === "submit" && b.closest("form.composer") && !b.closest(".new-card"); }, "שליחה", "Ctrl+Enter"],
+      [function (b) { return b.type === "submit" && b.closest("form.composer") && !b.closest(".new-card"); }, "שליחה", "Enter"],
       [function (b) { return b.type === "submit" && b.closest(".new-card"); }, "פרסום", "Ctrl+Enter"],
       [function (b) { return b.id === "searchbtn"; }, "חיפוש", "Ctrl+K"],
       [function (b) { return b.id === "pub"; }, "כתיבה חדשה", "C"],

@@ -563,8 +563,13 @@
           if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(popItems[popActive]); return; }
           if (e.key === "Escape") { e.stopPropagation(); hidePop(); return; }
         }
-        // in the forum Enter is a new line and only the button (or Ctrl+Enter) sends; in a chat Enter sends and Shift+Enter is a new line
-        if (e.key === "Enter" && !e.isComposing && (t ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); send(); }
+        // Enter sends, in a discussion's reply as in a chat; Shift+Enter is a new line. In a discussion's reply Ctrl+Enter is a new line too
+        // (Moshe 25.11.2026: "תגדיר את Ctrl+Enter בתגובה כירידת שורה"): it is passed on as Shift+Enter, so the editor's own new line (with its
+        // hidden passages) makes it. A key held down sends once
+        if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
+        }
+        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
     ta.addEventListener("input", updatePop);
