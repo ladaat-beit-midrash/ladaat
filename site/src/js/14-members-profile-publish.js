@@ -822,13 +822,17 @@
         askSug = String(bodyTa.value || "").split(/\s+/).filter(Boolean).length >= 12 ? tagGuess(text) : [];
         if (!askSug.length) { tagAsk.hidden = true; tagAsk.replaceChildren(); return; }
         tagAsk.hidden = false;
-        tagAsk.replaceChildren(h("span", { class: "ta-q" }, "אלה התגיות שמתאימות לדעתנו: ", h("b", { text: askSug.join(", ") }), ". לאשר?"),
-          h("button", { class: "act", type: "button", onclick: function () {
+        // one quiet line (Moshe 24.11.2026: "תשפר עיצוב"): the words, the tags as the site's quiet tags (rule 16א), and two gentle answers
+        tagAsk.replaceChildren(h("span", { class: "ta-q", text: "אלה התגיות שמתאימות לדעתנו" }),
+          h("span", { class: "ta-tags" }, askSug.map(function (g) { return h("span", { class: "ta-tag", text: g }); })),
+          h("span", { class: "ta-q", text: "לאשר?" }),
+          h("button", { class: "act ta-ok", type: "button", onclick: function () {
             setMeta({ tags: askSug.slice(), tagAsk: 1 });
             [].forEach.call(picks.querySelectorAll("input"), function (i) { i.checked = askSug.indexOf(i.value) !== -1; });
             renderMain(); toast("נוספו התגיות: " + askSug.join(", "));
           } }, "אישור"),
-          h("button", { class: "act", type: "button", onclick: function () {
+          h("span", { class: "ta-sep", "aria-hidden": "true", text: "·" }),
+          h("button", { class: "act ta-change", type: "button", onclick: function () {
             setMeta({ tagAsk: 1 }); (ui.moreOpen = ui.moreOpen || {})["w-" + s.id] = true; renderMain();
             setTimeout(function () { var tf = document.querySelector(".tags-field"); if (tf) tf.scrollIntoView({ block: "nearest" }); }, 0);
           } }, "שינוי"));
