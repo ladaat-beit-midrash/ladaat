@@ -14145,7 +14145,9 @@ function renderThreadBody(s, t) {
       pv ? pv.box : null,
       t ? extrasMenu("r-" + key, [heartField(key), moodPick(key)], [ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null, ui.heartDraft && String(ui.heartDraft[key] || "").trim() ? "איך זה נוגע בי" : null].filter(Boolean).join(" · ") || null) : null,
       h("div", { class: "row" },
-        t ? composerExtras(key, true) : [voiceBtn(key), videoBtn(key)],   // the video: only in the member's own chat with עוזר AI (29)
+        // no "סרטון" button (Moshe 24.11.2026: "שלא יראו את הסמל של הווידאו"): a video comes only pasted (Ctrl+V) or dragged into the box,
+        // in the member's own chat with עוזר AI (29: addFile → videoPick)
+        t ? composerExtras(key, true) : [voiceBtn(key)],
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
@@ -19833,9 +19835,17 @@ function renderThreadBody(s, t) {
     }
     v.onloadedmetadata = function () {
       if (isFinite(v.duration) && v.duration > 0) { judge(v.duration); return; }
-      // a recording made in a browser (and many screen recordings) says nothing of its length until it is read to its end
-      v.ontimeupdate = function () { v.ontimeupdate = null; judge(v.duration); };
-      try { v.currentTime = 1e101; } catch (e) { judge(NaN); }
+      // a recording made in a browser (and many screen recordings) says nothing of its length until it is read to its end. The length may come
+      // with the first "timeupdate" or only with a later "durationchange" (seen 24.11.2026: a pasted recording "לא הצלחתי לקרוא"): either one,
+      // and after 4 seconds whatever it says
+      var settled = false, late = null;
+      var check = function (force) {
+        if (settled || !(force || (isFinite(v.duration) && v.duration > 0))) return;
+        settled = true; clearTimeout(late); v.ontimeupdate = v.ondurationchange = null; judge(v.duration);
+      };
+      v.ontimeupdate = function () { check(false); }; v.ondurationchange = function () { check(false); };
+      late = setTimeout(function () { check(true); }, 4000);
+      try { v.currentTime = 1e101; } catch (e) { check(true); }
     };
     v.onerror = function () { URL.revokeObjectURL(url); toast("לא הצלחתי לקרוא את הסרטון. אפשר לנסות סרטון אחר."); };
     v.src = url;

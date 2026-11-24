@@ -837,9 +837,17 @@
     }
     v.onloadedmetadata = function () {
       if (isFinite(v.duration) && v.duration > 0) { judge(v.duration); return; }
-      // a recording made in a browser (and many screen recordings) says nothing of its length until it is read to its end
-      v.ontimeupdate = function () { v.ontimeupdate = null; judge(v.duration); };
-      try { v.currentTime = 1e101; } catch (e) { judge(NaN); }
+      // a recording made in a browser (and many screen recordings) says nothing of its length until it is read to its end. The length may come
+      // with the first "timeupdate" or only with a later "durationchange" (seen 24.11.2026: a pasted recording "לא הצלחתי לקרוא"): either one,
+      // and after 4 seconds whatever it says
+      var settled = false, late = null;
+      var check = function (force) {
+        if (settled || !(force || (isFinite(v.duration) && v.duration > 0))) return;
+        settled = true; clearTimeout(late); v.ontimeupdate = v.ondurationchange = null; judge(v.duration);
+      };
+      v.ontimeupdate = function () { check(false); }; v.ondurationchange = function () { check(false); };
+      late = setTimeout(function () { check(true); }, 4000);
+      try { v.currentTime = 1e101; } catch (e) { check(true); }
     };
     v.onerror = function () { URL.revokeObjectURL(url); toast("לא הצלחתי לקרוא את הסרטון. אפשר לנסות סרטון אחר."); };
     v.src = url;

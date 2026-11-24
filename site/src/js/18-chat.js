@@ -621,7 +621,9 @@
       pv ? pv.box : null,
       t ? extrasMenu("r-" + key, [heartField(key), moodPick(key)], [ui.mood && ui.mood[key] ? MOODS[ui.mood[key]] : null, ui.heartDraft && String(ui.heartDraft[key] || "").trim() ? "איך זה נוגע בי" : null].filter(Boolean).join(" · ") || null) : null,
       h("div", { class: "row" },
-        t ? composerExtras(key, true) : [voiceBtn(key), videoBtn(key)],   // the video: only in the member's own chat with עוזר AI (29)
+        // no "סרטון" button (Moshe 24.11.2026: "שלא יראו את הסמל של הווידאו"): a video comes only pasted (Ctrl+V) or dragged into the box,
+        // in the member's own chat with עוזר AI (29: addFile → videoPick)
+        t ? composerExtras(key, true) : [voiceBtn(key)],
         pv ? pv.btn : null,
         t && aiUse("post", s) && aiCfg().allowPublic ? aiAskBtn(key) : null,
         h("span", { class: "hint", text: t ? "Ctrl+Enter שולח · Enter לשורה חדשה · @ לתיוג" : "Enter שולח, Shift+Enter יורד שורה" }),
