@@ -12,33 +12,40 @@
   // already; nothing here calls a model, so nothing costs. One main action (the member's own chat, 15א), the rest a quiet list, one line each,
   // with no frames, tiles or arrows (10, 17א). The day's count comes from the server ("my_day": the member's own calls today, his cap, his key)
   var aiDay = null;
+  // a beginning the page put in the box replaces only an empty box or another such beginning, never words the member wrote; a plain open
+  // ("השיחה שלי", "הקלטה") takes out a beginning that was not sent
+  var AI_STARTS = ["תבנה לי סוגיה על ", "מה פספסתי?"];
   function aiChatWith(words) {
-    var s = aiChatOpen();
-    if (s && words) { ui.drafts["reply-" + s.id] = words; renderMain(); setTimeout(function () { var ta = document.querySelector("#main form.composer textarea"); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } } }, 30); }
+    var s = aiChatOpen(); if (!s) return;
+    var k = "reply-" + s.id, was = ui.drafts[k] || "";
+    if (!words) { if (AI_STARTS.indexOf(was) !== -1) { delete ui.drafts[k]; renderMain(); } return; }
+    if (was && AI_STARTS.indexOf(was) === -1) return;
+    ui.drafts[k] = words; renderMain();
+    setTimeout(function () { var ta = document.querySelector("#main form.composer textarea"); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } } }, 30);
   }
   function renderAiHub() {
     if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
     var d = aiDay || {}, keyLine = d.own ? "המפתח שלך מחובר: עוזר AI עונה לך דרכו קודם, בלי המגבלה היומית."
-      : d.cap ? "היום: " + Math.min(d.used || 0, d.cap) + " מתוך " + d.cap + " שאלות חינמיות. עם מפתח אישי, בלי המגבלה הזו."
-      : "עם מפתח AI אישי, עוזר AI עונה לך בלי המגבלה היומית של האתר.";
+      : d.cap ? "היום שאלת " + Math.min(d.used || 0, d.cap) + " מתוך " + d.cap + " השאלות החינמיות. עם מפתח אישי, בלי המגבלה."
+      : "עם מפתח אישי, עוזר AI עונה לך בלי המגבלה היומית.";
     function row(title, line, go1) {
       return h("li", { class: "ai-hub-row" }, h("button", { class: "ai-hub-go", type: "button", onclick: go1 }, title), h("p", { class: "ai-hub-line", text: line }));
     }
     var sign = avatar(AI); sign.classList.add("chat-sign", "ai-hub-sign");
     return h("div", { class: "main ai-hub" },
       h("div", { class: "head" }, sign, h("h2", { text: "עוזר AI" })),
-      h("p", { class: "ai-hub-lead", text: "מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
+      h("p", { class: "ai-hub-lead", text: "כל מה שעוזר AI יודע לעשות בשבילך, במקום אחד. הוא רואה רק את מה שמותר לך לראות." }),
       h("div", { class: "ai-hub-main" },
-        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatOpen(); } }, "השיחה שלי עם עוזר AI"),
-        h("p", { class: "ai-hub-line", text: "שאלה, בקשה או מחשבה. רק אתה רואה את השיחה הזו." })),
+        h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
+        h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
-        row("דף מקורות או סוגיה", "כותבים לו ״תבנה לי סוגיה על…״, והוא מסדר מקורות לפי סדר הלימוד ובודק כל מראה מקום מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
-        row("חיפוש בכל הדיונים", "חיפוש לפי הכוונה, לא רק לפי המילים. אפשר גם לשאול אותו בשיחה: ״מה אמרו באתר על…״.", function () { go("__search"); }),
-        row("סיכום דיון והמשך עיון", "בתוך כל דיון, ב״✦ עוזר AI״: סיכום, הסבר, ושאלות להמשך הלימוד.", function () { go("general"); }),
+        row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
+        row("חיפוש בכל הדיונים", "מוצא דיונים לפי הכוונה, גם כשהמילים אחרות.", function () { go("__search"); }),
+        row("סיכום דיון והמשך עיון", "בכל דיון, ״✦ עוזר AI״ מסכם, מסביר, ומציע לאן להמשיך.", function () { go("general"); }),
         row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?"); }),
-        row("הקלטה או סרטון קצר", "בשיחה שלך: הקלטה בכפתור המיקרופון, וסרטון עד 20 שניות בהדבקה (Ctrl+V) או בגרירה לשורת ההודעה.", function () { aiChatOpen(); }),
+        row("הקלטה או סרטון קצר", "לפעמים קל יותר לומר או להראות: הקלטה, או סרטון קצר בהדבקה.", function () { aiChatWith(); }),
         row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
-        row("פנייה להנהלה", "תקלה, בקשה או הצעה. אפשר גם לכתוב לו בשיחה, והוא מעביר להנהלה.", function () { openModal({ kind: "contact" }); })));
+        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })));
   }
   function aiChatOpen() {
     var s = state.spaces.find(isAiChat);

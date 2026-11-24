@@ -270,15 +270,15 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .top .me-btn .av { background: rgb(255 255 255 / .14) !important; color: var(--head-ink) !important; border-color: rgb(255 255 255 / .25); }
 
 /* עמוד עוזר AI (משה, 24.11.2026): פעולה ראשית אחת, ומתחתיה רשימה שקטה, שורה אחת לכל דבר, בלי מסגרות, משבצות או חצים */
-.ai-hub { max-width: 680px; }
+.ai-hub { max-width: 860px; }
 .ai-hub .head { display: flex; align-items: center; gap: 10px; }
 .ai-hub .ai-hub-sign { width: 30px; height: 30px; font-size: .72rem; flex: none; }
 .ai-hub-lead { color: var(--muted); margin: 2px 0 18px; }
 .ai-hub-main { padding: 0 0 18px; border-bottom: 1px solid var(--line); }
 .ai-hub-main .ai-hub-line { margin-top: 8px; }
-.ai-hub-list { list-style: none; margin: 0; padding: 0; }
-.ai-hub-row { padding: 13px 0; border-bottom: 1px solid var(--line); }
-.ai-hub-row:last-child { border-bottom: 0; }
+.ai-hub-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 44px; }
+.ai-hub-row { padding: 15px 0 14px; border-bottom: 1px solid var(--line); }
+.ai-hub-row:nth-last-child(-n+2):nth-child(odd), .ai-hub-row:last-child { border-bottom: 0; }
 .ai-hub-go { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent, #23405e); cursor: pointer; }
 .ai-hub-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ai-hub-go:focus-visible { outline: 2px solid var(--accent, #23405e); outline-offset: 3px; border-radius: 3px; }
