@@ -237,7 +237,8 @@
     if (!pinBtn) return;   // asked by applyPersonal (03b) before this part ran
     var on = document.documentElement.classList.contains("top-pinned");
     pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    var t = on ? "הסרגל נעוץ ונשאר מלא. לחיצה מחזירה את הצמצום בגלילה" : "לנעוץ את הסרגל, כך שיישאר מלא בגלילה";
+    // the state in plain words on the pointer (Yossi 25.11.2026: "לא רואים אם נעוץ או לא"); the look itself in 12-postmodern-calm.css
+    var t = on ? "נעוץ, לחיצה משחררת" : "לנעוץ את הסרגל";
     pinBtn.title = t; pinBtn.setAttribute("aria-label", t);
   }
   (function () { var tools = document.querySelector(".top .top-tools"), bell = document.getElementById("bellslot"); if (tools) tools.insertBefore(pinBtn, bell || tools.firstChild); pinPaint(); })();

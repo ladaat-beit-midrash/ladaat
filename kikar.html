@@ -4394,6 +4394,12 @@ html body .prefs-panel .lock-more .lock-idle { height: 32px; padding: 0 12px; bo
 html body .prefs-panel .lock-more .act { margin-inline-start: auto; height: 32px; padding: 0 16px; border-radius: 999px; background: #eef3f9; font-weight: 600; font-size: .88rem;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); display: inline-flex; align-items: center; }
 html body .prefs-panel .lock-more .act:hover { background: #dfe9f4; }
+/* the pin in the top bar (Yossi 25.11.2026: "הכפתור לא מספיק מודגש, לא רואים אם נעוץ או לא"): pinned, a light-blue round ground with the pin
+   filled in blue, plain at a glance; not pinned, the thin line as before, a little clearer on the dark bar */
+html.sw-slimtop body .top .pin-btn { opacity: .78; transition: opacity .15s ease, background .15s ease, color .15s ease; }
+html.sw-slimtop body .top .pin-btn[aria-pressed="true"] { opacity: 1; background: #dfe9f4 !important; color: var(--accent) !important; box-shadow: 0 0 0 1px rgb(255 255 255 / .55) !important; }
+html.sw-slimtop body .top .pin-btn[aria-pressed="true"] .ic { fill: currentColor; fill-opacity: 1; stroke: currentColor; }
+html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e1f0 !important; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -24278,7 +24284,8 @@ function renderThreadBody(s, t) {
     if (!pinBtn) return;   // asked by applyPersonal (03b) before this part ran
     var on = document.documentElement.classList.contains("top-pinned");
     pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
-    var t = on ? "הסרגל נעוץ ונשאר מלא. לחיצה מחזירה את הצמצום בגלילה" : "לנעוץ את הסרגל, כך שיישאר מלא בגלילה";
+    // the state in plain words on the pointer (Yossi 25.11.2026: "לא רואים אם נעוץ או לא"); the look itself in 12-postmodern-calm.css
+    var t = on ? "נעוץ, לחיצה משחררת" : "לנעוץ את הסרגל";
     pinBtn.title = t; pinBtn.setAttribute("aria-label", t);
   }
   (function () { var tools = document.querySelector(".top .top-tools"), bell = document.getElementById("bellslot"); if (tools) tools.insertBefore(pinBtn, bell || tools.firstChild); pinPaint(); })();
