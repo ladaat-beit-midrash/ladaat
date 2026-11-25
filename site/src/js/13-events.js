@@ -185,7 +185,7 @@
       h("label", { class: "field", for: "sh-topic" }, "נושא השיעור", topic),
       m.eventId ? null : audienceField(m, "sh-p-"),
       h("label", { class: "field", for: "sh-about" }, "דגשים", about),
-      err, out,
+      err, out, aiCopy("sheet-out"),
       // the exact text of a source, from the library, added at the end of the sheet
       m.busy ? null : libPicker(m.lib = m.lib || {}, renderModal, function (src) {
         if (m.failed) { m.text = ""; m.failed = false; }   // a source added after a failed try starts the sheet clean

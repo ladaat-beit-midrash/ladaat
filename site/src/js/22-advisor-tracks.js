@@ -421,7 +421,7 @@
       learn ? h("p", { class: "legend", text: "הלימוד היום: " + learn.label }) : null,
       h("label", { class: "field", for: "daf-text" }, "הקטע", ta),
       h("label", { class: "field", for: "daf-q" }, "השאלה", q),
-      out,
+      out, aiCopy("daf-out"),
       h("span", { class: "legend", text: "ביאור קצר: " + aiCostWord("daf") + ". עיון מעמיק: " + aiCostWord("dafdeep") + ". הביאור הוא עזר ללימוד, ואינו בא במקום עיון בדברי רבותינו." }),
       h("div", { class: "row end" },
         aiFeat("daf") ? h("button", { class: "btn quiet", type: "button", disabled: !!m.busy, onclick: function () { run("daf"); } }, m.busy === "daf" ? "מבאר…" : "ביאור קצר") : null,

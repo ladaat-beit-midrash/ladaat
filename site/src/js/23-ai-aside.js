@@ -15,13 +15,32 @@
   // a beginning the page put in the box replaces only an empty box or another such beginning, never words the member wrote; a plain open
   // ("השיחה שלי", "הקלטה") takes out a beginning that was not sent
   var AI_STARTS = ["תבנה לי סוגיה על ", "מה פספסתי?"];
-  function aiChatWith(words) {
+  // send: a whole question (״מה פספסתי?״) goes to עוזר AI at once, through the chat's own form, as if the member pressed "שליחה" (Yossi
+  // 25.11.2026: "הוא לא שולח לבד את השאלה"). A beginning that needs the member's words (״תבנה לי סוגיה על״) only waits in the box
+  function aiChatWith(words, send) {
     var s = aiChatOpen(); if (!s) return;
     var k = "reply-" + s.id, was = ui.drafts[k] || "";
     if (!words) { if (AI_STARTS.indexOf(was) !== -1) { delete ui.drafts[k]; renderMain(); } return; }
-    if (was && AI_STARTS.indexOf(was) === -1) return;
-    ui.drafts[k] = words; renderMain();
-    setTimeout(function () { var ta = document.querySelector("#main form.composer textarea"); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } } }, 30);
+    if (was && AI_STARTS.indexOf(was) === -1 && !send) return;
+    if (!send) ui.drafts[k] = words;
+    else if (AI_STARTS.indexOf(was) !== -1) delete ui.drafts[k];
+    renderMain();
+    setTimeout(function () {
+      var form = document.querySelector("#main form.composer"), ta = form && form.querySelector("textarea"); if (!ta) return;
+      if (!send) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { } return; }
+      var keep = ta.value;   // words the member had begun stay for after it
+      ta.value = words; ta.dispatchEvent(new Event("input", { bubbles: true }));
+      try { form.requestSubmit(); } catch (e) { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }
+      if (keep && AI_STARTS.indexOf(keep) === -1) setTimeout(function () { var t2 = document.querySelector("#main form.composer textarea"); if (t2 && !t2.value) { t2.value = keep; ui.drafts[k] = keep; } }, 60);
+    }, 30);
+  }
+  // a quiet "העתקה" under an answer of עוזר AI in a panel (Yossi 25.11.2026: "כפתור העתק חסר"): the answer's words, without the AI line
+  function aiCopy(id) {
+    return h("button", { class: "act ai-copy", type: "button", title: "העתקת התשובה", onclick: function () {
+      var el = document.getElementById(id), t = el && !el.classList.contains("idle") ? el.textContent.trim() : "";
+      if (!t) { toast("עוד אין מה להעתיק"); return; }
+      try { navigator.clipboard.writeText(t).then(function () { toast("הועתק"); }, function () { toast("לא הצלחתי להעתיק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
+    } }, icon("copy"), "העתקה");
   }
   function renderAiHub() {
     if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
@@ -45,7 +64,7 @@
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
         row("חיפוש בכל הדיונים", "מוצא דיונים לפי הכוונה, גם כשהמילים אחרות.", function () { go("__search"); }),
         row("סיכום דיון והמשך עיון", "בכל דיון, ״✦ עוזר AI״ מסכם, מסביר, ומציע לאן להמשיך.", function () { go("general"); }),
-        row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?"); }),
+        row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?", true); }),
         row("הקלטה או סרטון קצר", "לפעמים קל יותר לומר או להראות: הקלטה, או סרטון קצר בהדבקה.", function () { aiChatWith(); }),
         row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
         row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })));
@@ -284,7 +303,7 @@
         }))
       ] : null,
       sum.scope === "all" ? h("div", { class: "private-note", text: "כולל רק מרחבים שאתה חבר בהם." }) : null,
-      out
+      out, aiCopy("sum-out")
     );
     var foot = h("div", { class: "aside-foot" }, engineSeg(), h("div", { class: "row" },
       sum.text && !sum.busy ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
