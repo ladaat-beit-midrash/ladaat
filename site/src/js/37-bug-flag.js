@@ -224,16 +224,33 @@
     return loadHtml2Canvas().then(function (h2c) {
       var covers = bfCovers(chosen), cr = chosen.getBoundingClientRect(), W = innerWidth, H = innerHeight;
       var bg = getComputedStyle(document.body).backgroundColor || "#f3f6f5";
-      return h2c(document.documentElement, {
-        scale: 1, useCORS: true, logging: false, backgroundColor: bg,
-        x: window.scrollX, y: window.scrollY, width: W, height: H, windowWidth: W, windowHeight: H,
-        // bf-secret: a box that holds a secret (the member's Gemini key, 14-members-profile-publish.js) is never in the picture
-        ignoreElements: function (n) { return (n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret"))) || (n.tagName === "INPUT" && String(n.type).toLowerCase() === "password"); },
-        onclone: function (doc) {
-          doc.documentElement.classList.remove("bf-picking");
-          [].forEach.call(doc.querySelectorAll(".bf-chosen, .bf-hover"), function (n) { n.classList.remove("bf-chosen", "bf-hover"); });
-          bfPlainColors(doc);
-        }
+      // bf-secret: a box that holds a secret (the member's Gemini key, 14-members-profile-publish.js) is never in the picture, nor a password box
+      var never = function (n) { return (n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret"))) || (n.tagName === "INPUT" && String(n.type).toLowerCase() === "password"); };
+      var layers = function (n) { return n.id === "tour" || n.id === "tip"; };
+      // The picture fails at times on a style the picture library cannot read ("Error parsing CSS component value", Moshe's report of
+      // 25.11.2026, made in the middle of the guided tour). Then it is taken again without the tour's and the tips' layers, and last by the
+      // browser's own drawing of the page (foreignObject: no style is read by the library; outside pictures may stay blank there).
+      // The report itself is already filed (bfSend); only the picture waits
+      var take = function (more, own) {
+        return h2c(document.documentElement, {
+          scale: 1, useCORS: true, logging: false, backgroundColor: bg, foreignObjectRendering: !!own, imageTimeout: 4000,   // a picture on the page that does not come in 4 s stays blank, and the rest does not wait for it
+          x: window.scrollX, y: window.scrollY, width: W, height: H, windowWidth: W, windowHeight: H,
+          ignoreElements: function (n) { return never(n) || (more && more(n)); },
+          onclone: function (doc) {
+            doc.documentElement.classList.remove("bf-picking");
+            [].forEach.call(doc.querySelectorAll(".bf-chosen, .bf-hover"), function (n) { n.classList.remove("bf-chosen", "bf-hover"); });
+            // what the library leaves out is also taken out of its copy, so the browser's own drawing (own) shows none of it either
+            if (own) [].forEach.call(doc.querySelectorAll(".bf-ui, .toast, .bf-secret, input[type=password], #tour, #tip"), function (n) { n.remove(); });
+            bfPlainColors(doc);
+          }
+        });
+      };
+      return take(null).catch(function (e) {
+        bfNote("צילום המסך, ניסיון שני: " + (e && e.message || e));
+        return take(layers);
+      }).catch(function (e) {
+        bfNote("צילום המסך, ניסיון שלישי: " + (e && e.message || e));
+        return take(layers, true);
       }).then(function (c) {
         var ctx = c.getContext("2d"), k = c.width / W;
         ctx.fillStyle = "#5b6977";
@@ -243,7 +260,7 @@
           cut.getContext("2d").drawImage(c, Math.round(area.x * k), Math.round(area.y * k), cut.width, cut.height, 0, 0, cut.width, cut.height);
           c = cut;
         } else {
-          ctx.strokeStyle = "#6d9fd3";   // the light blue of the marking (15-bug-flag.css --bf-line) ctx.lineWidth = 3 * k;
+          ctx.strokeStyle = "#6d9fd3"; ctx.lineWidth = 3 * k;   // the light blue of the marking (15-bug-flag.css --bf-line)
           ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
         }
         if (c.width <= 1600) return c;
@@ -327,7 +344,7 @@
     }
     // the picture is begun once the screen has shown the box closed and the thanks (copying the page for it held them back by a third of
     // a second); the thanks itself is left out of the picture (bfShot: .toast)
-    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el, area), 12000); });
+    var shot = new Promise(function (ok) { requestAnimationFrame(function () { setTimeout(ok, 0); }); }).then(function () { return bfTimeout(bfShot(el, area), 45000); });   // a long page, or a busy computer, takes its time; three tries
     if (!LIVE) {
       shot.then(function (c) { file("נשמר בהדגמה", c.toDataURL("image/jpeg", 0.7)); }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); file("לא נשמר"); });
       return;

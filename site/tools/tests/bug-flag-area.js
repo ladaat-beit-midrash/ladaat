@@ -20,6 +20,8 @@ function jpegSize(b) { const s0 = b.indexOf(Buffer.from([0xff, 0xd8, 0xff])); if
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
   const ups = [];
   await ctx.route(/\/storage\/v1\/object\/bugshots\//, (route) => { const buf = route.request().postDataBuffer(); ups.push(buf ? jpegSize(buf) : null); route.fulfill({ contentType: "application/json", body: JSON.stringify({ Key: "bugshots/x" }) }); });
+  // the picture library, made to fail when a test asks (window.__h2cFail: how many tries fail, as Moshe's "Error parsing CSS component value")
+  await ctx.addInitScript(() => { let lib; Object.defineProperty(window, "html2canvas", { configurable: true, get() { return lib; }, set(v) { lib = function () { if (window.__h2cFail > 0) { window.__h2cFail--; return Promise.reject(new Error("Error parsing CSS component value, unexpected EOF")); } return v.apply(this, arguments); }; } }); });
   const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => /reading .update./.test(e.message) || errs.push(e.message));
   await pg.goto(U + "/", { waitUntil: "load" }); await wait(3500);
   for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.evaluate(() => { const x = [...document.querySelectorAll("#overlay button")].find((y) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(y.textContent.trim()) || y.getAttribute("aria-label") === "סגירה"); if (x) x.click(); }); await wait(300); }
@@ -62,6 +64,16 @@ function jpegSize(b) { const s0 = b.indexOf(Buffer.from([0xff, 0xd8, 0xff])); if
   await pg.fill("#bf-line", "בדיקה של לחיצה"); await pg.keyboard.press("Enter");
   for (let i = 0; i < 60 && ups.length < 2; i++) await wait(250);
   ok(ups[1] && ups[1].w === 1440 && ups[1].h === 900, "and its picture is of the whole screen", JSON.stringify(ups[1]));
+  // 5. the library fails on a style it cannot read: the picture is taken again, and goes up all the same (Moshe 25.11.2026)
+  for (const fails of [1, 2]) {
+    const n0 = ups.length;
+    await pg.evaluate((k) => { window.__h2cFail = k; }, fails);
+    await pg.click(".bug-flag"); await wait(300);
+    await pg.mouse.move(520, 300); await pg.mouse.down(); await pg.mouse.move(1040, 530, { steps: 8 }); await pg.mouse.up(); await wait(300);
+    await pg.fill("#bf-line", "צילום שנכשל " + fails); await pg.keyboard.press("Enter");
+    for (let i = 0; i < 100 && ups.length === n0; i++) await wait(250);
+    ok(ups.length > n0, "the library failed " + (fails === 1 ? "once" : "twice") + ": the picture went up all the same", "uploads " + ups.length);
+  }
   ok(!errs.length, "no page errors", errs.slice(0, 3).join(" | "));
   const bad = results.filter((r) => !r).length;
   console.log(bad ? "✗ " + bad + " failed" : "✓ the flag: click and drag");
