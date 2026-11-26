@@ -17,7 +17,11 @@ param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full)
 # which git ignores. Read into this process only, never printed; wrangler (here and in the browser tests' staging upload) uses it.
 # With no file, the wrangler login works as before
 $cfTok = Join-Path $PSScriptRoot "secrets-cloudflare-token.txt"
-if (-not $env:CLOUDFLARE_API_TOKEN -and (Test-Path -LiteralPath $cfTok)) { $env:CLOUDFLARE_API_TOKEN = (Get-Content -LiteralPath $cfTok -Raw).Trim() }
+if (-not $env:CLOUDFLARE_API_TOKEN -and (Test-Path -LiteralPath $cfTok)) {
+  $env:CLOUDFLARE_API_TOKEN = (Get-Content -LiteralPath $cfTok -Raw).Trim()
+  # the account the site lives in (not a secret: it is in every dashboard address), so wrangler need not list the token's accounts
+  if (-not $env:CLOUDFLARE_ACCOUNT_ID) { $env:CLOUDFLARE_ACCOUNT_ID = "60a15d969dd089122a04f16a4b7ee280" }
+}
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
