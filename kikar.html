@@ -4544,6 +4544,15 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 /* the root of the "empty white circle" (13.11.2026): an older rule, .tool-voice.act .ic { stroke: #fff !important } (01-base), drew the microphone
    in white for the old dark key; on the new light circle it vanished. The microphone takes the circle's blue-grey again, in every chat box */
 html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body :is(.chat-panel, .dock-panel) .composer .tool-voice .ic { stroke: currentColor !important; fill: none !important; }
+
+/* sides (Moshe 26.11.2026, every chat): my messages on the right, others' on the left, each with its tail on its outer edge.
+   In a right-to-left page flex-start is the right side */
+.chat-panel .bubble.mine { align-self: flex-start; }
+.chat-panel .bubble.theirs { align-self: flex-end; flex-direction: row-reverse; }
+.chat-panel .bubble.mine:not(.cont) .bx { border-radius: 12px 0 12px 12px !important; }
+.chat-panel .bubble.mine:not(.cont) .bx::before { right: -9px; left: auto; clip-path: path("M0 0 H8.6 Q10.2 0 9.4 1.4 Q2.6 4.6 0 12 Z"); }
+.chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { left: -9px; right: auto; clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
 /* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
    right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
    letter opens its line in the margin. The pointer on either lights both in a soft blue */
