@@ -229,15 +229,34 @@
   // a member's email is no longer a column every member reads (update-85): the profiles come without it, and member_emails() (update-84)
   // gives the addresses this reader may see: their own, all of them for the management, and those of members who did not choose to hide it.
   // A new column of profiles must be added here too. Before update-84 the function is missing, and the whole row is read as before.
-  var PROFILE_COLS = "id,name,title,bio,background,photo_url,is_admin,is_inner,prefs,joined_at,learning_now,no_rank,removed_at,removed_by";
+  // prefs and is_inner are no longer columns every member reads either (update-248, privacy): profile_private() gives this reader their
+  // own prefs in full, of the others only the signature (sig), and is_inner only where they may know it (the management: everything).
+  var PROFILE_COLS = "id,name,title,bio,background,photo_url,is_admin,joined_at,learning_now,no_rank,removed_at,removed_by";
+  var PROFILE_COLS_OLD = PROFILE_COLS + ",is_inner,prefs", prefsHeld = true;
   async function readProfiles() {
     var em = await sb.rpc("member_emails");
     // only a database without the function reads the whole row: since update-85 a "*" read is refused ("permission denied for table
     // profiles", 17.11.2026). Any other failure of the addresses: the profiles come without them this time
     if (em.error && /^(PGRST202|42883)$/.test(String(em.error.code || ""))) return all(function () { return sb.from("profiles").select("*").order("id"); });
-    var rows = await all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
+    // the private part first. Before update-248 the function is missing and the two columns are read as before. Any other failure stops
+    // this read: profiles without this member's own prefs would be written back over them on the next save
+    var priv = null, pv = await sb.rpc("profile_private");
+    // a passing failure keeps what the page already holds (the last read or this browser's copy)
+    if (pv.error) {
+      if (!/^(PGRST202|42883)$/.test(String(pv.error.code || ""))) {
+        var was = raw && raw.profiles;
+        priv = {};
+        // nothing held: the profiles come without them, and the next saves leave prefs and is_inner alone (prefsHeld) until a read brings them
+        if (!was || !was.size) prefsHeld = false;
+        else was.forEach(function (r) { priv[r.id] = { prefs: r.prefs, is_inner: r.is_inner }; });
+      }
+    } else { prefsHeld = true; priv = {}; (pv.data || []).forEach(function (x) { priv[x.id] = x; }); }
+    var rows = await all(function () { return sb.from("profiles").select(priv ? PROFILE_COLS : PROFILE_COLS_OLD).order("id"); });
     var by = {}; (em.data || []).forEach(function (x) { by[x.id] = x.email; });
-    rows.forEach(function (r) { if (by[r.id]) r.email = by[r.id]; });
+    rows.forEach(function (r) {
+      if (by[r.id]) r.email = by[r.id];
+      if (priv) { var x = priv[r.id] || {}; r.prefs = x.prefs || {}; r.is_inner = !!x.is_inner; }
+    });
     return rows;
   }
   function fetchTable(t) {
@@ -1010,6 +1029,8 @@
       // "לומד כעת" and leaving the rankings are each member's own; written only once the database has them (update-28)
       if (u.id === me && st.v28) { row.learning_now = String(u.learningNow || "").slice(0, 60); row.no_rank = !!u.noRank; }
       if (isAdmin) { row.is_inner = !!u.inner; row.is_admin = !!u.admin; }
+      // the private part was not read this time (update-248): written back empty it would erase the real one
+      if (!prefsHeld) { delete row.prefs; delete row.is_inner; }
       add("profiles", u.id, row, "update");
     });
 

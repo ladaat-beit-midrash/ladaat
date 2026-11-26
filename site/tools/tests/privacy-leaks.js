@@ -187,6 +187,35 @@ async function functions(who, call) {
   return { n, skipped };
 }
 
+// ---------- 2b'. another member's prefs and the inner circle (update-248; the cross-model review, 27.11.2026) ----------
+// The married member's prefs get a marker (PRIVLEAK-PREFS, beside his real ones). The single member asks for the columns prefs and is_inner
+// straight from profiles (must be refused), and through profile_private() (of others only the signature, and is_inner false). Controls: the
+// married member gets his own prefs with the marker, and the management gets them too; otherwise the test is blind.
+async function profilePrivate() {
+  const ppl = {};
+  for (const r of ["admin", "married", "single"]) ppl[r] = (await L.session(r)).id;
+  await sql(STAGING, `update profiles set prefs = coalesce(prefs, '{}'::jsonb) || jsonb_build_object('privleak', ${q(MARK + "-PREFS")}) where id = ${q(ppl.married)}`);
+  let n = 0;
+  for (const col of ["prefs", "is_inner"]) {
+    const r = await L.rest("single", "profiles?select=id," + col + "&limit=1000"); n++;
+    if (r.ok && Array.isArray(r.body) && r.body.length && col in r.body[0]) leak("single", "טבלה profiles, עמודה " + col, r.body.length + " שורות נקראו");
+  }
+  const pv = await L.rest("single", "rpc/profile_private", { method: "POST", body: "{}" }); n++;
+  if (!pv.ok || !Array.isArray(pv.body)) leak("single", "פונקציה profile_private", "לא ענתה (" + pv.status + "): הבדיקה עיוורת");
+  else pv.body.forEach((x) => {
+    if (x.id === ppl.single) return;
+    const extra = Object.keys(x.prefs || {}).filter((k) => k !== "sig");
+    if (extra.length) leak("single", "פונקציה profile_private", "העדפות של חבר אחר: " + extra.slice(0, 5).join(","));
+    if (x.is_inner) leak("single", "פונקציה profile_private", "is_inner של חבר אחר");
+  });
+  for (const who of ["married", "admin"]) {
+    const c = await L.rest(who, "rpc/profile_private", { method: "POST", body: "{}" }); n++;
+    const row = Array.isArray(c.body) && c.body.find((x) => x.id === ppl.married);
+    if (!row || !hits(row.prefs).length) leak("single", "ביקורת profile_private", (who === "admin" ? "ההנהלה" : "הנשוי עצמו") + " לא מקבל את ההעדפות של הנשוי: הבדיקה עיוורת");
+  }
+  return n;
+}
+
 // ---------- 2c. the smart search ----------
 async function smartSearch(who) {
   if (who === "anon") return 0;
@@ -336,7 +365,8 @@ async function pages() {
     const ns = await smartSearch(who); if (ns) console.log("  חיפוש חכם: " + ns + " שאלות");
     report[who] = { nt, nf: nf.n };
   }
-  console.log("\n  מקורות המיילים והסיכומים: " + (await mailSources()));
+  console.log("\n  העדפות של חבר אחר והחבורה הפנימית (update-248): " + (await profilePrivate()) + " בקשות");
+  console.log("  מקורות המיילים והסיכומים: " + (await mailSources()));
   await liveRefs(); console.log("  פניות מאתר הניסיון לפרויקט החי: נבדקו");
   if (!API_ONLY) { const np = await pages(); console.log("  דפי האתר אצל הרווק: " + np); }
   if (process.argv.includes("--ai")) console.log("  שאלות לנציג בצ'אט הציבורי (מהנשוי): " + (await aiPublic()));
