@@ -598,6 +598,42 @@
     function lastOf(g) { return g.list.reduce(function (m, x) { return Math.max(m, x.p.ts); }, g.t ? lastTs(g.t) || 0 : 0); }
     order.sort(function (a, b) { return lastOf(groups[b]) - lastOf(groups[a]); });
     var total = order.reduce(function (n, k) { return n + groups[k].list.length + (groups[k].more || 0); }, 0);
+    // a member who joined after the beit midrash already learned: two parts, "מאז שבאת" (counted, as always) and "לפני שבאת" (the
+    // discussions he never opened, quietly, no count; Moshe 26.11.2026: "עם חלוקה בין מאז שבאת לבין לפני שבאת")
+    var before = beforeJoinList();
+    var beforePart = before.length ? [
+      h("h3", { class: "disc-head", text: "לפני שבאת" }),
+      h("p", { class: "bj-note", text: "מה שבית המדרש למד לפני שהגעת. " + (before.length === 1 ? "דיון אחד" : before.length + " דיונים") + " שעוד לא פתחת." }),
+      h("div", { class: "panel" }, h("ul", { class: "feed bj-list" }, before.slice().sort(function (a, b) { return (b.n || 0) - (a.n || 0) || b.ts - a.ts; }).map(function (t) {
+        var s = space(t.spaceId);
+        return h("li", null, h("button", { class: "feed-row", type: "button", onclick: function () { go(t.spaceId, t.id); } },
+          h("span", { class: "bj-ring", "aria-hidden": "true" }),
+          h("span", { class: "t" }, h("span", { class: "fr-title", text: t.title }),
+            h("span", { class: "where", text: (s ? spaceTitle(s) : "") + (t.n ? " · " + (t.n === 1 ? "הודעה אחת" : t.n + " הודעות") : "") }))));
+      })))] : null;
+    if (before.length) return h("div", { class: "main" },
+      h("div", { class: "head" },
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("h2", { text: "לא נקראו" }), h("span", { class: "spacer" }),
+        total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+          var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
+          save(); renderMain(); toast("כל מה שמאז שבאת סומן כנקרא");
+        } }, "סימון הכול כנקרא") : null),
+      h("h3", { class: "disc-head", text: "מאז שבאת" + (total ? " · " + (total === 1 ? "הודעה אחת" : total + " הודעות") : "") }),
+      order.length ? order.map(unreadGroup) : h("p", { class: "bj-note", text: "קראת את כל מה שנכתב מאז שהצטרפת." }),
+      beforePart);
+    function unreadGroup(k) {
+      var g = groups[k], more = g.more || 0;
+      g.list.sort(function (a, b) { return a.p.ts - b.p.ts; });
+      var open = function () { go(g.s.id, g.t ? g.t.id : null, g.list.length ? g.list[0].p.id : null); };
+      return h("div", { class: "panel" },
+        h("h4", null, h("button", { class: "unread-place", type: "button", onclick: open },
+          g.t ? g.t.title : spaceTitle(g.s), h("span", { class: "new-pill", text: (g.list.length + more) + " חדשות" }),
+          h("span", { class: "where", text: g.t ? spaceTitle(g.s) : "צ'אט" }))),
+        g.list.length ? h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })) : null,
+        more ? h("p", { style: "margin:0;padding:4px 16px 12px" }, h("button", { class: "act", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
+          (g.list.length ? "ועוד " : "") + (more === 1 ? "הודעה אחת" : more + " הודעות") + " מלפני כמה ימים · לפתיחה")) : null);
+    }
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
