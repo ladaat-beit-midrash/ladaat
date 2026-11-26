@@ -30,7 +30,12 @@ const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(path.join(OUT, "index.html"), page);
-  fs.writeFileSync(path.join(OUT, "config.js"), `// staging: the test project, never the real site\nwindow.LADAAT_CONFIG = {\n  supabaseUrl: "https://${STAGING}.supabase.co",\n  supabaseKey: "${pub.api_key}",\n  paypalClientId: "",\n  // phase 2a, tried here first: the sign-in reads 90 days, older history on demand\n  recentDays: 90,\n  // phase 2b, all on here (update-58 and update-62 run on staging): direct writes, the state changed in place, partial redraw,\n  // search and counts by the server, and a sign-in of 3 days\n  directWrites: true, liveInPlace: true, partialRedraw: true, serverSearch: true, smallSignIn: 3,\n  // tried here first (18.11.2026): the forum's "אחרונות" (FORUM_RECENT)\n  forumRecent: true\n};\n`);
+  // the guest's entry button (accounts.js guest): a staging-only test account, its password a test one, in the staging page by design
+  let guest = null;
+  try { guest = JSON.parse(fs.readFileSync(path.join(SITE, "secrets-staging-accounts.json"), "utf8")).find((x) => x.role === "guest"); } catch (e) {}
+  const guestCfg = guest ? `,
+  guestEntry: "כניסה עבור מכון חכמת התורה", netfreeEmail: ${JSON.stringify(guest.email)}, netfreePassword: ${JSON.stringify(guest.password)}` : "";
+  fs.writeFileSync(path.join(OUT, "config.js"), `// staging: the test project, never the real site\nwindow.LADAAT_CONFIG = {\n  supabaseUrl: "https://${STAGING}.supabase.co",\n  supabaseKey: "${pub.api_key}",\n  paypalClientId: "",\n  // phase 2a, tried here first: the sign-in reads 90 days, older history on demand\n  recentDays: 90,\n  // phase 2b, all on here (update-58 and update-62 run on staging): direct writes, the state changed in place, partial redraw,\n  // search and counts by the server, and a sign-in of 3 days\n  directWrites: true, liveInPlace: true, partialRedraw: true, serverSearch: true, smallSignIn: 3,\n  // tried here first (18.11.2026): the forum's "אחרונות" (FORUM_RECENT)\n  forumRecent: true${guestCfg}\n};\n`);
   fs.writeFileSync(path.join(OUT, "db.js"), execFileSync(GIT, ["show", SHA + ":site/db.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
   fs.cpSync(path.join(ROOT, "media"), path.join(OUT, "media"), { recursive: true });
   for (const f of fs.readdirSync(path.join(SITE, "pwa"))) fs.copyFileSync(path.join(SITE, "pwa", f), path.join(OUT, f));

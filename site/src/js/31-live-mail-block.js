@@ -440,15 +440,17 @@
               var admin = state.users.find(function (u) { return u.admin; }) || state.users[0];
               enterAs(admin.id);
             } }, "כניסה לבדיקה")),
-          LIVE && FEATURES.netfreeDemo ? h("div", { class: "review-entry" },
-            h("p", { text: "לבודקי נטפרי:" }),
+          // guestEntry: the same button on the STAGING site only, for a guest shown the site (config.js written by tools/staging/build.js,
+          // Moshe 26.11.2026: ״כניסה עבור מכון חכמת התורה״); its account is a plain member, so the privacy wall holds as for anyone
+          LIVE && (FEATURES.netfreeDemo || (window.LADAAT_CONFIG || {}).guestEntry) ? h("div", { class: "review-entry" },
+            (window.LADAAT_CONFIG || {}).guestEntry ? null : h("p", { text: "לבודקי נטפרי:" }),
             // signs in to the reviewer's member account (its details are in site/config.js)
             h("button", { class: "btn quiet", type: "button", onclick: function () {
               var c = window.LADAAT_CONFIG;
               window.LADAAT_DB.signIn(c.netfreeEmail, c.netfreePassword).then(function (r) {
                 if (r.error) toast("הכניסה לא הצליחה. נסה שוב בעוד רגע."); else startSession(r.data.user.id);
               });
-            } }, "כניסה לבדיקה, ללא סיסמה")) : null),
+            } }, (window.LADAAT_CONFIG || {}).guestEntry || "כניסה לבדיקה, ללא סיסמה")) : null),
         // the dedication, closing the page
         // before design 5: the full halacha the name "לדעת" comes from
         FEATURES.haredi ? h("div", { class: "dedication" }, h("div", { class: "orn", "aria-hidden": "true", text: "❦" }), h("p", { text: T("site.dedication") }))
