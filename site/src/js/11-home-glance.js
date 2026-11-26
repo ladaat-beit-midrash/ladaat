@@ -665,6 +665,31 @@
     return function (k) { var isNew = !first && !known[k] && !STILL; known[k] = 1; return isNew ? "row-in" : ""; };
   }
   var sinceWasEmpty = null;
+  // "מה שנלמד לפני שהצטרפת" (update-245, Moshe approved the mockup 26.11.2026): for a member who joined after the beit midrash already
+  // learned, what came before is offered quietly, no count and no "new": the central discussions, then the two most written-in topics,
+  // three each, a thin ring beside each. "להסתיר" folds it away for good (prefs.bjHide)
+  function beforeJoinPanel(list) {
+    if (!list.length || prefsOf(state.me).bjHide) return null;
+    var size = function (t) { return t.posts.length; }, byMost = function (a, b) { return size(b) - size(a) || b.ts - a.ts; };
+    var central = list.slice().sort(byMost).slice(0, 3), used = central.map(function (t) { return t.id; });
+    var tagN = {}; list.forEach(function (t) { (t.tags || []).forEach(function (g) { tagN[g] = (tagN[g] || 0) + 1; }); });
+    var cols = [["המרכזיים", central]];
+    Object.keys(tagN).sort(function (a, b) { return tagN[b] - tagN[a]; }).forEach(function (g) {
+      if (cols.length >= 3) return;
+      var ts = list.filter(function (t) { return used.indexOf(t.id) === -1 && (t.tags || []).indexOf(g) !== -1; }).sort(byMost).slice(0, 3);
+      if (ts.length) { cols.push([g, ts]); ts.forEach(function (t) { used.push(t.id); }); }
+    });
+    return h("div", { class: "panel bj-panel", id: "bj-panel", role: "region", "aria-label": "מה שנלמד לפני שהצטרפת" },
+      h("div", { class: "bj-head" }, h("h4", { text: "מה שנלמד לפני שהצטרפת" }), h("span", { class: "spacer" }),
+        h("button", { class: "bj-hide", type: "button", onclick: function () { prefsOf(state.me).bjHide = true; save(); renderMain(); } }, "להסתיר")),
+      h("p", { class: "bj-note", text: "מה שבית המדרש למד לפני שהגעת. אפשר להתחיל מהמרכזיים." }),
+      h("div", { class: "bj-grid" }, cols.map(function (c) {
+        return h("div", null, h("h6", { text: c[0] }), h("ul", null, c[1].map(function (t) {
+          return h("li", null, h("button", { type: "button", "aria-label": t.title + ", עוד לא נפתח", onclick: function () { go(t.spaceId, t.id); } },
+            h("span", { class: "bj-ring", "aria-hidden": "true" }), h("span", { text: t.title })));
+        })));
+      })));
+  }
   function sinceVisitPanel() {
     var mark = rowMarker("since"), groups = {}, order = [], total = 0;
     allItems().forEach(function (x) {
@@ -790,13 +815,18 @@
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
     var total = unreadAll();   // unread messages, the same number as "לא נקראו" in the side bar (the numbers rule, Moshe 22.11.2026)
+    var beforeOld = newMember() ? visibleThreads().filter(function (t) { return t.kind !== "inspiration" && beforeJoin(t); }) : [];
 
     return h("div", { class: "main" },
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
           h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."), hanukkahLine()),
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
+          // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
+          beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
+            h("button", { type: "button", onclick: function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "לעיון")) : null,
+          hanukkahLine()),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(), reads = (state.reads[state.me] = state.reads[state.me] || {});
@@ -814,6 +844,7 @@
       oneInspCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
+          beforeJoinPanel(beforeOld),
           // Moshe 19.11.2026: the right column opens with the latest discussions, with a quiet "כל ההודעות האחרונות" at the left of their heading
           // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },

@@ -1839,6 +1839,23 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .home-all-recent { margin-inline-start: auto; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-s); background: transparent;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 600 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
 .home-all-recent:hover, .home-all-recent:focus-visible { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+/* "מה שנלמד לפני שהצטרפת" and "מלפני שבאת" (update-245, Moshe approved the gentle mockup 26.11.2026): quiet, no count, a thin ring */
+.bj-ring { display: inline-block; flex: none; width: 8px; height: 8px; border: 1.5px solid #7f9bb8; border-radius: 50%; }
+.before-chip { font-size: .8rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.home-hero .before-line { margin-top: 6px; font-size: .95rem; color: rgb(255 255 255 / .9); }
+.home-hero .before-line button { background: none; border: 0; padding: 0; font: inherit; color: #fff; cursor: pointer; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .55); text-underline-offset: 4px; }
+.bj-head { display: flex; align-items: baseline; gap: 12px; } .bj-head h4 { margin: 0; } .bj-head .spacer { flex: 1; }
+.bj-hide { background: none; border: 0; padding: 0; font: inherit; font-size: .82rem; color: var(--muted); cursor: pointer; }
+.bj-note { color: var(--muted); font-size: .92rem; margin: 4px 0 14px; }
+.bj-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 34px; }
+.bj-grid h6 { margin: 0 0 4px; font-size: .82rem; color: var(--muted); font-weight: 500; }
+.bj-grid ul { margin: 0; padding: 0; } .bj-grid li { list-style: none; }
+.bj-grid li button { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 5px 0; background: none; border: 0; font: inherit; font-size: .95rem; line-height: 1.6; color: var(--ink); text-align: right; cursor: pointer; }
+.bj-grid li button .bj-ring { margin-top: 9px; }
+.bj-grid li button:hover { color: var(--accent); }
+.since-join { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; color: var(--muted); font-size: .82rem; }
+.since-join::before, .since-join::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
@@ -6116,7 +6133,12 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 
   // ----- read state: each person has a "read up to" time per thread and per chat -----
   function keyOf(s, t) { return t ? "t:" + t.id : "s:" + s.id; }
-  function readTs(key) { return (state.reads[state.me] || {})[key] || 0; }
+  // "חדש" is only what was written since the member joined (update-245, Moshe 26.11.2026): what came before waits quietly in
+  // "מה שנלמד לפני שהצטרפת" (beforeJoinPanel), with no count. A member who joined at the start feels no change
+  function joinedTs() { var u = state && state.me ? me() : null; return (u && u.joined) || 0; }
+  function readTs(key) { return Math.max((state.reads[state.me] || {})[key] || 0, joinedTs()); }
+  // a discussion from before the member joined that he never opened
+  function beforeJoin(t) { var j = joinedTs(); return !!(j && t && t.ts < j && !(state.reads[state.me] || {})["t:" + t.id]); }
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
   function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
   // "סימון כלא נקרא": the read mark goes back to just before the message (ts), and leaving the page must not mark it read again (leaveRead)
@@ -9512,7 +9534,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
         titled ? h("span", { class: "fr-title", text: x.t.title }) : null,
         h("span", { class: "row", style: "gap:6px" },
           h("b", { text: user(x.p.author).name }),
-          isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : null,
+          isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : x.t && beforeJoin(x.t) ? h("span", { class: "before-chip" }, h("span", { class: "bj-ring", "aria-hidden": "true" }), "מלפני שבאת") : null,
           extra && awaitingMe(x) ? h("span", { class: "wait-chip", text: "ממתין לתשובה שלך" }) : null),
         h("span", { class: "where", text: (x.t && !titled ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
         isBlocked(x.p.author) ? h("span", { class: "where", text: "הודעה מחבר שחסמת" }) : bodyEl(snippet(x.p.text, 220)))));
@@ -10685,6 +10707,31 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     return function (k) { var isNew = !first && !known[k] && !STILL; known[k] = 1; return isNew ? "row-in" : ""; };
   }
   var sinceWasEmpty = null;
+  // "מה שנלמד לפני שהצטרפת" (update-245, Moshe approved the mockup 26.11.2026): for a member who joined after the beit midrash already
+  // learned, what came before is offered quietly, no count and no "new": the central discussions, then the two most written-in topics,
+  // three each, a thin ring beside each. "להסתיר" folds it away for good (prefs.bjHide)
+  function beforeJoinPanel(list) {
+    if (!list.length || prefsOf(state.me).bjHide) return null;
+    var size = function (t) { return t.posts.length; }, byMost = function (a, b) { return size(b) - size(a) || b.ts - a.ts; };
+    var central = list.slice().sort(byMost).slice(0, 3), used = central.map(function (t) { return t.id; });
+    var tagN = {}; list.forEach(function (t) { (t.tags || []).forEach(function (g) { tagN[g] = (tagN[g] || 0) + 1; }); });
+    var cols = [["המרכזיים", central]];
+    Object.keys(tagN).sort(function (a, b) { return tagN[b] - tagN[a]; }).forEach(function (g) {
+      if (cols.length >= 3) return;
+      var ts = list.filter(function (t) { return used.indexOf(t.id) === -1 && (t.tags || []).indexOf(g) !== -1; }).sort(byMost).slice(0, 3);
+      if (ts.length) { cols.push([g, ts]); ts.forEach(function (t) { used.push(t.id); }); }
+    });
+    return h("div", { class: "panel bj-panel", id: "bj-panel", role: "region", "aria-label": "מה שנלמד לפני שהצטרפת" },
+      h("div", { class: "bj-head" }, h("h4", { text: "מה שנלמד לפני שהצטרפת" }), h("span", { class: "spacer" }),
+        h("button", { class: "bj-hide", type: "button", onclick: function () { prefsOf(state.me).bjHide = true; save(); renderMain(); } }, "להסתיר")),
+      h("p", { class: "bj-note", text: "מה שבית המדרש למד לפני שהגעת. אפשר להתחיל מהמרכזיים." }),
+      h("div", { class: "bj-grid" }, cols.map(function (c) {
+        return h("div", null, h("h6", { text: c[0] }), h("ul", null, c[1].map(function (t) {
+          return h("li", null, h("button", { type: "button", "aria-label": t.title + ", עוד לא נפתח", onclick: function () { go(t.spaceId, t.id); } },
+            h("span", { class: "bj-ring", "aria-hidden": "true" }), h("span", { text: t.title })));
+        })));
+      })));
+  }
   function sinceVisitPanel() {
     var mark = rowMarker("since"), groups = {}, order = [], total = 0;
     allItems().forEach(function (x) {
@@ -10810,13 +10857,18 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
     var total = unreadAll();   // unread messages, the same number as "לא נקראו" in the side bar (the numbers rule, Moshe 22.11.2026)
+    var beforeOld = newMember() ? visibleThreads().filter(function (t) { return t.kind !== "inspiration" && beforeJoin(t); }) : [];
 
     return h("div", { class: "main" },
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
         h("div", null,
           h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
           h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."), hanukkahLine()),
+            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
+          // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
+          beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
+            h("button", { type: "button", onclick: function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "לעיון")) : null,
+          hanukkahLine()),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(), reads = (state.reads[state.me] = state.reads[state.me] || {});
@@ -10834,6 +10886,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
       oneInspCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
+          beforeJoinPanel(beforeOld),
           // Moshe 19.11.2026: the right column opens with the latest discussions, with a quiet "כל ההודעות האחרונות" at the left of their heading
           // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },
@@ -11757,6 +11810,9 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
   function keyNoteDue() {
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
     if (state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
+    // the management runs on the site's own keys, with no daily cap: a personal key adds nothing (Moshe 26.11.2026: "למה מדי פעם מוצא לי
+    // לחיבור מפתח אפילו שכבר חיברתי?" — his keys are the site's, not a member key)
+    if (me().admin) return false;
     keyVisit();
     if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
     var p = prefsOf(state.me);
@@ -12771,6 +12827,12 @@ function renderThreadBody(s, t) {
         firstNew && rootOf[firstNew.id] ? threadIndexOf(roots, function (r, pid) { return rootOf[pid] === r.id; }, firstNew.id) : -1,
         function (r, pid) { return rootOf[pid] === r.id; });
       list = [threadEarlier(t, wt)].concat(roots.slice(wt.start).map(function (p) { return node(p, 0); }));
+    }
+    // a discussion that began before the member joined: a thin line where "since you joined" starts (update-245, Moshe 26.11.2026)
+    var jts = newMember() ? joinedTs() : 0;
+    if (jts && t.ts < jts) {
+      var cut = list.findIndex(function (el) { var a = el && el.nodeType === 1 ? (/^post-/.test(el.id || "") ? el : el.querySelector && el.querySelector("article[id^=post-]")) : null, q = a && byId[a.id.slice(5)]; return q && q.ts > jts; });
+      if (cut > 0) list.splice(cut, 0, h("div", { class: "since-join", role: "separator", text: "מאז שהצטרפת" }));
     }
     var canPin = isAdmin();
     var mineT = t.author === state.me;

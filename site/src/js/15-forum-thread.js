@@ -110,6 +110,12 @@ function renderThreadBody(s, t) {
         function (r, pid) { return rootOf[pid] === r.id; });
       list = [threadEarlier(t, wt)].concat(roots.slice(wt.start).map(function (p) { return node(p, 0); }));
     }
+    // a discussion that began before the member joined: a thin line where "since you joined" starts (update-245, Moshe 26.11.2026)
+    var jts = newMember() ? joinedTs() : 0;
+    if (jts && t.ts < jts) {
+      var cut = list.findIndex(function (el) { var a = el && el.nodeType === 1 ? (/^post-/.test(el.id || "") ? el : el.querySelector && el.querySelector("article[id^=post-]")) : null, q = a && byId[a.id.slice(5)]; return q && q.ts > jts; });
+      if (cut > 0) list.splice(cut, 0, h("div", { class: "since-join", role: "separator", text: "מאז שהצטרפת" }));
+    }
     var canPin = isAdmin();
     var mineT = t.author === state.me;
     return h("div", { class: "main" },

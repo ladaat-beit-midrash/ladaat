@@ -402,7 +402,12 @@
 
   // ----- read state: each person has a "read up to" time per thread and per chat -----
   function keyOf(s, t) { return t ? "t:" + t.id : "s:" + s.id; }
-  function readTs(key) { return (state.reads[state.me] || {})[key] || 0; }
+  // "חדש" is only what was written since the member joined (update-245, Moshe 26.11.2026): what came before waits quietly in
+  // "מה שנלמד לפני שהצטרפת" (beforeJoinPanel), with no count. A member who joined at the start feels no change
+  function joinedTs() { var u = state && state.me ? me() : null; return (u && u.joined) || 0; }
+  function readTs(key) { return Math.max((state.reads[state.me] || {})[key] || 0, joinedTs()); }
+  // a discussion from before the member joined that he never opened
+  function beforeJoin(t) { var j = joinedTs(); return !!(j && t && t.ts < j && !(state.reads[state.me] || {})["t:" + t.id]); }
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
   function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
   // "סימון כלא נקרא": the read mark goes back to just before the message (ts), and leaving the page must not mark it read again (leaveRead)

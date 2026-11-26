@@ -9,7 +9,7 @@
         titled ? h("span", { class: "fr-title", text: x.t.title }) : null,
         h("span", { class: "row", style: "gap:6px" },
           h("b", { text: user(x.p.author).name }),
-          isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : null,
+          isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : x.t && beforeJoin(x.t) ? h("span", { class: "before-chip" }, h("span", { class: "bj-ring", "aria-hidden": "true" }), "מלפני שבאת") : null,
           extra && awaitingMe(x) ? h("span", { class: "wait-chip", text: "ממתין לתשובה שלך" }) : null),
         h("span", { class: "where", text: (x.t && !titled ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
         isBlocked(x.p.author) ? h("span", { class: "where", text: "הודעה מחבר שחסמת" }) : bodyEl(snippet(x.p.text, 220)))));

@@ -387,6 +387,9 @@
   function keyNoteDue() {
     if (!LIVE || DEMO_SITE || !state.me || !FEATURES.ai || !aiCfg().enabled || quietNow() || document.hidden || offlineNow()) return false;
     if (state.me === TEST_ACCOUNT) return false;   // TEST_ACCOUNT: "לדעת את השם"
+    // the management runs on the site's own keys, with no daily cap: a personal key adds nothing (Moshe 26.11.2026: "למה מדי פעם מוצא לי
+    // לחיבור מפתח אפילו שכבר חיברתי?" — his keys are the site's, not a member key)
+    if (me().admin) return false;
     keyVisit();
     if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
     var p = prefsOf(state.me);

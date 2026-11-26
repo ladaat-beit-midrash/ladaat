@@ -271,3 +271,20 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .home-all-recent { margin-inline-start: auto; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-s); background: transparent;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 600 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
 .home-all-recent:hover, .home-all-recent:focus-visible { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+
+/* "מה שנלמד לפני שהצטרפת" and "מלפני שבאת" (update-245, Moshe approved the gentle mockup 26.11.2026): quiet, no count, a thin ring */
+.bj-ring { display: inline-block; flex: none; width: 8px; height: 8px; border: 1.5px solid #7f9bb8; border-radius: 50%; }
+.before-chip { font-size: .8rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+.home-hero .before-line { margin-top: 6px; font-size: .95rem; color: rgb(255 255 255 / .9); }
+.home-hero .before-line button { background: none; border: 0; padding: 0; font: inherit; color: #fff; cursor: pointer; text-decoration: underline; text-decoration-color: rgb(255 255 255 / .55); text-underline-offset: 4px; }
+.bj-head { display: flex; align-items: baseline; gap: 12px; } .bj-head h4 { margin: 0; } .bj-head .spacer { flex: 1; }
+.bj-hide { background: none; border: 0; padding: 0; font: inherit; font-size: .82rem; color: var(--muted); cursor: pointer; }
+.bj-note { color: var(--muted); font-size: .92rem; margin: 4px 0 14px; }
+.bj-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 34px; }
+.bj-grid h6 { margin: 0 0 4px; font-size: .82rem; color: var(--muted); font-weight: 500; }
+.bj-grid ul { margin: 0; padding: 0; } .bj-grid li { list-style: none; }
+.bj-grid li button { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 5px 0; background: none; border: 0; font: inherit; font-size: .95rem; line-height: 1.6; color: var(--ink); text-align: right; cursor: pointer; }
+.bj-grid li button .bj-ring { margin-top: 9px; }
+.bj-grid li button:hover { color: var(--accent); }
+.since-join { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; color: var(--muted); font-size: .82rem; }
+.since-join::before, .since-join::after { content: ""; flex: 1; height: 1px; background: var(--line); }
