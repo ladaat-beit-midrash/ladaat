@@ -289,3 +289,7 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-hub-credits { background: transparent; border: 1px solid var(--line-strong, #b9c6d3); color: var(--ink); gap: 8px; }
 .ai-hub-credits b { color: var(--accent, #23405e); font-variant-numeric: tabular-nums; margin-inline-start: 8px; }
 .ai-hub-credits:hover { border-color: var(--accent, #23405e); }
+
+/* a member's name in a summary of עוזר AI: a quiet link, a thin underline, no "@" and no tag (Moshe approved, 26.11.2026, Yossi's request) */
+.ai-name { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
+.ai-name:hover { text-decoration-color: currentColor; }
