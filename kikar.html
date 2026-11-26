@@ -21792,8 +21792,13 @@ function renderThreadBody(s, t) {
             // signs in to the reviewer's member account (its details are in site/config.js)
             h("button", { class: "btn quiet", type: "button", onclick: function () {
               var c = window.LADAAT_CONFIG;
+              // the guest: a first visit every time (Moshe 26.11.2026). This browser's memory of earlier visits goes, and after the
+              // sign-in reset_guest (tools/staging/guest.sql) empties the account's own "already seen" marks, so every first-visit window comes
+              if (c.guestEntry) { try { Object.keys(localStorage).forEach(function (k) { if (!/^sb-.*-auth-token$/.test(k)) localStorage.removeItem(k); }); sessionStorage.clear(); } catch (e) {} }
               window.LADAAT_DB.signIn(c.netfreeEmail, c.netfreePassword).then(function (r) {
-                if (r.error) toast("הכניסה לא הצליחה. נסה שוב בעוד רגע."); else startSession(r.data.user.id);
+                if (r.error) { toast("הכניסה לא הצליחה. נסה שוב בעוד רגע."); return; }
+                var go = function () { startSession(r.data.user.id); };
+                if (c.guestEntry) window.LADAAT_DB.client.rpc("reset_guest").then(go, go); else go();
               });
             } }, (window.LADAAT_CONFIG || {}).guestEntry || "כניסה לבדיקה, ללא סיסמה")) : null),
         // the dedication, closing the page

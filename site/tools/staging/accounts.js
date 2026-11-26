@@ -56,7 +56,7 @@ async function make(list) {
     { email: "single" + DOMAIN, name: "רווק בדיקה", role: "single" },
   ]);
   // a guest shown the site, signed in by the button on staging's entry page (build.js reads it from the same file); a plain single member
-  else if (what === "guest") await make([{ email: "guest" + DOMAIN, name: "אורח · מכון חכמת התורה", role: "guest" }]);
+  else if (what === "guest") { await make([{ email: "guest" + DOMAIN, name: "אורח · מכון חכמת התורה", role: "guest" }]); await sql(STAGING, fs.readFileSync(path.join(__dirname, "guest.sql"), "utf8")); }
   else if (what === "load") await make(Array.from({ length: n }, (_, i) => ({ email: "load" + i + DOMAIN, name: "עומס " + i, role: "single" })));
   else if (what === "remove") {
     const ids = (await sql(STAGING, `select id from auth.users where email like '%${DOMAIN}'`)).map((x) => x.id);

@@ -58,6 +58,8 @@ function E2E {
   # the guided tour to its end in three windows, on this computer with the code of the last commit (about 2 minutes; 25.11.2026)
   & node (Join-Path $e2e "local-head.js") tour-steps.js
   if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הסיור נתקע או דילג על צעד (site\tools\tests\tour-steps.js, ראה למעלה). בחירום בלבד: -SkipE2E" }
+  # what the tests wrote in the open places of staging goes, so the guest shown the site sees discussions (26.11.2026; never stops a deploy)
+  & node (Join-Path $root "site\tools\staging\clean-guest-view.js") --go
   # -Full: the jumps test and the privacy test as well (not in every deploy: together about 8 minutes)
   if ($Full) {
     & node (Join-Path $e2e "weekly.js") --deploy
