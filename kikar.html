@@ -209,6 +209,15 @@ img.av { object-fit: cover; }
 .pinfo .since { font-size: .85rem; color: var(--muted); }
 .pbio { margin: 4px 0 6px; max-width: 62ch; font-size: 1.02rem; }
 @media (max-width: 760px) { .profile-head { flex-direction: column; align-items: center; text-align: center; } }
+
+/* Every writing box, site-wide: a thin calm line, never the browser's sunken double frame (Moshe 26.11.2026: "תסיר את סוג המסגרת הזו
+   לתיבות כתיבה מכל מקום באתר"). :where() keeps this at zero weight, so a box with its own look keeps it; only an unstyled box takes this */
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select) {
+  border: 1px solid var(--line); border-radius: var(--r-s); background-color: var(--bg); padding: 8px 10px; box-shadow: none;
+}
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select):focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(61 106 153 / .14);
+}
 /* academic reading: serif bodies, measured line length */
 .thread-title { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .thread-title h2 { font-size: 1.75rem; font-weight: 700; }
