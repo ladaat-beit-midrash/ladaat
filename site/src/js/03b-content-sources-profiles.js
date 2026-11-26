@@ -460,7 +460,10 @@
           p.mentions = now;
           if (added.length && at0.s) tagMails(state, Object.assign({}, p, { ts: Date.now() }), at0.s, at0.t || null, added);
         }
-        endEdit(); save(); renderMain(); if (QUIET_CONFIRM) toast("השינויים נשמרו");
+        endEdit(); save(); renderMain();
+        // the names added in this edit are said, as after a new message (Moshe 26.11.2026: after an edit no note said who was tagged)
+        if (added && added.length) toast("תייגת את " + added.map(first).join(", ") + (added.length === 1 ? ". הוא יקבל התראה בפעמון." : ". הם יקבלו התראה בפעמון."));
+        else if (QUIET_CONFIRM) toast("השינויים נשמרו");
       }
       ta.addEventListener("keydown", function (e) {
         if (e.key === "Enter" && !e.isComposing && (inForum ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); done(); }
