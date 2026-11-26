@@ -288,3 +288,14 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .bj-grid li button:hover { color: var(--accent); }
 .since-join { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; color: var(--muted); font-size: .82rem; }
 .since-join::before, .since-join::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* "מתי כל חבר היה באתר" in the management (update-246) */
+.presence .pr-grid { display: grid; gap: 4px 3px; align-items: center; margin: 14px 0; overflow-x: auto; }
+.presence .pr-day { display: flex; flex-direction: column; align-items: center; font-size: .66rem; color: var(--muted); line-height: 1.25; }
+.presence .pr-dow { opacity: .75; }
+.presence .pr-name { font-weight: 600; color: var(--ink); padding-inline-end: 10px; white-space: nowrap; }
+.presence .pr-info { font-size: .82rem; color: var(--muted); padding-inline-start: 12px; white-space: nowrap; }
+.presence .pr-cell, .pr-legend .pr-cell { display: block; height: 24px; border-radius: 3px; }
+.pr-0 { background: #eef2f6; } .pr-1 { background: #c4d5e6; } .pr-2 { background: #86a8c8; } .pr-3 { background: #4d7aa6; } .pr-4 { background: #23405e; }
+.presence .pr-legend { display: flex; gap: 18px; font-size: .82rem; color: var(--muted); }
+.presence .pr-legend span { display: inline-flex; align-items: center; gap: 6px; } .presence .pr-legend .pr-cell { width: 18px; height: 18px; }

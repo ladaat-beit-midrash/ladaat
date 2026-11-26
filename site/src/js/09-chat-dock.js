@@ -205,8 +205,8 @@
     var main = document.getElementById("main");
     // with the navigation trial the articles page is the "מאמרים" tab of the forum
     if (ui.space === "__articles" && navOn()) { ui.forumTab = "articles"; ui.space = "general"; ui.thread = null; }
-    if (ui.space === "__network") {
-      if (isAdmin()) { main.replaceChildren(renderNetwork()); return; }
+    if (ui.space === "__network" || ui.space === "__presence") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__presence" ? renderPresence() : renderNetwork()); return; }
       ui.space = "__home";
     }
     // "סדר היום שלי" (Moshe 15.11.2026): once a visit, for a member who chose it, the quiet opening page comes before the home page

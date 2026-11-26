@@ -196,3 +196,45 @@
   }
   function stat(v, label) { return h("div", { class: "stat" }, h("b", { text: String(v) }), h("span", { text: label })); }
 
+
+  // ---------- "מתי כל חבר היה באתר" (update-246, Moshe 26.11.2026): one row per member, a square per day, darker = more done that day ----------
+  // Read fresh from the server every time the page opens (admin_member_activity): numbers and times only, no content
+  var presenceData = null;
+  function renderPresence() {
+    var DAYS = 30;
+    if (presenceData === null) {
+      presenceData = "loading";
+      window.LADAAT_DB.client.rpc("admin_member_activity", { p_days: DAYS }).then(function (r) {
+        presenceData = r.error ? { error: true } : r.data || [];
+        if (ui.space === "__presence") renderMain();
+      }, function () { presenceData = { error: true }; if (ui.space === "__presence") renderMain(); });
+    }
+    var head = h("div", { class: "row page-head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "מתי כל חבר היה באתר" }));
+    if (presenceData === "loading") return h("div", { class: "main" }, head, h("p", { class: "hint", text: "טוען…" }));
+    if (!Array.isArray(presenceData)) return h("div", { class: "main" }, head, h("p", { class: "hint", text: "לא הצלחתי לקרוא את הנתונים כרגע. כדאי לנסות שוב בעוד רגע." }));
+    var ilDay = function (ms) { return new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" }); };
+    var today = ilDay(Date.now()), days = [];
+    for (var i = DAYS - 1; i >= 0; i--) days.push(ilDay(Date.now() - i * 86400000));
+    var HEB = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"];
+    var shade = function (n) { return !n ? "pr-0" : n < 5 ? "pr-1" : n < 20 ? "pr-2" : n < 60 ? "pr-3" : "pr-4"; };
+    var ago = function (t) {
+      if (!t) return "לא נכנס";
+      var d = Math.round((Date.parse(today) - Date.parse(ilDay(Date.parse(t)))) / 86400000);
+      return d <= 0 ? "היום" : d === 1 ? "אתמול" : "לפני " + d + " ימים";
+    };
+    var cols = "minmax(150px, max-content) repeat(" + DAYS + ", 1fr) minmax(220px, max-content)";
+    var dayHead = days.map(function (d) { var x = new Date(d + "T12:00:00"); return h("div", { class: "pr-day", title: d }, h("span", { text: x.getDate() + "." + (x.getMonth() + 1) }), h("span", { class: "pr-dow", text: HEB[x.getDay()] })); });
+    var rows = presenceData.map(function (m) {
+      var act = 0;
+      var cells = days.map(function (d) { var n = (m.days || {})[d] || 0; if (n) act++; return h("div", { class: "pr-cell " + shade(n), title: m.name + " · " + d + (n ? " · " + n + " פעולות" : " · לא נכנס") }); });
+      return [h("div", { class: "pr-name", text: m.name })].concat(cells, [h("div", { class: "pr-info", text: ago(m.last) + " · " + act + " ימים מתוך " + DAYS + " · " + (m.posts || 0) + " הודעות" })]);
+    });
+    return h("div", { class: "main presence" }, head,
+      h("p", { class: "hint", text: "כל ריבוע הוא יום. ככל שהוא כהה יותר, החבר עשה יותר באותו יום: קרא דיונים, כתב או סימן. חבר שנכנס רק לדף הבית ולא פתח דיון לא נספר. מתעדכן בכל פתיחה של הדף." }),
+      h("div", { class: "pr-grid", style: "grid-template-columns:" + cols },
+        [h("div")].concat(dayHead, [h("div")]),
+        [].concat.apply([], rows)),
+      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס"], ["pr-1", "מעט"], ["pr-2", "בינוני"], ["pr-3", "הרבה"], ["pr-4", "מאוד"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1]); })));
+  }
