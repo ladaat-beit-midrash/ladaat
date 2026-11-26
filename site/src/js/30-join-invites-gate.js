@@ -6,7 +6,7 @@
         h("h2", { text: "חברותא" }),
         h("span", { class: "chip pub", text: list.length + " בקשות" }),
         h("span", { class: "spacer" }),
-        h("button", { class: "btn btn-main sm", type: "button", "aria-expanded": ui.chFind ? "true" : "false", onclick: function () { ui.chFind = ui.chFind ? null : { q: "" }; renderMain(); } }, "מצא לי חברותא"),
+        // "מצא לי חברותא" removed from the page head (Moshe 26.11.2026, from the flag: "להסיר"); the finder itself stays in the code
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: "chavruta" }); } }, "＋ אני מחפש חברותא")),
       h("p", { class: "legend", text: "מחפש שותף ללימוד? פרסם מה תרצה ללמוד ומתי, וחברי בית המדרש יוכלו לפנות אליך בשיחה פרטית." }),
       ui.chFind ? chavrutaFinder() : null,
