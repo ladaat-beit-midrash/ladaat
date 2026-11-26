@@ -335,9 +335,10 @@
       // and the page of all of them is the last line inside
       // Moshe 24.11.2026: the words of the heading open the page of all the private forums (a fine line under them on the pointer);
       // the arrow beside them still folds the list open and shut
-      foldSection("priv-forums", h("span", { class: "fold-title", role: "link", tabindex: "0", title: "כל הפורומים הפרטיים",
-          onclick: function (e) { e.stopPropagation(); go("__forums"); },
-          onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go("__forums"); } } }, "פורומים פרטיים"),
+      // the words are a plain span inside the fold button, not a second control inside it (the cross-model review, 27.11.2026, Moshe: keep
+      // the behaviour): a click on them opens the page, anywhere else on the button folds; the keyboard folds, and the page is the last line inside
+      foldSection("priv-forums", h("span", { class: "fold-title fold-link", title: "כל הפורומים הפרטיים",
+          onclick: function (e) { e.stopPropagation(); go("__forums"); } }, "פורומים פרטיים"),
         h("div", null,
           // the member's groups ("החבר'ה שלי") stand first in the list, one row each, and a click opens the group's chat at once, with its
           // unread count (Moshe 24.11.2026); then the private forums. "קבוצה חדשה" is the quiet last line

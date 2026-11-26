@@ -313,8 +313,8 @@ html.sw-side-links .side h3 .side-add:hover { background: color-mix(in srgb, var
 .sp-menu button { text-align: start; border: 0; background: none; font: inherit; font-size: .86rem; padding: 7px 10px; border-radius: 7px; cursor: pointer; color: var(--ink); }
 .sp-menu button:hover, .sp-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 /* the side bar: the forums' heading words open their page, a fine line under them on the pointer; the chats are one line */
-#side .fold-title[role="link"] { cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
-#side .fold-title[role="link"]:hover, #side .fold-title[role="link"]:focus-visible { text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
+#side .fold-title.fold-link { cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 1px; text-underline-offset: 4px; transition: text-decoration-color .15s ease; }
+#side .fold-title.fold-link:hover { text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #side .chats-line .chats-link:hover .fold-title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); }
 #side .chats-line.here .chats-link .fold-title { color: var(--accent); }
 html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
