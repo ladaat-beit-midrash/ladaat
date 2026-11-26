@@ -10675,10 +10675,10 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
         h("h2", { text: "לא נקראו" }), h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
-          save(); renderMain(); toast("כל מה שמאז שבאת סומן כנקרא");
+          save(); renderMain(); toast("ההודעות החדשות סומנו כנקראו");
         } }, "סימון הכול כנקרא") : null),
-      h("h3", { class: "disc-head", text: "מאז שבאת" + (total ? " · " + (total === 1 ? "הודעה אחת" : total + " הודעות") : "") }),
-      order.length ? order.map(unreadGroup) : h("p", { class: "bj-note", text: "קראת את כל מה שנכתב מאז שהצטרפת." }),
+      h("h3", { class: "disc-head", text: "הודעות חדשות שלא קראת" + (total ? " · " + total : "") }),
+      order.length ? order.map(unreadGroup) : h("p", { class: "bj-note", text: "קראת את כל ההודעות החדשות." }),
       beforePart);
     function unreadGroup(k) {
       var g = groups[k], more = g.more || 0;
