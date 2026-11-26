@@ -1,4 +1,5 @@
--- ביטול update-245: unread_counts חוזר לגרסה של update-145.
+-- ביטול update-245: unread_counts חוזר לגרסה של update-145, ו-before_join_threads יורדת.
+drop function if exists public.before_join_threads();
 create or replace function public.unread_counts() returns table (k text, n int)
 language sql stable security definer set search_path = public as $$
   with me as (

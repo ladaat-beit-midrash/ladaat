@@ -668,9 +668,16 @@
   // "מה שנלמד לפני שהצטרפת" (update-245, Moshe approved the mockup 26.11.2026): for a member who joined after the beit midrash already
   // learned, what came before is offered quietly, no count and no "new": the central discussions, then the two most written-in topics,
   // three each, a thin ring beside each. "להסתיר" folds it away for good (prefs.bjHide)
+  // the list comes from the server once a visit (before_join_threads): the page holds only the last days' discussions
+  function beforeJoinList() {
+    if (!newMember() || !LIVE || !window.LADAAT_DB || !window.LADAAT_DB.beforeJoinThreads) return [];
+    if (ui.bjList === undefined) { ui.bjList = null; window.LADAAT_DB.beforeJoinThreads().then(function (l) { ui.bjList = l || []; renderMain(); }, function () { ui.bjList = []; }); }
+    var reads = state.reads[state.me] || {};
+    return (ui.bjList || []).filter(function (t) { var s = space(t.spaceId); return s && canSee(s) && !reads["t:" + t.id]; });
+  }
   function beforeJoinPanel(list) {
     if (!list.length || prefsOf(state.me).bjHide) return null;
-    var size = function (t) { return t.posts.length; }, byMost = function (a, b) { return size(b) - size(a) || b.ts - a.ts; };
+    var size = function (t) { return t.n || 0; }, byMost = function (a, b) { return size(b) - size(a) || b.ts - a.ts; };
     var central = list.slice().sort(byMost).slice(0, 3), used = central.map(function (t) { return t.id; });
     var tagN = {}; list.forEach(function (t) { (t.tags || []).forEach(function (g) { tagN[g] = (tagN[g] || 0) + 1; }); });
     var cols = [["המרכזיים", central]];
@@ -815,7 +822,7 @@
     var pref = prefsOf(state.me);
     var myMail = state.outbox.filter(function (m) { return m.to === state.me; }).length;
     var total = unreadAll();   // unread messages, the same number as "לא נקראו" in the side bar (the numbers rule, Moshe 22.11.2026)
-    var beforeOld = newMember() ? visibleThreads().filter(function (t) { return t.kind !== "inspiration" && beforeJoin(t); }) : [];
+    var beforeOld = beforeJoinList();
 
     return h("div", { class: "main" },
       h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
