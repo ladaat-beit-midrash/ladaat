@@ -13,6 +13,11 @@
 #                                            and the privacy test (site\tools\tests\privacy-leaks.js), about 8 more minutes. A jump or
 #                                            any leak of private content stops the deploy. Weekly, with more: site\tools\e2e\weekly.js
 param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full)
+# a fixed Cloudflare key, if Moshe made one (26.11.2026: the wrangler login ran out and deploys stopped): site\secrets-cloudflare-token.txt,
+# which git ignores. Read into this process only, never printed; wrangler (here and in the browser tests' staging upload) uses it.
+# With no file, the wrangler login works as before
+$cfTok = Join-Path $PSScriptRoot "secrets-cloudflare-token.txt"
+if (-not $env:CLOUDFLARE_API_TOKEN -and (Test-Path -LiteralPath $cfTok)) { $env:CLOUDFLARE_API_TOKEN = (Get-Content -LiteralPath $cfTok -Raw).Trim() }
 $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
