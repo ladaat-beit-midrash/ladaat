@@ -608,6 +608,7 @@
     if (isObj(r.forwarded)) p.fwd = r.forwarded;
     if (r.edited_at) p.edited = T(r.edited_at);
     if (r.via_mail) p.viaMail = true;   // came by the mail bridge (update-40)
+    if (r.done_at) p.doneAt = T(r.done_at);   // a report in the "עוזר AI" chat that was fixed (update-244); only contact_fixed sets it
     if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
     if (r.asked_by) p.askedBy = r.asked_by;
     if ("mood" in r) hasV98 = true;   // "מחשבה בתהליך" and "איך זה נוגע בי" (update-98.sql): written back only once the columns exist

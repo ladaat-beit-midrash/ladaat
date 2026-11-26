@@ -486,7 +486,9 @@
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
       : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null;
-    return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null];
+    return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null,
+      // a report given to עוזר AI in its chat and fixed: a quiet mark on the member's own message instead of a reply (update-244, Moshe 26.11.2026)
+      p.doneAt ? h("span", { class: "edited done-mark", title: "טופל " + ago(p.doneAt) }, icon("check"), " טופל") : null];
   }
   // where a message lives: its space, its thread (null in a chat) and the list that holds it
   function findPost(id) {
