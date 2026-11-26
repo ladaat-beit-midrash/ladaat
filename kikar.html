@@ -1872,6 +1872,7 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .presence .pr-legend { display: flex; gap: 18px; font-size: .82rem; color: var(--muted); }
 .presence .pr-legend span { display: inline-flex; align-items: center; gap: 6px; } .presence .pr-legend .pr-cell { width: 18px; height: 18px; }
 .bj-list .feed-row { align-items: flex-start; } .bj-list .bj-ring { margin-top: 9px; }
+.presence .pr-legend .pr-n { font-size: .72rem; color: var(--muted); opacity: .8; }
 /* entry gate */
 /* entry gate: a title page laid out like a page of Talmud, on a living background of light through leaves.
    Deliberately one look in both themes: white page over deep blue-green. */
@@ -15149,7 +15150,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "pr-grid", style: "grid-template-columns:" + cols },
         [h("div")].concat(dayHead, [h("div")]),
         [].concat.apply([], rows)),
-      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס"], ["pr-1", "מעט"], ["pr-2", "בינוני"], ["pr-3", "הרבה"], ["pr-4", "מאוד"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1]); })));
+      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס", "0"], ["pr-1", "מעט", "1 עד 4"], ["pr-2", "בינוני", "5 עד 19"], ["pr-3", "הרבה", "20 עד 59"], ["pr-4", "מאוד", "60 ומעלה"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1], h("small", { class: "pr-n", text: x[2] })); })));
   }
   // ---------- AI: shared prompt pieces ----------
   function guidesFor(sid) {

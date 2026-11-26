@@ -236,5 +236,5 @@
       h("div", { class: "pr-grid", style: "grid-template-columns:" + cols },
         [h("div")].concat(dayHead, [h("div")]),
         [].concat.apply([], rows)),
-      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס"], ["pr-1", "מעט"], ["pr-2", "בינוני"], ["pr-3", "הרבה"], ["pr-4", "מאוד"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1]); })));
+      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס", "0"], ["pr-1", "מעט", "1 עד 4"], ["pr-2", "בינוני", "5 עד 19"], ["pr-3", "הרבה", "20 עד 59"], ["pr-4", "מאוד", "60 ומעלה"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1], h("small", { class: "pr-n", text: x[2] })); })));
   }

@@ -300,3 +300,4 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .presence .pr-legend { display: flex; gap: 18px; font-size: .82rem; color: var(--muted); }
 .presence .pr-legend span { display: inline-flex; align-items: center; gap: 6px; } .presence .pr-legend .pr-cell { width: 18px; height: 18px; }
 .bj-list .feed-row { align-items: flex-start; } .bj-list .bj-ring { margin-top: 9px; }
+.presence .pr-legend .pr-n { font-size: .72rem; color: var(--muted); opacity: .8; }
