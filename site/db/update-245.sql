@@ -83,7 +83,7 @@ language sql stable security definer set search_path = public as $$
      and coalesce(th.kind, 'thread') <> 'inspiration'
      and not exists (select 1 from public.reads r where r.member_id = (select id from me) and r.key = 't:' || th.id)
    order by 5 desc, th.created_at desc
-   limit 60
+   limit 500
 $$;
 revoke execute on function public.before_join_threads() from public, anon;
 grant execute on function public.before_join_threads() to authenticated;
