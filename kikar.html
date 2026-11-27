@@ -3833,7 +3833,7 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-en { white-space: nowrap; display: inline-block; padding: 0 7px; margin: 0 2px; border: 1px solid var(--line); border-radius: 999px; font: 500 .92em var(--f-body); color: var(--ink); background: var(--surface); line-height: 1.5; }
 .key-warn { font-weight: 700; color: var(--accent); }
 .key-sub { color: var(--muted); font-size: .92rem !important; }
-.key-open, .key-word .btn.sm { display: inline-flex; margin: 6px 0 4px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
+.key-open, .key-word .btn.sm, .key-paste .key-show { display: inline-flex; margin: 6px 0 4px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
 .key-word { display: flex; align-items: center; gap: 14px; margin: 6px 0 2px; }
 .key-word bdi { font: 700 1.7rem Consolas, "Courier New", monospace; letter-spacing: .06em; color: var(--ink); }
 .key-keys { display: flex; align-items: center; gap: 8px; margin: 8px 0 8px; justify-content: flex-end; width: max-content; }
@@ -3852,6 +3852,7 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-paste { display: flex; gap: 10px; margin: 10px 20px 6px; }
 .key-paste input { flex: 1; font-family: Consolas, monospace; }
 .key-paste input::placeholder { font-family: var(--f-body); }
+.key-paste .key-show { margin: 0; align-items: center; }
 .key-paste .key-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); padding: 0 22px; }
 .key-stuck { display: flex; align-items: center; gap: 10px; margin: 4px 20px 0; font-size: .9rem; color: var(--muted); }
 .key-stuck .act { color: var(--accent); font-weight: 600; }
@@ -7328,11 +7329,11 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
   // the quiet entry (Moshe 24.11.2026, "פתוחה, חלקה ונעימה"; משרד\סיכומים\תוכנית-כניסה-שקטה.md): at most one window a visit; the rest wait
   // for the next visits. A visit is the inspirations' count (14: inspMemory, a new tab or a return after half an hour). Always come: the code
   // lock, "ספר לנו מעט על עצמך", "בקשה קטנה", a new member's welcome and tour, and the management's waiting applications. Nothing else in a new
-  // member's first two visits, and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
+  // member's first three visits (the manager 27.11.2026: also not "חדש: מצב אופליין"), and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
   function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
-  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 2); }
+  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -11826,6 +11827,12 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     // a password box (the security report, 23.11.2026): the key is not shown on the screen, not kept by the browser, and the bug flag's
     // picture leaves it out (bf-secret, 37-bug-flag.js)
     var inp = h("input", { id: "key-box", class: "bf-secret", dir: "ltr", type: "password", autocomplete: "off", spellcheck: "false", "data-lpignore": "true", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
+    // "הצג" (the manager, 27.11.2026): a member who pasted can see what he pasted; the box stays bf-secret, so the bug flag's picture leaves it
+    // out also while it is shown, and it goes back to hidden when the key is sent
+    var show = h("button", { class: "btn sm key-show", type: "button", "aria-pressed": "false", onclick: function () {
+      var on = inp.type === "password";
+      inp.type = on ? "text" : "password"; show.textContent = on ? "הסתר" : "הצג"; show.setAttribute("aria-pressed", on ? "true" : "false");
+    } }, "הצג");
     function step(st, i) {
       var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
       // another key needs another project, so another name: ladaat2, ladaat3...
@@ -11850,6 +11857,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
       e.preventDefault();
       var v = inp.value.replace(/\s+/g, "");
       inp.value = "";   // the key is not kept on the page, also when it did not work
+      inp.type = "password"; show.textContent = "הצג"; show.setAttribute("aria-pressed", "false");
       if (!v) { er.textContent = "צריך להדביק את המפתח שהעתקת."; return; }
       keyCall({ action: "key_set", key: v }, er).then(function (st) { keyAdding = false; renderMain(); toast(st && st.same ? "המפתח הזה כבר מחובר" : "המפתח חובר"); }, function () {});
     } },
@@ -11858,7 +11866,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
         ? h("p", { class: "key-warn" }, keyText("מפתח נוסף עוזר רק אם יצרת אותו בפרויקט חדש: בצעד 3 בוחרים ״Create API key in new project״, ובצעד 5 כותבים שם חדש. מפתח מאותו פרויקט חולק את אותה מכסה, ולא מוסיף כלום."))
         : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. עם המפתח שלך אין לך את המגבלה היומית של האתר: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
-      h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
+      h("div", { class: "key-paste" }, inp, show, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
       h("div", { class: "key-stuck" },
         adding ? h("button", { class: "act", type: "button", onclick: function () { keyAdding = false; renderMain(); } }, "ביטול") : null,
@@ -11896,7 +11904,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
     // לחיבור מפתח אפילו שכבר חיברתי?" — his keys are the site's, not a member key)
     if (me().admin) return false;
     keyVisit();
-    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
+    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first three visits (05-render-top)
     var p = prefsOf(state.me);
     if (p.keyHas || !p.keyVisits || (p.keyNoteAt != null && p.keyVisits - p.keyNoteAt < 10)) return false;
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);

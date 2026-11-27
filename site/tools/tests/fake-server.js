@@ -12,6 +12,9 @@ const RECENT = +((process.argv.find((a) => a.startsWith("--recent=")) || "=0").s
 const DIRECT = process.argv.includes("--direct");   // --direct: phase 2b step 1, the common actions write their own rows (config directWrites)
 const IN_PLACE = process.argv.includes("--inplace");   // --inplace: phase 2b step 2, a live message changes the state in place (config liveInPlace)
 const PARTIAL = process.argv.includes("--partial");   // --partial: phase 2b step 3, only the open list is drawn again (config partialRedraw)
+// --prefs: profile_private() as update-248, so the page reads each member's prefs from here (calm-entry.js). Off by default: without it the
+// page reads every member's prefs as empty, and the other page tests (the tour among them) were made on that
+const PREFS = process.argv.includes("--prefs");
 const PORT = +process.env.PORT || 8794,   // PORT lets a second copy run beside one already up
    ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002", SP = "00000000-0000-4000-8000-0000000000aa", TH = "00000000-0000-4000-8000-0000000000bb";
 
@@ -34,6 +37,10 @@ if (RECENT) {
   db.posts.push({ id: "00000000-0000-4000-8000-0000000000be", space_id: CH, thread_id: null, author: OTHER, text: "הודעה מאתמול", created_at: ago(1) });
 }
 const rest = fakeRest(db, {
+  // update-248: the page reads prefs and is_inner only through profile_private(). Without it here (an unknown function answers null) every
+  // member's prefs read as empty: the seed's hushOk and toured were lost, "בקשה קטנה" and the tour stood over every page, and a test's prefs were
+  // written over by the page's defaults (27.11.2026)
+  profile_private: (a, d) => d.profiles.map((p) => ({ id: p.id, prefs: p.prefs || {}, is_inner: !!p.is_inner })),
   threads_active_since: (a, d) => { const act = new Set(d.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return d.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
   reactions_since: (a, d) => { const ok = new Set(d.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return (d.reactions || []).filter((r) => ok.has(r.post_id)); },
   // update-62.sql, in JavaScript (no reading rules: every member here sees everything)
@@ -169,7 +176,7 @@ http.createServer((req, res) => {
     let body = ""; req.on("data", (d) => (body += d));
     return req.on("end", async () => {
       const name = p.split("/").pop(), args = body ? JSON.parse(body) : Object.fromEntries(u.searchParams);
-      if (!["threads_active_since", "reactions_since", "search_posts", "unread_counts"].includes(name)) return json(res, 200, null);
+      if (!["threads_active_since", "reactions_since", "search_posts", "unread_counts"].concat(PREFS ? ["profile_private"] : []).includes(name)) return json(res, 200, null);
       const r = await readQuery(rest.client.rpc(name, args), u.searchParams);
       return json(res, 200, r.data);
     });

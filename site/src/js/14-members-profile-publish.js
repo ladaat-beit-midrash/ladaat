@@ -321,6 +321,12 @@
     // a password box (the security report, 23.11.2026): the key is not shown on the screen, not kept by the browser, and the bug flag's
     // picture leaves it out (bf-secret, 37-bug-flag.js)
     var inp = h("input", { id: "key-box", class: "bf-secret", dir: "ltr", type: "password", autocomplete: "off", spellcheck: "false", "data-lpignore": "true", placeholder: "הדבק כאן את המפתח", "aria-label": "המפתח" });
+    // "הצג" (the manager, 27.11.2026): a member who pasted can see what he pasted; the box stays bf-secret, so the bug flag's picture leaves it
+    // out also while it is shown, and it goes back to hidden when the key is sent
+    var show = h("button", { class: "btn sm key-show", type: "button", "aria-pressed": "false", onclick: function () {
+      var on = inp.type === "password";
+      inp.type = on ? "text" : "password"; show.textContent = on ? "הסתר" : "הצג"; show.setAttribute("aria-pressed", on ? "true" : "false");
+    } }, "הצג");
     function step(st, i) {
       var link = st.link ? h("a", { class: "btn sm key-open", href: "https://aistudio.google.com/apikey", target: "_blank", rel: "noopener noreferrer" }, "פתיחת הדף של Google") : null;
       // another key needs another project, so another name: ladaat2, ladaat3...
@@ -345,6 +351,7 @@
       e.preventDefault();
       var v = inp.value.replace(/\s+/g, "");
       inp.value = "";   // the key is not kept on the page, also when it did not work
+      inp.type = "password"; show.textContent = "הצג"; show.setAttribute("aria-pressed", "false");
       if (!v) { er.textContent = "צריך להדביק את המפתח שהעתקת."; return; }
       keyCall({ action: "key_set", key: v }, er).then(function (st) { keyAdding = false; renderMain(); toast(st && st.same ? "המפתח הזה כבר מחובר" : "המפתח חובר"); }, function () {});
     } },
@@ -353,7 +360,7 @@
         ? h("p", { class: "key-warn" }, keyText("מפתח נוסף עוזר רק אם יצרת אותו בפרויקט חדש: בצעד 3 בוחרים ״Create API key in new project״, ובצעד 5 כותבים שם חדש. מפתח מאותו פרויקט חולק את אותה מכסה, ולא מוסיף כלום."))
         : h("p", { class: "sub", text: "מפתח הוא מעין סיסמה חינמית מ-Google. עם המפתח שלך אין לך את המגבלה היומית של האתר: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. זה לוקח כמה דקות, ואתה עושה את זה פעם אחת." }),
       h("ol", { class: "key-steps" }, KEY_STEPS.map(step)),
-      h("div", { class: "key-paste" }, inp, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
+      h("div", { class: "key-paste" }, inp, show, h("button", { class: "btn btn-main key-go", type: "submit", disabled: keyBusy }, keyBusy ? "בודק…" : "חיבור")),
       er,
       h("div", { class: "key-stuck" },
         adding ? h("button", { class: "act", type: "button", onclick: function () { keyAdding = false; renderMain(); } }, "ביטול") : null,
@@ -391,7 +398,7 @@
     // לחיבור מפתח אפילו שכבר חיברתי?" — his keys are the site's, not a member key)
     if (me().admin) return false;
     keyVisit();
-    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first two visits (05-render-top)
+    if (!calmSlot()) return false;   // the quiet entry: one window a visit, none in a new member's first three visits (05-render-top)
     var p = prefsOf(state.me);
     if (p.keyHas || !p.keyVisits || (p.keyNoteAt != null && p.keyVisits - p.keyNoteAt < 10)) return false;
     var w = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);

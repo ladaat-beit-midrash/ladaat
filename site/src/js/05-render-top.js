@@ -8,11 +8,11 @@
   // the quiet entry (Moshe 24.11.2026, "פתוחה, חלקה ונעימה"; משרד\סיכומים\תוכנית-כניסה-שקטה.md): at most one window a visit; the rest wait
   // for the next visits. A visit is the inspirations' count (14: inspMemory, a new tab or a return after half an hour). Always come: the code
   // lock, "ספר לנו מעט על עצמך", "בקשה קטנה", a new member's welcome and tour, and the management's waiting applications. Nothing else in a new
-  // member's first two visits, and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
+  // member's first three visits (the manager 27.11.2026: also not "חדש: מצב אופליין"), and nothing on Shabbat and Yom Tov. The visit's window is kept in sessionStorage, so a reload does not bring another
   function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
-  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 2); }
+  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {

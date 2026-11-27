@@ -560,7 +560,7 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-en { white-space: nowrap; display: inline-block; padding: 0 7px; margin: 0 2px; border: 1px solid var(--line); border-radius: 999px; font: 500 .92em var(--f-body); color: var(--ink); background: var(--surface); line-height: 1.5; }
 .key-warn { font-weight: 700; color: var(--accent); }
 .key-sub { color: var(--muted); font-size: .92rem !important; }
-.key-open, .key-word .btn.sm { display: inline-flex; margin: 6px 0 4px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
+.key-open, .key-word .btn.sm, .key-paste .key-show { display: inline-flex; margin: 6px 0 4px; background: transparent; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); text-decoration: none; }
 .key-word { display: flex; align-items: center; gap: 14px; margin: 6px 0 2px; }
 .key-word bdi { font: 700 1.7rem Consolas, "Courier New", monospace; letter-spacing: .06em; color: var(--ink); }
 .key-keys { display: flex; align-items: center; gap: 8px; margin: 8px 0 8px; justify-content: flex-end; width: max-content; }
@@ -579,6 +579,7 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .key-paste { display: flex; gap: 10px; margin: 10px 20px 6px; }
 .key-paste input { flex: 1; font-family: Consolas, monospace; }
 .key-paste input::placeholder { font-family: var(--f-body); }
+.key-paste .key-show { margin: 0; align-items: center; }
 .key-paste .key-go { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); padding: 0 22px; }
 .key-stuck { display: flex; align-items: center; gap: 10px; margin: 4px 20px 0; font-size: .9rem; color: var(--muted); }
 .key-stuck .act { color: var(--accent); font-weight: 600; }
