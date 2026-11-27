@@ -10,6 +10,7 @@
 --   may see it: an open forum (is_public, not married-only, not a circle, no closed or married tag), or a private forum where עוזר AI already
 --   writes; the answer is written in that same discussion. Checked by privacy-leaks.js, unanswered()
 -- Off with settings.ai.features.unanswered.on = false (or the whole AI off). Revert: update-255-revert.sql
+-- privacy-review: אבטחה ופרטיות, 27.11
 
 create table if not exists public.ai_unanswered (
   thread_id   uuid primary key references public.threads(id) on delete cascade,

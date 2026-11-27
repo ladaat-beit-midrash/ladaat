@@ -89,7 +89,8 @@ const CASES = {
     write(two.st, "מהלשונית השנייה", "00000000-0000-4000-8000-0000000000de");
     await one.DB.sync(one.st); await two.DB.sync(two.st);
     sv.mode = "ok"; await pause(150);
-    await one.DB.retrySaves(); await two.DB.retrySaves(); await pause(60);
+    await one.DB.retrySaves(); await two.DB.retrySaves();
+    await until(() => postsOf(sv, NEW).length && postsOf(sv, "00000000-0000-4000-8000-0000000000de").length && one.DB.saveState().waiting + two.DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv, NEW).length, 1, "הראשונה פעם אחת");
     assert.strictEqual(postsOf(sv, "00000000-0000-4000-8000-0000000000de").length, 1, "השנייה פעם אחת");
     assert.strictEqual(one.DB.saveState().waiting + two.DB.saveState().waiting, 0, "שני התורים ריקים");
@@ -99,7 +100,7 @@ const CASES = {
     const sv = server(seed()); sv.filter = { posts: true };
     const { DB, st } = await open(sv, browserStorage());
     write(st, "מילים שהמסנן לא אוהב"); st.notes.push({ id: "00000000-0000-4000-8000-0000000000ef", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() });
-    await DB.sync(st); await pause(120);
+    await DB.sync(st); await until(() => DB.saveState().filtered.length === 1 && sv.db.notifications.length === 1);
     const s1 = DB.saveState();
     assert.strictEqual(s1.filtered.length, 1, "חסומה");
     assert.strictEqual(s1.filtered[0].text, "מילים שהמסנן לא אוהב");
@@ -119,7 +120,7 @@ const CASES = {
     const { DB, st } = await open(sv, browserStorage());
     const T1 = "00000000-0000-4000-8000-0000000000e1", P1 = "00000000-0000-4000-8000-0000000000e2";
     st.threads.push({ id: T1, spaceId: "general", title: "מזמור קז", author: ME, ts: Date.now(), tags: [], posts: [{ id: P1, author: ME, text: "מילים שהמסנן לא אוהב", ts: Date.now(), reactions: {} }] });
-    await DB.sync(st); await pause(120);
+    await DB.sync(st); await until(() => sv.db.threads.some((t) => t.id === T1) && DB.saveState().filtered.length === 1);
     assert(sv.db.threads.some((t) => t.id === T1), "הדיון נשלח");
     const f = DB.saveState().filtered[0];
     assert.strictEqual(f.thread, T1, "ההודעה הראשונה חסומה");
@@ -127,8 +128,8 @@ const CASES = {
     assert(!sv.calls.some((c) => c.table === "rpc:drop_my_empty_thread"), "״לערוך״: הדיון נשאר, ההודעה נכתבת בו שוב");
     // written again in its place, and stopped again: given up this time
     st.threads.find((t) => t.id === T1).posts.push({ id: "00000000-0000-4000-8000-0000000000e5", author: ME, text: "שוב מילים שהמסנן לא אוהב", ts: Date.now(), reactions: {} });
-    await DB.sync(st); await pause(120);
-    DB.dropSave(DB.saveState().filtered[0].k); await pause(30);
+    await DB.sync(st); await until(() => DB.saveState().filtered.length === 1);
+    DB.dropSave(DB.saveState().filtered[0].k); await until(() => sv.calls.some((c) => c.table === "rpc:drop_my_empty_thread"));
     const call = sv.calls.find((c) => c.table === "rpc:drop_my_empty_thread");
     assert(call && call.row.t === T1, "ויתור: השרת מתבקש למחוק את הדיון הריק");
     // a discussion with no message, opened by another member more than two minutes ago, is not in the lists; one of mine is
@@ -148,7 +149,8 @@ const CASES = {
     const opened = (st) => st.threads.push({ id: T1, spaceId: "general", title: "מזמור קז", author: ME, ts: Date.now(), tags: [], posts: [{ id: P1, author: ME, text: "הודו לה׳ כי טוב", ts: Date.now(), reactions: {} }] });
     // with the function: one action, no separate rows
     let sv = server(seed()); sv.openThread = true;
-    let t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(120);
+    const both = () => sv.db.threads.some((x) => x.id === T1) && (sv.db.posts || []).some((x) => x.id === P1);
+    let t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await until(() => both() && t.DB.saveState().waiting === 0);
     assert.strictEqual(sv.calls.filter((c) => c.table === "rpc:open_thread").length, 1, "פעולה אחת");
     assert(!sv.calls.some((c) => (c.table === "threads" || c.table === "posts") && c.how !== "select"), "בלי שורות נפרדות");
     assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "שניהם נשמרו");
@@ -157,16 +159,16 @@ const CASES = {
     sv = server(seed()); sv.openThread = true;
     t = await open(sv, browserStorage()); sv.mode = "offline"; opened(t.st); await t.DB.sync(t.st); await pause(60);
     assert(!sv.db.threads.some((x) => x.id === T1) && !(sv.db.posts || []).some((x) => x.id === P1), "בלי רשת: אף אחד");
-    sv.mode = "ok"; await t.DB.retrySaves(); await pause(120);
+    sv.mode = "ok"; await t.DB.retrySaves(); await until(both);
     assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "כשהרשת חוזרת: שניהם");
     // the message refused: the discussion is not saved either
     sv = server(seed()); sv.openThread = true; sv.refuse.posts = true;
-    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(200);
+    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await until(() => t.DB.saveState().refused.length >= 1);
     assert(!sv.db.threads.some((x) => x.id === T1), "ההודעה נדחתה: גם הדיון לא נשמר");
     assert(t.DB.saveState().refused.length >= 1, "ונאמר לחבר");
     // without the function on the server (update-240 not installed): one by one, as before
     sv = server(seed());
-    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await pause(120);
+    t = await open(sv, browserStorage()); opened(t.st); await t.DB.sync(t.st); await until(both);
     assert(sv.db.threads.some((x) => x.id === T1) && sv.db.posts.some((x) => x.id === P1), "בלי הפונקציה: שניהם, בנפרד");
   },
   "ביטול שינוי שתקוע בדרך": async () => {
@@ -188,7 +190,8 @@ const CASES = {
     const key = "s:" + st.threads[0].spaceId, at = Date.now();
     (st.reads[ME] = st.reads[ME] || {})[key] = at;
     DB.write([DB.rows.read(key, at)]);
-    await pause(60);
+    await until(() => ["posts", "reactions", "reads"].every((t) => sv.calls.some((c) => c.table === t)));
+    await pause(30);   // and nothing more after them
     const sent = () => ({ posts: sv.calls.filter((c) => c.table === "posts").length, reactions: sv.calls.filter((c) => c.table === "reactions").length, reads: sv.calls.filter((c) => c.table === "reads").length });
     assert.deepStrictEqual(sent(), { posts: 1, reactions: 1, reads: 1 });
     const before = sv.calls.length;
@@ -196,7 +199,7 @@ const CASES = {
     assert.strictEqual(sv.calls.length, before, "ההשוואה המלאה לא מצאה מה לשלוח: " + JSON.stringify(sv.calls.slice(before).map((c) => c.table)));
     // taking the mark back: a delete, once, and the comparison again finds nothing
     st.threads[0].posts[0].reactions = {};
-    DB.write([DB.rows.reaction(POST, "ok", false)]); await pause(60);
+    DB.write([DB.rows.reaction(POST, "ok", false)]); await until(() => sv.calls.some((c) => c.table === "reactions" && c.how === "delete")); await pause(30);
     assert.strictEqual(sv.calls.filter((c) => c.table === "reactions" && c.how === "delete").length, 1);
     const after = sv.calls.length; await DB.sync(st); await pause(60);
     assert.strictEqual(sv.calls.length, after);
@@ -213,7 +216,7 @@ const CASES = {
     await pause();
     assert.strictEqual(postsOf(sv).length, 0);
     assert.strictEqual(DB.saveState().waiting, 1, "מוצגת כממתינה");
-    sv.mode = "ok"; await pause(60);
+    sv.mode = "ok"; await until(() => postsOf(sv).length === 1 && DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1, "נשלחה בלי שהחבר עשה דבר");
     assert.strictEqual(DB.saveState().waiting, 0);
   },
@@ -223,7 +226,7 @@ const CASES = {
       sv.mode = mode; write(st); await DB.sync(st);
       assert.strictEqual(DB.saveState().refused.length, 0, mode);
       assert.strictEqual(DB.saveState().waiting, 1, mode);
-      sv.mode = "ok"; await pause(60);
+      sv.mode = "ok"; await until(() => postsOf(sv).length === 1);
       assert.strictEqual(postsOf(sv).length, 1, mode);
     }
   },
@@ -262,14 +265,14 @@ const CASES = {
     const second = await open(sv, storage);   // אותו דפדפן, אחרי רענון
     assert(second.st.threads[0].posts.some((p) => p.id === NEW), "על המסך בלי שהגיעה למסד");
     assert.strictEqual(postsOf(sv).length, 0);
-    sv.mode = "ok"; await second.DB.sync(second.st); await pause(60);
+    sv.mode = "ok"; await second.DB.sync(second.st); await until(() => postsOf(sv).length === 1 && second.DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1);
     assert.strictEqual(second.DB.saveState().waiting, 0);
   },
   "התשובה אבדה אחרי שהשורה נכתבה: אין כפילות": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     sv.refuse = {}; sv.mode = "lostAnswer"; write(st);
-    await DB.sync(st); await pause(60);
+    await DB.sync(st); await until(() => postsOf(sv).length === 1 && DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1);
     assert.strictEqual(DB.saveState().waiting, 0);
     assert.strictEqual(DB.saveState().refused.length, 0, "מפתח כפול אינו סירוב");
@@ -277,7 +280,7 @@ const CASES = {
   "הוספה שמזהה שלה כבר קיים נחשבת הצלחה": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     sv.mode = "lostAnswer"; st.threads[0].posts[0].reactions = { ok: [ME] };
-    await DB.sync(st); await pause(60);
+    await DB.sync(st); await until(() => sv.db.reactions.length === 1 && DB.saveState().waiting === 0);
     assert.strictEqual(sv.db.reactions.length, 1);
     assert.strictEqual(DB.saveState().refused.length, 0);
   },
@@ -294,14 +297,14 @@ const CASES = {
     st.threads[0].posts[0].reactions = { ok: [ME] }; await DB.sync(st);
     sv.mode = "offline"; st.threads[0].posts[0].reactions = {}; await DB.sync(st);
     assert.strictEqual(sv.db.reactions.length, 1);
-    sv.mode = "ok"; await pause(60);
+    sv.mode = "ok"; await until(() => sv.db.reactions.length === 0);
     assert.strictEqual(sv.db.reactions.length, 0);
   },
   "הסדר נשמר: הודעה לפני ההתראה עליה": async () => {
     const sv = server(seed()), { DB, st } = await open(sv, browserStorage());
     sv.mode = "offline"; write(st); await DB.sync(st);
     st.notes.push({ id: "00000000-0000-4000-8000-0000000000ef", to: OTHER, kind: "reply", text: "ה", target: {}, ts: Date.now() }); await DB.sync(st);
-    sv.calls.length = 0; sv.mode = "ok"; await pause(60);
+    sv.calls.length = 0; sv.mode = "ok"; await until(() => DB.saveState().waiting === 0 && sv.calls.some((c) => c.table === "notifications"));
     const order = sv.calls.map((c) => c.table);
     assert(order.indexOf("posts") < order.indexOf("notifications"), order.join());
   },
@@ -310,7 +313,7 @@ const CASES = {
     sv.mode = "offline"; write(st, "ראשון"); await DB.sync(st);
     st.threads[0].posts[1].text = "אחרון"; await DB.sync(st);
     assert.strictEqual(DB.saveState().waiting, 1);
-    sv.mode = "ok"; await pause(60);
+    sv.mode = "ok"; await until(() => postsOf(sv).length === 1 && DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1);
     assert.strictEqual(postsOf(sv)[0].text, "אחרון");
   },
@@ -318,7 +321,7 @@ const CASES = {
     const sv = server(seed()), storage = browserStorage(), a = await open(sv, storage), b = await open(sv, storage);
     sv.mode = "offline"; write(a.st, "מ-א", NEW); await a.DB.sync(a.st);
     write(b.st, "מ-ב", "00000000-0000-4000-8000-0000000000de"); await b.DB.sync(b.st);
-    sv.mode = "ok"; await pause(80);
+    sv.mode = "ok"; await until(() => postsOf(sv).length && postsOf(sv, "00000000-0000-4000-8000-0000000000de").length && a.DB.saveState().waiting + b.DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1);
     assert.strictEqual(postsOf(sv, "00000000-0000-4000-8000-0000000000de").length, 1);
     assert.strictEqual(a.DB.saveState().waiting + b.DB.saveState().waiting, 0);
@@ -328,7 +331,7 @@ const CASES = {
     const { DB, st } = await open(sv, s);
     sv.mode = "offline"; write(st); await DB.sync(st);
     assert.strictEqual(DB.saveState().waiting, 1);
-    sv.mode = "ok"; await pause(60);
+    sv.mode = "ok"; await until(() => postsOf(sv).length === 1);
     assert.strictEqual(postsOf(sv).length, 1);
   },
   "הודעה על צ'אט חדש: אחרי השורות שלו, גם אחרי ניתוק, ורק פעם אחת": async () => {
@@ -337,7 +340,7 @@ const CASES = {
     sv.mode = "offline";
     st.spaces.push({ id: CHAT, kind: "chat", public: false, name: "", owner: ME, members: [ME, OTHER], created: Date.now(), messages: [], announce: true });
     await DB.sync(st); sv.calls.length = 0;
-    sv.mode = "ok"; await pause(60);
+    sv.mode = "ok"; await until(() => DB.saveState().waiting === 0 && sv.calls.some((c) => c.table === "rpc:chat_opened")); await pause(30);
     const order = sv.calls.map((c) => c.table);
     assert.strictEqual(order.filter((t) => t === "rpc:chat_opened").length, 1, order.join());
     assert(order.lastIndexOf("space_members") < order.indexOf("rpc:chat_opened"), order.join());
@@ -368,7 +371,7 @@ const CASES = {
     assert.strictEqual(postsOf(sv).length, 0, "נשלח בלי כניסה");
     assert(tab2.DB.saveState().waiting > 0, "התור לא מחכה");
     assert.strictEqual(tab2.DB.saveState().refused.length, 0);
-    signed = true; await tab2.DB.retrySaves(); await pause(60);
+    signed = true; await tab2.DB.retrySaves(); await until(() => postsOf(sv).length === 1 && tab2.DB.saveState().waiting === 0);
     assert.strictEqual(postsOf(sv).length, 1);
     assert.strictEqual(tab2.DB.saveState().waiting, 0);
   },

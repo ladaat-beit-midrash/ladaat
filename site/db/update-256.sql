@@ -9,6 +9,7 @@
 -- married-trace: a mark is seen by its writer and the management only, never in the discussion or by another member, and it holds no
 --   content of the place; so a place marked for the married later shows nobody that a single member was there
 -- Revert: update-256-revert.sql
+-- privacy-review: אבטחה ופרטיות, 27.11
 
 create table if not exists public.ai_feedback (
   id          uuid primary key default gen_random_uuid(),

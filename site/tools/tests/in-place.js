@@ -8,6 +8,8 @@ let n = 0; const id = () => "00000000-0000-4000-8000-" + String(++n).padStart(12
 const ME = id(), OTHER = id(), THIRD = id(), FORUM = id(), CHAT = id(), CLOSED = id();
 const sha = (k) => crypto.createHash("sha256").update(k, "utf8").digest("hex");
 const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+// waits for a state, up to a ceiling, not for a fixed time (a busy computer delays timers, 27.11.2026)
+const until = async (ok, ms = 4000) => { const end = Date.now() + ms; while (!ok()) { if (Date.now() > end) return false; await settle(5); } return true; };
 
 // a small seeded random, so a failure can be run again exactly
 function rnd(seed) { let x = seed >>> 0 || 1; return () => ((x ^= x << 13, x ^= x >>> 17, x ^= x << 5) >>> 0) / 4294967296; }
@@ -116,10 +118,10 @@ const CASES = {
   },
   "שינוי בטבלה אחרת: הבנייה הבאה מלאה, לא במקום": async () => {
     const R = rnd(99), T = world(R), { DB, rest } = site(T);
-    const st = await DB.load(ME); DB.remember(st); DB.live(() => {});
+    const st = await DB.load(ME); DB.remember(st); let redrawn = 0; DB.live(() => { redrawn++; });
     T.profiles[1] = { ...T.profiles[1], name: "שם חדש" };
     rest.client.heard.find((h) => h.filter && h.filter.table === "profiles").fn({ eventType: "UPDATE", new: { ...T.profiles[1] }, old: {} });
-    await settle(200);
+    await until(() => redrawn >= 1);   // the page is asked to redraw: only then does it build (current() itself would build too early)
     const now = DB.current();
     assert.notStrictEqual(now, st, "מצב חדש");
     assert.strictEqual(now.users.find((u) => u.id === OTHER).name, "שם חדש");

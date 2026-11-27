@@ -26,19 +26,21 @@ async function open(T, meAdmin) {
   return { DB, st, rest, sent: () => rest.calls.map((c) => c.table + " " + c.how) };
 }
 const settle = () => new Promise((r) => setTimeout(r, 20));
+// waits for what must be sent, up to a ceiling (a busy computer delays timers, 27.11.2026); "nothing sent" still waits the fixed moment
+const until = async (ok, ms = 4000) => { const end = Date.now() + ms; while (!ok()) { if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 5)); } return true; };
 
 const CASES = {
   "ביטול תשובה למפגש נמחק במסד": async () => {
     const T = tables(false); T.event_answers.push({ event_id: EV, member_id: ME, answer: "going" });
     const { DB, st, sent } = await open(T, false);
     const e = st.events[0]; e.going = e.going.filter((x) => x !== ME);
-    await DB.sync(st); await settle();
+    await DB.sync(st); await until(() => sent().includes("event_answers delete"));
     assert(sent().includes("event_answers delete"), sent().join());
   },
   "ההנהלה מוחקת מפגש של חבר אחר: המחיקה נשלחת": async () => {
     const { DB, st, sent } = await open(tables(true), true);
     st.events.splice(0, 1);
-    await DB.sync(st); await settle();
+    await DB.sync(st); await until(() => sent().includes("events delete"));
     assert(sent().includes("events delete"), sent().join());
   },
   "חבר רגיל: מפגש של אחר לא נשלח ולא נמחק": async () => {
@@ -50,7 +52,7 @@ const CASES = {
   "חבר מדווח על הודעה: נכתבת שורת דיווח אחת": async () => {
     const { DB, st, sent } = await open(tables(false), false);
     st.threads[0].posts[0].reports = [ME];
-    await DB.sync(st); await settle();
+    await DB.sync(st); await until(() => sent().includes("reports insert")); await settle();
     assert.strictEqual(sent().filter((x) => x === "reports insert").length, 1, sent().join());
   },
   "ההנהלה סוגרת דיווח: הדיווחים של החברים נמחקים": async () => {
@@ -58,7 +60,7 @@ const CASES = {
     const { DB, st, sent } = await open(T, true);
     assert.strictEqual(st.threads[0].posts[0].reports.length, 2);
     st.threads[0].posts[0].reports = [];
-    await DB.sync(st); await settle();
+    await DB.sync(st); await until(() => sent().filter((x) => x === "reports delete").length >= 2); await settle();
     assert.strictEqual(sent().filter((x) => x === "reports delete").length, 2, sent().join());
     assert(!sent().includes("reports insert"));
   },
@@ -66,7 +68,7 @@ const CASES = {
     const T = tables(true);
     const a = await open(T, true);
     a.st.threads[0].tagSuggest = { tags: ["הלכה"], by: "ai", reason: "ר" };
-    await a.DB.sync(a.st); await settle();
+    await a.DB.sync(a.st); await until(() => a.rest.calls.some((c) => c.table === "threads" && c.how === "update"));
     const up = a.rest.calls.find((c) => c.table === "threads" && c.how === "update");
     assert(up && up.payload.tag_suggest && up.payload.tag_suggest.tags[0] === "הלכה", JSON.stringify(a.rest.calls));
     T.threads[0].tag_suggest = up.payload.tag_suggest;

@@ -40,6 +40,9 @@ function site(T, days = 90, fast = 1, extra = {}) {
   return { DB, rest, redraws, box, docOn };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
+// waits for a state, up to a ceiling, and not for a fixed time: on a busy computer (the gate beside three browsers, 450 MB free, 27.11.2026)
+// timers come late, and a fixed wait counted too few (the deploy stopped on "קורא בקצב קבוע: 8")
+const until = async (ok, ms = 4000) => { const end = Date.now() + ms; while (!ok()) { if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 5)); } return true; };
 const threadOf = (st, t) => st.threads.find((x) => x.id === t.id);
 // the page's redraw after an on-demand read goes through live(onChange); here a stand-in records it
 function listen(DB, redraws) { DB.client = null; }
@@ -59,7 +62,7 @@ const CASES = {
     const w = world(), { DB } = site(w.T); await DB.load(ME);
     let redraw = 0; DB.live(() => { redraw++; });
     assert.strictEqual(DB.loadThread(w.oldActive.id), true);
-    await settle();
+    await until(() => threadOf(DB.build(), w.oldActive).posts.length === 2 && redraw >= 1);
     const st = DB.build(), t = threadOf(st, w.oldActive);
     assert.strictEqual(t.posts.length, 2); assert.strictEqual(t.older, undefined);
     assert.strictEqual(JSON.stringify(Object.keys(t.posts[0].reactions)), JSON.stringify(["👍"]));
@@ -68,9 +71,9 @@ const CASES = {
   },
   "קישור לדיון שלא נקרא כלל: נקרא; דיון שלא קיים: מסומן ולא נקרא שוב": async () => {
     const w = world(), { DB, rest } = site(w.T); await DB.load(ME); DB.live(() => {});
-    DB.loadThread(w.oldQuiet.id); await settle();
+    DB.loadThread(w.oldQuiet.id); await until(() => (threadOf(DB.build(), w.oldQuiet) || { posts: [] }).posts.length === 2);
     assert.strictEqual(threadOf(DB.build(), w.oldQuiet).posts.length, 2);
-    const ghost = id(); assert.strictEqual(DB.loadThread(ghost), true); await settle();
+    const ghost = id(); assert.strictEqual(DB.loadThread(ghost), true); await DB.threadLoaded(ghost); await settle();
     const before = rest.stats.requests;
     assert.strictEqual(DB.loadThread(ghost), false); assert.strictEqual(rest.stats.requests, before);
   },
@@ -78,14 +81,14 @@ const CASES = {
     const w = world(), { DB } = site(w.T); await DB.load(ME); DB.live(() => {});
     const chat = () => DB.build().spaces.find((s) => s.kind === "chat");
     assert.strictEqual(chat().messages.length, 1);
-    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 201); assert.strictEqual(chat().older, true);
-    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 401);
-    DB.loadOlderChat("lobby"); await settle(); assert.strictEqual(chat().messages.length, 451); assert.strictEqual(chat().older, undefined);
+    DB.loadOlderChat("lobby"); await until(() => chat().messages.length === 201); assert.strictEqual(chat().messages.length, 201); assert.strictEqual(chat().older, true);
+    DB.loadOlderChat("lobby"); await until(() => chat().messages.length === 401); assert.strictEqual(chat().messages.length, 401);
+    DB.loadOlderChat("lobby"); await until(() => chat().messages.length === 451); assert.strictEqual(chat().messages.length, 451); assert.strictEqual(chat().older, undefined);
     assert.strictEqual(DB.loadOlderChat("lobby"), false);
   },
   "פורום: דיונים ישנים יותר, כל אחד עם כל הודעותיו": async () => {
     const w = world(), { DB } = site(w.T); await DB.load(ME); DB.live(() => {});
-    DB.loadOlderThreads("general"); await settle();
+    DB.loadOlderThreads("general"); await until(() => !!threadOf(DB.build(), w.oldQuiet) && !DB.build().spaces.find((s) => s.kind === "forum").olderThreads);
     const st = DB.build();
     assert(threadOf(st, w.oldQuiet) && threadOf(st, w.oldQuiet).posts.length === 2 && !threadOf(st, w.oldQuiet).older);
     assert.strictEqual(st.spaces.find((s) => s.kind === "forum").olderThreads, undefined);
@@ -118,7 +121,7 @@ const CASES = {
     const w = world(), { DB } = site(w.T), st = await DB.load(ME);
     const r = w.T.reactions[0], key = r.post_id + "|" + r.member_id + "|" + r.emoji;
     // the reaction is on a message from before the window: read its discussion first, so the page holds it
-    DB.live(() => {}); DB.loadThread(w.oldActive.id); await settle();
+    DB.live(() => {}); DB.loadThread(w.oldActive.id); await until(() => !!((threadOf(DB.build(), w.oldActive).posts[0] || {}).reactions || {})["👍"]);
     assert(DB.build().threads.find((t) => t.id === w.oldActive.id).posts[0].reactions["👍"], "הסימון על המסך");
     w.T.reactions = []; const later = iso(now + 2000);
     w.T.deleted_rows.push({ id: 9, tbl: "reactions", h: require("crypto").createHash("sha256").update(key, "utf8").digest("hex"), at: later });
@@ -166,7 +169,7 @@ const CASES = {
     const w = world(), { DB, rest } = site(w.T); await DB.load(ME);
     let full = null; DB.live((f) => { full = f; });
     rest.client.heard.find((h) => h.filter && h.filter.table === "deleted_rows").fn({ new: { id: 3, tbl: "tag_access", h: "a".repeat(64), to_member: ME } });
-    await new Promise((r) => setTimeout(r, 250));
+    await until(() => full === true);
     assert.strictEqual(full, true);
   },
   "בלי update-58 (אין updated_at): הדף לא מקשיב לטבלה שאינה קיימת": async () => {
@@ -178,17 +181,24 @@ const CASES = {
     const w = world(), { DB, rest } = site(w.T, 90, 1000); await DB.load(ME);
     rest.client.liveCut = true;
     let reads = 0; DB.live((full) => { if (full) reads++; });
-    await new Promise((r) => setTimeout(r, 90));   // the first four retries: up to 65 seconds of the page's time
-    const opened = rest.client.opened, readsThen = reads;
-    await new Promise((r) => setTimeout(r, 600));  // ten more minutes of the page's time
+    // after the first four retries (up to 65 seconds of the page's time) the page writes its note and reads at a pace: waited for as it happens
+    const noteOf = () => rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    assert(await until(() => noteOf().length >= 1), "עבר לקריאה בקצב");
+    const opened = rest.client.opened, readsThen = reads, t0 = Date.now();
+    // at least ten minutes of the page's time (600 ms), and longer when a busy computer delays the timers, until ten reads came
+    // (a fixed 600 ms gave 8 on a busy computer, 27.11.2026)
+    await until(() => Date.now() - t0 >= 600 && reads - readsThen >= 10, 8000);
+    const took = Date.now() - t0;
     assert(reads - readsThen >= 10, "קורא בקצב קבוע: " + (reads - readsThen));
-    // a try every 2.5 to 5 minutes, and the fourth retry's own try may land just after the count began; before this change: 20 or more
-    assert(rest.client.opened - opened <= 6, "לא פותח חיבור כל חצי דקה: " + (rest.client.opened - opened));
-    const note = rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    // a try every 2.5 to 5 minutes (150 ms or more here), counted against the time that really passed: late timers only make tries fewer.
+    // Two more for the fourth retry's own try landing just after the count began. Before the change: one every 30 s, 13 in 600 ms
+    assert(rest.client.opened - opened <= Math.floor(took / 150) + 2, "לא פותח חיבור כל חצי דקה: " + (rest.client.opened - opened) + " ב-" + took + " ms");
+    const note = noteOf();
     assert.strictEqual(note.length, 1, "שורה אחת ביומן");
     assert.strictEqual(note[0].payload.place, "never live · Edge 130 / Windows");
     rest.client.liveCut = false;   // the network lets it through again: the next try connects and the beat stops
-    await new Promise((r) => setTimeout(r, 400));
+    const back = rest.client.opened; await until(() => rest.client.opened > back, 8000);
+    await new Promise((r) => setTimeout(r, 100));   // the connection's answer, and a read that was already on its way
     const after = reads; await new Promise((r) => setTimeout(r, 120));
     assert(reads - after <= 0, "הקצב נעצר כשהחיבור חזר");
   },
@@ -197,11 +207,12 @@ const CASES = {
     DB.inFront = () => true;
     rest.client.liveCut = true;
     let full = 0, light = 0; DB.live((f) => { if (f) full++; else light++; });
-    await new Promise((r) => setTimeout(r, 150));   // into the beat (up to 65 seconds of retries first)
+    // into the beat (up to 65 seconds of retries first), waited for as it happens
+    await until(() => rest.calls.some((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message)));
     const fullThen = full, at = new Date(now + 5000).toISOString();
     w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה בקריאה קלה", created_at: at, updated_at: at });
     // up to 120 seconds of the page's time, until the light read brings it: about 24 beats, every sixth of them the usual read
-    for (let k = 0; k < 12 && !light; k++) await new Promise((r) => setTimeout(r, 10));
+    await until(() => light >= 1);   // counted in beats below, not in time
     assert(light >= 1, "נקרא בקריאה קלה");
     assert(full - fullThen <= 5, "קריאות מלאות רק כל שישית: " + (full - fullThen));
     const now2 = DB.current();
@@ -214,7 +225,7 @@ const CASES = {
     const at = new Date(now + 5000).toISOString();
     // a message the live connection never delivered
     w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "נשמטה בחיבור החי", created_at: at, updated_at: at });
-    for (let k = 0; k < 20 && !light; k++) await new Promise((r) => setTimeout(r, 10));   // up to 200 seconds of the page's time
+    await until(() => light >= 1);   // the safety read of every minute
     assert(light >= 1, "קריאת הביטחון רצה");
     const now2 = DB.current();
     assert.strictEqual(now2, st, "השתנה במקום");
@@ -231,23 +242,27 @@ const CASES = {
     const note = noteOf();
     assert.strictEqual(note.length, 1, "עבר לקריאה בקצב מיד");
     // three paced reads, waited for as they happen (27.11.2026: a fixed 200 ms gave only 2 when the gate ran beside three browsers)
-    for (let t = 0; t < 3000 && reads < 3; t += 10) await new Promise((r) => setTimeout(r, 10));
-    assert(rest.client.opened <= 2, "לא מנסה שוב ושוב: " + rest.client.opened);
+    // and at least 200 ms (200 seconds of the page's time), so that tries every 30 s would show; the tries counted against the time that passed
+    const t0 = Date.now(); await until(() => Date.now() - t0 >= 200 && reads >= 3, 3000);
+    const took = Date.now() - t0;
+    assert(rest.client.opened <= 1 + Math.floor(took / 150), "לא מנסה שוב ושוב: " + rest.client.opened + " ב-" + took + " ms");
     assert(reads >= 3, "קורא בקצב: " + reads);
   },
   "דף ברקע 3 דקות מחזיר את מקומו בחיבור החי, וחזרה אליו פותחת אותו שוב וקוראת מה שהשתנה": async () => {
     const w = world(), { DB, rest, box, docOn } = site(w.T, 90, 1000); await DB.load(ME);
     let full = 0; DB.live((f) => { if (f) full++; });
-    await new Promise((r) => setTimeout(r, 5));
+    await until(() => rest.client.opened >= 1);
     const opened = rest.client.opened, removed = rest.client.removed || 0;
     box.document.hidden = true; docOn.visibilitychange.forEach((fn) => fn());
-    await new Promise((r) => setTimeout(r, 100));   // 100 seconds: still connected
-    assert.strictEqual(rest.client.removed || 0, removed, "לא נסגר לפני 3 דקות");
-    await new Promise((r) => setTimeout(r, 120));   // past 3 minutes
-    assert.strictEqual(rest.client.removed, removed + 1, "נסגר");
+    // when it closes, measured, and not looked at after a fixed wait: a timer never comes early, so a close before 3 minutes
+    // (180 ms here) is a real fault, and a late one on a busy computer is not
+    const hidAt = Date.now();
+    assert(await until(() => (rest.client.removed || 0) > removed), "נסגר");
+    assert(Date.now() - hidAt >= 170, "לא נסגר לפני 3 דקות: " + (Date.now() - hidAt) + " ms");
+    assert.strictEqual(rest.client.removed, removed + 1, "נסגר פעם אחת");
     const fullThen = full;
     box.document.hidden = false; docOn.visibilitychange.forEach((fn) => fn());
-    await new Promise((r) => setTimeout(r, 5));
+    await until(() => rest.client.opened > opened && full > fullThen);
     assert.strictEqual(rest.client.opened, opened + 1, "נפתח שוב");
     assert(full > fullThen, "קרא מה שהשתנה");
   },
