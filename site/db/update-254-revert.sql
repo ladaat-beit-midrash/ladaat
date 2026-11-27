@@ -6,3 +6,5 @@ create policy "management writes to the office" on public.office_chat for insert
   with check (public.is_admin() and side = 'moshe' and status = 'new' and by_id = (select auth.uid()));
 alter table public.office_chat drop column if exists audio;
 alter table public.office_chat drop column if exists dur;
+alter table public.office_chat drop column if exists task;
+alter table public.office_chat drop column if exists task_at;

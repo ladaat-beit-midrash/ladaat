@@ -66,7 +66,7 @@
     });
   }
   function officeSig() {
-    return (OFFICE.chat || []).map(function (c) { return c.id + c.status; }).join(",") + "|" + (OFFICE.tasks || []).map(function (t) { return t.id + t.status; }).join(",");
+    return (OFFICE.chat || []).map(function (c) { return c.id + c.status + (c.task || ""); }).join(",") + "|" + (OFFICE.tasks || []).map(function (t) { return t.id + t.status; }).join(",");
   }
   function officeLoad(force) {
     if (OFFICE.busy) return;
@@ -280,8 +280,10 @@
         h("span", { class: "ofm-kind", text: OFFICE_TASK_ST[x.t.status] || "משימה" }), h("div", { class: "ofm-body", text: x.t.body }),
         h("div", { class: "ofm-when", text: ago(new Date(x.t.sent_at).getTime()) }));
       var c = x.c, mine = c.side === "moshe";
-      return h("div", { class: "ofm-msg " + (mine ? "moshe" : "office") },
+      return h("div", { class: "ofm-msg " + (mine ? "moshe" : "office") + (c.task ? " task" : "") },
         mine ? null : h("span", { class: "ofm-kind", text: o ? o.t : "המשרד" }),
+        // a message the chief manager took as a task (office_chat.task, update-254): a small mark on it, "בטיפול" and then "הושלמה"
+        c.task ? h("span", { class: "ofm-kind", text: c.task === "done" ? "משימה · הושלמה" : "משימה · בטיפול" }) : null,
         h("div", { class: "ofm-body", text: c.body }),
         c.audio || c.audioUrl ? officeAudio(c) : null,
         h("div", { class: "ofm-when", text: ago(new Date(c.at).getTime()) + (mine ? (c.status === "seen" ? " · המנהל קיבל" : " · נשלח") : "") }));
@@ -397,9 +399,9 @@
         h("div", { class: "ofm-compose" + (OFFICE.asTask ? " task" : "") }, ta,
           OFFICE.rec ? officeRecRow() : h("div", { class: "ofm-compose-row" },
             OFFICE.asTask ? null : h("button", { class: "act tool-voice", type: "button", disabled: OFFICE.sending, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: officeRecStart }, icon("mic")),
-            h("label", { class: "ofm-astask" },
-              h("input", { type: "checkbox", checked: OFFICE.asTask, onchange: function (e) { OFFICE.asTask = e.target.checked; officePaintAside(); var t = el.querySelector("textarea"); if (t) t.focus(); } }),
-              h("span", { text: "משימה חדשה" })),
+            // no "משימה חדשה" box (Moshe 27.11.2026: "זה לא מזהה אוטומטי אם זה משימה?"): every message is a message, and the chief
+            // manager decides which is a task; he marks it in the database (office_chat.task, update-254) and the mark shows on the message
+            h("span", { class: "ofm-gap" }),
             h("button", { class: "ofm-send", type: "button", disabled: OFFICE.sending || !String(OFFICE.draft).trim(), onclick: officeSend },
               OFFICE.sending ? "שולח…" : OFFICE.asTask ? "שליחת המשימה" : "שליחה")))) : null]);
     if (talk) officePaintThread(el.querySelector(".ofm-thread"));
