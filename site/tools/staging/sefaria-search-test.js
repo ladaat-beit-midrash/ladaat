@@ -22,6 +22,20 @@ let bad = 0; const fail = (m) => { bad++; console.log("נכשל: " + m); };
   if (x.status !== 401) fail("3. בלי כניסה: " + x.status); else console.log("3. בלי כניסה: 401");
   x = await call({ action: "search", q: " " });
   if (x.status !== 400) fail("4. בקשה ריקה: " + x.status); else console.log("4. בקשה ריקה: 400");
+  // מחבר או ספר בראש החיפוש (משה 27.11.2026, ״תשפר!״): רק בספריו
+  const only = async (n, q, re) => {
+    const y = await call({ action: "search", q, size: 6 }), r = y.j.results || [];
+    if (y.status !== 200 || !r.length) fail(n + ". ״" + q + "״: אין תוצאות (" + y.status + ")");
+    else if (!r.every((z) => re.test(z.heRef))) fail(n + ". ״" + q + "״: גם מקומות שאינם בספריו: " + r.map((z) => z.heRef).join(" | "));
+    else console.log(n + ". ״" + q + "״: " + r.map((z) => z.heRef).join(" | "));
+  };
+  await only(5, "רמבם ארץ ישראל", /^(?:משנה תורה|מורה נבוכים)/);
+  await only(6, "רמב״ן ארץ ישראל", /^רמב["״]ן/);
+  await only(7, "משנה ברורה מוקצה", /^משנה ברורה/);
+  // מילה אחת שאינה ראשי תיבות היא נושא, לא ספר: ״תורה לשמה״ מחפש בכל הספרייה
+  x = await call({ action: "search", q: "תורה לשמה", size: 6 });
+  if (!(x.j.results || []).some((z) => !/^(?:בראשית|שמות|ויקרא|במדבר|דברים)/.test(z.heRef))) fail("8. ״תורה לשמה״ חיפש רק בחומש");
+  else console.log("8. ״תורה לשמה״: בכל הספרייה");
   if (bad) process.exit(1);
   console.log("חיפוש המילים דרך ספריא: כל הבדיקות עברו");
 })().catch((e) => { console.log("נכשל: " + e.message); process.exit(1); });

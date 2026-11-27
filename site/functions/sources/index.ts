@@ -83,6 +83,55 @@ async function manifest() {
   return Object.keys(await r.json());
 }
 
+const SEF_UA = { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" };
+// authors whose main books Sefaria keeps under another name: the name API gives the רמב״ם only his commentary on the Mishnah
+const SEF_EXTRA: Record<string, string[]> = {
+  "רמבם": ["Halakhah/Mishneh Torah", "Jewish Thought/Guide for the Perplexed"],
+  "הרמבם": ["Halakhah/Mishneh Torah", "Jewish Thought/Guide for the Perplexed"],
+};
+// the library's place of an author or a book ("רמב״ן" → Tanakh/Rishonim on Tanakh/Ramban; "מורה נבוכים" → Jewish Thought/Guide for the Perplexed),
+// through Sefaria's name API: only a category of that very name, or a book of that very name. Kept a month in source_cache
+async function sefPaths(admin: any, name: string): Promise<string[]> {
+  const key = "sefname:" + name;
+  const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
+  if (hit && Date.now() - new Date(hit.created_at).getTime() < 30 * 86400000) return JSON.parse(hit.text);
+  const out = new Set<string>(SEF_EXTRA[name] || []);
+  // one word counts only as an abbreviation, with its quote mark before the last letter ("רמבן" → "רמב\"ן"): "תורה" or "שבת" alone are the
+  // subject of a search, not a book to search in. Two words and more ("משנה ברורה", "מורה נבוכים") as they are
+  const one = !/\s/.test(name), quoted = /["״]/.test(name);
+  const names = one ? [quoted ? name.replace(/״/g, "\"") : name.slice(0, -1) + "\"" + name.slice(-1)] : [name];
+  for (const n of names) {
+    const j = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(n) + "?limit=10", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json()).catch(() => ({}));
+    // the same name, quote marks too ("תורה" is not "תור״ה")
+    const same = (t: string) => String(t || "").replace(/״/g, "\"").trim() === n.replace(/״/g, "\"").trim();
+    for (const c of j?.completion_objects || []) if (c?.type === "TocCategory" && same(c.title) && Array.isArray(c.key)) out.add(c.key.join("/"));
+    if (j?.type === "TocCategory" && Array.isArray(j.key)) out.add(j.key.join("/"));
+    if (j?.is_book && j?.index && (j.completion_objects || []).some((c: any) => same(c?.title))) {
+      const ix = await fetch("https://www.sefaria.org/api/v2/raw/index/" + encodeURIComponent(j.index), { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+        .then((r) => r.json()).catch(() => ({}));
+      if (Array.isArray(ix?.categories)) out.add([...ix.categories, j.index].join("/"));
+    }
+    if (out.size) break;
+  }
+  // the search keeps a commentary's place in another form than the table of contents: "Tanakh/Rishonim on Tanakh/Ramban" is searched as
+  // "Tanakh Commentary/Rishonim on Tanakh/Ramban" (27.11). Both are sent; a filter that matches nothing costs nothing
+  for (const p of [...out]) { const s = p.split("/"); if (s.length > 2 && / on /.test(s[1])) out.add(s[0] + " Commentary/" + s.slice(1).join("/")); }
+  const paths = [...out].slice(0, 10);
+  await admin.from("source_cache").upsert({ key, text: JSON.stringify(paths), created_at: new Date().toISOString() });
+  return paths;
+}
+// the longest of the first three words that names an author or a book; the rest of the words are the search
+async function sefBooks(admin: any, q: string): Promise<{ paths: string[]; rest: string } | null> {
+  const w = q.split(" ");
+  for (let n = Math.min(3, w.length - 1); n >= 1; n--) {
+    const name = w.slice(0, n).join(" ");
+    if (name.replace(/["״׳']/g, "").length < 3) continue;
+    const paths = await sefPaths(admin, name).catch(() => []);
+    if (paths.length) return { paths, rest: w.slice(n).join(" ") };
+  }
+  return null;
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return reply("ok");
   try {
@@ -138,15 +187,27 @@ Deno.serve(async (req) => {
       const key = "sefaria:" + size + ":" + q;
       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
-      const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
+      // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":
+      // "איפה הרמב״ם כותב על ארץ ישראל" found nothing, the whole library's first places were not his)
+      const by = await sefBooks(admin, q);
+      const send = (query: string, filters: string[]) => fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
         headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-        body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true }) });
+        body: JSON.stringify({ query, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true,
+          ...(filters.length ? { filters, filter_fields: filters.map(() => "path") } : {}) }) });
+      let inBy = !!(by && by.rest.length > 1);
+      let r = inBy ? await send(by!.rest, by!.paths) : await send(q, []);
+      if (inBy && r.ok) {
+        const j0 = await r.clone().json().catch(() => ({}));
+        if (!(j0?.hits?.hits || []).length) { r = await send(q, []); inBy = false; }   // nothing in his books: the whole library, as before
+      }
       if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
       const j = await r.json().catch(() => ({}));
       const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string }[] = [];
       for (const x of j?.hits?.hits || []) {
         const s = x?._source || {}, ref = String(s.ref || ""), he = String(s.heRef || ref);
         if (!ref || seen.has(ref)) continue;
+        // his books, not what was written on them ("ביאור שטיינזלץ על משנה תורה"), unless a commentary was asked for itself
+        if (inBy && /\/Commentary\//.test(String(s.path || "")) && !by!.paths.some((p) => /\/Commentary\//.test(p))) continue;
         seen.add(ref);
         const text = String(s.exact || s.naive_lemmatizer || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
         results.push({ ref, heRef: he, text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") });
