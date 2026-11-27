@@ -378,7 +378,18 @@
     var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
     // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
     // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
-    if (!document.hidden && document.hasFocus() && partner) {
+    // "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026, instead of the checks there): a tiny light circle with each member's
+    // letter on the edge of the last message he read; it moves on as he reads. The same "reads" rows as the checks (update-48: only the
+    // members of this chat see them). Not mine, and not on a message he wrote himself
+    var group = !s.public && s.members.length > 2, readAt = {};
+    if (group) s.members.forEach(function (id) {
+      var t = id === state.me ? 0 : (state.reads[id] || {})[key] || 0, last = null;
+      // writing is reading too: his own newest message counts as read up to there
+      if (id !== state.me) s.messages.forEach(function (x) { if (x.author === id && !x.deleted && x.ts > t) t = x.ts; });
+      if (t) s.messages.forEach(function (x) { if (!x.deleted && !x.pending && x.ts <= t) last = x; });
+      if (last && last.author !== id) (readAt[last.id] = readAt[last.id] || []).push(id);
+    });
+    if (!document.hidden && document.hasFocus() && (partner || group)) {
       var lastIn = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > lastIn) lastIn = m.ts; });
       if (lastIn > readTs(key) && ui.unreadHold !== key) markRead(key);   // not right after the member marked it unread
     }
@@ -405,6 +416,7 @@
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
             h("div", { class: "bx" },
+              readAt[m.id] ? readDots(readAt[m.id]) : null,
               mine || cont ? null : h("div", { class: "who" }, nameBtn(m.author)),
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
               q ? quoteBlock(q, target ? target.id : null, "") : null,
@@ -439,6 +451,13 @@
       typingFill(h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite" }), s),
       barSig(h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock)))
     );
+  }
+  // the circles of who read up to here: up to four, then a small "+N"; the name on the pointer
+  function readDots(ids) {
+    var show = ids.slice(0, 4), rest = ids.slice(4), name = function (id) { return user(id).name; };
+    return h("span", { class: "rd-dots", role: "img", "aria-label": "קראו עד כאן: " + ids.map(name).join(", ") },
+      show.map(function (id) { var hu = avHue(id); return h("span", { class: "rd-dot", title: name(id), style: "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"), text: name(id).charAt(0) }); }),
+      rest.length ? h("span", { class: "rd-more", title: rest.map(name).join(", "), text: "+" + rest.length }) : null);
   }
   // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one
   // on the screen, with the cursor, the selection and the half-typed word in it

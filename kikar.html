@@ -4631,6 +4631,17 @@ html body .chat-panel .typing-note:empty { background: transparent; filter: none
 html body .chat-panel .typing-note:empty::before { content: none; }
 
 html body #dock .chat-panel .typing-note { --tn-start: 50px; }
+
+/* "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026): "עיגול קטנטן על קצה הבועה, חוץ מעיגול הפרופיל", "יותר בהיר".
+   Each member's own pastel and letter, small and light, resting on the bubble's lower edge on its left side (the marks are on its right);
+   several stand in a short row, then "+N". The bubble keeps room under it so the next one is not covered */
+.chat-panel .bubble .rd-dots { position: absolute; bottom: -8px; left: 8px; z-index: 2; display: inline-flex; gap: 2px; align-items: center; direction: ltr; pointer-events: auto; }
+.chat-panel .bubble .rd-dot { width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center; box-sizing: border-box;
+  background: var(--avp, #f1f3fa); color: color-mix(in srgb, var(--av, var(--accent)) 70%, var(--surface)); border: 1px solid color-mix(in srgb, var(--av, var(--accent)) 22%, var(--surface));
+  font: 600 .52rem/1 var(--f-body); box-shadow: 0 0 0 1.5px var(--surface); cursor: default; }
+.chat-panel .bubble .rd-more { font-size: .62rem; color: var(--muted); padding-inline: 3px; line-height: 15px; cursor: default; }
+.chat-panel .bubble:has(.rd-dots) { margin-bottom: 9px; }
+.chat-panel .bubble:has(.rd-dots):has(.react-pills) { margin-bottom: 12px; }
 /* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
    right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
    letter opens its line in the margin. The pointer on either lights both in a soft blue */
@@ -15021,7 +15032,18 @@ function renderThreadBody(s, t) {
     var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
     // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
     // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
-    if (!document.hidden && document.hasFocus() && partner) {
+    // "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026, instead of the checks there): a tiny light circle with each member's
+    // letter on the edge of the last message he read; it moves on as he reads. The same "reads" rows as the checks (update-48: only the
+    // members of this chat see them). Not mine, and not on a message he wrote himself
+    var group = !s.public && s.members.length > 2, readAt = {};
+    if (group) s.members.forEach(function (id) {
+      var t = id === state.me ? 0 : (state.reads[id] || {})[key] || 0, last = null;
+      // writing is reading too: his own newest message counts as read up to there
+      if (id !== state.me) s.messages.forEach(function (x) { if (x.author === id && !x.deleted && x.ts > t) t = x.ts; });
+      if (t) s.messages.forEach(function (x) { if (!x.deleted && !x.pending && x.ts <= t) last = x; });
+      if (last && last.author !== id) (readAt[last.id] = readAt[last.id] || []).push(id);
+    });
+    if (!document.hidden && document.hasFocus() && (partner || group)) {
       var lastIn = 0; s.messages.forEach(function (m) { if (m.author !== state.me && !m.deleted && m.ts > lastIn) lastIn = m.ts; });
       if (lastIn > readTs(key) && ui.unreadHold !== key) markRead(key);   // not right after the member marked it unread
     }
@@ -15048,6 +15070,7 @@ function renderThreadBody(s, t) {
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
             h("div", { class: "bx" },
+              readAt[m.id] ? readDots(readAt[m.id]) : null,
               mine || cont ? null : h("div", { class: "who" }, nameBtn(m.author)),
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
               q ? quoteBlock(q, target ? target.id : null, "") : null,
@@ -15082,6 +15105,13 @@ function renderThreadBody(s, t) {
       typingFill(h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite" }), s),
       barSig(h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock)))
     );
+  }
+  // the circles of who read up to here: up to four, then a small "+N"; the name on the pointer
+  function readDots(ids) {
+    var show = ids.slice(0, 4), rest = ids.slice(4), name = function (id) { return user(id).name; };
+    return h("span", { class: "rd-dots", role: "img", "aria-label": "קראו עד כאן: " + ids.map(name).join(", ") },
+      show.map(function (id) { var hu = avHue(id); return h("span", { class: "rd-dot", title: name(id), style: "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"), text: name(id).charAt(0) }); }),
+      rest.length ? h("span", { class: "rd-more", title: rest.map(name).join(", "), text: "+" + rest.length }) : null);
   }
   // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one
   // on the screen, with the cursor, the selection and the half-typed word in it
