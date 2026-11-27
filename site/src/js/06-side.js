@@ -302,7 +302,7 @@
       item("__unread", icon("unreadDot"), "לא נקראו", unreadAll()),   // unread messages, = "הפורום" + "בית המדרש" in the top bar (the numbers rule)
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
-      isAdmin() && FEATURES.admin ? item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); }) : null,
+      isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
       // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here
       (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation

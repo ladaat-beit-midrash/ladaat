@@ -8,10 +8,14 @@
 .ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
 .ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
 .ofm-meta { font-size: .82rem; color: var(--o-muted); }
+/* the health line (Moshe 28.11.2026): one quiet line under the bar, a small status dot as on the map, its height kept before the answer */
+.ofm-health { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; font-size: .84rem; color: var(--o-ink); }
+.ofm-health > b { flex: none; width: 6px; height: 6px; border-radius: 50%; }
+.ofm-health-when { color: var(--o-muted); font-size: .78rem; margin-inline-start: 6px; }
 .ofm-back { order: -1; background: none; border: 0; padding: 0; font: inherit; font-size: .86rem; color: var(--o-chief); cursor: pointer; }
 .ofm-back:hover { text-decoration: underline; }
 .ofm-calm { color: var(--o-muted); padding: 16px 2px; }
-.ofm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 16px; }
+.ofm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 12px; }
 .ofm-canvas { background: var(--o-card); border: 1px solid #e3e8ee; border-radius: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0;
   background-image: radial-gradient(#edf0f4 1px, transparent 1px); background-size: 16px 16px; }
 .ofm svg { display: block; max-width: none; margin-inline: auto; }

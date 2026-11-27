@@ -52,6 +52,21 @@
     var since = officeSeen()[id] || 0;
     return (OFFICE.chat || []).filter(function (c) { return c.node === id && c.side === "office" && new Date(c.at).getTime() > since; }).length;
   }
+  // Moshe 28.11.2026 (פנייה 0690d63a): "תיצור כפתור ישיר לצאט בשורה שלך בסרגל הימני": on the row "ניהול" of the side bar, a small quiet
+  // speech bubble, as on the rows of "החבר'ה שלי" (circleRow, 06), opens "המשרד" on the conversation with the chief manager, ready to write
+  function officeChiefRow(li) {
+    li.classList.add("circle-li");
+    var n = officeUnread("chief"), on = ui.space === "__office" && OFFICE.sel === "chief";
+    li.appendChild(h("button", { class: "circle-chat" + (n ? " has-new" : ""), type: "button", "aria-current": on ? "true" : "false",
+      title: "שיחה עם המנהל הראשי" + (n ? " · " + n + " תשובות שלא נקראו" : ""), "aria-label": "שיחה עם המנהל הראשי",
+      onclick: function () {
+        if (OFFICE.sel !== "chief") { OFFICE.draft = ""; OFFICE.asTask = false; }
+        OFFICE.sel = "chief";
+        if (ui.space !== "__office") { OFFICE.at = 0; go("__office"); toTop(); } else officePick("chief");
+        setTimeout(function () { var ta = document.querySelector(".ofm-compose textarea"); if (ta) ta.focus({ preventScroll: true }); }, 60);
+      } }, icon("chat"), n ? h("span", { class: "cc-n", text: String(n) }) : null));
+    return li;
+  }
   function officeFetch(withMap) {
     var c = window.LADAAT_DB.client;
     return Promise.all([
@@ -63,7 +78,42 @@
       if (r[0]) { OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] }; try { localStorage.setItem("ladaat-office-map", JSON.stringify(OFFICE.map)); } catch (e) {} }
       OFFICE.tasks = r[1].data || [];
       OFFICE.chat = (r[2].data || []).reverse();
+      if (withMap) officeHealthFetch(c);
     });
+  }
+  // ---- the health line (Moshe 28.11.2026, "8. כן, מאשר"): one line, "האתר תקין" or how many faults there were in the last day. The
+  // errors members' pages reported (client_errors) are counted here; the deploys that stopped and the night's tests come once a day from
+  // the chief manager's computer (site/tools/health-line.js, settings 'office_health', update-257). Read with the map, never in the
+  // quick five-second look, and a failure only leaves the line as it was ----
+  function officeHealthFetch(c) {
+    Promise.all([
+      c.from("settings").select("value").eq("key", "office_health").maybeSingle(),
+      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString())
+    ]).then(function (r) {
+      OFFICE.health = { daily: r[0].error ? null : (r[0].data && r[0].data.value) || null, errors: r[1].error ? null : r[1].count || 0 };
+      var el = document.querySelector(".ofm-health"); if (el) el.replaceWith(officeHealthLine());
+    }, function () {});
+  }
+  function officeHealthLine() {
+    var hl = OFFICE.health;
+    if (!hl) return h("div", { class: "ofm-health" }, h("b", { style: "background:" + OFFICE_ST.off[1] }), h("span", { text: "בודק את מצב האתר…" }));
+    var d = hl.daily, fresh = !!(d && d.at && Date.now() - new Date(d.at).getTime() < 36 * 3600000);
+    var stops = fresh && d.deploys ? d.deploys.stops || 0 : 0, night = fresh && d.nightly && d.nightly.ok === false;
+    var parts = [];
+    if (hl.errors) parts.push(hl.errors === 1 ? "שגיאה אחת בדפים של חברים" : hl.errors + " שגיאות בדפים של חברים");
+    if (stops) parts.push(stops === 1 ? "העלאה אחת שנעצרה" : stops + " העלאות שנעצרו");
+    if (night) parts.push("בדיקות הלילה נכשלו");
+    var n = (hl.errors || 0) + stops + (night ? 1 : 0);
+    var known = fresh && hl.errors !== null;
+    var text = !n ? (known ? "האתר תקין. ב-24 השעות האחרונות לא היו תקלות" : "לא ידוע על תקלות ב-24 השעות האחרונות") : (n === 1 ? "תקלה אחת" : n + " תקלות") + " ב-24 השעות האחרונות: " + parts.join(" · ");
+    var hm = function (t) { return new Date(t).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }); };
+    var when = fresh ? "ההעלאות ובדיקות הלילה נבדקו ב-" + hm(d.at) : d && d.at ? "ההעלאות ובדיקות הלילה לא נבדקו מאז " + hm(d.at) : "ההעלאות ובדיקות הלילה עוד לא נבדקו";
+    if (fresh && (!d.nightly || d.nightly.ok == null)) when += " · אין נתון על בדיקות הלילה";
+    if (hl.errors === null) when = "השגיאות אצל החברים לא נקראו כרגע · " + when;
+    var tip = [fresh && d.deploys && d.deploys.last ? "ההעלאה האחרונה שנעצרה: " + d.deploys.last : "", fresh && d.nightly && d.nightly.note ? "בדיקות הלילה: " + d.nightly.note : ""].filter(Boolean).join("\n");
+    return h("div", { class: "ofm-health", title: tip || null },
+      h("b", { style: "background:" + (n ? OFFICE_ST.busy[1] : known ? OFFICE_ST.ok[1] : OFFICE_ST.off[1]) }),
+      h("span", { text: text }), h("span", { class: "ofm-health-when", text: when }));
   }
   function officeSig() {
     return (OFFICE.chat || []).map(function (c) { return c.id + c.status + (c.task || ""); }).join(",") + "|" + (OFFICE.tasks || []).map(function (t) { return t.id + t.status; }).join(",");
@@ -75,6 +125,7 @@
     if (!LIVE) {
       OFFICE.map = OFFICE.map || OFFICE_DEMO; OFFICE.tasks = OFFICE.tasks || [];
       OFFICE.chat = OFFICE.chat || [{ id: 1, node: "chief", side: "office", body: "כאן אפשר לכתוב לי ישירות. אני רואה כל הודעה תוך חצי דקה, ועונה כאן.", at: new Date(Date.now() - 36e5).toISOString(), status: "seen" }];
+      OFFICE.health = OFFICE.health || { errors: 0, daily: { at: new Date(Date.now() - 3 * 36e5).toISOString(), deploys: { stops: 0, last: null }, nightly: { ok: true, note: "הכול עבר" } } };
       OFFICE.at = Date.now(); return;
     }
     if (!window.LADAAT_DB || !window.LADAAT_DB.client) return;
@@ -446,7 +497,7 @@
       h("h1", { text: "מפת המשרד" }),
       h("span", { class: "ofm-meta", text: (m && m.updated ? "מעודכן ל-" + dfmt.format(new Date(m.updated).getTime()) + " · " : "") + "לחיצה על רכיב פותחת את הפרטים שלו ואת השיחה איתו" }));
     // the first visit on this computer, before the server answers: the same frame, with its places kept, and the words inside it
-    if (!m) return h("div", { class: "main ofm" }, bar,
+    if (!m) return h("div", { class: "main ofm" }, bar, officeHealthLine(),
       h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas ofm-wait" }, h("div", { class: "ofm-calm", text: OFFICE.failed ? "המפה לא נטענה כרגע. נסה שוב בעוד רגע." : "טוען…" })),
         h("aside", { class: "ofm-aside" })));
     var aside = h("aside", { class: "ofm-aside" });
@@ -455,7 +506,7 @@
       ["owner", "chief", "dept", "sub", "test", "doc", "proc"].map(function (k) { return h("span", null, h("i", { style: "background:" + OFFICE_TYPE[k][1] }), OFFICE_TYPE[k][0]); }),
       h("span", null, h("i", { class: "future" }), "עתידי"),
       ["ok", "busy", "off"].map(function (k) { return h("span", null, h("b", { style: "background:" + OFFICE_ST[k][1] }), k === "off" ? "מחכה, בבנייה או בארכיון" : OFFICE_ST[k][0]); }));
-    var page = h("div", { class: "main ofm" }, bar,
+    var page = h("div", { class: "main ofm" }, bar, officeHealthLine(),
       h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas" }, officeSvg(m, officeAvail())), aside),
       legend);
     setTimeout(officeBadges, 0);
