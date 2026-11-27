@@ -98,7 +98,11 @@
       if (opts && opts.id) attrs.id = opts.id;
       var el = h("section", attrs,
         h("div", { class: "gl-card-head" }, h("div", null, h("h3", { text: tx.title }), h("p", { text: tx.sub })),
-          opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) { ui.glancePer[key] = v; el.replaceWith(build()); })),
+          // the card is drawn again, and the keyboard stays on the period just chosen (the cross-model review, 27.11.2026)
+          opts && opts.noPeriod ? null : glPeriodSeg(per, function (v) {
+            ui.glancePer[key] = v; var nu = build(); el.replaceWith(nu);
+            var b = nu.querySelector('.gl-seg button[aria-pressed="true"]'); if (b) b.focus({ preventScroll: true });
+          })),
         body(glSince(per), per));
       return el;
     }
@@ -181,6 +185,7 @@
     return e;
   }
   var NET_KINDS = [["r", "תגובות בדיונים", ""], ["t", "תיוגים", "5 4"], ["l", "סימונים", "1.5 4"]];
+  var netPos = {};
   function netMap(since, per) {
     var W = 760, H = 400, SVG = "http://www.w3.org/2000/svg";
     var edges = glEdges(glItems(since)), deg = {};
@@ -194,6 +199,11 @@
       var ang = i / ids.length * Math.PI * 2;
       return nodes[id] = { id: id, x: W / 2 + Math.cos(ang) * 140, y: H / 2 + Math.sin(ang) * 110, vx: 0, vy: 0, r: 14, ph: i * 1.7 };   // the same size for everyone: no message numbers on this map (they are for the management's map only)
     });
+    // the same members and the same ties as the last drawing: the places settled then are used again, without the whole settling
+    // (the cross-model review, 27.11.2026: with hundreds of members it would weigh on every opening)
+    var nkey = links.map(function (l) { return l.a + "-" + l.b + ":" + l.w; }).sort().join(","), kept = netPos.key === nkey ? netPos.at : null;
+    if (kept) list.forEach(function (n) { n.x = kept[n.id][0]; n.y = kept[n.id][1]; });
+    else {
     // settle the layout before drawing: repulsion between all, springs along the lines, a pull to the middle
     for (var it = 0; it < 260; it++) {
       list.forEach(function (a) { list.forEach(function (b) {
@@ -215,6 +225,8 @@
       var a = k === "x" ? 70 : 40, b = k === "x" ? W - 70 : H - 46;
       list.forEach(function (n) { n[k] = hi - lo < 1 ? (a + b) / 2 : a + (n[k] - lo) / (hi - lo) * (b - a); });
     });
+    netPos = { key: nkey, at: {} }; list.forEach(function (n) { netPos.at[n.id] = [n.x, n.y]; });
+    }
     function el(tag, attrs) { var e = document.createElementNS(SVG, tag); Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
     var svg = el("svg", { class: "net-map", viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "מפת הקשרים בין חברי בית המדרש" });
     // one connection per pair: a soft curve that is thin at both members and fuller in its middle (a filled crescent, not a stroke),

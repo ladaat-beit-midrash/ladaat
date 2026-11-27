@@ -17,8 +17,8 @@
 /* Moshe 19.11.2026 (his choices 1 and 3): fully present in the site's blue, on a very light blue with a thin line; and as the page opens one soft
    breath of a halo, about two seconds, then it stays still. No breath when motion is off */
 @keyframes bf-breathe { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 45% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent), 0 0 14px 2px color-mix(in srgb, var(--accent) 18%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .bug-flag, .bug-flag .bf-tip { transition: none; } .bug-flag { animation: none; } }
-.sw-still .bug-flag, .sw-still .bug-flag .bf-tip { transition: none; } .sw-still .bug-flag { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bug-flag, .bug-flag .bf-tip, .bf-bar, html.bf-picking .bf-bar { transition: none; } .bug-flag { animation: none; } }
+.sw-still .bug-flag, .sw-still .bug-flag .bf-tip, .sw-still .bf-bar, html.bf-picking.sw-still .bf-bar, .sw-still html.bf-picking .bf-bar { transition: none; } .sw-still .bug-flag { animation: none; }
 .bug-flag[hidden], .bf-box[hidden] { display: none; }
 .bf-bar { position: fixed; top: 0; inset-inline: 0; z-index: 61; background: var(--accent); color: var(--head-ink); text-align: center;
   padding: 9px; font-size: .92rem; transform: translateY(-100%); visibility: hidden; transition: transform .2s var(--m-out), visibility 0s .2s; }
