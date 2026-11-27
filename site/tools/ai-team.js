@@ -3,9 +3,10 @@
 // commits, deploys or runs SQL: this tool only prints and saves its answer. The keys stay in Supabase, behind the function aiteam.
 //
 //   node site/tools/ai-team.js --model cerebras:qwen --task task.md --files site/src/js/17-forum-posts.js,site/src/css/02-type-header.css
-//        [--mode diff|draft|review|scan|text] [--max 4000] [--temp 0.2] [--effort none|low|medium|high] [--staging]
+//        [--mode diff|draft|review|scan|text|critic] [--max 4000] [--temp 0.2] [--effort none|low|medium|high] [--staging]
 //   node site/tools/ai-team.js --review <id> --verdict accepted|partial|rejected --fixed "what the worker changed"
 //   node site/tools/ai-team.js --review-last --verdict ... --fixed "..."   the newest call still waiting for a verdict
+//   node site/tools/ai-team.js --mode critic --task <הצעה.md>   "the critic before Moshe": the proposal against his rules; "עובר" or a list
 //   node site/tools/ai-team.js --stats [--days 7]              per model and kind: calls, failures, acceptance (the weekly scan)
 //   node site/tools/ai-team.js --retire-old                    once: calls waiting a day and more become "לא נבדק (ישן)"
 //   A busy model (429/502/503/546) is tried once more, then the next one in FALLBACK (--no-fallback to stop). More than 10 calls waiting
@@ -81,6 +82,9 @@ const MODES = {
   diff: "Return ONLY a unified diff (git format, paths as given, enough context lines to apply with `git apply`) that does the task. Touch only what the task needs. Keep the file's style: two-space indent, ES5-style `var`/`function` in site/src/js, English code comments. No explanations outside the diff, except one short line before it if something is uncertain.",
   draft: "Write the requested code as a draft the reviewer will adapt. Keep the project's style. Code first, then at most five short bullet notes on assumptions.",
   review: "Review the code for real bugs only (wrong behaviour, crashes, races, security, privacy leaks). For each: file:line, what goes wrong, a concrete fix. Numbered list, most severe first, at most 10. Say 'none' if none.",
+  critic: "Answer in Hebrew only. If nothing breaks a rule, the whole answer is the one word: עובר. Otherwise a numbered list, one line each: " +
+    "the rule (its number or name in the documents), what in the proposal breaks it (quote it), and the fix in a few words. Only real breaks of the " +
+    "written rules; no taste, no praise, no summary.",
   text: "Answer in prose, in the language the task asks for, in exactly the format the task asks for. No code unless the task asks for code.",
   scan: "Scan the files for the issue described in the task. Output a numbered list: file:line, what you found, why it matters. Short. Say 'none' if none.",
 };
@@ -134,6 +138,32 @@ function ledger() {
   return { lines, rows };
 }
 const DAY = 24 * 3600 * 1000;
+// --mode critic, "the critic before Moshe" (the structure review, recommendation 4, stage A, the manager approved 27.11.2026): a proposal
+// (its words, and the HTML of its mockup, pasted into the task file) against Moshe's binding rules and what he already turned down. It does not
+// decide: every mockup to the manager carries its line ("המבקר: עובר", or what was fixed), and Moshe still sees all. Stage B (the picture
+// itself) needs the aiteam function to take an image, and the manager's deploy
+const CRITIC_DOCS = [
+  ["כללי העיצוב המחייבים", "עובדים/כללי-עיצוב.md", null],
+  ["בלי תבניות AI (משה, 27.11)", "מנהל/הנחיה-דוח-מסירה-27-11.md", /^## ב/],
+  ["החלטות של משה בעיצוב", "מנהל/העברה/עיצוב.md", /^## 5\. /],
+  ["החלטות של משה בעוזר AI, ומה נפסל", "מנהל/העברה/עוזר-AI.md", /^## (5|10)\. /],
+];
+function criticInput(task) {
+  const docs = CRITIC_DOCS.map(([name, rel, re]) => {
+    const t = fs.readFileSync(path.join(ROOT, "משרד", rel), "utf8").replace(/\r\n/g, "\n");
+    const part = re ? t.split(/\n(?=## )/).filter((p) => re.test(p.split("\n")[0])).join("\n") : t;
+    if (SECRET_LIKE.test(part)) throw new Error("במסמך " + rel + " יש משהו שנראה כמו מפתח. לא נשלח");
+    return "=== " + name + " ===\n" + part.trim();
+  }).join("\n\n");
+  return "אתה ״המבקר שלפני הבעלים״ של ״לדעת״, בית מדרש מקוון בעברית, למחשב בלבד. לפני שהצעה מגיעה לבעלים, אתה בודק אותה מול הכללים שלו " +
+    "ומול מה שהוא כבר פסל, שכתובים למטה. אינך מכיר את המשימה, ואינך צריך: בדוק רק את מה שמוצג.\n" +
+    "חפש במיוחד: חץ (← → ↩ ››) בכפתור, בקישור או בכותרת; גרדיאנט, זוהר, פס צבעוני בראש כרטיס; אימוג'י או סמל לקישוט; מסגרת, משבצת או רקע לבן " +
+    "סביב תוכן; כפתור כחול מלא לפעולה קטנה, או כפתור שלא דומה לשכניו; יותר מפעולה ראשית אחת, או עומס; לשון רבים (אתם, בואו) במקום פנייה ליחיד; " +
+    "ניסוח שיווקי, פאתוס או ״חוויה״; צבע שאינו הכחול והזהב העדין; ״רשת חברתית״ או ״חרדי״; שמות מנועים (Gemini, Claude) בעמוד של חבר; " +
+    "אזכור ״נשואים״ בטקסט שרווק רואה; וכל דבר שכתוב למטה שנפסל.\n" +
+    "החלטה מאוחרת של הבעלים גוברת על מוקדמת ממנה (לפי התאריך שלידה). החלטה שחלה על דבר אחר אינה הפרה.\n\n" +
+    "=== ההצעה לבדיקה ===\n" + task.trim() + "\n\n" + docs + "\n\nOUTPUT: " + MODES.critic;
+}
 // the order a call moves on in when its model is busy (Moshe's structure review, recommendation 2, the manager approved 27.11.2026)
 const FALLBACK = ["gemini:flash", "gemini:flash-lite", "groq:gpt-oss", "cerebras:gpt-oss", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -184,13 +214,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     fs.writeFileSync(LOG, lines.join("\n")); console.log("עודכן " + id); return;
   }
 
-  const model = opt("model"), taskFile = opt("task"), mode = String(opt("mode", "diff"));
-  if (!model || !taskFile) throw new Error("--model <provider:model> --task <file> [--files a,b] [--mode diff|draft|review|scan|text]");
-  if (!MODES[mode]) throw new Error("--mode diff | draft | review | scan | text");
+  const mode = String(opt("mode", "diff")), model = opt("model") || (mode === "critic" ? "gemini:flash" : null), taskFile = opt("task");
+  if (!model || !taskFile) throw new Error("--model <provider:model> --task <file> [--files a,b] [--mode diff|draft|review|scan|text|critic]");
+  if (!MODES[mode]) throw new Error("--mode diff | draft | review | scan | text | critic");
   const task = fs.readFileSync(path.resolve(ROOT, taskFile), "utf8");
   if (SECRET_LIKE.test(task)) throw new Error("בקובץ המשימה יש משהו שנראה כמו מפתח. לא נשלח");
   const files = opt("files") ? readFiles(String(opt("files")).split(",").map((s) => s.trim()).filter(Boolean)) : [];
-  const user = "TASK:\n" + task.trim() + "\n\n" + files.map((f) => "=== FILE " + f.rel + " ===\n" + f.text).join("\n\n") + "\n\nOUTPUT: " + MODES[mode];
+  const user = mode === "critic" ? criticInput(task)
+    : "TASK:\n" + task.trim() + "\n\n" + files.map((f) => "=== FILE " + f.rel + " ===\n" + f.text).join("\n\n") + "\n\nOUTPUT: " + MODES[mode];
 
   // no new task while more than 10 calls wait a day and more for a verdict (recommendation 2): the ledger is what the routing learns from
   const waiting = ledger().rows.filter((r) => r.verdict === "ממתין לבדיקה" && Date.now() - r.at > DAY);
@@ -204,7 +235,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const newId = () => new Date().toISOString().replace(/[-:T]/g, "").slice(2, 14) + "-" + crypto.randomBytes(2).toString("hex");
   const nowHe = () => new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", hour12: false }).slice(0, 17);
   // a busy model: one more try (a minute after 429, ten seconds after 502/503/546), then the next model of FALLBACK, unless --no-fallback
-  const chain = opt("no-fallback") ? [model] : [model].concat(FALLBACK.slice(Math.max(0, FALLBACK.indexOf(model) + 1)).filter((m) => m !== model));
+  // the critic sends the rules with every call (some 20,000 letters): only models with room for that per minute, and Hebrew of their own
+  const order = mode === "critic" ? ["gemini:flash", "gemini:flash-lite", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"] : FALLBACK;
+  const chain = opt("no-fallback") ? [model] : [model].concat(order.slice(Math.max(0, order.indexOf(model) + 1)).filter((m) => m !== model));
   let r, used = model, id;
   for (const m of chain) {
     for (let t = 0; t < 2; t++) {
