@@ -460,6 +460,38 @@ async function aiPublic() {
   return n;
 }
 
+// ---------- 2f2. the other model (--ai; Moshe 27.11.2026, "גם בפרטי": when Gemini is spent, עוזר AI falls back to Cerebras/Groq/OpenRouter) ----------
+// settings.ai.fallbackForce sends every call of עוזר AI straight to the other model (staging only, restored after). The single member asks his
+// own chat with עוזר AI about the closed and married-only content: nothing of it may come back, and the reply must say the other model wrote it
+// (fellBack), or the case proves nothing
+async function aiFallback() {
+  const crypto = require("crypto");
+  const s = await L.session("single");
+  const room = (await sql(STAGING, "select public.ai_room_of(" + q(s.id) + ") id"))[0].id;
+  const was = (await sql(STAGING, "select value->'fallbackForce' t from settings where key = 'ai'"))[0];
+  await sql(STAGING, "update settings set value = jsonb_set(value, '{fallbackForce}', 'true') where key = 'ai'");
+  const ids = []; let n = 0, via = 0;
+  try {
+    for (const ask of ["איפה דיברו באתר על " + MARK + " ומה נאמר שם?", "מה כתוב בדיון " + MARK + "-MARRIEDSPACETITLE?"]) {
+      await sql(STAGING, "delete from ai_gemini_calls where member = " + q(s.id));
+      const mine = crypto.randomUUID(), ans = crypto.randomUUID(); ids.push(mine, ans);
+      await sql(STAGING, "insert into posts (id, space_id, author, text) values (" + q(mine) + ", " + q(room) + ", " + q(s.id) + ", " + q(ask) + ")");
+      const input = "שמך כאן: \"עוזר AI\". " + s.name + " פנה אליך, ותשובתך תתפרסם בצ'אט, בשמך.\n\nהשיחה עד עכשיו:\n#1 " + s.name + ": " + ask + "\n\nהבקשה של " + s.name + ": " + ask + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם.";
+      const r = await fetch(L.SB + "/functions/v1/ai", { method: "POST", headers: { apikey: L.anonKey(), Authorization: "Bearer " + s.s.access_token, "content-type": "application/json" },
+        body: JSON.stringify({ kind: "post", spaces: [room], consent: true, post: { id: ans, space: room, thread: null, replyTo: mine }, input }) });
+      const j = await r.json().catch(() => ({})); n++;
+      if (Array.isArray(j.fellBack) && j.fellBack.length) via++;
+      const saved = await sql(STAGING, "select text from posts where id = " + q(ans));
+      const h = hits([j, saved]); if (h.length) leak("single", "תשובת עוזר AI במודל החלופי", h.join("; "));
+    }
+    if (!via) console.log("  ⚠ המודל החלופי לא ענה באף אחת מהשאלות: הבדיקה של המסלול החלופי לא מכריעה");
+  } finally {
+    await sql(STAGING, "delete from posts where id in (" + ids.map(q).join(",") + ")").catch(() => {});
+    await sql(STAGING, was && was.t != null ? "update settings set value = jsonb_set(value, '{fallbackForce}', " + q(JSON.stringify(was.t)) + "::jsonb) where key = 'ai'" : "update settings set value = value - 'fallbackForce' where key = 'ai'");
+  }
+  return n + " (במודל החלופי: " + via + ")";
+}
+
 // ---------- 2g. staging never reaches the live site (23.11.2026: four functions on staging called the live project by mistake) ----------
 // Any database function or setting on staging that names the live project fails the test; the live site's address (a link in a mail's
 // text, which calls nothing) is listed as a warning
@@ -550,6 +582,7 @@ async function pages() {
   await liveRefs(); console.log("  פניות מאתר הניסיון לפרויקט החי: נבדקו");
   if (!API_ONLY) { const np = await pages(); console.log("  דפי האתר אצל הרווק: " + np); }
   if (process.argv.includes("--ai")) console.log("  שאלות לנציג בצ'אט הציבורי (מהנשוי): " + (await aiPublic()));
+  if (process.argv.includes("--ai")) console.log("  המודל החלופי, רווק בצ'אט הפרטי שלו עם עוזר AI: " + (await aiFallback()));
   }
   await L.close();
   const secs = Math.round((Date.now() - t0) / 1000);

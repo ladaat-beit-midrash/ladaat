@@ -616,7 +616,10 @@ function dropFalseFix(t: string): string {
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
   // the member's length comes last, after the management's own texts too, so a "שורה עד שלוש" above never wins over "תפרט" (Moshe 27.11.2026)
-  const last = kind === "post" || kind === "postChat" ? "אורך, לפני הכול: אם החבר ביקש קצר או ארוך, עשה כפי שביקש, גם אם כתוב למעלה אחרת." : "";
+  // "מה עוד פתוח" (Moshe approved 27.11.2026, the fourth of the six tools): one closing line, only on a complex answer and only from what was read
+  const open = kind === "post" || kind === "postChat" ? "מה עוד פתוח: בסוף תשובה מורכבת, שיש בה כמה דעות או מקור שלא ברור, הוסף שורה אחת אחרונה שנפתחת ב״מה עוד פתוח:״, " +
+    "על מה שלא הוכרע או לא ברור, רק מתוך מה שקראת. בתשובה פשוטה, או כשהכול ברור, אל תוסיף אותה. היא לעולם אינה הצעה או שאלה אל החבר.\n" : "";
+  const last = kind === "post" || kind === "postChat" ? open + "אורך, לפני הכול: אם החבר ביקש קצר או ארוך, עשה כפי שביקש, גם אם כתוב למעלה אחרת." : "";
   return [pick("base"), ALWAYS, pick(kind), pick(route), last, json ? "Return only valid JSON, with no other text before or after it." : ""]
     .filter(Boolean).join("\n\n");
 }
@@ -699,6 +702,37 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
     return { text: cleanAI(text), tin: j.usageMetadata?.promptTokenCount || 0, tout: j.usageMetadata?.candidatesTokenCount || 0 };
   },
 };
+// the other model when Gemini is spent (Moshe 27.11.2026, through the chief: "גם בפרטי"). When Google's quota or rate stops a call of עוזר AI
+// (a member's question, in a chat, the side panel or a forum, the private chat with עוזר AI too), the same call goes to the model router:
+// Cerebras, then Groq, then OpenRouter's free models. What goes out: the question and the talk as Gemini gets them, members' names masked
+// (routeElsewhere); married-only material only when the asker may see it, exactly as for Gemini, since the same turns are sent. The same
+// rules hold there: ALWAYS and the prompt are in the system text, and the self check runs on the answer. The answer ends with the grey line
+// AI_FALLBACK_LINE, no company named. Not for the personal memory, when it is built: that stays with Gemini and Claude only (Moshe).
+// A background job never falls back (it goes on in its next run). OFF until settings.ai.fallback === true: on staging (27.11.2026, 19 questions
+// written for the test, none of a member) the other model (gpt-oss-120b) invented again and again: the נצי״ב "ראש ישיבת בר-אור", the רמב״ן born
+// "בברזיל", פרוזבול "מושג בתורת המוזיקה", אורז "שהכל" against the Peninei Halakhah it had read. Moshe's red line comes first: the chief decides
+const AI_FALLBACK_LINE = "נענה במודל חלופי";
+const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד כמה דקות.";
+{
+  const geminiOwn = PROVIDERS.gemini;
+  PROVIDERS.gemini = async (turns, system, json, b) => {
+    // settings.ai.fallbackForce === true (the staging site's tests only, privacy-leaks.js): straight to the other model, as if Gemini were spent
+    const gf = b?.gate as Gate | undefined;
+    try { if (gf?.c?.fallbackForce === true && gf.admin && !gf.bg && ["post", "ask"].includes(gf.kind)) throw new AIError("rate_limited", "forced"); return await geminiOwn(turns, system, json, b); }
+    catch (e) {
+      const g = b?.gate as Gate | undefined;
+      if (!g?.admin || (g.c?.fallback !== true && g.c?.fallbackForce !== true) || g.bg || !["post", "ask"].includes(g.kind) || !(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e;
+      // (the chief, 27.11.2026: "לא ממציאים קודם לכל דבר"): from what was read, every claim as an exact quote of it; the code checks the quotes
+      const sys2 = json ? system : system + "\n\nחובה: כל דבר שאתה כותב מתוך המקורות שלפניך, כתוב אותו כציטוט מדויק במירכאות ״…״, מילה במילה מתוך הלשון שם, ואחריו המקום. " +
+        "אל תכתוב שום טענה שאינה ציטוט כזה, חוץ ממשפט קישור קצר. אם הלשון אינה עונה על השאלה, כתוב רק ״לא מצאתי״.";
+      const r = await routeElsewhere(g.admin, g.c, "reason", turns, sys2, json).catch(() => null);
+      if (!r) throw e;
+      console.log("fallback via " + r.via);
+      (g as any).fellBack = [...new Set([...((g as any).fellBack || []), r.via])];
+      return { text: r.text, tin: r.tin, tout: r.tout };
+    }
+  };
+}
 
 // ---------- the answer as it is written (Moshe 18.11.2026) ----------
 // The browser listens on a Realtime broadcast channel named after the id it gave the answer; the server sends the whole text so far, at most
@@ -1449,6 +1483,7 @@ Deno.serve(async (req) => {
         } catch (e) { console.error("ask web", (e as Error)?.message); }
       }
     }
+    let routed = "";   // the decision's route, for the other model's rule after it
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -1504,6 +1539,7 @@ Deno.serve(async (req) => {
         && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
+      routed = what;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       else if (what === "talk") { /* the light model, below, from the talk itself */ }
       else if (what === "author" && authorAsk) {
@@ -1600,7 +1636,9 @@ Deno.serve(async (req) => {
           a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
           // nothing found: once more with the subject as the member wrote it, before "not found" (the scan, 27.11.2026: שי״ר, the נצי״ב and
           // "תורה תמימה" got "not found" with the router's long or changed query, and were found with the subject alone)
-          const subj = askSubject(mineText);
+          // a short follow-up ("ומה החיבור הידוע שלו?", "מי עוד?"): the subject of the member's question before it (the talk's context, 27.11.2026)
+          const follow = mineText.length < 70 && /(?:^|\s)ו?(?:הוא|היא|הם|זה|זאת|שלו|שלה|שלהם|עליו|עליה|עוד|שם)(?=\s|[?.!,]|$)/.test(mineText);
+          const subj = follow && prevAsk(turns, mineText) ? askSubject(prevAsk(turns, mineText)) : askSubject(mineText);
           if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && subj.length > 1 && subj !== wq && !WEB_ONLY_ASK.test(mineText)) {
             const w2 = await webAnswer(subj.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText), ask: mineText }).catch(() => null);
             if (w2) { a = { text: /^חיפשתי ברשת, ולא מצאתי/.test(w2.text) ? a.text : w2.text, tin: a.tin + w2.tin, tout: a.tout + w2.tout }; if (!/^חיפשתי ברשת, ולא מצאתי/.test(w2.text)) readMat = w2.mat || ""; }
@@ -1700,6 +1738,20 @@ Deno.serve(async (req) => {
       a = { ...a, text: ckText, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
     }
     if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
+    // (Moshe 27.11.2026, "גם בפרטי"): an answer written by the other model says so, in one small grey line at its end, with no company's name
+    // the other model answers only from what was read (the chief, 27.11.2026, after the staging check: it invented the נצי״ב, the רמב״ן, פרוזבול,
+    // and "שהכל" on rice against the source it had read). Nothing read, or a quote that is not in the reading: the honest failure, never its memory.
+    // The site's own data (stats, a search, what was missed, a report) and the talk itself are what it was given, not memory
+    if (!json && (gate as any).fellBack && a?.text && a.text !== AI_FAIL_TEXT && !["stats", "find", "catchup", "site", "talk"].includes(routed)) {
+      const plainQ = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳«»„“”]/g, "").replace(/\s+/g, " ").trim();
+      const honest = /^(?:לא מצאתי|חיפשתי ברשת, ולא מצאתי|פתחתי את|מצאתי את ״[^״]+״ באוצריא, אבל|ספריית אוצריא לא זמינה)/.test(a.text.trim()) || a.text.trim() === HALACHA_NONE;
+      const body = a.text.split("\n").filter((l) => !/^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא|למעשה, כדאי לשאול רב|מידע כללי מהרשת:)/.test(l.trim())).join("\n");
+      const quotes = [...body.matchAll(/[״"„“]([^״"„“”\n]{8,})[״"”]/g)].map((m) => plainQ(m[1]));
+      const readF = plainQ(readMat);
+      const ok = honest || (!!readF && quotes.length > 0 && quotes.every((x) => readF.includes(x)));
+      if (!ok) { console.log("fallback refused: " + (readF ? "quotes " + quotes.length : "nothing read") + " | " + routed); a = { ...a, text: AI_FALLBACK_FAIL }; }
+    }
+    if (!json && (gate as any).fellBack && a?.text && a.text !== AI_FAIL_TEXT && a.text !== AI_FALLBACK_FAIL) a = { ...a, text: a.text.trimEnd() + "\n\n" + AI_FALLBACK_LINE };
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
@@ -1722,7 +1774,7 @@ Deno.serve(async (req) => {
       const real = new Set((ppl || []).map((r: any) => String(r.name)));
       for (const [k, v] of Object.entries(body.names)) if (/^חבר \d{1,4}$/.test(k) && typeof v === "string" && real.has(v)) known[k] = v;
     }
-    const out: Record<string, unknown> = { text: kind === "post" ? a.text.replace(/\s*\[(לא ברור|\?)\]/g, "") : a.text, data, provider: via, credits, usd, balance };
+    const out: Record<string, unknown> = { text: kind === "post" ? a.text.replace(/\s*\[(לא ברור|\?)\]/g, "") : a.text, data, provider: via, credits, usd, balance, ...((gate as any).fellBack ? { fellBack: (gate as any).fellBack } : {}) };
 
     // a post in the AI's name, written here with the member who asked for it
     if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
@@ -3180,17 +3232,24 @@ async function sefariaSearch(admin: any, words: string, size: number, path = "")
 // question itself: "לא מצאתי את זה בספרים שבידי. כדאי לשאול רב." Never a ruling from the model's memory
 async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = { text: HALACHA_NONE, tin: 0, tout: 0 };
-  const STOP = /^(?:מה|האם|אם|של|על|את|אני|שכחתי|טעיתי|הדין|דין|ההלכה|הלכה|למעשה|מותר|אסור|צריך|חייב|לי|זה|כן|או|לא|כדי|כש|כאשר|בבקשה|תגיד|תסביר)$/;
-  const own = mine.replace(/["״׳'?!.,:()]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.test(w));
-  const tries = [...new Set([q0, own.join(" "), own.slice(0, 5).join(" "), own.slice(0, 4).join(" "), own.slice(0, 3).join(" ")].map((x) => x.trim()).filter((x) => x.length > 2))].slice(0, 4);
-  const found: { ref: string; heRef: string; text: string; url: string }[] = [];
+  // the asking words and the verbs of forgetting and blessing are left out of the search: "שכח ותן טל ומטר" brought the places of a makeup
+  // prayer (סימן קח), "ותן טל ומטר" the places of the rule itself (27.11.2026, tried against Sefaria)
+  const STOP = /^(?:מה|האם|אם|של|על|את|אני|שכחתי|טעיתי|הדין|דין|ההלכה|הלכה|למעשה|מותר|אסור|צריך|חייב|לי|זה|כן|או|לא|כדי|כש|כאשר|בבקשה|תגיד|תסביר|מי|במי|ששכח|שכח|שכחה|שכחו|לומר|להגיד|אמר|ואמר|נזכר|איזו|איזה|מברכים|מברך|ברכה)$/;
+  const words = (x: string) => x.replace(/["״׳'?!.,:()]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.test(w));
+  const own = words(mine), cq = words(q0);
+  const tries = [...new Set([q0, cq.join(" "), own.join(" "), own.slice(0, 4).join(" "), own.slice(-3).join(" ")].map((x) => x.trim()).filter((x) => x.length > 2))].slice(0, 5);
+  const found: { ref: string; heRef: string; text: string; url: string; hal?: boolean }[] = [];
   for (const t of tries) {
     const [h, any] = await Promise.all([sefariaSearch(admin, t, 8, "Halakhah").catch(() => []), sefariaSearch(admin, t, 6).catch(() => [])]);
-    for (const x of [...h, ...any]) if (!found.some((y) => y.ref === x.ref)) found.push(x);
-    if (found.filter((x) => HALACHA_BOOKS.test(x.ref)).length >= 3) break;
+    for (const x of h) if (!found.some((y) => y.ref === x.ref)) found.push({ ...x, hal: true });
+    for (const x of any) if (!found.some((y) => y.ref === x.ref)) found.push(x);
   }
-  // the halachic books first, then the rest; six at most
-  const read = [...found.filter((x) => HALACHA_BOOKS.test(x.ref)), ...found.filter((x) => !HALACHA_BOOKS.test(x.ref))].slice(0, 6);
+  // ranked by the question's own words in the place's text, the halachic books a little higher, a prayer book's text lower; six at most
+  const plainH = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+  const core = [...new Set([...cq, ...own].map((w) => plainH(w).replace(/^[ובהלמש](?=[א-ת]{3,})/, "")).filter((w) => w.length > 1))];
+  const score = (x: { ref: string; text: string; hal?: boolean }) => core.filter((w) => plainH(x.text).includes(w)).length + (x.hal ? 1 : 0) +
+    (HALACHA_BOOKS.test(x.ref) ? 0.5 : 0) - (/^(?:Siddur|Seder|The Koren|Machzor)/.test(x.ref) ? 3 : 0);
+  const read = found.map((x) => ({ x, n: score(x) })).filter((y) => y.n >= 2).sort((a, b) => b.n - a.n).slice(0, 6).map((y) => y.x);
   console.log("DBGHAL q=" + q0.slice(0, 80) + " | tries=" + tries.join(" / ").slice(0, 200) + " | read=" + read.map((x) => x.ref).join("; ").slice(0, 300));
   if (!read.length) return none;
   const mat = read.map((x, i) => "[" + (i + 1) + "] " + x.heRef + "\n" + x.text).join("\n\n");
