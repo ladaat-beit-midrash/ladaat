@@ -52,7 +52,7 @@
     var since = officeSeen()[id] || 0;
     return (OFFICE.chat || []).filter(function (c) { return c.node === id && c.side === "office" && new Date(c.at).getTime() > since; }).length;
   }
-  // Moshe 28.11.2026 (פנייה 0690d63a): "תיצור כפתור ישיר לצאט בשורה שלך בסרגל הימני": on the row "ניהול" of the side bar, a small quiet
+  // Moshe 27.11.2026 (פנייה 0690d63a): "תיצור כפתור ישיר לצאט בשורה שלך בסרגל הימני": on the row "ניהול" of the side bar, a small quiet
   // speech bubble, as on the rows of "החבר'ה שלי" (circleRow, 06), opens "המשרד" on the conversation with the chief manager, ready to write
   function officeChiefRow(li) {
     li.classList.add("circle-li");
@@ -81,7 +81,7 @@
       if (withMap) officeHealthFetch(c);
     });
   }
-  // ---- the health line (Moshe 28.11.2026, "8. כן, מאשר"): one line, "האתר תקין" or how many faults there were in the last day. The
+  // ---- the health line (Moshe 27.11.2026, "8. כן, מאשר"): one line, "האתר תקין" or how many faults there were in the last day. The
   // errors members' pages reported (client_errors) are counted here; the deploys that stopped and the night's tests come once a day from
   // the chief manager's computer (site/tools/health-line.js, settings 'office_health', update-257). Read with the map, never in the
   // quick five-second look, and a failure only leaves the line as it was ----
@@ -463,7 +463,7 @@
   // The map takes the width. Leaving the page brings the bar back as it was (the class goes as soon as the page is no longer drawn) ----
   function officeSideTop() {
     // where the bar used to start: the top of the page's own area; once that scrolls away, 12 pixels under the dark top bar, which stays
-    // in its place (Moshe 28.11.2026: open, it covered the top bar and its picture)
+    // in its place (Moshe 27.11.2026: open, it covered the top bar and its picture)
     var app = document.querySelector(".app"), top = document.querySelector(".top"), r = top && top.getBoundingClientRect();
     var floor = r && r.height ? Math.max(0, Math.round(r.bottom)) + 12 : 12;
     if (app) app.style.setProperty("--ofm-side-top", Math.max(floor, Math.round(app.getBoundingClientRect().top + 16)) + "px");

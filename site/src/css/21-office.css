@@ -8,7 +8,7 @@
 .ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
 .ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
 .ofm-meta { font-size: .82rem; color: var(--o-muted); }
-/* the health line (Moshe 28.11.2026): one quiet line under the bar, a small status dot as on the map, its height kept before the answer */
+/* the health line (Moshe 27.11.2026): one quiet line under the bar, a small status dot as on the map, its height kept before the answer */
 .ofm-health { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; font-size: .84rem; color: var(--o-ink); }
 .ofm-health > b { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .ofm-health-when { color: var(--o-muted); font-size: .78rem; margin-inline-start: 6px; }
@@ -82,7 +82,7 @@
 /* 27.11.2026, Moshe on the strip: "שיציץ מעט יותר, קצת כמו חלון צף": a floating window 12px from the edge, with round corners and a soft
    shadow; folded it is 52px wide, so the icons of its rows show (the words fade out at its left), and out it is the same window at full width.
    The width changes, not the place, so the gap and the shadow stay; the rows keep their full width inside and do not wrap again */
-/* 28.11.2026, Moshe (פנייה 2e334868): "שיציץ הקצה השמאלי, ובקפיצה שיחליק שמאלה. ובסימון בדגל או בצילום מסך, שלא יקפוץ": the bar is the
+/* 27.11.2026, Moshe (פנייה 2e334868): "שיציץ הקצה השמאלי, ובקפיצה שיחליק שמאלה. ובסימון בדגל או בצילום מסך, שלא יקפוץ": the bar is the
    same floating window, 12px from the edge (clear of the scrollbar): folded, a narrow strip of 26px, its corners and shadow kept; out, it
    grows to 270px from the right, and the rows inside are tied to its left edge, so they slide left with it. While the bug flag marks a place or takes its picture (bf-picking, bf-writing), passing over it does not
    open it: only a deliberate click does (and while marking, the click is the choice of a place) */

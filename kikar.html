@@ -4827,7 +4827,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 .ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
 .ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
 .ofm-meta { font-size: .82rem; color: var(--o-muted); }
-/* the health line (Moshe 28.11.2026): one quiet line under the bar, a small status dot as on the map, its height kept before the answer */
+/* the health line (Moshe 27.11.2026): one quiet line under the bar, a small status dot as on the map, its height kept before the answer */
 .ofm-health { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 10px; font-size: .84rem; color: var(--o-ink); }
 .ofm-health > b { flex: none; width: 6px; height: 6px; border-radius: 50%; }
 .ofm-health-when { color: var(--o-muted); font-size: .78rem; margin-inline-start: 6px; }
@@ -4901,7 +4901,7 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 /* 27.11.2026, Moshe on the strip: "שיציץ מעט יותר, קצת כמו חלון צף": a floating window 12px from the edge, with round corners and a soft
    shadow; folded it is 52px wide, so the icons of its rows show (the words fade out at its left), and out it is the same window at full width.
    The width changes, not the place, so the gap and the shadow stay; the rows keep their full width inside and do not wrap again */
-/* 28.11.2026, Moshe (פנייה 2e334868): "שיציץ הקצה השמאלי, ובקפיצה שיחליק שמאלה. ובסימון בדגל או בצילום מסך, שלא יקפוץ": the bar is the
+/* 27.11.2026, Moshe (פנייה 2e334868): "שיציץ הקצה השמאלי, ובקפיצה שיחליק שמאלה. ובסימון בדגל או בצילום מסך, שלא יקפוץ": the bar is the
    same floating window, 12px from the edge (clear of the scrollbar): folded, a narrow strip of 26px, its corners and shadow kept; out, it
    grows to 270px from the right, and the rows inside are tied to its left edge, so they slide left with it. While the bug flag marks a place or takes its picture (bf-picking, bf-writing), passing over it does not
    open it: only a deliberate click does (and while marking, the click is the choice of a place) */
@@ -24658,7 +24658,7 @@ function renderThreadBody(s, t) {
     var since = officeSeen()[id] || 0;
     return (OFFICE.chat || []).filter(function (c) { return c.node === id && c.side === "office" && new Date(c.at).getTime() > since; }).length;
   }
-  // Moshe 28.11.2026 (פנייה 0690d63a): "תיצור כפתור ישיר לצאט בשורה שלך בסרגל הימני": on the row "ניהול" of the side bar, a small quiet
+  // Moshe 27.11.2026 (פנייה 0690d63a): "תיצור כפתור ישיר לצאט בשורה שלך בסרגל הימני": on the row "ניהול" of the side bar, a small quiet
   // speech bubble, as on the rows of "החבר'ה שלי" (circleRow, 06), opens "המשרד" on the conversation with the chief manager, ready to write
   function officeChiefRow(li) {
     li.classList.add("circle-li");
@@ -24687,7 +24687,7 @@ function renderThreadBody(s, t) {
       if (withMap) officeHealthFetch(c);
     });
   }
-  // ---- the health line (Moshe 28.11.2026, "8. כן, מאשר"): one line, "האתר תקין" or how many faults there were in the last day. The
+  // ---- the health line (Moshe 27.11.2026, "8. כן, מאשר"): one line, "האתר תקין" or how many faults there were in the last day. The
   // errors members' pages reported (client_errors) are counted here; the deploys that stopped and the night's tests come once a day from
   // the chief manager's computer (site/tools/health-line.js, settings 'office_health', update-257). Read with the map, never in the
   // quick five-second look, and a failure only leaves the line as it was ----
@@ -25069,7 +25069,7 @@ function renderThreadBody(s, t) {
   // The map takes the width. Leaving the page brings the bar back as it was (the class goes as soon as the page is no longer drawn) ----
   function officeSideTop() {
     // where the bar used to start: the top of the page's own area; once that scrolls away, 12 pixels under the dark top bar, which stays
-    // in its place (Moshe 28.11.2026: open, it covered the top bar and its picture)
+    // in its place (Moshe 27.11.2026: open, it covered the top bar and its picture)
     var app = document.querySelector(".app"), top = document.querySelector(".top"), r = top && top.getBoundingClientRect();
     var floor = r && r.height ? Math.max(0, Math.round(r.bottom)) + 12 : 12;
     if (app) app.style.setProperty("--ofm-side-top", Math.max(floor, Math.round(app.getBoundingClientRect().top + 16)) + "px");
