@@ -507,12 +507,13 @@
     var fwdCta = aiT && /תשובה מלאה מתאימה יותר לדיון בפורום\. אפשר גם כאן, אם תבקש\.\s*$/.test(aiT) && isAiChat(s) && p.askedBy === state.me && LIVE
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn sm key-open", type: "button", onclick: function (e) { toForum(p, e.currentTarget); } }, "העברה לפורום"))
       : null;
-    var keyCta = fwdCta || aiT && /^נראה שהדבקת מפתח[ .]/.test(aiT) && /רוצה לחבר אותו כמפתח האישי שלך\?\s*$/.test(aiT)
+    // (the forum's button first, in its own parentheses: "a || b ? c : d" reads as "(a || b) ? c : d", and drew "חיבור מפתח" instead)
+    var keyCta = fwdCta || (aiT && /^נראה שהדבקת מפתח[ .]/.test(aiT) && /רוצה לחבר אותו כמפתח האישי שלך\?\s*$/.test(aiT)
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn sm key-open", type: "button", onclick: function () { go("__aikey"); } }, "חיבור מפתח"))
       : aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
       : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
-      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null;
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null);
     return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null,
       // a report given to עוזר AI in its chat and fixed: a quiet mark on the member's own message instead of a reply (update-244, Moshe 26.11.2026)
       p.doneAt ? h("span", { class: "edited done-mark", title: "טופל " + ago(p.doneAt) }, icon("check"), " טופל") : null];
