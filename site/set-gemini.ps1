@@ -6,7 +6,7 @@
 #   & .\site\set-gemini.ps1            the live site
 #   & .\site\set-gemini.ps1 -Staging   the live site and the staging project too
 # At the end the functions that use Gemini (ai, related) are deployed again on the live site, so they take the new key at once.
-param([switch]$Staging)
+param([switch]$Staging, [switch]$NoDeploy)
 Add-Type -AssemblyName System.Windows.Forms
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -63,6 +63,9 @@ $key = $null
 if (-not $saved.Count) { exit 1 }
 
 # the live functions take the new key at once
-Write-Host "Deploying ai and related ..."
-foreach ($fn in "ai", "related") { & (Join-Path $PSScriptRoot "deploy-functions.ps1") -name $fn | Out-Null }
+# -NoDeploy (the chief, 27.11.2026): only the key is saved; nothing untested in the working tree goes live with it
+if (-not $NoDeploy) {
+  Write-Host "Deploying ai and related ..."
+  foreach ($fn in "ai", "related") { & (Join-Path $PSScriptRoot "deploy-functions.ps1") -name $fn | Out-Null }
+}
 Say ("נשמר בהצלחה, ו-Google אישר את המפתח.`n" + ($saved -join "`n") + "`n`nכתוב למנהל ״הוספתי מפתח״.") ([Windows.Forms.MessageBoxIcon]::Information)
