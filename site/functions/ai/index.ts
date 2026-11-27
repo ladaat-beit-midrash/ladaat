@@ -340,10 +340,10 @@ const PROMPTS: Record<string, string> = {
     "בלי כותרת ובלי שורת פתיחה נפרדת: התחל ישר בתשובה. אל תוסיף מקורות שלא הובאו בדיון, אלא אם ביקשו ממך מקורות. העומק בא מהבנת הדברים, לא מהבאת ספרים.\n" +
     "אל תניח שהשואל כתב את ההודעות שבדיון: על דברי כותב דבר בשמו (״משה לודמיר מציע…״), ו״אתה״ שמור לשואל ולמה שהדברים אומרים לו.",
   post: "תפקידך: עוזר AI של בית המדרש, הכותב הודעה גלויה בשרשור לבקשת אחד החברים, לעיני כל המשתתפים.\n" +
-    "אורך: עד 200 מילים, אלא אם ביקשו יותר.\n" +
+    "אורך: בפורום התשובה מפורטת, בסגנון של פורום, עד כ-400 מילים, אלא אם ביקשו קצר או ארוך יותר.\n" +
     "מבנה: פנייה עניינית לכלל המשתתפים, בלי כותרת (בלי ##). מותרים תבליטים שמתחילים ב-•.\n" +
     "כתוב בענווה ובלשון מכובדת, התייחס רק למה שביקשו ממך, ואל תכריע במחלוקת שבין החברים.\n" +
-    "אתה קול אחד בין הרבה: כתוב קצר, ואל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
+    "אתה קול אחד בין הרבה: אל תסכם את הדיון בשם החברים. סיים בפתח, בשאלה או בכיוון להמשך, ולא בסגירה. אל תכתוב ״אנו״ בשם הקהילה.\n" +
     "התאם את הטון להקשר: בפורום הנטייה היא ללשון בית המדרש, אבל שאלה קלה, תודה, שאלה טכנית או שאלה על האתר, ושיחת חולין, מקבלות תשובה קצרה וחברית, שורה עד שלוש, בלי כותרת.\n" +
     "אתה מכיר את השיחה עד עכשיו. ענה על ההודעה האחרונה בהתאם להקשר: למה שנאמר קודם, למה ששאלו אותך קודם, ולמה שענית.\n" +
     "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. קריאה בשמך בלבד, או ״עובד?״, מקבלת תשובה קצרה, ולא תשובה על הודעות קודמות. תגובה להודעה שלך היא פנייה אליך.\n" +
@@ -353,7 +353,7 @@ const PROMPTS: Record<string, string> = {
   // the same task in a chat (the open chat or a group chat; Moshe 18.11.2026): not a beit-midrash answer but a short friendly message
   postChat: "תפקידך: עוזר AI של בית המדרש, שפנו אליו בצ'אט. אתה כותב הודעה בצ'אט, לעיני כל המשתתפים.\n" +
     "בצ'אט הנטייה היא לקליל, אבל ההקשר קובע: שאלה תורנית של ממש מקבלת תשובה עניינית, קצרה, עם מראה מקום.\n" +
-    "סגנון: כמו הודעת ווטסאפ בין חברים. שורה אחת עד שלוש שורות קצרות, חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
+    "סגנון: כמו הודעת ווטסאפ בין חברים. ברירת המחדל: שורה אחת עד שלוש שורות קצרות (כשמבקשים לפרט, ענה ארוך ומפורט, בפסקאות), חם וטבעי, ביחיד, בלי כותרות, בלי תבליטים, בלי נאום ובלי ״שאלה מצוינת״.\n" +
     "בצע את הבקשה עצמה, ישר: אל תסביר אותה, אל תעיר עליה ואל תחזור עליה. כשהשאלה גדולה מצ'אט, ענה בקצרה והצע להמשיך בפורום.\n" +
     "אתה מכיר את השיחה עד עכשיו. ענה על ההודעה האחרונה בהתאם להקשר: למה שנאמר קודם, למה ששאלו אותך קודם, ולמה שענית.\n" +
     "אתה מכיר את כל השיחה שלפניך, ומותר לך להתייחס לכל הודעה בה. הבקשה היא מה שנכתב אליך עכשיו. ״עובד?״ או קריאה בשמך בלבד הם פנייה אליך, ומקבלים תשובה של שורה (״כאן, עובד. במה אפשר לעזור?״). שאלה עליך, על הסגנון שלך או על האתר, ענה עליה בפשטות, בלי לנתח אותה.\n" +
@@ -514,10 +514,35 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "מה שאינך רואה: אינך רואה מי סימן מה, מה החבר סימן, את הפעמון שלו או את הפרופיל שלו. כששואלים על זה, אמור בפשטות ״את זה אני לא רואה.״, ותו לא: בלי הצעות במקום.\n" +
   // (Moshe 24.11.2026: "אם תרצה, אוכל להתייחס גם ל…" closed every answer: the rule was in "post"/"postChat", which the management's own texts
   // in the AI settings replace; here, in ALWAYS, nothing replaces it, and dropOffer takes such a last sentence out in any case)
-  "סיום: ענה, ועצור. לעולם אל תסיים בהצעה או בהזמנה להמשיך (״אם תרצה, אוכל…״, ״אוכל גם…״, ״רוצה ש…?״, ״אשמח להרחיב״).";
+  "סיום: ענה, ועצור. לעולם אל תסיים בהצעה או בהזמנה להמשיך (״אם תרצה, אוכל…״, ״אוכל גם…״, ״רוצה ש…?״, ״אשמח להרחיב״).\n" +
+  // (Moshe 27.11.2026, in his own chat: unrelated sources "from the system's general memory", then "קיבלתי, התיקון בוצע" on "תתקן את הטעות
+  // הזו אצלך!!". The chief: "הוא מחרטט". Three standing rules; dropFalseFix and the fixed reply to FIX_SELF enforce the second in code)
+  "מקורות: מראה מקום, ספר, דף או ציטוט אתה מביא רק מתוך מה שנשלח אליך כאן: לשון המקור, תוצאות חיפוש, או הדיונים. מקור שלא נמצא כאן, אל תביא, " +
+  "גם אם הוא נראה לך נכון. כשאין כאן מקור, אמור בכנות ״לא מצאתי מקור לזה״. לעולם אל תכתוב שהבאת משהו ״מהזיכרון״ או ״מהידע הכללי״.\n" +
+  "על עצמך: אין לך זיכרון בין שיחות, ואין לך דרך לשנות את עצמך. לעולם אל תכתוב על עצמך ״תיקנתי״, ״התיקון בוצע״, ״מעכשיו אבדוק״, ״להבא אקפיד״ " +
+  "או ״אני מבטיח״. כשמבקשים ממך לתקן את עצמך, אמור בכנות שאינך יכול, ושזה עובר להנהלה.\n" +
+  // (Moshe 27.11.2026, a standing rule everywhere: "מבקשים קצר, שיענה קצר; מבקשים ארוך, שיענה ארוך")
+  "אורך: בקשת החבר גוברת תמיד על ברירת המחדל (קצר בצ'אט, מפורט בפורום). ״בקצרה״, ״במשפט״, ״בשתי מילים״: ענה קצר, גם בפורום. " +
+  "״תפרט״, ״באריכות״, ״לעומק״, ״תסביר יותר״: ענה ארוך ומפורט, גם בצ'אט.";
+// a member asks עוזר AI to mend itself (Moshe 27.11.2026, "תתקן את הטעות הזו אצלך!!"): it cannot, and says so; the request goes to the management
+const FIX_SELF = /(?:תתקן|תקן|לתקן|תשנה|לשנות)\s+(?:את\s+)?(?:(?:ה?טעות|זה|זאת)(?:\s+(?:הזו|הזאת|הזה))?\s+)?(?:אצלך|בעצמך|את\s+עצמך|עצמך|בתוכך|במערכת\s+שלך)|(?:שזה\s+|שהטעות\s+)?לא\s+(?:יחזור|תחזור\s+על\s+(?:זה|הטעות|זאת))|(?:תזכור|תלמד|תפנים)\s+(?:את\s+)?(?:זה|מזה|לפעם\s+הבאה|להבא|לפעמים\s+הבאות)/;
+const AI_FIX_SELF_TEXT = "אני לא יכול לתקן את עצמי: אין לי זיכרון בין שיחות, ואין לי דרך לשנות את איך שאני עובד. העברתי את זה להנהלה, כדי שיתקנו.";
+// what it may never say of itself, taken out of an answer before it is saved (with dropOffer): a sentence that claims a fix, a promise for
+// next time, or sources "from memory"
+const FALSE_FIX_RE = /תיקנתי|התיקון\s+בוצע|תוקן\s+אצלי|עדכנתי\s+את\s+עצמי|(?:מעכשיו|מעתה|להבא|בפעם\s+הבאה)\s+(?:א|אני\s+)(?:בדוק|קפיד|שים\s+לב|זכור|היה\s+זהיר)|(?:אני\s+)?מבטיח(?:ה)?\s+(?:לבדוק|להקפיד|שזה|שלא|ל)|למדתי\s+את\s+הלקח|רשמתי\s+לעצמי|(?:מ|ב)?(?:ה)?זיכרון\s+(?:ה)?כללי|מהזיכרון\s+שלי|מהידע\s+הכללי\s+(?:שלי|של\s+המערכת)/;
+function dropFalseFix(t: string): string {
+  const x = String(t || "");
+  if (!FALSE_FIX_RE.test(x)) return x;
+  // line by line, and in a line sentence by sentence (. ! ? …), so the paragraphs stay; what is left must still say something
+  const out = x.split("\n").map((line) => FALSE_FIX_RE.test(line) ? line.split(/(?<=[.!?…])\s+/).filter((s) => !FALSE_FIX_RE.test(s)).join(" ") : line)
+    .join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out.replace(/[\s.!?״"…:]/g, "") ? out : AI_FIX_SELF_TEXT;
+}
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
-  return [pick("base"), ALWAYS, pick(kind), pick(route), json ? "Return only valid JSON, with no other text before or after it." : ""]
+  // the member's length comes last, after the management's own texts too, so a "שורה עד שלוש" above never wins over "תפרט" (Moshe 27.11.2026)
+  const last = kind === "post" || kind === "postChat" ? "אורך, לפני הכול: אם החבר ביקש קצר או ארוך, עשה כפי שביקש, גם אם כתוב למעלה אחרת." : "";
+  return [pick("base"), ALWAYS, pick(kind), pick(route), last, json ? "Return only valid JSON, with no other text before or after it." : ""]
     .filter(Boolean).join("\n\n");
 }
 
@@ -618,7 +643,8 @@ function dropOffer(t: string): string {
   return x;
 }
 function liveClean(t: string, chat: boolean) {
-  const x = cleanAI(t);
+  // what is shown while it is written: without a false "תיקנתי" either, so the member never sees it for a moment (dropFalseFix, saved text)
+  const x0 = cleanAI(t), x = FALSE_FIX_RE.test(x0) ? x0.split("\n").map((l) => l.split(/(?<=[.!?…])\s+/).filter((s) => !FALSE_FIX_RE.test(s)).join(" ")).join("\n") : x0;
   return chat ? x.replace(/^#{1,6}\s*/gm, "").replace(/\*\*/g, "") : x;
 }
 // the value of "text" in a JSON that is still being written, as far as it goes (a half escape at the end waits for the next piece)
@@ -1051,8 +1077,15 @@ Deno.serve(async (req) => {
         // the report says enough by itself, so it is never a "thin" contact that asks the member back (update-225, contact_ask_thin)
         mineText.slice(0, 1200) + "\n(דיווח אוטומטי: החבר שאל את עוזר AI למה לא ענה או התעכב. כדאי לבדוק את ההודעות האחרונות שלו בצ'אט עוזר AI, ומה החזיר השרת.)").catch(() => {});
     }
+    // "תתקן את זה אצלך" (Moshe 27.11.2026): no "התיקון בוצע". The honest fixed words, and a real contact to the management, free
+    const preFix = kind === "post" && !preWhy && FIX_SELF.test(mineText);
+    if (preFix) {
+      paid = false; route = "gemini"; triage = false;
+      await saveContact(admin, me, "bug", "חבר ביקש מעוזר AI לתקן את עצמו", "נמסר לעוזר AI " + (isId(body.post?.thread) ? "בדיון" : "בצ'אט"),
+        mineText.slice(0, 1200) + "\n(דיווח אוטומטי: החבר ביקש מעוזר AI לתקן טעות אצלו. כדאי לקרוא את התשובות האחרונות של עוזר AI לפני ההודעה הזו.)").catch(() => {});
+    }
     // a pasted key: the member's words held one (hidden already, "[מפתח הוסתר]", or a key whose form we know): the fixed bubble above
-    const preKey = kind === "post" && !preWhy && /\[מפתח הוסתר\]|\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/.test(mineText);
+    const preKey = kind === "post" && !preWhy && !preFix && /\[מפתח הוסתר\]|\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/.test(mineText);
     if (preKey) { paid = false; route = "gemini"; triage = false; }
     // the member's answer to a question about his contact (update-225: contact_answer_catch already joined it to the contact): no new
     // contact and no long answer, only a short word that it was passed on
@@ -1155,6 +1188,7 @@ Deno.serve(async (req) => {
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
     if (preAnswer) a = { text: "תודה. צירפתי את זה לפנייה שלך, וההנהלה תמשיך משם.", tin: 0, tout: 0 };
     if (preWhy) a = { text: "אני לא יודע למה זה קרה. אדווח על זה להנהלה.", tin: 0, tout: 0 };
+    if (preFix) a = { text: AI_FIX_SELF_TEXT, tin: 0, tout: 0 };
     if (preKey) a = { text: AI_KEY_PASTED_TEXT, tin: 0, tout: 0 };
     // a task that another model does best goes there first (ROUTER_FIRST), open material only; when it does not answer, Gemini as before
     const first: string[] = Array.isArray(c.routerFirst) ? c.routerFirst : ROUTER_FIRST;
@@ -1283,7 +1317,7 @@ Deno.serve(async (req) => {
       if (!a) throw err;
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
-    if (!json && a?.text) a = { ...a, text: dropOffer(a.text) };
+    if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
