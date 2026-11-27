@@ -996,14 +996,14 @@
   var last = null;   // "table|id" → the row as JSON; null until the page takes its first state
   // a message as the database keeps it; the comparison (rowsOf) and a direct write (write) build it the same way
   // a Gemini key pasted into a message by mistake (the security report, 23.11.2026): hidden before it is saved, here, where every message
-  // passes; the page says so quietly ("ladaat:keypasted", 14-members-profile-publish.js). site/functions/ai hides it before a model too
+  // passes. site/functions/ai hides it before a model too, and the member hears of it once, in his chat with עוזר AI (update-250; no toast
+  // beside it, the manager 27.11.2026: two notes on one thing is too much)
   var KEY_IN_TEXT = /\bAIza[0-9A-Za-z_\-]{30,}|\bAQ\.[0-9A-Za-z_\-]{20,}/g;
   function keyHide(p) {
     var t = String(p.text || "");
     if (!KEY_IN_TEXT.test(t)) return;
     KEY_IN_TEXT.lastIndex = 0;
     p.text = t.replace(KEY_IN_TEXT, "[מפתח הוסתר]");
-    try { window.dispatchEvent(new CustomEvent("ladaat:keypasted")); } catch (e) {}
   }
   function postRow(p, s, t) {
     keyHide(p);

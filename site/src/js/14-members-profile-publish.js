@@ -258,12 +258,6 @@
     aiCheckPost(s, null, msg);
     toast("אפשר לשלוח לעוזר AI גם צילום מסך של מה שאתה רואה");
   }
-  // a key pasted into a message was hidden before saving (site/db.js, keyHide): a quiet word, once in a while
-  window.addEventListener("ladaat:keypasted", function () {
-    if (Date.now() - (keyCall.told || 0) < 60000) return;
-    keyCall.told = Date.now();
-    toast("נראה שהדבקת מפתח. כדאי לחבר אותו בדף ׳הוספת מפתח AI אישי׳.");
-  });
   function keyCall(body, er) {
     keyBusy = true; renderMain();
     return window.LADAAT_DB.ai(body).then(function (st) { keyBusy = false; keyState = st || { on: false }; renderMain(); return st; },
