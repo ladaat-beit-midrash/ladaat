@@ -143,4 +143,8 @@ function filesHome() { const d = process.env.LADAAT_DRIVE_DIR || ["G:\\האחס�
   }
   // once a month, the files too (a failure here never spoils the night's database copy)
   try { await copyFiles(filesHome(), false); } catch (e) { console.error("העתקת הקבצים נכשלה, הגיבוי של מסד הנתונים קיים:", e.message); }
-})().catch((e) => { console.error("הגיבוי נכשל:", e.message); process.exit(1); });
+  beat("נשמר, " + Object.values(counts).reduce((a, b) => a + b, 0) + " שורות");
+})().catch((e) => { console.error("הגיבוי נכשל:", e.message); beat("נכשל: " + e.message); process.exit(1); });
+// "רצתי" in משרדסיכומיםדופק-משימות.md (site/tools/pulse.js, 27.11.2026), also on Shabbat: the backup only reads, and sends nothing.
+// Only the count and the error go there, never a row of data. pulse.js check says when the last whole backup is older than 26 hours
+function beat(note) { if (DRY || process.argv.includes("--files")) return; try { require(path.join(ROOT, "site", "tools", "pulse.js")).beat("Ladaat-Backup", note); } catch (e) { console.error("הדופק לא נכתב:", e.message); } }

@@ -44,6 +44,11 @@ if (fs.existsSync(git)) {
   const dirty = (run(git, ["status", "--porcelain"]).stdout || "").split("\n").filter(Boolean).length;
   if (dirty) console.log("שימו לב: " + dirty + " קבצים עוד לא נשמרו ב-git, ואי אפשר יהיה לחזור בדיוק לגרסה הזו.");
 }
+// a lock older than 6 hours (site/tools/lock.js, 27.11.2026): a warning, not a stop. Its owner may have left, and the part waits for nothing
+try {
+  const old = require(path.join(__dirname, "lock.js")).staleLocks();
+  if (old.length) console.log("שימו לב: נעילה ישנה מ-6 שעות:\n" + old.map((l) => "  " + l.name + " · " + l.who + " · לפני " + Math.round(l.hours) + " שעות").join("\n") + "\n  (node site\\tools\\lock.js list. בודקים שבעליה לא עובד, ורק אז release --stale)");
+} catch (e) {}
 
 if (problems.length) { console.error("ההעלאה נעצרה.\n\n" + problems.join("\n\n")); process.exit(1); }
 console.log("השער עבר" + (known.length ? " (" + known.length + " כשלים ידועים)" : "") + ".");

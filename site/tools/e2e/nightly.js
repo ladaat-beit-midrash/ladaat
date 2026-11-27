@@ -2,16 +2,21 @@
 // The full round of weekly.js on the last commit: the main flows on staging, the jumps, fast scrolling, the slow home page, the top bar's
 // panels at every width, the tour, in-place in full, and privacy by every route with the representative's public answers (about 40 min).
 // Writes a short report in Hebrew to משרד\סיכומים\בדיקות-לילה.md: one line a night, and under it what failed (the newest at the bottom).
-// On Shabbat (Friday from 16:00 to Saturday 20:00, Jerusalem time) it does nothing and says so; Yom Tov is left to the task's calendar.
+// On Shabbat and Yom Tov it does nothing and says so: the office's one check, from quiet_windows (site/tools/pulse.js quiet, 27.11.2026).
+// It writes "רצתי" in משרדסיכומיםדופק-משימות.md either way, so a night that did not run at all is seen (pulse.js check).
 //   node site\tools\e2e\nightly.js            also by hand, at any time (--force: on Shabbat too)
 const path = require("path"), fs = require("fs"), { spawnSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const REPORT = path.join(ROOT, "משרד", "סיכומים", "בדיקות-לילה.md");
 const RAW = path.join(ROOT, "משרד", "זמני", "qa", "nightly-last.txt");
 
-const jlm = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusalem" }));
-const shabbat = (jlm.getDay() === 5 && jlm.getHours() >= 16) || (jlm.getDay() === 6 && jlm.getHours() < 20);
-if (shabbat && !process.argv.includes("--force")) { console.log("שבת: הבדיקות של הלילה לא רצות."); process.exit(0); }
+const pulse = require(path.join(ROOT, "site", "tools", "pulse.js"));
+const beat = (note) => { try { pulse.beat("Ladaat-Nightly-Tests", note); } catch (e) { console.log("הדופק לא נכתב: " + e.message); } };
+const q = pulse.quiet();
+if (q.quiet && !process.argv.includes("--force")) {
+  const name = q.kind === "chag" ? (q.title || "חג") : "שבת";
+  console.log(name + ": הבדיקות של הלילה לא רצות."); beat("דילגתי: " + name); process.exit(0);
+}
 
 // the nightly backup of the database (Ladaat-Backup in Windows' scheduler, site\tools\backup\backup.js): failed on 25.11 and 26.11 and no one
 // knew (27.11.2026). The newest whole backup (a folder whose name is not *.partial) must be under 36 hours old. Only the folders' names and
@@ -58,4 +63,5 @@ try {
   fs.appendFileSync(REPORT, text);
 } catch (e) { console.log("הדוח לא נכתב: " + e.message); }
 console.log(text.trim());
+beat((ok ? "הכול עבר" : "נכשל" + (backup.ok ? "" : ", גם הגיבוי")) + " · " + mins + " דק׳");
 process.exit(ok ? 0 : 1);
