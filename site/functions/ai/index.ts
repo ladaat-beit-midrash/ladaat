@@ -521,6 +521,11 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "גם אם הוא נראה לך נכון. כשאין כאן מקור, אמור בכנות ״לא מצאתי מקור לזה״. לעולם אל תכתוב שהבאת משהו ״מהזיכרון״ או ״מהידע הכללי״.\n" +
   "על עצמך: אין לך זיכרון בין שיחות, ואין לך דרך לשנות את עצמך. לעולם אל תכתוב על עצמך ״תיקנתי״, ״התיקון בוצע״, ״מעכשיו אבדוק״, ״להבא אקפיד״ " +
   "או ״אני מבטיח״. כשמבקשים ממך לתקן את עצמך, אמור בכנות שאינך יכול, ושזה עובר להנהלה.\n" +
+  // (Moshe 27.11.2026: "מה שהכי חשוב זה בקשות של הלקוח… מותר לו לחרוג מהכללים בהוראה מפורשת של החבר")
+  "הוראה מפורשת של החבר גוברת על ברירות המחדל שלך: אורך, סגנון, אילו מקורות, ״רק אמין״, ״רק תורני״. ביקש מידע ״גם לא מאומת״, שמועות או " +
+  "מסורות שאין להן מקור: הבא אותו, וסמן ליד כל טענה כזו ״(לא מאומת)״, כדי שלא יטעה. לעולם אל תסרב לכך בטענה שתפקידך ״לימוד מבוסס״. " +
+  "את אלה לא חוצים גם בהוראה: פרטיות (תוכן לנשואים, פורומים סגורים, צ'אטים פרטיים, מידע על חברים אחרים), מפתחות ואבטחה, " +
+  "ולעולם לא להציג מקור שלא נקרא כאילו נקרא (״כתוב בשבת מג״); מותר לכתוב ״לא בדקתי״.\n" +
   // (Moshe 27.11.2026: "שן" is "AI", the same keys on the Hebrew keyboard)
   "״שן״ בהודעה של חבר, לבד, אחרי ״עוזר״ או אחרי ״@״, פירושו AI: אלה אותן אותיות במקלדת העברית. ״עוזר שן״ הוא אתה.\n" +
   // (Moshe 27.11.2026, a standing rule everywhere: "מבקשים קצר, שיענה קצר; מבקשים ארוך, שיענה ארוך")
@@ -543,6 +548,15 @@ async function aiForumOf(admin: any, me: string): Promise<string | null> {
   if (se || !ns) return null;
   await admin.from("space_members").insert({ space_id: ns.id, member_id: me });
   return ns.id;
+}
+// a request that only says where to look ("תחפש בויקי", "בוויקיפדיה", "תחפש ברשת"), with no subject of its own
+const WEB_ONLY_ASK = /^(?:(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|תסתכל)(?:\s+לי)?\s+)?(?:גם\s+)?(?:ב|ב־)?(?:ויקי|וויקי|ויקיפדיה|וויקיפדיה|רשת|אינטרנט|גוגל|ויקישיבה)[.!?\s]*$/;
+// the member's question before this one, from the talk the page sends ("#N <name>: …" lines): the last line of his that is not this request
+function prevAsk(turns: Turn[], mine: string): string {
+  const all = String(turns[turns.length - 1]?.content || "");
+  const lines = all.split("\n").map((l) => l.match(/^#\d+\s+([^:]{1,60}):\s*(.+)$/)).filter(Boolean) as RegExpMatchArray[];
+  const me = lines.filter((m) => !/^עוזר AI$/.test(m[1].trim()) && m[2].trim() !== mine.trim() && !WEB_ONLY_ASK.test(m[2].trim()));
+  return me.length ? me[me.length - 1][2].trim().slice(0, 200) : "";
 }
 // a request for a long answer, and a request to stay in the chat (or a second request there), which answers long, here, with no offer again
 const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)/;
@@ -1394,7 +1408,8 @@ Deno.serve(async (req) => {
         d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
       }
       const own = String(d?.text || "").trim();
-      const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      // "תחפש בויקי" and the like always go to the web, with the subject of the question before it (prevAsk)
+      const what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
@@ -1442,8 +1457,24 @@ Deno.serve(async (req) => {
         if (!prev) a = { ...a, text: "הבנתי, הועבר לטיפול." };
       } else if (what === "web") {
         // general knowledge (Moshe 27.11.2026): the encyclopedia, read, and the answer from it only; only the question goes out
-        const wa = await webAnswer(String(d?.web?.q || mineText.slice(0, 200)), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", c);
-        a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
+        // "תחפש בויקי" (Moshe's chat, 27.11.2026, 07:20: the failure bubble): a request with no subject of its own takes it from the member's
+        // question before it in the talk; and a failure on the web never fails the whole answer
+        let wq = String(d?.web?.q || "").trim();
+        if (!wq || WEB_ONLY_ASK.test(wq) || WEB_ONLY_ASK.test(mineText)) wq = prevAsk(turns, mineText) || wq || mineText;
+        try {
+          const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", c);
+          a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
+          // nothing on the web, and the member asked for the unverified too (his explicit request wins): what is told, every claim marked
+          if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && UNVERIFIED_OK.test(mineText)) {
+            const r2 = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nחיפשתי ברשת ולא מצאתי מקור. החבר ביקש במפורש גם מידע לא מאומת: " +
+              "ספר מה שמסופר, וכתוב ליד כל טענה ״(לא מאומת)״. אל תציג שום ספר, דף או מקום כאילו נקרא. פתח במשפט ״לא מצאתי על זה מקור, אבל מסופר:״.", false, { ...b, gate });
+            const t2 = String(r2.text || "").trim();
+            if (t2) a = { text: t2, tin: a.tin + r2.tin, tout: a.tout + r2.tout };
+          }
+        } catch (e) {
+          console.error("web", (e as Error)?.message);
+          a = { text: "חיפשתי ברשת, ולא מצאתי עכשיו מידע על " + wq.slice(0, 80) + ".", tin: a?.tin || 0, tout: a?.tout || 0 };
+        }
       } else if (what === "otz") {
         // the book and the place found in the library, the words read from it, and the answer from those words only (otzAnswer)
         const oa = await otzAnswer(auth, String(d?.otz?.book || ""), String(d?.otz?.place || ""), turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat");
@@ -1500,7 +1531,7 @@ Deno.serve(async (req) => {
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
     // בודק את עצמו: every date, number, name and quote against what was read; what is not there leaves, or is marked "(לא בדקתי)"
     if (checkOn && !json && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) {
-      const ck = await selfCheck(a.text, mineText, readMat, auth, { ...b, gate });
+      const ck = await selfCheck(a.text, mineText, readMat, auth, { ...b, gate }, UNVERIFIED_OK.test(mineText));
       a = { ...a, text: ck.text, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
     }
     if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
@@ -2247,7 +2278,11 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
     const r = await fetch(api + "?" + new URLSearchParams({ format: "json", formatversion: "2", ...params }), { headers: { "User-Agent": WEB_UA }, signal: AbortSignal.timeout(12000) });
     return r.ok ? r.json() : null;
   };
-  const s = await get({ action: "query", list: "search", srsearch: q, srlimit: "3", srprop: "" }).catch(() => null);
+  // the words as the member wrote them, then without quote marks and the question's own words ("מה מספרים על הרמ״ד" → "רמד")
+  const q2 = q.replace(/["״׳'?!]/g, "").replace(/^(?:מי\s+היה|מי\s+הייתה|מי\s+זה|מה\s+מספרים\s+על|ספר\s+לי\s+על|תספר\s+לי\s+על|מהו|מהי|מה\s+זה|מה\s+ידוע\s+על)\s+/, "")
+    .replace(/[,.:]\s.*$/, "").replace(/^ה(?=[א-ת]{2,}\s)/, "").trim();
+  let s = await get({ action: "query", list: "search", srsearch: q, srlimit: "3", srprop: "" }).catch(() => null);
+  if (!(s?.query?.search || []).length && q2 && q2 !== q) s = await get({ action: "query", list: "search", srsearch: q2, srlimit: "3", srprop: "" }).catch(() => null);
   const titles = (s?.query?.search || []).map((x: any) => String(x.title)).filter(Boolean).slice(0, 3);
   if (!titles.length) return [];
   const e = await get({ action: "query", prop: "extracts", explaintext: "1", exsectionformat: "plain", exchars: "6000", titles: titles.join("|"), redirects: "1" }).catch(() => null);
@@ -2274,7 +2309,9 @@ function yearCore(s: string): string {
   return s.replace(/(?:סביב|בסביבות|בערך|לערך|לפני|אחרי|מאז|עד)\s+/g, "").replace(/(?:ב|ל|מ)?שנת\s+/, "").replace(/[א-ה]['׳]\s?(?:אלפים\s+)?/, "")
     .replace(new RegExp(YEAR_TAIL.replace(/^\(\?:/, "(?:") + "$"), "").replace(/["״'׳\s]/g, "").replace(/^[במל](?=[קרשת])/, "");
 }
-async function selfCheck(text: string, q: string, mat: string, auth: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
+// the member asked for the unverified too (Moshe 27.11.2026: his explicit request wins): what is not in the reading stays, marked
+const UNVERIFIED_OK = /לא\s+מאומת|גם\s+(?:אם\s+)?(?:זה\s+)?לא\s+(?:מאומת|אמין|בטוח)|לא\s+משנה\s+אם|שמועות|גם\s+שמועה|בלי\s+מקור|לא\s+חייב\s+(?:מקור|אמין)/;
+async function selfCheck(text: string, q: string, mat: string, auth: string, opts: any, lenient = false): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   let t0 = String(text || "");
   if (!t0.trim() || !FACT_RE.test(t0)) return { text: t0, tin: 0, tout: 0 };
   // an honest "not found" says nothing to check
@@ -2297,7 +2334,7 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
   // 1. years and numbers, in code: what is not in the reading leaves the sentence, with the words that lead to it ("סביב שנת…")
   let out = lines.map((l) => keepLine(l) ? l : l.replace(YEAR_RE, (m) => {
     const core = yearCore(m);
-    return core && readFlat.includes(core) ? m : "";
+    return core && readFlat.includes(core) ? m : lenient ? m + " (לא מאומת)" : "";
   }).replace(/\s+([,.:;)])/g, "$1").replace(/\(\s*\)/g, "").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")).join("\n");
   let tin = 0, tout = 0;
   // 2. names, books, places and quotes: the model lists what is not in the reading; the code marks those sentences
