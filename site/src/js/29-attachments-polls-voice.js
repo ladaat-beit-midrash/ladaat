@@ -715,7 +715,8 @@
     var name = nameNorm(c.name), text = nameNorm(p.text);
     if (!name) return false;
     // the tag: the full name, or the short ones (Moshe 18.11.2026), each standing alone (not the start of a longer word); the longest first
-    var tags = [name, "נציג", "AI"].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort(function (x, y) { return y.length - x.length; });
+    // "שן" is "AI" typed with the Hebrew keyboard (Moshe 27.11.2026): "@שן" calls עוזר AI as "@AI" does
+    var tags = [name, "נציג", "AI", "שן"].filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort(function (x, y) { return y.length - x.length; });
     var tagRe = new RegExp("@(" + tags.map(escRe).join("|") + ")(?![A-Za-z\u05D0-\u05EA])", "gi");
     var tagged = tagRe.test(text), called = text.indexOf(name) === 0 && /^[\s,:׃.!?]/.test(text.slice(name.length) || " ");
     tagRe.lastIndex = 0;

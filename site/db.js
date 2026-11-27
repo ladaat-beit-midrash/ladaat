@@ -859,7 +859,10 @@
   // messages holding the words, newest first, 50 at a time; before: the time (ms) of the last one shown, for the next page
   async function searchPosts(q, before) {
     if (!SERVER_SEARCH || !meNow) return null;
-    var r = await sb.rpc("search_posts", { q: String(q || ""), before: before ? ISO(before) : null, lim: 50 });
+    // "שן" is "AI" on the Hebrew keyboard (Moshe 27.11.2026): the whole search alone, or after "עוזר" or "@", is searched as AI
+    // (and not "כאב שן" or "שן תחת שן", where it is the word itself)
+    var q0 = String(q || ""), q1 = q0.trim() === "שן" ? "AI" : q0.replace(/(@|עוזר\s+)שן(?=\s|$)/g, "$1AI");
+    var r = await sb.rpc("search_posts", { q: q1, before: before ? ISO(before) : null, lim: 50 });
     if (r.error) {
       if (/safepage|netfree|etrog|<html|<!doctype/i.test(String(r.error.message || ""))) { logFail("search blocked by the member's filter", { message: "filter page" }); return { blocked: true }; }
       if (r.error.code !== "PGRST202") logFail("search", r.error);
