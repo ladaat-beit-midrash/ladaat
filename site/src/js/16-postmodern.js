@@ -102,6 +102,7 @@
   function mnKeys(ta, send, close) {
     ta.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { e.stopPropagation(); close(); }
+      if (!e.defaultPrevented && ctrlEnterLine(e, ta)) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); send(); }
     });
     setTimeout(function () { if (document.body.contains(ta)) { ta.focus({ preventScroll: true }); var k = ta.value.length; try { ta.setSelectionRange(k, k); } catch (x) {} } }, 30);
@@ -193,6 +194,7 @@
     // Enter adds the note, as in the chat; Shift+Enter is a new line (Moshe 22.11.2026; was Ctrl+Enter). Not while a word is still being composed
     ta.addEventListener("keydown", function (e) {
       if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
+      if (!e.defaultPrevented && ctrlEnterLine(e, ta)) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); add(); }
     });
     // the cursor comes here once, when the note opens; a later drawing (a live update, a click elsewhere) does not pull it back from another box

@@ -535,7 +535,7 @@
       askPublic(s, t, r, rep ? rep.to : null);
       delete ui.reply[key];
     }
-    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    ta.addEventListener("keydown", function (e) { if (ctrlEnterLine(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     return h("div", { class: "ai-req" },
       h("b", { text: "בקשה מ" + aiCfg().name }),
       h("span", { class: "where", text: "עוזר AI יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),

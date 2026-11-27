@@ -266,7 +266,7 @@
     );
     var id = "ai-ask-" + ctx.key;
     var ta = draftInput("textarea", id, "שאלה לעוזר…", {
-      onkeydown: function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }
+      onkeydown: function (e) { if (ctrlEnterLine(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } }
     });
     function submit() {
       var q = ta.value.trim(); if (!q || ui.aiBusy) return;

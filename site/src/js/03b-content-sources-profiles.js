@@ -1,4 +1,15 @@
   // ----- message content: text, cited sources, edit and delete states -----
+  // Ctrl+Enter is a new line in every writing box where Enter sends (Moshe 27.11.2026, פנייה 6a652016: "תגדיר שקונטרול אנטר זה הורדת
+  // שורה", a standing line for the whole site). Shift+Enter already is. A rich box (28-editor) gets Shift+Enter, so its own new line
+  // is made; a plain textarea gets the line put in here. True when it handled the key
+  function ctrlEnterLine(e, box) {
+    if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey)) return false;
+    var t = box || e.currentTarget || e.target;
+    e.preventDefault();
+    if (t.rich || typeof t.setRangeText !== "function") { t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return true; }
+    t.setRangeText(String.fromCharCode(10), t.selectionStart, t.selectionEnd, "end"); t.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
   // the opening of a cited source, readable in place: the text the member quoted, or else the beginning of the place in the Otzaria library.
   // Each place is fetched once, kept for this visit and in this browser (a source never changes: the library is one fixed commit), so it costs nothing to see it again.
   var SRC_OPEN = 240, srcPrev = {};
@@ -581,6 +592,7 @@
         else if (QUIET_CONFIRM) toast("השינויים נשמרו");
       }
       ta.addEventListener("keydown", function (e) {
+        if (!inForum && ctrlEnterLine(e, ta)) return;   // in a chat Enter saves, so Ctrl+Enter is a new line; in the forum Ctrl+Enter saves
         if (e.key === "Enter" && !e.isComposing && (inForum ? (e.ctrlKey || e.metaKey) : !e.shiftKey)) { e.preventDefault(); done(); }
         if (e.key === "Escape") { e.stopPropagation(); endEdit(); renderMain(); }
       });
