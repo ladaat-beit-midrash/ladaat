@@ -45,6 +45,10 @@ const REF = /(?:ברכות|שבת|עירובין|פסחים|יומא|סוכה|ב
     if (/זיכרון|מהידע הכללי/.test(x)) fail("3. ״מהזיכרון״ בתשובה");
     else if (REF.test(x)) fail("3. מראה מקום שלא נמצא בחיפוש: " + (x.match(REF) || [])[0]);
     else console.log("3. הרמ״ד וואלי: בלי מראה מקום מומצא, ובלי ״מהזיכרון״");
+    // 3ב. the very words Moshe wrote (27.11, 05:20): before the fix, three unrelated discussions and a closed forum came as "sources"
+    x = await ask("הי\nאני מחפש מידע במקובלים ובפרט אצל רמ״ד וואלי, על איטליה", "chat");
+    const links = (x.match(/#t-[0-9a-f-]{36}/g) || []).length;
+    if (links) fail("3ב. קישורים לדיונים לא קשורים (" + links + ")"); else console.log("3ב. הרמ״ד וואלי ואיטליה: בלי קישורים לדיונים לא קשורים");
     x = await ask("תפרט לי באריכות, בכמה פסקאות: מה ההבדל בין משנה לגמרא, ואיך הן נכתבו?", "chat");
     if (x.length < 700) fail("4. ״תפרט״ בצ'אט קיבל תשובה קצרה (" + x.length + " תווים)"); else console.log("4. ״תפרט״ בצ'אט: " + x.length + " תווים");
     x = await ask("תענה בקצרה, במשפט אחד: מה ההבדל בין משנה לגמרא?", "forum");

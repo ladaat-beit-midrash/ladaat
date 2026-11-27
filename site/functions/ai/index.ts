@@ -1165,7 +1165,7 @@ Deno.serve(async (req) => {
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
     const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}}\n" +
-      "• answer: אתה כותב את ההודעה בעצמך, ב-text.\n" +
+      "• answer: אתה כותב את ההודעה בעצמך, ב-text, באורך שהחבר ביקש: ״תפרט״, ״באריכות״ או ״בכמה פסקאות״ הם כמה פסקאות מלאות; ״בקצרה״ הוא משפט או שניים.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
       "שאלה על השיחה עצמה, על מה שנאמר בה, מה שאלו אותך או מה ענית (״מה שאלתי קודם?״, ״מה אמרת על…?״, ״תזכיר לי מה כתב…״, ״תסכם מה דיברנו״), " +
@@ -1983,7 +1983,9 @@ async function findThreads(auth: string, q: string, chat: boolean, withPrivate =
     if (!r.ok || j?.error) return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.";
     const list = (Array.isArray(j.results) ? j.results : []).slice(0, chat ? 3 : 5);
     if (!list.length) return "לא מצאתי דיון פתוח על " + q.slice(0, 80) + ".";
-    return (list.length === 1 ? "מצאתי דיון אחד:" : "מצאתי כמה דיונים:") + "\n" + list.map((x: any) =>
+    // without the search's own check (j.ai), the list is only the nearest by meaning, and it says so (Moshe 27.11.2026, unrelated links)
+    const head = j?.ai === true ? (list.length === 1 ? "מצאתי דיון אחד:" : "מצאתי כמה דיונים:") : "אלה הדיונים הקרובים ביותר בחיפוש. לא בדקתי שהם באמת עוסקים בזה:";
+    return head + "\n" + list.map((x: any) =>
       "• ״" + String(x.title || "דיון").slice(0, 100) + "״" + (x.space_name ? " (" + String(x.space_name).slice(0, 40) + ")" : "") + (x.why ? ": " + String(x.why).slice(0, 120) : "") +
       "\n" + SITE + "#t-" + x.thread_id).join("\n");
   } catch { return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר."; }
@@ -1995,7 +1997,7 @@ async function findThreads(auth: string, q: string, chat: boolean, withPrivate =
 // (withPrivate: his own chat with עוזר AI only) is added as a link with its title, never sent to a model
 async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, withPrivate: boolean, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number }> {
   const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
-  let list: any[] = [];
+  let list: any[] = [], verified = false;
   try {
     const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/related", { method: "POST",
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
@@ -2003,6 +2005,9 @@ async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, wi
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j?.error) return { text: "החיפוש בדיונים לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.", tin: 0, tout: 0 };
     list = (Array.isArray(j.results) ? j.results : []).filter((x: any) => isId(x?.thread_id)).slice(0, 6);
+    // ai: the search's own model read each result and kept only what touches the question. Without it (its quota, a failure) the list
+    // is only the nearest by meaning, and none of it is shown as a source by itself (Moshe 27.11.2026: three unrelated links on רמ״ד וואלי)
+    verified = j?.ai === true;
   } catch { return { text: "החיפוש בדיונים לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.", tin: 0, tout: 0 }; }
   if (!list.length) return { text: "לא מצאתי באתר דיון על " + q.slice(0, 80) + ".", tin: 0, tout: 0 };
   // which of them are open to all: checked here again, from the database, never from the search's word
@@ -2018,8 +2023,9 @@ async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, wi
     return !!s && s.kind === "forum" && s.is_public === true && !s.married_only && !s.deleted_at && !(t.tags || []).some((g: string) => closedTag.has(g)); };
   const open = list.filter((x) => isOpen(x.thread_id)), closed = withPrivate ? list.filter((x) => th[x.thread_id] && !isOpen(x.thread_id)) : [];
   const link = (x: any) => SITE + "#t-" + x.thread_id;
-  const closedLines = closed.length ? "\n\nגם בפורומים הסגורים שאתה חבר בהם:\n" + closed.map((x) => "• [" + String(th[x.thread_id]?.title || x.title || "דיון").slice(0, 100).replace(/[\[\]]/g, "") + "](" + link(x) + ")").join("\n") : "";
-  if (!open.length) return { text: (closed.length ? "לא מצאתי על זה דיון בפורומים הפתוחים." : "לא מצאתי באתר דיון על " + q.slice(0, 80) + ".") + closedLines, tin: 0, tout: 0 };
+  // a closed forum is never sent to a model, so only the search's own check says it fits: without that check, none is listed
+  const closedLines = closed.length && verified ? "\n\nגם בפורומים הסגורים שאתה חבר בהם:\n" + closed.map((x) => "• [" + String(th[x.thread_id]?.title || x.title || "דיון").slice(0, 100).replace(/[\[\]]/g, "") + "](" + link(x) + ")").join("\n") : "";
+  if (!open.length) return { text: (closedLines ? "לא מצאתי על זה דיון בפורומים הפתוחים." : "לא מצאתי באתר דיון על " + q.slice(0, 80) + ".") + closedLines, tin: 0, tout: 0 };
   // from each discussion: the opening, the message the search found, and the two after it (without names)
   const { data: ps } = await admin.from("posts").select("id, thread_id, text, by_ai, created_at").in("thread_id", open.map((x) => x.thread_id))
     .is("hidden_at", null).or("deleted.is.null,deleted.eq.false").order("created_at").limit(1500);
@@ -2033,11 +2039,15 @@ async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, wi
   }).join("\n\n");
   const ask = "\n\nלפניך קטעים מדיונים באתר שהחיפוש מצא לשאלת החבר. ענה על השאלה מתוכם בלבד: מה נאמר בהם, ובאיזה דיון. ציטוט קצר מותר, במירכאות. " +
     "אחרי כל דבר שאתה מביא מדיון, הוסף את הקישור שלו כך: [שם הדיון](הקישור), בדיוק כפי שהוא ברשימה. אל תמציא דבר שאינו בקטעים, ואל תכתוב שמות של חברים. " +
-    "כשהקטעים לא עונים על השאלה, אמור זאת בפשטות, והבא את הקישורים לדיונים הקרובים ביותר." + (chat ? " זה צ'אט: עד חמש שורות." : "") + "\n\nהקטעים:\n" + material;
+    // (Moshe 27.11.2026: "מה הקשר של הקישורים שהבאת לי?? אין קשר!": the old words here asked for "the nearest discussions" when none answered)
+    "כשהקטעים לא עונים על השאלה, אמור בכנות שלא מצאת באתר דיון על זה, ואל תביא שום קישור." + (chat ? " זה צ'אט: עד חמש שורות." : "") + "\n\nהקטעים:\n" + material;
   let text = "", tin = 0, tout = 0;
   try { const r = await PROVIDERS.gemini(turns, sys + ask, false, opts); text = String(r.text || "").trim(); tin = r.tin; tout = r.tout; } catch { text = ""; }
-  // no answer, or one without a link: the discussions themselves, so the member can always reach them
-  if (!text || text.indexOf("#t-") === -1) text = (text ? text + "\n\n" : "מצאתי באתר:\n") + open.slice(0, chat ? 3 : 5).map((x) => "• [" + flat(th[x.thread_id]?.title || x.title, 100).replace(/[\[\]]/g, "") + "](" + link(x) + ")" + (x.why ? ": " + flat(x.why, 120) : "")).join("\n");
+  // a link is shown only where the model read the discussion and used it: one to a discussion that is not in the list becomes its words only
+  const allowed = new Set(open.map((x) => x.thread_id));
+  text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]*#t-([0-9a-f-]{36})[^)\s]*)\)/gi, (m, label, _u, id) => allowed.has(id) ? m : label);
+  // no answer at all: an honest word, and never a list of discussions no one checked (before 27.11 the nearest were added here, unread)
+  if (!text) return { text: "לא הצלחתי לבדוק כרגע את הדיונים באתר. אפשר לנסות שוב בעוד רגע." + closedLines, tin, tout };
   return { text: text + closedLines, tin, tout };
 }
 
