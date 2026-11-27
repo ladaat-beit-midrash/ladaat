@@ -43,6 +43,20 @@ function deployStaging() {
   console.log("  אתר הבדיקה עודכן (" + Math.round((Date.now() - started) / 1000) + " שניות)");
 }
 
+// staging already serves the same site (27.11.2026): the commit it was built from is named in its page (ladaat-build), and nothing staging is
+// built of changed between it and HEAD (an earlier run, a commit of documents or tests only). Then it is not built and sent again (20-70 s)
+const STAGING_PARTS = ["kikar.html", "site/db.js", "media", "site/pwa", "site/_headers", "site/tools/page-split.js", "site/tools/staging", "site/wrangler.staging.jsonc"];
+async function stagingCurrent() {
+  if (process.argv.includes("--force-staging")) return null;
+  try {
+    const r = await fetch(L.STAGING_URL + "?v=" + Date.now(), { cache: "no-store" });
+    const m = /<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await r.text());
+    if (!m) return null;
+    const d = spawnSync("git", ["diff", "--quiet", m[1], "HEAD", "--", ...STAGING_PARTS], { cwd: ROOT });
+    return d.status === 0 ? m[1] : null;
+  } catch (e) { return null; }
+}
+
 // before the tests: is staging's database answering at all? A busy or stuck staging (a load test, its REST layer down) is said as such,
 // so a stopped deploy is not mistaken for a broken site
 async function stagingAlive() {
@@ -117,7 +131,11 @@ async function marriedFixture() {
 }
 
 async function main() {
-  if (!process.argv.includes("--no-staging")) deployStaging();
+  if (!process.argv.includes("--no-staging")) {
+    const same = await stagingCurrent();
+    if (same) console.log("אתר הבדיקה כבר מריץ את אותו אתר (" + same.slice(0, 7) + ", ולא השתנה בו דבר עד ה-commit האחרון): לא מעלים שוב");
+    else deployStaging();
+  }
   await stagingAlive();
   console.log("בדיקות בדפדפן מול אתר הבדיקה:");
 

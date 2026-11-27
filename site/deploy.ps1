@@ -5,14 +5,14 @@
 #                                  unfinished changes of other sessions never go up. The copy is removed afterwards, even on failure.
 # Every run also tidies up: worktrees git no longer knows, and deploy-* copies older than a day. Before uploading, it checks
 # the free space on C: (under 500MB it stops, under 1.5GB it warns). The npm cache is left alone: wrangler needs it.
-# Before the live upload, the browser tests run (site\tools\e2e\run.js, about 2-3 minutes): they put the last commit on STAGING,
-# sign in there as the test members, and go through the main flows. Then the guided tour to its end in three windows, on this computer
-# with the code of the last commit (site\tools\tests\tour-steps.js, about 2 minutes). A failed test STOPS the deploy.
-#   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests, and says so in a warning.
-#   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: after the regular tests, also the jumps test (site\tools\tests\jumps.js)
-#                                            and the privacy test (site\tools\tests\privacy-leaks.js), about 8 more minutes. A jump or
-#                                            any leak of private content stops the deploy. Weekly, with more: site\tools\e2e\weekly.js
-param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full)
+# Before the live upload, everything that must pass runs side by side (site\tools\e2e\predeploy.js, about 2 minutes; 27.11.2026):
+# the main flows in a browser on STAGING (run.js, as the test members), the guided tour to its end in three windows (tour-steps.js),
+# a quick privacy check of every exposed table of staging (privacy-leaks.js --quick), and the build and the gate of the clean copy.
+# A failure STOPS the deploy. After the upload, site\tools\e2e\live-check.js checks the live site serves what went up, and its database answers.
+#   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests (the gate still runs), and says so in a warning.
+#   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: then also the jumps test (site\tools\tests\jumps.js) and privacy by every
+#                                            route (privacy-leaks.js), about 6 more minutes. Weekly, with more: site\tools\e2e\weekly.js
+param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full, [switch]$GateDone)
 # a fixed Cloudflare key, if Moshe made one (26.11.2026: the wrangler login ran out and deploys stopped): site\secrets-cloudflare-token.txt,
 # which git ignores. Read into this process only, never printed; wrangler (here and in the browser tests' staging upload) uses it.
 # With no file, the wrangler login works as before
@@ -62,28 +62,32 @@ function E2E {
     Push-Location $e2e
     try { & "C:\Program Files\nodejs\npm.cmd" install --no-audit --no-fund 2>&1 | Out-Null } finally { Pop-Location }
   }
-  & node (Join-Path $e2e "run.js")
-  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הבדיקות בדפדפן לא עברו, או שאתר הבדיקה לא זמין. הסיבה כתובה למעלה. בחירום בלבד: -SkipE2E" }
-  # the guided tour to its end in three windows, on this computer with the code of the last commit (about 2 minutes; 25.11.2026)
-  & node (Join-Path $e2e "local-head.js") tour-steps.js
-  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: הסיור נתקע או דילג על צעד (site\tools\tests\tour-steps.js, ראה למעלה). בחירום בלבד: -SkipE2E" }
+  # the flows, the tour and quick privacy side by side; with -FromHead also the build and the gate of the clean copy ($wt), in the same run
+  $a = @()
+  if ($script:wt) { $a += @("--wt", $script:wt) }
+  if ($Full) { $a += "--full" }
+  & node (Join-Path $e2e "predeploy.js") @a
+  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה). בחירום בלבד: -SkipE2E" }
   # what the tests wrote in the open places of staging goes, so the guest shown the site sees discussions (26.11.2026; never stops a deploy)
   & node (Join-Path $root "site\tools\staging\clean-guest-view.js") --go
-  # -Full: the jumps test and the privacy test as well (not in every deploy: together about 8 minutes)
-  if ($Full) {
-    & node (Join-Path $e2e "weekly.js") --deploy
-    if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקת הקפיצות או בדיקת הפרטיות לא עברה (ראה למעלה). העלאה רגילה, בלי -Full, לא מריצה אותן." }
-  }
 }
 
 if ($FromHead) {
-  E2E
-  $wt = Join-Path $temp ("deploy-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+  $script:wt = Join-Path $temp ("deploy-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+  $wt = $script:wt
   $here = Get-Location
   try {
     & git -C $root worktree add --detach $wt HEAD 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "the clean copy of the last commit could not be made" }
-    & (Join-Path $wt "site\deploy.ps1") -E2EDone
+    if ($SkipE2E) {
+      Write-Warning "הבדיקות בדפדפן דולגו (-SkipE2E). זה רק לחירום: האתר עולה בלי שנבדק שהזרימות העיקריות עובדות. השער כן רץ."
+      & node (Join-Path $root "site\tools\e2e\predeploy.js") --wt $wt --gate-only
+      if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
+    } else { E2E }
+    & (Join-Path $wt "site\deploy.ps1") -E2EDone -GateDone
+    if ($LASTEXITCODE -ne 0) { throw "ההעלאה לאתר החי נכשלה (ראה למעלה)" }
+    & node (Join-Path $root "site\tools\e2e\live-check.js") $wt
+    if ($LASTEXITCODE -ne 0) { throw "האתר עלה, אבל הבדיקה שאחרי ההעלאה לא עברה (ראה למעלה). כדאי לבדוק את האתר החי עכשיו." }
   }
   finally {
     Set-Location $here
@@ -95,10 +99,12 @@ if ($FromHead) {
 }
 
 E2E
-# build first: the checker reads site\public, which a clean copy of the last commit (-FromHead) does not have yet
-& (Join-Path $PSScriptRoot "build.ps1") | Out-Null
-& node (Join-Path $PSScriptRoot "tools\gate.js")
-if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
+# build first: the checker reads site\public. -GateDone: the clean copy was already built and checked (predeploy.js --wt), only the upload is left
+if (-not $GateDone) {
+  & (Join-Path $PSScriptRoot "build.ps1") | Out-Null
+  & node (Join-Path $PSScriptRoot "tools\gate.js")
+  if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
+}
 Push-Location $PSScriptRoot
 try { & "C:\Program Files\nodejs\npx.cmd" --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line } }
 finally { Pop-Location }

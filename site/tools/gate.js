@@ -3,29 +3,31 @@
 //   - the code checker, without the live database. It may report only failures already known and listed in gate-known.txt: a new one stops the deploy
 //   - no key in what is about to be committed, and a word if the code is not committed, because then this version could not be returned to
 // After a failure listed here is fixed, delete its line from gate-known.txt.
-const { spawnSync } = require("child_process"), fs = require("fs"), path = require("path");
+const { spawnSync, spawn } = require("child_process"), fs = require("fs"), path = require("path");
 const here = __dirname, root = path.resolve(here, "..", "..");
 const run = (cmd, args) => spawnSync(cmd, args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 });
 const problems = [];
+// the tests and the checker at once (27.11.2026): each is its own process with nothing shared, so together they take as long as the longest
+const runA = (cmd, args) => new Promise((res) => {
+  const p = spawn(cmd, args, { cwd: root }); let stdout = "", stderr = "";
+  p.stdout.on("data", (d) => (stdout += d)); p.stderr.on("data", (d) => (stderr += d));
+  p.on("error", (e) => res({ status: 1, stdout, stderr: stderr + String(e) })); p.on("close", (status) => res({ status, stdout, stderr }));
+});
+const T = (f) => runA(process.execPath, [path.join(here, "tests", f)]);
+(async () => {
+const [tests, recent, inPlace, mailLink, rules, smartRefs, aiClean, registry, check] = await Promise.all([
+  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("table-registry.js"),
+  runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
 
-const tests = run(process.execPath, [path.join(here, "tests", "save-queue.js")]);
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
-const recent = run(process.execPath, [path.join(here, "tests", "recent-mode.js")]);
 if (recent.status !== 0) problems.push("בדיקות הקריאה החלקית נכשלו:\n" + recent.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
-const inPlace = run(process.execPath, [path.join(here, "tests", "in-place.js")]);
 if (inPlace.status !== 0) problems.push("השינוי במקום (שלב 2ב) לא זהה לבנייה מלאה:\n" + inPlace.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
-const mailLink = run(process.execPath, [path.join(here, "tests", "mail-link.js")]);
 if (mailLink.status !== 0) problems.push("הקישור האישי במיילים לא בטוח:\n" + (mailLink.stdout || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
-const rules = run(process.execPath, [path.join(here, "tests", "save-rules.js")]);
 if (rules.status !== 0) problems.push("בדיקות כללי השמירה נכשלו:\n" + rules.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
-const smartRefs = run(process.execPath, [path.join(here, "tests", "smart-refs.js")]);
 if (smartRefs.status !== 0) problems.push("זיהוי המקורות נכשל:\n" + (smartRefs.stdout || smartRefs.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
-const aiClean = run(process.execPath, [path.join(here, "tests", "ai-clean.js")]);
 if (aiClean.status !== 0) problems.push("ניקוי האותיות בתשובות ה-AI נכשל:\n" + (aiClean.stdout || aiClean.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
-const registry = run(process.execPath, [path.join(here, "tests", "table-registry.js")]);
 if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
 
-const check = run(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"]);
 const failed = (check.stdout || "").split("\n").filter((l) => l.startsWith("נכשל: ")).map((l) => l.slice(6).trim());
 const knownFile = path.join(here, "gate-known.txt");
 const known = fs.existsSync(knownFile) ? fs.readFileSync(knownFile, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : [];
@@ -45,3 +47,4 @@ if (fs.existsSync(git)) {
 
 if (problems.length) { console.error("ההעלאה נעצרה.\n\n" + problems.join("\n\n")); process.exit(1); }
 console.log("השער עבר" + (known.length ? " (" + known.length + " כשלים ידועים)" : "") + ".");
+})();

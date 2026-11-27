@@ -119,6 +119,8 @@ function lockHolder() {
   try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < (j.max || 20 * 60 * 1000) + 60000 ? j : null; } catch (e) { return null; }
 }
 async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
+  // the runs that site\tools\e2e\predeploy.js starts side by side: it holds the lock for all of them (27.11.2026)
+  if (process.env.E2E_LOCK_HELD === "1") return;
   fs.mkdirSync(path.dirname(LOCK), { recursive: true });
   const what = path.basename(process.argv[1] || "?") + (process.argv.slice(2).filter((x) => /^--/.test(x)).length ? " " + process.argv.slice(2).filter((x) => /^--/.test(x)).join(" ") : "");
   const started = Date.now();

@@ -1,0 +1,57 @@
+// לדעת · everything that must pass before a deploy, side by side (27.11.2026, Moshe: "כמה שיותר מהיר"). site\deploy.ps1 runs it.
+// Each is its own process; the slowest sets the time (about 2 minutes, before: about 8 one after another):
+//   run.js           the main flows in a browser on staging (staging is built again only when its site changed)
+//   tour-steps.js    the guided tour to its end in three windows, on this computer with the code of the last commit (local-head.js)
+//   privacy --quick  every exposed table of staging, as the single member and as an outside visitor: no private content of others
+//   the gate         in the clean copy of the last commit (--wt <folder>): its build (build.ps1), then site\tools\gate.js
+// One lock for all of them (lib.js takeLock), held here. Each one's output is printed whole when it ends, with its time.
+//   node site\tools\e2e\predeploy.js [--wt <folder of the clean copy>] [--gate-only] [--full]
+//   --gate-only: only the build and the gate (a deploy with -SkipE2E). --full: then also weekly.js --deploy (jumps, privacy of every route)
+// Exit code 1 when anything failed; the names of what failed are on the last line.
+const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
+const L = require("./lib.js");
+const ROOT = path.resolve(__dirname, "..", "..", "..");
+const arg = (k) => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1]; };
+const WT = arg("--wt"), GATE_ONLY = process.argv.includes("--gate-only"), FULL = process.argv.includes("--full");
+const started = Date.now();
+
+function job(name, file, args, opts = {}) {
+  return new Promise((res) => {
+    const t = Date.now();
+    const p = spawn(file, args, { cwd: opts.cwd || ROOT, env: Object.assign({}, process.env, { E2E_LOCK_HELD: "1" }, opts.env || {}), windowsHide: true });
+    let out = "";
+    p.stdout.on("data", (d) => (out += d)); p.stderr.on("data", (d) => (out += d));
+    const kill = setTimeout(() => { out += "\n(נעצר: עבר את הזמן המרבי, " + Math.round((opts.mins || 6)) + " דקות)"; p.kill(); }, (opts.mins || 6) * 60 * 1000);
+    const done = (code) => {
+      clearTimeout(kill);
+      const secs = Math.round((Date.now() - t) / 1000), ok = code === 0;
+      console.log("\n== " + name + " · " + (ok ? "עבר" : "נכשל") + " · " + secs + " שניות\n" + out.trim());
+      res({ name, ok, secs });
+    };
+    p.on("error", (e) => { out += "\n" + e.message; done(1); });
+    p.on("close", done);
+  });
+}
+
+(async () => {
+  const jobs = [];
+  if (WT) {
+    // the build of the clean copy, then its gate (the gate reads what the build made)
+    jobs.push((async () => {
+      const b = await job("בנייה של העותק הנקי", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(WT, "site", "build.ps1")], { cwd: WT, mins: 3 });
+      if (!b.ok) return b;
+      return job("השער (gate.js)", process.execPath, [path.join(WT, "site", "tools", "gate.js")], { cwd: WT, mins: 4 });
+    })());
+  }
+  if (!GATE_ONLY) {
+    await L.takeLock(10 * 60 * 1000);
+    jobs.push(job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 }));
+    jobs.push(job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 }));
+    jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
+  }
+  const res = await Promise.all(jobs);
+  if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));
+  const bad = res.filter((r) => !r.ok), secs = Math.round((Date.now() - started) / 1000);
+  console.log("\n" + (bad.length ? "✗ נכשל: " + bad.map((r) => r.name).join(", ") : "✓ הכול עבר") + " (" + secs + " שניות, במקביל)");
+  process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.log("✗ " + (e.message || e)); process.exit(1); });

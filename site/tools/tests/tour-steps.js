@@ -18,7 +18,10 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
   await rest("threads", { id: T, space_id: SP, kind: "thread", title: "דיון לסיור", author: OTHER, tags: [], views: 1, pinned: false, created_at: new Date(Date.now() - 3600e3).toISOString() });
   for (let i = 0; i < 3; i++) await rest("posts", { id: crypto.randomUUID(), space_id: SP, thread_id: T, author: OTHER, text: "הודעה " + (i + 1) + " בדיון", created_at: new Date(Date.now() - (3 - i) * 600e3).toISOString() });
   const b = await chromium.launch({ executablePath: exe, headless: true });
-  for (const [W, H, flag] of [[1280, 559, true], [1440, 900, false], [1024, 700, false]]) {
+  // the three windows at once, each in its own context (25.11 → 27.11: about 140 s one after another, now about a third)
+  // the card stands still: its text and place are the same for 150 ms (it moves to the next thing with a short animation)
+  const still = async (pg, ms = 5000) => { let prev = ""; for (let t = 0; t < ms; t += 75) { const k = await pg.evaluate(() => { const c = document.querySelector("#tour .tour-card"); if (!c) return "none"; const r = c.getBoundingClientRect(); return c.textContent.length + ":" + Math.round(r.left) + "," + Math.round(r.top) + "," + Math.round(r.width) + "," + Math.round(r.height); }).catch(() => ""); if (k && k === prev) { await wait(75); return; } prev = k; await wait(75); } };
+  await Promise.all([[1280, 559, true], [1440, 900, false], [1024, 700, false]].map(async ([W, H, flag]) => {
     const ctx = await b.newContext({ viewport: { width: W, height: H }, serviceWorkers: "block" });
     // KIKAR=<file>: that kikar.html instead of the one in site/public (the upload passes the last commit's: site/tools/e2e/local-head.js)
     if (process.env.KIKAR) {
@@ -29,10 +32,10 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
     }
     const pg = await ctx.newPage(), errs = [];
     pg.on("pageerror", (e) => /reading .update./.test(e.message) || errs.push(e.message));
-    await pg.goto(U + "/", { waitUntil: "load" }); await wait(3500);
+    await pg.goto(U + "/", { waitUntil: "load" }); await pg.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 20000 }); await wait(1500);   // the windows of the entry come a moment after the page
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { await pg.evaluate(() => { const x = [...document.querySelectorAll("#overlay button")].find((y) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(y.textContent.trim()) || y.getAttribute("aria-label") === "סגירה"); if (x) x.click(); }); await wait(300); }
-    await pg.evaluate(() => { const x = [...document.querySelectorAll("#side .navitem")].find((y) => /מדריך לאתר/.test(y.textContent)); if (x) x.click(); }); await wait(1200);
-    await pg.evaluate(() => { const x = [...document.querySelectorAll("#main button, #overlay button")].find((y) => /התחלת הסיור/.test(y.textContent)); if (x) x.click(); }); await wait(1500);
+    await pg.evaluate(() => { const x = [...document.querySelectorAll("#side .navitem")].find((y) => /מדריך לאתר/.test(y.textContent)); if (x) x.click(); }); await pg.waitForFunction(() => [...document.querySelectorAll("#main button, #overlay button")].some((y) => /התחלת הסיור/.test(y.textContent)), null, { timeout: 8000 }).catch(() => {});
+    await pg.evaluate(() => { const x = [...document.querySelectorAll("#main button, #overlay button")].find((y) => /התחלת הסיור/.test(y.textContent)); if (x) x.click(); }); await pg.waitForFunction(() => !!document.querySelector("#tour .tour-card"), null, { timeout: 8000 }).catch(() => {}); await still(pg);
     let last = "", end = false, out = [], flagOk = !flag, covered = [], pickClosed = !flag, steps = 0, total = 0, backward = false, passed = 0, flagStep = false, flagOpened = false;
     for (let k = 0; k < 40; k++) {
       const s = await pg.evaluate(() => { const c = document.querySelector("#tour .tour-card"); if (!c) return null; const r = c.getBoundingClientRect(); return { step: (c.querySelector(".tour-step") || {}).textContent, title: (c.querySelector("h3") || {}).textContent, inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth }; });
@@ -58,7 +61,10 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
       const at = await pg.evaluate(() => { const nb = document.querySelector("#tour .tour-card .btn.sm:last-child"); if (!nb) return null; const r = nb.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, top = document.elementFromPoint(x, y); return { x, y, mine: !!top && nb.contains(top), top: top ? (top.className || top.tagName).toString().slice(0, 30) : "" }; });
       if (!at) break;
       if (!at.mine) covered.push(s.title + " ← " + at.top);
-      await pg.mouse.click(at.x, at.y); await wait(1400);
+      const was = last; await pg.mouse.click(at.x, at.y);
+      // the next step, not a fixed 1.4 s: the card's step and title change (or the card is gone at the end), then it stands still
+      await pg.waitForFunction((w) => { const c = document.querySelector("#tour .tour-card"); if (!c) return true; return ((c.querySelector(".tour-step") || {}).textContent || "") + ((c.querySelector("h3, .tour-title") || {}).textContent || "") !== w; }, was, { timeout: 5000, polling: 50 }).catch(() => {});
+      await still(pg);
       if (flag && k === 6) pickClosed = !(await pg.evaluate(() => document.documentElement.classList.contains("bf-picking")));
     }
     ok(end, W + "×" + H + ": \"הבא\" leads to the end of the tour", "stopped at " + last);
@@ -70,7 +76,7 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
     if (flag) ok(flagOk, W + "×" + H + ": the flag opened in the middle, sent and put away, and the tour went on");
     ok(!errs.length, W + "×" + H + ": no page errors", errs.slice(0, 2).join(" | "));
     await ctx.close();
-  }
+  }));
   const bad = results.filter((r) => !r).length;
   console.log(bad ? "✗ " + bad + " failed" : "✓ the tour reaches its end");
   process.exitCode = bad ? 1 : 0;

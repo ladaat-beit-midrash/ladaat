@@ -53,6 +53,8 @@ if (!DEPLOY) {
 }
 // the guided tour to its end in three windows (the loading department, 25.11.2026, after Moshe was stuck in it): also before every deploy
 if (!DEPLOY) step("הסיור עד הסוף (tour-steps.js, הקוד של ה-commit האחרון)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], null, 8);
+// in-place in full: 12 random seeds (3,600 live changes); every deploy's gate runs 3 of them (27.11.2026)
+if (!DEPLOY) step("השינוי במקום, מלא (in-place.js --full)", process.execPath, [tests("in-place.js"), "--full"], null, 5);
 // privacy (Moshe 23.11.2026): every route, as the single member and as an outside visitor; weekly also the representative's public answers
 step("פרטיות (privacy-leaks.js" + (DEPLOY ? "" : " --ai") + ")", process.execPath, [tests("privacy-leaks.js")].concat(DEPLOY ? [] : ["--ai"]), null, 15);
 

@@ -108,9 +108,11 @@ async function run(seed, steps) {
 const CASES = {
   "שינויים אקראיים חיים: המצב שהשתנה במקום זהה תמיד לבנייה מלאה, ושום דבר לא נשלח בחזרה": async () => {
     let total = 0;
-    for (let seed = 1; seed <= 12; seed++) total += (await run(seed, 300)).checks;
-    assert(total > 300, "נבדקו " + total);
-    console.log("       " + total + " השוואות, 3600 שינויים");
+    // 3 seeds in every deploy (the gate); all 12 with --full or IN_PLACE_SEEDS=12, in the weekly round (27.11.2026: 50 s → 13 s)
+    const SEEDS = process.argv.includes("--full") ? 12 : +process.env.IN_PLACE_SEEDS || 3;
+    for (let seed = 1; seed <= SEEDS; seed++) total += (await run(seed, 300)).checks;
+    assert(total > SEEDS * 30, "נבדקו " + total);   // about 50 comparisons a seed
+    console.log("       " + total + " השוואות, " + SEEDS * 300 + " שינויים");
   },
   "שינוי בטבלה אחרת: הבנייה הבאה מלאה, לא במקום": async () => {
     const R = rnd(99), T = world(R), { DB, rest } = site(T);

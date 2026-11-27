@@ -28,6 +28,9 @@ const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { STAGING, sql } = require(path.join(ROOT, "site", "tools", "staging", "api.js"));
 const L = require(path.join(ROOT, "site", "tools", "e2e", "lib.js"));
 const API_ONLY = process.argv.includes("--api");
+// --quick (every deploy, 27.11.2026): every exposed table, as the single member and as an outside visitor, with the controls that prove the
+// content is there; the functions, the searches, the mails, the pages and the AI stay in -Full and in the weekly round
+const QUICK = process.argv.includes("--quick");
 
 const MARK = "PRIVLEAK";
 const ID = (n) => "7e570000-0000-4000-8000-" + String(n).padStart(12, "0");
@@ -138,10 +141,10 @@ async function tables(who, call) {
     cs.filter((c) => /text|character/.test(c.dt)).forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=ilike.*" + MARK + "*&limit=5"));
     cs.filter((c) => c.dt === "uuid").forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=in.(" + IDS.join(",") + ")&limit=5"));
     asks.push(t + "?select=*&limit=1000");   // the rest of the row: jsonb, arrays, anything the filters above cannot reach
-    for (const a of asks) {
+    for (let i = 0; i < asks.length; i += 8) await Promise.all(asks.slice(i, i + 8).map(async (a) => {   // 8 at a time (27.11.2026)
       const r = await call(a); n++;
       if (r.ok && Array.isArray(r.body) && r.body.length) { const h = hits(r.body); if (h.length) leak(who, "טבלה " + t, h.join("; ") + " (" + a.split("?")[1].slice(0, 60) + ")"); }
-    }
+    }));
   }
   return n;
 }
@@ -347,7 +350,7 @@ async function pages() {
   if (!process.argv.includes("--no-lock")) await L.takeLock(15 * 60 * 1000);
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
-  console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
+  if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
   const inside = await L.rest("married", "posts?select=id&id=eq." + F.forumP);
   if (!(Array.isArray(inside.body) && inside.body.length)) { console.log("✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה"); process.exit(1); }
@@ -361,15 +364,18 @@ async function pages() {
   for (const [who, call] of [["single", singleCall], ["anon", anonCall]]) {
     console.log("\n" + (who === "anon" ? "מבקר מבחוץ (המפתח הציבורי)" : "חבר רווק, שלא שייך לאף מקום סגור") + ":");
     const nt = await tables(who, call); console.log("  טבלאות: " + nt + " בקשות");
+    if (QUICK) { report[who] = { nt }; continue; }
     const nf = await functions(who, call); console.log("  פונקציות: " + nf.n + " קריאות" + (nf.skipped.length ? " (דולגו, סוג פרמטר לא מוכר: " + nf.skipped.join(", ") + ")" : ""));
     const ns = await smartSearch(who); if (ns) console.log("  חיפוש חכם: " + ns + " שאלות");
     report[who] = { nt, nf: nf.n };
   }
+  if (!QUICK) {   // the slower routes: -Full and the weekly round
   console.log("\n  העדפות של חבר אחר והחבורה הפנימית (update-248): " + (await profilePrivate()) + " בקשות");
   console.log("  מקורות המיילים והסיכומים: " + (await mailSources()));
   await liveRefs(); console.log("  פניות מאתר הניסיון לפרויקט החי: נבדקו");
   if (!API_ONLY) { const np = await pages(); console.log("  דפי האתר אצל הרווק: " + np); }
   if (process.argv.includes("--ai")) console.log("  שאלות לנציג בצ'אט הציבורי (מהנשוי): " + (await aiPublic()));
+  }
   await L.close();
   const secs = Math.round((Date.now() - t0) / 1000);
   if (found.length) {
