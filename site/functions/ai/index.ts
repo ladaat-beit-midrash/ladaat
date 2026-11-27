@@ -529,6 +529,19 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
 const AI_FORUM_OFFER = "תשובה מלאה מתאימה יותר לדיון בפורום. אפשר גם כאן, אם תבקש.";
 const AI_FORUM_NAME = "העיון שלי עם עוזר AI";
 const AI_TO_FORUM_DONE = "המשכנו בפורום:";
+// the member's own private forum with עוזר AI: his, he its one member, by its name; made when there is none (service role, so RLS is not the check:
+// owner and members are)
+async function aiForumOf(admin: any, me: string): Promise<string | null> {
+  const { data: mine } = await admin.from("spaces").select("id").eq("kind", "forum").eq("is_public", false).eq("owner", me).eq("name", AI_FORUM_NAME).is("deleted_at", null).limit(5);
+  for (const s of mine || []) {
+    const { data: mem } = await admin.from("space_members").select("member_id").eq("space_id", s.id);
+    if ((mem || []).length === 1 && mem![0].member_id === me) return s.id;
+  }
+  const { data: ns, error: se } = await admin.from("spaces").insert({ kind: "forum", is_public: false, name: AI_FORUM_NAME, owner: me, ai_enabled: true }).select("id").single();
+  if (se || !ns) return null;
+  await admin.from("space_members").insert({ space_id: ns.id, member_id: me });
+  return ns.id;
+}
 // a request for a long answer, and a request to stay in the chat (or a second request there), which answers long, here, with no offer again
 const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)/;
 const STAY_ASK = /(?:תישאר|תישארי|נישאר|להישאר)\s+(?:כאן|פה|בצ'?אט)|(?:תענה|ענה|תכתוב)\s+(?:לי\s+)?(?:כאן|פה|בצ'?אט)|לא\s+(?:ב|ל)פורום|בלי\s+פורום/;
@@ -886,6 +899,12 @@ Deno.serve(async (req) => {
     // with עוזר AI to a new discussion in his own private forum with עוזר AI only ("העיון שלי עם עוזר AI", made on the first move). Checked
     // here, not in the browser: the bubble is עוזר AI's answer to this member in his own chat with it, and the forum is his alone. The talk up
     // to his request opens the discussion in his name; the full answer follows, on the free Gemini, in a forum's way; the chat gets one line
+    // "דיון חדש עם עוזר AI" (Moshe 27.11.2026): from the page of עוזר AI, the member's own forum with it, the same one "העברה לפורום" uses,
+    // made on the first time; the page then opens a new discussion there, and עוזר AI answers each message in it, in a forum's way
+    if (body.action === "ai_forum") {
+      const forum = await aiForumOf(admin, me);
+      return forum ? reply({ space: forum }) : reply({ error: "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע." }, 500);
+    }
     if (body.action === "to_forum") {
       if (!isId(body.post)) return reply({ error: "בקשה לא תקינה" }, 400);
       const { data: bub } = await admin.from("posts").select("id, space_id, thread_id, by_ai, asked_by, reply_to, created_at, deleted")
@@ -911,18 +930,8 @@ Deno.serve(async (req) => {
       const flat = (t: string, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
       const lines = talk.map((p) => (p.by_ai ? "עוזר AI" : myName) + ": " + flat(p.text, 1500));
       // the forum: his own private forum with עוזר AI, he its one member; made on the first move
-      let forum: string | null = null;
-      const { data: mine } = await admin.from("spaces").select("id").eq("kind", "forum").eq("is_public", false).eq("owner", me).eq("name", AI_FORUM_NAME).is("deleted_at", null).limit(5);
-      for (const s of mine || []) {
-        const { data: mem } = await admin.from("space_members").select("member_id").eq("space_id", s.id);
-        if ((mem || []).length === 1 && mem![0].member_id === me) { forum = s.id; break; }
-      }
-      if (!forum) {
-        const { data: ns, error: se } = await admin.from("spaces").insert({ kind: "forum", is_public: false, name: AI_FORUM_NAME, owner: me, ai_enabled: true }).select("id").single();
-        if (se || !ns) return reply({ error: "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע." }, 500);
-        forum = ns.id;
-        await admin.from("space_members").insert({ space_id: forum, member_id: me });
-      }
+      const forum = await aiForumOf(admin, me);
+      if (!forum) return reply({ error: "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע." }, 500);
       const [{ data: sbF }, { data: saF }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
       const bF = sbF?.value || {}, cF = saF?.value || {};
       const LF = { ...LIMITS, ...(cF.limits || {}) };

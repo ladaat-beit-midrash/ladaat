@@ -42,6 +42,24 @@
       try { navigator.clipboard.writeText(t).then(function () { toast("הועתק"); }, function () { toast("לא הצלחתי להעתיק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
     } }, icon("copy"), "העתקה");
   }
+  // the member's own forum with עוזר AI: already in the page, or made by the server (ai_forum) and read in; then the writing of a new
+  // discussion opens in it (openPublish, the private forum chosen)
+  function aiForumNew(btn) {
+    var own = state.spaces.find(function (x) { return isAiForum(x); });
+    if (own) { openPublish(own.id, "thread"); return; }
+    if (btn.disabled) return;
+    btn.disabled = true;
+    window.LADAAT_DB.ai({ action: "ai_forum" }).then(function (r) {
+      if (!r || !r.space) throw new Error((r && r.error) || "");
+      refreshLive(true);
+      (function open(n) {
+        var sp = space(r.space);
+        if (sp) { btn.disabled = false; openPublish(sp.id, "thread"); return; }
+        if (n > 24) { btn.disabled = false; toast("הפורום ״העיון שלי עם עוזר AI״ נפתח. אפשר לכתוב בו מהסרגל, בפורומים הפרטיים."); return; }
+        setTimeout(function () { open(n + 1); }, 500);
+      })(0);
+    }).catch(function (e) { btn.disabled = false; toast((e && e.message) || "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע."); });
+  }
   function renderAiHub() {
     if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
     var d = aiDay || {}, keyLine = d.own ? "המפתח שלך מחובר: עוזר AI עונה לך דרכו קודם, בלי המגבלה היומית."
@@ -58,7 +76,9 @@
         h("div", { class: "ai-hub-acts" },
           h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
           // the credits (Moshe 24.11.2026, the site review, item 8): here too, beside the side bar's line ("זה בסדר שזה כפול")
-          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null),
+          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null,
+          // "דיון חדש עם עוזר AI" (Moshe 27.11.2026): a gentle button, like its neighbour; a new discussion in his own forum with עוזר AI
+          FEATURES.ai && LIVE ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function (e) { aiForumNew(e.currentTarget); } }, "דיון חדש עם עוזר AI") : null),
         h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),

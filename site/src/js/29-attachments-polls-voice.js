@@ -722,9 +722,10 @@
     // a reply to one of its own messages addresses it too (Moshe 18.11.2026), in a discussion and in a chat
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
     var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
-    if (!tagged && !called && !mine && !room) return false;
-    if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
-    if (room && !aiOn(s)) return false;
+    var aiForum = !!t && isAiForum(s);   // and his own forum with it: every message in its discussions (Moshe 27.11.2026)
+    if (!tagged && !called && !mine && !room && !aiForum) return false;
+    if (!room && !aiForum && (!c.allowPublic || !aiUse("post", s))) return false;
+    if ((room || aiForum) && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
     var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
     if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }

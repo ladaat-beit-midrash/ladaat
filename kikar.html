@@ -15374,6 +15374,10 @@ function renderThreadBody(s, t) {
   }
   // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
   // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
+  // the member's own private forum with עוזר AI ("העברה לפורום", "דיון חדש עם עוזר AI", Moshe 27.11.2026): his, he its one member, by its
+  // name (functions/ai, aiForumOf): every message there is to עוזר AI, as in his chat with it, and answered in a forum's way
+  var AI_FORUM_NAME = "העיון שלי עם עוזר AI";
+  function isAiForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed && s.name === AI_FORUM_NAME && (s.members || []).length === 1 && s.members[0] === state.me; }
   function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
@@ -16310,6 +16314,24 @@ function renderThreadBody(s, t) {
       try { navigator.clipboard.writeText(t).then(function () { toast("הועתק"); }, function () { toast("לא הצלחתי להעתיק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
     } }, icon("copy"), "העתקה");
   }
+  // the member's own forum with עוזר AI: already in the page, or made by the server (ai_forum) and read in; then the writing of a new
+  // discussion opens in it (openPublish, the private forum chosen)
+  function aiForumNew(btn) {
+    var own = state.spaces.find(function (x) { return isAiForum(x); });
+    if (own) { openPublish(own.id, "thread"); return; }
+    if (btn.disabled) return;
+    btn.disabled = true;
+    window.LADAAT_DB.ai({ action: "ai_forum" }).then(function (r) {
+      if (!r || !r.space) throw new Error((r && r.error) || "");
+      refreshLive(true);
+      (function open(n) {
+        var sp = space(r.space);
+        if (sp) { btn.disabled = false; openPublish(sp.id, "thread"); return; }
+        if (n > 24) { btn.disabled = false; toast("הפורום ״העיון שלי עם עוזר AI״ נפתח. אפשר לכתוב בו מהסרגל, בפורומים הפרטיים."); return; }
+        setTimeout(function () { open(n + 1); }, 500);
+      })(0);
+    }).catch(function (e) { btn.disabled = false; toast((e && e.message) || "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע."); });
+  }
   function renderAiHub() {
     if (!aiDay && LIVE && window.LADAAT_DB && window.LADAAT_DB.ai) { aiDay = { loading: true }; window.LADAAT_DB.ai({ action: "my_day" }).then(function (d) { aiDay = d || {}; if (ui.space === "__ai") renderMain(); }, function () { aiDay = {}; }); }
     var d = aiDay || {}, keyLine = d.own ? "המפתח שלך מחובר: עוזר AI עונה לך דרכו קודם, בלי המגבלה היומית."
@@ -16326,7 +16348,9 @@ function renderThreadBody(s, t) {
         h("div", { class: "ai-hub-acts" },
           h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI"),
           // the credits (Moshe 24.11.2026, the site review, item 8): here too, beside the side bar's line ("זה בסדר שזה כפול")
-          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null),
+          FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null,
+          // "דיון חדש עם עוזר AI" (Moshe 27.11.2026): a gentle button, like its neighbour; a new discussion in his own forum with עוזר AI
+          FEATURES.ai && LIVE ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function (e) { aiForumNew(e.currentTarget); } }, "דיון חדש עם עוזר AI") : null),
         h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
@@ -20804,9 +20828,10 @@ function renderThreadBody(s, t) {
     // a reply to one of its own messages addresses it too (Moshe 18.11.2026), in a discussion and in a chat
     var mine = p.replyTo ? ((t ? t.posts : s.messages) || []).find(function (x) { return x.id === p.replyTo && x.author === AI && !x.deleted; }) : null;
     var room = !t && isAiChat(s);   // his own chat with the representative: every message is to it, no tag needed
-    if (!tagged && !called && !mine && !room) return false;
-    if (!room && (!c.allowPublic || !aiUse("post", s))) return false;
-    if (room && !aiOn(s)) return false;
+    var aiForum = !!t && isAiForum(s);   // and his own forum with it: every message in its discussions (Moshe 27.11.2026)
+    if (!tagged && !called && !mine && !room && !aiForum) return false;
+    if (!room && !aiForum && (!c.allowPublic || !aiUse("post", s))) return false;
+    if ((room || aiForum) && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
     var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
     if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }

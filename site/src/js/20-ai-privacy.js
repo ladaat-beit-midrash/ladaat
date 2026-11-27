@@ -47,6 +47,10 @@
   }
   // the member's private chat with the AI representative (Moshe 18.11.2026): a private chat whose only member is the member himself (the
   // management's "עוזר AI" chats are the same). Its content goes to the models by his own choice, and never into summaries, learning or rankings
+  // the member's own private forum with עוזר AI ("העברה לפורום", "דיון חדש עם עוזר AI", Moshe 27.11.2026): his, he its one member, by its
+  // name (functions/ai, aiForumOf): every message there is to עוזר AI, as in his chat with it, and answered in a forum's way
+  var AI_FORUM_NAME = "העיון שלי עם עוזר AI";
+  function isAiForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed && s.name === AI_FORUM_NAME && (s.members || []).length === 1 && s.members[0] === state.me; }
   function isAiChat(s) { return !!s && s.kind === "chat" && !s.public && !s.fixed && (s.members || []).length === 1 && s.members[0] === state.me; }
   function aiFeat(kind) { return (kind !== "chazara" || STUDY_ON) && (aiCfg().features[kind] || {}).on !== false; }
   function aiAuto(kind) { return !quietNow() && aiFeat(kind) && (aiCfg().features[kind] || {}).auto !== false; }
