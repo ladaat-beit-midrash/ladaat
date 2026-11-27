@@ -4507,6 +4507,15 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 .glance .rc .rc-link { all: unset; color: var(--accent); cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
 .glance .rc .rc-link:hover { border-bottom-color: color-mix(in srgb, var(--accent) 55%, transparent); }
 .glance .rc .rc-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 2px; }
+
+/* the forum ("בית המדרש"), Moshe 27.11.2026 on a 1280×654 window: "מידי לא רואים את הדיונים מופיעים", "יש רווח גדול מידי עד ההתחלה של
+   הדיונים". Nothing is taken away and the order stays: only the air above the list is smaller (the tabs' height and line, the space
+   between the rows of tools), and each discussion's row is a little tighter, so the first screen shows the discussions themselves */
+#main:has(.forum-tabs) .main:has(> .forum-tabs) { gap: 8px; }
+#main:has(.forum-tabs) > .head { margin-bottom: -6px; }
+#main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
+#main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
+html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
