@@ -9895,6 +9895,14 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var olderLine = olderFailed ? h("p", { class: "older-line" }, "ההודעות הקודמות בדיון לא נטענו. ",
         h("button", { class: "act", type: "button", onclick: function () { window.LADAAT_DB.loadThread(t.id, true); renderMain(); } }, "לנסות שוב"))
       : t && t.older && LIVE ? h("p", { class: "older-line", text: "טוען את ההודעות הקודמות בדיון…" }) : null;
+    // a forum opened while the page holds only the last days of it (smallSignIn: 3 days at sign-in) has its discussions read at once, the
+    // same read as "דיונים ישנים יותר", and not only on that press: with 3 days the list stood almost empty ("מידי לא רואים את הדיונים
+    // מופיעים", Moshe 27.11.2026, report 718d0603, once the tab "בית המדרש" opened the forum itself). Once a visit for each forum; the
+    // press goes on to the next pages. The page redraws when they come (onDemand), and meanwhile it shows what it already has
+    if (!t && s.kind !== "chat" && s.olderThreads && LIVE && window.LADAAT_DB.loadOlderThreads) {
+      ui.listRead = ui.listRead || {};
+      if (!ui.listRead[s.id]) { ui.listRead[s.id] = true; window.LADAAT_DB.loadOlderThreads(s.id); }
+    }
     var body = t ? renderThread(s, t) : renderThreadList(s);
     // the line sits right above the messages, under the discussion's title: above the whole page it pushed the title and its ⋯ down,
     // and when the messages came they all jumped up under the pointer, so a press on ⋯ landed on nothing (Moshe 13.11.2026)
