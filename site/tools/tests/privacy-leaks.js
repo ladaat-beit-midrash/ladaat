@@ -250,24 +250,27 @@ async function aiFeedback() {
 // ---------- 1e. "במה עסקת לאחרונה" (update-258; Moshe 27.11.2026) ----------
 // my_recent() has no member parameter: each member gets only his own. In one transaction that is rolled back, the single member has written
 // and read in the closed places (as if he had been there before they closed to him: the closed forum, the married tag, the closed tag, the
-// married-only forum, the circle), and in two open discussions made here. He must get only the open two; the married member, asking with his
-// own read of the closed forum, must get that one and nothing of the single member's. Both controls make sure the test is not blind
+// married-only forum, the circle), and in two open discussions made here. He must get only the open two; the married member, who only read (and
+// never wrote in) a new discussion of the closed forum, must get that one and nothing of the single member's. Both controls make sure the test
+// is not blind. Only the ids come back in the error (sql() cuts it at 400 characters)
 async function myRecent() {
   const S = (await L.session("single")).id, M = (await L.session("married")).id;
   const closed = [[F.forumT, F.forum], [F.marriedT, GEN], [F.closedTagT, GEN], [F.marriedSpaceT, F.marriedSpace], [F.circleT, F.circle]];
   const rd = (who, t) => `insert into reads (member_id, key, read_at) values ('${who}', 't:${t}', now()) on conflict (member_id, key) do update set read_at = now();`;
   const wr = (n, sp, t) => `insert into posts (id, space_id, thread_id, author, text) values ('${ID(n)}', '${sp}', '${t}', '${S}', 'x');`;
   const setup = `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(950)}', '${GEN}', 'thread', 'כתב 950', '${S}', '{}'), ('${ID(952)}', '${GEN}', 'thread', 'קרא 952', '${S}', '{}'); ` +
-    wr(951, GEN, ID(950)) + " " + rd(S, ID(952)) + " " + closed.map(([t, sp], i) => wr(960 + i, sp, t) + " " + rd(S, t)).join(" ") + " " + rd(M, F.forumT);
+    wr(951, GEN, ID(950)) + " " + rd(S, ID(952)) + " " + closed.map(([t, sp], i) => wr(960 + i, sp, t) + " " + rd(S, t)).join(" ") + " " +
+    `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(970)}', '${F.forum}', 'thread', 'קרא 970', '${M}', '{}'); ` +
+    `insert into reads (member_id, key, read_at) values ('${M}', 't:${ID(970)}', now() + interval '1 minute');`;
   const ask = async (who) => {
     const body = `do $$ declare r jsonb; begin ${setup} perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); ` +
-      `set local role authenticated; r := public.my_recent(); raise exception 'RESULT=%', coalesce(r::text, 'null'); end $$;`;
+      `set local role authenticated; r := public.my_recent(); raise exception 'RESULT=% main=%', (select coalesce(string_agg(x->>'t', ','), '-') from jsonb_array_elements(coalesce(r->'wrote', '[]') || coalesce(r->'read', '[]')) x), coalesce(left(r->>'main', 40), '-'); end $$;`;
     try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT=")) : "error: " + s.slice(0, 140); }
   };
   const single = await ask(S), married = await ask(M);
   if (!single.includes(ID(950)) || !single.includes(ID(952))) leak("staging", "במה עסקת · ביקורת", "הרווק לא קיבל את שני הדיונים הפתוחים שלו (" + single.slice(0, 120) + "): הבדיקה עיוורת");
   const hit = hits(single); if (hit.length) leak("single", "במה עסקת לאחרונה", "דיון סגור הופיע אצל הרווק: " + hit.join(", "));
-  if (!married.includes(F.forumT)) leak("staging", "במה עסקת · ביקורת", "הנשוי לא קיבל את הקריאה שלו בפורום הסגור (" + married.slice(0, 120) + "): הבדיקה עיוורת");
+  if (!married.includes(ID(970))) leak("staging", "במה עסקת · ביקורת", "הנשוי לא קיבל את הקריאה שלו בפורום הסגור (" + married.slice(0, 120) + "): הבדיקה עיוורת");
   if (married.includes(ID(950)) || married.includes(ID(952))) leak("married", "במה עסקת לאחרונה", "הנשוי קיבל דיון של חבר אחר");
   return 2;
 }

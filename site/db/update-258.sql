@@ -6,6 +6,7 @@
 --   since only he sees it. Checked by privacy-leaks.js, myRecent()
 -- married-trace: the caller sees only his own reads and writings, and only where he may still read; nothing reaches another member
 -- Revert: update-258-revert.sql
+-- privacy-review: אבטחה ופרטיות, 27.11
 
 create or replace function public.my_recent() returns jsonb
 language plpgsql stable security definer set search_path = public as $$
