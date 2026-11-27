@@ -22,6 +22,8 @@ secrets*
 /משרד/תמונות/
 /משרד/תפוס.txt
 /משרד/גיבוי-kikar-*
+/משרד/ארכיון/לפני-הגיט/
+/משרד/ארכיון/צילומים-אוקטובר/
 node_modules/
 
 # an old account's password, written in plain text (the account was removed in update-20)

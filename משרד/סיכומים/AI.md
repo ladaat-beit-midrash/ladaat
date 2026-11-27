@@ -41,7 +41,7 @@ Approved by Moshe on 2026-10-28.
 - `kikar.html`:
   - New: `adviceStats`, `runAdvisor`, `adviceDo`, `renderAdvice`, and the route `__advice`.
   - On the live site, `window` error and promise-rejection handlers call `logError`.
-  - Backup: `משרד\גיבוי-kikar-before-advisor.html`.
+  - Backup: `משרד\ארכיון\לפני-הגיט\גיבוי-kikar-before-advisor.html`.
 - `site/functions/ai/index.ts`: the kind `advise` is added (Gemini, admin-only, automatic). The 32 server checks pass.
 
 **Tests:**
@@ -89,7 +89,7 @@ Approved by Moshe on 2026-10-28.
 | `site/functions/ai/index.ts` | Routes for all 12 tasks, switches, the privacy check (spaces + consent, checked with the member's own access), the Gemini quota (site per day / reserve for automatic tasks / per member / per minute, with a calm "busy"), one retry on Google 429, the server writes AI posts, flag notifies the admins, the chazara cache, and a size limit on free prompts | `site/functions/ai/index.before-ai2.ts` |
 | `site/db/update-14.sql` | `ai_cache`; posts policies: members can no longer insert or edit `by_ai` posts (closes L7); `ai_gemini_today()` | `update-14-revert.sql` |
 | `site/db.js` | AI posts are no longer written by the browser; `ai()` turns space names into DB ids | `site/db.before-ai2.js` |
-| `kikar.html` | AI_ROUTES / AI_AUTO; `billing()` default `gemini-3.5-flash-lite` (it replaces 3.6-flash unless the admin chose that one); name hiding (`aiBegin` / `aiName` / `aiText` / `aiSend`); the consent popup (`aiGate`, `aiConsentModal`); `aiFeat` / `aiAuto` switches; the new features (`suggestTitle`, `aiCheckPost`, `learnPanel` / `loadChazara`, `dafModal`, `aiAutoAdmin`); the AI settings got the tasks table, quota caps, privacy and daily learning; the ledger panel "מי מבצע כל משימה" covers all 12 | `משרד\גיבוי-kikar-before-ai2.html` |
+| `kikar.html` | AI_ROUTES / AI_AUTO; `billing()` default `gemini-3.5-flash-lite` (it replaces 3.6-flash unless the admin chose that one); name hiding (`aiBegin` / `aiName` / `aiText` / `aiSend`); the consent popup (`aiGate`, `aiConsentModal`); `aiFeat` / `aiAuto` switches; the new features (`suggestTitle`, `aiCheckPost`, `learnPanel` / `loadChazara`, `dafModal`, `aiAutoAdmin`); the AI settings got the tasks table, quota caps, privacy and daily learning; the ledger panel "מי מבצע כל משימה" covers all 12 | `משרד\ארכיון\לפני-הגיט\גיבוי-kikar-before-ai2.html` |
 | `.claude/launch.json` | Added `ai-test` (local test server in the scratchpad) | remove the entry |
 
 ## Tests
