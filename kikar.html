@@ -4511,17 +4511,26 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 /* the forum ("בית המדרש"), Moshe 27.11.2026 on a 1280×654 window: "מידי לא רואים את הדיונים מופיעים", "יש רווח גדול מידי עד ההתחלה של
    הדיונים". Nothing is taken away and the order stays: only the air above the list is smaller (the tabs' height and line, the space
    between the rows of tools), and each discussion's row is a little tighter, so the first screen shows the discussions themselves */
-#main:has(.forum-tabs) .main:has(> .forum-tabs) { gap: 8px; }
+#main .main:has(> .filter-drawer) { gap: 8px; }
 #main:has(.forum-tabs) > .head { margin-bottom: -6px; }
 #main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
 #main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
 html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
-/* the topic filter in the row of "ההודעות האחרונות" and "כתיבה חדשה" (Moshe 27.11.2026, option א): the filter takes the row's free room at
-   the right and folds to a second line inside itself when the topics are many; the buttons keep their size and stay on the first line */
-#main .row.has-tags { align-items: flex-start; flex-wrap: nowrap; gap: 12px; }
-#main .row.has-tags > .tagbar.in-row { flex: 1; min-width: 0; flex-wrap: wrap; }
-#main .row.has-tags > .tagbar.in-row > .lbl { white-space: nowrap; }
-#main .row.has-tags > :not(.tagbar) { flex: none; }
+/* "סינון" in the forum (Moshe 27.11.2026): the tabs and the filters in a drawer under the buttons' row, closed by default. The button
+   is like its neighbours (a thin border, transparent), the third from the left; open, a light blue ground. The drawer opens by its
+   height alone (grid rows 0fr to 1fr), softly, so the list below moves with it and never jumps; with reduced motion it simply opens */
+#main .row .filter-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 500 .84rem var(--f-body); cursor: pointer; white-space: nowrap; flex: none; }
+#main .row .filter-btn:hover { background: #eef3f9; }
+#main .row .filter-btn[aria-expanded="true"] { background: #eef3f9; }
+#main .row .filter-btn .fb-ic { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#main .row .filter-btn .fb-on { color: var(--muted); font-weight: 400; margin-inline-start: -6px; }
+#main .filter-drawer { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
+#main .filter-drawer > .fd-in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#main .filter-drawer.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
+#main .filter-drawer .forum-tabs { margin: 0 !important; }
+#main .filter-drawer .tagbar { padding: 2px 0 4px; }
+@media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -13164,6 +13173,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     return h("div", { class: "recent-line" }, h("button", { type: "button", title: tip, onclick: function () { recentOpen(s); } },
       h("span", { class: "rl-orn", "aria-hidden": "true", text: "❦" }), h("span", { text: "ההודעות האחרונות בפורום" })));
   }
+  function filterIc() {
+    var ns = "http://www.w3.org/2000/svg", s = document.createElementNS(ns, "svg"), p = document.createElementNS(ns, "path");
+    s.setAttribute("viewBox", "0 0 14 14"); s.setAttribute("class", "fb-ic"); s.setAttribute("aria-hidden", "true");
+    p.setAttribute("d", "M2 3.5h10M4 7h6M6 10.5h2"); s.appendChild(p); return s;
+  }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
@@ -13198,23 +13212,38 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("h3", { text: "ההודעות האחרונות" })),
       recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
     var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
-    return h("div", { class: "main" },
-      tabBar,
-      // the topic filter in the same row as the buttons, at their right (Moshe 27.11.2026, option א of the mockup): one row less above the
-      // discussions. Many topics fold to a second line inside the filter; the buttons stay on the first
-      h("div", { class: "row" + (used.length ? " has-tags" : "") },
-        used.length ? h("div", { class: "tagbar in-row" },
-          h("span", { class: "lbl", text: "סינון לפי נושא:" }),
-          h("button", { class: "tag-btn", type: "button", "aria-pressed": !filter ? "true" : "false", onclick: function () { ui.tag = null; renderMain(); } }, "הכול"),
-          used.map(function (c) {
-            return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
-          })) : h("span", { class: "spacer" }),
-        rb && RECENT_LOOK === 2 ? rb : null,
-        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
-      kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
+    // "סינון" (Moshe 27.11.2026: "את כל שתי השורות של הסינון, תעשה פשוט כפתור... ׳סינון׳, שלוחצים עליו ושתי השורות האלה נפתחות, אבל בקלאסה,
+    // וברירת מחדל זה סגור"; "שהסינון יהיה הכפתור הימני בשורה, השלישי משמאל"): the tabs and the filters sit in a drawer under the buttons' row,
+    // closed by default. The button opens it softly (the class alone, no new drawing, so it moves and the page does not jump); while a filter
+    // is on, the button says which, quietly. ui.filterOpen keeps it open across drawings in this visit
+    var kindRow = kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
         h("button", { class: "tag-btn", type: "button", "aria-pressed": !fl ? "true" : "false", onclick: function () { ui.flavorFilter = null; renderMain(); } }, "הכול"),
-        kindsUsed.map(function (k) { return h("button", { class: "tag-btn", type: "button", "aria-pressed": fl === k ? "true" : "false", onclick: function () { ui.flavorFilter = k; renderMain(); } }, FLAVORS[k]); })) : null,
+        kindsUsed.map(function (k) { return h("button", { class: "tag-btn", type: "button", "aria-pressed": fl === k ? "true" : "false", onclick: function () { ui.flavorFilter = k; renderMain(); } }, FLAVORS[k]); })) : null;
+    var tagRow = used.length ? h("div", { class: "tagbar" },
+        h("span", { class: "lbl", text: "סינון לפי נושא:" }),
+        h("button", { class: "tag-btn", type: "button", "aria-pressed": !filter ? "true" : "false", onclick: function () { ui.tag = null; renderMain(); } }, "הכול"),
+        used.map(function (c) {
+          return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
+        })) : null;
+    var hasDrawer = !!(tabBar || kindRow || tagRow), open = !!ui.filterOpen;
+    var on = [tab && tab !== "all" ? { disc: "דיונים", articles: "מאמרים", insp: "השראות" }[tab] : null, fl ? FLAVORS[fl] : null, filter].filter(Boolean);
+    var drawer = hasDrawer ? h("div", { class: "filter-drawer" + (open ? " open" : ""), id: "filter-drawer", "aria-hidden": open ? "false" : "true" },
+      h("div", { class: "fd-in" }, tabBar, kindRow, tagRow)) : null;
+    var filterBtn = hasDrawer ? h("button", { class: "filter-btn" + (on.length ? " on" : ""), type: "button", "aria-expanded": open ? "true" : "false", "aria-controls": "filter-drawer",
+        onclick: function (e) {
+          ui.filterOpen = !ui.filterOpen; var b = e.currentTarget, d = document.getElementById("filter-drawer");
+          b.setAttribute("aria-expanded", ui.filterOpen ? "true" : "false");
+          if (d) { d.classList.toggle("open", ui.filterOpen); d.setAttribute("aria-hidden", ui.filterOpen ? "false" : "true"); }
+        } },
+      filterIc(), h("span", { text: "סינון" }), on.length ? h("span", { class: "fb-on", text: ": " + on.join(" · ") }) : null) : null;
+    return h("div", { class: "main" },
+      h("div", { class: "row" },
+        h("span", { class: "spacer" }),
+        filterBtn,
+        rb && RECENT_LOOK === 2 ? rb : null,
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
+      drawer,
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },

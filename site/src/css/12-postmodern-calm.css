@@ -561,14 +561,23 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 /* the forum ("בית המדרש"), Moshe 27.11.2026 on a 1280×654 window: "מידי לא רואים את הדיונים מופיעים", "יש רווח גדול מידי עד ההתחלה של
    הדיונים". Nothing is taken away and the order stays: only the air above the list is smaller (the tabs' height and line, the space
    between the rows of tools), and each discussion's row is a little tighter, so the first screen shows the discussions themselves */
-#main:has(.forum-tabs) .main:has(> .forum-tabs) { gap: 8px; }
+#main .main:has(> .filter-drawer) { gap: 8px; }
 #main:has(.forum-tabs) > .head { margin-bottom: -6px; }
 #main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
 #main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
 html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
-/* the topic filter in the row of "ההודעות האחרונות" and "כתיבה חדשה" (Moshe 27.11.2026, option א): the filter takes the row's free room at
-   the right and folds to a second line inside itself when the topics are many; the buttons keep their size and stay on the first line */
-#main .row.has-tags { align-items: flex-start; flex-wrap: nowrap; gap: 12px; }
-#main .row.has-tags > .tagbar.in-row { flex: 1; min-width: 0; flex-wrap: wrap; }
-#main .row.has-tags > .tagbar.in-row > .lbl { white-space: nowrap; }
-#main .row.has-tags > :not(.tagbar) { flex: none; }
+/* "סינון" in the forum (Moshe 27.11.2026): the tabs and the filters in a drawer under the buttons' row, closed by default. The button
+   is like its neighbours (a thin border, transparent), the third from the left; open, a light blue ground. The drawer opens by its
+   height alone (grid rows 0fr to 1fr), softly, so the list below moves with it and never jumps; with reduced motion it simply opens */
+#main .row .filter-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 500 .84rem var(--f-body); cursor: pointer; white-space: nowrap; flex: none; }
+#main .row .filter-btn:hover { background: #eef3f9; }
+#main .row .filter-btn[aria-expanded="true"] { background: #eef3f9; }
+#main .row .filter-btn .fb-ic { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+#main .row .filter-btn .fb-on { color: var(--muted); font-weight: 400; margin-inline-start: -6px; }
+#main .filter-drawer { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
+#main .filter-drawer > .fd-in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+#main .filter-drawer.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
+#main .filter-drawer .forum-tabs { margin: 0 !important; }
+#main .filter-drawer .tagbar { padding: 2px 0 4px; }
+@media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
