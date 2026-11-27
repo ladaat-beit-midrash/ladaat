@@ -2440,6 +2440,8 @@
     } catch (x) {}
   }
   // the server's counts for "בית המדרש במבט" (update-32.sql): per member, all spaces, never any content or space name
+  // "במה עסקת לאחרונה" (update-258): the caller's own last two weeks; only his rows, only places still open to him
+  async function myRecent() { var r = await sb.rpc("my_recent"); if (r.error) { logFail("rpc my_recent", r.error); throw r.error; } return r.data; }
   async function glance() { var r = await sb.rpc("glance_stats"); if (r.error) { logFail("rpc glance_stats", r.error); throw r.error; } return r.data; }
   // the management's map of the network (update-32.sql): ties and counts only
   async function network() { var r = await sb.rpc("network_structure"); if (r.error) { logFail("rpc network_structure", r.error); throw r.error; } return r.data; }
@@ -2582,5 +2584,5 @@
       if (sr.married_only) return;
       try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: id } }); } catch (e) {}
     },
-    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
 })();

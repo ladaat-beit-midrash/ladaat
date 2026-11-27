@@ -544,3 +544,16 @@ html.sw-slimtop body .top .pin-btn { opacity: .78; transition: opacity .15s ease
 html.sw-slimtop body .top .pin-btn[aria-pressed="true"] { opacity: 1; background: #dfe9f4 !important; color: var(--accent) !important; box-shadow: 0 0 0 1px rgb(255 255 255 / .55) !important; }
 html.sw-slimtop body .top .pin-btn[aria-pressed="true"] .ic { fill: currentColor; fill-opacity: 1; stroke: currentColor; }
 html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e1f0 !important; }
+
+/* "במה עסקת לאחרונה" on "בית המדרש במבט" (Moshe 27.11.2026): a few quiet lines on the page itself, no frame, no background, no extra colour.
+   An opening line, then a narrow column of grey labels and what is beside them; the discussions are quiet links */
+.glance .rc { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 6px; max-width: 62ch; }
+.glance .rc .gl-card-head { align-items: baseline; }
+.glance .rc .rc-mine { color: var(--muted); font-size: .8rem; }
+.glance .rc p { margin: 0; color: var(--ink); font-size: .92rem; line-height: 1.85; }
+.glance .rc p.rc-row { display: grid; grid-template-columns: 5.4em 1fr; }
+.glance .rc .rc-k, .glance .rc .rc-n, .glance .rc .rc-sep { color: var(--muted); }
+.glance .rc .rc-n { font-size: .8rem; }
+.glance .rc .rc-link { all: unset; color: var(--accent); cursor: pointer; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+.glance .rc .rc-link:hover { border-bottom-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.glance .rc .rc-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; border-radius: 2px; }

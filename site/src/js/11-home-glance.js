@@ -538,6 +538,57 @@
         h("span", { class: "spacer" }),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
   }
+  // "במה עסקת לאחרונה" (Moshe 27.11.2026: "שיראה כמו 2, אבל בתוספת השורה הראשונה מהדמיה 1"): the member's own last two weeks, seen by him
+  // alone. A fixed wording, no AI. On the site the numbers come from my_recent() (update-258: only his rows, only what is still open to him);
+  // until it answers, or where it is not installed, from what the page already holds, which is his own and already open to him
+  var myRecentSrv = { at: 0, data: null, busy: false };
+  var RECENT_DAYS = 14;
+  function myRecentLocal() {
+    var since = Date.now() - RECENT_DAYS * 864e5, mine = (state.reads || {})[state.me] || {}, wrote = [], read = [], per = {};
+    state.threads.forEach(function (t) {
+      var s = space(t.spaceId); if (!s || t.deleted) return;
+      var n = (t.posts || []).filter(function (p) { return p.author === state.me && !p.deleted && p.ts >= since; }).length;
+      if (n) { wrote.push({ t: t.id, s: s.id, title: t.title, n: n, last: Math.max.apply(null, t.posts.map(function (p) { return p.author === state.me ? p.ts : 0; })) }); per[s.id] = (per[s.id] || 0) + n; }
+      else if ((mine["t:" + t.id] || 0) >= since) read.push({ t: t.id, s: s.id, title: t.title, at: mine["t:" + t.id] });
+    });
+    wrote.sort(function (a, b) { return b.n - a.n || b.last - a.last; });
+    read.sort(function (a, b) { return b.at - a.at; });
+    // "עסקת בעיקר ב…": the tag he wrote under most (not the plain ones), else the forum he wrote in most, unless it is the general one
+    var tags = {}; wrote.forEach(function (x) { var th = state.threads.find(function (t) { return t.id === x.t; }); (th.tags || []).forEach(function (g) { if (g !== "כללי" && g !== "לנשואים") tags[g] = (tags[g] || 0) + x.n; }); });
+    var tg = Object.keys(tags).sort(function (a, b) { return tags[b] - tags[a]; })[0];
+    var top = Object.keys(per).filter(function (id) { return space(id).name !== "בית המדרש"; }).sort(function (a, b) { return per[b] - per[a]; })[0], ts = top && space(top);
+    return { main: tg || (ts ? spaceTitleNeutral(ts) : null), wrote: wrote.slice(0, 2), read: read.slice(0, 2) };
+  }
+  function myRecent() {
+    if (LIVE && window.LADAAT_DB.myRecent && !myRecentSrv.busy && Date.now() - myRecentSrv.at > 60000) {
+      myRecentSrv.busy = true;
+      window.LADAAT_DB.myRecent().then(function (d) {
+        var was = JSON.stringify(myRecentSrv.data); myRecentSrv.data = d || null;
+        // painted again only when the server says something else than what is on the page (no flicker)
+        if (d && JSON.stringify(d) !== was && ui.space === "__glance") renderMain();
+      }, function () {}).then(function () { myRecentSrv.busy = false; myRecentSrv.at = Date.now(); });
+    }
+    return LIVE && myRecentSrv.data || myRecentLocal();
+  }
+  function recentCard() {
+    var u = me(); if (!u) return null;
+    var r = myRecent(), wrote = r.wrote || [], read = r.read || [], learn = LEARNING_STATUS && u.learningNow;
+    var main = r.main;
+    function link(x) { return h("button", { class: "rc-link", type: "button", onclick: function () { go(x.s, x.t); } }, "״" + x.title + "״"); }
+    function list(xs, num) {
+      var out = [];
+      xs.forEach(function (x, i) { if (i) out.push(h("span", { class: "rc-sep", text: " · " })); out.push(link(x)); if (num) out.push(h("span", { class: "rc-n", title: x.n === 1 ? "הודעה אחת" : x.n + " הודעות", text: " " + x.n })); });
+      return out;
+    }
+    function row(k, body) { return h("p", { class: "rc-row" }, h("span", { class: "rc-k", text: k }), h("span", null, body)); }
+    var quiet = !wrote.length && !read.length;
+    return h("section", { class: "rc", "aria-label": "במה עסקת לאחרונה" },
+      h("div", { class: "gl-card-head" }, h("h3", { text: "במה עסקת לאחרונה" }), h("span", { class: "rc-mine", text: "רק אתה רואה את זה" })),
+      h("p", { class: "rc-open", text: quiet ? "בשבועיים האחרונים לא כתבת ולא קראת כאן." : main ? "בשבועיים האחרונים עסקת בעיקר ב" + main + "." : "בשבועיים האחרונים עסקת בדיונים האלה:" }),
+      wrote.length ? row("כתבת ב", list(wrote, true)) : null,
+      read.length ? row("קראת ב", list(read, false)) : null,
+      learn ? row("לומד כעת", u.learningNow) : null);
+  }
   function renderGlance() {
     var hidden = me().noRank;
     glStatsEnsure();
@@ -556,6 +607,7 @@
         (bookletsLoad(), h("button", { class: "btn quiet sm gl-booklets-btn", type: "button", onclick: function () { go("__booklets"); } }, bookletsTrial() ? "החוברות החודשיות · ניסיון" : "החוברות החודשיות"))),
       ui.glanceWall ? glanceWallEl() : null,
       h("p", { class: "legend", text: "הדירוגים, הדיון החם והחידוש נלקחים מהדיונים הפתוחים בלבד, אלה שכל חבר יכול לקרוא. מרחבים פרטיים ושיחות פרטיות אינם נספרים כאן." + (hidden ? " ביקשת לא להופיע בדירוגים, ולכן שמך לא מופיע בעמוד." : "") }),
+      recentCard(),
       WEEK_CARD ? weekCard() : null,
       CHIDDUSH_WEEK ? chiddushCard() : null,
       h("div", { class: "gl-grid" },
