@@ -77,18 +77,22 @@
 .ofm-audio { display: block; width: 100%; height: 32px; margin-top: 6px; }
 /* the side bar on this page (Moshe 27.11.2026: "הסרגל הימני זז, ׳נדחק׳ הצידה, והוא רק ׳יציץ׳ מעט, עם אופציה לשלוף אותו"): a narrow strip at the
    edge; out over the page on hover, by the keyboard, or by a click on the strip (.ofm-out), back on a click outside it. The map takes the width */
-.app.ofm-peek { grid-template-columns: minmax(0, 1fr) !important; padding-inline-start: 22px; }
-.app.ofm-peek > #side { position: fixed !important; inset-inline-end: auto; right: 0 !important; left: auto !important; top: var(--ofm-side-top, 12px) !important; bottom: 12px !important; width: 270px; max-height: none !important; height: auto !important;
-  z-index: 60; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-inline-end: 0; border-radius: 10px 0 0 10px;
-  box-shadow: 0 12px 30px -18px rgb(15 23 42 / .35); transform: translateX(calc(100% - 14px)); transition: transform .22s cubic-bezier(.2, .7, .2, 1); }
-.app.ofm-peek > #side > * { opacity: 0; transition: opacity .16s ease; }
-.app.ofm-peek > #side::before { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px;
-  background: color-mix(in srgb, var(--accent) 30%, var(--line)); transition: opacity .16s ease; }
-.app.ofm-peek > #side:hover, .app.ofm-peek > #side:focus-within, .app.ofm-peek > #side.ofm-out { transform: none; }
-.app.ofm-peek > #side:hover > *, .app.ofm-peek > #side:focus-within > *, .app.ofm-peek > #side.ofm-out > * { opacity: 1; }
-.app.ofm-peek > #side:hover::before, .app.ofm-peek > #side:focus-within::before, .app.ofm-peek > #side.ofm-out::before { opacity: 0; }
-.app.ofm-peek > #side:not(:hover):not(:focus-within):not(.ofm-out) { cursor: pointer; overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .app.ofm-peek > #side, .app.ofm-peek > #side > * { transition: none; } }
+/* 27.11.2026, Moshe on the strip: "שיציץ מעט יותר, קצת כמו חלון צף": a floating window 12px from the edge, with round corners and a soft
+   shadow; folded it is 52px wide, so the icons of its rows show (the words fade out at its left), and out it is the same window at full width.
+   The width changes, not the place, so the gap and the shadow stay; the rows keep their full width inside and do not wrap again */
+.app.ofm-peek { grid-template-columns: minmax(0, 1fr) !important; padding-inline-start: 84px; }
+.app.ofm-peek > #side { position: fixed !important; inset-inline-end: auto; right: 12px !important; left: auto !important; top: var(--ofm-side-top, 12px) !important;
+  bottom: 12px !important; width: 52px; max-height: none !important; height: auto !important; z-index: 60; overflow: hidden auto; box-sizing: border-box;
+  background: var(--bg); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); border-radius: 14px;
+  box-shadow: 0 10px 28px -12px rgb(15 23 42 / .22), 0 2px 6px -2px rgb(15 23 42 / .08); transition: width .22s cubic-bezier(.2, .7, .2, 1), box-shadow .22s ease; }
+/* the bar is ltr (its scrollbar on the left); on this page it is rtl, so a row wider than the folded window is cut on its left and its icon shows */
+.app.ofm-peek > #side { direction: rtl; }
+.app.ofm-peek > #side > * { min-width: 244px; }
+.app.ofm-peek > #side:not(:hover):not(:focus-within):not(.ofm-out) { cursor: pointer; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 30px); mask-image: linear-gradient(to left, transparent 0, #000 30px); }
+.app.ofm-peek > #side:not(:hover):not(:focus-within):not(.ofm-out)::-webkit-scrollbar { display: none; }
+.app.ofm-peek > #side:hover, .app.ofm-peek > #side:focus-within, .app.ofm-peek > #side.ofm-out { width: 270px; box-shadow: 0 16px 40px -14px rgb(15 23 42 / .3), 0 2px 8px -2px rgb(15 23 42 / .1); }
+@media (prefers-reduced-motion: reduce) { .app.ofm-peek > #side { transition: none; } }
 /* "יש קפיצות בטעינה" (Moshe 27.11.2026): the side panel has one height of its own, whatever part is chosen and however long its
    conversation is; the conversation scrolls inside it, the writing box stays at its foot. Before the first answer the frame of the map
    keeps its place too */
