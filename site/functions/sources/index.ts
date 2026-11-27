@@ -128,6 +128,33 @@ Deno.serve(async (req) => {
       if (text == null) return reply({ error: "המקום הזה לא נמצא בספר", code: "not_found" }, 404);
       return reply({ text, credit: CREDIT });
     }
+    // a search of words in the whole text, through Sefaria's open API (the chief manager approved 27.11.2026, instead of an index of our own:
+    // no key, no card, nothing of a library copied). Only the words searched go out; the places found, with a short piece of each and a link
+    // to Sefaria, come back, and are kept for a week in source_cache. What a member then reads in full comes from the library itself (piece)
+    if (body.action === "search") {
+      const q = String(body.q || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+      const size = Math.min(10, Math.max(1, Number(body.size) || 6));
+      if (q.length < 2) return reply({ error: "בקשה לא תקינה" }, 400);
+      const key = "sefaria:" + size + ":" + q;
+      const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
+      if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
+      const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
+        headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
+        body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true }) });
+      if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
+      const j = await r.json().catch(() => ({}));
+      const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string }[] = [];
+      for (const x of j?.hits?.hits || []) {
+        const s = x?._source || {}, ref = String(s.ref || ""), he = String(s.heRef || ref);
+        if (!ref || seen.has(ref)) continue;
+        seen.add(ref);
+        const text = String(s.exact || s.naive_lemmatizer || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+        results.push({ ref, heRef: he, text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") });
+        if (results.length >= size) break;
+      }
+      await admin.from("source_cache").upsert({ key, text: JSON.stringify(results), created_at: new Date().toISOString() });
+      return reply({ results, credit: "מתוך ספריא" });
+    }
     return reply({ error: "פעולה לא מוכרת" }, 400);
   } catch (e) {
     return reply({ error: "הספרייה לא זמינה כרגע. נסה שוב בעוד רגע.", detail: String((e as Error).message || e) }, 502);
