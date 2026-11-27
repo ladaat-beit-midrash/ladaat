@@ -566,3 +566,9 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 #main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
 #main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
 html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
+/* the topic filter in the row of "ההודעות האחרונות" and "כתיבה חדשה" (Moshe 27.11.2026, option א): the filter takes the row's free room at
+   the right and folds to a second line inside itself when the topics are many; the buttons keep their size and stay on the first line */
+#main .row.has-tags { align-items: flex-start; flex-wrap: nowrap; gap: 12px; }
+#main .row.has-tags > .tagbar.in-row { flex: 1; min-width: 0; flex-wrap: wrap; }
+#main .row.has-tags > .tagbar.in-row > .lbl { white-space: nowrap; }
+#main .row.has-tags > :not(.tagbar) { flex: none; }

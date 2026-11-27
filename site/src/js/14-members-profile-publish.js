@@ -1270,20 +1270,21 @@
     var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
     return h("div", { class: "main" },
       tabBar,
-      h("div", { class: "row" },
-        h("span", { class: "spacer" }),
+      // the topic filter in the same row as the buttons, at their right (Moshe 27.11.2026, option א of the mockup): one row less above the
+      // discussions. Many topics fold to a second line inside the filter; the buttons stay on the first
+      h("div", { class: "row" + (used.length ? " has-tags" : "") },
+        used.length ? h("div", { class: "tagbar in-row" },
+          h("span", { class: "lbl", text: "סינון לפי נושא:" }),
+          h("button", { class: "tag-btn", type: "button", "aria-pressed": !filter ? "true" : "false", onclick: function () { ui.tag = null; renderMain(); } }, "הכול"),
+          used.map(function (c) {
+            return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
+          })) : h("span", { class: "spacer" }),
         rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       kindsUsed.length ? h("div", { class: "tagbar kind-filter" },
         h("span", { class: "lbl", text: "סינון לפי סוג:" }),
         h("button", { class: "tag-btn", type: "button", "aria-pressed": !fl ? "true" : "false", onclick: function () { ui.flavorFilter = null; renderMain(); } }, "הכול"),
         kindsUsed.map(function (k) { return h("button", { class: "tag-btn", type: "button", "aria-pressed": fl === k ? "true" : "false", onclick: function () { ui.flavorFilter = k; renderMain(); } }, FLAVORS[k]); })) : null,
-      used.length ? h("div", { class: "tagbar" },
-        h("span", { class: "lbl", text: "סינון לפי נושא:" }),
-        h("button", { class: "tag-btn", type: "button", "aria-pressed": !filter ? "true" : "false", onclick: function () { ui.tag = null; renderMain(); } }, "הכול"),
-        used.map(function (c) {
-          return h("button", { class: "tag-btn", type: "button", "aria-pressed": filter === c ? "true" : "false", onclick: function () { ui.tag = c; renderMain(); } }, c);
-        })) : null,
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
