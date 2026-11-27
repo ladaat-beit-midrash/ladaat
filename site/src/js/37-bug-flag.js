@@ -51,8 +51,17 @@
   var bfBar = h("div", { class: "bf-bar bf-ui", role: "status" }, "לחץ על המקום שלא עובד, או גרור כדי לסמן אזור",
     h("button", { class: "bf-cancel", type: "button", onclick: function (e) { e.stopPropagation(); bfReset(); } }, "ביטול"));
   var bfArea = h("div", { class: "bf-area bf-ui", "aria-hidden": "true", hidden: true });
-  var bfInput = h("input", { id: "bf-line", type: "text", maxlength: "200", placeholder: "שורה אחת מספיקה", autocomplete: "off",
-    onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); bfSend(); } } });
+  // Enter sends; Ctrl+Enter and Shift+Enter are a new line, as in the chat (Moshe 27.11.2026, פנייה 6a652016: "תגדיר שקונטרול אנטר זה
+  // הורדת שורה"). So a textarea of one row, that grows with what is written
+  function bfGrow() { bfInput.style.height = "auto"; bfInput.style.height = Math.min(bfInput.scrollHeight + 2, 160) + "px"; }
+  var bfInput = h("textarea", { id: "bf-line", rows: 1, maxlength: "200", placeholder: "שורה אחת מספיקה", autocomplete: "off",
+    oninput: bfGrow,
+    onkeydown: function (e) {
+      if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) { var t = e.target; t.setRangeText("\n", t.selectionStart, t.selectionEnd, "end"); bfGrow(); return; }
+      if (!e.repeat) bfSend();
+    } });
   var bfBox = h("div", { class: "bf-box bf-ui", role: "dialog", "aria-label": "דיווח על תקלה", hidden: true },
     h("label", { for: "bf-line", text: "מה לא עובד כאן?" }), bfInput,
     h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום שלו ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
@@ -75,7 +84,7 @@
     if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
     var held = bf.step && document.querySelector(".toast");
     bf.step = bf.hover = bf.chosen = bf.area = bf.drag = null; bf.dragged = false; bfArea.hidden = true; bfHelpHide();
-    bfBox.hidden = true; bfInput.value = ""; document.documentElement.classList.remove("bf-writing");
+    bfBox.hidden = true; bfInput.value = ""; bfInput.style.height = ""; document.documentElement.classList.remove("bf-writing");
     // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
     if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
   }
@@ -312,7 +321,7 @@
   // ----- sending -----
   function bfSend() {
     if (bf.step !== "write" || bf.sending) return;
-    var line = cleanPaste(bfInput.value).replace(/\s+/g, " ").trim();
+    var line = cleanPaste(bfInput.value).replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").trim();
     if (!line) { bfInput.focus(); return; }
     var el = bf.chosen, area = bf.area, me = state.me;
     var info = [

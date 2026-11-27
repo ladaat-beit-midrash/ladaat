@@ -32,7 +32,8 @@ html.bf-picking .bug-flag { cursor: pointer !important; }
 .bf-box { position: fixed; z-index: 62; width: 320px; background: var(--surface); color: var(--ink); border: 1px solid var(--line);
   border-radius: var(--r-m); box-shadow: var(--sh-2); padding: 14px; text-align: start; }
 .bf-box label { display: block; font-weight: 600; margin-bottom: 6px; }
-.bf-box input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink); }
+.bf-box input, .bf-box textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); color: var(--ink); }
+.bf-box textarea { display: block; resize: none; overflow-y: auto; line-height: 1.5; min-height: 0; }
 .bf-box small { display: block; color: var(--muted); margin-top: 6px; font-size: .76rem; line-height: 1.5; }
 .bf-box .bf-row { display: flex; gap: 8px; justify-content: flex-start; margin-top: 10px; }
 /* the area marked by dragging (Moshe 24.11.2026, as a snipping tool): a fine light blue line, the rest of the screen dimmed a little; it stays
