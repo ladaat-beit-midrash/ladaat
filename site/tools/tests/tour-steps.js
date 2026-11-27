@@ -62,8 +62,15 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
       if (!at) break;
       if (!at.mine) covered.push(s.title + " ← " + at.top);
       const was = last; await pg.mouse.click(at.x, at.y);
-      // the next step, not a fixed 1.4 s: the card's step and title change (or the card is gone at the end), then it stands still
-      await pg.waitForFunction((w) => { const c = document.querySelector("#tour .tour-card"); if (!c) return true; return ((c.querySelector(".tour-step") || {}).textContent || "") + ((c.querySelector("h3, .tour-title") || {}).textContent || "") !== w; }, was, { timeout: 5000, polling: 50 }).catch(() => {});
+      // the next step, not a fixed 1.4 s: the card's step and title change (or the card is gone at the end), then it stands still. When the
+      // card was still about to move (a step that opens another page, 27.11.2026), the click met its old place: "הבא" is found again and
+      // pressed again, twice at most, as a member would. A tour that is really stuck stays stuck, and the checks below say so
+      const moved = () => pg.evaluate((w) => { const c = document.querySelector("#tour .tour-card"); if (!c) return true; return ((c.querySelector(".tour-step") || {}).textContent || "") + ((c.querySelector("h3, .tour-title") || {}).textContent || "") !== w; }, was);
+      for (let again = 0; again < 3; again++) {
+        if (again) { await still(pg); if (await moved()) break; const a2 = await pg.evaluate(() => { const nb = document.querySelector("#tour .tour-card .btn.sm:last-child"); if (!nb) return null; const r = nb.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); if (!a2) break; await pg.mouse.click(a2.x, a2.y); }
+        await pg.waitForFunction((w) => { const c = document.querySelector("#tour .tour-card"); if (!c) return true; return ((c.querySelector(".tour-step") || {}).textContent || "") + ((c.querySelector("h3, .tour-title") || {}).textContent || "") !== w; }, was, { timeout: again ? 4000 : 5000, polling: 50 }).catch(() => {});
+        if (await moved()) break;
+      }
       await still(pg);
       if (flag && k === 6) pickClosed = !(await pg.evaluate(() => document.documentElement.classList.contains("bf-picking")));
     }
