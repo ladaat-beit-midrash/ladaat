@@ -530,7 +530,18 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   "״שן״ בהודעה של חבר, לבד, אחרי ״עוזר״ או אחרי ״@״, פירושו AI: אלה אותן אותיות במקלדת העברית. ״עוזר שן״ הוא אתה.\n" +
   // (Moshe 27.11.2026, a standing rule everywhere: "מבקשים קצר, שיענה קצר; מבקשים ארוך, שיענה ארוך")
   "אורך: בקשת החבר גוברת תמיד על ברירת המחדל (קצר בצ'אט, מפורט בפורום). ״בקצרה״, ״במשפט״, ״בשתי מילים״: ענה קצר, גם בפורום. " +
-  "״תפרט״, ״באריכות״, ״לעומק״, ״תסביר יותר״: ענה ארוך ומפורט, גם בצ'אט.";
+  "״תפרט״, ״באריכות״, ״לעומק״, ״תסביר יותר״: ענה ארוך ומפורט, גם בצ'אט.\n" +
+  // (סריקת האיכות, 27.11.2026, משה ״מאשר הכל״: הלכה מהזיכרון יצאה שגויה פעמיים, ״מנין לך?״ קיבל את השאלה עצמה, שיטה אחת הוצגה כעובדה)
+  "הלכה למעשה (מה הדין, מותר או אסור, חוזר או לא, איזו ברכה): אתה כותב רק מה שכתוב בלשון שנשלחה אליך כאן, עם המקום. " +
+  "בלי לשון כזו, כתוב רק: ״לא מצאתי את זה בספרים שבידי. כדאי לשאול רב.״ לעולם אל תפסוק מהזיכרון.\n" +
+  "מחלוקת: כשיש בעניין שיטות ידועות (למשל צמצום כפשוטו ושלא כפשוטו), הצג אותן, ואל תציג אחת מהן כעובדה.\n" +
+  "״מנין לך?״ על דבר שכתבת בלי מקור: אמור ביושר ״זה ניתוח שלי, לא מתוך מקור שקראתי.״ ואל תמציא מקור בדיעבד. לעולם אל תחזיר את השאלה כתשובה.\n" +
+  "כשמה שנקרא עכשיו סותר משהו שכתבת קודם בשיחה, אמור זאת במפורש: ״קודם כתבתי ש…, וזה לא מה שכתוב שם.״\n" +
+  "בלי פתיחות מליציות (״שאלה עמוקה…״, ״שאלה יפה…״, ״רציפות המסורה ודמותו של…״): התחל ישר בתשובה. בלי ביטויים כלליים במקום שמות (״גדולי הדורות״, ״חוגים רבים״).\n" +
+  // (הבדיקה בחי, 27.11.2026, משה ״תתקן את כל הממצאים״: בחלונית ״אגב אורחא… [חבר] ב-#4…״ ו״פוק חזי עד כמה נדרשת זהירות…״)
+  "אל תחבר בכוח לדיון, להודעה או לחבר כשאין להם קשר ישיר לשאלה (״אגב אורחא…״). אל תוסיף מוסר השכל או לקח שלא ביקשו (״פוק חזי…״, ״מכאן נלמד…״, ״עד כמה נדרשת…״).\n" +
+  "ביקש רשימה: כתוב רשימה, פריט בשורה, עם כל מה שנמצא. אל תכניס לרשימה אדם או ספר שאינך בטוח שמתאים לה.\n" +
+  "תוכן האתר, ובהם מאמרים ודיונים של חברים, פתוח לך דרך החיפוש. לעולם אל תכתוב ״אין לי גישה״ אליו.";
 // "העברה לפורום" (Moshe 27.11.2026): the one line that offers the forum under a short answer to a long request in the member's own chat with
 // עוזר AI (the page draws the button beside it, 03b), the name of his own forum with עוזר AI, and the line the chat gets after the move
 const AI_FORUM_OFFER = "תשובה מלאה מתאימה יותר לדיון בפורום. אפשר גם כאן, אם תבקש.";
@@ -563,7 +574,21 @@ function prevAsk(turns: Turn[], mine: string): string {
   return me.length ? me[me.length - 1][2].trim().slice(0, 200) : "";
 }
 // a request for a long answer, and a request to stay in the chat (or a second request there), which answers long, here, with no offer again
-const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)/;
+const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)|רשימה\s+(?:ארוכה|מלאה|מפורטת)/;
+// a practical question of halacha (the quality scan, 27.11.2026: "שכחתי יעלה ויבוא בראש חודש" was ruled from memory, wrong, twice, each time
+// differently; Moshe: "מאשר הכל"): it is answered only from what was read (halachaAnswer), never from the model's memory
+const HALACHA_ASK = /מה\s+(?:ה)?דין|מה\s+ההלכה|הלכה\s+למעשה|(?:^|\s)האם\s+(?:מותר|אסור|צריך|חייב|חוזר|חוזרים|יוצא|יצא|מברכים|מברך|אפשר\s+ל)|^(?:מותר|אסור)\s|(?:^|\s)(?:שכחתי|שכח|טעיתי|טעה)\s|(?:^|\s)חוזר(?:ים)?\s+(?:ל|על)|יצא\s+ידי\s+חובה|(?:איזו|איזה|מה)\s+ברכה|(?:^|\s)(?:מברכים|לכתחילה|בדיעבד)(?=\s|[?.!,]|$)/;
+const HALACHA_NONE = "לא מצאתי את זה בספרים שבידי. כדאי לשאול רב.";
+// the halachic books first, in this order, among what Sefaria's search brings
+const HALACHA_BOOKS = /^(?:Shulchan Arukh|Mishnah Berurah|Arukh HaShulchan|Mishneh Torah|Kitzur Shulchan Arukh|Peninei Halakhah|Tur|Chayei Adam|Kaf HaChayim|Beur Halakha|Magen Avraham|Taz)/;
+// the subject of a question, without its asking words ("מה אתה יודע על שי״ר?" → "שי״ר", "תן לי מידע על הפולמוס על הספר תורה תמימה" → "תורה תמימה")
+function askSubject(q: string): string {
+  return String(q || "").replace(/[?!.]+\s*$/, "").trim()
+    .replace(/^(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא)(?:\s+לי)?\s+(?:גם\s+)?(?:ב|ב־)?(?:ויקי|וויקי|ויקיפדיה|וויקיפדיה|רשת|אינטרנט|גוגל)\s+/, "")
+    .replace(/^(?:@\S+\s+)?(?:(?:תן|תביא|תגיד)\s+לי\s+(?:מידע|פרטים)\s+על|מה\s+אתה\s+יודע\s+על|מה\s+ידוע\s+(?:לך\s+)?על|(?:ספר|תספר)\s+לי\s+על|מי\s+(?:היה|הייתה|היו|זה|זאת)|מה\s+(?:זה|היה|היא|הוא)|מהו|מהי|מיהו|מיהי)\s+/, "")
+    .replace(/^(?:ה)?(?:פולמוס|מחלוקת|ויכוח|סערה)\s+(?:על|סביב|בעניין)\s+/, "").replace(/^(?:ה)?ספר\s+/, "").trim();
+}
+
 const STAY_ASK = /(?:תישאר|תישארי|נישאר|להישאר)\s+(?:כאן|פה|בצ'?אט)|(?:תענה|ענה|תכתוב)\s+(?:לי\s+)?(?:כאן|פה|בצ'?אט)|לא\s+(?:ב|ל)פורום|בלי\s+פורום/;
 // a member asks עוזר AI to mend itself (Moshe 27.11.2026, "תתקן את הטעות הזו אצלך!!"): it cannot, and says so; the request goes to the management
 // a word on the talk itself, not a new question (Moshe's chat, 27.11.2026, 07:46: "לא ענית לי על מה ששאלתי" went to the web and brought the
@@ -1345,15 +1370,17 @@ Deno.serve(async (req) => {
     // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
-    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\" | \"otz\" | \"web\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}, \"otz\": {\"book\": \"...\", \"place\": \"...\"}, \"web\": {\"q\": \"...\"}}\n" +
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\" | \"otz\" | \"web\" | \"halacha\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}, \"otz\": {\"book\": \"...\", \"place\": \"...\"}, \"web\": {\"q\": \"...\"}, \"halacha\": {\"q\": \"...\"}}\n" +
       // ידע כללי מהרשת (משה 27.11.2026): who someone was, what a book is, a period, a place; never a member's private matter
       "• web: שאלה על ידע כללי שאינו מקום מסוים בספר ואינו על האתר: מי היה אדם, מהו ספר או חיבור, תקופה, מקום, אירוע היסטורי, מושג " +
-      "(״מי היה הרמ״ד וואלי?״, ״מתי נכתב ספר החינוך?״, ״מה היה ועד ארבע ארצות?״). web.q הוא השאלה עצמה בכמה מילים, בלי שמות של חברים ובלי שום פרט אישי. " +
+      "(״מי היה הרמ״ד וואלי?״, ״מתי נכתב ספר החינוך?״, ״מה היה ועד ארבע ארצות?״). web.q הוא שם הנושא, האדם או הספר בלבד, כפי שנכתב (״תורה תמימה״, ״נצי״ב״, ״שלמה יהודה רפפורט״), בלי מילות שאלה, ובלי שום מילה שלא נכתבה בשאלה או בשיחה. בשאלת המשך (״הוא״, ״עוד״, ״שם״) הנושא בא מהשיחה. בלי שמות של חברים ובלי שום פרט אישי. " +
       "text ריק. אל תענה על שאלה כזו מהזיכרון: web קורא מקור ועונה ממנו.\n" +
       // אוצריא שלב 1 (המנהל אישר 27.11.2026, ״למצוא את המקום ואז לקרוא״): the real words of the book, from the library, and the answer from them only
       "• otz: החבר שואל מה כתוב בספר מסוים, במקום מסוים, או מבקש את לשונו (״מה כתב המשנה ברורה בסימן שח?״, ״תביא את לשון התניא בפרק ב״, " +
-      "״מה אומרת הגמרא בברכות דף ב.?״, ״מה כתוב בשולחן ערוך אורח חיים סימן א?״). otz.book הוא שם הספר כפי שנכתב, ו-otz.place הוא המקום " +
+      "״מה אומרת הגמרא בברכות דף ב.?״, ״מה המחלוקת במשנה הראשונה בברכות?״ (book ״משנה ברכות״, place ״פרק א״), ״מה כתוב בשולחן ערוך אורח חיים סימן א?״). otz.book הוא שם הספר כפי שנכתב, ו-otz.place הוא המקום " +
       "(״סימן שח״, ״פרק ב״, ״דף ב.״, ״תורה ה״). text ריק. כששם הספר או המקום חסרים, זה לא otz.\n" +
+      "• halacha: שאלה מעשית בהלכה (מה הדין, מותר או אסור, חוזר או לא, איזו ברכה, ״שכחתי…״) שלא נאמר בה ספר ומקום. halacha.q הוא שתיים עד חמש " +
+      "מילות מפתח בלשון הפוסקים (״שכח יעלה ויבוא ברכת המזון ראש חודש״). text ריק. לעולם אל תענה על הלכה מהזיכרון.\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text, באורך שהחבר ביקש: ״תפרט״, ״באריכות״ או ״בכמה פסקאות״ הם כמה פסקאות מלאות; ״בקצרה״ הוא משפט או שניים.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
@@ -1361,7 +1388,7 @@ Deno.serve(async (req) => {
       "היא תמיד answer ולעולם לא strong: התשובה נמצאת בשיחה שלפניך.\n" +
       "• reason: הבקשה היא חשבון, חידת היגיון, קוד, או כתיבה באנגלית, ומודל חשיבה מתאים לה יותר. כתוב בכל זאת ב-text את התשובה הטובה שלך.\n" +
       "• find: החבר מבקש למצוא דיון או הודעה באתר (״איפה דיברו על…״, ״יש דיון על…״, ״תביא קישור לדיון על…״, ״איפה כתבו ש…״), או שואל על מה שנכתב באתר " +
-      "(״מה אמרו באתר על…״, ״מה החברים חושבים על…״, ״דיברו פה על…?״, ״איזה מקורות הביאו כאן על…״, ״מה יש באתר על…״). find.q הוא מה לחפש, בכמה מילים, בלי ״איפה״ ו״דיון״. " +
+      "(״מה אמרו באתר על…״, ״יש לך גישה למאמר של [חבר]?״, ״מה כתב [חבר] על…״, ״מה החברים חושבים על…״, ״דיברו פה על…?״, ״איזה מקורות הביאו כאן על…״, ״מה יש באתר על…״). find.q הוא מה לחפש, בכמה מילים, בלי ״איפה״ ו״דיון״. " +
       "find.answer הוא true כשהוא רוצה לדעת מה נאמר בדיונים, ו-false כשהוא מבקש רק את הדיון או את הקישור. text ריק.\n" +
       "• stats: שאלה על נתוני האתר עצמו או על מה שחדש בו: כמה חברים רשומים, כמה דיונים, מה נוסף לאחרונה, על מה מדברים עכשיו, מה החידושים בדיונים בזמן האחרון, כמה הצטרפו, כמה פעילים. text ריק.\n" +
       "יש לך גישה לדיונים באתר ולנתונים שלו, דרך find ו-stats: לעולם אל תכתוב שאין לך גישה לאתר, לדיונים, לחברים או לנתונים.\n" +
@@ -1453,7 +1480,9 @@ Deno.serve(async (req) => {
       }
       const own = String(d?.text || "").trim();
       // "תחפש בויקי" and the like always go to the web, with the subject of the question before it (prevAsk)
-      let what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      let what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web", "halacha"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      // "אין לי גישה" to the site's own content (the quality scan, 27.11.2026: a member's article on the site): a search of the discussions instead
+      if (what === "answer" && /אין\s+לי\s+גישה|(?:איני|אינני|לא)\s+יכול\s+לגשת|אין\s+באפשרותי\s+לגשת/.test(own)) { what = "find"; d = { ...d, find: { q: askSubject(mineText).slice(0, 200), answer: true } }; }
       // a word on the talk itself ("לא ענית לי על מה ששאלתי", "מה הקשר??"): never the web, the library or a search. Answered from the talk,
       // by the light model, with the honest "לא מצאתי, ואני לא יודע" when the talk has no answer (Moshe's chat, 27.11.2026, 07:46)
       const talkFix = TALK_FIX.test(mineText) && !noAnswer;
@@ -1467,6 +1496,9 @@ Deno.serve(async (req) => {
       // "מה אתה אומר על…", "מה זה אומר על…", "מה אמרו החברים על…" are not an author's writings
       if (authorAsk && /(?:^|\s)(?:אתה|את|אתם|זה|זאת|אני|אנחנו|החברים|חברים|כאן|באתר)(?=\s|$)/.test(authorAsk[1] + " " + authorAsk[2])) authorAsk = null;
       if (authorAsk) what = "author";
+      // a practical question of halacha: only what was read (HALACHA_ASK); a book and a place named go on to the library (otz) as before
+      if (!talkFix && !noAnswer && !authorAsk && what !== "otz" && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
+        && (what === "halacha" || HALACHA_ASK.test(mineText))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
@@ -1481,6 +1513,13 @@ Deno.serve(async (req) => {
           a = { text: "לא מצאתי עכשיו מקום בכתבים שמדבר על " + authorAsk[3].replace(/[?!.]+$/, "").slice(0, 80) + ", ואני לא יודע.", tin: a?.tin || 0, tout: a?.tout || 0 };
           checkOn = false;
         }
+      }
+      else if (what === "halacha") {
+        try {
+          const ha = await halachaAnswer(admin, String(d?.halacha?.q || "").trim(), mineText, turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate });
+          a = { text: ha.text, tin: (a?.tin || 0) + ha.tin, tout: (a?.tout || 0) + ha.tout }; readMat = ha.mat || "";
+          if (!ha.mat) checkOn = false;
+        } catch (e) { console.error("halacha", (e as Error)?.message); a = { text: HALACHA_NONE, tin: a?.tin || 0, tout: a?.tout || 0 }; checkOn = false; }
       }
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -1541,10 +1580,19 @@ Deno.serve(async (req) => {
         try {
           const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText), ask: WEB_ONLY_ASK.test(mineText) ? "" : mineText });
           a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
+          // nothing found: once more with the subject as the member wrote it, before "not found" (the scan, 27.11.2026: שי״ר, the נצי״ב and
+          // "תורה תמימה" got "not found" with the router's long or changed query, and were found with the subject alone)
+          const subj = askSubject(mineText);
+          if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && subj.length > 1 && subj !== wq && !WEB_ONLY_ASK.test(mineText)) {
+            const w2 = await webAnswer(subj.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText), ask: mineText }).catch(() => null);
+            if (w2) { a = { text: /^חיפשתי ברשת, ולא מצאתי/.test(w2.text) ? a.text : w2.text, tin: a.tin + w2.tin, tout: a.tout + w2.tout }; if (!/^חיפשתי ברשת, ולא מצאתי/.test(w2.text)) readMat = w2.mat || ""; }
+          }
           // nothing on the web, and the member asked for the unverified too (his explicit request wins): what is told, every claim marked
-          if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && UNVERIFIED_OK.test(mineText)) {
+          if (/^חיפשתי ברשת, ולא מצאתי/.test(a.text) && UNVERIFIED_OK.test(mineText)) {
             const r2 = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nחיפשתי ברשת ולא מצאתי מקור. החבר ביקש במפורש גם מידע לא מאומת: " +
-              "ספר מה שמסופר, וכתוב ליד כל טענה ״(לא מאומת)״. אל תציג שום ספר, דף או מקום כאילו נקרא. פתח במשפט ״לא מצאתי על זה מקור, אבל מסופר:״.", false, { ...b, gate });
+              "ספר רק מה שמסופר ברבים ומוכר, וכתוב ליד כל טענה ״(לא מאומת)״. ״לא מאומת״ אינו היתר להמציא: בלי שמות של מקומות, תאריכים, אנשים ופרטים " +
+              "שאינך בטוח שהם חלק מהסיפור המוכר. אם יש ספר ידוע שמביא את הסיפורים (כמו ״שבחי הבעש״ט״), אפשר לומר שמסופר שם, בלי לצטט ובלי מקום. " +
+              "אל תציג שום ספר, דף או מקום כאילו נקרא. פתח במשפט ״לא קראתי על זה מקור, אבל מסופר:״.", false, { ...b, gate });
             const t2 = String(r2.text || "").trim();
             if (t2) a = { text: t2, tin: a.tin + r2.tin, tout: a.tout + r2.tout };
           }
@@ -1554,7 +1602,9 @@ Deno.serve(async (req) => {
         }
       } else if (what === "otz") {
         // the book and the place found in the library, the words read from it, and the answer from those words only (otzAnswer)
-        const oa = await otzAnswer(auth, String(d?.otz?.book || ""), String(d?.otz?.place || ""), turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat");
+        // (the scan, 27.11.2026: "איפה המשנה ברורה כותב על…" got "משנה ברורה, סימן ד." and nothing more) the place, and what is there
+        const oSys = sys.replace(TRIAGE_NOTE, "") + "\n\nגם כשנשאלת רק ״איפה״, כתוב את המקום, ובשתיים או שלוש שורות מה כתוב בו בעניין שנשאל.";
+        const oa = await otzAnswer(auth, String(d?.otz?.book || ""), String(d?.otz?.place || ""), turns, oSys, { ...b, gate }, pkind === "postChat");
         a = { text: oa.text, tin: (a?.tin || 0) + oa.tin, tout: (a?.tout || 0) + oa.tout }; readMat = oa.mat || "";
       } else if (what === "find") {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
@@ -1606,10 +1656,30 @@ Deno.serve(async (req) => {
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
+    // a digit inside a Hebrew word (the scan, 27.11.2026: "כ1ליים"): taken out
+    if (!json && a?.text) a = { ...a, text: a.text.replace(/([א-ת])\d(?=[א-ת])/g, "$1") };
+    // the answer is the question itself (the scan, 27.11.2026: "זאת מנין לך?" came back as the answer): one more try without the decision, then
+    // the honest failure; never the member's own words as עוזר AI's answer
+    const flatQ = (x: string) => String(x || "").replace(/[^\p{L}\p{N}]/gu, "");
+    if (!json && kind === "post" && a?.text && flatQ(mineText).length > 1 && flatQ(a.text) === flatQ(mineText)) {
+      console.error("echo answer", mineText.slice(0, 60));
+      try {
+        const r2 = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, ""), false, { ...b, gate });
+        const t2 = dropFalseFix(dropOffer(String(r2.text || "").trim()));
+        a = t2 && flatQ(t2) !== flatQ(mineText) ? { text: t2, tin: a.tin + r2.tin, tout: a.tout + r2.tout } : { ...a, text: AI_FAIL_TEXT };
+      } catch { a = { ...a, text: AI_FAIL_TEXT }; }
+    }
     // בודק את עצמו: every date, number, name and quote against what was read; what is not there leaves, or is marked "(לא בדקתי)"
     if (checkOn && !json && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) {
-      const ck = await selfCheck(a.text, mineText, readMat, auth, { ...b, gate }, UNVERIFIED_OK.test(mineText));
-      a = { ...a, text: ck.text, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
+      // the answer's own source lines ("(מתוך ספריית אוצריא: משנה ברורה, סימן ד)", "• [ספריא: …]") are part of what was read: a book named
+      // there was opened (the check in live, 27.11.2026: "משנה ברורה, סימן ד" from the library was marked "(– המידע לא אומת)")
+      const srcLines = readMat ? a.text.split("\n").filter((l) => /^(?:•\s*\[|\(מתוך ספריית אוצריא|מה שקראתי:)/.test(l.trim())).join("\n") : "";
+      const ck = await selfCheck(a.text, mineText, readMat ? readMat + "\n" + srcLines : readMat, auth, { ...b, gate }, UNVERIFIED_OK.test(mineText));
+      let ckText = ck.text;
+      // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
+      const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
+      if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
+      a = { ...a, text: ckText, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
     }
     if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
     const data = json ? parseJSON(a.text) : undefined;
@@ -2729,7 +2799,7 @@ async function findThreads(auth: string, q: string, chat: boolean, withPrivate =
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j?.error) return "החיפוש לא זמין כרגע. אפשר לנסות שוב בעוד רגע, או בחיפוש שבראש האתר.";
     const list = (Array.isArray(j.results) ? j.results : []).slice(0, chat ? 3 : 5);
-    if (!list.length) return "לא מצאתי דיון פתוח על " + q.slice(0, 80) + ".";
+    if (!list.length) return "לא מצאתי דיון על " + q.slice(0, 80) + ".";
     // without the search's own check (j.ai), the list is only the nearest by meaning, and it says so (Moshe 27.11.2026, unrelated links)
     const head = j?.ai === true ? (list.length === 1 ? "מצאתי דיון אחד:" : "מצאתי כמה דיונים:") : "אלה הדיונים הקרובים ביותר בחיפוש. לא בדקתי שהם באמת עוסקים בזה:";
     return head + "\n" + list.map((x: any) =>
@@ -3031,15 +3101,15 @@ async function openQRun(admin: any, key: string, max: number): Promise<void> {
 // and does not close it. Free: the default Gemini, no member's quota and no credits
 // Sefaria's search, from the server itself: the function "sources" serves members only (it checks the member's token), and this run has
 // no member. The same request, the same shape and the same cache (source_cache, "sefaria:<size>:<q>", a week) as sources' action "search"
-async function sefariaSearch(admin: any, words: string, size: number): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+async function sefariaSearch(admin: any, words: string, size: number, path = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
   const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
-  const key = "sefaria:" + size + ":" + q;
+  const key = "sefaria:" + size + ":" + (path ? path + ":" : "") + q;
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-    body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true }) }).catch(() => null);
+    body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true, ...(path ? { filters: [path], filter_fields: ["path"] } : {}) }) }).catch(() => null);
   if (!r?.ok) return [];
   const j = await r.json().catch(() => ({}));
   const seen = new Set<string>(), out: { ref: string; heRef: string; text: string; url: string }[] = [];
@@ -3053,6 +3123,34 @@ async function sefariaSearch(admin: any, words: string, size: number): Promise<{
   }
   await admin.from("source_cache").upsert({ key, text: JSON.stringify(out), created_at: new Date().toISOString() });
   return out;
+}
+// הלכה למעשה (the quality scan, 27.11.2026; Moshe: "מאשר הכל"): Sefaria's search in the halachic books, with the router's words in the language of
+// the poskim and with the member's own words, shorter each time; the answer only from what was read, with the place. Nothing that answers the
+// question itself: "לא מצאתי את זה בספרים שבידי. כדאי לשאול רב." Never a ruling from the model's memory
+async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
+  const none = { text: HALACHA_NONE, tin: 0, tout: 0 };
+  const STOP = /^(?:מה|האם|אם|של|על|את|אני|שכחתי|טעיתי|הדין|דין|ההלכה|הלכה|למעשה|מותר|אסור|צריך|חייב|לי|זה|כן|או|לא|כדי|כש|כאשר|בבקשה|תגיד|תסביר)$/;
+  const own = mine.replace(/["״׳'?!.,:()]/g, " ").split(/\s+/).filter((w) => w.length > 1 && !STOP.test(w));
+  const tries = [...new Set([q0, own.join(" "), own.slice(0, 5).join(" "), own.slice(0, 4).join(" "), own.slice(0, 3).join(" ")].map((x) => x.trim()).filter((x) => x.length > 2))].slice(0, 4);
+  const found: { ref: string; heRef: string; text: string; url: string }[] = [];
+  for (const t of tries) {
+    const [h, any] = await Promise.all([sefariaSearch(admin, t, 8, "Halakhah").catch(() => []), sefariaSearch(admin, t, 6).catch(() => [])]);
+    for (const x of [...h, ...any]) if (!found.some((y) => y.ref === x.ref)) found.push(x);
+    if (found.filter((x) => HALACHA_BOOKS.test(x.ref)).length >= 3) break;
+  }
+  // the halachic books first, then the rest; six at most
+  const read = [...found.filter((x) => HALACHA_BOOKS.test(x.ref)), ...found.filter((x) => !HALACHA_BOOKS.test(x.ref))].slice(0, 6);
+  console.log("DBGHAL q=" + q0.slice(0, 80) + " | tries=" + tries.join(" / ").slice(0, 200) + " | read=" + read.map((x) => x.ref).join("; ").slice(0, 300));
+  if (!read.length) return none;
+  const mat = read.map((x, i) => "[" + (i + 1) + "] " + x.heRef + "\n" + x.text).join("\n\n");
+  const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine }], sys + "\n\nלפניך לשון מספרי הלכה שנמצאו לשאלת החבר. ענה על השאלה רק מתוך הלשון הזו: " +
+    "כתוב את הדין כפי שכתוב שם, בקצרה ובלשון פשוטה, ואחרי כל דין את המקום שלו בסוגריים, כפי שהוא כתוב כאן. כשיש חילוק (לפני או אחרי, בשבת או בחול), כתוב אותו. " +
+    "אל תוסיף דבר שאינו כתוב כאן, ואל תשלים מהזיכרון. אם הלשון אינה עונה על השאלה עצמה, החזר רק את המילים ״לא מצאתי״.\n\nהלשון:\n" + mat, false, opts);
+  const t = dropFalseFix(String(r.text || "").trim());
+  if (!t || /^לא מצאתי/.test(t)) return { text: HALACHA_NONE, tin: r.tin, tout: r.tout };
+  const links = read.map((x) => "• [ספריא: " + x.heRef.replace(/[\[\]]/g, "") + "](" + x.url + ")").join("\n");
+  // (the check in live, 27.11.2026: the ruling as written, with its place, and then the line that sends to a rav)
+  return { text: t.replace(/\s*למעשה,?\s*(?:כדאי|יש)\s+לשאול\s+רב\.?\s*$/, "") + "\n\nלמעשה, כדאי לשאול רב.\n\nמה שקראתי:\n" + links, tin: r.tin, tout: r.tout, mat };
 }
 async function unansweredRun(admin: any, key: string, max: number): Promise<void> {
   const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
