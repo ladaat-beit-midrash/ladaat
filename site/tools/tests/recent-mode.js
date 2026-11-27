@@ -230,7 +230,8 @@ const CASES = {
     for (let t = 0; t < 2000 && !noteOf().length; t += 5) await new Promise((r) => setTimeout(r, 5));
     const note = noteOf();
     assert.strictEqual(note.length, 1, "עבר לקריאה בקצב מיד");
-    await new Promise((r) => setTimeout(r, 200));
+    // three paced reads, waited for as they happen (27.11.2026: a fixed 200 ms gave only 2 when the gate ran beside three browsers)
+    for (let t = 0; t < 3000 && reads < 3; t += 10) await new Promise((r) => setTimeout(r, 10));
     assert(rest.client.opened <= 2, "לא מנסה שוב ושוב: " + rest.client.opened);
     assert(reads >= 3, "קורא בקצב: " + reads);
   },
