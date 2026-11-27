@@ -14,6 +14,14 @@ const ROOT = path.resolve(__dirname, "..", "..", "..");
 const arg = (k) => { const i = process.argv.indexOf(k); return i < 0 ? null : process.argv[i + 1]; };
 const WT = arg("--wt"), GATE_ONLY = process.argv.includes("--gate-only"), FULL = process.argv.includes("--full");
 const started = Date.now();
+// layer 3 (27.11.2026): a whole pass on a clean copy is kept by the tree of its commit (every file in it). A deploy of exactly that tree skips
+// the flows and the tour that passed there (bg-check.js runs them ahead of time); quick privacy and the gate run every time anyway.
+// One file changed anywhere is another tree: the old result is not used.   --no-cache: run everything all the same
+const CACHE = path.join(ROOT, "משרד", "זמני", "predeploy-cache.json");
+const { spawnSync } = require("child_process");
+const TREE = WT ? (spawnSync("git", ["-C", WT, "rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).stdout || "").trim() : "";
+let cached = null;
+try { const c = JSON.parse(fs.readFileSync(CACHE, "utf8")); if (TREE && c.tree === TREE && c.ok && !process.argv.includes("--no-cache")) cached = c; } catch (e) {}
 
 function job(name, file, args, opts = {}) {
   return new Promise((res) => {
@@ -46,13 +54,19 @@ function job(name, file, args, opts = {}) {
   })() : Promise.resolve(null);
   jobs.push(gateDone);
   if (!GATE_ONLY) {
-    jobs.push(job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 }));
+    if (cached) console.log("הזרימות והסיור כבר עברו על אותו עץ בדיוק (" + cached.commit + ", " + cached.when + "): לא רצים שוב. פרטיות והשער כן.");
+    else jobs.push(job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 }));
     jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
-    jobs.push(gateDone.then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 })));
+    if (!cached) jobs.push(gateDone.then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 })));
   }
   const res = (await Promise.all(jobs)).filter(Boolean);
   if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));
   const bad = res.filter((r) => !r.ok), secs = Math.round((Date.now() - started) / 1000);
+  // a whole pass (everything ran, on a clean copy): kept for the same tree, passed or failed
+  if (TREE && !cached && !GATE_ONLY) {
+    const commit = (spawnSync("git", ["-C", WT, "log", "-1", "--format=%h"], { encoding: "utf8" }).stdout || "").trim();
+    try { fs.writeFileSync(CACHE, JSON.stringify({ tree: TREE, commit, ok: !bad.length, when: new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" }), failed: bad.map((r) => r.name) })); } catch (e) {}
+  }
   console.log("\n" + (bad.length ? "✗ נכשל: " + bad.map((r) => r.name).join(", ") : "✓ הכול עבר") + " (" + secs + " שניות, במקביל)");
   process.exit(bad.length ? 1 : 0);
 })().catch((e) => { console.log("✗ " + (e.message || e)); process.exit(1); });
