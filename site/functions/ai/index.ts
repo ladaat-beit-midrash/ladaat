@@ -1370,7 +1370,7 @@ Deno.serve(async (req) => {
     // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
-    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\" | \"otz\" | \"web\" | \"halacha\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}, \"otz\": {\"book\": \"...\", \"place\": \"...\"}, \"web\": {\"q\": \"...\"}, \"halacha\": {\"q\": \"...\"}}\n" +
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\" | \"otz\" | \"web\" | \"halacha\" | \"concept\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}, \"otz\": {\"book\": \"...\", \"place\": \"...\"}, \"web\": {\"q\": \"...\"}, \"halacha\": {\"q\": \"...\"}, \"concept\": {\"q\": \"...\"}}\n" +
       // ידע כללי מהרשת (משה 27.11.2026): who someone was, what a book is, a period, a place; never a member's private matter
       "• web: שאלה על ידע כללי שאינו מקום מסוים בספר ואינו על האתר: מי היה אדם, מהו ספר או חיבור, תקופה, מקום, אירוע היסטורי, מושג " +
       "(״מי היה הרמ״ד וואלי?״, ״מתי נכתב ספר החינוך?״, ״מה היה ועד ארבע ארצות?״). web.q הוא שם הנושא, האדם או הספר בלבד, כפי שנכתב (״תורה תמימה״, ״נצי״ב״, ״שלמה יהודה רפפורט״), בלי מילות שאלה, ובלי שום מילה שלא נכתבה בשאלה או בשיחה. בשאלת המשך (״הוא״, ״עוד״, ״שם״) הנושא בא מהשיחה. בלי שמות של חברים ובלי שום פרט אישי. " +
@@ -1381,6 +1381,9 @@ Deno.serve(async (req) => {
       "(״סימן שח״, ״פרק ב״, ״דף ב.״, ״תורה ה״). text ריק. כששם הספר או המקום חסרים, זה לא otz.\n" +
       "• halacha: שאלה מעשית בהלכה (מה הדין, מותר או אסור, חוזר או לא, איזו ברכה, ״שכחתי…״) שלא נאמר בה ספר ומקום. halacha.q הוא שתיים עד חמש " +
       "מילות מפתח בלשון הפוסקים (״שכח יעלה ויבוא ברכת המזון ראש חודש״). text ריק. לעולם אל תענה על הלכה מהזיכרון.\n" +
+      // (the quality scan, 27.11.2026: "מה זה צמצום", "היחס בין העיגולים ליושר" were written from memory, one view as fact)
+      "• concept: שאלה על מושג, רעיון או שיטה בתורה, בגמרא, בקבלה, בחסידות או במחשבה, שלא נאמר בה ספר ומקום (״מה זה צמצום?״, ״היחס בין העיגולים ליושר״, " +
+      "״מה קודם, האור או הכלי?״). concept.q הוא שם המושג בכמה מילים, כפי שנכתב או מהשיחה. ב-text כתוב תשובה קצרה משלך: היא תשמש רק אם לא יימצא מקור.\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text, באורך שהחבר ביקש: ״תפרט״, ״באריכות״ או ״בכמה פסקאות״ הם כמה פסקאות מלאות; ״בקצרה״ הוא משפט או שניים.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
@@ -1480,7 +1483,7 @@ Deno.serve(async (req) => {
       }
       const own = String(d?.text || "").trim();
       // "תחפש בויקי" and the like always go to the web, with the subject of the question before it (prevAsk)
-      let what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web", "halacha"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      let what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web", "halacha", "concept"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       // "אין לי גישה" to the site's own content (the quality scan, 27.11.2026: a member's article on the site): a search of the discussions instead
       if (what === "answer" && /אין\s+לי\s+גישה|(?:איני|אינני|לא)\s+יכול\s+לגשת|אין\s+באפשרותי\s+לגשת/.test(own)) { what = "find"; d = { ...d, find: { q: askSubject(mineText).slice(0, 200), answer: true } }; }
       // a word on the talk itself ("לא ענית לי על מה ששאלתי", "מה הקשר??"): never the web, the library or a search. Answered from the talk,
@@ -1498,7 +1501,7 @@ Deno.serve(async (req) => {
       if (authorAsk) what = "author";
       // a practical question of halacha: only what was read (HALACHA_ASK); a book and a place named go on to the library (otz) as before
       if (!talkFix && !noAnswer && !authorAsk && what !== "otz" && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
-        && (what === "halacha" || HALACHA_ASK.test(mineText))) what = "halacha";
+        && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
@@ -1520,6 +1523,21 @@ Deno.serve(async (req) => {
           a = { text: ha.text, tin: (a?.tin || 0) + ha.tin, tout: (a?.tout || 0) + ha.tout }; readMat = ha.mat || "";
           if (!ha.mat) checkOn = false;
         } catch (e) { console.error("halacha", (e as Error)?.message); a = { text: HALACHA_NONE, tin: a?.tin || 0, tout: a?.tout || 0 }; checkOn = false; }
+      }
+      else if (what === "concept") {
+        // a concept: what the books say, read first (conceptRead, ״מקורות״); the answer from that only, with each place beside what it says.
+        // Nothing read: the router's own short answer, said plainly to be without a source; and the self check reads for it as for any answer
+        const cr = await conceptRead(auth, String(d?.concept?.q || "").trim() || askSubject(mineText)).catch(() => ({ material: "", links: "" }));
+        if (cr.material) {
+          try {
+            const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה על השאלה רק מתוכם: מה כתוב בכל מקום, " +
+              "עם שם המקום לידו, בלי ״[1]״. כשהמקומות מציגים שיטות שונות, הצג אותן. אל תוסיף דבר שאינו כתוב בהם. אם הם אינם עונים על השאלה עצמה, החזר רק ״לא מצאתי״.\n\n" + cr.material, false, { ...b, gate });
+            const t = dropFalseFix(String(r.text || "").trim());
+            a = { text: a?.text || "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout };
+            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
+          } catch (e) { console.error("concept", (e as Error)?.message); }
+        }
+        if (!readMat) a = { ...(a || { tin: 0, tout: 0 }), text: own ? "לא מצאתי לזה מקור שקראתי. בקצרה, ובלי מקור:\n" + own : "לא מצאתי לזה מקור שקראתי, ואני לא יודע." };
       }
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -2647,6 +2665,39 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
 // The author from the question, or else from the talk (the article read in the answer before, "[ויקיפדיה: משה דוד ואלי]", or the name in the
 // question before). The subject's words go to Sefaria's search; only places in a book of that author are read, and the answer is written from
 // them only. Nothing there: "לא מצאתי בכתביו שבידי…, ואני לא יודע", with his books in the library when there are such. Never a summary of him
+// ---------- שאלת מושג: מה שבאמת כתוב בספרים, לפני כל כתיבה (סריקת האיכות 27.11, סעיף 9; ״מקורות״ כותבים, ״איכות״ קוראים לה בענף answer) ----------
+// The subject's own words (without the asking words) go to Sefaria's search through sources, as one phrase first. Only places whose text holds
+// at least two of the subject's words (one, when the subject is one word) are kept: a near place by meaning alone is not a source. Nothing kept:
+// material is "", and the caller says "לא מצאתי" and does not write from memory. Only the subject's words go out, never the talk or a name.
+// Otzaria is read only with a book and a place (otzAnswer); a subject alone has no place, so it is not searched here.
+// (put beside authorAnswer in site/functions/ai/index.ts; it uses trustTag, defined below it)
+const CONCEPT_ASKW = /^(?:מה|מהו|מהי|מהם|מהן|זה|היא|הוא|יש|האם|איך|כיצד|למה|מדוע|מתי|של|את|על|עם|בין|לבין|היחס|ההבדל|הדין|דין|המקור|מקור|לדעת|אומרים|אומר|נאמר|כתוב|ידוע|ידועה|בעניין|לגבי|בבקשה|תסביר|הסבר|לי)$/;
+async function conceptRead(auth: string, q0: string): Promise<{ material: string; links: string }> {
+  const empty = { material: "", links: "" };
+  const plain = (s: string) => s.replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
+  const words = String(q0 || "").split("\n")[0].replace(/[?!.,:;()]/g, " ").split(/\s+/)
+    .map((w) => w.replace(/^ו(?=[א-ת]{3,})/, "")).filter((w) => w.length > 1 && !CONCEPT_ASKW.test(w.replace(/^ה(?=[א-ת]{2,})/, "")) && !CONCEPT_ASKW.test(w));
+  if (!words.length) return empty;
+  const subject = words.slice(0, 6).join(" ");
+  let results: any[] = [];
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "search", q: subject, size: 8, phrase: true }) });
+    const j = await r.json().catch(() => ({}));
+    results = Array.isArray(j?.results) ? j.results : [];
+  } catch (e) { console.log("concept: " + String((e as Error)?.name || "error")); return empty; }
+  // a place counts only when its own words hold the subject's (plain spelling, without vowels)
+  const core = words.map((w) => plain(w).replace(/^ה(?=[א-ת]{3,})/, "")).filter((w) => w.length > 2);
+  const need = Math.min(2, core.length);
+  const kept = results.filter((x) => { const t = plain(String(x?.text || "")); return core.filter((w) => t.includes(w)).length >= need; }).slice(0, 5);
+  console.log("concept: " + results.length + " found, " + kept.length + " kept");
+  if (!kept.length) return empty;
+  return {
+    material: kept.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"),
+    links: kept.map((x) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n"),
+  };
+}
 async function authorAnswer(auth: string, who0: string, topic0: string, turns: Turn[], mine: string, sys: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const plain = (s: string) => s.replace(/["״׳']/g, "").replace(/\s+/g, " ").trim();
   const topic = topic0.replace(/[?!.]+\s*$/, "").replace(/\s+/g, " ").trim().slice(0, 100);
