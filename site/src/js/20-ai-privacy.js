@@ -105,9 +105,9 @@
   }
   // open spaces go without asking; a private forum or chat only after the member approves, each time
   function aiGate(kind, spaces, run) {
-    var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s); });
-    // his own chat with the representative is his consent already
-    if (!priv.length) return run(spaces.some(isAiChat));
+    var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s) && !isAiForum(s); });
+    // his own chat with the representative is his consent already, and so is his own forum with it (he alone is in it; Moshe 27.11.2026)
+    if (!priv.length) return run(spaces.some(function (s) { return isAiChat(s) || isAiForum(s); }));
     if (AI_AUTO.indexOf(kind) !== -1) return;
     openModal({ kind: "aiConsent", task: kind, where: priv, run: run });
   }
