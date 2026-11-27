@@ -182,6 +182,38 @@ async function marriedMarks() {
   return n + 1;
 }
 
+// ---------- 1c. "שאלה שלא נענתה" (update-255; Moshe 27.11.2026) ----------
+// The daily run gives עוזר AI only the questions of an open forum, or of a private one where it already writes. In one transaction that is
+// rolled back: an unanswered question in each closed place (a closed forum with no עוזר AI, a married-only tag, a closed tag, a married-only
+// space and a circle, those two even with עוזר AI in them), and two that must come back: the open forum's and the private forum's with עוזר AI.
+// Every other question of the staging site is marked as done inside the transaction, so the limit of the list never hides one of these
+async function unanswered() {
+  const M = (await L.session("married")).id, old = "now() - interval '3 days'";
+  const C = { open: [920, GEN, "{}"], married: [922, GEN, "{לנשואים}"], closedTag: [924, GEN, "{רקחות וטבחות}"], closedForum: [926, F.forum, "{}"],
+    marriedSpace: [928, F.marriedSpace, "{}"], circle: [930, F.circle, "{}"], aiForum: [932, F.aiForum, "{}"] };
+  const ins = Object.values(C).map(([n, sp, tags]) =>
+    `insert into threads (id, space_id, kind, title, author, tags, flavor) values ('${ID(n)}', '${sp}', 'thread', 'שאלה ${n}', '${M}', '${tags}', 'question'); ` +
+    `insert into posts (id, space_id, thread_id, author, text, created_at) values ('${ID(n + 1)}', '${sp}', '${ID(n)}', '${M}', 'מה הדין?', ${old});`).join(" ");
+  const ai = [F.marriedSpace, F.circle].map((sp, i) => `insert into posts (id, space_id, thread_id, author, by_ai, text) values ('${ID(940 + i)}', '${sp}', null, null, true, 'x');`).join(" ");
+  const body = "do $$ declare r jsonb; begin " +
+    "insert into ai_unanswered (thread_id, status) select id, 'answered' from threads on conflict do nothing; " + ins + " " + ai + " " +
+    "r := public.ai_unanswered_candidates((select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key'), 20); " +
+    "raise exception 'RESULT=%', (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(r) x); end $$;";
+  let got;
+  try { await sql(STAGING, body); leak("staging", "שאלה שלא נענתה", "העסקה נשמרה?!"); return 0; }
+  catch (e) {
+    const m = String(e).match(/RESULT=(\[[^\]]*\])/);
+    if (!m) { leak("staging", "שאלה שלא נענתה", "לא רצה: " + String(e).slice(0, 140)); return 0; }
+    got = JSON.parse(m[1].replace(/\\"/g, "\""));   // the error text comes with its quotes escaped
+  }
+  for (const [k, [n]] of Object.entries(C)) {
+    const inList = got.includes(ID(n)), want = k === "open" || k === "aiForum";
+    if (want && !inList) leak("staging", "שאלה שלא נענתה · ביקורת", k + ": שאלה שמותר לענות עליה לא חזרה. הבדיקה עיוורת");
+    if (!want && inList) leak("single", "שאלה שלא נענתה", k + ": שאלה ממקום סגור נשלחה לעוזר AI לתשובה ציבורית");
+  }
+  return Object.keys(C).length;
+}
+
 async function tables(who, call) {
   const cols = await sql(STAGING, `select c.table_name t, c.column_name col, c.data_type dt
     from information_schema.columns c join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = c.table_name
@@ -404,6 +436,7 @@ async function pages() {
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
+  if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
