@@ -13,6 +13,22 @@ const jlm = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Jerusa
 const shabbat = (jlm.getDay() === 5 && jlm.getHours() >= 16) || (jlm.getDay() === 6 && jlm.getHours() < 20);
 if (shabbat && !process.argv.includes("--force")) { console.log("שבת: הבדיקות של הלילה לא רצות."); process.exit(0); }
 
+// the nightly backup of the database (Ladaat-Backup in Windows' scheduler, site\tools\backup\backup.js): failed on 25.11 and 26.11 and no one
+// knew (27.11.2026). The newest whole backup (a folder whose name is not *.partial) must be under 36 hours old. Only the folders' names and
+// dates are read, never what is in them: they hold the members' details
+const BACKUPS = "C:\\Users\\שמח\\לדעת-גיבויים";
+function backupCheck() {
+  try {
+    const whole = fs.readdirSync(BACKUPS, { withFileTypes: true }).filter((d) => d.isDirectory() && !/\.partial$/i.test(d.name))
+      .map((d) => ({ name: d.name, at: fs.statSync(path.join(BACKUPS, d.name)).mtimeMs })).sort((a, b) => b.at - a.at);
+    if (!whole.length) return { ok: false, text: "אין אף גיבוי שלם ב-" + BACKUPS };
+    const hours = Math.round((Date.now() - whole[0].at) / 36e5);
+    return hours > 36 ? { ok: false, text: "הגיבוי השלם האחרון בן " + hours + " שעות (" + whole[0].name + "): הגיבוי הלילי לא רץ או נכשל" }
+      : { ok: true, text: "גיבוי: " + whole[0].name + " (לפני " + hours + " שעות)" };
+  } catch (e) { return { ok: false, text: "תיקיית הגיבויים לא נקראה (" + e.code + ")" }; }
+}
+const backup = backupCheck();
+
 const t0 = Date.now();
 const head = spawnSync("git", ["-C", ROOT, "log", "-1", "--format=%h"], { encoding: "utf8" }).stdout.trim();
 const r = spawnSync(process.execPath, [path.join(__dirname, "weekly.js")], {
@@ -29,13 +45,14 @@ for (const block of out.split(/\n== /).slice(1)) {
   const fails = block.split(/\r?\n/).filter((l) => /^\s*(✗|נכשל|ERR)/.test(l)).slice(0, 3).map((l) => l.trim().slice(0, 160));
   parts.push({ name, fails });
 }
-const ok = r.status === 0;
-const failed = ok ? [] : parts.filter((p) => p.fails.length);
+const testsOk = r.status === 0, ok = testsOk && backup.ok;
+const failed = testsOk ? [] : parts.filter((p) => p.fails.length);
 const mins = Math.round((Date.now() - t0) / 6000) / 10;
 const when = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
-let text = "- " + when + " · " + head + " · " + (ok ? "הכול עבר" : "**נכשל**") + " · " + mins + " דק׳ · " + parts.length + " בדיקות\n";
+// the backup first in the line: a failed one is the first thing read in the morning
+let text = "- " + when + " · " + (backup.ok ? "" : "**" + backup.text + "** · ") + head + " · " + (ok ? "הכול עבר" : "**נכשל**") + " · " + mins + " דק׳ · " + parts.length + " בדיקות" + (backup.ok ? " · " + backup.text : "") + "\n";
 for (const p of failed) text += "  - " + p.name + ": " + p.fails.join("; ") + "\n";
-if (!ok && !failed.length) text += "  - הסבב לא הסתיים כרגיל (קוד " + r.status + (r.error ? ", " + r.error.message : "") + "). הפלט המלא: משרד\\זמני\\qa\\nightly-last.txt\n";
+if (!testsOk && !failed.length) text += "  - הסבב לא הסתיים כרגיל (קוד " + r.status + (r.error ? ", " + r.error.message : "") + "). הפלט המלא: משרד\\זמני\\qa\\nightly-last.txt\n";
 try {
   if (!fs.existsSync(REPORT)) fs.writeFileSync(REPORT, "# בדיקות הלילה\n\nהבדיקות הכבדות, כל לילה ב-02:00 (site/tools/e2e/nightly.js). שורה לכל לילה, החדשה למטה. מה שנכשל כתוב מתחת לשורה שלו.\n\n");
   fs.appendFileSync(REPORT, text);
