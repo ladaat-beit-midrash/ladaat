@@ -2283,27 +2283,50 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
     .replace(/[,.:]\s.*$/, "").replace(/^ה(?=[א-ת]{2,}\s)/, "").trim();
   // a person's name in the question comes first ("רבי משה דוד ואלי"): a long question alone found "אוניברסיטת פדובה" and not him (27.11)
   const name = (q.match(/(?:רבי|הרב|ר[׳'])\s+((?:[א-ת"״׳']{2,}\s*){2,3})/) || [])[1]?.replace(/["״׳']/g, "").trim() || "";
-  const tries = [...new Set([name, q, q2, q2.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו")].filter((x) => x && x.length > 1))];
+  // the titles nearest the question: by its own words, without the asking words ("היה" once kept a title that only shared it, 27.11), and an
+  // abbreviation stands for the first names: "רמ״ד ואלי" is "משה דוד ואלי" (the ר of רבי, or none, then the names' first letters)
+  const vv = (s: string) => s.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו");
+  const acr = [...q.matchAll(/(?:^|\s)ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!]|$)/g)].map((m) => m[1] + m[2]);
+  const ASKW = /^(?:היה|הייתה|היו|ידוע|ידועים|מספרים|תספר|ספר|תענה|ענה|שוב|בהרחבה|פרט|תפרט|כאן|בצאט|מידע|אודות|לגבי|בבקשה|אפשר|רוצה|מחפש|תחפש|חפש|בויקי|ויקיפדיה)$/;
+  const words = vv(q).replace(/["״׳']/g, "").replace(/[?!.,:()]/g, " ").split(/\s+/).map((w) => w.replace(/^ה(?=[א-ת]{3,})/, ""))
+    .filter((w) => w.length > 2 && !ASKW.test(w) && !acr.includes(w));
+  const score = (t: string) => {
+    const tw = vv(t).replace(/\s*\(.*?\)\s*/g, " ").trim().split(/\s+/);
+    let n = words.filter((w) => tw.some((x) => x.includes(w))).length;
+    const ini = tw.slice(0, -1).map((x) => x[0]).join("");   // the first letters of the names before the last one
+    // the router sends the words without quote marks ("הרמד ואלי"): a short word may be the abbreviation as well
+    if (ini && [...acr, ...words.filter((w) => w.length <= 4)].some((a) => a === ini || (a.length > 2 && a.slice(1) === ini))) n++;
+    return n;
+  };
+  const need = Math.min(2, words.length + acr.length);
+  // the short forms first: the whole question ("מי היה הרמ״ד ואלי") brought three unrelated rabbis, and the search stopped there (27.11)
+  // last, each of the question's own words alone in the titles ("intitle:ואלי"): the article writes "רמ״ד", so a search for "רמד ואלי",
+  // with both words or with both in the title, found nothing (27.11). The longest words first, three at most
+  const lone = [...words].sort((a, b) => b.length - a.length).slice(0, 3).map((w) => "intitle:" + w);
+  const tries = [...new Set([name, q2, vv(q2), q, ...lone].filter((x) => x && x.length > 1))];
   let found: string[] = [];
   for (const t of tries) {
     const s = await get({ action: "query", list: "search", srsearch: t, srlimit: "3", srprop: "" }).catch(() => null);
     for (const x of s?.query?.search || []) if (x?.title && !found.includes(String(x.title))) found.push(String(x.title));
-    if (found.length >= 3) break;
+    if (found.some((t) => score(t) >= need)) break;
   }
-  // only titles that share a word with the question, when there are such
-  const words = q.replace(/["״׳'?!.,:]/g, " ").replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").split(/\s+/).filter((w) => w.length > 2);
-  const near = found.filter((t) => words.some((w) => t.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").includes(w)));
-  let titles = (near.length ? near : found).slice(0, 3);
+  // a title that shares none of the question's words is not about it (27.11: three unrelated rabbis were read, and "not found" came back)
+  const near = found.map((t) => ({ t, n: score(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.t);
+  let titles = (near.length || words.length + acr.length ? near : found).slice(0, 3);
   if (!titles.length) return [];
-  // a disambiguation page ("ואלי") stands for the person: its link that shares two words with the question is the article itself
+  // a disambiguation page ("ואלי") stands for the person: its link that shares two of the question's words (an abbreviation counts) is the article
   const dp = await get({ action: "query", prop: "pageprops", ppprop: "disambiguation", titles: titles.join("|"), redirects: "1" }).catch(() => null);
   const dis = (dp?.query?.pages || []).filter((p: any) => p?.pageprops && "disambiguation" in p.pageprops).map((p: any) => String(p.title));
   for (const d of dis) {
     const l = await get({ action: "query", prop: "links", titles: d, pllimit: "100", plnamespace: "0" }).catch(() => null);
     const links = ((l?.query?.pages || [])[0]?.links || []).map((x: any) => String(x.title));
-    const hit = links.filter((t: string) => words.filter((w) => t.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").includes(w)).length >= 2).slice(0, 2);
-    if (hit.length) titles = [...hit, ...titles.filter((t) => t !== d)].slice(0, 3);
+    const hit = links.map((t: string) => ({ t, n: score(t) })).filter((x: any) => x.n >= need).sort((a: any, b: any) => b.n - a.n).map((x: any) => x.t).slice(0, 2);
+    titles = [...hit, ...titles.filter((t) => t !== d)].slice(0, 3);   // the list page itself is never the answer
   }
+  // only the nearest: with "משה דוד ואלי" found, "אולימפיאדת סקוו ואלי" (one shared word) is not read beside him
+  const top = Math.max(0, ...titles.map(score));
+  if (top >= need) titles = titles.filter((t) => score(t) === top);
+  if (!titles.length) return [];
   const e = await get({ action: "query", prop: "extracts", explaintext: "1", exsectionformat: "plain", exchars: "6000", titles: titles.join("|"), redirects: "1" }).catch(() => null);
   return (e?.query?.pages || []).filter((p: any) => p && !p.missing && String(p.extract || "").trim())
     .map((p: any) => ({ title: String(p.title), url: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(p.title).replace(/ /g, "_")), text: String(p.extract).slice(0, 6000) }));
@@ -2396,10 +2419,17 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
   if (q.length < 2) return none("לא מצאתי מידע אמין על כך.");
   // the router passes a short query ("משה דוד ואלי"), and "בהרחבה" stayed behind it: one paragraph came back (27.11)
   const short = c.long ? " החבר ביקש לפרט: זה גובר על כל הוראת אורך אחרת. כתוב בהרחבה, ארבע עד שמונה פסקאות, כל מה שבמקורות נוגע לשאלה: תולדות, חיבורים, שיטה, תלמידים וחברים, מקומות." : chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "";
-  // 1. the encyclopedia: Hebrew, then English. (ויקישיבה first was asked for: its API turns away every server, a bot check, 27.11.2026)
+  let tin = 0, tout = 0;
+  // 1. Google Search inside Gemini 2.5, when the management turned it on (settings ai.webGoogle). Only the one key whose end is
+  // settings ai.webGoogleKeySuffix ("olEg", Moshe 27.11.2026): a project with no billing, so it can never cost anything. No such key, 429 or
+  // any failure: the encyclopedia below, and never another key (not a member's, not another site key)
+  if (c?.webGoogle === true && opts?.gate) {
+    const g = await googleAnswer(q, sys, short, opts.gate, c).catch(() => null);
+    if (g) { tin += g.tin; tout += g.tout; if (g.text) return g as any; }
+  }
+  // 2. the encyclopedia: Hebrew, then English. (ויקישיבה first was asked for: its API turns away every server, a bot check, 27.11.2026)
   let arts = await wikiRead("he", q).catch(() => []);
   if (!arts.length) arts = await wikiRead("en", q).catch(() => []);
-  let tin = 0, tout = 0;
   if (arts.length) {
     const material = arts.map((a, i) => "[" + (i + 1) + "] " + a.title + " (" + a.url + ")\n" + a.text).join("\n\n");
     try {
@@ -2413,26 +2443,36 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
       }
     } catch { /* the next layer */ }
   }
-  // 2. Google Search inside Gemini 2.5 (free on these models only, 500 a day for each project): only when the management turned it on
-  // (settings ai.webGoogle), for keys of a project with no billing, so it can never cost anything. A claim without a source read is not kept
-  if (c?.webGoogle === true && opts?.gate) {
-    try {
-      const { j } = await geminiFetch(opts.gate, "gemini-2.5-flash", {
-        systemInstruction: { parts: [{ text: sys + "\n\nחפש ברשת את השאלה, וקרא את המקורות שנמצאו. " + WEB_RULES + short }] },
-        contents: [{ role: "user", parts: [{ text: "השאלה: " + q }] }],
-        tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 3000 },
-      }, q.length / 3 + 1500);
-      tin += j.usageMetadata?.promptTokenCount || 0; tout += j.usageMetadata?.candidatesTokenCount || 0;
-      const t = dropFalseFix(cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim());
-      const chunks = (j.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map((x: any) => x?.web).filter((w: any) => w?.uri && w?.title && !WEB_SKIP.test(String(w.title)));
-      if (t && chunks.length && !/^לא מצאתי מידע/.test(t)) {
-        const seen = new Set<string>(); const links = chunks.filter((w: any) => !seen.has(w.title) && seen.add(w.title)).slice(0, 5)
-          .map((w: any) => "• [" + String(w.title).replace(/[\[\]]/g, "") + "](" + w.uri + ")").join("\n");
-        return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout };
-      }
-    } catch { /* below */ }
-  }
   return notFound(q, tin, tout);
+}
+// the one key for Google Search: a site key (GEMINI_API_KEY..._9) whose value ends with the suffix in the settings. Never printed, never kept
+function googleKey(c: any): GKey | null {
+  const suf = String(c?.webGoogleKeySuffix || "").trim();
+  if (suf.length < 4) return null;
+  return geminiKeys(c).find((k) => k.key.endsWith(suf)) || null;
+}
+// one call, one key. Anything but a full answer with sources read is null, and the caller goes on to the encyclopedia
+async function googleAnswer(q: string, sys: string, short: string, g: Gate, c: any): Promise<{ text: string; tin: number; tout: number } | null> {
+  const k = googleKey(c);
+  if (!k) return null;
+  const model = "gemini-2.5-flash", nKeys = geminiKeys(c).length;
+  await takeGemini(g, model, q.length / 3 + 1500, false, k.n, nKeys);   // counted on its own key, as every call; full: null, below
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+    method: "POST", headers: { "x-goog-api-key": k.key, "content-type": "application/json" }, signal: AbortSignal.timeout(40000),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: sys + "\n\nחפש ברשת את השאלה, וקרא את המקורות שנמצאו. " + WEB_RULES + short }] },
+      contents: [{ role: "user", parts: [{ text: "השאלה: " + q }] }],
+      tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 3000 },
+    }) });
+  if (!r.ok) { await r.body?.cancel(); console.log("web google: " + r.status); return null; }   // 429 too: never the next key
+  const j = await r.json().catch(() => ({}));
+  const tin = j.usageMetadata?.promptTokenCount || 0, tout = j.usageMetadata?.candidatesTokenCount || 0;
+  const t = dropFalseFix(cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim());
+  const chunks = (j.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map((x: any) => x?.web).filter((w: any) => w?.uri && w?.title && !WEB_SKIP.test(String(w.title)));
+  if (!t || !chunks.length || /^לא מצאתי מידע/.test(t)) return { text: "", tin, tout };
+  const seen = new Set<string>(); const links = chunks.filter((w: any) => !seen.has(w.title) && seen.add(w.title)).slice(0, 5)
+    .map((w: any) => "• [" + String(w.title).replace(/[\[\]]/g, "") + "](" + w.uri + ")").join("\n");
+  return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout };
 }
 
 // ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
