@@ -1462,7 +1462,7 @@ Deno.serve(async (req) => {
         let wq = String(d?.web?.q || "").trim();
         if (!wq || WEB_ONLY_ASK.test(wq) || WEB_ONLY_ASK.test(mineText)) wq = prevAsk(turns, mineText) || wq || mineText;
         try {
-          const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", c);
+          const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText) });
           a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
           // nothing on the web, and the member asked for the unverified too (his explicit request wins): what is told, every claim marked
           if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && UNVERIFIED_OK.test(mineText)) {
@@ -2281,10 +2281,29 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   // the words as the member wrote them, then without quote marks and the question's own words ("מה מספרים על הרמ״ד" → "רמד")
   const q2 = q.replace(/["״׳'?!]/g, "").replace(/^(?:מי\s+היה|מי\s+הייתה|מי\s+זה|מה\s+מספרים\s+על|ספר\s+לי\s+על|תספר\s+לי\s+על|מהו|מהי|מה\s+זה|מה\s+ידוע\s+על)\s+/, "")
     .replace(/[,.:]\s.*$/, "").replace(/^ה(?=[א-ת]{2,}\s)/, "").trim();
-  let s = await get({ action: "query", list: "search", srsearch: q, srlimit: "3", srprop: "" }).catch(() => null);
-  if (!(s?.query?.search || []).length && q2 && q2 !== q) s = await get({ action: "query", list: "search", srsearch: q2, srlimit: "3", srprop: "" }).catch(() => null);
-  const titles = (s?.query?.search || []).map((x: any) => String(x.title)).filter(Boolean).slice(0, 3);
+  // a person's name in the question comes first ("רבי משה דוד ואלי"): a long question alone found "אוניברסיטת פדובה" and not him (27.11)
+  const name = (q.match(/(?:רבי|הרב|ר[׳'])\s+((?:[א-ת"״׳']{2,}\s*){2,3})/) || [])[1]?.replace(/["״׳']/g, "").trim() || "";
+  const tries = [...new Set([name, q, q2, q2.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו")].filter((x) => x && x.length > 1))];
+  let found: string[] = [];
+  for (const t of tries) {
+    const s = await get({ action: "query", list: "search", srsearch: t, srlimit: "3", srprop: "" }).catch(() => null);
+    for (const x of s?.query?.search || []) if (x?.title && !found.includes(String(x.title))) found.push(String(x.title));
+    if (found.length >= 3) break;
+  }
+  // only titles that share a word with the question, when there are such
+  const words = q.replace(/["״׳'?!.,:]/g, " ").replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").split(/\s+/).filter((w) => w.length > 2);
+  const near = found.filter((t) => words.some((w) => t.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").includes(w)));
+  let titles = (near.length ? near : found).slice(0, 3);
   if (!titles.length) return [];
+  // a disambiguation page ("ואלי") stands for the person: its link that shares two words with the question is the article itself
+  const dp = await get({ action: "query", prop: "pageprops", ppprop: "disambiguation", titles: titles.join("|"), redirects: "1" }).catch(() => null);
+  const dis = (dp?.query?.pages || []).filter((p: any) => p?.pageprops && "disambiguation" in p.pageprops).map((p: any) => String(p.title));
+  for (const d of dis) {
+    const l = await get({ action: "query", prop: "links", titles: d, pllimit: "100", plnamespace: "0" }).catch(() => null);
+    const links = ((l?.query?.pages || [])[0]?.links || []).map((x: any) => String(x.title));
+    const hit = links.filter((t: string) => words.filter((w) => t.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו").includes(w)).length >= 2).slice(0, 2);
+    if (hit.length) titles = [...hit, ...titles.filter((t) => t !== d)].slice(0, 3);
+  }
   const e = await get({ action: "query", prop: "extracts", explaintext: "1", exsectionformat: "plain", exchars: "6000", titles: titles.join("|"), redirects: "1" }).catch(() => null);
   return (e?.query?.pages || []).filter((p: any) => p && !p.missing && String(p.extract || "").trim())
     .map((p: any) => ({ title: String(p.title), url: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(p.title).replace(/ /g, "_")), text: String(p.extract).slice(0, 6000) }));
@@ -2375,7 +2394,8 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
   // the question only: without a member's label ("חבר 3") and without anything after a line break (a quoted talk)
   const q = String(q0 || "").split("\n")[0].replace(/חבר\s+\d{1,4}/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (q.length < 2) return none("לא מצאתי מידע אמין על כך.");
-  const short = chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "";
+  // the router passes a short query ("משה דוד ואלי"), and "בהרחבה" stayed behind it: one paragraph came back (27.11)
+  const short = c.long ? " החבר ביקש לפרט: זה גובר על כל הוראת אורך אחרת. כתוב בהרחבה, ארבע עד שמונה פסקאות, כל מה שבמקורות נוגע לשאלה: תולדות, חיבורים, שיטה, תלמידים וחברים, מקומות." : chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "";
   // 1. the encyclopedia: Hebrew, then English. (ויקישיבה first was asked for: its API turns away every server, a bot check, 27.11.2026)
   let arts = await wikiRead("he", q).catch(() => []);
   if (!arts.length) arts = await wikiRead("en", q).catch(() => []);
