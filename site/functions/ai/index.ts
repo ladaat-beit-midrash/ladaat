@@ -1164,7 +1164,11 @@ Deno.serve(async (req) => {
     // Gemini's own decision, per request (Moshe 18.11.2026), in one call: it writes the answer itself, or says that the strong model is needed,
     // or that one of the free models of the router fits better (logic, a calculation, code, English), or that this is a message for the
     // management (a bug in the site, or a request to change the site itself)
-    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}}\n" +
+    const TRIAGE_NOTE = "\n\nלפני שאתה כותב, החלט מה הבקשה צריכה, והחזר JSON בלבד: {\"do\": \"answer\" | \"strong\" | \"reason\" | \"site\" | \"catchup\" | \"find\" | \"stats\", \"text\": \"...\", \"site\": {\"type\": \"bug\" | \"idea\", \"subject\": \"...\"}, \"find\": {\"q\": \"...\", \"answer\": true | false}, \"otz\": {\"book\": \"...\", \"place\": \"...\"}}\n" +
+      // אוצריא שלב 1 (המנהל אישר 27.11.2026, ״למצוא את המקום ואז לקרוא״): the real words of the book, from the library, and the answer from them only
+      "• otz: החבר שואל מה כתוב בספר מסוים, במקום מסוים, או מבקש את לשונו (״מה כתב המשנה ברורה בסימן שח?״, ״תביא את לשון התניא בפרק ב״, " +
+      "״מה אומרת הגמרא בברכות דף ב.?״, ״מה כתוב בשולחן ערוך אורח חיים סימן א?״). otz.book הוא שם הספר כפי שנכתב, ו-otz.place הוא המקום " +
+      "(״סימן שח״, ״פרק ב״, ״דף ב.״, ״תורה ה״). text ריק. כששם הספר או המקום חסרים, זה לא otz.\n" +
       "• answer: אתה כותב את ההודעה בעצמך, ב-text, באורך שהחבר ביקש: ״תפרט״, ״באריכות״ או ״בכמה פסקאות״ הם כמה פסקאות מלאות; ״בקצרה״ הוא משפט או שניים.\n" +
       "• strong: הבקשה דורשת ידע תורני מעמיק, מראי מקומות מדויקים שאינך בטוח בהם, או ניתוח ארוך שלא תעשה היטב. text ריק.\n" +
       "בקשה לבנות סוגיה או דף מקורות מגיעה לשלב אחר ולא לכאן.\n" +
@@ -1229,7 +1233,7 @@ Deno.serve(async (req) => {
         d.text = String(d.text || "").replace(new RegExp(ALIEN.source, "g"), "");
       }
       const own = String(d?.text || "").trim();
-      const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -1273,6 +1277,10 @@ Deno.serve(async (req) => {
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
         if (!prev) a = { ...a, text: "הבנתי, הועבר לטיפול." };
+      } else if (what === "otz") {
+        // the book and the place found in the library, the words read from it, and the answer from those words only (otzAnswer)
+        const oa = await otzAnswer(auth, String(d?.otz?.book || ""), String(d?.otz?.place || ""), turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat");
+        a = { text: oa.text, tin: (a?.tin || 0) + oa.tin, tout: (a?.tout || 0) + oa.tout };
       } else if (what === "find") {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
@@ -1903,10 +1911,13 @@ async function saveContact(admin: any, me: string, type: string, subject: string
 // ---------- a source sheet: the request, and the check of its places (Moshe 23.11.2026) ----------
 const SHEET_ASK = /דף[\s־-]*מקורות|(?:^|[\s:])(?:תבנה|בנה|תכין|הכן|תעשה|צור|תביא|הבא|תן|תמצא|מצא)\s+(?:לי\s+|לנו\s+)?(?:סוגי[הא]|מקורות)/;
 // the Otzaria catalog (site/pwa/otzaria-catalog.json, the same file the pages use), read once an hour
+// OTZ_SITE: where the site's own files are served. The live site by default; the staging project sets its own, so a test there reads
+// the files of the staging site (otzaria-books.json is new on 27.11.2026, and is on the live site only after the manager's deploy)
+const OTZ_SITE = (Deno.env.get("OTZ_SITE") || "https://divine-sunset-7d29.ml364412435.workers.dev/").replace(/\/?$/, "/");
 let otzCat: any = null, otzAt = 0;
 async function otzCatalog(): Promise<any> {
   if (otzCat && Date.now() - otzAt < 3600000) return otzCat;
-  try { const r = await fetch("https://divine-sunset-7d29.ml364412435.workers.dev/otzaria-catalog.json", { signal: AbortSignal.timeout(15000) }); const j = await r.json(); if (j?.k) { otzCat = j; otzAt = Date.now(); } } catch { /* the check is skipped */ }
+  try { const r = await fetch(OTZ_SITE + "otzaria-catalog.json", { signal: AbortSignal.timeout(15000) }); const j = await r.json(); if (j?.k) { otzCat = j; otzAt = Date.now(); } } catch { /* the check is skipped */ }
   return otzCat;
 }
 // the same resolver as the pages (03b-content-sources-profiles.js otzResolve, otzNorm; 21-otzaria.js libNum): keep the two alike
@@ -1968,6 +1979,81 @@ async function verifySheet(text: string): Promise<string> {
     return m[1] + "לבדוק: " + m[2] + m[3];
   }).join("\n");
   return marked ? out + "\n\n(״לבדוק״: מראה מקום שלא מצאתי בקטלוג אוצריא. כדאי לפתוח ולוודא לפני הלימוד.)" : out;
+}
+
+// ---------- אוצריא שלב 1: למצוא את המקום, ואז לקרוא (המנהל אישר 27.11.2026) ----------
+// Every book of the library that sources can read (site/pwa/otzaria-books.json, site/tools/otzaria/build-books.mjs): its path, and the
+// acronyms that belong to one book only. The book is found by its name, then by the catalog's own aliases (the short forms members write),
+// then by those acronyms; the place is read through site/functions/sources ("piece"), and the answer is written from those words only.
+// Nothing is answered "from memory": no book, no place or no words is an honest "לא מצאתי"
+let otzBooksJ: any = null, otzBooksAt = 0;
+async function otzBooks(): Promise<any> {
+  if (otzBooksJ && Date.now() - otzBooksAt < 3600000) return otzBooksJ;
+  try {
+    const r = await fetch(OTZ_SITE + "otzaria-books.json", { signal: AbortSignal.timeout(15000) });
+    const j = await r.json();
+    if (Array.isArray(j?.b)) {
+      const byT: Record<string, number> = {};
+      j.b.forEach((p: string, i: number) => { const k = otzNorm(p.split("/").pop()!.replace(/\.txt$/, "")); if (!(k in byT)) byT[k] = i; });
+      otzBooksJ = { ...j, byT }; otzBooksAt = Date.now();
+    }
+  } catch { /* the library is not reachable now */ }
+  return otzBooksJ;
+}
+// deno-lint-ignore no-explicit-any
+function otzBookPath(B: any, cat: any, name: string): string | null {
+  const k0 = otzNorm(name).replace(/^(?:ספר|בספר|הספר|ה)\s+/, "");
+  const tries = [k0, otzNorm(name), "ה" + k0];
+  for (const k of tries) {
+    if (k in B.byT) return B.b[B.byT[k]];
+    const alias = cat?.a?.[k]; if (alias && otzNorm(alias) in B.byT) return B.b[B.byT[otzNorm(alias)]];
+    if (k in B.a) return B.b[B.a[k]];
+  }
+  return null;
+}
+// the place as sources keys it: a daf side "8a"/"8b" in the Bavli; a chapter "p3" in the Mishna and the Rambam (their own cut); and the
+// headings of any other book: "s308" סימן, "t5" תורה, "q2" פרק
+function otzPlaceKey(path: string, place: string): string | null {
+  // "בסימן שח" → "סימן שח" (\b does not see Hebrew letters, so the space is written out)
+  const p = otzNorm(place).replace(/(^|\s)ב(?=(?:סימן|סי|פרק|דף|תורה)\s)/g, "$1");
+  let m: RegExpMatchArray | null;
+  if (/^תלמוד בבלי\//.test(path) && (m = String(place).replace(/["״׳']/g, "").match(/(?:דף\s+)?([א-ת]{1,3})\s*(עא|עב|\.|:)?/))) {
+    const n = libNum(m[1]); return n ? n + (m[2] === "עב" || m[2] === ":" ? "b" : "a") : null;
+  }
+  if ((m = p.match(/(?:^|\s)(?:סימן|סי)\s+([א-ת]{1,4}|\d{1,3})/))) return "s" + libNum(m[1]);
+  if ((m = p.match(/(?:^|\s)תורה\s+([א-ת]{1,3}|\d{1,3})/))) return "t" + libNum(m[1]);
+  if ((m = p.match(/(?:^|\s)פרק\s+([א-ת]{1,3}|\d{1,3})/))) return (/^(?:משנה|הלכה\/משנה תורה)\//.test(path) ? "p" : "q") + libNum(m[1]);
+  return null;
+}
+async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number }> {
+  const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
+  const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
+  if (!B) return none("ספריית אוצריא לא זמינה לי כרגע. אפשר לנסות שוב בעוד רגע.");
+  const path = book.trim() ? otzBookPath(B, cat, book) : null;
+  if (!path) return none("לא מצאתי באוצריא ספר בשם ״" + book.slice(0, 60) + "״. אפשר לכתוב את שמו המלא?");
+  const title = path.split("/").pop()!.replace(/\.txt$/, "");
+  const ref = otzPlaceKey(path, place);
+  if (!ref) return none("מצאתי את ״" + title + "״ באוצריא, אבל לא הבנתי איזה מקום בו. אפשר לכתוב סימן, פרק או דף?");
+  let words = "";
+  try {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST",
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "piece", path: "אוצריא/" + path, ref }), signal: AbortSignal.timeout(45000) });
+    const j = await r.json().catch(() => ({}));
+    if (j?.code === "not_found") return none("פתחתי את ״" + title + "״ באוצריא, ולא מצאתי בו את " + place.slice(0, 40) + ".");
+    words = String(j?.text || "");
+  } catch { /* below */ }
+  if (!words.trim()) return none("לא הצלחתי לקרוא כרגע מספריית אוצריא. אפשר לנסות שוב בעוד רגע.");
+  const where = title + ", " + place.trim();
+  const ask = "\n\nלפניך לשון המקור עצמה, " + where + ", מתוך ספריית אוצריא. ענה על בקשת החבר מתוכה בלבד: מה כתוב שם, ומה זה אומר. " +
+    "ציטוט קצר מותר, במירכאות. אל תוסיף מקור אחר, ואל תמציא דבר שאינו כאן. אם הלשון אינה עונה על הבקשה, אמור זאת בכנות. " +
+    "כתוב את המקום כך: " + where + "." + (chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "") + "\n\nהלשון:\n" + words.slice(0, 12000);
+  try {
+    const r = await PROVIDERS.gemini(turns, sys + ask, false, opts);
+    const t = String(r.text || "").trim();
+    if (t) return { text: t + "\n\n(מתוך ספריית אוצריא: " + where + ")", tin: r.tin, tout: r.tout };
+  } catch { /* below */ }
+  return none("מצאתי באוצריא את " + where + ", אבל לא הצלחתי לנסח תשובה כרגע. אפשר לנסות שוב בעוד רגע.");
 }
 
 // ---------- חיפוש בכל הדיונים (משה 22.11.2026; בקשה של יוסי) ----------
