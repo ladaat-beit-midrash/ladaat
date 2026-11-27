@@ -3,7 +3,7 @@
    לעיצוב של האתר" (through the chief manager, 27.11). So the colours, the type bars, the state dots, the dotted canvas, the straight
    lines with corners and the side panel are those of משרד\מנהל\מפת-המשרד.html, and nothing here is taken from the site's palette.
    Everything is scoped under .ofm, so no other page changes. */
-.ofm { --o-bg: #f6f8fb; --o-ink: #0f172a; --o-muted: #64748b; --o-line: #cbd5e1; --o-edge: #94a3b8; --o-card: #ffffff; --o-chief: #4f46e5; --o-soft: #eef2ff;
+.ofm { --o-bg: #f6f8fb; --o-ink: #0f172a; --o-muted: #64748b; --o-line: #cbd5e1; --o-edge: #94a3b8; --o-card: #ffffff; --o-chief: #4a6380; --o-soft: #eef2f6;
   max-width: none; background: var(--o-bg); color: var(--o-ink); font-family: "Segoe UI", Arial, sans-serif; padding: 18px 22px 26px; border-radius: 8px; }
 .ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
 .ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
@@ -12,27 +12,27 @@
 .ofm-back:hover { text-decoration: underline; }
 .ofm-calm { color: var(--o-muted); padding: 16px 2px; }
 .ofm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 16px; }
-.ofm-canvas { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; overflow-x: auto; overflow-y: hidden;
-  background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 18px 18px; }
-.ofm svg { display: block; width: 100%; height: auto; }
-.ofm .edge { fill: none; stroke: var(--o-edge); stroke-width: 1.5; }
-.ofm .edge.dash { stroke-dasharray: 4 4; }
+.ofm-canvas { background: var(--o-card); border: 1px solid #e3e8ee; border-radius: 6px; overflow-x: auto; overflow-y: hidden; padding: 6px 0;
+  background-image: radial-gradient(#edf0f4 1px, transparent 1px); background-size: 16px 16px; }
+.ofm svg { display: block; max-width: none; margin-inline: auto; }
+.ofm .edge { fill: none; stroke: #ccd4dd; stroke-width: 1; shape-rendering: crispEdges; }
+.ofm .edge.dash { stroke-dasharray: 3 3; }
 .ofm .nd { cursor: pointer; }
-.ofm .nd rect.box { fill: var(--o-card); stroke: var(--o-line); stroke-width: 1; }
-.ofm .nd.future rect.box { stroke-dasharray: 4 3; fill: #fbfcfe; }
-.ofm .nd.proc rect.box { fill: #f4fbfd; }
-.ofm .nd:hover rect.box, .ofm .nd.on rect.box { stroke: var(--o-chief); stroke-width: 1.6; }
+.ofm .nd rect.box { fill: #fff; stroke: #dde3ea; stroke-width: 1; }
+.ofm .nd.future rect.box { stroke-dasharray: 3 2; fill: #fcfdfe; }
+.ofm .nd:hover rect.box { stroke: #a9b6c4; }
+.ofm .nd.on rect.box { stroke: var(--o-chief); stroke-width: 1.2; fill: #f7f9fb; }
 .ofm .nd:focus { outline: none; }
-.ofm .nd:focus-visible rect.box { stroke: var(--o-chief); stroke-width: 2.4; }
-.ofm .nd .t { font-size: 15px; font-weight: 600; fill: var(--o-ink); }
-.ofm .nd .s { font-size: 13px; fill: var(--o-muted); }
+.ofm .nd:focus-visible rect.box { stroke: var(--o-chief); stroke-width: 1.8; }
+.ofm .nd .t { font-size: 12.5px; font-weight: 400; fill: #1f2a37; }
+.ofm .nd.small .t { font-size: 12px; fill: #334155; }
 .ofm .nd .badge circle { fill: var(--o-chief); }
-.ofm .nd .badge text { font-size: 11px; font-weight: 700; fill: #fff; }
-.ofm .grph { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; fill: var(--o-muted); }
+.ofm .nd .badge text { font-size: 9.5px; font-weight: 600; fill: #fff; }
+.ofm .grph { font-size: 11px; font-weight: 500; letter-spacing: .02em; fill: #8a96a3; }
 /* the side panel */
 .ofm-aside { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; padding: 16px 18px; align-self: start; position: sticky; top: 16px;
   display: flex; flex-direction: column; max-height: calc(100vh - 40px); box-sizing: border-box; }
-.ofm-tag { align-self: flex-start; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; color: #fff; }
+.ofm-tag { align-self: flex-start; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--o-muted); padding: 0; background: none !important; }
 .ofm-aside h2 { margin: 10px 0 2px; font: 600 1.1rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
 .ofm-st { font-size: .8rem; color: var(--o-muted); display: flex; align-items: center; gap: 6px; }
 .ofm-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
@@ -58,16 +58,14 @@
 .ofm-compose-row .ofm-gap { flex: 1; }
 .ofm-send { background: var(--o-chief); color: #fff; border: 0; border-radius: 6px; padding: 6px 16px; font: 600 .86rem "Segoe UI", Arial, sans-serif; cursor: pointer; }
 .ofm-send:disabled { opacity: .45; cursor: default; }
-.ofm-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: .86rem; color: var(--o-muted); }
+.ofm-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: .78rem; color: #8a96a3; }
 .ofm-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.ofm-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-.ofm-legend i.future { background: transparent; border: 1px dashed var(--o-muted); box-sizing: border-box; }
-.ofm-legend b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.ofm-legend i { width: 2px; height: 12px; display: inline-block; }
+.ofm-legend i.future { width: 12px; background: transparent; border: 1px dashed #b3bcc5; box-sizing: border-box; }
+.ofm-legend b { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
 /* the way to the live site, below the tree: a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?") */
-.ofm .nd.flow rect.box { fill: #fbfcfe; stroke: #dfe5ee; }
-.ofm .nd.flow .t { font-size: 13.5px; font-weight: 500; fill: var(--o-muted); }
-.ofm .nd.flow .s { font-size: 12px; fill: #94a3b8; }
-.ofm .nd.flow circle { display: none; }
+.ofm .nd.flow rect.box { fill: #fbfcfd; stroke: #e5e9ee; }
+.ofm .nd.flow .t { font-size: 11.5px; fill: #7b8794; }
 /* a recording in the conversation (update-254): the running row, and the player under a message */
 .ofm-rec { gap: 10px; }
 .ofm-rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; flex: none; animation: ofm-rec 1.2s ease-in-out infinite; }

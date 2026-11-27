@@ -7,9 +7,9 @@
   // answers as 'office' and marks "המנהל קיבל" ('seen') from the server only. A task (office_tasks, update-252) is sent from the same box.
   // The conversation is asked again every five seconds while the page is open and the window is in front. For the management only.
   var OFFICE = { map: null, tasks: null, chat: null, busy: false, at: 0, failed: false, sel: "chief", draft: "", asTask: false, sending: false, sig: "", seen: null };
-  var OFFICE_TYPE = { owner: ["בעלים", "#0f172a"], chief: ["מנהל", "#4f46e5"], dept: ["מחלקה", "#2563eb"], sub: ["תת מחלקה", "#64748b"], test: ["בדיקה", "#0d9488"],
-    doc: ["מסמך", "#b45309"], proc: ["תהליך רקע", "#0891b2"], flow: ["שלב בדרך לאתר החי", "#c7d2fe"] };
-  var OFFICE_ST = { ok: ["פעיל", "#16a34a"], busy: ["עובד עכשיו", "#f59e0b"], off: ["מחכה / בבנייה", "#94a3b8"], past: ["בארכיון", "#94a3b8"] };
+  var OFFICE_TYPE = { owner: ["בעלים", "#3f4a58"], chief: ["מנהל", "#4a6380"], dept: ["מחלקה", "#6b86a3"], sub: ["תת מחלקה", "#9aa6b2"], test: ["בדיקה", "#6f938e"],
+    doc: ["מסמך", "#a89270"], proc: ["תהליך רקע", "#7d98a8"], flow: ["שלב בדרך לאתר החי", "#c3ccd5"] };
+  var OFFICE_ST = { ok: ["פעיל", "#79a487"], busy: ["עובד עכשיו", "#c9a25a"], off: ["מחכה / בבנייה", "#b3bcc5"], past: ["בארכיון", "#b3bcc5"] };
   var OFFICE_TASK_ST = { "new": "משימה חדשה", doing: "משימה בטיפול", done: "משימה שהושלמה" };
   var OFFICE_NS = "http://www.w3.org/2000/svg";
   // the demo site has no database: a short map, and what is written stays in the page
@@ -132,97 +132,96 @@
     }, failed);
   }
 
-  // ---- the map: the layout of מפת-המשרד.html, worked out from the data (any number of departments, rows of COLS) ----
-  // avail: the width of the frame, so the map is laid out to fit it (3 to 5 departments in a row) and nothing falls outside the frame
+  // ---- the map, drawn like the org chart of a good professional tool (Moshe 27.11.2026: "לשפר את העיצוב, משבצות יותר קטנות, ומראה יותר
+  // איכותי ופחות מראה של AI"): small dense boxes, one line of name (the rest in the tooltip and the side panel), a 2px bar in one muted
+  // colour for each kind, a small dot for the state, hairlines with square corners. No shadows, no gradients, no sentences in a box.
+  // Drawn at its own size (never scaled up); a narrow frame gets fewer departments to a row ----
   function officeSvg(m, avail) {
-    var CW = 236, DW = 212, DH = 62, KW = 200, KH = 48, STEP = 56, M = 24;
-    var COLS = Math.max(3, Math.min(5, avail ? Math.floor((avail / 0.86 - M * 2) / CW) : 5));
+    var DW = 150, DH = 34, KW = 146, KH = 28, KSTEP = 34, CW = 168, M = 20;
+    var COLS = Math.max(3, Math.min(7, avail ? Math.floor((avail - M * 2) / CW) : 6, (m.depts || []).length || 3));
     var W = M * 2 + COLS * CW, MID = W / 2;
     var svg = document.createElementNS(OFFICE_NS, "svg");
     svg.setAttribute("role", "group"); svg.setAttribute("aria-label", "מפת המשרד");
     function E(tag, a, p) { var e = document.createElementNS(OFFICE_NS, tag); for (var k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
     function T(a, text, room, p, font) { var e = E("text", a, p); officeFitText(e, String(text || ""), room, font); return e; }
     var edges = E("g", {}), nodes = E("g", {});
-    function ortho(pts, dash, cls) { return E("path", { class: "edge" + (dash ? " dash" : "") + (cls ? " " + cls : ""), d: "M" + pts.map(function (p) { return p.join(" "); }).join(" L") }, edges); }
-    function node(o, x, y, w, hh) {
+    function ortho(pts, dash) { return E("path", { class: "edge" + (dash ? " dash" : ""), d: "M" + pts.map(function (p) { return p.join(" "); }).join(" L") }, edges); }
+    function node(o, x, y, w, hh, small) {
       var bx = x - w / 2, by = y - hh / 2, ty = OFFICE_TYPE[o.type] || OFFICE_TYPE.doc, st = OFFICE_ST[o.st] || OFFICE_ST.ok;
-      var g = E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : "") + (o.type === "flow" ? " flow" : "") + (o.id === OFFICE.sel ? " on" : ""), "data-id": o.id, opacity: o.st === "past" ? .6 : 1,
-        tabindex: 0, role: "button", "aria-label": o.t + " · " + ty[0] + " · " + st[0] }, nodes);
-      E("rect", { class: "box", x: bx, y: by, width: w, height: hh, rx: 6 }, g);
-      E("rect", { x: bx + w - 5, y: by + 1, width: 4, height: hh - 2, rx: 2, fill: ty[1] }, g);   // the type, as a bar on the right edge
-      E("circle", { cx: bx + 13, cy: by + 13, r: 4.5, fill: st[1] }, g);
-      if (officeTalks(o)) {   // answers not read yet, at the bottom corner
+      var g = E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "flow" ? " flow" : "") + (small ? " small" : "") + (o.id === OFFICE.sel ? " on" : ""), "data-id": o.id,
+        opacity: o.st === "past" ? .55 : 1, tabindex: 0, role: "button", "aria-label": o.t + " · " + ty[0] + " · " + st[0] + (o.s ? " · " + o.s : "") }, nodes);
+      E("title", {}, g).textContent = o.t + (o.s ? " · " + o.s : "");
+      E("rect", { class: "box", x: bx + .5, y: by + .5, width: w - 1, height: hh - 1, rx: 3 }, g);
+      E("rect", { x: bx + w - 2.5, y: by + .5, width: 2, height: hh - 1, fill: ty[1] }, g);   // the kind: a 2px bar on the right edge
+      if (o.type !== "flow") E("circle", { cx: bx + 10, cy: y, r: 2.6, fill: st[1] }, g);   // the state: a small dot on the left
+      if (officeTalks(o)) {   // answers not read yet: a small count beside the dot
         var bg = E("g", { class: "badge", visibility: "hidden" }, g);
-        E("circle", { cx: bx + 15, cy: by + hh - 14, r: 9 }, bg);
-        T({ x: bx + 15, y: by + hh - 10, "text-anchor": "middle" }, "", 0, bg);
+        E("circle", { cx: bx + 22, cy: y, r: 6.5 }, bg);
+        T({ x: bx + 22, y: y + 3.3, "text-anchor": "middle" }, "", 0, bg);
       }
-      var tx = bx + w - 16, room = w - 40;
-      var quiet = o.type === "flow";
-      T({ class: "t", x: tx, y: y - 4, "text-anchor": "start" }, o.t, room, g, quiet ? "500 13.5px" : "600 15px");
-      T({ class: "s", x: tx, y: y + 15, "text-anchor": "start" }, o.s, room, g, quiet ? "12px" : "13px");
+      T({ class: "t", x: bx + w - 10, y: y + 4.2, "text-anchor": "start" }, o.t, w - (officeTalks(o) ? 42 : 26), g, small ? "12px" : "12.5px");
       function pick() { officePick(o.id); }
       g.addEventListener("click", pick);
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
       return g;
     }
     var y = M;
-    // 2. the owner and the chief, and the watcher beside the chief
+    // the chain of command: Moshe, the chief manager, the watcher beside him
     var heads = m.heads || [], owner = heads.find(function (o) { return o.type === "owner"; }), chief = heads.find(function (o) { return o.id === "chief"; });
-    var OH = 54, CH = 60, ownerY = y + OH / 2, chiefY = owner ? ownerY + OH / 2 + 46 + CH / 2 : y + CH / 2;
-    if (owner) { ortho([[MID, ownerY + OH / 2], [MID, chiefY - CH / 2]]); node(owner, MID, ownerY, 220, OH); }
-    if (chief) node(chief, MID, chiefY, 220, CH);
-    // the watcher (and any other head) to the left of the chief, never past the frame's edge
-    var prev = MID - 110;
+    var ownerY = y + DH / 2, chiefY = owner ? ownerY + DH + 22 : y + DH / 2;
+    if (owner) { ortho([[MID, ownerY + DH / 2], [MID, chiefY - DH / 2]]); node(owner, MID, ownerY, DW, DH); }
+    if (chief) node(chief, MID, chiefY, DW + 10, DH);
+    var prev = MID - (DW + 10) / 2;
     heads.filter(function (o) { return o !== owner && o !== chief; }).forEach(function (o) {
-      var wx = Math.max(M + 95, prev - 34 - 95); ortho([[prev, chiefY], [wx + 95, chiefY]], 1); node(o, wx, chiefY, 190, 50); prev = wx - 95;
+      var wx = Math.max(M + KW / 2, prev - 24 - KW / 2); ortho([[prev, chiefY], [wx + KW / 2, chiefY]], 1); node(o, wx, chiefY, KW, KH, true); prev = wx - KW / 2;
     });
-    y = chiefY + CH / 2 + 34;
-    // 3. the departments, rows of COLS from the right; one trunk from the chief, a bus for every row
+    y = chiefY + DH / 2 + 22;
+    // the departments, rows of COLS from the right; one trunk from the chief, a bus for every row; the sub-departments hang below,
+    // each by a short elbow from a spine near the department's right edge
     var depts = m.depts || [], rows = [];
     for (var i = 0; i < depts.length; i += COLS) rows.push(depts.slice(i, i + COLS));
-    var TRUNK = W - 8, busYs = [];
+    var TRUNK = W - 6, busYs = [];
     rows.forEach(function (row, r) {
-      var busY = y, top = busY + 30;
+      var busY = y, top = busY + 18;
       busYs.push(busY);
       var xs = row.map(function (_, j) { return W - M - CW / 2 - j * CW; });
       var right = r === 0 ? Math.max(xs[0], MID, rows.length > 1 ? TRUNK : 0) : TRUNK, left = Math.min(xs[xs.length - 1], r === 0 ? MID : Infinity);
       ortho([[right, busY], [left, busY]]);
       var deepest = 0;
       row.forEach(function (d, j) {
-        var cx = xs[j], cy = top + DH / 2, kids = d.kids || [];
+        var cx = xs[j], kids = d.kids || [];
         ortho([[cx, busY], [cx, top]]);
-        node(Object.assign({}, d, { type: "dept" }), cx, cy, DW, DH);
-        var sx = cx + DW / 2 - 14, ky0 = top + DH + 14 + KH / 2;
-        if (kids.length) ortho([[sx, top + DH], [sx, ky0 + (kids.length - 1) * STEP]]);
-        kids.forEach(function (k, n) { var ky = ky0 + n * STEP, kx = cx - 6; ortho([[sx, ky], [kx + KW / 2, ky]]); node(k, kx, ky, KW, KH); });
+        node(Object.assign({}, d, { type: "dept" }), cx, top + DH / 2, DW, DH);
+        var sx = cx + DW / 2 - 8, ky0 = top + DH + 8 + KH / 2, kx = cx + DW / 2 - 12 - KW / 2;
+        if (kids.length) ortho([[sx, top + DH], [sx, ky0 + (kids.length - 1) * KSTEP]]);
+        kids.forEach(function (k, n) { var ky = ky0 + n * KSTEP; ortho([[sx, ky], [kx + KW / 2, ky]]); node(k, kx, ky, KW, KH, true); });
         deepest = Math.max(deepest, kids.length);
       });
-      y = top + DH + (deepest ? 14 + deepest * STEP - (STEP - KH) : 0) + 40;
+      y = top + DH + (deepest ? 8 + deepest * KSTEP - (KSTEP - KH) : 0) + 26;
     });
-    if (busYs.length) ortho([[MID, chiefY + CH / 2], [MID, busYs[0]]]);
+    if (busYs.length) ortho([[MID, chiefY + DH / 2], [MID, busYs[0]]]);
     if (rows.length > 1) ortho([[TRUNK, busYs[0]], [TRUNK, busYs[busYs.length - 1]]]);
-    // 4. the way of every change to the live site: below the tree, a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?").
-    // The chain of command, Moshe, the chief and the departments, is at the top
+    // the way of every change to the live site: below the tree, a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?")
     var flow = m.flow || [];
     if (flow.length) {
-      // the steps in one row, or in two or three when the frame is narrow; from the end of a row a line runs to the start of the next
-      var FL = flow.length, FG = 30, FH = 42, RG = 30, fits = Math.max(1, Math.floor((W - M * 2 + FG) / (150 + FG)));
-      var nRows = Math.ceil(FL / Math.min(FL, fits)), per = Math.ceil(FL / nRows), FW = (W - M * 2 - (per - 1) * FG) / per;
-      T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי", 0, nodes);
-      y += 24;
-      E("path", { d: "M0 0 L10 5 L0 10 z", fill: "#94a3b8" }, E("marker", { id: "ofm-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, E("defs", {})));
+      var FL = flow.length, FG = 22, FH = 26, RG = 22, fits = Math.max(1, Math.floor((W - M * 2 + FG) / (112 + FG)));
+      var nRows = Math.ceil(FL / Math.min(FL, fits)), per = Math.ceil(FL / nRows), FW = Math.min(150, (W - M * 2 - (per - 1) * FG) / per);
+      y += 4;
+      T({ class: "grph", x: W - M, y: y + 9, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי", 0, nodes);
+      y += 18;
+      E("path", { d: "M0 0 L10 5 L0 10 z", fill: "#b6c0cb" }, E("marker", { id: "ofm-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5, markerHeight: 5, orient: "auto-start-reverse" }, E("defs", {})));
       flow.forEach(function (f, i) {
         var r = Math.floor(i / per), c = i % per, cx = W - M - FW / 2 - c * (FW + FG), ry = y + r * (FH + RG);
         if (c) E("path", { class: "edge", d: "M" + (cx + FW / 2 + FG - 2) + " " + (ry + FH / 2) + " L" + (cx + FW / 2 + 3) + " " + (ry + FH / 2), "marker-end": "url(#ofm-ah)" }, edges);
         else if (r) { var px = W - M - FW / 2 - (per - 1) * (FW + FG), my = ry - RG / 2;
           E("path", { class: "edge", d: "M" + px + " " + (ry - RG) + " L" + px + " " + my + " L" + cx + " " + my + " L" + cx + " " + (ry - 3), "marker-end": "url(#ofm-ah)" }, edges); }
-        node(Object.assign({ type: "flow", st: "ok" }, f), cx, ry + FH / 2, FW, FH);
+        node(Object.assign({ type: "flow", st: "ok" }, f), cx, ry + FH / 2, FW, FH, true);
       });
-      y += nRows * FH + (nRows - 1) * RG + 40;
+      y += nRows * FH + (nRows - 1) * RG + 26;
     }
-    var H = y - 40 + M;
+    var H = y - 26 + M;
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
-    svg.style.minWidth = Math.round(W * 0.72) + "px";   // below that the canvas scrolls instead of shrinking the words
+    svg.setAttribute("width", W); svg.setAttribute("height", H);   // its own size: small words stay small and sharp
     return svg;
   }
   // a text that does not fit its box is cut with "…", and the whole of it is in the tooltip. Measured on a canvas in the map's own face,
