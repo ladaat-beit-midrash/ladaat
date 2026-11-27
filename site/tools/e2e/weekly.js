@@ -15,7 +15,8 @@
 // Each round writes one line to משרד\סיכומים\בדיקות-דפדפן-שבועיות.md (the date, pass or fail, what failed, how long). Exit code 1 on a failure.
 const path = require("path"), fs = require("fs"), { spawnSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
-const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-דפדפן-שבועיות.md");
+// the nightly round (nightly.js) runs this same round and keeps its own log (WEEKLY_LOG)
+const LOG = process.env.WEEKLY_LOG || path.join(ROOT, "משרד", "סיכומים", "בדיקות-דפדפן-שבועיות.md");
 const DEPLOY = process.argv.includes("--deploy") || process.argv.includes("--jumps-only");   // --jumps-only: the name it had before
 const started = Date.now(), parts = [];
 

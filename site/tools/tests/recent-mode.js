@@ -224,8 +224,11 @@ const CASES = {
     const w = world(), { DB, rest } = site(w.T, 90, 1000); await DB.load(ME);
     rest.client.liveCut = true; rest.client.liveErr = { message: "Too many connected users" };
     let reads = 0; DB.live((full) => { if (full) reads++; });
-    await new Promise((r) => setTimeout(r, 20));   // 20 seconds of the page's time: no four retries first
-    const note = rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    // the switch to reading at a pace comes at once (no four retries first); waited for as it happens, up to 2 s of a busy computer (27.11.2026:
+    // the gate now runs beside three browsers, and a fixed 20 ms was not always enough for it to be written)
+    const noteOf = () => rest.calls.filter((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message));
+    for (let t = 0; t < 2000 && !noteOf().length; t += 5) await new Promise((r) => setTimeout(r, 5));
+    const note = noteOf();
     assert.strictEqual(note.length, 1, "עבר לקריאה בקצב מיד");
     await new Promise((r) => setTimeout(r, 200));
     assert(rest.client.opened <= 2, "לא מנסה שוב ושוב: " + rest.client.opened);
