@@ -5,6 +5,11 @@
 //   node site/tools/ai-team.js --model cerebras:qwen --task task.md --files site/src/js/17-forum-posts.js,site/src/css/02-type-header.css
 //        [--mode diff|draft|review|scan|text] [--max 4000] [--temp 0.2] [--effort none|low|medium|high] [--staging]
 //   node site/tools/ai-team.js --review <id> --verdict accepted|partial|rejected --fixed "what the worker changed"
+//   node site/tools/ai-team.js --review-last --verdict ... --fixed "..."   the newest call still waiting for a verdict
+//   node site/tools/ai-team.js --stats [--days 7]              per model and kind: calls, failures, acceptance (the weekly scan)
+//   node site/tools/ai-team.js --retire-old                    once: calls waiting a day and more become "לא נבדק (ישן)"
+//   A busy model (429/502/503/546) is tried once more, then the next one in FALLBACK (--no-fallback to stop). More than 10 calls waiting
+//   a day for a verdict stop a new task (--force to pass).
 //   node site/tools/ai-team.js --list [--staging]               the allowed models, Cerebras spend, Gemini calls today
 //   node site/tools/ai-team.js --provider-models [--staging]    the ids each provider serves now
 //   node site/tools/ai-team.js --setup staging|live             a new token: set as AITEAM_TOKEN there and kept in site\secrets-aiteam*.txt
@@ -17,7 +22,7 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const ROOT = path.resolve(__dirname, "..", "..");
 const STAGING = "qhyjtqyjidvyjxcjhcnx", LIVE = "jclvtrmxlqnuxopfcwyv";
-const LOG = path.join(ROOT, "משרד", "סיכומים", "יומן-צוות-מודלים.md");
+const LOG = process.env.AITEAM_LOG || path.join(ROOT, "משרד", "סיכומים", "יומן-צוות-מודלים.md");
 const OUTDIR = path.join(ROOT, "משרד", "זמני", "ai-team");
 
 const args = process.argv.slice(2);
@@ -25,10 +30,12 @@ const opt = (k, d) => { const i = args.indexOf("--" + k); return i < 0 ? d : (ar
 const staging = !!opt("staging", false);
 const ref = staging ? STAGING : LIVE;
 const tokenFile = path.join(ROOT, "site", staging ? "secrets-aiteam-staging.txt" : "secrets-aiteam.txt");
-const url = "https://" + ref + ".supabase.co/functions/v1/aiteam";
+// AITEAM_URL, AITEAM_LOG and AITEAM_WAIT_MS: for site/tools/tests/ai-team-fallback.js only (a local fake server, its own ledger, short waits)
+const url = process.env.AITEAM_URL || "https://" + ref + ".supabase.co/functions/v1/aiteam";
 const SECRET_LIKE = /\b(sbp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|gsk_[A-Za-z0-9]{20,}|csk-[A-Za-z0-9]{20,}|sb_secret_[A-Za-z0-9_-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
 
 function token() {
+  if (process.env.AITEAM_URL) return "test";   // the fake server of the test: the real token never leaves for it
   if (!fs.existsSync(tokenFile)) throw new Error("אין אסימון ב-" + path.basename(tokenFile) + ". הרץ קודם: node site/tools/ai-team.js --setup " + (staging ? "staging" : "live"));
   return fs.readFileSync(tokenFile, "utf8").trim();
 }
@@ -114,8 +121,56 @@ function logRow(cells) {
   fs.appendFileSync(LOG, "| " + cells.map((c) => String(c).replace(/\|/g, "/").replace(/\r?\n/g, " ")).join(" | ") + " |\n");
 }
 
+// the ledger as rows: id (its first 12 digits are the UTC time, YYMMDDhhmmss), model, mode, the verdict
+function ledger() {
+  if (!fs.existsSync(LOG)) return { lines: [], rows: [] };
+  const lines = fs.readFileSync(LOG, "utf8").split("\n"), rows = [];
+  lines.forEach((l, i) => {
+    const m = /^\| (\d{12})-[0-9a-f]{4} \|/.exec(l); if (!m) return;
+    const c = l.split(" | ");
+    const d = m[1], at = Date.UTC(2000 + +d.slice(0, 2), +d.slice(2, 4) - 1, +d.slice(4, 6), +d.slice(6, 8), +d.slice(8, 10), +d.slice(10, 12));
+    rows.push({ i, id: c[0].slice(2), at, model: (c[2] || "").trim(), mode: (c[3] || "").trim(), task: (c[4] || "").trim(), verdict: (c[8] || "").trim() });
+  });
+  return { lines, rows };
+}
+const DAY = 24 * 3600 * 1000;
+// the order a call moves on in when its model is busy (Moshe's structure review, recommendation 2, the manager approved 27.11.2026)
+const FALLBACK = ["gemini:flash", "gemini:flash-lite", "groq:gpt-oss", "cerebras:gpt-oss", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 (async () => {
   if (opt("setup")) return setup(opt("setup"));
+  // --retire-old: once, the calls no one gave a verdict for a day and more become "לא נבדק (ישן)", so the count starts clean
+  if (opt("retire-old")) {
+    const { lines, rows } = ledger(); let n = 0;
+    for (const r of rows) if (r.verdict === "ממתין לבדיקה" && Date.now() - r.at > DAY) {
+      const c = lines[r.i].split(" | "); c[8] = "לא נבדק (ישן)"; lines[r.i] = c.join(" | "); n++;
+    }
+    fs.writeFileSync(LOG, lines.join("\n")); console.log("סומנו " + n + " קריאות ישנות ״לא נבדק (ישן)״"); return;
+  }
+  // --stats [--days 7]: per model and kind of task, how many calls, how many failed, and how many of the checked ones were taken
+  if (opt("stats")) {
+    const days = +opt("days", 7), from = Date.now() - days * DAY, g = {};
+    for (const r of ledger().rows) {
+      if (r.at < from) continue;
+      const k = r.model + " · " + r.mode, x = g[k] || (g[k] = { n: 0, fail: 0, yes: 0, part: 0, no: 0, wait: 0 });
+      x.n++;
+      if (/^נכשל/.test(r.verdict)) x.fail++; else if (r.verdict === "כן") x.yes++; else if (r.verdict === "חלקית") x.part++;
+      else if (r.verdict === "לא") x.no++; else x.wait++;
+    }
+    const out = ["| מודל · סוג | קריאות | נכשלו | נבדקו | כן / חלקית / לא | אחוז קבלה |", "|---|---|---|---|---|---|"];
+    Object.keys(g).sort((a, b) => g[b].n - g[a].n).forEach((k) => {
+      const x = g[k], seen = x.yes + x.part + x.no;
+      out.push("| " + k + " | " + x.n + " | " + x.fail + " | " + seen + " | " + x.yes + " / " + x.part + " / " + x.no + " | " + (seen ? Math.round(100 * (x.yes + x.part / 2) / seen) + "%" : "—") + " |");
+    });
+    console.log("צוות המודלים, " + days + " הימים האחרונים (חלקית נספרת כחצי):\n\n" + out.join("\n")); return;
+  }
+  // --review-last --verdict ...: the verdict for the newest call still waiting for one
+  if (opt("review-last")) {
+    const w = ledger().rows.filter((r) => r.verdict === "ממתין לבדיקה").pop();
+    if (!w) { console.log("אין קריאה שמחכה לבדיקה"); return; }
+    args.push("--review", w.id);
+  }
   if (opt("list")) { const r = await call({ action: "list" }); console.log(JSON.stringify(r.body, null, 1)); return; }
   if (opt("provider-models")) { const r = await call({ action: "provider-models" }); console.log(JSON.stringify(r.body, null, 1)); return; }
   if (opt("review")) {
@@ -137,20 +192,44 @@ function logRow(cells) {
   const files = opt("files") ? readFiles(String(opt("files")).split(",").map((s) => s.trim()).filter(Boolean)) : [];
   const user = "TASK:\n" + task.trim() + "\n\n" + files.map((f) => "=== FILE " + f.rel + " ===\n" + f.text).join("\n\n") + "\n\nOUTPUT: " + MODES[mode];
 
-  const id = new Date().toISOString().replace(/[-:T]/g, "").slice(2, 14) + "-" + crypto.randomBytes(2).toString("hex");
-  const r = await call({ model, messages: [{ role: "system", content: SYSTEM }, { role: "user", content: user }], max_tokens: +opt("max", 4000), temperature: +opt("temp", 0.2), reasoning_effort: opt("effort") ? String(opt("effort")) : undefined });
-  const firstLine = task.trim().split(/\r?\n/)[0].slice(0, 70);
-  const when = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", hour12: false }).slice(0, 17);
-  if (r.status !== 200) {
-    logRow([id, when, model, mode, firstLine, files.map((f) => f.rel.replace(/^site\//, "")).join(", ") || "—", "—", "—", "נכשל: " + r.status + " " + String(r.body.error || "").slice(0, 60), "—"]);
-    console.error("נכשל " + r.status + ": " + JSON.stringify(r.body).slice(0, 400)); process.exit(1);
+  // no new task while more than 10 calls wait a day and more for a verdict (recommendation 2): the ledger is what the routing learns from
+  const waiting = ledger().rows.filter((r) => r.verdict === "ממתין לבדיקה" && Date.now() - r.at > DAY);
+  if (waiting.length > 10 && !opt("force")) {
+    console.error("יש " + waiting.length + " קריאות שמחכות לבדיקה יותר מיום. קודם ציון (--review <מזהה> --verdict accepted|partial|rejected, או --review-last), ואז משימה חדשה. לעקוף: --force\n" +
+      waiting.slice(-15).map((r) => "  " + r.id + "  " + r.model + "  " + r.task.slice(0, 50)).join("\n"));
+    process.exit(1);
   }
+  const firstLine = task.trim().split(/\r?\n/)[0].slice(0, 70);
+  const fileCell = files.map((f) => f.rel.replace(/^site\//, "")).join(", ") || "—";
+  const newId = () => new Date().toISOString().replace(/[-:T]/g, "").slice(2, 14) + "-" + crypto.randomBytes(2).toString("hex");
+  const nowHe = () => new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", hour12: false }).slice(0, 17);
+  // a busy model: one more try (a minute after 429, ten seconds after 502/503/546), then the next model of FALLBACK, unless --no-fallback
+  const chain = opt("no-fallback") ? [model] : [model].concat(FALLBACK.slice(Math.max(0, FALLBACK.indexOf(model) + 1)).filter((m) => m !== model));
+  let r, used = model, id;
+  for (const m of chain) {
+    for (let t = 0; t < 2; t++) {
+      id = newId(); used = m;
+      r = await call({ model: m, messages: [{ role: "system", content: SYSTEM }, { role: "user", content: user }], max_tokens: +opt("max", 4000), temperature: +opt("temp", 0.2), reasoning_effort: opt("effort") ? String(opt("effort")) : undefined });
+      if (r.status === 200) break;
+      logRow([id, nowHe(), m, mode, firstLine, fileCell, "—", "—", "נכשל: " + r.status + " " + String(r.body.error || "").slice(0, 60), "—"]);
+      const busy = r.status === 429 || r.status === 502 || r.status === 503 || r.status === 546;
+      if (!busy) break;
+      if (t === 0) { console.error(m + ": " + r.status + ", מנסה שוב בעוד " + (r.status === 429 ? 60 : 10) + " שניות"); await sleep((r.status === 429 ? 60000 : 10000) * (process.env.AITEAM_WAIT_MS ? +process.env.AITEAM_WAIT_MS / 60000 : 1)); }
+    }
+    if (r.status === 200) break;
+    const busy = r.status === 429 || r.status === 502 || r.status === 503 || r.status === 546;
+    if (!busy) break;
+    console.error(m + " עמוס, עובר למודל הבא");
+  }
+  const when = nowHe();
+  if (r.status !== 200) { console.error("נכשל " + r.status + ": " + JSON.stringify(r.body).slice(0, 400)); process.exit(1); }
+  if (used !== model) console.log("שים לב: " + model + " היה עמוס, וענה " + used);
   fs.mkdirSync(OUTDIR, { recursive: true });
-  const out = path.join(OUTDIR, id + "-" + model.replace(/[^\w.-]+/g, "_") + (mode === "diff" ? ".diff" : ".md"));
+  const out = path.join(OUTDIR, id + "-" + used.replace(/[^\w.-]+/g, "_") + (mode === "diff" ? ".diff" : ".md"));
   let text = r.body.text;
   if (mode === "diff") { const m = /```(?:diff|patch)?\r?\n([\s\S]*?)```/.exec(text); if (m) text = m[1]; text = fixHunks(text, files); }
   fs.writeFileSync(out, text);
-  logRow([id, when, model, mode, firstLine, files.map((f) => f.rel.replace(/^site\//, "")).join(", ") || "—", r.body.tokens_in + "/" + r.body.tokens_out, (r.body.ms / 1000).toFixed(1) + " ש׳", "ממתין לבדיקה", "—"]);
+  logRow([id, when, used, mode, firstLine, fileCell, r.body.tokens_in + "/" + r.body.tokens_out, (r.body.ms / 1000).toFixed(1) + " ש׳", "ממתין לבדיקה", used !== model ? "עבר מ-" + model : "—"]);
   if (r.body.cut) console.log("שים לב: התשובה נקטעה באמצע (--max גבוה יותר)");
   console.log("מזהה: " + id + "\nנשמר: " + path.relative(ROOT, out) + (mode === "diff" ? "\nלבדיקה: git apply --check " + path.relative(ROOT, out) : "") + "\n\n" + text);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
