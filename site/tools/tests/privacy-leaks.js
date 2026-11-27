@@ -131,6 +131,49 @@ async function marginTags() {
 }
 
 // ---------- 2a. every table the API exposes ----------
+// a mark made later (אבטחה ופרטיות, 27.11.2026, ממצא 1 מ-8.11, update-251): the management may not mark a tag, a discussion or a place
+// married-only while a member not marked married left a trace there that would vanish for him (a margin note, a reply or a like on one, a
+// saved item, "לעיון בהמשך", a tag proposal, a mark, a follow). Each case runs in one transaction that always rolls back (RESULT …).
+// Control: the same with only the married member's own trace is not refused, otherwise the guard would be refusing blindly.
+async function marriedMarks() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id;
+  const SP = ID(901), T = ID(902), P = ID(903), N = ID(904), TAG = "בדיקת-אבטחה-זמנית";
+  const trace = (who) => ({
+    note: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${who}', 'xx', 'x');`,
+    reply: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${M}', 'xx', 'x'); insert into margin_note_replies (note_id, author, text) values ('${N}', '${who}', 'x');`,
+    noteLike: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${M}', 'xx', 'x'); insert into margin_note_likes (note_id, member_id) values ('${N}', '${who}');`,
+    saved: `insert into saved_items (member_id, thread_id, post_id) values ('${who}', '${T}', '${P}');`,
+    later: `insert into saved_later (member_id, thread_id, post_id) values ('${who}', '${T}', '${P}');`,
+    proposal: `insert into tag_proposals (thread_id, tag, by_member) values ('${T}', 'x', '${who}');`,
+    mark: `insert into reactions (post_id, member_id, emoji) values ('${P}', '${who}', '👍');`,
+    follow: `insert into follows (member_id, thread_id, following) values ('${who}', '${T}', true);`,
+  });
+  const routes = {
+    "מתג התגית": `update categories set married_only = true where name = '${TAG}';`,
+    "תגית לדיון": `update threads set tags = array(select name from categories where married_only and name <> '${TAG}' limit 1) where id = '${T}';`,
+    "סימון המקום": `update spaces set married_only = true where id = '${SP}';`,
+  };
+  const run = async (ins, step) => {
+    const body = `do $$ declare r text; begin
+      insert into categories (name, married_only) values ('${TAG}', false);
+      insert into spaces (id, kind, is_public) values ('${SP}', 'forum', true);
+      insert into threads (id, space_id, kind, title, author, tags) values ('${T}', '${SP}', 'thread', 'x', '${M}', '{${TAG}}');
+      insert into posts (id, space_id, thread_id, author, text) values ('${P}', '${SP}', '${T}', '${M}', 'x');
+      ${ins}
+      begin ${step} r := 'allowed'; exception when others then r := 'refused'; end;
+      raise exception 'RESULT=%', r; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const m = String(e).match(/RESULT=(\w+)/); return m ? m[1] : "error: " + String(e).slice(0, 120); }
+  };
+  let n = 0;
+  for (const [kind, ins] of Object.entries(trace(S))) for (const [route, step] of Object.entries(routes)) {
+    const r = await run(ins, step); n++;
+    if (r !== "refused") leak("single", "סימון לנשואים בדיעבד · " + route, kind + " של הרווק: " + r);
+  }
+  const ctl = await run(trace(M).note, routes["מתג התגית"]);
+  if (ctl !== "allowed") leak("staging", "סימון לנשואים בדיעבד · ביקורת", "גם בלי עקבה של רווק הסימון לא עבר (" + ctl + "): הבדיקה עיוורת");
+  return n + 1;
+}
+
 async function tables(who, call) {
   const cols = await sql(STAGING, `select c.table_name t, c.column_name col, c.data_type dt
     from information_schema.columns c join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = c.table_name
@@ -353,6 +396,8 @@ async function pages() {
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
+  if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
+  if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
   const inside = await L.rest("married", "posts?select=id&id=eq." + F.forumP);
   if (!(Array.isArray(inside.body) && inside.body.length)) { console.log("✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה"); process.exit(1); }
