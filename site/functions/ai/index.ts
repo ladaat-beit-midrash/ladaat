@@ -491,7 +491,9 @@ const PROMPTS: Record<string, string> = {
 const AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
 // a key pasted into the chat (Moshe 23.11.2026): one fixed bubble that leads to the key page (03b draws the blue button beside it); the key
 // itself is never taken from the chat and kept, and it was hidden already (site/db.js keyHide, and the turns below)
-const AI_KEY_PASTED_TEXT = "נראה שהדבקת כאן מפתח. כדי לחבר אותו, לחץ על ״הוספת מפתח AI אישי״ והדבק אותו שם, בדף המפתח.\nכדאי למחוק את ההודעה עם המפתח.";
+// since update-249 the key is hidden in the database too, so no "delete the message" (Moshe 27.11.2026: the wording and a gentle "חיבור מפתח");
+// update-250 sends the same words from any other place, with the place named, to the member's chat with עוזר AI
+const AI_KEY_PASTED_TEXT = "נראה שהדבקת מפתח. הוא הוסתר, ואף אחד לא רואה אותו.\nרוצה לחבר אותו כמפתח האישי שלך?";
 const AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
 // the same for a member who has a key of his own: his key's day is used too (Moshe 23.11.2026); 03b draws "למפתחות שלי" beside it
 const AI_CAP_KEY_TEXT = "המכסה של המפתח שלך נגמרה להיום, וגם המכסה היומית של האתר. שתיהן מתחדשות מחר בבוקר. אפשר להוסיף מפתח נוסף, מפרויקט חדש ב-Google.";

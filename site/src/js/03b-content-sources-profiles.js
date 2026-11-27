@@ -482,7 +482,11 @@
     // and the note the management sends (update-231): an AI message whose last line is "אפשר לחבר מפתח כאן:". Only a message of עוזר AI
     // (by_ai, which no member can write), so no member can make the button
     var aiT = p.author === AI ? String(p.text || "") : "";
-    var keyCta = aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
+    // a pasted key (Moshe 27.11.2026, after update-249): "רוצה לחבר אותו כמפתח האישי שלך?" and a gentle button, a thin border as "פתיחת דף
+    // המפתחות" on the key page (key-open), not a full blue one. Here or from any other place (update-250 names the place)
+    var keyCta = aiT && /^נראה שהדבקת מפתח[ .]/.test(aiT) && /רוצה לחבר אותו כמפתח האישי שלך\?\s*$/.test(aiT)
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn sm key-open", type: "button", onclick: function () { go("__aikey"); } }, "חיבור מפתח"))
+      : aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
       : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null;
