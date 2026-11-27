@@ -275,6 +275,24 @@ async function myRecent() {
   return 2;
 }
 
+// ---------- 1f. "עד איפה כל אחד קרא" in a group chat (Moshe 27.11.2026, 18-chat.js readDots) ----------
+// The circles come from the members' "reads" rows of the chat (update-48: only the other members of the same private chat see them).
+// In a transaction that is rolled back the married member reads the group chat; the single member, who is not in it, must not see that
+// row; the management, who is in it, must (otherwise the test is blind)
+async function groupReads() {
+  const S = (await L.session("single")).id, A = (await L.session("admin")).id, M = (await L.session("married")).id;
+  const look = async (who) => {
+    const body = `do $$ declare n int; begin insert into reads (member_id, key, read_at) values ('${M}', 's:${F.group}', now()) on conflict (member_id, key) do update set read_at = now(); ` +
+      `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated; ` +
+      `select count(*) into n from reads where key = 's:${F.group}' and member_id = '${M}'; raise exception 'RESULT=rows=%', n; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); return m ? m[1].trim() : "error: " + String(e).slice(0, 120); }
+  };
+  const single = await look(S), admin = await look(A);
+  if (single !== "rows=0") leak("single", "עד איפה כל אחד קרא", "מי שאינו בצ'אט הקבוצתי ראה עד איפה חבר בו קרא: " + single);
+  if (admin !== "rows=1") leak("staging", "עד איפה כל אחד קרא · ביקורת", "גם חבר בצ'אט לא ראה את הקריאה של חברו (" + admin + "): הבדיקה עיוורת");
+  return 2;
+}
+
 async function tables(who, call) {
   const cols = await sql(STAGING, `select c.table_name t, c.column_name col, c.data_type dt
     from information_schema.columns c join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = c.table_name
@@ -500,6 +518,7 @@ async function pages() {
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
+  if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }
   // the content is really there for the ones inside: the married member reads the closed forum's message (otherwise the test checks nothing)
