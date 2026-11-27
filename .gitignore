@@ -5,6 +5,10 @@
 !/media/
 !/site/
 !/משרד/
+# instructions for outside AI tools (Codex, Gemini CLI): no keys in them
+!/AGENTS.md
+!/GEMINI.md
+!/.geminiignore
 
 # secrets, by name, anywhere
 secrets*

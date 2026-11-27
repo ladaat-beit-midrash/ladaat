@@ -1,0 +1,24 @@
+# Files Gemini CLI must never read. It also skips what .gitignore skips.
+secrets*
+*secret*
+*סוד*
+*סיסמה*
+*סיסמא*
+*.env
+.env*
+site/secrets*
+site/מפתח-לאתר-הניסיון.cmd
+הדבקת-סוד-PayPal.cmd
+site/db/update-5.sql
+משרד/ביקורת/פרטיות-נשואים.md
+משרד/מנהל/
+משרד/זמני/
+# large and not useful to read
+media/
+media-מקור/
+גרסאות/
+*.png
+*.jpg
+*.webp
+*.docx
+*.pdf
