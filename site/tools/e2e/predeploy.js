@@ -35,21 +35,22 @@ function job(name, file, args, opts = {}) {
 
 (async () => {
   const jobs = [];
-  if (WT) {
-    // the build of the clean copy, then its gate (the gate reads what the build made)
-    jobs.push((async () => {
-      const b = await job("בנייה של העותק הנקי", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(WT, "site", "build.ps1")], { cwd: WT, mins: 3 });
-      if (!b.ok) return b;
-      return job("השער (gate.js)", process.execPath, [path.join(WT, "site", "tools", "gate.js")], { cwd: WT, mins: 4 });
-    })());
-  }
+  if (!GATE_ONLY) await L.takeLock(10 * 60 * 1000);
+  // the build of the clean copy, then its gate (the gate reads what the build made). The gate's tests run the page's clock a thousand times
+  // fast, so a busy processor fails them: the tour (three browsers here) starts only after the gate (27.11.2026: two deploys stopped on it).
+  // run.js and privacy wait mostly on staging over the network, and run beside the gate from the start
+  const gateDone = WT ? (async () => {
+    const b = await job("בנייה של העותק הנקי", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(WT, "site", "build.ps1")], { cwd: WT, mins: 3 });
+    if (!b.ok) return b;
+    return job("השער (gate.js)", process.execPath, [path.join(WT, "site", "tools", "gate.js")], { cwd: WT, mins: 4 });
+  })() : Promise.resolve(null);
+  jobs.push(gateDone);
   if (!GATE_ONLY) {
-    await L.takeLock(10 * 60 * 1000);
     jobs.push(job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 }));
-    jobs.push(job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 }));
     jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
+    jobs.push(gateDone.then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 })));
   }
-  const res = await Promise.all(jobs);
+  const res = (await Promise.all(jobs)).filter(Boolean);
   if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));
   const bad = res.filter((r) => !r.ok), secs = Math.round((Date.now() - started) / 1000);
   console.log("\n" + (bad.length ? "✗ נכשל: " + bad.map((r) => r.name).join(", ") : "✓ הכול עבר") + " (" + secs + " שניות, במקביל)");
