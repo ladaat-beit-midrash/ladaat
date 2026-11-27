@@ -313,7 +313,7 @@
     if (pp) setTimeout(function () { showTotal(); paypalButtons(payBox, function () { return packs[pick]; }); }, 0);
     return h("div", { class: "main credits-page" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "קרדיטים" })),
       h("div", { class: "credits-sheet" },
       h("div", { class: "credits-head" },

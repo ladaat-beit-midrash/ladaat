@@ -7789,7 +7789,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
     var nav = document.getElementById("topnav");
-    var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
+    var items = navOn() ? [["__home", "הדף האישי"], ["general", "בית המדרש"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
     var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.replaceChildren(icon("plus", "glyph-ic"), navOn() ? "כתיבה חדשה" : "מאמר חדש"); var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
@@ -7801,12 +7801,14 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     // בית המדרש: what is unread everywhere else (groups, private forums, chats); הפורום: the open forum; סיומים: new events
     // the numbers rule (Moshe 22.11.2026, as he set it again): unread messages, the same count as "לא נקראו" in the side bar (unreadAll); "בית המדרש"
     // is no longer the larger of two different counts (it was max(the rest, the tags and replies to the member), which matched nothing)
+    // the names (Moshe 27.11.2026): "__home" is "הדף האישי", "general" is "בית המדרש"; and a quiet line on the pointer for each tab
+    var NAV_HINT = { __home: "מה שחדש אצלך מכל המקומות", general: "כל הדיונים הפתוחים לכל החברים", __events: "סיומים ושמחות" };
     var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
     var allN = unreadAll();
     var counts = { __home: allN - genN, general: genN, __events: newEventsCount() };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
-      return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
+      return h("button", { type: "button", title: navOn() && NAV_HINT[x[0]] || null, "data-hint": navOn() && NAV_HINT[x[0]] || null, "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
           n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n + " שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
@@ -8116,7 +8118,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
-  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
+  var HIST_PAGES = { __home: "הדף האישי", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות", __editprofile: "עריכת הפרופיל", __aikey: "מפתח AI אישי",
     __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול", __ai: "עוזר AI" };
   function histName(v) {
@@ -9914,7 +9916,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function tourThread() { var t = visibleThreads().filter(function (x) { return x.spaceId === "general" && x.kind !== "article"; }).sort(function (a, b) { return lastTs(b) - lastTs(a); })[0]; return t; }
   var TOUR = [
     { sel: null, at: "home", title: "ברוך הבא ל״לדעת״", text: function () { return T("home.about") + " נעבור יחד על האתר בכמה צעדים קצרים. בכל רגע אפשר ללחוץ ״דילוג״, ולחזור לסיור דרך ״מדריך לאתר״ בסרגל הימני."; } },
-    { sel: "#topnav", title: "שלושת החלקים של האתר", text: function () { return navOn() ? S("״בית המדרש״: דף הבית, מה חדש ומה קורה. ״הפורום״: כל הכתיבה במקום אחד, בלשוניות: הכול, דיונים, מאמרים והשראות. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה.") : S("״פורום״: דיונים פתוחים לכל החברים. ״מאמרים ודיונים״: מאמרים ארוכים שחברי בית המדרש דנים בהם. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה."); } },
+    { sel: "#topnav", title: "שלושת החלקים של האתר", text: function () { return navOn() ? S("״הדף האישי״: מה שחדש אצלך מכל המקומות. ״בית המדרש״: כל הכתיבה במקום אחד, בלשוניות: הכול, דיונים, מאמרים והשראות. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה.") : S("״פורום״: דיונים פתוחים לכל החברים. ״מאמרים ודיונים״: מאמרים ארוכים שחברי בית המדרש דנים בהם. ״סיומים״: סיומים בבית המדרש, ואפשר לאשר הגעה."); } },
     { sel: ".brand-box .brand", title: "חזרה לדף הבית", text: S("לחיצה על השם ״לדעת״ מחזירה תמיד לדף הבית. שם רואים מה חדש: מי תייג אותך, מי ענה לך ואילו סיומים קרובים.") },
     { sel: ".panel.await", at: "home", when: function () { return !!ui.awaitShown; }, title: "ממתין לתשובתך", text: "בראש דף הבית: מי שתייג אותך או ענה לך, ועוד לא השבת לו. ״השב״ פותח את התגובה ישר בדיון. מעל הרשימה, שורה קצרה על השבוע שלך." },
     { sel: ".side-circles", when: function () { return circlesOn(); }, title: "החבר'ה שלי", text: "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. ״קבוצה חדשה״ בסרגל הצד פותחת אחת, והחברים שבה באים קודם ברשימות." },
@@ -10296,7 +10298,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       h("div", { class: "gd-start" },
         h("h3", { text: "מתחילים כאן" }),
         h("ol", null,
-          h("li", { text: navOn() ? "בסרגל העליון: ״בית המדרש״ הוא דף הבית, ו״הפורום״ הוא המקום של כל הכתיבה, בלשוניות: הכול, דיונים, מאמרים והשראות." : "בסרגל הצד, מימין: ״" + home + "״ הוא דף הבית, ו״" + forum + "״ הוא המקום של הדיונים." }),
+          h("li", { text: navOn() ? "בסרגל העליון: ״הדף האישי״ הוא דף הבית, ו״בית המדרש״ הוא המקום של כל הכתיבה, בלשוניות: הכול, דיונים, מאמרים והשראות." : "בסרגל הצד, מימין: ״" + home + "״ הוא דף הבית, ו״" + forum + "״ הוא המקום של הדיונים." }),
           h("li", { text: "נכנסים לדיון שמעניין אותך, קוראים, ומשיבים בתיבה שבתחתיתו." }),
           h("li", { text: navOn() ? "רוצה לכתוב משהו משלך? ״כתיבה חדשה״ בסרגל העליון: בוחרים לאן זה הולך, ואז כותבים." : "רוצה לפתוח נושא משלך? כפתור הכתיבה בסרגל העליון פותח מאמר או דיון." }),
           h("li", { text: "כותבים כמה מילים על עצמך בפרופיל, ובוחרים אילו מיילים לקבל." }),
@@ -11093,7 +11095,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       })))] : null;
     if (before.length) return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "לא נקראו" }), h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
@@ -11116,7 +11118,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
@@ -11134,7 +11136,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           g.list.length ? h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })) : null,
           more ? h("p", { style: "margin:0;padding:4px 16px 12px" }, h("button", { class: "act", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
             (g.list.length ? "ועוד " : "") + (more === 1 ? "הודעה אחת" : more + " הודעות") + " מלפני כמה ימים · לפתיחה")) : null);
-      }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לבית המדרש", function () { go("__home"); }));
+      }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לדף האישי", function () { go("__home"); }));
   }
 
   // a short thought from the home page, without opening a full thread: it becomes a thread of its own in the open forum
@@ -12998,7 +13000,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("button", { class: "act", type: "button", onclick: onDrop }, "מחיקת הטיוטה")));
     }
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "הטיוטות שלי" }), h("span", { class: "chip pub", text: String(d.n) })),
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"), h("h2", { text: "הטיוטות שלי" }), h("span", { class: "chip pub", text: String(d.n) })),
       h("p", { class: "legend", text: LIVE && draftsMerge.done ? "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, רק לך, והן מחכות לך גם במחשב אחר שתיכנס ממנו. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." : "מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת." }),
       d.posts.length ? h("div", { class: "panel" }, h("h4", null, "פרסומים חדשים"), h("ul", { class: "feed" }, d.posts.map(function (x) {
         var sp = space(pubPlace(x.sid)), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
@@ -17407,7 +17409,7 @@ function renderThreadBody(s, t) {
     if (pp) setTimeout(function () { showTotal(); paypalButtons(payBox, function () { return packs[pick]; }); }, 0);
     return h("div", { class: "main credits-page" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "קרדיטים" })),
       h("div", { class: "credits-sheet" },
       h("div", { class: "credits-head" },
@@ -19229,7 +19231,7 @@ function renderThreadBody(s, t) {
         } }, "הסרה")));
     }
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(nAll) }),
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(nAll) }),
         nLater ? h("span", { class: "spacer" }) : null,
         nLater ? h("div", { class: "seg", role: "group", "aria-label": "מה להציג" }, [[false, "הכול · " + nAll], [true, "לעיון בהמשך · " + nLater]].map(function (x) {
           return h("button", { type: "button", "aria-pressed": !!ui.savedLater === x[0] ? "true" : "false", onclick: function () { ui.savedLater = x[0]; renderMain(); } }, x[1]);
@@ -22975,6 +22977,8 @@ function renderThreadBody(s, t) {
   // selectors, so the code that draws them is untouched; the same keys as the "?" window (26b: keysModal)
   (function () {
     var KEYS = [
+      // the top bar's tabs: a quiet line on what each one holds (Moshe 27.11.2026), no key
+      [function (b) { return b.closest("#topnav") && b.getAttribute("data-hint"); }, function (b) { return b.getAttribute("data-hint"); }, ""],
       // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
       [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
       [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
@@ -23007,7 +23011,8 @@ function renderThreadBody(s, t) {
       // the browser's own title would stand beside ours: it waits while ours is shown
       if (b.hasAttribute("title")) { b.setAttribute("data-kbd-title", b.getAttribute("title")); b.removeAttribute("title"); }
       if (!tip) { tip = h("div", { class: "kbd-tip", role: "tooltip", hidden: true }); document.body.appendChild(tip); }
-      tip.replaceChildren(h("span", { class: "kbd-l", text: k.label }), h("kbd", { dir: "ltr", text: k.key }));
+      var lab = h("span", { class: "kbd-l", text: k.label });
+      if (k.key) tip.replaceChildren(lab, h("kbd", { dir: "ltr", text: k.key })); else tip.replaceChildren(lab);
       tip.hidden = false;
       var r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
       var left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), top = r.bottom + 8;

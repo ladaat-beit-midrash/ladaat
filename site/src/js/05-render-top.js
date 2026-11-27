@@ -128,7 +128,7 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
     var nav = document.getElementById("topnav");
-    var items = navOn() ? [["__home", "בית המדרש"], ["general", "הפורום"], ["__events", S("סיומים")]]
+    var items = navOn() ? [["__home", "הדף האישי"], ["general", "בית המדרש"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
     var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.replaceChildren(icon("plus", "glyph-ic"), navOn() ? "כתיבה חדשה" : "מאמר חדש"); var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
@@ -140,12 +140,14 @@
     // בית המדרש: what is unread everywhere else (groups, private forums, chats); הפורום: the open forum; סיומים: new events
     // the numbers rule (Moshe 22.11.2026, as he set it again): unread messages, the same count as "לא נקראו" in the side bar (unreadAll); "בית המדרש"
     // is no longer the larger of two different counts (it was max(the rest, the tags and replies to the member), which matched nothing)
+    // the names (Moshe 27.11.2026): "__home" is "הדף האישי", "general" is "בית המדרש"; and a quiet line on the pointer for each tab
+    var NAV_HINT = { __home: "מה שחדש אצלך מכל המקומות", general: "כל הדיונים הפתוחים לכל החברים", __events: "סיומים ושמחות" };
     var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
     var allN = unreadAll();
     var counts = { __home: allN - genN, general: genN, __events: newEventsCount() };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
-      return h("button", { type: "button", "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
+      return h("button", { type: "button", title: navOn() && NAV_HINT[x[0]] || null, "data-hint": navOn() && NAV_HINT[x[0]] || null, "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
         h("span", { class: "nav-w" }, x[1],
           n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n + " שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
     })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
@@ -455,7 +457,7 @@
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
-  var HIST_PAGES = { __home: "בית המדרש", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
+  var HIST_PAGES = { __home: "הדף האישי", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
     __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות", __editprofile: "עריכת הפרופיל", __aikey: "מפתח AI אישי",
     __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול", __ai: "עוזר AI" };
   function histName(v) {

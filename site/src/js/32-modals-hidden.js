@@ -236,6 +236,8 @@
   // selectors, so the code that draws them is untouched; the same keys as the "?" window (26b: keysModal)
   (function () {
     var KEYS = [
+      // the top bar's tabs: a quiet line on what each one holds (Moshe 27.11.2026), no key
+      [function (b) { return b.closest("#topnav") && b.getAttribute("data-hint"); }, function (b) { return b.getAttribute("data-hint"); }, ""],
       // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
       [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
       [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
@@ -268,7 +270,8 @@
       // the browser's own title would stand beside ours: it waits while ours is shown
       if (b.hasAttribute("title")) { b.setAttribute("data-kbd-title", b.getAttribute("title")); b.removeAttribute("title"); }
       if (!tip) { tip = h("div", { class: "kbd-tip", role: "tooltip", hidden: true }); document.body.appendChild(tip); }
-      tip.replaceChildren(h("span", { class: "kbd-l", text: k.label }), h("kbd", { dir: "ltr", text: k.key }));
+      var lab = h("span", { class: "kbd-l", text: k.label });
+      if (k.key) tip.replaceChildren(lab, h("kbd", { dir: "ltr", text: k.key })); else tip.replaceChildren(lab);
       tip.hidden = false;
       var r = b.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
       var left = Math.max(8, Math.min(innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)), top = r.bottom + 8;

@@ -682,7 +682,7 @@
       })))] : null;
     if (before.length) return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "לא נקראו" }), h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
@@ -705,7 +705,7 @@
     }
     return h("div", { class: "main" },
       h("div", { class: "head" },
-        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"),
+        h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
         h("span", { class: "spacer" }),
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
@@ -723,7 +723,7 @@
           g.list.length ? h("ul", { class: "feed" }, g.list.map(function (x) { return feedRow(x); })) : null,
           more ? h("p", { style: "margin:0;padding:4px 16px 12px" }, h("button", { class: "act", type: "button", onclick: function () { go(g.s.id, g.t ? g.t.id : null); } },
             (g.list.length ? "ועוד " : "") + (more === 1 ? "הודעה אחת" : more + " הודעות") + " מלפני כמה ימים · לפתיחה")) : null);
-      }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לבית המדרש", function () { go("__home"); }));
+      }) : emptyAct("קראת הכול. כשתגיע הודעה חדשה, היא תחכה לך כאן.", "לדף האישי", function () { go("__home"); }));
   }
 
   // a short thought from the home page, without opening a full thread: it becomes a thread of its own in the open forum

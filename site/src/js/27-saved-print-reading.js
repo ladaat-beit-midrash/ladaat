@@ -100,7 +100,7 @@
         } }, "הסרה")));
     }
     return h("div", { class: "main" },
-      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לבית המדרש"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(nAll) }),
+      h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"), h("h2", { text: "שמורים" }), h("span", { class: "chip pub", text: String(nAll) }),
         nLater ? h("span", { class: "spacer" }) : null,
         nLater ? h("div", { class: "seg", role: "group", "aria-label": "מה להציג" }, [[false, "הכול · " + nAll], [true, "לעיון בהמשך · " + nLater]].map(function (x) {
           return h("button", { type: "button", "aria-pressed": !!ui.savedLater === x[0] ? "true" : "false", onclick: function () { ui.savedLater = x[0]; renderMain(); } }, x[1]);
