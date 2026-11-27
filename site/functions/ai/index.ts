@@ -851,6 +851,15 @@ Deno.serve(async (req) => {
         (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
         return reply({ started: true });
       }
+      // "שאלה שלא נענתה" (update-255; Moshe 27.11.2026): the daily run, from the database with the vault key
+      if (peek?.kind === "unanswered" && typeof peek.key === "string") {
+        const { data: ok } = await admin.rpc("guard_key_ok", { key: peek.key });
+        if (ok !== true) return reply({ error: "bad key" }, 403);
+        const job = unansweredRun(admin, peek.key, Math.min(20, Math.max(1, Number(peek.max) || 6)));
+        // deno-lint-ignore no-explicit-any
+        (globalThis as any).EdgeRuntime?.waitUntil ? (globalThis as any).EdgeRuntime.waitUntil(job) : await job;
+        return reply({ started: true });
+      }
       // the videos of the chats with עוזר AI, deleted after 30 days (Moshe 23.11.2026; update-234 calls this once a day): the file leaves the
       // storage, and the message keeps a mark ("הסרטון נמחק אחרי 30 יום")
       if (peek?.kind === "video_cleanup" && typeof peek.key === "string") {
@@ -2870,6 +2879,90 @@ async function openQRun(admin: any, key: string, max: number): Promise<void> {
       await admin.rpc("open_q_save", { key, p_thread: t.id, p_open: out.open, p_posts: Number(t.n) || 0, p_why: String(out.why || "").slice(0, 300), p_model: model });
     } catch (e) {
       // the free day is used, or the model is busy for long: the rest wait for tomorrow's run
+      if (e instanceof GuardStop) return;
+      if (e instanceof AIError && ["rate_limited", "model_day", "free_quota"].includes(e.code)) return;
+    }
+  }
+}
+// ---------- "שאלה שלא נענתה" (update-255; Moshe 27.11.2026) ----------
+// The database chooses the questions due (an open forum, or a private one where עוזר AI already writes; nothing married-only, closed or of a
+// circle; opened 2 to 14 days ago, and nobody wrote after the opening). Each one is claimed once, before anything is written, so a question
+// is never answered twice and never retried. The light Gemini gives the search words; Sefaria (through "sources") gives what is read; the
+// answer is written from that only, and checked (selfCheck). Nothing read: nothing is written ("no_source"). The wording opens a discussion
+// and does not close it. Free: the default Gemini, no member's quota and no credits
+// Sefaria's search, from the server itself: the function "sources" serves members only (it checks the member's token), and this run has
+// no member. The same request, the same shape and the same cache (source_cache, "sefaria:<size>:<q>", a week) as sources' action "search"
+async function sefariaSearch(admin: any, words: string, size: number): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+  if (q.length < 2) return [];
+  const key = "sefaria:" + size + ":" + q;
+  const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
+  if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
+  const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
+    headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
+    body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true }) }).catch(() => null);
+  if (!r?.ok) return [];
+  const j = await r.json().catch(() => ({}));
+  const seen = new Set<string>(), out: { ref: string; heRef: string; text: string; url: string }[] = [];
+  for (const x of j?.hits?.hits || []) {
+    const s = x?._source || {}, ref = String(s.ref || ""), he = String(s.heRef || ref);
+    if (!ref || seen.has(ref)) continue;
+    seen.add(ref);
+    const text = String(s.exact || s.naive_lemmatizer || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+    out.push({ ref, heRef: he, text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") });
+    if (out.length >= size) break;
+  }
+  await admin.from("source_cache").upsert({ key, text: JSON.stringify(out), created_at: new Date().toISOString() });
+  return out;
+}
+async function unansweredRun(admin: any, key: string, max: number): Promise<void> {
+  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const c = sa?.value || {};
+  if (c.enabled === false || c.features?.unanswered?.on === false) return;
+  const { data: due, error } = await admin.rpc("ai_unanswered_candidates", { key, p_lim: max });
+  if (error || !Array.isArray(due)) return;
+  const auth = "Bearer " + (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "");
+  const sys = systemFor("post", "gemini", false, c.prompts || {});
+  // the free keys of the background runs, as the watcher and "שאלות פתוחות": no member is charged
+  const opts = { gate: gateOf(admin, null, "guard", c, { bg: true }) };
+  for (const t of due) {
+    if (c.spaces?.[t.space] === false) continue;
+    const { data: mine } = await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "claimed" });
+    if (mine !== true) continue;
+    const q = (String(t.title || "") + "\n" + String(t.text || "")).replace(/\s+\n/g, "\n").trim().slice(0, 2500);
+    try {
+      // 1. the words to search, short (Sefaria's search wants a few words, not a question)
+      const { out } = await guardAsk(admin, c, [GEMINI_DEFAULT], "מתוך שאלה בבית מדרש, כתוב 2 עד 4 מילים לחיפוש במקורות (ספרי קודש), בלי מילות שאלה. " +
+        "החזר JSON בלבד: {\"q\": \"...\"}.", q, 60);
+      const words = String(out?.q || t.title || "").replace(/[^א-ת\s"״׳']/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+      const found = (words.length < 2 ? [] : await sefariaSearch(admin, words, 6)).filter((r: any) => r?.heRef && r?.text);
+      if (!found.length) { await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "no_source" }); continue; }
+      const mat = found.map((r: any, i: number) => "[" + (i + 1) + "] " + r.heRef + ": " + r.text).join("\n\n");
+      // 2. the first answer, from what was read only, as one who opens the discussion
+      const ask = "\n\nשאלה בפורום ״" + String(t.space_name || "") + "״ עומדת יומיים בלי תשובה. אתה כותב בה את התשובה הראשונה, לעיני כל המשתתפים.\n" +
+        "כתוב כמי שפותח את הדיון ולא כמי שסוגר אותו: מה מצאת במקורות שלמטה, בלשון זהירה (״נראה ש…״, ״מצאתי ש…״), ומה עוד לא ברור. " +
+        "אל תפסוק ואל תכריע. סיים בשאלה אחת קצרה שמזמינה להוסיף, ולא בהצעה שלך להמשיך. " +
+        "בלשון יחיד או בלי פנייה (״מי מכיר מקור נוסף?״), ולעולם לא בלשון רבים (״לדעתכם״, ״אתם״).\n" +
+        "מקור רק מתוך מה שכתוב כאן למטה, עם מראה המקום כפי שהוא כתוב. מקור שנוגע בשאלה רק בחלקה מספיק: כתוב מה הוא אומר, ומה " +
+        "נשאר פתוח. רק כשאף אחד מהמקורות לא קשור לשאלה, כתוב בדיוק: אין מקור.\n" +
+        "עד כ-150 מילים. בלי כותרות ובלי הדגשות.\n\nמה שנמצא בספריא:\n" + mat;
+      const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה (" + (t.name || "חבר") + "):\n" + q }], sys + ask, false, opts);
+      let text = dropOffer(dropFalseFix(String(r.text || ""))).replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
+      // a title line the model put first anyway (a few words, no full stop, a blank line after it) leaves
+      text = text.replace(/^[^\n.?!:]{1,40}\n\n(?=[\s\S]{80,})/, "").trim();
+      if (!text || /^אין מקור\.?$/.test(text)) { await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "no_source" }); continue; }
+      text = (await selfCheck(text, q, mat, auth, opts)).text.trim();
+      // everything that was read (up to 6), so a source the answer quotes is always in the list
+      const links = found.map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")").join("\n");
+      text += "\n\nמה שקראתי:\n" + links;
+      const { data: np, error: pe } = await admin.from("posts").insert({ space_id: t.space, thread_id: t.id, author: null, by_ai: true,
+        asked_by: t.author, text, reply_to: t.post }).select("id").single();
+      if (pe || !np) { await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "failed" }); continue; }
+      await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "answered", p_post: np.id });
+      await admin.from("notifications").insert({ to_member: t.author, kind: "reply", text: "עוזר AI כתב תשובה ראשונה לשאלה שלך ״" + String(t.title || "").slice(0, 80) + "״",
+        target: { s: t.space, t: t.id, p: np.id } });
+    } catch (e) {
+      await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "failed" });
       if (e instanceof GuardStop) return;
       if (e instanceof AIError && ["rate_limited", "model_day", "free_quota"].includes(e.code)) return;
     }
