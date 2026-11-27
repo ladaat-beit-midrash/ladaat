@@ -186,6 +186,8 @@
   var SMALL_DAYS = RECENT_DAYS && cfg.smallSignIn ? Math.max(1, Math.min(RECENT_DAYS, +cfg.smallSignIn || 0)) : 0;
   var unreadNow = null;   // { at: ms, n: { key: count } } from the server at the last read; null = the page counts itself
   var recentSince = null, syncPoint = null, fullAt = 0, needFull = true;
+  // counts the reads that start the history anew (complete is emptied): what the page read on demand before one is gone again (loadGen())
+  var loadGen = 0;
   var complete = { threads: {}, chats: {}, lists: {}, cursor: {} }, missing = {}, pending = {};
   var DELTA_TABLES = { posts: 1, threads: 1, reactions: 1, notifications: 1 };
   function afterRow(cols, row) {
@@ -364,7 +366,7 @@
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
-    if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+    if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; loadGen++; }
     // without this member's sign-in every read goes out as a visitor's and is refused: wait for the connection and the renewal instead
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     needFull = false; fullAt = Date.now();
@@ -480,10 +482,15 @@
     return st;
   }
   // older history, read when it is opened; each one tells the page to redraw when it arrives (onLive(false))
-  function onDemand(name, work) {
-    if (pending[name]) return true;
-    pending[name] = work().then(function () { delete pending[name]; wholeBuild = true; if (onLive) onLive(false); }, function (e) { delete pending[name]; logFail("load " + name.split(" ")[0], e); });
-    return true;
+  // quiet: the page is not asked to redraw when it comes; the promise is returned, and the page draws what it needs (a forum read when it
+  // opens draws only its list, once, and never the whole page under a member who moved on, 27.11.2026)
+  function onDemand(name, work, quiet) {
+    if (!pending[name]) {
+      var still = { quiet: !!quiet };
+      pending[name] = work().then(function () { delete pending[name]; wholeBuild = true; if (onLive && !still.quiet) onLive(false); }, function (e) { delete pending[name]; logFail("load " + name.split(" ")[0], e); });
+      pending[name].still = still;
+    } else if (!quiet && pending[name].still) pending[name].still.quiet = false;   // a press while a quiet read is on its way: it redraws as before
+    return quiet ? pending[name] : true;
   }
   // a whole discussion: its messages from before the recent days, or a discussion not read at all (a link, a notification, a bookmark).
   // true while it is on its way; false when there is nothing to read or it does not exist for this member
@@ -560,7 +567,7 @@
     });
   }
   // the next hundred older discussions of a forum, each with all its messages
-  function loadOlderThreads(spaceKey) {
+  function loadOlderThreads(spaceKey, quiet) {
     var id = spaceDbId(spaceKey);
     if (!RECENT_DAYS || !raw || complete.lists[id]) return false;
     return onDemand("list " + id, async function () {
@@ -576,7 +583,7 @@
       await reactionsOf(posts.map(function (p) { return p.id; }));
       ids.forEach(function (x) { complete.threads[x] = true; });
       if (rows.length < 100) complete.lists[id] = true;
-    });
+    }, quiet);
   }
   // every discussion of a topic, in every forum this member sees, with all its messages: the topic page asks for it once.
   // Without it a topic showed only the discussions active in the recent days ("כיסוי ראש" was missing from "הלכה", Yossi 13.11.2026)
@@ -1327,7 +1334,7 @@
     raw = r; meNow = meId; pollTally = c.tally || null; unreadNow = c.unread || null; hasV44 = !!c.v44;
     // the next read from the server is a whole one, never "what changed since"
     needFull = true; syncPoint = null; fullAt = 0;
-    if (RECENT_DAYS) { complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; }
+    if (RECENT_DAYS) { complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; loadGen++; }
   }
   // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
   function storedUser() {
@@ -2568,7 +2575,7 @@
     vaultWaiters.splice(0).forEach(function (f) { f(); });
     try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

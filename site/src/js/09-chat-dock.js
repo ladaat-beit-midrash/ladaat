@@ -285,16 +285,57 @@
     // a forum opened while the page holds only the last days of it (smallSignIn: 3 days at sign-in) has its discussions read at once, the
     // same read as "דיונים ישנים יותר", and not only on that press: with 3 days the list stood almost empty ("מידי לא רואים את הדיונים
     // מופיעים", Moshe 27.11.2026, report 718d0603, once the tab "בית המדרש" opened the forum itself). Once a visit for each forum; the
-    // press goes on to the next pages. The page redraws when they come (onDemand), and meanwhile it shows what it already has
+    // press goes on to the next pages. Quietly (the manager, 27.11.2026): it starts only once the list is on the screen, and when it comes
+    // only the list is drawn again, once (forumListCame), not the whole page; it drew the page 8 to 10 times, and a member who had already
+    // gone on to a discussion had it drawn again under the mouse. Meanwhile the page shows what it already has
     if (!t && s.kind !== "chat" && s.olderThreads && LIVE && window.LADAAT_DB.loadOlderThreads) {
       ui.listRead = ui.listRead || {};
-      if (!ui.listRead[s.id]) { ui.listRead[s.id] = true; window.LADAAT_DB.loadOlderThreads(s.id); }
+      // read once for each load of the data: a full read (sign-in, back after an hour, a reconnect) starts the history anew in db.js
+      // (loadGen), and what this read brought is gone again, so it is read again (on a slow network at sign-in it was lost that way)
+      var gen = window.LADAAT_DB.loadGen ? window.LADAAT_DB.loadGen() : 0;
+      if (ui.listRead[s.id] !== "reading" && ui.listRead[s.id] !== gen) {
+        ui.listRead[s.id] = "reading";
+        var sid = s.id;
+        // nothing started: the page drew before its data came (the sign-in's first drawing, from the copy kept in the browser), and the
+        // forum is not drawn again when the data comes. So it tries again every half second while the member is still on this list
+        // (up to a minute); when they leave, the next visit starts it anew
+        var start = function (tries) {
+          if (ui.space !== sid || ui.thread) { delete ui.listRead[sid]; return; }
+          var at = window.LADAAT_DB.loadGen ? window.LADAAT_DB.loadGen() : 0, p = window.LADAAT_DB.loadOlderThreads(sid, true);
+          var done = function () { ui.listRead[sid] = at; forumListCame(sid, 0); };
+          if (p && p.then) p.then(done, done);
+          else if (tries < 120) setTimeout(function () { start(tries + 1); }, 500);
+          else ui.listRead[sid] = at;
+        };
+        setTimeout(function () { start(0); }, 0);
+      }
     }
     var body = t ? renderThread(s, t) : renderThreadList(s);
+    if (!t) body.setAttribute("data-forum-list", s.id);
     // the line sits right above the messages, under the discussion's title: above the whole page it pushed the title and its ⋯ down,
     // and when the messages came they all jumped up under the pointer, so a press on ⋯ landed on nothing (Moshe 13.11.2026)
     var postsEl = olderLine && body.querySelector && body.querySelector(".posts");
     if (postsEl) { postsEl.parentNode.insertBefore(olderLine, postsEl); olderLine = null; }
-    main.replaceChildren.apply(main, [headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE ? olderThreadsLine(s) : null].filter(Boolean));
+    // while the quiet read is on its way, no "דיונים ישנים יותר" line: seen on the screen it presses itself (olderSeen), and that read
+    // drew the whole page again when it came. A read that failed brings the line back (forumListCame), so the press can try again
+    var reading = ui.listRead && ui.listRead[s.id] === "reading";
+    main.replaceChildren.apply(main, [headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+  }
+  // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
+  // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a
+  // moment later. A member who went elsewhere sees nothing change; what came is in the state for the next drawing
+  function forumListCame(sid, tries) {
+    var a = document.activeElement, typing = a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.rich);
+    if ((pointerDown || typing || save.waiting || window.LADAAT_DB.busy()) && tries < 40) { setTimeout(function () { forumListCame(sid, tries + 1); }, 150); return; }
+    var st = window.LADAAT_DB.current ? window.LADAAT_DB.current() : window.LADAAT_DB.build();
+    if (!st || !state.me) return;
+    if (st !== state) { var keep = { drafts: state.drafts, aiChats: state.aiChats }; state = st; state.drafts = keep.drafts; state.aiChats = keep.aiChats; window.LADAAT_DB.remember(state); }
+    var old = document.querySelector('#main [data-forum-list="' + sid + '"]'), s = space(sid);
+    if (!old || !s || ui.thread || ui.space !== sid) return;
+    var list = renderThreadList(s); list.setAttribute("data-forum-list", sid);
+    var line = old.nextElementSibling && old.nextElementSibling.classList.contains("older-line") ? old.nextElementSibling : null;
+    old.replaceWith(list);
+    if (line) line.remove();
+    if (s.olderThreads && LIVE) list.after(olderThreadsLine(s));
   }
 

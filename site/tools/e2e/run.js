@@ -80,7 +80,24 @@ async function step(name, fn, page) {
     let seen = "";
     if (page) seen = await page.evaluate(() => { const o = document.getElementById("overlay"), m = document.getElementById("main"); return (o && o.getClientRects().length && getComputedStyle(o).display !== "none" && o.innerText.trim() ? "חלון: " + o.innerText : "בדף: " + (m ? m.innerText : "")).replace(/\s+/g, " ").slice(0, 140); }).catch(() => "");
     ok(name, false, (e.message || e).split("\n")[0] + (seen ? " · " + seen : ""));
+    if (page) await diagnose(name, e, page).catch(() => {});
   }
+}
+// what was in the way, kept for every failed step (the manager, 27.11.2026: "פורום: עריכה" and "פורום: העתקת הדיון" stopped deploys once
+// each, and passed in ten runs after): a picture in משרד\זמני\qa\e2e-fail, and one line with Playwright's own words on the target
+// (what covered it, "not visible", "detached"), what lies at the middle of the screen, which element has the focus, and the address
+async function diagnose(name, e, page) {
+  const dir = path.join(ROOT, "משרד", "זמני", "qa", "e2e-fail"), fs = require("fs");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, new Date().toISOString().replace(/[:.]/g, "-") + " " + name.replace(/[^\p{L}\p{N} ]+/gu, "").slice(0, 40) + ".png");
+  await page.screenshot({ path: file }).catch(() => {});
+  const lines = String((e && e.message) || e).split("\n").map((l) => l.replace(/\x1b\[[0-9;]*m/g, "").replace(/^\s*-\s*/, "").trim()).filter((l) => /intercepts pointer events|not visible|not stable|detached|not enabled|resolved to/.test(l));
+  const why = [...new Set(lines)].slice(-3).join(" ; ");
+  const at = await page.evaluate(() => {
+    const d = (x) => (x ? x.tagName.toLowerCase() + (x.id ? "#" + x.id : "") + (typeof x.className === "string" && x.className ? "." + x.className.trim().split(/\s+/).slice(0, 2).join(".") : "") + " «" + (x.innerText || x.getAttribute("aria-label") || "").trim().slice(0, 30).replace(/\s+/g, " ") + "»" : "-");
+    return "באמצע: " + d(document.elementFromPoint(innerWidth / 2, innerHeight / 2)) + " · פוקוס: " + d(document.activeElement) + " · " + location.hash;
+  }).catch(() => "");
+  console.log("     אבחון: " + (why ? why.slice(0, 400) + " · " : "") + at + " · " + path.relative(ROOT, file));
 }
 
 // a click on what appears only while the mouse is over a message (its buttons, its "פעולות נוספות" menu, the marks' popup). While

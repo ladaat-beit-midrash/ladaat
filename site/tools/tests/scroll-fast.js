@@ -106,6 +106,9 @@ function judge(rec, dir, drag) {
     const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => /reading .update./.test(e.message) || errs.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 4).join(" < ")));
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
+    // the tour: the fake server gives no member's prefs (no profile_private), so it starts on every visit, and its first step takes the
+    // page to the home page; since the forum opens first (27.11.2026) it carried F away from its list. "דילוג", as a member who toured
+    await pg.evaluate(() => { const b = [...document.querySelectorAll("#tour button")].find((x) => /דילוג/.test(x.textContent)); if (b) b.click(); }); await wait(300);
     await open(pg); await wait(4000);
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
     const box = await pg.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 300) }; }, scSel);
@@ -154,8 +157,11 @@ function judge(rec, dir, drag) {
     await run(k + " far up", open, sel, { bursts: 12 });
   }
   // the forum's list: "מאמרים ודיונים" in the side list, its "דיונים" tab
-  const toForum = (pg) => pg.evaluate(() => { const b = [...document.querySelectorAll("#side .navitem")].find((x) => /מאמרים ודיונים/.test(x.textContent)); if (b) b.click(); }).then(() => wait(2500)).then(() => pg.evaluate(() => { const t = [...document.querySelectorAll("#main button, #main [role=tab]")].find((x) => x.textContent.trim() === "דיונים"); if (t) t.click(); }));
-  const toHome = async () => {};
+  // the places by the top bar's tabs (27.11.2026: "בית המדרש" is the forum and opens first, "הדף האישי" is the home page); the side's
+  // "מאמרים ודיונים" is gone, and F found no list at all, and H measured the forum
+  const tab = (pg, re) => pg.evaluate((src) => { const b = [...document.querySelectorAll("button[aria-current]")].find((x) => new RegExp(src).test(x.textContent.trim())); if (b) b.click(); return !!b; }, re.source);
+  const toForum = (pg) => tab(pg, /^(בית המדרש|פורום)/).then((found) => found || pg.evaluate(() => { const b = [...document.querySelectorAll("#side .navitem")].find((x) => /מאמרים ודיונים/.test(x.textContent)); if (b) b.click(); })).then(() => wait(2500)).then(() => pg.evaluate(() => { const t = [...document.querySelectorAll("#main button, #main [role=tab]")].find((x) => x.textContent.trim() === "דיונים"); if (t) t.click(); }));
+  const toHome = (pg) => tab(pg, /^הדף האישי/).then(() => wait(1500));
   const anyTalk = () => "space=" + SP + "&thread=" + LIST[Math.floor(Math.random() * LIST.length)];
   const ROWS = "#main .thread-row", CARDS = "#main .feed-row, #main h2, #main h3, #main .gl-card, #main .wk-card, #main .cw-card, #main .thread-row";
   let flip = 0; const homeLive = () => (flip++ % 2 ? "space=" + CH : anyTalk());
