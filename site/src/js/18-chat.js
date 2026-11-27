@@ -456,7 +456,8 @@
   function readDots(ids) {
     var show = ids.slice(0, 4), rest = ids.slice(4), name = function (id) { return user(id).name; };
     return h("span", { class: "rd-dots", role: "img", "aria-label": "קראו עד כאן: " + ids.map(name).join(", ") },
-      show.map(function (id) { var hu = avHue(id); return h("span", { class: "rd-dot", title: name(id), style: "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"), text: name(id).charAt(0) }); }),
+      // the member's own profile circle (Moshe 27.11.2026: "עיגולים קטנטנים של הפרופילים של החברים"), tiny and a little lighter
+      show.map(function (id) { return h("span", { class: "rd-dot", title: name(id) }, avatar(id, "sm")); }),
       rest.length ? h("span", { class: "rd-more", title: rest.map(name).join(", "), text: "+" + rest.length }) : null);
   }
   // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one

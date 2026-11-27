@@ -4633,12 +4633,12 @@ html body .chat-panel .typing-note:empty::before { content: none; }
 html body #dock .chat-panel .typing-note { --tn-start: 50px; }
 
 /* "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026): "עיגול קטנטן על קצה הבועה, חוץ מעיגול הפרופיל", "יותר בהיר".
-   Each member's own pastel and letter, small and light, resting on the bubble's lower edge on its left side (the marks are on its right);
+   Each member's own profile circle ("עיגולים קטנטנים של הפרופילים של החברים"), tiny and a little lighter, resting on the bubble's lower edge on its left side (the marks are on its right);
    several stand in a short row, then "+N". The bubble keeps room under it so the next one is not covered */
 .chat-panel .bubble .rd-dots { position: absolute; bottom: -8px; left: 8px; z-index: 2; display: inline-flex; gap: 2px; align-items: center; direction: ltr; pointer-events: auto; }
-.chat-panel .bubble .rd-dot { width: 15px; height: 15px; border-radius: 50%; display: inline-grid; place-items: center; box-sizing: border-box;
-  background: var(--avp, #f1f3fa); color: color-mix(in srgb, var(--av, var(--accent)) 70%, var(--surface)); border: 1px solid color-mix(in srgb, var(--av, var(--accent)) 22%, var(--surface));
-  font: 600 .52rem/1 var(--f-body); box-shadow: 0 0 0 1.5px var(--surface); cursor: default; }
+.chat-panel .bubble .rd-dot { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface); opacity: .88; cursor: default; }
+html body .chat-panel .bubble .rd-dot .av { width: 16px; height: 16px; font-size: .46rem; line-height: 1; pointer-events: none; }
+html body .chat-panel .bubble .rd-dot .av::after { content: none !important; }
 .chat-panel .bubble .rd-more { font-size: .62rem; color: var(--muted); padding-inline: 3px; line-height: 15px; cursor: default; }
 .chat-panel .bubble:has(.rd-dots) { margin-bottom: 9px; }
 .chat-panel .bubble:has(.rd-dots):has(.react-pills) { margin-bottom: 12px; }
@@ -15110,7 +15110,8 @@ function renderThreadBody(s, t) {
   function readDots(ids) {
     var show = ids.slice(0, 4), rest = ids.slice(4), name = function (id) { return user(id).name; };
     return h("span", { class: "rd-dots", role: "img", "aria-label": "קראו עד כאן: " + ids.map(name).join(", ") },
-      show.map(function (id) { var hu = avHue(id); return h("span", { class: "rd-dot", title: name(id), style: "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"), text: name(id).charAt(0) }); }),
+      // the member's own profile circle (Moshe 27.11.2026: "עיגולים קטנטנים של הפרופילים של החברים"), tiny and a little lighter
+      show.map(function (id) { return h("span", { class: "rd-dot", title: name(id) }, avatar(id, "sm")); }),
       rest.length ? h("span", { class: "rd-more", title: rest.map(name).join(", "), text: "+" + rest.length }) : null);
   }
   // the writing bar's markup as drawn (the words in the box are its value, not its markup): a redraw that shows the same bar keeps the one
