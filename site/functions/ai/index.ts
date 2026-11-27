@@ -1116,6 +1116,7 @@ Deno.serve(async (req) => {
     const spaces: string[] = Array.isArray(body.spaces) ? body.spaces.slice(0, 200) : [];
     let openOnly = true;   // only material open to all may go to a model outside Google (routeElsewhere)
     let ownRoom = false;   // the request comes from the member's own private chat with the representative
+    let aiForumRoom = false;   // or from a discussion in his own forum with it (aiForumOf)
     if (!spaces.every(isId)) return reply({ error: "בקשה לא תקינה" }, 400);
     if (body.post && isId(body.post.space) && !spaces.includes(body.post.space)) spaces.push(body.post.space);
     if (spaces.length) {
@@ -1132,6 +1133,11 @@ Deno.serve(async (req) => {
         ownRoom = !!body.post && chats.includes(body.post.space) && own(body.post.space);
         // a chat between two (Moshe 23.11.2026): like any private place, with the member's consent below, and only if he is in it
         // (can_see_space, below); before it, never
+      }
+      // the member's own forum with עוזר AI (Moshe 27.11.2026, "דיון חדש עם עוזר AI"): his, he its one member; a full answer there, and no tag back
+      if (body.post && isId(body.post.space) && isId(body.post.thread)) {
+        const { data: fr } = await admin.from("spaces").select("id").eq("id", body.post.space).eq("kind", "forum").eq("is_public", false).eq("owner", me).eq("name", AI_FORUM_NAME).maybeSingle();
+        if (fr) { const { data: fm } = await admin.from("space_members").select("member_id").eq("space_id", fr.id); aiForumRoom = (fm || []).length === 1 && fm![0].member_id === me; }
       }
       const priv = (rows || []).filter((r: any) => !r.is_public);
       openOnly = !priv.length && !(rows || []).some((r: any) => r.married_only);
@@ -1332,6 +1338,8 @@ Deno.serve(async (req) => {
     if (forumOffer) sys += "\n\nהחבר ביקש תשובה ארוכה. כאן, בצ'אט, ענה בקצרה, בשתיים או שלוש שורות, על עיקר הדבר. אל תסיים בהצעה: משפט קבוע על הפורום נוסף אחריך.";
     else if (kind === "post" && ownRoom && pkind === "postChat" && (STAY_ASK.test(mineText) || (offered && LONG_ASK.test(mineText))))
       sys += "\n\nהחבר ביקש להישאר כאן בצ'אט: ענה עכשיו את התשובה המלאה, ארוכה ומפורטת, בפסקאות, כאן. אל תציע שוב לעבור לפורום.";
+    // his own forum with עוזר AI: a forum's full answer, unless he asked for a short one (the length rule wins: ALWAYS, systemFor)
+    if (aiForumRoom) sys += "\n\nזה הפורום הפרטי של החבר איתך, לעיון. ענה תשובה מלאה ומפורטת, בסגנון של פורום, בכמה פסקאות, אלא אם ביקש קצר.";
     if (triage) sys += TRIAGE_NOTE;
     if (keyHelp) sys += KEY_HELP;
     const strongAsk = route === "gemini" && (MEMBER_STRONG.includes(kind) || sheet) ? await memberStrong(admin, c).catch(() => null) : null;
@@ -1514,7 +1522,7 @@ Deno.serve(async (req) => {
       // בלי כותרות ובלי הדגשות, בצ'אט וגם בפורום (משה, 19.11.2026)
       let text = raw.replace(/\s*\[(לא ברור|\?)\]/g, "").replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
       // התשובה מתייגת את מי ששאל (באג מיוסי, 18.11): ״@השם״ בראשה, ו-mentions, כמו תיוג של חבר. לא בשיחה הפרטית שלו עם הנציג
-      const tagBack = kind === "post" && !ownRoom;
+      const tagBack = kind === "post" && !ownRoom && !aiForumRoom;
       let askerName = "";
       if (tagBack) {
         const { data: pr } = await admin.from("profiles").select("name").eq("id", me).maybeSingle();
