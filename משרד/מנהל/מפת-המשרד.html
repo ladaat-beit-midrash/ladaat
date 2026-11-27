@@ -26,6 +26,11 @@
   .nd:focus-visible rect.box { stroke:var(--chief); stroke-width:2.4; }
   .row:focus-visible rect { fill:#eef2ff; stroke:var(--chief); stroke-width:2; }
   .nd.proc rect.box { fill:#f4fbfd; }
+  .nd.flow rect.box { fill:#fbfcfe; stroke:#dfe5ee; }
+  .nd.flow .t { font-size:13.5px; font-weight:500; fill:var(--muted); }
+  .nd.flow .s { font-size:12px; fill:#94a3b8; }
+  .nd.flow circle { display:none; }
+  .nd.flow > rect:nth-child(2) { fill:#c7d2fe; }
   .nd .t { font-size:15px; font-weight:600; fill:var(--ink); }
   .nd .s { font-size:13px; fill:var(--muted); }
   .row { cursor:pointer; }
@@ -173,7 +178,7 @@ const edges = E("g", {}), nodes = E("g", {});   // the lines below, the boxes ab
 const ortho = (pts, dash) => E("path", { class: "edge" + (dash ? " dash" : ""), d: "M" + pts.map((p) => p.join(" ")).join(" L") }, edges);
 function node(o, x, y, w, h) {
   const bx = x - w / 2, by = y - h / 2, ty = TYPE[o.type] || TYPE.doc, st = STATE[o.st] || STATE.ok;
-  const g = act(E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : ""), opacity: o.st === "past" ? .6 : 1 }, nodes), o);
+  const g = act(E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : "") + (o.quiet ? " flow" : ""), opacity: o.st === "past" ? .6 : 1 }, nodes), o);
   E("rect", { class: "box", x: bx, y: by, width: w, height: h, rx: 6 }, g);
   E("rect", { x: bx + w - 5, y: by + 1, width: 4, height: h - 2, rx: 2, fill: css(ty[1]) }, g);   // the type, as a bar on the right edge
   E("circle", { cx: bx + 13, cy: by + 13, r: 4.5, fill: css(st[1]) }, g);
@@ -184,17 +189,6 @@ function node(o, x, y, w, h) {
 }
 
 let y = M;
-// 1. the way to the live site: one band at the top
-const FL = flow.length, FG = 34, FW = (W - M * 2 - (FL - 1) * FG) / FL, FH = 50;
-T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי");
-y += 24;
-E("defs", {}).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${css("--edge")}"/></marker>`;
-flow.forEach(([t, s, d, l], i) => {
-  const cx = W - M - FW / 2 - i * (FW + FG);
-  if (i) E("path", { class: "edge flowline", d: `M${cx + FW / 2 + FG - 2} ${y + FH / 2} L${cx + FW / 2 + 3} ${y + FH / 2}`, "marker-end": "url(#ah)" }, edges);
-  node({ type: "flow", t, s, d, l, st: "ok" }, cx, y + FH / 2, FW, FH);
-});
-y += FH + 40;
 // 2. the owner and the chief, and the watcher beside the chief
 const OH = 54, CH = 60;
 const ownerY = y + OH / 2, chiefY = ownerY + OH / 2 + 46 + CH / 2;
@@ -235,7 +229,19 @@ rows.forEach((row, r) => {
 });
 ortho([[MID, chiefY + CH / 2], [MID, busYs[0]]]);
 if (rows.length > 1) ortho([[TRUNK, busYs[0]], [TRUNK, busYs[busYs.length - 1]]]);
-// 4. the reference groups at the bottom, three to a row, each as tall as its rows
+// 4. the way of every change to the live site: below the tree, a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?").
+// The chain of command, Moshe, the chief and the departments, is at the top
+const FL = flow.length, FG = 30, FW = (W - M * 2 - (FL - 1) * FG) / FL, FH = 42;
+T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי");
+y += 24;
+E("defs", {}).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${css("--edge")}"/></marker>`;
+flow.forEach(([t, s, d, l], i) => {
+  const cx = W - M - FW / 2 - i * (FW + FG);
+  if (i) E("path", { class: "edge flowline", d: `M${cx + FW / 2 + FG - 2} ${y + FH / 2} L${cx + FW / 2 + 3} ${y + FH / 2}`, "marker-end": "url(#ah)" }, edges);
+  node({ type: "flow", t, s, d, l, st: "ok", quiet: 1 }, cx, y + FH / 2, FW, FH);
+});
+y += FH + 40;
+// 5. the reference groups at the bottom, three to a row, each as tall as its rows
 const GPR = 3, GW = (W - M * 2 - (GPR - 1) * GAP) / GPR, RH = 48;
 for (let i = 0; i < groups.length; i += GPR) {
   const line = groups.slice(i, i + GPR), gh = 40 + Math.max(...line.map((g) => g[2].length)) * RH + 6;

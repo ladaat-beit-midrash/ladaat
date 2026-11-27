@@ -65,3 +65,15 @@
 .ofm-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .ofm-legend i.future { background: transparent; border: 1px dashed var(--o-muted); box-sizing: border-box; }
 .ofm-legend b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+/* the way to the live site, below the tree: a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?") */
+.ofm .nd.flow rect.box { fill: #fbfcfe; stroke: #dfe5ee; }
+.ofm .nd.flow .t { font-size: 13.5px; font-weight: 500; fill: var(--o-muted); }
+.ofm .nd.flow .s { font-size: 12px; fill: #94a3b8; }
+.ofm .nd.flow circle { display: none; }
+/* a recording in the conversation (update-254): the running row, and the player under a message */
+.ofm-rec { gap: 10px; }
+.ofm-rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; flex: none; animation: ofm-rec 1.2s ease-in-out infinite; }
+.ofm-rec-time { font-variant-numeric: tabular-nums; font-size: .88rem; color: var(--o-ink); margin-inline-end: auto; }
+@keyframes ofm-rec { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ofm-rec-dot { animation: none; } }
+.ofm-audio { display: block; width: 100%; height: 32px; margin-top: 6px; }

@@ -4838,6 +4838,18 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 .ofm-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .ofm-legend i.future { background: transparent; border: 1px dashed var(--o-muted); box-sizing: border-box; }
 .ofm-legend b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+/* the way to the live site, below the tree: a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?") */
+.ofm .nd.flow rect.box { fill: #fbfcfe; stroke: #dfe5ee; }
+.ofm .nd.flow .t { font-size: 13.5px; font-weight: 500; fill: var(--o-muted); }
+.ofm .nd.flow .s { font-size: 12px; fill: #94a3b8; }
+.ofm .nd.flow circle { display: none; }
+/* a recording in the conversation (update-254): the running row, and the player under a message */
+.ofm-rec { gap: 10px; }
+.ofm-rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; flex: none; animation: ofm-rec 1.2s ease-in-out infinite; }
+.ofm-rec-time { font-variant-numeric: tabular-nums; font-size: .88rem; color: var(--o-ink); margin-inline-end: auto; }
+@keyframes ofm-rec { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ofm-rec-dot { animation: none; } }
+.ofm-audio { display: block; width: 100%; height: 32px; margin-top: 6px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -14952,6 +14964,11 @@ function renderThreadBody(s, t) {
         if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
           e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
         }
+        // in a chat too, Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
+        // a standing line for every chat). The chat's box is a plain textarea, so the new line is put in here
+        if (e.key === "Enter" && !e.isComposing && !t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault(); ta.setRangeText("\n", ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); return;
+        }
         if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
@@ -24292,7 +24309,7 @@ function renderThreadBody(s, t) {
   // The conversation is asked again every five seconds while the page is open and the window is in front. For the management only.
   var OFFICE = { map: null, tasks: null, chat: null, busy: false, at: 0, failed: false, sel: "chief", draft: "", asTask: false, sending: false, sig: "", seen: null };
   var OFFICE_TYPE = { owner: ["בעלים", "#0f172a"], chief: ["מנהל", "#4f46e5"], dept: ["מחלקה", "#2563eb"], sub: ["תת מחלקה", "#64748b"], test: ["בדיקה", "#0d9488"],
-    doc: ["מסמך", "#b45309"], proc: ["תהליך רקע", "#0891b2"], flow: ["שלב בדרך לאתר החי", "#4f46e5"] };
+    doc: ["מסמך", "#b45309"], proc: ["תהליך רקע", "#0891b2"], flow: ["שלב בדרך לאתר החי", "#c7d2fe"] };
   var OFFICE_ST = { ok: ["פעיל", "#16a34a"], busy: ["עובד עכשיו", "#f59e0b"], off: ["מחכה / בבנייה", "#94a3b8"], past: ["בארכיון", "#94a3b8"] };
   var OFFICE_TASK_ST = { "new": "משימה חדשה", doing: "משימה בטיפול", done: "משימה שהושלמה" };
   var OFFICE_NS = "http://www.w3.org/2000/svg";
@@ -24340,7 +24357,7 @@ function renderThreadBody(s, t) {
     return Promise.all([
       withMap ? c.from("settings").select("value").eq("key", "office_map").maybeSingle() : Promise.resolve(null),
       c.from("office_tasks").select("id,dept,body,sent_by,sent_at,status,status_at").order("sent_at", { ascending: false }).limit(200),
-      c.from("office_chat").select("id,node,side,body,by_id,at,status").order("at", { ascending: false }).limit(600)
+      c.from("office_chat").select("*").order("at", { ascending: false }).limit(600)
     ]).then(function (r) {
       if ((r[0] && r[0].error) || r[1].error || r[2].error) throw new Error("office");
       if (r[0]) OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] };
@@ -24408,7 +24425,7 @@ function renderThreadBody(s, t) {
     OFFICE.sending = true; officePaintAside();
     var c = window.LADAAT_DB.client;
     (task ? c.from("office_tasks").insert({ dept: id, body: body }).select("id,dept,body,sent_by,sent_at,status,status_at").single()
-      : c.from("office_chat").insert({ node: id, side: "moshe", body: body }).select("id,node,side,body,by_id,at,status").single()).then(function (r) {
+      : c.from("office_chat").insert({ node: id, side: "moshe", body: body }).select("*").single()).then(function (r) {
       if (r && r.error) { failed(r.error); return; }
       if (r && r.data) { if (task) OFFICE.tasks.unshift(r.data); else OFFICE.chat.push(r.data); OFFICE.sig = officeSig(); }
       sent();
@@ -24429,7 +24446,7 @@ function renderThreadBody(s, t) {
     function ortho(pts, dash, cls) { return E("path", { class: "edge" + (dash ? " dash" : "") + (cls ? " " + cls : ""), d: "M" + pts.map(function (p) { return p.join(" "); }).join(" L") }, edges); }
     function node(o, x, y, w, hh) {
       var bx = x - w / 2, by = y - hh / 2, ty = OFFICE_TYPE[o.type] || OFFICE_TYPE.doc, st = OFFICE_ST[o.st] || OFFICE_ST.ok;
-      var g = E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : "") + (o.id === OFFICE.sel ? " on" : ""), "data-id": o.id, opacity: o.st === "past" ? .6 : 1,
+      var g = E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : "") + (o.type === "flow" ? " flow" : "") + (o.id === OFFICE.sel ? " on" : ""), "data-id": o.id, opacity: o.st === "past" ? .6 : 1,
         tabindex: 0, role: "button", "aria-label": o.t + " · " + ty[0] + " · " + st[0] }, nodes);
       E("rect", { class: "box", x: bx, y: by, width: w, height: hh, rx: 6 }, g);
       E("rect", { x: bx + w - 5, y: by + 1, width: 4, height: hh - 2, rx: 2, fill: ty[1] }, g);   // the type, as a bar on the right edge
@@ -24448,24 +24465,6 @@ function renderThreadBody(s, t) {
       return g;
     }
     var y = M;
-    // 1. the way to the live site: one band at the top
-    var flow = m.flow || [];
-    if (flow.length) {
-      // the steps in one row, or in two or three when the frame is narrow; from the end of a row a line runs to the start of the next
-      var FL = flow.length, FG = 34, FH = 50, RG = 34, fits = Math.max(1, Math.floor((W - M * 2 + FG) / (150 + FG)));
-      var nRows = Math.ceil(FL / Math.min(FL, fits)), per = Math.ceil(FL / nRows), FW = (W - M * 2 - (per - 1) * FG) / per;
-      T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי", 0, nodes);
-      y += 24;
-      E("path", { d: "M0 0 L10 5 L0 10 z", fill: "#94a3b8" }, E("marker", { id: "ofm-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, E("defs", {})));
-      flow.forEach(function (f, i) {
-        var r = Math.floor(i / per), c = i % per, cx = W - M - FW / 2 - c * (FW + FG), ry = y + r * (FH + RG);
-        if (c) E("path", { class: "edge", d: "M" + (cx + FW / 2 + FG - 2) + " " + (ry + FH / 2) + " L" + (cx + FW / 2 + 3) + " " + (ry + FH / 2), "marker-end": "url(#ofm-ah)" }, edges);
-        else if (r) { var px = W - M - FW / 2 - (per - 1) * (FW + FG), my = ry - RG / 2;
-          E("path", { class: "edge", d: "M" + px + " " + (ry - RG) + " L" + px + " " + my + " L" + cx + " " + my + " L" + cx + " " + (ry - 3), "marker-end": "url(#ofm-ah)" }, edges); }
-        node(Object.assign({ type: "flow", st: "ok" }, f), cx, ry + FH / 2, FW, FH);
-      });
-      y += nRows * FH + (nRows - 1) * RG + 40;
-    }
     // 2. the owner and the chief, and the watcher beside the chief
     var heads = m.heads || [], owner = heads.find(function (o) { return o.type === "owner"; }), chief = heads.find(function (o) { return o.id === "chief"; });
     var OH = 54, CH = 60, ownerY = y + OH / 2, chiefY = owner ? ownerY + OH / 2 + 46 + CH / 2 : y + CH / 2;
@@ -24501,6 +24500,25 @@ function renderThreadBody(s, t) {
     });
     if (busYs.length) ortho([[MID, chiefY + CH / 2], [MID, busYs[0]]]);
     if (rows.length > 1) ortho([[TRUNK, busYs[0]], [TRUNK, busYs[busYs.length - 1]]]);
+    // 4. the way of every change to the live site: below the tree, a quiet secondary row (Moshe 27.11.2026: "למה זה מעל ׳שרשרת הפיקוד׳ של המשרד?").
+    // The chain of command, Moshe, the chief and the departments, is at the top
+    var flow = m.flow || [];
+    if (flow.length) {
+      // the steps in one row, or in two or three when the frame is narrow; from the end of a row a line runs to the start of the next
+      var FL = flow.length, FG = 30, FH = 42, RG = 30, fits = Math.max(1, Math.floor((W - M * 2 + FG) / (150 + FG)));
+      var nRows = Math.ceil(FL / Math.min(FL, fits)), per = Math.ceil(FL / nRows), FW = (W - M * 2 - (per - 1) * FG) / per;
+      T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי", 0, nodes);
+      y += 24;
+      E("path", { d: "M0 0 L10 5 L0 10 z", fill: "#94a3b8" }, E("marker", { id: "ofm-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, E("defs", {})));
+      flow.forEach(function (f, i) {
+        var r = Math.floor(i / per), c = i % per, cx = W - M - FW / 2 - c * (FW + FG), ry = y + r * (FH + RG);
+        if (c) E("path", { class: "edge", d: "M" + (cx + FW / 2 + FG - 2) + " " + (ry + FH / 2) + " L" + (cx + FW / 2 + 3) + " " + (ry + FH / 2), "marker-end": "url(#ofm-ah)" }, edges);
+        else if (r) { var px = W - M - FW / 2 - (per - 1) * (FW + FG), my = ry - RG / 2;
+          E("path", { class: "edge", d: "M" + px + " " + (ry - RG) + " L" + px + " " + my + " L" + cx + " " + my + " L" + cx + " " + (ry - 3), "marker-end": "url(#ofm-ah)" }, edges); }
+        node(Object.assign({ type: "flow", st: "ok" }, f), cx, ry + FH / 2, FW, FH);
+      });
+      y += nRows * FH + (nRows - 1) * RG + 40;
+    }
     var H = y - 40 + M;
     svg.setAttribute("viewBox", "0 0 " + W + " " + H);
     svg.style.minWidth = Math.round(W * 0.72) + "px";   // below that the canvas scrolls instead of shrinking the words
@@ -24549,11 +24567,88 @@ function renderThreadBody(s, t) {
       return h("div", { class: "ofm-msg " + (mine ? "moshe" : "office") },
         mine ? null : h("span", { class: "ofm-kind", text: o ? o.t : "המשרד" }),
         h("div", { class: "ofm-body", text: c.body }),
+        c.audio || c.audioUrl ? officeAudio(c) : null,
         h("div", { class: "ofm-when", text: ago(new Date(c.at).getTime()) + (mine ? (c.status === "seen" ? " · המנהל קיבל" : " · נשלח") : "") }));
     }) : h("div", { class: "ofm-empty", text: "עוד לא נכתב כאן דבר. מה שתכתוב יגיע אל המנהל הראשי תוך חצי דקה, והתשובה תופיע כאן." }));
     if (stick || !el.dataset.painted) el.scrollTop = el.scrollHeight;
     el.dataset.painted = "1";
     officeMarkSeen(OFFICE.sel);
+  }
+  // ---- a recording in the conversation (update-254; Moshe 27.11.2026: "תגדיר שאני אוכל גם לשלוח לך הודעות בהקלטה, ואתה תקבל את ההודעה
+  // או התמלול שלה, לפי מה שיותר טוב ואיכותי"). The same recorder as the site's chats (Opus, 24 kbit/s, up to five minutes). The file goes to
+  // the private bucket "office" (the management only), Gemini writes it out on the server ("transcribe_office"), and the message is
+  // its text, "אמר: …", with the recording beside it, so the chief manager reads it and can listen when the text is not clear ----
+  function officeRecStart() {
+    if (OFFICE.rec || OFFICE.sending) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) { toast("הדפדפן הזה לא מאפשר הקלטה. נסה דפדפן עדכני, ובאתר המאובטח בלבד."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
+      if (OFFICE.rec) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+      var mt = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); }) || "";
+      var mr;
+      try { mr = new MediaRecorder(stream, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 }); }
+      catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); toast("לא הצלחנו להתחיל הקלטה בדפדפן הזה."); return; }
+      var r = OFFICE.rec = { mr: mr, stream: stream, chunks: [], t0: Date.now(), cancel: false, node: OFFICE.sel };
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+      mr.onstop = function () {
+        clearInterval(r.timer); r.stream.getTracks().forEach(function (t) { t.stop(); });
+        if (OFFICE.rec === r) OFFICE.rec = null;
+        var dur = (Date.now() - r.t0) / 1000;
+        if (!r.cancel && r.chunks.length) { if (dur < 1) toast("ההקלטה קצרה מדי."); else officeVoiceSend(r.node, new Blob(r.chunks, { type: r.mr.mimeType || mt || "audio/webm" }), dur); }
+        officePaintAside();
+      };
+      mr.start(1000);
+      r.timer = setInterval(function () {
+        var el = (Date.now() - r.t0) / 1000, tm = document.querySelector(".ofm-rec-time");
+        if (tm) tm.textContent = fmtDur(el);
+        // the recording belongs to the part it started on: leaving the page or choosing another part ends it
+        if (ui.space !== "__office" || OFFICE.sel !== r.node) { officeRecStop(true); toast("ההקלטה בוטלה כי עזבת את מקום הכתיבה."); return; }
+        if (el >= 300) { toast("הגעת לחמש דקות, ההקלטה נעצרה ונשלחה."); officeRecStop(false); }
+      }, 250);
+      officePaintAside();
+    }, function (err) { toast(micMsg(err)); });
+  }
+  function officeRecStop(cancel) {
+    var r = OFFICE.rec; if (!r) return;
+    r.cancel = !!cancel; clearInterval(r.timer);
+    if (r.mr.state !== "inactive") r.mr.stop();
+  }
+  function officeRecRow() {
+    return h("div", { class: "ofm-compose-row ofm-rec", role: "group", "aria-label": "הקלטה בעיצומה" },
+      h("i", { class: "ofm-rec-dot", "aria-hidden": "true" }), h("span", { class: "ofm-rec-time", text: fmtDur((Date.now() - OFFICE.rec.t0) / 1000) }),
+      h("button", { class: "act", type: "button", onclick: function () { officeRecStop(true); } }, "ביטול"),
+      h("button", { class: "ofm-send", type: "button", onclick: function () { officeRecStop(false); } }, "סיום ושליחה"));
+  }
+  function officeVoiceSend(node, blob, dur) {
+    var type = String(blob.type || "audio/webm").split(";")[0], ext = /mp4/.test(type) ? "m4a" : /ogg/.test(type) ? "ogg" : "webm";
+    var len = "הקלטה קולית (" + fmtDur(dur) + ")";
+    if (!LIVE) {   // the demo site keeps the recording in the page; it has no server to write it out
+      OFFICE.chat.push({ id: Date.now(), node: node, side: "moshe", body: len, audioUrl: URL.createObjectURL(blob), dur: Math.round(dur), by_id: state.me, at: new Date().toISOString(), status: "new" });
+      officePaintThread(); return;
+    }
+    if (blob.size > 10 * 1024 * 1024) { toast("ההקלטה גדולה מדי."); return; }
+    var c = window.LADAAT_DB.client, path = state.me + "/" + String(crypto.randomUUID()).replace(/-/g, "") + "." + ext;
+    OFFICE.sending = true; officePaintAside(); toast("ההקלטה נשלחת ונכתבת…");
+    function fail(e) { OFFICE.sending = false; officePaintAside(); toast(calmErr(e, "office voice", "ההקלטה לא נשלחה. נסה שוב בעוד רגע.")); }
+    function post(body) {
+      c.from("office_chat").insert({ node: node, side: "moshe", body: body, audio: "office:" + path, dur: Math.round(dur) }).select("*").single().then(function (r) {
+        if (r && r.error) { fail(r.error); return; }
+        if (r && r.data) { OFFICE.chat.push(r.data); OFFICE.sig = officeSig(); }
+        OFFICE.sending = false; officePaintAside();
+      }, fail);
+    }
+    c.storage.from("office").upload(path, blob, { contentType: type }).then(function (u) {
+      if (u && u.error) { fail(u.error); return; }
+      window.LADAAT_DB.ai({ action: "transcribe_office", file: path }).then(function (r) {
+        var said = txPlain(String((r && r.text) || "").trim());
+        post(said ? "אמר: " + said : len + ". לא נשמע בה דיבור שאפשר לכתוב.");
+      }, function () { post(len + ". הטקסט שלה לא נכתב, אפשר לשמוע אותה כאן."); });
+    }, fail);
+  }
+  function officeAudio(c) {
+    var a = h("audio", { class: "ofm-audio", controls: true, preload: "none" });
+    if (c.audioUrl) a.src = c.audioUrl;
+    else if (window.LADAAT_DB && window.LADAAT_DB.fileUrl) window.LADAAT_DB.fileUrl(c.audio).then(function (u) { a.src = u; }, function () {});
+    return a;
   }
   // "ל" before a name: "למנהל הראשי", not "להמנהל הראשי"
   function officeTo(t) { t = String(t || ""); return "ל" + (t.charAt(0) === "ה" ? t.slice(1) : t); }
@@ -24566,7 +24661,13 @@ function renderThreadBody(s, t) {
     var ta = talk ? h("textarea", { rows: 3, maxlength: 4000, "aria-label": (OFFICE.asTask ? "משימה חדשה " : "הודעה ") + officeTo(o.t),
       placeholder: OFFICE.asTask ? "מה צריך לעשות, ולמה." : "לכתוב " + officeTo(o.t) + "…",
       oninput: function (e) { OFFICE.draft = e.target.value; var b = el.querySelector(".ofm-send"); if (b) b.disabled = !e.target.value.trim(); },
-      onkeydown: function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); officeSend(); } } }, OFFICE.draft) : null;
+      // Enter sends; Ctrl+Enter and Shift+Enter are a new line (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה")
+      onkeydown: function (e) {
+        if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
+        e.preventDefault();
+        if (e.ctrlKey || e.metaKey) { var t = e.target; t.setRangeText("\n", t.selectionStart, t.selectionEnd, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); return; }
+        if (!e.repeat) officeSend();
+      } }, OFFICE.draft) : null;
     el.replaceChildren(); add(el, [
       h("span", { class: "ofm-tag", style: "background:" + ty[1], text: ty[0] }),
       h("h2", { text: o.t }),
@@ -24576,7 +24677,8 @@ function renderThreadBody(s, t) {
         h("div", { class: "ofm-talk-h", text: "השיחה" }),
         h("div", { class: "ofm-thread", "aria-live": "polite" }),
         h("div", { class: "ofm-compose" + (OFFICE.asTask ? " task" : "") }, ta,
-          h("div", { class: "ofm-compose-row" },
+          OFFICE.rec ? officeRecRow() : h("div", { class: "ofm-compose-row" },
+            OFFICE.asTask ? null : h("button", { class: "act tool-voice", type: "button", disabled: OFFICE.sending, title: "הקלטה קולית, עד חמש דקות", "aria-label": "הקלטה קולית", onclick: officeRecStart }, icon("mic")),
             h("label", { class: "ofm-astask" },
               h("input", { type: "checkbox", checked: OFFICE.asTask, onchange: function (e) { OFFICE.asTask = e.target.checked; officePaintAside(); var t = el.querySelector("textarea"); if (t) t.focus(); } }),
               h("span", { text: "משימה חדשה" })),

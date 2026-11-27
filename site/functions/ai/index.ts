@@ -1034,6 +1034,35 @@ Deno.serve(async (req) => {
       await admin.from("voice_transcripts").upsert({ post_id: post.id, file: body.file, text: tx, by_member: me });
       return reply({ text: tx, provider: "gemini", credits: 0, usd: 0 });
     }
+    // the text of a recording in the conversation of "המשרד" (update-254; Moshe 27.11.2026: "אתה תקבל את ההודעה או התמלול שלה"):
+    // the management only, and only a file of the writer's own folder in the private bucket "office". The page writes the text as the
+    // message itself ("אמר: …"), with the recording beside it, so nothing is kept here. The same free Gemini quota and limits as above
+    if (body.action === "transcribe_office") {
+      if (!prof.is_admin) return reply({ error: "הנהלת בית המדרש בלבד" }, 403);
+      const path = typeof body.file === "string" ? body.file : "";
+      const m = path.match(/^([0-9a-f-]{36})\/[A-Za-z0-9_-]{8,64}\.(webm|ogg|m4a)$/);
+      if (!m || m[1] !== me) return reply({ error: "בקשה לא תקינה" }, 400);
+      const { data: sa1 } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+      const { data: sb1 } = await admin.from("settings").select("value").eq("key", "billing").maybeSingle();
+      const c1 = sa1?.value || {}, b1 = sb1?.value || {}, L1 = { ...LIMITS, ...(c1.limits || {}) };
+      if (c1.enabled === false || c1.features?.voice?.on === false) return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
+      const dl = await admin.storage.from("office").download(path);
+      if (dl.error || !dl.data) return reply({ error: "לא הצלחנו לקרוא את ההקלטה" }, 502);
+      const bytes = new Uint8Array(await dl.data.arrayBuffer());
+      if (bytes.length > 4 * 1024 * 1024) return reply({ error: "ההקלטה ארוכה מדי לתמלול" }, 400);
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      const model = /^[a-z0-9.\-]+$/.test(b1.geminiModel || "") ? b1.geminiModel : GEMINI_DEFAULT;
+      const mime = m[2] === "m4a" ? "audio/mp4" : "audio/" + m[2];
+      const { j: jo } = await geminiFetch(gateOf(admin, me, "voice", c1, { cap: await memberCapNow(admin, L1.perMember) }), model, {
+        systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+        contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+        generationConfig: { maxOutputTokens: 4000 },
+      }, bytes.length / 90 + 1000);
+      const tx = cleanAI((jo.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 3900);
+      if (!tx) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לתמלל" }, 422);
+      await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jo.usageMetadata?.promptTokenCount || 0, tout: jo.usageMetadata?.candidatesTokenCount || 0, provider: "gemini" });
+      return reply({ text: tx, provider: "gemini", credits: 0, usd: 0 });
+    }
     const kind = String(body.kind || "ask");
     // the member's own closed forums for the monthly summary (update-82): asked quietly on a visit, two forums at most each time.
     // Nothing is taken from the browser but the request itself; which forums is decided by the database (forum_digest_due)

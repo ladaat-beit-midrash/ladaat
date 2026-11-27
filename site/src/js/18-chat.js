@@ -569,6 +569,11 @@
         if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
           e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
         }
+        // in a chat too, Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
+        // a standing line for every chat). The chat's box is a plain textarea, so the new line is put in here
+        if (e.key === "Enter" && !e.isComposing && !t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+          e.preventDefault(); ta.setRangeText("\n", ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); return;
+        }
         if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
