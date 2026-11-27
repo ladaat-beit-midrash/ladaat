@@ -524,6 +524,14 @@ const ALWAYS = "הקלטות: הודעה קולית מגיעה אליך תמיד
   // (Moshe 27.11.2026, a standing rule everywhere: "מבקשים קצר, שיענה קצר; מבקשים ארוך, שיענה ארוך")
   "אורך: בקשת החבר גוברת תמיד על ברירת המחדל (קצר בצ'אט, מפורט בפורום). ״בקצרה״, ״במשפט״, ״בשתי מילים״: ענה קצר, גם בפורום. " +
   "״תפרט״, ״באריכות״, ״לעומק״, ״תסביר יותר״: ענה ארוך ומפורט, גם בצ'אט.";
+// "העברה לפורום" (Moshe 27.11.2026): the one line that offers the forum under a short answer to a long request in the member's own chat with
+// עוזר AI (the page draws the button beside it, 03b), the name of his own forum with עוזר AI, and the line the chat gets after the move
+const AI_FORUM_OFFER = "תשובה מלאה מתאימה יותר לדיון בפורום. אפשר גם כאן, אם תבקש.";
+const AI_FORUM_NAME = "העיון שלי עם עוזר AI";
+const AI_TO_FORUM_DONE = "המשכנו בפורום:";
+// a request for a long answer, and a request to stay in the chat (or a second request there), which answers long, here, with no offer again
+const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)/;
+const STAY_ASK = /(?:תישאר|תישארי|נישאר|להישאר)\s+(?:כאן|פה|בצ'?אט)|(?:תענה|ענה|תכתוב)\s+(?:לי\s+)?(?:כאן|פה|בצ'?אט)|לא\s+(?:ב|ל)פורום|בלי\s+פורום/;
 // a member asks עוזר AI to mend itself (Moshe 27.11.2026, "תתקן את הטעות הזו אצלך!!"): it cannot, and says so; the request goes to the management
 const FIX_SELF = /(?:תתקן|תקן|לתקן|תשנה|לשנות)\s+(?:את\s+)?(?:(?:ה?טעות|זה|זאת)(?:\s+(?:הזו|הזאת|הזה))?\s+)?(?:אצלך|בעצמך|את\s+עצמך|עצמך|בתוכך|במערכת\s+שלך)|(?:שזה\s+|שהטעות\s+)?לא\s+(?:יחזור|תחזור\s+על\s+(?:זה|הטעות|זאת))|(?:תזכור|תלמד|תפנים)\s+(?:את\s+)?(?:זה|מזה|לפעם\s+הבאה|להבא|לפעמים\s+הבאות)/;
 const AI_FIX_SELF_TEXT = "אני לא יכול לתקן את עצמי: אין לי זיכרון בין שיחות, ואין לי דרך לשנות את איך שאני עובד. העברתי את זה להנהלה, כדי שיתקנו.";
@@ -874,6 +882,80 @@ Deno.serve(async (req) => {
         return reply({ questions: qs, ...(qs.length ? {} : { why: "empty" }) });
       } catch (e) { return reply({ questions: [], why: e instanceof AIError ? e.code : "failed" }); }
     }
+    // "העברה לפורום" (Moshe 27.11.2026: "לבנות עם העברה ישירה לפורום פרטי עם ה-AI, בלי להסתבך עם שלב הביניים"): from the member's own chat
+    // with עוזר AI to a new discussion in his own private forum with עוזר AI only ("העיון שלי עם עוזר AI", made on the first move). Checked
+    // here, not in the browser: the bubble is עוזר AI's answer to this member in his own chat with it, and the forum is his alone. The talk up
+    // to his request opens the discussion in his name; the full answer follows, on the free Gemini, in a forum's way; the chat gets one line
+    if (body.action === "to_forum") {
+      if (!isId(body.post)) return reply({ error: "בקשה לא תקינה" }, 400);
+      const { data: bub } = await admin.from("posts").select("id, space_id, thread_id, by_ai, asked_by, reply_to, created_at, deleted")
+        .eq("id", body.post).maybeSingle();
+      if (!bub || !bub.by_ai || bub.asked_by !== me || bub.thread_id || bub.deleted) return reply({ error: "אפשר להעביר רק תשובה של עוזר AI אליך, בצ'אט שלך איתו" }, 403);
+      const { data: room } = await admin.rpc("ai_room_of", { p_member: me });
+      if (!room || room !== bub.space_id) return reply({ error: "אפשר להעביר רק מהצ'אט שלך עם עוזר AI" }, 403);
+      // the talk: the messages of that chat up to the member's request (the bubble itself is the short answer, and the full one replaces it),
+      // back to a quiet of three hours, at most 30; nothing deleted or hidden
+      const { data: ps0 } = await admin.from("posts").select("id, author, by_ai, text, created_at, deleted, hidden_at").eq("space_id", room)
+        .lt("created_at", bub.created_at).order("created_at", { ascending: false }).limit(60);
+      const talk: any[] = [];
+      for (const p of ps0 || []) {
+        if (p.deleted || p.hidden_at || !String(p.text || "").trim()) continue;
+        if (talk.length && new Date(talk[talk.length - 1].created_at).getTime() - new Date(p.created_at).getTime() > 3 * 3600000) break;
+        if (String(p.text).startsWith(AI_TO_FORUM_DONE)) break;   // what was moved already stays behind its own line
+        talk.push(p); if (talk.length >= 30) break;
+      }
+      talk.reverse();
+      if (!talk.some((p) => p.author === me)) return reply({ error: "לא מצאתי בצ'אט שאלה שלך להעביר" }, 400);
+      const { data: pr } = await admin.from("profiles").select("name").eq("id", me).maybeSingle();
+      const myName = String(pr?.name || "אני").trim();
+      const flat = (t: string, n: number) => String(t || "").replace(/\s+/g, " ").trim().slice(0, n);
+      const lines = talk.map((p) => (p.by_ai ? "עוזר AI" : myName) + ": " + flat(p.text, 1500));
+      // the forum: his own private forum with עוזר AI, he its one member; made on the first move
+      let forum: string | null = null;
+      const { data: mine } = await admin.from("spaces").select("id").eq("kind", "forum").eq("is_public", false).eq("owner", me).eq("name", AI_FORUM_NAME).is("deleted_at", null).limit(5);
+      for (const s of mine || []) {
+        const { data: mem } = await admin.from("space_members").select("member_id").eq("space_id", s.id);
+        if ((mem || []).length === 1 && mem![0].member_id === me) { forum = s.id; break; }
+      }
+      if (!forum) {
+        const { data: ns, error: se } = await admin.from("spaces").insert({ kind: "forum", is_public: false, name: AI_FORUM_NAME, owner: me, ai_enabled: true }).select("id").single();
+        if (se || !ns) return reply({ error: "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע." }, 500);
+        forum = ns.id;
+        await admin.from("space_members").insert({ space_id: forum, member_id: me });
+      }
+      const [{ data: sbF }, { data: saF }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      const bF = sbF?.value || {}, cF = saF?.value || {};
+      const LF = { ...LIMITS, ...(cF.limits || {}) };
+      const gateF = gateOf(admin, me, "post", cF, { cap: await memberCapNow(admin, LF.perMember) });
+      // the title: written by עוזר AI from the question, a few words; without it, the start of his last question
+      const lastAsk = [...talk].reverse().find((p) => p.author === me);
+      let title = flat(lastAsk?.text || "", 70);
+      try {
+        const tr = await PROVIDERS.gemini([{ role: "user", content: lines.join("\n").slice(-6000) }],
+          "כתוב כותרת לדיון בבית המדרש, מתוך השאלה האחרונה של החבר בשיחה שלפניך: עד שמונה מילים, עניינית, בעברית, בלי מירכאות, בלי נקודה ובלי סימן שאלה בסוף. החזר רק את הכותרת.",
+          false, { ...bF, gate: gateF });
+        const t1 = flat(cleanAI(String(tr.text || "")).replace(/^["״׳']+|["״׳'.?]+$/g, ""), 90);
+        if (t1 && t1.split(" ").length <= 12) title = t1;
+      } catch { /* the start of the question */ }
+      const { data: th, error: te } = await admin.from("threads").insert({ space_id: forum, kind: "thread", title: title || "מהשיחה שלי עם עוזר AI", author: me }).select("id").single();
+      if (te || !th) return reply({ error: "לא הצלחתי לפתוח את הדיון כרגע. נסה שוב בעוד רגע." }, 500);
+      const opening = "הועבר מהשיחה שלי עם עוזר AI:\n\n" + talk.map((p) => "> " + (p.by_ai ? "עוזר AI" : myName) + ": " + flat(p.text, 1500)).join("\n>\n");
+      const { data: op } = await admin.from("posts").insert({ space_id: forum, thread_id: th.id, author: me, text: opening }).select("id").single();
+      // the full answer, in a forum's way (PROMPTS.post), from the whole talk; never cut short because the chat was
+      let full = "";
+      try {
+        const sysF = systemFor("post", "gemini", false, cF.prompts || {}) + "\n\nהחבר העביר את השיחה שלו איתך מהצ'אט לדיון בפורום, כדי לקבל תשובה מלאה. " +
+          "כתוב עכשיו את התשובה המלאה והמפורטת לבקשה האחרונה שלו, בסגנון של פורום, ולא בקיצור של צ'אט. אל תחזור על מה שכבר נאמר בשיחה, אלא אם צריך.";
+        const ans = await PROVIDERS.gemini([{ role: "user", content: "השיחה:\n" + lines.join("\n") }], sysF, false, { ...bF, gate: gateF });
+        full = dropFalseFix(dropOffer(cleanAI(String(ans.text || "")).replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").trim()));
+      } catch { /* below */ }
+      if (!full) full = AI_FAIL_TEXT;
+      await admin.from("posts").insert({ space_id: forum, thread_id: th.id, author: null, by_ai: true, asked_by: me, text: full, reply_to: op?.id || null });
+      const SITE_F = "https://divine-sunset-7d29.ml364412435.workers.dev/";
+      await admin.from("posts").insert({ space_id: room, thread_id: null, author: null, by_ai: true, asked_by: me, reply_to: bub.id,
+        text: AI_TO_FORUM_DONE + " [" + flat(title, 80).replace(/[\[\]]/g, "") + "](" + SITE_F + "#t-" + th.id + ")" });
+      return reply({ space: forum, thread: th.id, title });
+    }
     // the member's own day, for the page of עוזר AI (Moshe 24.11.2026): his calls today (the gate's day, midnight in Los Angeles, as
     // ai_gemini_take counts them), his cap, and whether a key of his is connected. Only his own numbers; no model is called
     if (body.action === "my_day") {
@@ -1185,6 +1267,13 @@ Deno.serve(async (req) => {
       "שאלה על תוכן, גם אם היא על ספר או על לימוד, אינה site.\n" +
       "גם שאלה או תגובה על השיחה עצמה (״ראית מה כתבתי?״, ״למה לא ענית?״, ״הבנת?״, ״מה דעתך על מה שאמרתי?״) אינה site: היא answer, על ההודעות הקודמות שבשיחה. " +
       "site רק כשיש בקשה ברורה לשנות או לתקן משהו באתר עצמו, או דיווח על תקלה בו.";
+    // "העברה לפורום" (Moshe 27.11.2026): in his own chat with עוזר AI, a long request gets a short answer and the one line that offers the
+    // forum (and the page's button beside it); "תישאר כאן", or the same request again after the offer, gets the long answer here, and no offer
+    const offered = turns.some((t) => t.content.includes(AI_FORUM_OFFER));
+    let forumOffer = kind === "post" && ownRoom && pkind === "postChat" && !sheet && LONG_ASK.test(mineText) && !STAY_ASK.test(mineText) && !offered;
+    if (forumOffer) sys += "\n\nהחבר ביקש תשובה ארוכה. כאן, בצ'אט, ענה בקצרה, בשתיים או שלוש שורות, על עיקר הדבר. אל תסיים בהצעה: משפט קבוע על הפורום נוסף אחריך.";
+    else if (kind === "post" && ownRoom && pkind === "postChat" && (STAY_ASK.test(mineText) || (offered && LONG_ASK.test(mineText))))
+      sys += "\n\nהחבר ביקש להישאר כאן בצ'אט: ענה עכשיו את התשובה המלאה, ארוכה ומפורטת, בפסקאות, כאן. אל תציע שוב לעבור לפורום.";
     if (triage) sys += TRIAGE_NOTE;
     if (keyHelp) sys += KEY_HELP;
     const strongAsk = route === "gemini" && (MEMBER_STRONG.includes(kind) || sheet) ? await memberStrong(admin, c).catch(() => null) : null;
@@ -1234,6 +1323,7 @@ Deno.serve(async (req) => {
       }
       const own = String(d?.text || "").trim();
       const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -1326,6 +1416,7 @@ Deno.serve(async (req) => {
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
+    if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits

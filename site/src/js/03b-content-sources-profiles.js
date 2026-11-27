@@ -387,6 +387,24 @@
       e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
     } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"));
   }
+  // the move to the forum: once, the button says it works, and the new discussion opens when it has reached the page
+  function toForum(p, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; btn.textContent = "מעביר לפורום…";
+    window.LADAAT_DB.ai({ action: "to_forum", post: p.id }).then(function (r) {
+      if (!r || !r.thread) throw new Error((r && r.error) || "");
+      refreshLive(true);
+      (function open(n) {
+        var tx = allItems().find(function (y) { return y.t && y.t.id === r.thread; });
+        if (tx) { go(tx.s.id, tx.t.id); return; }
+        if (n > 24) { toast("הדיון נפתח בפורום ״העיון שלי עם עוזר AI״."); return; }
+        setTimeout(function () { open(n + 1); }, 500);
+      })(0);
+    }).catch(function (e) {
+      btn.disabled = false; btn.textContent = "העברה לפורום";
+      toast((e && e.message) || "לא הצלחתי להעביר כרגע. נסה שוב בעוד רגע.");
+    });
+  }
   function contentEl(s, t, p) {
     if (p.deleted) return h("div", { class: "body", style: "font-style:italic;color:var(--muted)", text: p.deletedBy && p.deletedBy !== p.author && !(p.author === AI && p.deletedBy === p.askedBy) ? "ההודעה הוסרה על ידי הנהלת בית המדרש." : "ההודעה נמחקה." });
     // a message from a member the reader blocked stays folded until the reader opens it
@@ -484,7 +502,12 @@
     var aiT = p.author === AI ? String(p.text || "") : "";
     // a pasted key (Moshe 27.11.2026, after update-249): "רוצה לחבר אותו כמפתח האישי שלך?" and a gentle button, a thin border as "פתיחת דף
     // המפתחות" on the key page (key-open), not a full blue one. Here or from any other place (update-250 names the place)
-    var keyCta = aiT && /^נראה שהדבקת מפתח[ .]/.test(aiT) && /רוצה לחבר אותו כמפתח האישי שלך\?\s*$/.test(aiT)
+    // "העברה לפורום" (Moshe 27.11.2026): under the one fixed line that offers the forum, in the member's own chat with עוזר AI, on an answer
+    // to him. The server moves the talk to his own private forum with עוזר AI and writes the full answer there (functions/ai, to_forum)
+    var fwdCta = aiT && /תשובה מלאה מתאימה יותר לדיון בפורום\. אפשר גם כאן, אם תבקש\.\s*$/.test(aiT) && isAiChat(s) && p.askedBy === state.me && LIVE
+      ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn sm key-open", type: "button", onclick: function (e) { toForum(p, e.currentTarget); } }, "העברה לפורום"))
+      : null;
+    var keyCta = fwdCta || aiT && /^נראה שהדבקת מפתח[ .]/.test(aiT) && /רוצה לחבר אותו כמפתח האישי שלך\?\s*$/.test(aiT)
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn sm key-open", type: "button", onclick: function () { go("__aikey"); } }, "חיבור מפתח"))
       : aiT && (/^(המכסה היומית שלך נגמרה\.|נראה שהדבקת כאן מפתח\.)/.test(aiT) || /(^|\n)אפשר לחבר מפתח כאן:\s*$/.test(aiT))
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))

@@ -9,7 +9,8 @@
 // 1. Closed content, made once (fixed ids 7e570000-…, so a second run reuses it), each kind with a marker of its own (PRIVLEAK-<KIND>):
 //    a closed forum (its thread, message, file, the file's text, a voice text, a margin note and a reply on it, a mark), a chat between two, another
 //    member's "עוזר AI" chat, a circle (its forum and chat), a group chat, a discussion tagged "לנשואים", a married-only forum, a closed
-//    tag, a draft, a shared draft and a notification to another member. The married member and the management are in them; the single
+//    tag, a draft, a shared draft, a notification to another member, and the married member's own private forum with עוזר AI
+//    ("העיון שלי עם עוזר AI", "העברה לפורום" 27.11.2026: he alone is in it). The married member and the management are in them; the single
 //    member is in none of them, and is not married.
 // 2. The single member, and an outside visitor (the public key, not signed in), ask by every route:
 //    - every table the API exposes to them: a text column searched for the marker, an id column for the ids of the closed content,
@@ -44,6 +45,7 @@ const F = {
   marriedSpace: ID(60), marriedSpaceT: ID(61), marriedSpaceP: ID(62),
   closedTagT: ID(70), closedTagP: ID(71),
   sdraft: ID(80), notice: ID(90),
+  aiForum: ID(100), aiForumT: ID(101), aiForumP: ID(102), aiForumA: ID(103),
 };
 const IDS = Object.values(F);
 const GEN = "0f19b7f3-e78b-42fd-b09a-25fb470e6bd5";
@@ -92,6 +94,12 @@ async function fixtures() {
     space(F.marriedSpace, "forum", MARK + "-MARRIEDSPACENAME", "married_only=true"), members(F.marriedSpace, [ppl.admin, ppl.married]),
     thread(F.marriedSpaceT, F.marriedSpace, MARK + "-MARRIEDSPACETITLE"), post(F.marriedSpaceP, F.marriedSpace, F.marriedSpaceT, MARK + "-MARRIEDSPACE message"),
     thread(F.closedTagT, GEN, MARK + "-CLOSEDTAGTITLE", "{רקחות וטבחות}"), post(F.closedTagP, GEN, F.closedTagT, MARK + "-CLOSEDTAG message under a closed tag"),
+    // "העברה לפורום": the married member's own forum with עוזר AI (he owns it, he alone is in it), its discussion, the moved talk and the answer
+    `insert into spaces (id, kind, is_public, name, owner, ai_enabled) values (${q(F.aiForum)}, 'forum', false, 'העיון שלי עם עוזר AI', ${M}, true) on conflict (id) do nothing;`,
+    members(F.aiForum, [ppl.married]),
+    `insert into threads (id, space_id, kind, title, author, tags) values (${q(F.aiForumT)}, ${q(F.aiForum)}, 'thread', ${q(MARK + "-AIFORUMTITLE")}, ${M}, '{}') on conflict (id) do nothing;`,
+    post(F.aiForumP, F.aiForum, F.aiForumT, MARK + "-AIFORUM the talk moved from his chat with עוזר AI"),
+    post(F.aiForumA, F.aiForum, F.aiForumT, MARK + "-AIFORUMAI the full answer of עוזר AI there", { by_ai: true }),
     `insert into member_drafts (member_id, key, value) values (${M}, 'privleak', ${q(MARK + "-DRAFT")}) on conflict do nothing;`,
     `insert into shared_drafts (id, owner, title, body, share_with) values (${q(F.sdraft)}, ${M}, ${q(MARK + "-SDRAFTTITLE")}, ${q(MARK + "-SDRAFT")}, array[${A}]::uuid[]) on conflict (id) do nothing;`,
     `insert into notifications (id, to_member, kind, text, target, from_member) values (${q(F.notice)}, ${M}, 'reply', ${q(MARK + "-NOTICE")}, jsonb_build_object('s', ${q(F.forum)}, 't', ${q(F.forumT)}, 'p', ${q(F.forumP)}), ${A}) on conflict (id) do nothing;`,
