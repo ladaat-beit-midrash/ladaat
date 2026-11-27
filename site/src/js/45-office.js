@@ -411,9 +411,11 @@
   // לשלוף אותו"): folded to a narrow strip at the edge, out over the page on hover or a click on the strip, back on a click outside it.
   // The map takes the width. Leaving the page brings the bar back as it was (the class goes as soon as the page is no longer drawn) ----
   function officeSideTop() {
-    // where the bar used to start: the top of the page's own area, under the top bar; once that scrolls away, 12 pixels from the top
-    var app = document.querySelector(".app");
-    if (app) app.style.setProperty("--ofm-side-top", Math.max(12, Math.round(app.getBoundingClientRect().top + 16)) + "px");
+    // where the bar used to start: the top of the page's own area; once that scrolls away, 12 pixels under the dark top bar, which stays
+    // in its place (Moshe 28.11.2026: open, it covered the top bar and its picture)
+    var app = document.querySelector(".app"), top = document.querySelector(".top"), r = top && top.getBoundingClientRect();
+    var floor = r && r.height ? Math.max(0, Math.round(r.bottom)) + 12 : 12;
+    if (app) app.style.setProperty("--ofm-side-top", Math.max(floor, Math.round(app.getBoundingClientRect().top + 16)) + "px");
   }
   function officeSide(on) {
     var app = document.querySelector(".app"), side = document.getElementById("side");
