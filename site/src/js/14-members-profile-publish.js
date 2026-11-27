@@ -1239,6 +1239,27 @@
     s.setAttribute("viewBox", "0 0 14 14"); s.setAttribute("class", "fb-ic"); s.setAttribute("aria-hidden", "true");
     p.setAttribute("d", "M2 3.5h10M4 7h6M6 10.5h2"); s.appendChild(p); return s;
   }
+  // A list drawn again while the member is down inside it keeps the order its rows had on the screen: a live reply raises a discussion's
+  // "for you" place (threadScore), several replies at once moved the rows of one screen by different numbers of rows, and no shift of the
+  // page could keep them all where the eye was (27.11.2026, "F live down": 129-259 px). The row itself is drawn anew with its reply; the
+  // new order comes when the member is back at the top of the list (or comes to it again). A discussion new to the list takes the place the
+  // order gives it beside the rows around it: one just active comes first (above, out of view), older ones read meanwhile come last
+  function keptOrder(list) {
+    var sig = pageSig(), sc = document.getElementById("scroller");
+    ui.listOrder = ui.listOrder || {};
+    var kept = ui.listOrder[sig];
+    if (kept && sc && sc.scrollTop >= 2 && drawnPage === sig && drawnSame) {
+      var pos = {}; kept.forEach(function (id, i) { pos[id] = i; });
+      var known = list.filter(function (t) { return t.id in pos; }).sort(function (a, b) { return pos[a.id] - pos[b.id]; });
+      var before = {}, waiting = [];
+      list.forEach(function (t) { if (t.id in pos) { if (waiting.length) { before[t.id] = waiting; waiting = []; } } else waiting.push(t); });
+      var out = [];
+      known.forEach(function (t) { if (before[t.id]) out.push.apply(out, before[t.id]); out.push(t); });
+      list = out.concat(waiting);
+    }
+    ui.listOrder[sig] = list.map(function (t) { return t.id; });
+    return list;
+  }
   function renderThreadList(s) {
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
@@ -1249,6 +1270,7 @@
     var list = filter ? all.filter(function (t) { return (t.tags || []).indexOf(filter) !== -1; }) : all;
     var fl = ui.flavorFilter && all.some(function (t) { return flavorsOf(t).indexOf(ui.flavorFilter) !== -1; }) ? ui.flavorFilter : null;
     if (fl) list = list.filter(function (t) { return flavorsOf(t).indexOf(fl) !== -1; });
+    list = keptOrder(list);
     var kindsUsed = Object.keys(FLAVORS).filter(function (k) { return all.some(function (t) { return flavorsOf(t).indexOf(k) !== -1; }); });
     var used = shownTags().filter(function (c) { return all.some(function (t) { return (t.tags || []).indexOf(c) !== -1; }); });
     var tabBar = !tab ? null : h("div", { class: "forum-tabs", role: "tablist", "aria-label": "חלקי הפורום", onkeydown: function (e) {

@@ -324,11 +324,11 @@
   // page is put back by the middle shift of the rows that were on the screen, so one row moving (the one that went first) does not carry it.
   // Not at the very top (what is new appears there, in view), not a discussion or a chat (they keep their place by the message: keepReading,
   // keepPlace), and only the same page with the same filters: a page change lands as it always did (place, preLand)
-  var drawnPage = null;
+  var drawnPage = null, drawnSame = false;   // drawnSame: the page now drawn is the one drawn before, drawn again (keptOrder)
   function pageSig() { return [ui.space, ui.thread, ui.forumTab, ui.tag, ui.flavorFilter, ui.forumRecent].join("|"); }
   function rowKey(e) { return e.getAttribute("data-t") || e.getAttribute("data-post") || e.className + "|" + e.textContent.slice(0, 60); }
   function listPlace() {
-    var sig = pageSig(), same = drawnPage === sig; drawnPage = sig;
+    var sig = pageSig(), same = drawnPage === sig; drawnPage = sig; drawnSame = same;
     if (!same || ui.thread || go.drawing) return null;
     var s = ui.space && ui.space.charAt(0) !== "_" ? space(ui.space) : null; if (s && s.kind === "chat") return null;
     var sc = document.getElementById("scroller"); if (!sc || sc.scrollTop < 2) return null;
@@ -339,17 +339,27 @@
     // and a reader at the very end of the page stays at the end: there the screen held one row, a live reply moved that very discussion up
     // the list, and the page followed it up a screen (24.11, "H live down")
     var atEnd = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 2;
-    var all0 = [].slice.call(sc.querySelectorAll(rows)), dup0 = twice(all0);
-    all0.forEach(function (e) { var r = e.getBoundingClientRect(), k = rowKey(e); if (!dup0[k] && r.height && r.bottom > top && r.top < bottom) before[k] = r.top; });
+    var all0 = [].slice.call(sc.querySelectorAll(rows)), dup0 = twice(all0), order = [];
+    all0.forEach(function (e) { var r = e.getBoundingClientRect(), k = rowKey(e); if (!dup0[k] && r.height && r.bottom > top && r.top < bottom) { before[k] = r.top; order.push(k); } });
     return function () {
       if (pageSig() !== sig || !sc.isConnected) return;
-      if (atEnd) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight >= 2) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
-      var d = [], all1 = [].slice.call(sc.querySelectorAll(rows)), dup1 = twice(all1);
-      all1.forEach(function (e) { var k = rowKey(e); if (k in before && !dup1[k]) d.push(e.getBoundingClientRect().top - before[k]); });
-      if (!d.length) return;
-      d.sort(function (a, b) { return a - b; });
-      var m = d[d.length >> 1];
-      if (Math.abs(m) >= 1) sc.scrollTo({ top: sc.scrollTop + m, behavior: "instant" });   // instant: the scroller glides by its CSS
+      // a screen of one row at the very end stays at the end (24.11); a fuller screen keeps its own rows, also when rows were added below
+      // them (a forum's older discussions read meanwhile): following the end then carried the reader down to them ("F live down", 27.11)
+      if (atEnd && order.length < 2) { if (sc.scrollHeight - sc.scrollTop - sc.clientHeight >= 2) sc.scrollTo({ top: sc.scrollHeight, behavior: "instant" }); return; }
+      var moved = {}, all1 = [].slice.call(sc.querySelectorAll(rows)), dup1 = twice(all1);
+      all1.forEach(function (e) { var k = rowKey(e); if (k in before && !dup1[k]) moved[k] = e.getBoundingClientRect().top - before[k]; });
+      // the rows that moved together, the largest group of them, and on a tie the group of the highest row on the screen (the one the eye
+      // is on): several live replies at once move the rows of one screen in blocks (each discussion that went first shifts the rows above
+      // it by one more row), and the middle shift of them all left the reader a row off, a jump of 129 px (27.11, "F live down", SLOW=4)
+      var groups = [];
+      order.forEach(function (k) {
+        if (!(k in moved)) return;
+        var g = groups.find(function (x) { return Math.abs(x.d - moved[k]) < 2; });
+        if (g) g.n++; else groups.push({ d: moved[k], n: 1 });
+      });
+      if (!groups.length) return;
+      var best = groups.reduce(function (a, b) { return b.n > a.n ? b : a; });
+      if (Math.abs(best.d) >= 1) sc.scrollTo({ top: sc.scrollTop + best.d, behavior: "instant" });   // instant: the scroller glides by its CSS
     };
   }
   // "יותר אוויר" (Moshe 12.11.2026): the home page, a forum and a discussion are marked on #main, and the airy layer applies to them only
