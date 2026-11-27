@@ -15,8 +15,8 @@ const runA = (cmd, args) => new Promise((res) => {
 });
 const T = (f) => runA(process.execPath, [path.join(here, "tests", f)]);
 (async () => {
-const [tests, recent, inPlace, mailLink, rules, smartRefs, aiClean, registry, check] = await Promise.all([
-  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("table-registry.js"),
+const [tests, recent, inPlace, mailLink, rules, smartRefs, aiClean, registry, sqlPrivacy, check] = await Promise.all([
+  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("table-registry.js"), T("sql-privacy.js"),
   runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
 
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
@@ -26,6 +26,9 @@ if (mailLink.status !== 0) problems.push("הקישור האישי במיילים
 if (rules.status !== 0) problems.push("בדיקות כללי השמירה נכשלו:\n" + rules.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 if (smartRefs.status !== 0) problems.push("זיהוי המקורות נכשל:\n" + (smartRefs.stdout || smartRefs.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 if (aiClean.status !== 0) problems.push("ניקוי האותיות בתשובות ה-AI נכשל:\n" + (aiClean.stdout || aiClean.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
+// the privacy gate for new SQL, update-252 on (אבטחה ופרטיות, 27.11.2026): a notification, a search or content returned without the two checks, or without a privacy-leaks.js case
+(sqlPrivacy.stdout || "").split("\n").filter((l) => l.startsWith("שימו לב: ")).forEach((l) => console.log(l));
+if (sqlPrivacy.status !== 0) problems.push("שער הפרטיות של קובצי ה-SQL:\n" + (sqlPrivacy.stdout || sqlPrivacy.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
 
 const failed = (check.stdout || "").split("\n").filter((l) => l.startsWith("נכשל: ")).map((l) => l.slice(6).trim());
