@@ -555,13 +555,23 @@ const WEB_ONLY_ASK = /^(?:(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא
 function prevAsk(turns: Turn[], mine: string): string {
   const all = String(turns[turns.length - 1]?.content || "");
   const lines = all.split("\n").map((l) => l.match(/^#\d+\s+([^:]{1,60}):\s*(.+)$/)).filter(Boolean) as RegExpMatchArray[];
-  const me = lines.filter((m) => !/^עוזר AI$/.test(m[1].trim()) && m[2].trim() !== mine.trim() && !WEB_ONLY_ASK.test(m[2].trim()));
+  // a word on the talk itself ("לא ענית לי על מה ששאלתי") is never the question before (27.11)
+  const me = lines.filter((m) => !/^עוזר AI$/.test(m[1].trim()) && m[2].trim() !== mine.trim() && !WEB_ONLY_ASK.test(m[2].trim()) && !TALK_FIX.test(m[2]) && !FIX_SELF.test(m[2]));
   return me.length ? me[me.length - 1][2].trim().slice(0, 200) : "";
 }
 // a request for a long answer, and a request to stay in the chat (or a second request there), which answers long, here, with no offer again
 const LONG_ASK = /תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)/;
 const STAY_ASK = /(?:תישאר|תישארי|נישאר|להישאר)\s+(?:כאן|פה|בצ'?אט)|(?:תענה|ענה|תכתוב)\s+(?:לי\s+)?(?:כאן|פה|בצ'?אט)|לא\s+(?:ב|ל)פורום|בלי\s+פורום/;
 // a member asks עוזר AI to mend itself (Moshe 27.11.2026, "תתקן את הטעות הזו אצלך!!"): it cannot, and says so; the request goes to the management
+// a word on the talk itself, not a new question (Moshe's chat, 27.11.2026, 07:46: "לא ענית לי על מה ששאלתי" went to the web and brought the
+// article "אבטחת מידע"; "מה הקשר??? ... תראה את ההודעות הקודמות"). It never goes to the web, the library or a search: it is answered from the talk
+const TALK_FIX = /לא\s+(?:ענית|עונה|ענה|הבנת|הבין|התייחסת)|מה\s+הקשר(?!\s+(?:בין|של|ל))|לא\s+קשור\s+(?:ל(?:מה|שאלה)|בכלל)|(?:זה\s+)?לא\s+(?:על\s+)?מה\s+ש(?:שאלתי|ביקשתי)|(?:תראה|תסתכל|תקרא|תעבור|תבדוק)\s+(?:על\s+|ב)?(?:את\s+)?ה?הודעות|ההודעות\s+הקודמות|^(?:תקן|תתקן)[.!?\s]*$/;
+const TALK_NOTE = "\n\nהחבר אומר שלא ענית על מה ששאל, או שהתשובה לא הייתה קשורה. קרא את ההודעות הקודמות בשיחה, וכתוב במשפט אחד מה הוא שאל. " +
+  "אם אפשר לענות על זה מתוך מה שכבר נקרא ונאמר בשיחה, ענה. אם לא, כתוב בגלוי: ״לא מצאתי על זה מקור, ואני לא יודע.״, והצע במשפט מה אפשר לעשות " +
+  "(למשל: שם הספר והמקום, ואקרא אותו). אל תביא סיכום כללי במקום תשובה, ואל תוסיף קישורים.";
+// "מה כתב [מחבר] על X", "איפה הוא כותב על X" (Moshe 27.11.2026, 07:42: c5564516): a search in the texts, never a summary of the man
+// the author before the verb ("איפה הרמב״ם כותב על…") or after it ("מה כתב הרמב״ם על…"); "הוא" takes him from the talk
+const AUTHOR_ASK = /(?:^|\s)(?:מה|איפה|היכן|האם|באיזה\s+מקום)\s+((?:\S+\s+){0,3}?)(?:כתב|כותב|כתבו|אמר|אומר|פירש|מפרש|מביא|הביא|דיבר|מדבר|דן|דורש)\s+((?:(?!על\s|לגבי\s|בעניין\s|בנוגע\s)\S+\s+){0,4})(?:על|לגבי|בעניין|בנוגע\s+ל)\s*(\S.{1,100})/;
 const FIX_SELF = /(?:תתקן|תקן|לתקן|תשנה|לשנות)\s+(?:את\s+)?(?:(?:ה?טעות|זה|זאת)(?:\s+(?:הזו|הזאת|הזה))?\s+)?(?:אצלך|בעצמך|את\s+עצמך|עצמך|בתוכך|במערכת\s+שלך)|(?:שזה\s+|שהטעות\s+)?לא\s+(?:יחזור|תחזור\s+על\s+(?:זה|הטעות|זאת))|(?:תזכור|תלמד|תפנים)\s+(?:את\s+)?(?:זה|מזה|לפעם\s+הבאה|להבא|לפעמים\s+הבאות)/;
 const AI_FIX_SELF_TEXT = "אני לא יכול לתקן את עצמי: אין לי זיכרון בין שיחות, ואין לי דרך לשנות את איך שאני עובד. העברתי את זה להנהלה, כדי שיתקנו.";
 // what it may never say of itself, taken out of an answer before it is saved (with dropOffer): a sentence that claims a fix, a promise for
@@ -1409,10 +1419,33 @@ Deno.serve(async (req) => {
       }
       const own = String(d?.text || "").trim();
       // "תחפש בויקי" and the like always go to the web, with the subject of the question before it (prevAsk)
-      const what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      let what = WEB_ONLY_ASK.test(mineText) ? "web" : ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
+      // a word on the talk itself ("לא ענית לי על מה ששאלתי", "מה הקשר??"): never the web, the library or a search. Answered from the talk,
+      // by the light model, with the honest "לא מצאתי, ואני לא יודע" when the talk has no answer (Moshe's chat, 27.11.2026, 07:46)
+      const talkFix = TALK_FIX.test(mineText) && !noAnswer;
+      if (talkFix && ["web", "otz", "find", "strong", "answer", "reason", "stats", "catchup"].includes(what)) {
+        what = "talk"; sys = sys.replace(TRIAGE_NOTE, "") + TALK_NOTE; a = null as unknown as Answer; checkOn = false;
+      }
+      // "מה (הוא) כתב על X" (c5564516, bc7e08d3): the texts themselves, through Sefaria's search; nothing found is said plainly
+      let authorAsk = !talkFix && !noAnswer && what !== "otz" && what !== "find" && what !== "site" ? mineText.match(AUTHOR_ASK) : null;
+      // "מה אתה אומר על…", "מה זה אומר על…", "מה אמרו החברים על…" are not an author's writings
+      if (authorAsk && /(?:^|\s)(?:אתה|את|אתם|זה|זאת|אני|אנחנו|החברים|חברים|כאן|באתר)(?=\s|$)/.test(authorAsk[1] + " " + authorAsk[2])) authorAsk = null;
+      if (authorAsk) what = "author";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
+      else if (what === "talk") { /* the light model, below, from the talk itself */ }
+      else if (what === "author" && authorAsk) {
+        try {
+          const aa = await authorAnswer(auth, (authorAsk[1] + " " + authorAsk[2]).replace(/(?:^|\s)(?:הוא|היא|הם|זה|לי|לנו)(?=\s|$)/g, " "), authorAsk[3], turns, mineText, sys.replace(TRIAGE_NOTE, ""), { ...b, gate });
+          a = { text: aa.text, tin: (a?.tin || 0) + aa.tin, tout: (a?.tout || 0) + aa.tout }; readMat = aa.mat || "";
+          if (!aa.mat) checkOn = false;   // the honest "not found" has nothing to check
+        } catch (e) {
+          console.error("author", (e as Error)?.message);
+          a = { text: "לא מצאתי עכשיו מקום בכתבים שמדבר על " + authorAsk[3].replace(/[?!.]+$/, "").slice(0, 80) + ", ואני לא יודע.", tin: a?.tin || 0, tout: a?.tout || 0 };
+          checkOn = false;
+        }
+      }
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
         // its own words, or a plain answer of the light model right after (the same model, without the decision's JSON)
@@ -1454,7 +1487,9 @@ Deno.serve(async (req) => {
           if (ce) console.error("contact", ce.message);
         }
         // the reply is always these words (Moshe 18.11.2026): it promises no fix, only that it was passed on
-        if (!prev) a = { ...a, text: "הבנתי, הועבר לטיפול." };
+        // ("מה הקשר??? דווח על באג, ותראה את ההודעות הקודמות", 27.11): the report is kept, and the answer speaks to the talk itself
+        if (!prev && talkFix) { sys = sys.replace(TRIAGE_NOTE, "") + TALK_NOTE + " בסוף, במשפט קצר, אמור שהעברת את זה להנהלה."; a = null as unknown as Answer; checkOn = false; }
+        else if (!prev) a = { ...a, text: "הבנתי, הועבר לטיפול." };
       } else if (what === "web") {
         // general knowledge (Moshe 27.11.2026): the encyclopedia, read, and the answer from it only; only the question goes out
         // "תחפש בויקי" (Moshe's chat, 27.11.2026, 07:20: the failure bubble): a request with no subject of its own takes it from the member's
@@ -2293,9 +2328,10 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   const score = (t: string) => {
     const tw = vv(t).replace(/\s*\(.*?\)\s*/g, " ").trim().split(/\s+/);
     let n = words.filter((w) => tw.some((x) => x.includes(w))).length;
-    const ini = tw.slice(0, -1).map((x) => x[0]).join("");   // the first letters of the names before the last one
+    // the first letters of the names before the last one ("רמ״ד ואלי"), or of all of them ("רמח״ל" = משה חיים לוצאטו)
+    const ini = tw.slice(0, -1).map((x) => x[0]).join(""), all = tw.map((x) => x[0]).join("");
     // the router sends the words without quote marks ("הרמד ואלי"): a short word may be the abbreviation as well
-    if (ini && [...acr, ...words.filter((w) => w.length <= 4)].some((a) => a === ini || (a.length > 2 && a.slice(1) === ini))) n++;
+    if (ini && [...acr, ...words.filter((w) => w.length <= 4)].some((a) => [ini, all].some((i) => i.length > 1 && (a === i || (a.length > 2 && a.slice(1) === i))))) n++;
     return n;
   };
   const need = Math.min(2, words.length + acr.length);
@@ -2312,7 +2348,8 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   }
   // a title that shares none of the question's words is not about it (27.11: three unrelated rabbis were read, and "not found" came back)
   const near = found.map((t) => ({ t, n: score(t) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.t);
-  let titles = (near.length || words.length + acr.length ? near : found).slice(0, 3);
+  // only an abbreviation and no title fits it: the search's first, which is usually the article it redirects to
+  let titles = (near.length || words.length ? near : found.slice(0, 1)).slice(0, 3);
   if (!titles.length) return [];
   // a disambiguation page ("ואלי") stands for the person: its link that shares two of the question's words (an abbreviation counts) is the article
   const dp = await get({ action: "query", prop: "pageprops", ppprop: "disambiguation", titles: titles.join("|"), redirects: "1" }).catch(() => null);
@@ -2408,12 +2445,15 @@ const WEB_RULES = "ענה על השאלה מתוך המקורות שלפניך �
   "כפי שהם כתובים שם, בלי דעה שלך ובלי פאתוס. כשיש מחלוקת, הצג את הצדדים. העדף מקורות איכותיים (אנציקלופדיות, מוסדות תורניים ואקדמיים, " +
   "ספריות, מאמרים עם מחבר). טענה שמופיעה רק במקור אחד, חלש, או שמסומנת שם כמפוקפקת, כתוב לידה ״לא מאומת״. אל תוסיף דבר שאינו במקורות. " +
   "רוח בית המדרש: אל תביא ביקורת המקרא, כפירה, לגלוג על תורה ומצוות או לשון שאינה מכובדת; אם זה עיקר מה שבמקורות, אמור שלא מצאת מידע מתאים. " +
-  "אם המקורות אינם עוסקים בשאלה עצמה, כתוב רק: ״לא מצאתי מידע אמין על כך.״";
+  "אם המקורות אינם עוסקים בשאלה עצמה, כתוב רק: ״לא מצאתי מידע אמין על כך.״ " +
+  // (Moshe 27.11.2026, 07:42-07:43: "מה הוא כתב על ארץ איטליה" got the encyclopedia's summary of him again; "שיגיב שהוא לא יודע")
+  "גם כשהמקורות עוסקים באדם או בנושא, אבל אין בהם תשובה למה שנשאל עצמו (נשאל מה כתב על עניין מסוים, מתי, איפה, למה), כתוב רק: ״לא מצאתי מידע אמין על כך.״ " +
+  "לעולם אל תכתוב סיכום כללי במקום תשובה.";
 // sites never brought as a source: social networks and video, whatever they say
 const WEB_SKIP = /(?:^|\.)(?:facebook|instagram|tiktok|twitter|x|reddit|youtube|pinterest|threads)\.com$|(?:^|\.)t\.me$/i;
 async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: any = {}): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
-  const notFound = (q: string, tin = 0, tout = 0) => ({ text: "חיפשתי ברשת, ולא מצאתי מידע אמין על " + q.slice(0, 80) + ".", tin, tout });
+  const notFound = (q: string, tin = 0, tout = 0) => ({ text: "חיפשתי ברשת, ולא מצאתי מידע אמין על " + q.slice(0, 80) + ", ואני לא יודע.", tin, tout });
   // the question only: without a member's label ("חבר 3") and without anything after a line break (a quoted talk)
   const q = String(q0 || "").split("\n")[0].replace(/חבר\s+\d{1,4}/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (q.length < 2) return none("לא מצאתי מידע אמין על כך.");
@@ -2444,6 +2484,60 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
     } catch { /* the next layer */ }
   }
   return notFound(q, tin, tout);
+}
+// ---------- "מה כתב [מחבר] על X" (Moshe 27.11.2026, 07:42-07:43, c5564516 + bc7e08d3: "זה לא ענה בכלל על מה ששאלתי… שיגיב שהוא לא יודע") ----------
+// The author from the question, or else from the talk (the article read in the answer before, "[ויקיפדיה: משה דוד ואלי]", or the name in the
+// question before). The subject's words go to Sefaria's search; only places in a book of that author are read, and the answer is written from
+// them only. Nothing there: "לא מצאתי בכתביו שבידי…, ואני לא יודע", with his books in the library when there are such. Never a summary of him
+async function authorAnswer(auth: string, who0: string, topic0: string, turns: Turn[], mine: string, sys: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
+  const plain = (s: string) => s.replace(/["״׳']/g, "").replace(/\s+/g, " ").trim();
+  const topic = topic0.replace(/[?!.]+\s*$/, "").replace(/\s+/g, " ").trim().slice(0, 100);
+  let who = plain(who0).replace(/^(?:ה|רבי\s+|הרב\s+|ר\s+)/, "").trim();
+  if (!who || /^(?:הוא|היא|הם|זה)$/.test(who)) {
+    const talk = String(turns[turns.length - 1]?.content || "");
+    const art = [...talk.matchAll(/\[(?:ויקיפדיה|Wikipedia): ([^\]]{2,60})\]/g)].pop()?.[1] || "";
+    const prev = prevAsk(turns, mine);
+    const named = (prev.match(/(?:רבי|הרב|ר[׳'])\s+((?:[א-ת"״׳']{2,}\s*){1,3})/) || [])[1] || (prev.match(/(?:ה)?([א-ת]{1,4}["״][א-ת])\s+([א-ת]{2,})/) || []).slice(1).join(" ");
+    who = plain(art || named || "");
+  }
+  // an author whose books Sefaria names without him ("משנה תורה, הלכות מלכים" is the רמב״ם)
+  const ALIAS: Record<string, string[]> = { "רמבם": ["משנה תורה", "מורה נבוכים", "רמבם"], "שוע": ["שולחן ערוך"], "מחבר": ["שולחן ערוך"], "רמח": ["רמחל"] };
+  const whoWords = who.split(" ").filter((w) => w.length > 2 && !/^(?:רבי|הרב|רבנו|רבינו)$/.test(w)).flatMap((w) => ALIAS[w] || [w]);
+  const last = whoWords[whoWords.length - 1] || "";
+  const notFound = (extra = "") => ({ text: "לא מצאתי " + (who ? "בכתבים של " + who + " שבידי" : "בכתבים שבידי") + " מקום שמדבר על " + topic + ", ואני לא יודע." + extra, tin: 0, tout: 0 });
+  // his books in the library, by their folder or name: a place there can be read when the member names it
+  let books: string[] = [];
+  try {
+    const B = await otzBooks();
+    if (last && Array.isArray(B?.b)) books = B.b.filter((p: string) => plain(p).includes(last)).map((p: string) => p.split("/").pop()!.replace(/\.txt$/, "")).slice(0, 4);
+  } catch { /* the library is not reachable now */ }
+  const offer = books.length ? "\nבספרייה יש מספריו: " + books.join(", ") + ". אם תכתוב ספר ומקום, אקרא אותו." : "\nאם תכתוב שם של ספר שלו ומקום בו, אקרא אותו.";
+  if (!topic || topic.length < 2) return notFound(offer);
+  // the subject's own words (not "ועל", "של"), and with his name: the places in his books first
+  const core = plain(topic).split(" ").map((w) => w.replace(/^ו(?=[א-ת]{3,})/, "")).filter((w) => w.length > 2 && !/^(?:של|את|עם|זה|הזה|הזו)$/.test(w)).slice(0, 5).join(" ");
+  const search = async (q: string) => {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "search", q, size: 10 }) });
+    const j = await r.json().catch(() => ({}));
+    return Array.isArray(j?.results) ? j.results : [];
+  };
+  let hits: any[] = [];
+  for (const q of [...new Set([last ? last + " " + core : "", core].filter((x) => x.trim().length > 1))]) {
+    const rs = await search(q).catch(() => []);
+    // only his books: the place's name holds his name (Sefaria writes the book with its author, "פירוש ... ואלי")
+    hits = rs.filter((x: any) => !whoWords.length || whoWords.some((w) => plain(String(x.heRef || "") + " " + String(x.ref || "")).includes(w)));
+    if (hits.length) break;
+  }
+  if (!hits.length) return notFound(offer);
+  hits = hits.slice(0, 5);
+  const material = hits.map((x: any, i: number) => "[" + (i + 1) + "] " + x.heRef + "\n" + x.text).join("\n\n");
+  const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine.slice(0, 300) }], sys + "\n\nלפניך קטעים מכתביו של " + (who || "המחבר") +
+    " שנמצאו בחיפוש על " + topic + ". ענה מתוכם בלבד, וציין ליד כל דבר את מספר הקטע. אם אין בהם תשובה למה שנשאל, כתוב רק: ״אין כאן תשובה״.\n\nהקטעים:\n" + material, false, opts);
+  const t = dropFalseFix(String(r.text || "").trim());
+  if (!t || /^אין כאן תשובה/.test(t)) return { ...notFound(offer), tin: r.tin, tout: r.tout };
+  const links = hits.map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")").join("\n");
+  return { text: t + "\n\nמה שקראתי:\n" + links, tin: r.tin, tout: r.tout, mat: material };
 }
 // the one key for Google Search: a site key (GEMINI_API_KEY..._9) whose value ends with the suffix in the settings. Never printed, never kept
 function googleKey(c: any): GKey | null {
