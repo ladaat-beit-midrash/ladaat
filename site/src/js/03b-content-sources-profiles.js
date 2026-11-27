@@ -377,15 +377,57 @@
   // a very long message (a chat message past about 1,500 letters, a forum message past about 6,000) shows its first part, faded at the end,
   // with "להמשך ההודעה". The opening of an article is never folded. Once opened it stays open for this visit.
   var FOLD_CHAT = 1500, FOLD_FORUM = 6000;
+  // where an answer of עוזר AI came from (Moshe 27.11.2026, 07:39): "באותיות קטנות אפורות מתחת למידע". The line "מידע כללי מהרשת:" at its
+  // head, the line "(מתוך ספריית אוצריא: …)" or "(מתוך ספריא: …)", and "מה שקראתי:" with its links leave the body and are drawn under it,
+  // small and grey. In the page only: the server still writes them as before, so the answers already kept look the same way
+  var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא)(?::\s*([^)\n]*))?\)\.?$/;
+  function aiSrcSplit(text) {
+    var lines = String(text || "").split("\n"), keep = [], labels = [], read = "";
+    var at = -1;
+    for (var i = lines.length - 1; i >= 0; i--) if (lines[i].trim() === "מה שקראתי:") { at = i; break; }
+    // "מה שקראתי:" counts only when what follows it is its links (or nothing)
+    if (at !== -1 && lines.slice(at + 1).every(function (l) { return !l.trim() || /^•\s/.test(l.trim()); })) { read = lines.slice(at).join("\n").trim(); lines = lines.slice(0, at); }
+    lines.forEach(function (l) {
+      var x = l.trim(), m;
+      if (x === "מידע כללי מהרשת:") { labels.push("מידע כללי מהרשת"); return; }
+      if ((m = AI_SRC_RE.exec(x))) { labels.push(m[1] + (m[2] ? ": " + m[2].trim() : "")); return; }
+      keep.push(l);
+    });
+    return { body: keep.join("\n").replace(/^\s*\n/, "").replace(/\s+$/, ""), labels: labels, read: read };
+  }
+  function aiSrcFoot(sp) {
+    if (!sp.labels.length && !sp.read) return null;
+    return h("div", { class: "ai-foot" }, sp.labels.length ? h("span", { class: "ai-src", text: sp.labels.join(" · ") }) : null,
+      sp.read ? bodyEl(sp.read, "ai-read") : null);
+  }
+  // "(לא בדקתי)" and "(לא מאומת)" in an answer of עוזר AI (Moshe 27.11.2026, 07:41): one wording, "(– המידע לא אומת)", small and grey,
+  // as the mark "נערך" beside an edited message. In the page only
+  var AI_UNV_RE = /\((?:לא בדקתי|לא מאומת)\)/g;
+  function aiUnverified(el) {
+    var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = tw.nextNode())) { AI_UNV_RE.lastIndex = 0; if (AI_UNV_RE.test(n.nodeValue)) nodes.push(n); }
+    nodes.forEach(function (tn) {
+      var parts = tn.nodeValue.split(AI_UNV_RE), frag = document.createDocumentFragment();
+      parts.forEach(function (s, i) {
+        if (s) frag.appendChild(document.createTextNode(s));
+        if (i < parts.length - 1) frag.appendChild(h("span", { class: "edited ai-unv", text: "(– המידע לא אומת)" }));
+      });
+      tn.parentNode.replaceChild(frag, tn);
+    });
+    return el;
+  }
   function foldBody(p, t) {
-    var el = bodyEl(p.text), text = String(p.text || "");
+    var sp = p.author === AI && !p.deleted ? aiSrcSplit(p.text) : null;
+    var el = bodyEl(sp ? sp.body : p.text), text = String(sp ? sp.body : p.text || "");
+    var foot = sp ? aiSrcFoot(sp) : null;
+    if (sp) aiUnverified(el);
     var article = t && t.kind === "article" && t.posts && t.posts[0] && t.posts[0].id === p.id;
-    if (article || text.length < (t ? FOLD_FORUM : FOLD_CHAT) || (ui.unfold || {})[p.id]) return el;
+    if (article || text.length < (t ? FOLD_FORUM : FOLD_CHAT) || (ui.unfold || {})[p.id]) return foot ? [el, foot] : el;
     el.classList.add("folded");
     var words = text.trim().split(/\s+/).length;
     return h("div", { class: "fold-wrap" }, el, h("button", { class: "act fold-more", type: "button", onclick: function (e) {
       e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
-    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"));
+    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"), foot);
   }
   // the move to the forum: once, the button says it works, and the new discussion opens when it has reached the page
   function toForum(p, btn) {

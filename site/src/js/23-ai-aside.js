@@ -210,7 +210,13 @@
     var body = h("div", { class: "aside-body" },
       log.length ? log.map(function (m, i) {
         var el = h("div", { class: "msg " + (m.role === "user" ? "q" : "a") + (m.pending ? " pending" : ""), id: "ai-msg-" + i });
-        if (m.role === "user" || m.pending || m.failed) el.textContent = m.text; else aiLinked(m, ctx).forEach(function (n) { el.appendChild(n); });
+        if (m.role === "user" || m.pending || m.failed) el.textContent = m.text;
+        else {
+          // the source under the answer, small and grey, and "(– המידע לא אומת)" (Moshe 27.11.2026; aiSrcSplit in 03b), as in the chat and the forum
+          var sp = aiSrcSplit(m.text);
+          aiLinked(Object.assign({}, m, { text: sp.body }), ctx).forEach(function (n) { el.appendChild(n); });
+          aiUnverified(el); var ft = aiSrcFoot(sp); if (ft) el.appendChild(ft);
+        }
         return el;
       }) : [
         h("div", { class: "private-note", text: "שאל את העוזר על הדיון. השיחה כאן פרטית: רק אתה רואה אותה, והיא לא מופיעה בפורום." }),

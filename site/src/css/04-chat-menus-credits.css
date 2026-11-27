@@ -305,3 +305,14 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 /* a member's name in a summary of עוזר AI: a quiet link, a thin underline, no "@" and no tag (Moshe approved, 26.11.2026, Yossi's request) */
 .ai-name { cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; }
 .ai-name:hover { text-decoration-color: currentColor; }
+
+/* where an answer of עוזר AI came from, under it, small and grey (Moshe 27.11.2026, 07:39-07:41): the label, then "מה שקראתי" as a footnote
+   in a book: italic, faint grey, smaller, in the face of the headings; the link in the same grey, a thin underline on hover only */
+.ai-foot { margin-top: 6px; font-size: .74rem; line-height: 1.55; color: var(--muted); white-space: normal; }
+.ai-foot .ai-src { display: block; color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.ai-foot .ai-read { margin: 0; font-family: var(--f-display); font-style: italic; font-size: 1em; color: color-mix(in srgb, var(--muted) 80%, transparent); white-space: normal; }
+.ai-foot .ai-read .md-list { margin: 1px 0 0; padding-inline-start: 1.1rem; }
+.ai-foot .ai-read a, .ai-foot .ai-read a.ext-link { color: inherit; text-decoration: none; border-bottom: 0; }
+.ai-foot .ai-read a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
+.chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
