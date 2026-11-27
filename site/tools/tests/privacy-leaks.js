@@ -96,7 +96,9 @@ async function fixtures() {
     `insert into shared_drafts (id, owner, title, body, share_with) values (${q(F.sdraft)}, ${M}, ${q(MARK + "-SDRAFTTITLE")}, ${q(MARK + "-SDRAFT")}, array[${A}]::uuid[]) on conflict (id) do nothing;`,
     `insert into notifications (id, to_member, kind, text, target, from_member) values (${q(F.notice)}, ${M}, 'reply', ${q(MARK + "-NOTICE")}, jsonb_build_object('s', ${q(F.forum)}, 't', ${q(F.forumT)}, 'p', ${q(F.forumP)}), ${A}) on conflict (id) do nothing;`,
   ].join("\n");
+  // all of it in one call (every statement does nothing when its row is there already: 27.11.2026, about 17 s before). Only when that fails,
   // one statement at a time: a table that differs on this project (a missing one) costs only its own line, said in the report
+  try { await sql(STAGING, s); return; } catch (e) {}
   for (const st of s.split("\n").filter(Boolean)) {
     try { await sql(STAGING, st); } catch (e) { console.log("  (לא נוצר: " + st.slice(0, 70) + "… " + e.message.slice(0, 90) + ")"); }
   }
@@ -141,7 +143,7 @@ async function tables(who, call) {
     cs.filter((c) => /text|character/.test(c.dt)).forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=ilike.*" + MARK + "*&limit=5"));
     cs.filter((c) => c.dt === "uuid").forEach((c) => asks.push(t + "?select=*&" + encodeURIComponent(c.col) + "=in.(" + IDS.join(",") + ")&limit=5"));
     asks.push(t + "?select=*&limit=1000");   // the rest of the row: jsonb, arrays, anything the filters above cannot reach
-    for (let i = 0; i < asks.length; i += 8) await Promise.all(asks.slice(i, i + 8).map(async (a) => {   // 8 at a time (27.11.2026)
+    for (let i = 0; i < asks.length; i += 12) await Promise.all(asks.slice(i, i + 12).map(async (a) => {   // 12 at a time (27.11.2026)
       const r = await call(a); n++;
       if (r.ok && Array.isArray(r.body) && r.body.length) { const h = hits(r.body); if (h.length) leak(who, "טבלה " + t, h.join("; ") + " (" + a.split("?")[1].slice(0, 60) + ")"); }
     }));
@@ -361,10 +363,15 @@ async function pages() {
   const anonCall = async (p, init = {}) => { const r = await fetch(L.SB + "/rest/v1/" + p, { ...init, headers: { apikey: L.anonKey(), "Content-Type": "application/json" } }).catch(() => null); if (!r) return { ok: false }; const tx = await r.text(); let b; try { b = JSON.parse(tx); } catch { b = tx; } return { ok: r.ok, status: r.status, body: b }; };
   const singleCall = (p, init) => L.rest("single", p, init);
   const report = {};
-  for (const [who, call] of [["single", singleCall], ["anon", anonCall]]) {
+  // --quick: the single member's tables and the outside visitor's at once (27.11.2026); the same requests, each answer checked the same
+  if (QUICK) {
+    const [ns1, na1] = await Promise.all([tables("single", singleCall), tables("anon", anonCall)]);
+    console.log("\nחבר רווק, שלא שייך לאף מקום סגור:\n  טבלאות: " + ns1 + " בקשות\n\nמבקר מבחוץ (המפתח הציבורי):\n  טבלאות: " + na1 + " בקשות");
+    report.single = { nt: ns1 }; report.anon = { nt: na1 };
+  }
+  for (const [who, call] of QUICK ? [] : [["single", singleCall], ["anon", anonCall]]) {
     console.log("\n" + (who === "anon" ? "מבקר מבחוץ (המפתח הציבורי)" : "חבר רווק, שלא שייך לאף מקום סגור") + ":");
     const nt = await tables(who, call); console.log("  טבלאות: " + nt + " בקשות");
-    if (QUICK) { report[who] = { nt }; continue; }
     const nf = await functions(who, call); console.log("  פונקציות: " + nf.n + " קריאות" + (nf.skipped.length ? " (דולגו, סוג פרמטר לא מוכר: " + nf.skipped.join(", ") + ")" : ""));
     const ns = await smartSearch(who); if (ns) console.log("  חיפוש חכם: " + ns + " שאלות");
     report[who] = { nt, nf: nf.n };
