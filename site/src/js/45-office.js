@@ -92,6 +92,20 @@
       OFFICE.sig = s; officePaintThread(); officeBadges();
     }, function () { OFFICE.busy = false; });
   }, 5000);
+  // "the map is open" (Moshe 27.11.2026, through the chief manager): while the page is open and in front, a small mark in settings
+  // 'office_open' every 30 seconds; the chief manager's watcher then looks every 5 seconds, and every 30 otherwise. Closing the page
+  // or leaving it behind another tab just stops the mark, nothing is deleted. Members never read it (update-253).
+  var OFFICE_BEAT = { at: 0, busy: false };
+  function officeBeat() {
+    if (ui.space !== "__office" || !LIVE || !isAdmin() || OFFICE_BEAT.busy || document.visibilityState !== "visible") return;
+    if (Date.now() - OFFICE_BEAT.at < 29000 || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    OFFICE_BEAT.busy = true;
+    window.LADAAT_DB.client.from("settings").upsert({ key: "office_open", value: { at: new Date().toISOString(), by: state.me } }).then(function (r) {
+      OFFICE_BEAT.busy = false; if (!(r && r.error)) OFFICE_BEAT.at = Date.now();
+    }, function () { OFFICE_BEAT.busy = false; });
+  }
+  setInterval(officeBeat, 5000);
+  document.addEventListener("visibilitychange", officeBeat);
   function officeSend() {
     var body = String(OFFICE.draft || "").trim(), id = OFFICE.sel, task = OFFICE.asTask;
     if (!body || OFFICE.sending) return;

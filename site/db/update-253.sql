@@ -2,6 +2,7 @@
 -- הראשי, ולכתוב לו ולהתכתב. או עם כל מחלקה או תת מחלקה… ושהעיצוב שם יהיה בהתאם לעיצוב של המפה".
 --   1. office_chat: a conversation with every part of the map. The management writes only as 'moshe'; the office's answers
 --      ('office') and the mark "המנהל קיבל" (status 'seen') are written only by the server (service_role), that is the chief manager.
+--   1b. settings 'office_open': a mark that the page is open, for the watcher's pace. Members do not read it.
 --   2. settings 'office_map' in its full shape: the way to the live site, the owner, the chief manager and the watcher, the departments
 --      and their sub-departments, each with an id ('chief', 'design', 'design.greet', 'qa.nightly'). No file paths, no session ids.
 --      Only the shape of update-252 is replaced: a map the chief manager already wrote in the new shape stays as it is.
@@ -29,6 +30,12 @@ create policy "management reads the office chat" on public.office_chat for selec
 drop policy if exists "management writes to the office" on public.office_chat;
 create policy "management writes to the office" on public.office_chat for insert
   with check (public.is_admin() and side = 'moshe' and status = 'new' and by_id = (select auth.uid()));
+
+-- 1b. "the map is open": while the page is open and in front, it writes settings 'office_open' { at, by } every 30 seconds (the
+-- management's own write policy on settings); the chief manager's watcher looks every 5 seconds while 'at' is fresh. Members read
+-- neither this nor the map.
+drop policy if exists "members read settings" on public.settings;
+create policy "members read settings" on public.settings for select using (public.is_member() and key not in ('office_map', 'office_open'));
 
 -- 2. the full map, in place of the shape of update-252
 with m as (select $json$
