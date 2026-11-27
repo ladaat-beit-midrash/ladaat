@@ -198,9 +198,12 @@ const CASES = {
     assert.strictEqual(note[0].payload.place, "never live · Edge 130 / Windows");
     rest.client.liveCut = false;   // the network lets it through again: the next try connects and the beat stops
     const back = rest.client.opened; await until(() => rest.client.opened > back, 8000);
-    await new Promise((r) => setTimeout(r, 100));   // the connection's answer, and a read that was already on its way
-    const after = reads; await new Promise((r) => setTimeout(r, 120));
-    assert(reads - after <= 0, "הקצב נעצר כשהחיבור חזר");
+    // the beat stops: waited for as a state, a quiet stretch of 250 ms with no read (more than 8 beats of 30 s, here 30 ms each), up to 8 s.
+    // Not "no read in a fixed 120 ms after a fixed 100 ms": beside three browsers the connection's answer and a read already on its way came
+    // late, inside the count (the deploy of 12:33, 27.11.2026). A beat that never stops never leaves 250 ms quiet, and fails as before
+    const after = reads; let last = reads, lastAt = Date.now();
+    const quiet = await until(() => { if (reads !== last) { last = reads; lastAt = Date.now(); } return Date.now() - lastAt >= 250; }, 8000);
+    assert(quiet, "הקצב נעצר כשהחיבור חזר: עוד " + (reads - after) + " קריאות");
   },
   "צ'אט מול העיניים וחיבור חסום: קריאה קלה כל 5 שניות, הודעה חדשה מגיעה במקום, בלי קריאה מלאה": async () => {
     const w = world(), { DB, rest } = site(w.T, 90, 1000, { liveInPlace: true }); const st = await DB.load(ME); DB.remember(st);
