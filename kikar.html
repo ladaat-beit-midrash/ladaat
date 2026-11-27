@@ -4850,6 +4850,20 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 @keyframes ofm-rec { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .ofm-rec-dot { animation: none; } }
 .ofm-audio { display: block; width: 100%; height: 32px; margin-top: 6px; }
+/* the side bar on this page (Moshe 27.11.2026: "הסרגל הימני זז, ׳נדחק׳ הצידה, והוא רק ׳יציץ׳ מעט, עם אופציה לשלוף אותו"): a narrow strip at the
+   edge; out over the page on hover, by the keyboard, or by a click on the strip (.ofm-out), back on a click outside it. The map takes the width */
+.app.ofm-peek { grid-template-columns: minmax(0, 1fr) !important; padding-inline-start: 22px; }
+.app.ofm-peek > #side { position: fixed !important; inset-inline-end: auto; right: 0 !important; left: auto !important; top: var(--ofm-side-top, 12px) !important; bottom: 12px !important; width: 270px; max-height: none !important; height: auto !important;
+  z-index: 60; overflow-y: auto; background: var(--bg); border: 1px solid var(--line); border-inline-end: 0; border-radius: 10px 0 0 10px;
+  box-shadow: 0 12px 30px -18px rgb(15 23 42 / .35); transform: translateX(calc(100% - 14px)); transition: transform .22s cubic-bezier(.2, .7, .2, 1); }
+.app.ofm-peek > #side > * { opacity: 0; transition: opacity .16s ease; }
+.app.ofm-peek > #side::before { content: ""; position: absolute; top: 50%; left: 4px; width: 4px; height: 44px; margin-top: -22px; border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 30%, var(--line)); transition: opacity .16s ease; }
+.app.ofm-peek > #side:hover, .app.ofm-peek > #side:focus-within, .app.ofm-peek > #side.ofm-out { transform: none; }
+.app.ofm-peek > #side:hover > *, .app.ofm-peek > #side:focus-within > *, .app.ofm-peek > #side.ofm-out > * { opacity: 1; }
+.app.ofm-peek > #side:hover::before, .app.ofm-peek > #side:focus-within::before, .app.ofm-peek > #side.ofm-out::before { opacity: 0; }
+.app.ofm-peek > #side:not(:hover):not(:focus-within):not(.ofm-out) { cursor: pointer; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) { .app.ofm-peek > #side, .app.ofm-peek > #side > * { transition: none; } }
 </style>
 
 <div dir="rtl" lang="he">
@@ -24688,7 +24702,36 @@ function renderThreadBody(s, t) {
   }
   // the frame's width, from the page it is drawn into (its padding, the side panel and the gap between them)
   function officeAvail() { var el = document.getElementById("main"); return el && el.clientWidth ? el.clientWidth - 44 - 320 - 22 - 2 : 0; }
+  // ---- the side bar on this page (Moshe 27.11.2026: "כשפותחים את מפת המשרד, הסרגל הימני זז, ׳נדחק׳ הצידה, והוא רק ׳יציץ׳ מעט, עם אופציה
+  // לשלוף אותו"): folded to a narrow strip at the edge, out over the page on hover or a click on the strip, back on a click outside it.
+  // The map takes the width. Leaving the page brings the bar back as it was (the class goes as soon as the page is no longer drawn) ----
+  function officeSideTop() {
+    // where the bar used to start: the top of the page's own area, under the top bar; once that scrolls away, 12 pixels from the top
+    var app = document.querySelector(".app");
+    if (app) app.style.setProperty("--ofm-side-top", Math.max(12, Math.round(app.getBoundingClientRect().top + 16)) + "px");
+  }
+  function officeSide(on) {
+    var app = document.querySelector(".app"), side = document.getElementById("side");
+    if (!app) return;
+    if (on === app.classList.contains("ofm-peek")) { if (on) officeSideTop(); return; }
+    app.classList.toggle("ofm-peek", on);
+    if (side && !on) side.classList.remove("ofm-out");
+    if (on) officeSideTop(); else app.style.removeProperty("--ofm-side-top");
+  }
+  (function () {
+    var main = document.getElementById("main"), sc = document.getElementById("scroller");
+    if (main && window.MutationObserver) new MutationObserver(function () { if (ui.space !== "__office") officeSide(false); }).observe(main, { childList: true });
+    (sc || window).addEventListener("scroll", function () { if (ui.space === "__office") officeSideTop(); }, { passive: true });
+    window.addEventListener("resize", function () { if (ui.space === "__office") officeSideTop(); });
+    document.addEventListener("click", function (e) {
+      var side = document.getElementById("side"), app = document.querySelector(".app.ofm-peek");
+      if (!side || !app) return;
+      if (side.contains(e.target)) { if (!side.classList.contains("ofm-out")) side.classList.add("ofm-out"); return; }
+      side.classList.remove("ofm-out");
+    }, true);
+  })();
   function renderOffice() {
+    officeSide(true);
     officeLoad(false);
     var m = officeMap();
     var bar = h("div", { class: "ofm-bar" },

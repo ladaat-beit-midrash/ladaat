@@ -387,7 +387,36 @@
   }
   // the frame's width, from the page it is drawn into (its padding, the side panel and the gap between them)
   function officeAvail() { var el = document.getElementById("main"); return el && el.clientWidth ? el.clientWidth - 44 - 320 - 22 - 2 : 0; }
+  // ---- the side bar on this page (Moshe 27.11.2026: "כשפותחים את מפת המשרד, הסרגל הימני זז, ׳נדחק׳ הצידה, והוא רק ׳יציץ׳ מעט, עם אופציה
+  // לשלוף אותו"): folded to a narrow strip at the edge, out over the page on hover or a click on the strip, back on a click outside it.
+  // The map takes the width. Leaving the page brings the bar back as it was (the class goes as soon as the page is no longer drawn) ----
+  function officeSideTop() {
+    // where the bar used to start: the top of the page's own area, under the top bar; once that scrolls away, 12 pixels from the top
+    var app = document.querySelector(".app");
+    if (app) app.style.setProperty("--ofm-side-top", Math.max(12, Math.round(app.getBoundingClientRect().top + 16)) + "px");
+  }
+  function officeSide(on) {
+    var app = document.querySelector(".app"), side = document.getElementById("side");
+    if (!app) return;
+    if (on === app.classList.contains("ofm-peek")) { if (on) officeSideTop(); return; }
+    app.classList.toggle("ofm-peek", on);
+    if (side && !on) side.classList.remove("ofm-out");
+    if (on) officeSideTop(); else app.style.removeProperty("--ofm-side-top");
+  }
+  (function () {
+    var main = document.getElementById("main"), sc = document.getElementById("scroller");
+    if (main && window.MutationObserver) new MutationObserver(function () { if (ui.space !== "__office") officeSide(false); }).observe(main, { childList: true });
+    (sc || window).addEventListener("scroll", function () { if (ui.space === "__office") officeSideTop(); }, { passive: true });
+    window.addEventListener("resize", function () { if (ui.space === "__office") officeSideTop(); });
+    document.addEventListener("click", function (e) {
+      var side = document.getElementById("side"), app = document.querySelector(".app.ofm-peek");
+      if (!side || !app) return;
+      if (side.contains(e.target)) { if (!side.classList.contains("ofm-out")) side.classList.add("ofm-out"); return; }
+      side.classList.remove("ofm-out");
+    }, true);
+  })();
   function renderOffice() {
+    officeSide(true);
     officeLoad(false);
     var m = officeMap();
     var bar = h("div", { class: "ofm-bar" },

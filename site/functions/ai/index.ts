@@ -1053,15 +1053,31 @@ Deno.serve(async (req) => {
       let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
       const model = /^[a-z0-9.\-]+$/.test(b1.geminiModel || "") ? b1.geminiModel : GEMINI_DEFAULT;
       const mime = m[2] === "m4a" ? "audio/mp4" : "audio/" + m[2];
-      const { j: jo } = await geminiFetch(gateOf(admin, me, "voice", c1, { cap: await memberCapNow(admin, L1.perMember) }), model, {
-        systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
-        contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
-        generationConfig: { maxOutputTokens: 4000 },
-      }, bytes.length / 90 + 1000);
-      const tx = cleanAI((jo.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 3900);
+      // Gemini first; when it is busy or fails, Whisper (large-v3) on Groq, free too, by the same key as the transcription contest
+      // (the chief manager, 27.11.2026). The recording itself stays in the bucket either way, to be heard
+      let tx = "", jo: any = null, provider = "gemini";
+      try {
+        ({ j: jo } = await geminiFetch(gateOf(admin, me, "voice", c1, { cap: await memberCapNow(admin, L1.perMember) }), model, {
+          systemInstruction: { parts: [{ text: PROMPTS.transcribe }] },
+          contents: [{ role: "user", parts: [{ inlineData: { mimeType: mime, data: btoa(bin) } }, { text: "תמלל את ההקלטה." }] }],
+          generationConfig: { maxOutputTokens: 4000 },
+        }, bytes.length / 90 + 1000));
+        tx = cleanAI((jo.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim().slice(0, 3900);
+      } catch (_e) { tx = ""; }
+      if (!tx && Deno.env.get("GROQ_API_KEY")) {
+        try {
+          const fd = new FormData();
+          fd.append("file", new Blob([bytes], { type: mime }), "audio." + m[2]);
+          fd.append("model", "whisper-large-v3"); fd.append("language", "he"); fd.append("response_format", "json");
+          fd.append("prompt", "גמרא, סוגיא, רש״י, תוספות, הלכה, ברייתא, משנה, תהילים, הקב״ה, ה׳, הכא במאי עסקינן, נפקא מינה, קושיא, תירוץ, סברא");
+          const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + Deno.env.get("GROQ_API_KEY") }, body: fd, signal: AbortSignal.timeout(120000) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) { tx = String(j.text || "").trim().slice(0, 3900); provider = "groq"; }
+        } catch (_e) { /* both failed: the page sends the recording with a line that it has no text */ }
+      }
       if (!tx) return reply({ error: "לא נשמע בהקלטה דיבור שאפשר לתמלל" }, 422);
-      await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jo.usageMetadata?.promptTokenCount || 0, tout: jo.usageMetadata?.candidatesTokenCount || 0, provider: "gemini" });
-      return reply({ text: tx, provider: "gemini", credits: 0, usd: 0 });
+      await admin.rpc("ai_charge", { member: me, kind: "voice", credits: 0, usd: 0, tin: jo?.usageMetadata?.promptTokenCount || 0, tout: jo?.usageMetadata?.candidatesTokenCount || 0, provider });
+      return reply({ text: tx, provider, credits: 0, usd: 0 });
     }
     const kind = String(body.kind || "ask");
     // the member's own closed forums for the monthly summary (update-82): asked quietly on a visit, two forums at most each time.
