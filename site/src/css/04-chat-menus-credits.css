@@ -316,3 +316,25 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-foot .ai-read a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
+/* "עזר לי" / "לא עזר" under an answer of עוזר AI (Moshe 27.11.2026, direction 2): an icon and a quiet word, as "השב" and "ציטוט", seen on hover;
+   a mark already given stays, quiet. "מה היה חסר?" is one thin line, no frame */
+.ai-fb { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: .74rem; opacity: 0; transition: opacity .15s; }
+.bubble:hover .ai-fb, .post:hover .ai-fb, .msg.a:hover .ai-fb, .ai-fb.set, .ai-fb:focus-within { opacity: 1; }
+.ai-fb .act { display: inline-flex; align-items: center; gap: 4px; padding: 0; background: none; border: 0; font: inherit; font-size: .74rem; color: color-mix(in srgb, var(--muted) 85%, transparent); cursor: pointer; }
+.ai-fb .act:hover, .ai-fb .act.on { color: var(--accent); }
+.ai-fb .act .ic { width: 13px; height: 13px; }
+.ai-fb-thanks { font-style: italic; color: color-mix(in srgb, var(--muted) 80%, transparent); }
+.ai-fb-miss { display: flex; align-items: baseline; gap: 12px; margin-top: 6px; font-size: .78rem; }
+.ai-fb-miss input { width: 230px; padding: 2px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font: inherit; font-size: .8rem; outline: none; box-shadow: none; }
+.ai-fb-miss input:focus { border-bottom-color: var(--line-strong); }
+.ai-fb-miss .act { padding: 0; background: none; border: 0; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
+.ai-fb-miss .act:hover { color: var(--accent); }
+.ai-fb-note { margin-top: 4px; font-size: .7rem; color: color-mix(in srgb, var(--muted) 70%, transparent); }
+@media (prefers-reduced-motion: reduce) { .ai-fb { transition: none; } }
+/* the management's weekly summary, under the page of עוזר AI: lines, no boxes */
+.ai-fbw { margin-top: 34px; }
+.ai-fbw h3 { margin: 0 0 2px; font-size: 1rem; font-weight: 600; color: var(--accent); }
+.ai-fbw-nums { display: flex; gap: 28px; margin: 10px 0; font-size: .9rem; } .ai-fbw-nums b { color: var(--accent); font-weight: 600; }
+.ai-fbw-list { list-style: none; margin: 0; padding: 0; }
+.ai-fbw-list li { display: grid; grid-template-columns: 1fr auto; gap: 16px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .88rem; }
+.ai-fbw-q { font-size: .78rem; color: var(--muted); }

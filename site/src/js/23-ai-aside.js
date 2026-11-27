@@ -87,7 +87,34 @@
         row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?", true); }),
         row("הקלטה או סרטון קצר", "לפעמים קל יותר לומר או להראות: הקלטה, או סרטון קצר בהדבקה.", function () { aiChatWith(); }),
         row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
-        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })));
+        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })),
+      isAdmin() && LIVE ? aiFbWeekEl() : null);
+  }
+  // the management's weekly summary of "עזר לי" / "לא עזר" (update-256, ai_feedback_week; Moshe approved the tool with a weekly summary,
+  // 27.11.2026): three numbers and what members wrote was missing, each with a quiet link to the answer. Here, under the page of עוזר AI,
+  // for the management only; "ניהול" leads here too (26a)
+  var aiFbWeek = null;
+  function aiFbWeekEl() {
+    if (!aiFbWeek && window.LADAAT_DB && window.LADAAT_DB.client) {
+      aiFbWeek = { loading: true };
+      window.LADAAT_DB.client.rpc("ai_feedback_week").then(function (r) { aiFbWeek = (r && r.data) || { failed: true }; if (ui.space === "__ai") renderMain(); }, function () { aiFbWeek = { failed: true }; });
+    }
+    var w = aiFbWeek || {};
+    if (w.loading) return h("section", { class: "ai-fbw", id: "ai-fbw" }, h("h3", { text: "עוזר AI השבוע" }), h("p", { class: "ai-hub-line", text: "טוען…" }));
+    if (w.failed) return h("section", { class: "ai-fbw", id: "ai-fbw" }, h("h3", { text: "עוזר AI השבוע" }), h("p", { class: "ai-hub-line", text: "לא הצלחתי לטעון את הסיכום כרגע." }));
+    var day = function (at) { var d = new Date(at); return d.toDateString() === new Date().toDateString() ? "היום" : ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"][d.getDay()]; };
+    return h("section", { class: "ai-fbw", id: "ai-fbw" },
+      h("h3", { text: "עוזר AI השבוע" }),
+      h("p", { class: "ai-hub-line", text: "מה החברים סימנו על התשובות בשבעת הימים האחרונים. רק ההנהלה רואה את זה, ובלי חשבון הבדיקה." }),
+      h("div", { class: "ai-fbw-nums" }, h("span", null, "עזר ", h("b", { text: String(w.up || 0) })), h("span", null, "לא עזר ", h("b", { text: String(w.down || 0) })),
+        h("span", null, "כתבו מה היה חסר ", h("b", { text: String(w.wrote || 0) }))),
+      (w.items || []).length ? h("ul", { class: "ai-fbw-list" }, w.items.map(function (x) {
+        // a member's own chat with עוזר AI is his alone: it is named, and not opened from here
+        var own = !x.t && x.space === "עוזר AI";
+        var where = x.place === "aside" ? "בחלונית שליד דיון" : own ? "בצ'אט של חבר עם עוזר AI" : x.title ? "בדיון ״" + x.title + "״" : x.space ? "ב" + x.space : "בצ'אט";
+        return h("li", null, h("div", null, h("div", { text: "״" + x.missing + "״" }), h("div", { class: "ai-fbw-q", text: where + " · " + day(x.at) })),
+          x.p && !own && space(x.s) ? h("button", { class: "act", type: "button", onclick: function () { go(x.s, x.t || null, x.p); } }, "לתשובה") : null);
+      })) : null);
   }
   // the members' names in a summary of עוזר AI, each a quiet link to the member's card (Moshe approved Yossi's suggestion, 25.11.2026): the
   // same hover card and click as a tag, with no "@", no tag and no notification. Only a full name (two words or more), whole, of a member
@@ -216,6 +243,16 @@
           var sp = aiSrcSplit(m.text);
           aiLinked(Object.assign({}, m, { text: sp.body }), ctx).forEach(function (n) { el.appendChild(n); });
           aiUnverified(el); var ft = aiSrcFoot(sp); if (ft) el.appendChild(ft);
+          // "עזר לי" / "לא עזר" (update-256): here the answer is not a message, so the mark is kept as place "aside", once, and then changed
+          var fb = aiFbEl("aside:" + ctx.key + ":" + i, m.fb || null, function (row, next) {
+            m.fb = next; save();
+            if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client) return Promise.resolve(true);
+            var q = window.LADAAT_DB.client.from("ai_feedback");
+            var go1 = m.fbId ? q.update({ helped: row.helped, missing: row.missing }).eq("id", m.fbId)
+              : q.insert({ helped: row.helped, missing: row.missing, place: "aside" }).select("id").single();
+            return go1.then(function (r) { if (r && r.data && r.data.id) { m.fbId = r.data.id; save(); } return !(r && r.error); }, function () { return false; });
+          }, function () { renderAside(); });
+          [].concat(fb).forEach(function (n) { if (n) el.appendChild(n); });
         }
         return el;
       }) : [

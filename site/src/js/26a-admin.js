@@ -526,6 +526,8 @@
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
         K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+        // "עזר לי" / "לא עזר" (update-256, Moshe 27.11.2026): the weekly summary, under the page of עוזר AI (23, aiFbWeekEl)
+        K("מה סימנו על עוזר AI השבוע", "עזר ולא עזר, ומה החברים כתבו שהיה חסר", function () { go("__ai"); setTimeout(function () { var x = document.getElementById("ai-fbw"); if (x) x.scrollIntoView({ block: "start" }); }, 300); }, 0, LIVE),
         K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
       F("faults", "תקלות ופניות", "מה שהחברים כותבים להנהלה, והתקלות באתר ומה שתוקן", [
         K("תקלות ותיקונים", "דיווחי החברים על תקלות, מה שהאתר נתקל בו, ומה כבר תוקן. בחלון אחד", function () { go("__bugs"); }),

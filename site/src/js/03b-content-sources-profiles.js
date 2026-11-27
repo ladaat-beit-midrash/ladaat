@@ -416,6 +416,61 @@
     });
     return el;
   }
+  // "עזר לי" and "לא עזר" under an answer of עוזר AI (Moshe 27.11.2026, direction 2 of the mockup): a thin icon and a quiet word, as "השב"
+  // and "ציטוט", seen on hover. "לא עזר" opens one quiet line, "מה היה חסר?", and says that only the management sees it (update-256,
+  // ai_feedback; the management reads ai_feedback_week). A mark is the member's own, and nobody else sees it. In the window beside a
+  // discussion (23) the same row, with place "aside" and no message
+  var AI_FB = { mine: null, open: null, text: {} };
+  function aiFbLoad() {
+    if (AI_FB.mine || !LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    AI_FB.mine = {};
+    window.LADAAT_DB.client.from("ai_feedback").select("post_id, helped, missing").not("post_id", "is", null).order("at", { ascending: false }).limit(1000)
+      .then(function (r) { (r && r.data || []).forEach(function (x) { AI_FB.mine[x.post_id] = { helped: x.helped, sent: !!x.missing }; }); if ((r && r.data || []).length) renderMain(); });
+  }
+  function aiFbSave(row) {
+    if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client) return Promise.resolve(true);
+    var q = window.LADAAT_DB.client.from("ai_feedback");
+    return (row.post_id ? q.upsert(row, { onConflict: "post_id,member_id" }) : q.insert(row)).then(function (r) { return !(r && r.error); }, function () { return false; });
+  }
+  // key: the message's id, or the window's own key; on: { helped, sent }; save(row) keeps it; redraw draws the place again
+  function aiFbEl(key, on, save, redraw) {
+    var thumb = function (down) { var s = icon("like"); if (down) s.style.transform = "scaleY(-1)"; return s; };
+    function mark(helped) {
+      if (on && on.helped === helped && !(helped === false && AI_FB.open !== key)) return;
+      var next = { helped: helped, sent: false };
+      AI_FB.open = helped ? null : key;
+      save({ helped: helped, missing: "" }, next).then(function (ok) { if (!ok) toast("לא הצלחתי לשמור את הסימון. אפשר לנסות שוב."); });
+      redraw();
+    }
+    var row = h("div", { class: "ai-fb" + (on ? " set" : "") },
+      h("button", { class: "act" + (on && on.helped ? " on" : ""), type: "button", "aria-pressed": on && on.helped ? "true" : "false", onclick: function () { mark(true); } }, thumb(false), "עזר לי"),
+      h("button", { class: "act" + (on && on.helped === false ? " on" : ""), type: "button", "aria-pressed": on && on.helped === false ? "true" : "false", onclick: function () { mark(false); } }, thumb(true), "לא עזר"),
+      on && on.sent ? h("span", { class: "ai-fb-thanks", text: "תודה, זה הגיע להנהלה." }) : null);
+    if (AI_FB.open !== key || !on || on.helped !== false || on.sent) return row;
+    var inp = h("input", { type: "text", maxlength: 600, placeholder: "מה היה חסר? אפשר גם לא לכתוב", "aria-label": "מה היה חסר", value: AI_FB.text[key] || "",
+      oninput: function (e) { AI_FB.text[key] = e.target.value; },
+      onkeydown: function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } if (e.key === "Escape") { AI_FB.open = null; redraw(); } } });
+    function send() {
+      var t = String(AI_FB.text[key] || "").trim().slice(0, 600);
+      if (!t) { AI_FB.open = null; redraw(); return; }
+      save({ helped: false, missing: t }, { helped: false, sent: true }).then(function (ok) { if (!ok) toast("לא הצלחתי לשלוח. אפשר לנסות שוב."); });
+      AI_FB.open = null; delete AI_FB.text[key]; redraw();
+    }
+    setTimeout(function () { if (inp.isConnected && document.activeElement !== inp) inp.focus(); }, 0);
+    return [row, h("div", { class: "ai-fb-miss" }, inp,
+      h("button", { class: "act", type: "button", onclick: send }, "שליחה"),
+      h("button", { class: "act", type: "button", onclick: function () { AI_FB.open = null; redraw(); } }, "לא עכשיו")),
+      h("div", { class: "ai-fb-note", text: "רק ההנהלה רואה את זה." })];
+  }
+  function aiFbRow(p) {
+    if (p.author !== AI || p.deleted || p.pending || !state.me || !FEATURES.ai) return null;
+    aiFbLoad();
+    var on = AI_FB.mine && AI_FB.mine[p.id];
+    return aiFbEl(p.id, on, function (row, next) {
+      (AI_FB.mine = AI_FB.mine || {})[p.id] = next;
+      return aiFbSave({ post_id: p.id, helped: row.helped, missing: row.missing, place: "post" });
+    }, function () { renderMain(); });
+  }
   function foldBody(p, t) {
     var sp = p.author === AI && !p.deleted ? aiSrcSplit(p.text) : null;
     var el = bodyEl(sp ? sp.body : p.text), text = String(sp ? sp.body : p.text || "");
@@ -556,7 +611,7 @@
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "הוספת מפתח AI אישי"))
       : aiT && /^המכסה של המפתח שלך נגמרה להיום/.test(aiT)
       ? h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn btn-main sm", type: "button", onclick: function () { go("__aikey"); } }, "למפתחות שלי")) : null);
-    return [voiceOnly(p) ? null : foldBody(p, t), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null,
+    return [voiceOnly(p) ? null : foldBody(p, t), aiFbRow(p), keyCta, sourcesEl(p), pollEl(p), attachmentsEl(p), p.edited && p.edited - (p.ts || 0) > EDIT_GRACE ? h("span", { class: "edited", title: "נערך " + ago(p.edited), text: "נערך" }) : null, p.viaMail ? h("span", { class: "edited", text: "נשלח במייל" }) : null,
       // a report given to עוזר AI in its chat and fixed: a quiet mark on the member's own message instead of a reply (update-244, Moshe 26.11.2026)
       p.doneAt ? h("span", { class: "edited done-mark", title: "טופל " + ago(p.doneAt) }, icon("check"), " טופל") : null];
   }
