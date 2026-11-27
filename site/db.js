@@ -366,7 +366,17 @@
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
-    if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; loadGen++; }
+    // the older history this member already read on demand (a chat scrolled far up, a forum's older discussions) is kept through a full read
+    // that only came back to the server (a reconnect, back online, an hour away): it was dropped, the side panel lost the message its
+    // window began at and threw the reader to the last messages (27.11.2026, "P live up", a jump of a whole screen), and a forum lost its
+    // older discussions. When what this member may see changed (access_changes, an invitation taken back, the hide signal) it all goes, as before
+    // Only rows that meet the new read without a gap: the page was in step with the server (syncPoint) within the new read's days, so
+    // everything from its older rows up to now is held or comes now. Not from the copy kept in the browser (no syncPoint): it may be days
+    // old, and the messages between it and the new read's days would be missing in the middle of a talk
+    var newSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000);
+    var held = RECENT_DAYS && raw && meNow === meId && !dropHeld && syncPoint && syncPoint > newSince ? { complete: complete, threads: raw.threads, posts: raw.posts, reactions: raw.reactions } : null;
+    dropHeld = false;
+    if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; if (!held) loadGen++; }
     // without this member's sign-in every read goes out as a visitor's and is refused: wait for the connection and the renewal instead
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     needFull = false; fullAt = Date.now();
@@ -389,6 +399,7 @@
       names.forEach(function (t, i) { lists[i].forEach(function (row) { r[t].set(keyOf(t, row), row); }); });
       // a new visit asks again about what the database refused last time, in case the reason has passed
       if (meNow !== meId) { meNow = meId; var kept = queue(); kept.forEach(function (x) { if (x.state === "refused") { x.state = "wait"; x.why = ""; } }); queueWrite(kept); }
+      if (held) keepHeld(r, held);
       raw = r;
     } finally { loading--; }
     // what arrived while the tables were being read goes in again, on top
@@ -423,6 +434,26 @@
 
   // what changed since the last read, for the four big tables; the small ones are read whole. Ends like load(): a rebuilt state
   var MUST_READ_ALL = {}, hashOf = new Map();
+  // a full read is coming because what this member may see changed: nothing held of the older history is kept through it (keepHeld)
+  var dropHeld = false;
+  // the older rows held before a full read, put back into its new tables: only what the new read still allows around them (the place is
+  // there, the discussion is there, the message is there), and only what is older than the new read's days (the rest it brought itself)
+  function keepHeld(r, h) {
+    var since = recentSince, has = function (t, id) { return r[t] && r[t].has(String(id)); };
+    if (h.threads) h.threads.forEach(function (row, k) { if (!r.threads.has(k) && has("spaces", row.space_id) && String(row.created_at) < since) r.threads.set(k, row); });
+    if (h.posts) h.posts.forEach(function (row, k) {
+      if (r.posts.has(k) || String(row.created_at) >= since || !has("spaces", row.space_id)) return;
+      if (row.thread_id && !has("threads", row.thread_id)) return;
+      r.posts.set(k, row);
+    });
+    if (h.reactions) h.reactions.forEach(function (row, k) { if (!r.reactions.has(k) && has("posts", row.post_id)) r.reactions.set(k, row); });
+    // what was read whole stays read whole, where it is still there
+    var c = h.complete || {};
+    Object.keys(c.chats || {}).forEach(function (id) { if (has("spaces", id)) complete.chats[id] = c.chats[id]; });
+    Object.keys(c.lists || {}).forEach(function (id) { if (has("spaces", id)) complete.lists[id] = c.lists[id]; });
+    Object.keys(c.cursor || {}).forEach(function (id) { if (has("spaces", id)) complete.cursor[id] = c.cursor[id]; });
+    Object.keys(c.threads || {}).forEach(function (id) { if (has("threads", id)) complete.threads[id] = c.threads[id]; });
+  }
   // the list of deletions holds a SHA-256 fingerprint of each key (update-58.sql), so it says nothing to anyone who does not have the row;
   // the page finds its own rows by fingerprinting the keys it holds, once each
   async function fingerprint(key) {
@@ -462,7 +493,7 @@
     if (!syncPoint || !raw) return MUST_READ_ALL;
     var from = syncPoint, me = raw.profiles.get(String(meNow));
     // a change in what this member may see (a membership, a status, a closed or married tag, a removal) cannot be read as "what changed"
-    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) return MUST_READ_ALL;
+    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { dropHeld = true; return MUST_READ_ALL; }
     var small = TABLES.concat(me && me.is_admin ? ADMIN_TABLES : []).filter(function (t) { return !DELTA_TABLES[t]; });
     var big = Object.keys(DELTA_TABLES);
     var changed = await Promise.all(big.map(function (t) {
@@ -1983,7 +2014,7 @@
   async function pollLight() {
     var from = syncPoint;
     if (!from || !raw) return onLive(true);
-    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { needFull = true; return onLive(true); }
+    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { needFull = true; dropHeld = true; return onLive(true); }
     var big = Object.keys(DELTA_TABLES), any = false;
     var changed = await Promise.all(big.map(function (t) {
       return keysetAll(function () { return sb.from(t).select("*").gt("updated_at", from); }, ["updated_at"].concat(KEYS[t]));
@@ -1995,7 +2026,7 @@
     });
     var byTable = {};
     gone.forEach(function (g) {
-      if (g.tbl === "tag_access" && g.to_member === meNow) needFull = true;
+      if (g.tbl === "tag_access" && g.to_member === meNow) { needFull = true; dropHeld = true; }
       if (raw[g.tbl]) (byTable[g.tbl] = byTable[g.tbl] || {})[g.h] = true;
     });
     if (needFull) return onLive(true);
@@ -2101,7 +2132,7 @@
     // inPlace: the change was listed for current() (phase 2b step 2); any other change makes the next state a whole build
     var poke = function (all, fast, inPlace) { if (!all && !inPlace) wholeBuild = true; if (all) full = true; clearTimeout(t); t = setTimeout(function () { var f = full; full = false; onChange(f); }, fast ? 40 : 160); };
     // what this member may see has changed: only a full read can take away what is no longer theirs (a reconnect may read just the changes)
-    var fullRead = function () { needFull = true; poke(true); };
+    var fullRead = function () { needFull = true; dropHeld = true; poke(true); };
     // who is on the site now: the same connection also carries presence, one small note per open page (nothing is stored)
     // a private channel: only signed-in members may listen or send on it (update-80, rules on realtime.messages)
     var mine = channel = sb.channel("ladaat", { config: { private: true, presence: { key: String(meNow) } } }), mineUp = false, mineFails = 0;

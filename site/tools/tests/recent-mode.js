@@ -32,12 +32,14 @@ function site(T, days = 90, fast = 1, extra = {}) {
   const rest = fakeRest(T, rpcs), redraws = [];
   // fast > 1: the page's own waits pass that many times quicker (minutes of retries in a test that lasts a moment)
   const wait = fast > 1 ? (fn, ms) => setTimeout(fn, (ms || 0) / fast) : setTimeout;
-  const box = { console, Date, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout: wait, clearTimeout, navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", onLine: true }, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener(t, fn) { (docOn[t] = docOn[t] || []).push(fn); }, hidden: false } }, docOn = {};
+  // clock.off moves the page's clock forward (an hour away), and only Date.now: rows keep their own times
+  const clock = { off: 0 }, PageDate = class extends Date { static now() { return Date.now() + clock.off; } };
+  const box = { console, Date: PageDate, Promise, JSON, Math, Map, Set, Object, Array, String, Number, Uint8Array, TextEncoder, setTimeout: wait, clearTimeout, navigator: { userAgent: "Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/130.0 Safari/537.36 Edg/130.0", onLine: true }, crypto: { randomUUID: id, subtle: globalThis.crypto.subtle }, location: { origin: "x", pathname: "/" }, document: { addEventListener(t, fn) { (docOn[t] = docOn[t] || []).push(fn); }, hidden: false } }, docOn = {};
   box.window = { addEventListener() {}, LADAAT_CONFIG: Object.assign({ recentDays: days }, extra), supabase: { createClient: () => rest.client } };
   vm.createContext(box);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "..", "db.js"), "utf8"), box);
   const DB = box.window.LADAAT_DB;
-  return { DB, rest, redraws, box, docOn };
+  return { DB, rest, redraws, box, docOn, clock };
 }
 const settle = () => new Promise((r) => setTimeout(r, 30));
 // waits for a state, up to a ceiling, and not for a fixed time: on a busy computer (the gate beside three browsers, 450 MB free, 27.11.2026)
@@ -291,6 +293,24 @@ const CASES = {
     assert.strictEqual(threadOf(st, w.oldActive), undefined, "דיון שהודעתו מלפני 5 ימים לא נקרא בכניסה");
     assert.deepStrictEqual(Object.assign({}, st.unread.n), { ["t:" + w.oldActive.id]: 3, "s:lobby": 2, me: 7 });
     assert(st.unread.at <= Date.now());
+  },
+  "קריאה מלאה שחזרה לשרת (אחרי שעה) שומרת את ההיסטוריה הישנה שנקראה; שינוי במה שמותר לראות לא שומר אותה": async () => {
+    // 27.11.2026, "P live up": a full read dropped the older chat the member had scrolled into, the side panel lost the message its window
+    // began at and threw the reader to the last messages
+    const w = world(), { DB, clock } = site(w.T); await DB.load(ME); DB.live(() => {});
+    const chat = () => DB.build().spaces.find((s) => s.kind === "chat");
+    DB.loadOlderChat("lobby"); await until(() => chat().messages.length === 201);
+    DB.loadThread(w.oldActive.id); await until(() => threadOf(DB.build(), w.oldActive).posts.length === 2);
+    clock.off = 2 * 3600e3;   // two hours away: the next read is a whole one
+    await DB.load(ME);
+    assert.strictEqual(chat().messages.length, 201, "הצ'אט הישן נשאר");
+    assert.strictEqual(threadOf(DB.build(), w.oldActive).posts.length, 2, "הדיון הישן נשאר שלם");
+    assert.strictEqual(threadOf(DB.build(), w.oldActive).older, undefined, "ונחשב שלם");
+    // what this member may see changed: everything older goes, and is read again on demand
+    w.T.access_changes.push({ id: 7, member_id: ME, at: new Date(Date.now() + clock.off + 1000).toISOString() });
+    await DB.load(ME);
+    assert.strictEqual(chat().messages.length, 1, "אחרי שינוי הרשאות: רק הימים האחרונים");
+    assert.strictEqual(threadOf(DB.build(), w.oldActive).posts.length, 1);
   },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);
