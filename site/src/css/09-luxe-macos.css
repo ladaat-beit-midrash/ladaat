@@ -86,8 +86,10 @@ html.macos .btn:not(:disabled):active, html.macos .icon-btn:active, html.macos .
 html.macos .act, html.macos .chip, html.macos .icon-btn, html.macos .modal-x, html.macos .thread-row { transition: background-color var(--m-fast) var(--m-hover), color var(--m-fast) var(--m-hover), transform var(--m-base) var(--m-spring); }
 html.macos .act:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 html.macos button.chip:hover, html.macos .chip button:hover { filter: brightness(.96); }
-/* focus rings: a soft blue glow, for the keyboard only */
-html.macos :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent) !important; outline-offset: 1px; }
+/* focus rings: a soft blue glow, for the keyboard only. A writing box is left out: a click in it is :focus-visible too, and it drew a
+   thick double frame round the text (Moshe 27.11.2026: "שלא יהיה עם כזו מסגרת זוועה לתיבת הכתיבה"). A writing box shows its focus
+   by its own thin line only (01-base, the :where() rule of 26.11) */
+html.macos :focus-visible:not(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select, [contenteditable]:not([contenteditable=false])) { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent) !important; outline-offset: 1px; }
 html.macos :focus:not(:focus-visible) { outline: none; }
 /* scrolling: no rubber-band chaining, and thin scroll bars that show only while the mouse is over them */
 html.macos #scroller, html.macos .side, html.macos .modal, html.macos .bubbles { overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color .3s ease; }

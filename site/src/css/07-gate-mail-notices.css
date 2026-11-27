@@ -33,7 +33,9 @@
 .gate-card.side p, .gate-card.side .demo-list { font-size: .88rem; }
 .gate-card .field { color: var(--p-ink); }
 .gate-card input:not([type=checkbox]), .gate-card textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--p-line); border-radius: var(--r-s); background: var(--p-field); color: var(--p-ink); font-family: var(--f-body); }
-.gate-card input:focus-visible, .gate-card textarea:focus-visible { outline: 2px solid var(--p-gilt); outline-offset: 1px; }
+/* in focus, only the box's own thin line takes the gold; no outline round it (Moshe 27.11.2026: "שלא יהיה עם כזו מסגרת זוועה לתיבת הכתיבה") */
+.gate-card input:not([type=checkbox]):focus-visible, .gate-card textarea:focus-visible { outline: none; border-color: var(--p-gilt); }
+.gate-card input[type=checkbox]:focus-visible { outline: 2px solid var(--p-gilt); outline-offset: 1px; }
 .gate-card details { border-top: 1px solid var(--p-line); border-bottom: 1px solid var(--p-line); padding: 10px 2px; }
 .gate-card summary { cursor: pointer; font-weight: 700; font-family: var(--f-display); font-size: 1.05rem; }
 .gate-card details[open] summary { margin-bottom: 10px; }
