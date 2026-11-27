@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>מפת המשרד · לדעת</title>
+<style>
+  :root { --bg:#f6f8fb; --ink:#0f172a; --muted:#64748b; --line:#cbd5e1; --edge:#94a3b8; --card:#ffffff;
+          --owner:#0f172a; --chief:#4f46e5; --dept:#2563eb; --sub:#64748b; --test:#0d9488; --doc:#b45309;
+          --proc:#0891b2; --ok:#16a34a; --busy:#f59e0b; --off:#94a3b8; }
+  html, body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI",Arial,sans-serif; }
+  .wrap { max-width:1500px; margin:0 auto; padding:26px 32px 30px; }
+  .bar { display:flex; align-items:baseline; gap:14px; border-bottom:1px solid var(--line); padding-bottom:12px; }
+  h1 { margin:0; font-size:1.35rem; font-weight:600; }
+  .meta { font-size:.82rem; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:1fr 270px; gap:22px; margin-top:16px; }
+  .canvas { background:var(--card); border:1px solid var(--line); border-radius:8px; overflow-x:auto; overflow-y:hidden;
+            background-image:radial-gradient(#e2e8f0 1px, transparent 1px); background-size:18px 18px; }
+  svg { display:block; width:100%; height:auto; }
+  .edge { fill:none; stroke:var(--edge); stroke-width:1.5; }
+  .edge.dash { stroke-dasharray:4 4; }
+  .nd { cursor:pointer; }
+  .nd rect.box { fill:var(--card); stroke:var(--line); stroke-width:1; }
+  .nd.future rect.box { stroke-dasharray:4 3; fill:#fbfcfe; }
+  .nd:hover rect.box, .nd.on rect.box { stroke:var(--chief); stroke-width:1.6; }
+  .nd:focus, .row:focus { outline:none; }
+  .nd:focus-visible rect.box { stroke:var(--chief); stroke-width:2.4; }
+  .row:focus-visible rect { fill:#eef2ff; stroke:var(--chief); stroke-width:2; }
+  .nd.proc rect.box { fill:#f4fbfd; }
+  .nd .t { font-size:15px; font-weight:600; fill:var(--ink); }
+  .nd .s { font-size:13px; fill:var(--muted); }
+  .row { cursor:pointer; }
+  .row rect { fill:transparent; }
+  .row:hover rect, .row.on rect { fill:#eef2ff; }
+  .row .t { font-size:14.5px; fill:var(--ink); }
+  .row.past .t { fill:var(--muted); }
+  .row .s { font-size:12.5px; fill:var(--muted); }
+  .grp { fill:#fbfcfe; stroke:var(--line); }
+  .grph { font-size:12.5px; font-weight:700; letter-spacing:.05em; fill:var(--muted); }
+  aside { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; align-self:start; position:sticky; top:16px; }
+  aside .tag { display:inline-block; font-size:10.5px; font-weight:700; letter-spacing:.05em; padding:2px 7px; border-radius:4px; color:#fff; }
+  aside h2 { margin:10px 0 2px; font-size:1.1rem; }
+  aside .st { font-size:.8rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  aside .dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+  aside p { font-size:.88rem; line-height:1.65; margin:12px 0; }
+  aside .ls a { display:block; font-size:.86rem; color:var(--chief); text-decoration:none; padding:7px 0; border-top:1px solid #eef2f7; }
+  aside .ls a:hover { text-decoration:underline; }
+  .legend { display:flex; flex-wrap:wrap; gap:16px; margin-top:12px; font-size:.86rem; color:var(--muted); }
+  .legend span { display:inline-flex; align-items:center; gap:6px; }
+  .legend i { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  .legend b { width:8px; height:8px; border-radius:50%; display:inline-block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><h1>מפת המשרד · לדעת</h1><span class="meta">מבנה המחלקות, הבדיקות והמסמכים · מעודכן ל-27.11.2026 · לחיצה על רכיב פותחת פרטים וקישורים</span></div>
+  <div class="grid">
+    <div class="canvas"><svg id="map" role="group" aria-label="מפת המשרד" xmlns="http://www.w3.org/2000/svg"></svg></div>
+    <aside id="info"></aside>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--owner)"></i>בעלים</span><span><i style="background:var(--chief)"></i>מנהל</span>
+    <span><i style="background:var(--dept)"></i>מחלקה</span><span><i style="background:var(--sub)"></i>תת מחלקה</span>
+    <span><i style="background:var(--test)"></i>בדיקה</span><span><i style="background:var(--doc)"></i>מסמך</span><span><i style="background:var(--proc)"></i>תהליך רקע</span><span><i style="background:transparent;border:1px dashed var(--muted)"></i>עתידי</span>
+    <span><b style="background:var(--ok)"></b>פעיל</span><span><b style="background:var(--busy)"></b>עובד עכשיו</span><span><b style="background:var(--off)"></b>מחכה, בבנייה או בארכיון</span>
+  </div>
+</div>
+<script>
+const ROOT = "C:/Users/שמח/Desktop/לדעת/";
+const S = (id) => "claude://claude.ai/epitaxy/" + id;
+const F = (p) => encodeURI("file:///" + ROOT + p);
+const R = (p) => F("משרד/מנהל/העברה/" + p);
+const TYPE = { owner: ["בעלים", "--owner"], chief: ["מנהל", "--chief"], dept: ["מחלקה", "--dept"], sub: ["תת מחלקה", "--sub"], test: ["בדיקה", "--test"], doc: ["מסמך", "--doc"], site: ["אתר", "--sub"], arch: ["ארכיון", "--off"], proc: ["תהליך", "--proc"], flow: ["שלב בדרך לאתר החי", "--chief"] };
+const STATE = { ok: ["פעיל", "--ok"], busy: ["עובד עכשיו", "--busy"], off: ["מחכה / בבנייה", "--off"], past: ["בארכיון", "--off"] };
+
+const heads = [
+  { id: "moshe", type: "owner", t: "משה", s: "הבעלים · מאשר או דוחה", st: "ok", d: "מאשר או דוחה. מדבר רק עם המנהל הראשי.", l: [["הפרופיל", F("משרד/סיכומים/פרופיל-משה.md")]] },
+  { id: "chief", type: "chief", t: "המנהל הראשי", s: "הבוס של כל המחלקות", st: "busy",
+    d: "השיחה הזו. מחלק משימות ועוקב, מאשר, מעלה לאתר החי, מריץ SQL בחי, ומדבר עם החברים בצ'אט ״עוזר AI״. כל המחלקות נפתחו ממנו.",
+    l: [["מסמך המעבר", F("משרד/מנהל/העברת-מנהל-27-11.md")], ["איך עובדים עם משה", R("00-משה-והמנהל.md")]] },
+  { id: "watch", type: "proc", t: "מעקב הפניות", s: "תהליך רקע · כל 30 שניות", st: "busy", d: "בודק פניות חדשות משני החשבונות של משה, ומעיר את המנהל מיד.", l: [["הקובץ", F("משרד/מנהל/מעקב-פניות-משה.ps1")]] },
+];
+const depts = [
+  { id: "design", t: "עיצוב ודף הבית", s: "ממשק, עיצוב ועימוד", st: "ok", d: "כל מה שרואים באתר: דף הבית, כפתורים, צבעים ועימוד. למשימה גדולה היא פותחת תת מחלקה.", l: [["פתיחת השיחה", S("local_88949900-6f6e-4227-995f-951d7239995f")], ["דוח המסירה", R("עיצוב.md")]],
+    kids: [{ type: "sub", t: "ברכות ״הי, ערב טוב״", s: "update-243 · מחכה לאישור", st: "off", future: 1, d: "תיפתח רק אחרי שמשה יאשר את ההדמיה.", l: [["ההדמיות", F("משרד/זמני/הדמיות-ביקורת/")]] }] },
+  { id: "ai", t: "עוזר AI והניהול", s: "עוזר, מקורות, מפתחות", st: "ok", d: "עוזר AI בצ'אט ובאתר, מקורות, מפתחות, והנחיות הרוח.", l: [["פתיחת השיחה", S("local_169ebca0-c9a5-4f52-a4a5-da145541a519")], ["דוח המסירה", R("עוזר-AI.md")]],
+    kids: [{ type: "sub", t: "צוות המודלים", s: "Gemini · Cerebras · Groq", st: "ok", d: "המודלים החינמיים, דרך כלי הצוות: סריקות, ביקורת צולבת ורעיונות. מודל עמוס עובר לבא בתור, ו-‎--stats‎ נותן אחוז קבלה לכל מודל.", l: [["מי עושה מה", F("משרד/סיכומים/מבנה-AI.md")], ["הביקורת הצולבת", F("משרד/סיכומים/ביקורת-צולבת-מודלים-27-11.md")]] },
+           { type: "test", t: "המבקר שלפני משה", s: "ai-team.js --mode critic", st: "ok", d: "כל הדמיה נבדקת מול כללי העיצוב, ״בלי תבניות AI״ והחלטות משה, לפני שהיא מגיעה אליו. ״עובר״, או רשימה של מה לתקן.", l: [["הבדיקה", F("site/tools/tests/critic-test.js")]] },
+           { type: "doc", t: "הנחיות הרוח", s: "28 הנחיות · מחכות למשה", st: "off", d: "מחכות לקריאה ולאישור של משה, לפני שהן נכנסות לשומר הרוח.", l: [["פתיחה", F("משרד/רוח/הנחיות-רוח-מזוקקות.md")]] }] },
+  { id: "qa", t: "בדיקות", s: "העלאה: מ-8 דקות ל-90 שניות", st: "busy", d: "קיצרה את ההעלאה מכ-8 דקות לכ-90 שניות, והוסיפה בדיקת פרטיות לכל העלאה.", l: [["פתיחת השיחה", S("local_740a95ac-5d75-49f5-af99-174a93cebdf3")], ["דוח המסירה", R("בדיקות.md")]],
+    kids: [{ type: "test", t: "השער", s: "בכל העלאה · 17 שנ׳", st: "ok", d: "בדיקות מהירות של הקוד: שמירה, תור ההודעות ופענוח.", l: [["הקובץ", F("site/tools/gate.js")]] },
+           { type: "test", t: "זרימות בדפדפן", s: "בכל העלאה · כ-40 שנ׳", st: "ok", d: "כ-20 זרימות של חברי בדיקה: פורום, ניקוד, ציטוט, סימונים, ונשואים.", l: [["הקובץ", F("site/tools/e2e/run.js")]] },
+           { type: "test", t: "הסיור למתחילים", s: "בכל העלאה · כ-48 שנ׳", st: "ok", d: "כל 23 הצעדים, בשלושה גדלי חלון.", l: [["הקובץ", F("site/tools/tests/tour-steps.js")]] },
+           { type: "test", t: "פרטיות", s: "מהירה בכל העלאה · מלאה בלילה", st: "ok", d: "שום תוכן סגור לא מגיע לרווק או למבקר מבחוץ, בשום דרך.", l: [["הקובץ", F("site/tools/tests/privacy-leaks.js")]] },
+           { type: "test", t: "בדיקות לילה", s: "כל לילה 02:00 · מ-28.11", st: "ok", d: "הבדיקות הכבדות ובדיקת טריות הגיבוי, כל לילה חוץ משבת וחג. הדוח מחכה בבוקר.", l: [["הדוח", F("משרד/סיכומים/בדיקות-לילה.md")]] }] },
+  { id: "security", t: "אבטחה ופרטיות", s: "הרשאות, פרטיות, נשואים", st: "ok", d: "שיחה ייעודית מ-27.11 (משה: ״תדאג שיהיה סשן ייעודי עבור אבטחה״). הרשאות במסד, פרטיות, ותוכן לנשואים בלבד. המחלקה הישנה מ-28.10 בארכיון.", l: [["פתיחת השיחה", S("local_d4bbb002-9d63-46df-b262-8a447e5a27c9")]],
+    kids: [{ type: "test", t: "בדיקת אבטחה חודשית", s: "ב-9 לחודש · קריאה בלבד", st: "ok", d: "בחי ובניסיון: RLS, אחסון, פונקציות וכותרות. דיווח למנהל.", l: [] }] },
+  { id: "content", t: "תוכן ותקשורת", s: "חוברת · מיילים · ניהול", st: "ok", d: "איחוד של שלוש מחלקות קטנות. קרוב: מייל חנוכה (החלטה עד 3.12), וחוברת כסלו (בסביבות 7.12).", l: [["פתיחת השיחה", S("local_d20293fa-43e5-4483-b7ef-1cbc15ffe81d")]],
+    kids: [{ type: "sub", t: "חוברת חודשית", s: "כסלו · בסביבות 7.12", st: "off", d: "החוברת להדפסה, מכל החודש העברי.", l: [["דוח המסירה", R("חוברת-חודשית.md")]] },
+           { type: "sub", t: "מיילים והתראות", s: "חנוכה · החלטה עד 3.12", st: "off", d: "מיילים לכל החברים רק מחשבון האתר, ורק אחרי שמשה אישר את הנוסח.", l: [["דוח המסירה", R("לוח-זמנים-ומיילים.md")]] },
+           { type: "sub", t: "ניהול פשוט", s: "״השבוע בבית המדרש״", st: "ok", d: "אזור הניהול, והסיכום השבועי.", l: [["דוח המסירה", R("ניהול.md")]] }] },
+  { id: "order", t: "סדר וארכיון", s: "קבצים, ניקוי, מפתח", st: "busy", d: "מסדרת את כל הקבצים במחשב ובדרייב: מבנה, איחוד, מחיקה לסל המחזור, ומפתח לכל התוכן.", l: [["פתיחת השיחה", S("local_3671762a-4bd9-43ab-997a-60808d992cb9")], ["ההצעה", F("משרד/מנהל/הצעת-סדר-קבצים.md")]],
+    kids: [{ type: "doc", t: "מפתח התוכן", s: "משרד\\00-מפתח.md", st: "off", future: 1, d: "קובץ אחד שמסביר כל תיקייה ומסמך, עם תגית לכל אחד.", l: [["פתיחה", F("משרד/00-מפתח.md")]] }] },
+  { id: "profile", t: "פרופיל משה", s: "שיחה חדשה מ-27.11", st: "ok", d: "הפרופיל האישי של משה, וממנו כללי העבודה איתו. השיחה הישנה אורכבה ב-27.11, אחרי שמשה אישר, וכל השרשור שלה נשמר.", l: [["פתיחת השיחה", S("local_4c876199-da93-4fbc-95af-16379002d152")], ["דוח המסירה", R("פרופיל-משה.md")]],
+    kids: [{ type: "doc", t: "הפרופיל המלא", s: "17 עמודים", st: "ok", d: "מי משה, ואיך עובדים איתו.", l: [["פתיחה", F("משרד/סיכומים/פרופיל-משה.md")]] }] },
+];
+// the way every change goes to the members, from the right as the page reads
+const flow = [
+  ["מחלקה", "כותבת ובודקת", "עובדת בחלק שהיא נעלה (משרד\\תפוס-<חלק>.txt), מריצה את השער, ובדיקה שנכשלת לפני השינוי ועוברת אחריו.", [["משרד המחלקות", F("משרד/עובדים/משרד-מחלקות.md")]]],
+  ["commit", "רק השינויים שלה", "דרך אינדקס פרטי, כדי לא לגעת בעבודה של מחלקה אחרת. את המספר מדווחים רק אחרי שה-commit הסתיים.", []],
+  ["אישור המנהל", "מאשר ומעלה", "קורא את הדיווח, בודק מול מה שמשה ביקש, ורק הוא מעלה לאתר החי ומריץ SQL בחי.", []],
+  ["אתר הבדיקה", "staging", "כל שינוי עולה לכאן קודם, ונבדק עם חברי בדיקה.", [["פתיחה", "https://ladaat-staging.ml364412435.workers.dev/"]]],
+  ["בדיקות", "כ-90 שניות, במקביל", "השער, הזרימות בדפדפן, הסיור והפרטיות המהירה, בכל העלאה (site\\deploy.ps1). כשל אחד עוצר את ההעלאה.", [["הקובץ", F("site/deploy.ps1")]]],
+  ["האתר החי", "מה שהחברים רואים", "רק אחרי שהבדיקות עברו. מיד אחר כך בדיקה שהאתר מגיש בדיוק את מה שנבנה עכשיו.", [["פתיחה", "https://divine-sunset-7d29.ml364412435.workers.dev"]]],
+];
+const groups = [
+  ["מסמכים משותפים", "doc", [
+    ["כללי העיצוב", "מחייב · 25 כללים", "כל מחלקה קוראת לפני כל הצעה.", [["פתיחה", F("משרד/עובדים/כללי-עיצוב.md")]]],
+    ["בלי תבניות AI", "הנחיה קבועה · 27.11", "ההנחיה של משה לכל המחלקות, ודוח מסירה מלא לפני כל החלפה.", [["פתיחה", F("משרד/מנהל/הנחיה-דוח-מסירה-27-11.md")]]],
+    ["משרד המחלקות", "נהלים", "איך מחלקות עובדות: נעילות ושמירה.", [["פתיחה", F("משרד/עובדים/משרד-מחלקות.md")]]],
+    ["מספרי העדכון", "אחרון רשום: 251", "מספר לכל עדכון של המסד. 243 שמור לברכות.", [["פתיחה", F("משרד/עובדים/מספרי-עדכון.md")]]],
+    ["מה פתוח", "מחכה למשה", "מה שמחכה להחלטה של משה.", [["פתיחה", F("משרד/סיכומים/מה-נשאר.md")]]],
+  ]],
+  ["אתרים ותהליכים קבועים", "site", [
+    ["האתר החי", "divine-sunset", "מה שהחברים רואים.", [["פתיחה", "https://divine-sunset-7d29.ml364412435.workers.dev"]]],
+    ["אתר הבדיקה", "staging", "כל שינוי נבדק כאן קודם, עם חברי בדיקה.", [["פתיחה", "https://ladaat-staging.ml364412435.workers.dev/"]]],
+    ["גיבוי המסד", "כל לילה 04:00 · מחשב ודרייב", "עותק של המסד, 14 אחרונים. מ-27.11 ב-04:00, אחרי סוף היום (משה), ואם המחשב היה כבוי, ברגע שהוא נדלק. תוקן ידנית ב-27.11 אחרי שני כישלונות.", [["תיקיית הגיבויים", encodeURI("file:///C:/Users/שמח/לדעת-גיבויים/")]]],
+    ["משימות קבועות", "10 משימות פעילות", "בדיקת אתר 3 פעמים ביום, באגים יומי, בדיקה שבועית עם חברי הבדיקה, שגיאות השבוע, אוצריא, בדיקות SQL שבועיות, צוות המודלים, גיבוי קבצים לילי, אבטחה ב-9 לחודש ושחזור ב-2 לחודש.", []],
+  ]],
+  ["ארכיון", "arch", [
+    ["המנהל הקודם", "יצא מהעבודה ב-27.11", "מסר את התפקיד למנהל הראשי ב-27.11. כל העבודה שלו במסמך המעבר.", [["מסמך המעבר", F("משרד/מנהל/העברת-מנהל.md")]], 1],
+    ["סרטון", "גרסה 18 · מחכה להערות", "אפשר להמשיך מהדוח.", [["דוח המסירה", R("סרטון.md")]], 1],
+    ["חוברת הסבר", "33 עמ׳ · מחכה לאישור", "מחכה לאישור הסופי של משה.", [["דוח המסירה", R("חוברת-הסבר.md")], ["החוברת", F("משרד/זמני/חוברת-הסבר-לדעת.pdf")]], 1],
+    ["טעינה וחיפוש", "תיפתח כשתהיה עבודה", "", [["דוח המסירה", R("טעינה-וחיפוש.md")]], 1],
+    ["שיחות ישנות", "הוחלפו בשיחות חדשות", "עיצוב, עוזר AI, אבטחה, פרופיל משה, חוברת חודשית, מיילים וניהול. כל העבודה שלהן שמורה בדוחות המסירה.", [], 1],
+  ]],
+];
+
+const svg = document.getElementById("map"), NS = "http://www.w3.org/2000/svg", info = document.getElementById("info");
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function E(tag, a, p) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+function T(a, text, p) { const e = E("text", a, p); e.textContent = text; return e; }
+// a text that does not fit its box is cut with "…", and the whole of it is in the box's tooltip
+function fit(t, max) {
+  if (t.getComputedTextLength() <= max) return;
+  const full = t.textContent; let s = full;
+  while (s.length > 1 && t.getComputedTextLength() > max) { s = s.slice(0, -1); t.textContent = s.trimEnd() + "…"; }
+  E("title", {}, t).textContent = full;
+}
+function show(o, el) {
+  document.querySelectorAll(".on").forEach((x) => x.classList.remove("on")); if (el) el.classList.add("on");
+  const ty = TYPE[o.type] || TYPE.doc, st = STATE[o.st] || STATE.ok;
+  info.innerHTML = `<span class="tag" style="background:${css(ty[1])}">${ty[0]}</span><h2></h2><div class="st"><span class="dot" style="background:${css(st[1])}"></span><span class="sv"></span></div><p></p><div class="ls"></div>`;
+  info.querySelector("h2").textContent = o.t; info.querySelector(".sv").textContent = st[0] + (o.s ? " · " + o.s : ""); info.querySelector("p").textContent = o.d || "";
+  (o.l || []).forEach(([lab, url]) => {
+    const a = document.createElement("a"); a.href = url; a.textContent = lab; if (/^https/.test(url)) a.target = "_blank";
+    if (/^claude:/.test(url)) a.title = "נפתח באפליקציית Claude";
+    info.querySelector(".ls").appendChild(a);
+  });
+}
+// every part of the map opens by a click, by Enter and by the space bar, and says what it is to a screen reader
+function act(g, o) {
+  const ty = TYPE[o.type] || TYPE.doc, st = STATE[o.st] || STATE.ok;
+  g.setAttribute("tabindex", 0); g.setAttribute("role", "button"); g.setAttribute("aria-label", o.t + " · " + ty[0] + " · " + st[0]);
+  g.addEventListener("click", () => show(o, g));
+  g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(o, g); } });
+  return g;
+}
+
+// ---- the layout, worked out from the data: any number of departments (rows of COLS), sub-departments and group rows ----
+const COLS = 5, CW = 236, DW = 212, DH = 62, KW = 200, KH = 48, STEP = 56, M = 24, GAP = 20;
+const W = M * 2 + COLS * CW, MID = W / 2;
+const edges = E("g", {}), nodes = E("g", {});   // the lines below, the boxes above; the boxes in the order they are read
+const ortho = (pts, dash) => E("path", { class: "edge" + (dash ? " dash" : ""), d: "M" + pts.map((p) => p.join(" ")).join(" L") }, edges);
+function node(o, x, y, w, h) {
+  const bx = x - w / 2, by = y - h / 2, ty = TYPE[o.type] || TYPE.doc, st = STATE[o.st] || STATE.ok;
+  const g = act(E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : ""), opacity: o.st === "past" ? .6 : 1 }, nodes), o);
+  E("rect", { class: "box", x: bx, y: by, width: w, height: h, rx: 6 }, g);
+  E("rect", { x: bx + w - 5, y: by + 1, width: 4, height: h - 2, rx: 2, fill: css(ty[1]) }, g);   // the type, as a bar on the right edge
+  E("circle", { cx: bx + 13, cy: by + 13, r: 4.5, fill: css(st[1]) }, g);
+  const tx = bx + w - 16, room = w - 40;
+  fit(T({ class: "t", x: tx, y: y - 4, "text-anchor": "start" }, o.t, g), room);
+  fit(T({ class: "s", x: tx, y: y + 15, "text-anchor": "start" }, o.s, g), room);
+  return g;
+}
+
+let y = M;
+// 1. the way to the live site: one band at the top
+const FL = flow.length, FG = 34, FW = (W - M * 2 - (FL - 1) * FG) / FL, FH = 50;
+T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי");
+y += 24;
+E("defs", {}).innerHTML = `<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${css("--edge")}"/></marker>`;
+flow.forEach(([t, s, d, l], i) => {
+  const cx = W - M - FW / 2 - i * (FW + FG);
+  if (i) E("path", { class: "edge flowline", d: `M${cx + FW / 2 + FG - 2} ${y + FH / 2} L${cx + FW / 2 + 3} ${y + FH / 2}`, "marker-end": "url(#ah)" }, edges);
+  node({ type: "flow", t, s, d, l, st: "ok" }, cx, y + FH / 2, FW, FH);
+});
+y += FH + 40;
+// 2. the owner and the chief, and the watcher beside the chief
+const OH = 54, CH = 60;
+const ownerY = y + OH / 2, chiefY = ownerY + OH / 2 + 46 + CH / 2;
+ortho([[MID, ownerY + OH / 2], [MID, chiefY - CH / 2]]);
+let chiefEl = null;
+heads.forEach((o) => {
+  if (o.id === "moshe") node(o, MID, ownerY, 220, OH);
+  else if (o.id === "chief") chiefEl = node(o, MID, chiefY, 240, CH);
+  else { const wx = MID - 120 - 70 - 105; ortho([[MID - 120, chiefY], [wx + 105, chiefY]], 1); node(o, wx, chiefY, 210, 50); }
+});
+y = chiefY + CH / 2 + 34;
+// 3. the departments, rows of COLS from the right; one trunk from the chief, a bus for every row
+const rows = []; for (let i = 0; i < depts.length; i += COLS) rows.push(depts.slice(i, i + COLS));
+const TRUNK = W - 8;
+const busYs = [];
+rows.forEach((row, r) => {
+  const busY = y, top = busY + 30;
+  busYs.push(busY);
+  const xs = row.map((_, i) => W - M - CW / 2 - i * CW);
+  const right = r === 0 ? Math.max(xs[0], MID, rows.length > 1 ? TRUNK : 0) : TRUNK, left = Math.min(xs[xs.length - 1], r === 0 ? MID : Infinity);
+  ortho([[right, busY], [left, busY]]);
+  let deepest = 0;
+  row.forEach((d, i) => {
+    const cx = xs[i], cy = top + DH / 2;
+    ortho([[cx, busY], [cx, top]]);
+    Object.assign(d, { type: "dept" });
+    node(d, cx, cy, DW, DH);
+    const sx = cx + DW / 2 - 14, ky0 = top + DH + 14 + KH / 2;
+    if (d.kids.length) ortho([[sx, top + DH], [sx, ky0 + (d.kids.length - 1) * STEP]]);
+    d.kids.forEach((k, j) => {
+      const ky = ky0 + j * STEP, kx = cx - 6;
+      ortho([[sx, ky], [kx + KW / 2, ky]]);
+      node(k, kx, ky, KW, KH);
+    });
+    deepest = Math.max(deepest, d.kids.length);
+  });
+  y = top + DH + (deepest ? 14 + deepest * STEP - (STEP - KH) : 0) + 40;
+});
+ortho([[MID, chiefY + CH / 2], [MID, busYs[0]]]);
+if (rows.length > 1) ortho([[TRUNK, busYs[0]], [TRUNK, busYs[busYs.length - 1]]]);
+// 4. the reference groups at the bottom, three to a row, each as tall as its rows
+const GPR = 3, GW = (W - M * 2 - (GPR - 1) * GAP) / GPR, RH = 48;
+for (let i = 0; i < groups.length; i += GPR) {
+  const line = groups.slice(i, i + GPR), gh = 40 + Math.max(...line.map((g) => g[2].length)) * RH + 6;
+  line.forEach(([title, type, items], j) => {
+    const gx = W - M - (j + 1) * GW - j * GAP;
+    E("rect", { class: "grp", x: gx, y, width: GW, height: gh, rx: 6 }, nodes);
+    E("rect", { x: gx + GW - 5, y: y + 1, width: 4, height: 32, rx: 2, fill: css(TYPE[type][1]) }, nodes);
+    T({ class: "grph", x: gx + GW - 16, y: y + 22, "text-anchor": "start" }, title, nodes);
+    E("path", { d: `M${gx} ${y + 34} L${gx + GW} ${y + 34}`, stroke: css("--line") }, nodes);
+    items.forEach(([t, s, d, l, past], k) => {
+      const ry = y + 40 + k * RH, o = { type: past ? "arch" : type, t, s, d, l, st: past ? "past" : "ok" };
+      const g = act(E("g", { class: "row" + (past ? " past" : "") }, nodes), o);
+      E("rect", { x: gx + 6, y: ry, width: GW - 12, height: RH - 4, rx: 4 }, g);
+      fit(T({ class: "t", x: gx + GW - 16, y: ry + 19, "text-anchor": "start" }, t, g), GW - 32);
+      fit(T({ class: "s", x: gx + GW - 16, y: ry + 36, "text-anchor": "start" }, s, g), GW - 32);
+    });
+  });
+  y += gh + GAP;
+}
+const H = y - GAP + M;
+svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+svg.style.minWidth = Math.round(W * 0.9) + "px";   // the map never shrinks below 90%: below that the canvas scrolls instead
+show(heads[1], chiefEl);
+</script>
+</body>
+</html>
