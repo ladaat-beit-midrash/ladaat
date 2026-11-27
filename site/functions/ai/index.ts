@@ -961,6 +961,7 @@ Deno.serve(async (req) => {
         full = dropFalseFix(dropOffer(cleanAI(String(ans.text || "")).replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").trim()));
       } catch { /* below */ }
       if (!full) full = AI_FAIL_TEXT;
+      else full = (await selfCheck(full, String(lastAsk?.text || ""), "", auth, { ...bF, gate: gateF })).text;   // בודק את עצמו here too
       await admin.from("posts").insert({ space_id: forum, thread_id: th.id, author: null, by_ai: true, asked_by: me, text: full, reply_to: op?.id || null });
       const SITE_F = "https://divine-sunset-7d29.ml364412435.workers.dev/";
       await admin.from("posts").insert({ space_id: room, thread_id: null, author: null, by_ai: true, asked_by: me, reply_to: bub.id,
@@ -1335,6 +1336,9 @@ Deno.serve(async (req) => {
       "site רק כשיש בקשה ברורה לשנות או לתקן משהו באתר עצמו, או דיווח על תקלה בו.";
     // "העברה לפורום" (Moshe 27.11.2026): in his own chat with עוזר AI, a long request gets a short answer and the one line that offers the
     // forum (and the page's button beside it); "תישאר כאן", or the same request again after the offer, gets the long answer here, and no offer
+    // בודק את עצמו (selfCheck): what each route read, and whether this answer is checked at all (a list of discussions, the site's own
+    // numbers or a report to the management are not facts of learning)
+    let readMat = "", checkOn = kind === "post" || kind === "ask";
     const offered = turns.some((t) => t.content.includes(AI_FORUM_OFFER));
     let forumOffer = kind === "post" && ownRoom && pkind === "postChat" && !sheet && LONG_ASK.test(mineText) && !STAY_ASK.test(mineText) && !offered;
     if (forumOffer) sys += "\n\nהחבר ביקש תשובה ארוכה. כאן, בצ'אט, ענה בקצרה, בשתיים או שלוש שורות, על עיקר הדבר. אל תסיים בהצעה: משפט קבוע על הפורום נוסף אחריך.";
@@ -1392,6 +1396,7 @@ Deno.serve(async (req) => {
       const own = String(d?.text || "").trim();
       const what = ["answer", "strong", "reason", "site", "catchup", "find", "stats", "otz", "web"].includes(d?.do) ? d.do : own ? "answer" : "strong";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
+      if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (noAnswer) a = { text: noAnswer, tin: 0, tout: 0 };
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -1438,11 +1443,11 @@ Deno.serve(async (req) => {
       } else if (what === "web") {
         // general knowledge (Moshe 27.11.2026): the encyclopedia, read, and the answer from it only; only the question goes out
         const wa = await webAnswer(String(d?.web?.q || mineText.slice(0, 200)), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", c);
-        a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout };
+        a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
       } else if (what === "otz") {
         // the book and the place found in the library, the words read from it, and the answer from those words only (otzAnswer)
         const oa = await otzAnswer(auth, String(d?.otz?.book || ""), String(d?.otz?.place || ""), turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat");
-        a = { text: oa.text, tin: (a?.tin || 0) + oa.tin, tout: (a?.tout || 0) + oa.tout };
+        a = { text: oa.text, tin: (a?.tin || 0) + oa.tin, tout: (a?.tout || 0) + oa.tout }; readMat = oa.mat || "";
       } else if (what === "find") {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
@@ -1452,11 +1457,11 @@ Deno.serve(async (req) => {
         // with a link to each. Only the open discussions' words go to the model; a closed forum of the asker's is a link, in his own chat only
         if (d?.find?.answer === true) {
           const sa = await siteAnswer(admin, auth, fq, pkind === "postChat", ownRoom, turns, sys.replace(TRIAGE_NOTE, ""), { ...b, gate });
-          a = { text: sa.text, tin: (a?.tin || 0) + sa.tin, tout: (a?.tout || 0) + sa.tout };
+          a = { text: sa.text, tin: (a?.tin || 0) + sa.tin, tout: (a?.tout || 0) + sa.tout }; readMat = sa.mat || "";
           // nothing on the site: the order Moshe set (27.11.2026) goes on to the web, with the question only
           if (/^לא מצאתי (?:באתר דיון|על זה דיון)/.test(sa.text)) {
             const wa = await webAnswer(fq, sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", c);
-            if (/^מידע כללי מהרשת/.test(wa.text)) a = { text: sa.text.split("\n")[0] + "\n\n" + wa.text, tin: a.tin + wa.tin, tout: a.tout + wa.tout };
+            if (/^מידע כללי מהרשת/.test(wa.text)) { a = { text: sa.text.split("\n")[0] + "\n\n" + wa.text, tin: a.tin + wa.tin, tout: a.tout + wa.tout }; readMat = wa.mat || ""; }
           }
         } else a = { ...a, text: await findThreads(auth, fq, pkind === "postChat", ownRoom) };
       } else if (what === "stats") {
@@ -1493,6 +1498,11 @@ Deno.serve(async (req) => {
     }
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
+    // בודק את עצמו: every date, number, name and quote against what was read; what is not there leaves, or is marked "(לא בדקתי)"
+    if (checkOn && !json && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) {
+      const ck = await selfCheck(a.text, mineText, readMat, auth, { ...b, gate });
+      a = { ...a, text: ck.text, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
+    }
     if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
     const data = json ? parseJSON(a.text) : undefined;
 
@@ -2193,7 +2203,7 @@ function otzPlaceKey(path: string, place: string): string | null {
   if ((m = p.match(/(?:^|\s)פרק\s+([א-ת]{1,3}|\d{1,3})/))) return (/^(?:משנה|הלכה\/משנה תורה)\//.test(path) ? "p" : "q") + libNum(m[1]);
   return null;
 }
-async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number }> {
+async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
   if (!B) return none("ספריית אוצריא לא זמינה לי כרגע. אפשר לנסות שוב בעוד רגע.");
@@ -2219,7 +2229,7 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
   try {
     const r = await PROVIDERS.gemini(turns, sys + ask, false, opts);
     const t = String(r.text || "").trim();
-    if (t) return { text: t + "\n\n(מתוך ספריית אוצריא: " + where + ")", tin: r.tin, tout: r.tout };
+    if (t) return { text: t + "\n\n(מתוך ספריית אוצריא: " + where + ")", tin: r.tin, tout: r.tout, mat: words.slice(0, 12000) };
   } catch { /* below */ }
   return none("מצאתי באוצריא את " + where + ", אבל לא הצלחתי לנסח תשובה כרגע. אפשר לנסות שוב בעוד רגע.");
 }
@@ -2244,6 +2254,76 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   return (e?.query?.pages || []).filter((p: any) => p && !p.missing && String(p.extract || "").trim())
     .map((p: any) => ({ title: String(p.title), url: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(p.title).replace(/ /g, "_")), text: String(p.extract).slice(0, 6000) }));
 }
+// ---------- בודק את עצמו (משה 27.11.2026, ״לא ממציאים״ הוא הקו האדום; המנהל: ״ג׳תקי״ט״ שהומצא בתשובה) ----------
+// Before an answer is saved: every date, year, number, name and quote in it is checked against what was really read for it (the library's
+// words, Sefaria, the encyclopedia, the discussions). An answer that read nothing gets its reading here: Sefaria's search and the Hebrew
+// encyclopedia, with the member's words only. What is not found there leaves the answer, or is marked "(לא בדקתי)"; nothing is added
+// Years and numbers are found by their form and checked in code: kept only when the same appears in what was read. A model is not asked to
+// rewrite the answer (on staging it once left only "(לא בדקתי)", and once kept "ג׳תקי״ט"): for names, books, places and quotes it only lists
+// what it did not find in the reading, and the code marks those sentences "(לא בדקתי)"
+const YEAR_TAIL = "(?:\\s+(?:לספירה|לבריאה|לבריאת העולם|לפריסת השנים|לברייתא|לפ״ק|לפנה״ס|לפני הספירה))?";
+const YEAR_RE = new RegExp(
+  "(?:(?:סביב|בסביבות|בערך|לערך|לפני|אחרי|מאז|עד)\\s+)?(?:(?:ב|ל|מ)?שנת\\s+(?:[א-ה]['׳]\\s?(?:אלפים\\s+)?)?[א-ת]{1,4}[\"״][א-ת]" + YEAR_TAIL +
+  "|(?:ב|ל|מ)?[א-ה]['׳]\\s?(?:אלפים\\s+)?[קרשת][א-ת]{0,2}[\"״][א-ת]" + YEAR_TAIL +
+  "|(?:(?:ב|ל|מ)?שנת\\s+|בשנים\\s+|ב-?)?\\d{3,4}(?:\\s*[-–]\\s*\\d{2,4})?" + YEAR_TAIL + ")", "g");
+const NAME_HINT = /(?:^|[\s(])(?:רבי|ר׳|ר'|הרב|רבנו|רבינו|בספרו|בספר|כתב|חיבר|מסכת|פרק|דף|סימן|הלכה|פסוק)(?=[\s,.:])|[«»]|״[^״\n]{12,}״/;
+const FACT_RE = new RegExp(YEAR_RE.source + "|" + NAME_HINT.source);
+// the letters of a year, without its prefix, thousands, quote marks and tail: "סביב שנת ג׳תקי״ט לספירה" → "תקיט"; digits as they are
+function yearCore(s: string): string {
+  const d = s.match(/\d{3,4}(?:\s*[-–]\s*\d{2,4})?/); if (d) return d[0].replace(/\s+/g, "");
+  return s.replace(/(?:סביב|בסביבות|בערך|לערך|לפני|אחרי|מאז|עד)\s+/g, "").replace(/(?:ב|ל|מ)?שנת\s+/, "").replace(/[א-ה]['׳]\s?(?:אלפים\s+)?/, "")
+    .replace(new RegExp(YEAR_TAIL.replace(/^\(\?:/, "(?:") + "$"), "").replace(/["״'׳\s]/g, "").replace(/^[במל](?=[קרשת])/, "");
+}
+async function selfCheck(text: string, q: string, mat: string, auth: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
+  let t0 = String(text || "");
+  if (!t0.trim() || !FACT_RE.test(t0)) return { text: t0, tin: 0, tout: 0 };
+  // an honest "not found" says nothing to check
+  if (/^(?:לא מצאתי|חיפשתי ברשת, ולא מצאתי|פתחתי את|מצאתי את ״[^״]+״ באוצריא, אבל|ספריית אוצריא לא זמינה|לא הצלחתי)/.test(t0.trim())) return { text: t0, tin: 0, tout: 0 };
+  let read = String(mat || "");
+  if (!read.trim()) {
+    // the reading of an answer that read nothing: the words of the question only, to Sefaria and the encyclopedia
+    const qq = String(q || "").split("\n")[0].replace(/חבר\s+\d{1,4}/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
+    const [sf, wk] = await Promise.all([
+      fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
+        headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "search", q: qq, size: 6 }) }).then((r) => r.json()).catch(() => ({})),
+      wikiRead("he", qq).catch(() => []),
+    ]);
+    read = [...(sf?.results || []).map((r: any) => "[ספריא: " + r.heRef + "] " + r.text), ...(wk || []).slice(0, 2).map((a: any) => "[ויקיפדיה: " + a.title + "] " + a.text.slice(0, 3000))].join("\n\n");
+  }
+  // the lines of sources and links stay as they are: only the body is checked
+  const lines = t0.split("\n"), keepLine = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
+  const readFlat = read.replace(/["״'׳]/g, "").replace(/\s+/g, " ");
+  // 1. years and numbers, in code: what is not in the reading leaves the sentence, with the words that lead to it ("סביב שנת…")
+  let out = lines.map((l) => keepLine(l) ? l : l.replace(YEAR_RE, (m) => {
+    const core = yearCore(m);
+    return core && readFlat.includes(core) ? m : "";
+  }).replace(/\s+([,.:;)])/g, "$1").replace(/\(\s*\)/g, "").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")).join("\n");
+  let tin = 0, tout = 0;
+  // 2. names, books, places and quotes: the model lists what is not in the reading; the code marks those sentences
+  if (NAME_HINT.test(out)) {
+    try {
+      const r = await PROVIDERS.gemini([{ role: "user", content: "התשובה:\n" + out + "\n\nמה שנקרא:\n" + (read.trim() ? read.slice(0, 16000) : "(לא נקרא דבר)") }],
+        "לפניך תשובה, ומה שנקרא באמת כדי לכתוב אותה. מצא בתשובה שמות של אנשים, שמות של ספרים, מראי מקום וציטוטים שאינם מופיעים במה שנקרא " +
+        "(גם לא בכתיב אחר או בקיצור). רק שם פרטי של אדם, שם של ספר מסוים, מראה מקום מדויק (דף, פרק, סימן) וציטוט במירכאות. " +
+        "לא מושגים כלליים (״ארון הספרים היהודי״, ״התורה שבעל פה״, ״האמוראים״, ״התנאים״), ולא ידע מוכר מאוד, כמו ״רבי יהודה הנשיא חתם את המשנה״. החזר JSON בלבד: " +
+        "{\"missing\": [\"הקטע המדויק כפי שהוא כתוב בתשובה\"]}. כשהכול נמצא, החזר {\"missing\": []}.", true, opts);
+      tin += r.tin; tout += r.tout;
+      // and the code checks the model: what is in the reading after all, or in the member's own question, is never marked
+      const flat = (s: string) => s.replace(/[֑-ׇ]/g, "").replace(/["״'׳«»,.:;()]/g, "").replace(/\s+/g, " ").trim();
+      const readF = flat(read), qF = flat(q);
+      const miss = (parseJSON(r.text)?.missing || []).map((x: any) => String(x || "").trim())
+        .filter((x: string) => x.length >= 3 && out.includes(x) && !readF.includes(flat(x)) && !qF.includes(flat(x))).slice(0, 8);
+      for (const m of miss) {
+        // the sentence that holds it gets the mark once, at its end
+        out = out.replace(new RegExp("([^.!?\\n]*" + m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^.!?\\n]*[.!?]?)(?!\\s*\\(לא בדקתי\\))"), (s) => s.replace(/([.!?]?)$/, " (לא בדקתי)$1"));
+      }
+    } catch (e) { console.error("selfCheck names", (e as Error)?.message); }
+  }
+  // one mark for a sentence, however many of its words were not found
+  out = out.replace(/(?:\s*\(לא בדקתי\)){2,}/g, " (לא בדקתי)").replace(/\n{3,}/g, "\n\n").trim();
+  return { text: out || t0, tin, tout };
+}
 // the rules of every answer from the web (Moshe 27.11.2026: "בצורה אובייקטיבית… שיבדוק אם המידע אמין… ידע איכותי")
 const WEB_RULES = "ענה על השאלה מתוך המקורות שלפניך בלבד, בעברית, באופן ענייני ואובייקטיבי, כמו ערך אנציקלופדי טוב: עובדות, תאריכים ומקומות " +
   "כפי שהם כתובים שם, בלי דעה שלך ובלי פאתוס. כשיש מחלוקת, הצג את הצדדים. העדף מקורות איכותיים (אנציקלופדיות, מוסדות תורניים ואקדמיים, " +
@@ -2252,7 +2332,7 @@ const WEB_RULES = "ענה על השאלה מתוך המקורות שלפניך �
   "אם המקורות אינם עוסקים בשאלה עצמה, כתוב רק: ״לא מצאתי מידע אמין על כך.״";
 // sites never brought as a source: social networks and video, whatever they say
 const WEB_SKIP = /(?:^|\.)(?:facebook|instagram|tiktok|twitter|x|reddit|youtube|pinterest|threads)\.com$|(?:^|\.)t\.me$/i;
-async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: any = {}): Promise<{ text: string; tin: number; tout: number }> {
+async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: any = {}): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const notFound = (q: string, tin = 0, tout = 0) => ({ text: "חיפשתי ברשת, ולא מצאתי מידע אמין על " + q.slice(0, 80) + ".", tin, tout });
   // the question only: without a member's label ("חבר 3") and without anything after a line break (a quoted talk)
@@ -2272,7 +2352,7 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
       const t = dropFalseFix(String(r.text || "").trim());
       if (t && !/^לא מצאתי מידע/.test(t)) {
         const links = arts.map((a) => "• [" + (/^https:\/\/he\./.test(a.url) ? "ויקיפדיה" : "Wikipedia") + ": " + a.title.replace(/[\[\]]/g, "") + "](" + a.url + ")").join("\n");
-        return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout };
+        return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout, mat: material };
       }
     } catch { /* the next layer */ }
   }
@@ -2323,7 +2403,7 @@ async function findThreads(auth: string, q: string, chat: boolean, withPrivate =
 // The smart search (site/functions/related), in the member's name: only what he may see. The words of the discussions found go to the model only
 // from places open to all (a public forum, not married-only, no closed tag), and without the writers' names. A closed forum of the asker's
 // (withPrivate: his own chat with עוזר AI only) is added as a link with its title, never sent to a model
-async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, withPrivate: boolean, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number }> {
+async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, withPrivate: boolean, turns: Turn[], sys: string, opts: any): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/";
   let list: any[] = [], verified = false;
   try {
@@ -2376,7 +2456,7 @@ async function siteAnswer(admin: any, auth: string, q: string, chat: boolean, wi
   text = text.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]*#t-([0-9a-f-]{36})[^)\s]*)\)/gi, (m, label, _u, id) => allowed.has(id) ? m : label);
   // no answer at all: an honest word, and never a list of discussions no one checked (before 27.11 the nearest were added here, unread)
   if (!text) return { text: "לא הצלחתי לבדוק כרגע את הדיונים באתר. אפשר לנסות שוב בעוד רגע." + closedLines, tin, tout };
-  return { text: text + closedLines, tin, tout };
+  return { text: text + closedLines, tin, tout, mat: material };
 }
 
 // ---------- נתוני האתר (משה 23.11.2026: ״לא יודע כמה חברים רשומים״) ----------

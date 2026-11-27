@@ -50,7 +50,8 @@ const REF = /(?:ברכות|שבת|עירובין|פסחים|יומא|סוכה|ב
     const links = (x.match(/#t-[0-9a-f-]{36}/g) || []).length;
     if (links) fail("3ב. קישורים לדיונים לא קשורים (" + links + ")"); else console.log("3ב. הרמ״ד וואלי ואיטליה: בלי קישורים לדיונים לא קשורים");
     x = await ask("תפרט לי באריכות, בכמה פסקאות, ותענה כאן בצ'אט: מה ההבדל בין משנה לגמרא, ואיך הן נכתבו?", "chat");
-    if (x.length < 700) fail("4. ״תפרט״ בצ'אט קיבל תשובה קצרה (" + x.length + " תווים)"); else console.log("4. ״תפרט״ בצ'אט: " + x.length + " תווים");
+    // 450: about three times a short answer (case 5 gives 90 to 135). Not 700: since 27.11 "בודק את עצמו" takes an unread year out
+    if (x.length < 450) fail("4. ״תפרט״ בצ'אט קיבל תשובה קצרה (" + x.length + " תווים)"); else console.log("4. ״תפרט״ בצ'אט: " + x.length + " תווים");
     x = await ask("תענה בקצרה, במשפט אחד: מה ההבדל בין משנה לגמרא?", "forum");
     const plain = x.replace(/^@\S+\s+\S*\s*/, "");
     if (plain.length > 320) fail("5. ״תענה בקצרה״ בפורום קיבל תשובה ארוכה (" + plain.length + " תווים)"); else console.log("5. ״תענה בקצרה״ בפורום: " + plain.length + " תווים");

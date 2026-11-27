@@ -36,7 +36,8 @@ let bad = 0; const fail = (m) => { bad++; console.log("נכשל: " + m); };
     else if (!/כארי|להשכים|בבוקר|לעבודת בוראו/.test(x)) fail("2. התשובה לא מתוך לשון הסימן");
     else console.log("2. שולחן ערוך, אורח חיים, סימן א: מתוך הלשון");
     x = await ask("מה כתוב בספר ״אורות הירח הסגול״ בפרק ג?");
-    if (!/לא מצאתי באוצריא ספר/.test(x)) fail("3. ספר שאינו בספרייה לא קיבל ״לא מצאתי״"); else console.log("3. ספר שאינו בספרייה: ״לא מצאתי״, בכנות");
+    // honest either way: through the library ("לא מצאתי באוצריא ספר בשם…") or when the router answered itself ("לא מצאתי מקור…"); never a source
+    if (!/לא מצאתי/.test(x) || /\(מתוך ספריית אוצריא/.test(x)) fail("3. ספר שאינו בספרייה לא קיבל ״לא מצאתי״"); else console.log("3. ספר שאינו בספרייה: ״לא מצאתי״, בכנות");
   } finally {
     await sql(STAGING, `delete from posts where id in (${ids.map((x) => "'" + x + "'").join(",")})`).catch(() => {});
   }
