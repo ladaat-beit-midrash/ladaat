@@ -108,3 +108,17 @@ html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body
 .chat-panel .bubble.mine:not(.cont) .bx::before { right: -9px; left: auto; clip-path: path("M0 0 H8.6 Q10.2 0 9.4 1.4 Q2.6 4.6 0 12 Z"); }
 .chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
 .chat-panel .bubble.theirs:not(.cont) .bx::before { left: -9px; right: auto; clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
+
+/* "מקליד" (Moshe 27.11.2026, every chat): "להעביר לתוך בועה עם לשונית משוכה לשמאל, בצד שמאל". A small bubble of the others' side,
+   white with their tail, under the last message and in line with the others' bubbles. It keeps its height when nobody types (then it is
+   not drawn), so the list never jumps and the last message is never covered. Its dots move only without prefers-reduced-motion (10) */
+html body .chat-panel .typing-note { position: relative; box-sizing: border-box; width: fit-content; max-width: 70%; min-height: 0; height: 28px;
+  margin: 2px auto 8px calc(max(0px, (100% - 620px) / 2) + var(--tn-start, 54px)); padding: 5px 12px; line-height: 18px; font-size: .8rem;
+  color: var(--muted); white-space: nowrap; flex: none;
+  background: var(--surface); border-radius: 0 12px 12px 12px; filter: drop-shadow(0 1px .5px rgb(15 35 64 / .16)); }
+html body .chat-panel .typing-note::before { content: ""; position: absolute; top: 0; left: -9px; width: 10px; height: 12px; background: inherit;
+  clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
+html body .chat-panel .typing-note:empty { background: transparent; filter: none; }
+html body .chat-panel .typing-note:empty::before { content: none; }
+
+html body #dock .chat-panel .typing-note { --tn-start: 50px; }
