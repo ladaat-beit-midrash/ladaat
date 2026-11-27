@@ -26,6 +26,18 @@ $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [En
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path $root "משרד\זמני"
+# every stop of a deploy is kept in one file (the manager, 27.11.2026: two deploys stopped, the retry passed, and nothing was left to read).
+# predeploy.js writes there the whole output of each check that failed; here, a line for any other stop (the gate, the upload, the check
+# after it). Set once by the outer run, so the clean copy's inner run (its own folder, removed afterwards) writes to the same file
+if (-not $env:LADAAT_DEPLOY_FAIL) { $env:LADAAT_DEPLOY_FAIL = Join-Path $temp "deploy-fail.txt" }
+trap {
+  try {
+    $head = (& git -C $root log -1 --format=%h 2>$null)
+    $line = "`n=== " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + " · " + $head + " · deploy.ps1 · " + $_.Exception.Message + "`n"
+    [IO.File]::AppendAllText($env:LADAAT_DEPLOY_FAIL, $line, (New-Object Text.UTF8Encoding $false))
+  } catch {}
+  break
+}
 
 function Tidy {
   & git -C $root worktree prune 2>$null | Out-Null
@@ -67,9 +79,8 @@ function E2E {
   if ($script:wt) { $a += @("--wt", $script:wt) }
   if ($Full) { $a += "--full" }
   & node (Join-Path $e2e "predeploy.js") @a
-  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה). בחירום בלבד: -SkipE2E" }
-  # what the tests wrote in the open places of staging goes, so the guest shown the site sees discussions (26.11.2026; never stops a deploy)
-  & node (Join-Path $root "site\tools\staging\clean-guest-view.js") --go
+  if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E" }
+  # what the tests wrote in the open places of staging is cleared by predeploy.js itself, while it still holds the tests' lock (27.11.2026)
 }
 
 if ($FromHead) {

@@ -4,7 +4,11 @@
 // (demo.sql's forum and chat stay, sql-tests.js and load.js use them). Private test spaces are left alone. api.js refuses the live site.
 //   node site\tools\staging\clean-guest-view.js            prints what it would remove
 //   node site\tools\staging\clean-guest-view.js --go       removes it (deploy.ps1 runs this after the browser tests)
+// It removes, under the tests' one lock (lib.js takeLock), never beside a test: two deploys at once stopped twice on 27.11.2026, because the
+// first one's clearing (then run by deploy.ps1 after the lock was let go) removed the discussion the second one's run.js was checking. Now
+// predeploy.js runs it last, while it still holds the lock (E2E_LOCK_HELD), and by hand it waits for any test that runs
 const { STAGING, sql } = require("./api");
+const L = require("../e2e/lib.js");
 const GO = process.argv.includes("--go");
 const DEMO = "'00000000-0000-4000-8000-00000000e001','00000000-0000-4000-8000-00000000e002'";
 const OPEN = `select id from public.spaces where is_public and deleted_at is null and id not in (${DEMO})`;
@@ -14,6 +18,7 @@ const POSTS = `select id from public.posts where space_id in (${OPEN}) and (auth
 (async () => {
   const [n] = await sql(STAGING, `select (${THREADS.replace("select id", "select count(*)")}) threads, (${POSTS.replace("select id", "select count(*)")}) posts`);
   if (!GO) { console.log("יוסרו מהמקומות הפתוחים באתר הבדיקה: " + n.threads + " דיונים ו-" + n.posts + " הודעות של חשבונות הבדיקה. להסרה: --go"); return; }
+  await L.takeLock(60 * 1000);
   await sql(STAGING, `begin;
     set local session_replication_role = replica;
     create temp table gone_posts on commit drop as ${POSTS};

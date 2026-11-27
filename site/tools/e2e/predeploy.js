@@ -26,11 +26,28 @@ function job(name, file, args, opts = {}) {
       clearTimeout(kill);
       const secs = Math.round((Date.now() - t) / 1000), ok = code === 0;
       console.log("\n== " + name + " · " + (ok ? "עבר" : "נכשל") + " · " + secs + " שניות\n" + out.trim());
-      res({ name, ok, secs });
+      res({ name, ok, secs, out });
     };
     p.on("error", (e) => { out += "\n" + e.message; done(1); });
     p.on("close", done);
   });
+}
+
+// a deploy that stopped keeps what failed (the manager, 27.11.2026: two deploys stopped and the retry passed, and nothing was left to read).
+// The whole output of each check that failed goes to משרד\זמני\deploy-fail.txt (LADAAT_DEPLOY_FAIL, set by deploy.ps1), the newest at the
+// end, with the time and the commit; the file keeps its last 400KB. Written here in UTF-8, so the Hebrew is whole (PowerShell's pipe garbles it)
+function keepFailure(bad) {
+  try {
+    const file = process.env.LADAAT_DEPLOY_FAIL || path.join(ROOT, "משרד", "זמני", "deploy-fail.txt");
+    let head = ""; try { head = require("child_process").execFileSync("git", ["-C", WT || ROOT, "log", "-1", "--format=%h"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) {}
+    const when = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" });
+    const text = "\n=== " + when + " · " + head + " · predeploy.js · נכשל: " + bad.map((r) => r.name).join(", ") + "\n" +
+      bad.map((r) => "--- " + r.name + " (" + r.secs + " שניות)\n" + String(r.out || "").trim()).join("\n") + "\n";
+    let was = ""; try { was = fs.readFileSync(file, "utf8"); } catch (e) {}
+    const all = (was + text).slice(-400000);
+    fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, all);
+    console.log("מה שנכשל נשמר ב-" + file);
+  } catch (e) { console.log("הכישלון לא נשמר לקובץ: " + e.message); }
 }
 
 (async () => {
@@ -52,7 +69,11 @@ function job(name, file, args, opts = {}) {
   }
   const res = (await Promise.all(jobs)).filter(Boolean);
   if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));
+  // what the tests wrote in the open places of staging goes, so the guest shown the site sees discussions (26.11.2026). Here, while the lock
+  // is still held: run by deploy.ps1 after it, it removed the discussion another deploy's run.js was checking (27.11.2026). Never stops a deploy
+  if (!GATE_ONLY && res.every((r) => r.ok)) await job("ניקוי המקומות הפתוחים באתר הבדיקה", process.execPath, [path.join(ROOT, "site", "tools", "staging", "clean-guest-view.js"), "--go"], { mins: 2 });
   const bad = res.filter((r) => !r.ok), secs = Math.round((Date.now() - started) / 1000);
+  if (bad.length) keepFailure(bad);
   console.log("\n" + (bad.length ? "✗ נכשל: " + bad.map((r) => r.name).join(", ") : "✓ הכול עבר") + " (" + secs + " שניות, במקביל)");
   process.exit(bad.length ? 1 : 0);
-})().catch((e) => { console.log("✗ " + (e.message || e)); process.exit(1); });
+})().catch((e) => { console.log("✗ " + (e.message || e)); keepFailure([{ name: "predeploy.js עצמו", secs: Math.round((Date.now() - started) / 1000), out: String((e && e.stack) || e) }]); process.exit(1); });
