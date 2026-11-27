@@ -1,27 +1,66 @@
-/* "המשרד" in ניהול (27.11.2026): the chief manager, the departments in one quiet list like "מחכה להחלטה שלך", and the last tasks */
-.adm-office { max-width: 860px; }
-#main > .adm-office h3.disc-head { margin-top: 6px; margin-bottom: 10px; }
-.of-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.of-line b { font-family: var(--f-display); font-size: 1.04rem; font-weight: 600; color: var(--accent); }
-.of-gap { flex: 1; }
-.of-st { font-size: .78rem; color: var(--muted); }
-.of-st.busy { color: var(--accent); }
-.of-d { margin: 4px 0 0; color: var(--ink); font-size: .9rem; line-height: 1.65; }
-.of-chief b { font-size: 1.16rem; }
-.of-watch { margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent); }
-.of-watch .of-d { color: var(--muted); }
-.of-depts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
-.of-dept { padding: 12px 14px; }
-.of-dept + .of-dept { border-top: 1px solid var(--line); }
-.of-dept .act { flex: none; }
-.of-kids { list-style: none; margin: 8px 0 0; padding: 0 14px 0 0; border-inline-start: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent); }
-.of-kids li { display: flex; align-items: baseline; gap: 10px; padding: 2px 0; font-size: .88rem; }
-.of-form { margin-top: 10px; }
-.of-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); font: inherit; font-size: .94rem; line-height: 1.6; resize: vertical; }
-.of-form textarea:focus { outline: none; border-color: var(--accent); }
-.of-form-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.of-tasks .of-body { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: .92rem; }
-.of-tasks .where { white-space: nowrap; }
-.of-tst { flex: none; font-size: .78rem; color: var(--muted); min-width: 4.2em; text-align: end; }
-.of-tst.new { color: var(--accent); font-weight: 600; }
-.of-task.done .of-body { color: var(--muted); }
+/* "המשרד" in ניהול: the office map and a conversation with every part of it (27.11.2026).
+   A deliberate exception to the site's design rules, for this page only: Moshe asked "שהעיצוב שם יהיה בהתאם לעיצוב של המפה, לא בהתאם
+   לעיצוב של האתר" (through the chief manager, 27.11). So the colours, the type bars, the state dots, the dotted canvas, the straight
+   lines with corners and the side panel are those of משרד\מנהל\מפת-המשרד.html, and nothing here is taken from the site's palette.
+   Everything is scoped under .ofm, so no other page changes. */
+.ofm { --o-bg: #f6f8fb; --o-ink: #0f172a; --o-muted: #64748b; --o-line: #cbd5e1; --o-edge: #94a3b8; --o-card: #ffffff; --o-chief: #4f46e5; --o-soft: #eef2ff;
+  max-width: none; background: var(--o-bg); color: var(--o-ink); font-family: "Segoe UI", Arial, sans-serif; padding: 18px 22px 26px; border-radius: 8px; }
+.ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
+.ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
+.ofm-meta { font-size: .82rem; color: var(--o-muted); }
+.ofm-back { order: -1; background: none; border: 0; padding: 0; font: inherit; font-size: .86rem; color: var(--o-chief); cursor: pointer; }
+.ofm-back:hover { text-decoration: underline; }
+.ofm-calm { color: var(--o-muted); padding: 16px 2px; }
+.ofm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 16px; }
+.ofm-canvas { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; overflow-x: auto; overflow-y: hidden;
+  background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 18px 18px; }
+.ofm svg { display: block; width: 100%; height: auto; }
+.ofm .edge { fill: none; stroke: var(--o-edge); stroke-width: 1.5; }
+.ofm .edge.dash { stroke-dasharray: 4 4; }
+.ofm .nd { cursor: pointer; }
+.ofm .nd rect.box { fill: var(--o-card); stroke: var(--o-line); stroke-width: 1; }
+.ofm .nd.future rect.box { stroke-dasharray: 4 3; fill: #fbfcfe; }
+.ofm .nd.proc rect.box { fill: #f4fbfd; }
+.ofm .nd:hover rect.box, .ofm .nd.on rect.box { stroke: var(--o-chief); stroke-width: 1.6; }
+.ofm .nd:focus { outline: none; }
+.ofm .nd:focus-visible rect.box { stroke: var(--o-chief); stroke-width: 2.4; }
+.ofm .nd .t { font-size: 15px; font-weight: 600; fill: var(--o-ink); }
+.ofm .nd .s { font-size: 13px; fill: var(--o-muted); }
+.ofm .nd .badge circle { fill: var(--o-chief); }
+.ofm .nd .badge text { font-size: 11px; font-weight: 700; fill: #fff; }
+.ofm .grph { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; fill: var(--o-muted); }
+/* the side panel */
+.ofm-aside { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; padding: 16px 18px; align-self: start; position: sticky; top: 16px;
+  display: flex; flex-direction: column; max-height: calc(100vh - 40px); box-sizing: border-box; }
+.ofm-tag { align-self: flex-start; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; color: #fff; }
+.ofm-aside h2 { margin: 10px 0 2px; font: 600 1.1rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
+.ofm-st { font-size: .8rem; color: var(--o-muted); display: flex; align-items: center; gap: 6px; }
+.ofm-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.ofm-aside p { font-size: .88rem; line-height: 1.65; margin: 12px 0 4px; }
+/* the conversation */
+.ofm-talk { display: flex; flex-direction: column; min-height: 0; flex: 1; margin-top: 10px; border-top: 1px solid #eef2f7; padding-top: 10px; }
+.ofm-talk-h { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; color: var(--o-muted); margin-bottom: 8px; }
+.ofm-thread { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 90px; max-height: 46vh; padding: 2px 2px 6px; }
+.ofm-empty { font-size: .84rem; color: var(--o-muted); line-height: 1.6; }
+.ofm-msg { max-width: 88%; padding: 7px 10px; border-radius: 8px; font-size: .88rem; line-height: 1.55; }
+.ofm-msg.moshe { align-self: flex-start; background: var(--o-soft); }
+.ofm-msg.office { align-self: flex-end; background: var(--o-card); border: 1px solid var(--o-line); }
+.ofm-msg.task { border-inline-start: 3px solid var(--o-chief); }
+.ofm-kind { display: block; font-size: 11px; font-weight: 700; color: var(--o-chief); margin-bottom: 2px; }
+.ofm-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ofm-when { font-size: 11px; color: var(--o-muted); margin-top: 3px; }
+.ofm-compose { margin-top: 8px; }
+.ofm-compose textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--o-line); border-radius: 6px; background: #fff; color: var(--o-ink);
+  font: .9rem/1.55 "Segoe UI", Arial, sans-serif; resize: vertical; }
+.ofm-compose textarea:focus { outline: none; border-color: var(--o-chief); }
+.ofm-compose.task textarea { border-color: var(--o-chief); background: #fafbff; }
+.ofm-compose-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ofm-astask { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--o-muted); cursor: pointer; margin-inline-end: auto; }
+.ofm-astask input { accent-color: var(--o-chief); margin: 0; }
+.ofm-send { background: var(--o-chief); color: #fff; border: 0; border-radius: 6px; padding: 6px 16px; font: 600 .86rem "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.ofm-send:disabled { opacity: .45; cursor: default; }
+.ofm-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: .86rem; color: var(--o-muted); }
+.ofm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ofm-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.ofm-legend i.future { background: transparent; border: 1px dashed var(--o-muted); box-sizing: border-box; }
+.ofm-legend b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }

@@ -4754,33 +4754,72 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 .prefs-panel .lock-in { width: 9.5em; font: inherit; letter-spacing: .25em; text-align: center; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .prefs-panel .lock-more .act, .prefs-panel .lock-form .act, .prefs-panel .lock-offer .act { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); cursor: pointer; }
 .prefs-panel .lock-offer .act { text-decoration: underline; text-underline-offset: 3px; }
-/* "המשרד" in ניהול (27.11.2026): the chief manager, the departments in one quiet list like "מחכה להחלטה שלך", and the last tasks */
-.adm-office { max-width: 860px; }
-#main > .adm-office h3.disc-head { margin-top: 6px; margin-bottom: 10px; }
-.of-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
-.of-line b { font-family: var(--f-display); font-size: 1.04rem; font-weight: 600; color: var(--accent); }
-.of-gap { flex: 1; }
-.of-st { font-size: .78rem; color: var(--muted); }
-.of-st.busy { color: var(--accent); }
-.of-d { margin: 4px 0 0; color: var(--ink); font-size: .9rem; line-height: 1.65; }
-.of-chief b { font-size: 1.16rem; }
-.of-watch { margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent); }
-.of-watch .of-d { color: var(--muted); }
-.of-depts { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
-.of-dept { padding: 12px 14px; }
-.of-dept + .of-dept { border-top: 1px solid var(--line); }
-.of-dept .act { flex: none; }
-.of-kids { list-style: none; margin: 8px 0 0; padding: 0 14px 0 0; border-inline-start: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent); }
-.of-kids li { display: flex; align-items: baseline; gap: 10px; padding: 2px 0; font-size: .88rem; }
-.of-form { margin-top: 10px; }
-.of-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); font: inherit; font-size: .94rem; line-height: 1.6; resize: vertical; }
-.of-form textarea:focus { outline: none; border-color: var(--accent); }
-.of-form-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.of-tasks .of-body { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: .92rem; }
-.of-tasks .where { white-space: nowrap; }
-.of-tst { flex: none; font-size: .78rem; color: var(--muted); min-width: 4.2em; text-align: end; }
-.of-tst.new { color: var(--accent); font-weight: 600; }
-.of-task.done .of-body { color: var(--muted); }
+/* "המשרד" in ניהול: the office map and a conversation with every part of it (27.11.2026).
+   A deliberate exception to the site's design rules, for this page only: Moshe asked "שהעיצוב שם יהיה בהתאם לעיצוב של המפה, לא בהתאם
+   לעיצוב של האתר" (through the chief manager, 27.11). So the colours, the type bars, the state dots, the dotted canvas, the straight
+   lines with corners and the side panel are those of משרד\מנהל\מפת-המשרד.html, and nothing here is taken from the site's palette.
+   Everything is scoped under .ofm, so no other page changes. */
+.ofm { --o-bg: #f6f8fb; --o-ink: #0f172a; --o-muted: #64748b; --o-line: #cbd5e1; --o-edge: #94a3b8; --o-card: #ffffff; --o-chief: #4f46e5; --o-soft: #eef2ff;
+  max-width: none; background: var(--o-bg); color: var(--o-ink); font-family: "Segoe UI", Arial, sans-serif; padding: 18px 22px 26px; border-radius: 8px; }
+.ofm-bar { display: flex; align-items: baseline; gap: 14px; border-bottom: 1px solid var(--o-line); padding-bottom: 12px; }
+.ofm-bar h1 { margin: 0; font: 600 1.35rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
+.ofm-meta { font-size: .82rem; color: var(--o-muted); }
+.ofm-back { order: -1; background: none; border: 0; padding: 0; font: inherit; font-size: .86rem; color: var(--o-chief); cursor: pointer; }
+.ofm-back:hover { text-decoration: underline; }
+.ofm-calm { color: var(--o-muted); padding: 16px 2px; }
+.ofm-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; margin-top: 16px; }
+.ofm-canvas { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; overflow-x: auto; overflow-y: hidden;
+  background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 18px 18px; }
+.ofm svg { display: block; width: 100%; height: auto; }
+.ofm .edge { fill: none; stroke: var(--o-edge); stroke-width: 1.5; }
+.ofm .edge.dash { stroke-dasharray: 4 4; }
+.ofm .nd { cursor: pointer; }
+.ofm .nd rect.box { fill: var(--o-card); stroke: var(--o-line); stroke-width: 1; }
+.ofm .nd.future rect.box { stroke-dasharray: 4 3; fill: #fbfcfe; }
+.ofm .nd.proc rect.box { fill: #f4fbfd; }
+.ofm .nd:hover rect.box, .ofm .nd.on rect.box { stroke: var(--o-chief); stroke-width: 1.6; }
+.ofm .nd:focus { outline: none; }
+.ofm .nd:focus-visible rect.box { stroke: var(--o-chief); stroke-width: 2.4; }
+.ofm .nd .t { font-size: 15px; font-weight: 600; fill: var(--o-ink); }
+.ofm .nd .s { font-size: 13px; fill: var(--o-muted); }
+.ofm .nd .badge circle { fill: var(--o-chief); }
+.ofm .nd .badge text { font-size: 11px; font-weight: 700; fill: #fff; }
+.ofm .grph { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; fill: var(--o-muted); }
+/* the side panel */
+.ofm-aside { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; padding: 16px 18px; align-self: start; position: sticky; top: 16px;
+  display: flex; flex-direction: column; max-height: calc(100vh - 40px); box-sizing: border-box; }
+.ofm-tag { align-self: flex-start; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; padding: 2px 7px; border-radius: 4px; color: #fff; }
+.ofm-aside h2 { margin: 10px 0 2px; font: 600 1.1rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
+.ofm-st { font-size: .8rem; color: var(--o-muted); display: flex; align-items: center; gap: 6px; }
+.ofm-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.ofm-aside p { font-size: .88rem; line-height: 1.65; margin: 12px 0 4px; }
+/* the conversation */
+.ofm-talk { display: flex; flex-direction: column; min-height: 0; flex: 1; margin-top: 10px; border-top: 1px solid #eef2f7; padding-top: 10px; }
+.ofm-talk-h { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; color: var(--o-muted); margin-bottom: 8px; }
+.ofm-thread { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 90px; max-height: 46vh; padding: 2px 2px 6px; }
+.ofm-empty { font-size: .84rem; color: var(--o-muted); line-height: 1.6; }
+.ofm-msg { max-width: 88%; padding: 7px 10px; border-radius: 8px; font-size: .88rem; line-height: 1.55; }
+.ofm-msg.moshe { align-self: flex-start; background: var(--o-soft); }
+.ofm-msg.office { align-self: flex-end; background: var(--o-card); border: 1px solid var(--o-line); }
+.ofm-msg.task { border-inline-start: 3px solid var(--o-chief); }
+.ofm-kind { display: block; font-size: 11px; font-weight: 700; color: var(--o-chief); margin-bottom: 2px; }
+.ofm-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ofm-when { font-size: 11px; color: var(--o-muted); margin-top: 3px; }
+.ofm-compose { margin-top: 8px; }
+.ofm-compose textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--o-line); border-radius: 6px; background: #fff; color: var(--o-ink);
+  font: .9rem/1.55 "Segoe UI", Arial, sans-serif; resize: vertical; }
+.ofm-compose textarea:focus { outline: none; border-color: var(--o-chief); }
+.ofm-compose.task textarea { border-color: var(--o-chief); background: #fafbff; }
+.ofm-compose-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.ofm-astask { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--o-muted); cursor: pointer; margin-inline-end: auto; }
+.ofm-astask input { accent-color: var(--o-chief); margin: 0; }
+.ofm-send { background: var(--o-chief); color: #fff; border: 0; border-radius: 6px; padding: 6px 16px; font: 600 .86rem "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.ofm-send:disabled { opacity: .45; cursor: default; }
+.ofm-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; font-size: .86rem; color: var(--o-muted); }
+.ofm-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ofm-legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.ofm-legend i.future { background: transparent; border: 1px dashed var(--o-muted); box-sizing: border-box; }
+.ofm-legend b { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -24192,114 +24231,313 @@ function renderThreadBody(s, t) {
         render();
       } }, icon("later"), "לעיון בהמשך");
   }
-  // ---------- "המשרד" (Moshe 27.11.2026, through the chief manager: "פתח לזה קישור בהנהלה באתר, ושיוכלו לשלוח משם משימות למחלקות") ----------
-  // The office that works on the site, for the management only: the chief manager, the departments and their sub-departments, what each
-  // does and its state, and a new task for a department. The structure lives in the database (settings 'office_map', update-252), so the
-  // chief manager updates it without a deploy; the page reads it again every time it opens. A task is a row in office_tasks: the chief
-  // manager's watcher picks up a new one within half a minute and passes it on. Members never read either (RLS, update-252).
-  var OFFICE = { map: null, tasks: null, busy: false, at: 0, failed: false, open: null, draft: "", sending: false };
-  var OFFICE_ST = { ok: "פעיל", busy: "עובד עכשיו", wait: "מחכה", past: "בארכיון" };
-  var OFFICE_TASK_ST = { "new": "חדשה", doing: "בטיפול", done: "הושלמה" };
-  // the demo site has no database: a short map, and the tasks stay in the page
+  // ---------- "המשרד": the office map, and a conversation with every part of it (Moshe 27.11.2026, through the chief manager) ----------
+  // Step 1: "פתח לזה קישור בהנהלה באתר, ושיוכלו לשלוח משם משימות למחלקות". Step 2: "אני אוכל להיכנס למפה בתוך האתר… ללחוץ על המנהל
+  // הראשי, ולכתוב לו ולהתכתב. או עם כל מחלקה או תת מחלקה… ושהעיצוב שם יהיה בהתאם לעיצוב של המפה, לא בהתאם לעיצוב של האתר."
+  // So this page alone is drawn like the office map (משרד\מנהל\מפת-המשרד.html), on purpose, and not by the site's design rules (21-office.css).
+  // The map lives in settings 'office_map' (update-252/253): the chief manager changes it without a deploy. A click on a part opens its
+  // details in the side panel, and under them the conversation with it (office_chat, update-253): Moshe writes as 'moshe', the office
+  // answers as 'office' and marks "המנהל קיבל" ('seen') from the server only. A task (office_tasks, update-252) is sent from the same box.
+  // The conversation is asked again every five seconds while the page is open and the window is in front. For the management only.
+  var OFFICE = { map: null, tasks: null, chat: null, busy: false, at: 0, failed: false, sel: "chief", draft: "", asTask: false, sending: false, sig: "", seen: null };
+  var OFFICE_TYPE = { owner: ["בעלים", "#0f172a"], chief: ["מנהל", "#4f46e5"], dept: ["מחלקה", "#2563eb"], sub: ["תת מחלקה", "#64748b"], test: ["בדיקה", "#0d9488"],
+    doc: ["מסמך", "#b45309"], proc: ["תהליך רקע", "#0891b2"], flow: ["שלב בדרך לאתר החי", "#4f46e5"] };
+  var OFFICE_ST = { ok: ["פעיל", "#16a34a"], busy: ["עובד עכשיו", "#f59e0b"], off: ["מחכה / בבנייה", "#94a3b8"], past: ["בארכיון", "#94a3b8"] };
+  var OFFICE_TASK_ST = { "new": "משימה חדשה", doing: "משימה בטיפול", done: "משימה שהושלמה" };
+  var OFFICE_NS = "http://www.w3.org/2000/svg";
+  // the demo site has no database: a short map, and what is written stays in the page
   var OFFICE_DEMO = { updated: "2026-11-27",
-    chief: { t: "המנהל הראשי", s: "מחלק משימות ועוקב", st: "busy", d: "מחלק את המשימות ועוקב אחריהן, מאשר ומעלה לאתר. כל המחלקות מדווחות רק אליו." },
-    watch: { t: "מעקב הפניות", s: "כל 30 שניות", st: "busy", d: "בודק פניות חדשות ומשימות שנשלחו מהדף הזה, ומעביר אותן למנהל ולמחלקה." },
-    depts: [
-      { id: "design", t: "עיצוב ודף הבית", s: "ממשק, עיצוב ועימוד", st: "ok", d: "כל מה שרואים באתר: דף הבית, כפתורים, צבעים ועימוד.", kids: [{ t: "ברכות ״הי, ערב טוב״", s: "מחכה לאישור ההדמיה", st: "wait" }] },
-      { id: "content", t: "תוכן ותקשורת", s: "חוברת, מיילים, ניהול", st: "ok", d: "החוברת החודשית להדפסה, המיילים וההתראות, ואזור הניהול.", kids: [{ t: "חוברת חודשית", s: "כסלו, בסביבות 7.12", st: "wait" }, { t: "מיילים והתראות", s: "חנוכה, החלטה עד 3.12", st: "wait" }] }] };
+    flow: [{ id: "flow.dept", t: "מחלקה", s: "כותבת ובודקת" }, { id: "flow.chief", t: "אישור המנהל", s: "מאשר ומעלה" }, { id: "flow.live", t: "האתר החי", s: "מה שהחברים רואים" }],
+    heads: [{ id: "moshe", type: "owner", t: "משה", s: "הבעלים · מאשר או דוחה", st: "ok", d: "מאשר או דוחה. מדבר רק עם המנהל הראשי." },
+      { id: "chief", type: "chief", t: "המנהל הראשי", s: "הבוס של כל המחלקות", st: "busy", d: "מחלק משימות ועוקב, מאשר ומעלה לאתר. כל המחלקות מדווחות רק אליו." },
+      { id: "watch", type: "proc", t: "מעקב הפניות", s: "תהליך רקע · כל 30 שניות", st: "busy", d: "בודק הודעות ומשימות מהמפה הזו, ומעיר את המנהל מיד." }],
+    depts: [{ id: "design", t: "עיצוב ודף הבית", s: "ממשק, עיצוב ועימוד", st: "ok", d: "כל מה שרואים באתר.", kids: [{ id: "design.greet", type: "sub", t: "ברכות ״הי, ערב טוב״", s: "מחכה לאישור", st: "off", future: true }] },
+      { id: "content", t: "תוכן ותקשורת", s: "חוברת · מיילים · ניהול", st: "ok", d: "החוברת החודשית, המיילים, ואזור הניהול.", kids: [{ id: "content.booklet", type: "sub", t: "חוברת חודשית", s: "כסלו · בסביבות 7.12", st: "off" }] }] };
+  // the shape of update-252 (chief, watch, departments without ids for their sub-departments) is read as well
+  function officeMap() {
+    var m = OFFICE.map;
+    if (!m) return null;
+    if (m.heads) return m;
+    var st = function (x) { return x === "wait" ? "off" : x || "ok"; };
+    return { updated: m.updated, flow: [],
+      heads: [m.chief ? Object.assign({ id: "chief", type: "chief" }, m.chief, { st: st(m.chief.st) }) : null,
+        m.watch ? Object.assign({ id: "watch", type: "proc" }, m.watch, { st: st(m.watch.st) }) : null].filter(Boolean),
+      depts: (m.depts || []).map(function (d) {
+        return Object.assign({}, d, { st: st(d.st), kids: (d.kids || []).map(function (k, i) { return Object.assign({ id: d.id + "." + (i + 1), type: "sub" }, k, { st: st(k.st) }); }) });
+      }) };
+  }
+  function officeNodes(m) {
+    var all = {};
+    (m.flow || []).forEach(function (o) { all[o.id] = Object.assign({ type: "flow", st: "ok" }, o); });
+    (m.heads || []).forEach(function (o) { all[o.id] = o; });
+    (m.depts || []).forEach(function (d) { all[d.id] = Object.assign(d, { type: "dept" }); (d.kids || []).forEach(function (k) { all[k.id] = Object.assign({ type: "sub" }, k); }); });
+    return all;
+  }
+  // a conversation with every part except Moshe himself, the steps of the way to the live site and the watcher
+  function officeTalks(o) { return !!o && o.type !== "owner" && o.type !== "flow" && o.type !== "proc"; }
+  function officeSeen() {
+    if (!OFFICE.seen) { try { OFFICE.seen = JSON.parse(localStorage.getItem("ladaat-office-seen") || "{}") || {}; } catch (e) { OFFICE.seen = {}; } }
+    return OFFICE.seen;
+  }
+  function officeMarkSeen(id) { officeSeen()[id] = Date.now(); try { localStorage.setItem("ladaat-office-seen", JSON.stringify(OFFICE.seen)); } catch (e) {} }
+  function officeUnread(id) {
+    var since = officeSeen()[id] || 0;
+    return (OFFICE.chat || []).filter(function (c) { return c.node === id && c.side === "office" && new Date(c.at).getTime() > since; }).length;
+  }
+  function officeFetch(withMap) {
+    var c = window.LADAAT_DB.client;
+    return Promise.all([
+      withMap ? c.from("settings").select("value").eq("key", "office_map").maybeSingle() : Promise.resolve(null),
+      c.from("office_tasks").select("id,dept,body,sent_by,sent_at,status,status_at").order("sent_at", { ascending: false }).limit(200),
+      c.from("office_chat").select("id,node,side,body,by_id,at,status").order("at", { ascending: false }).limit(600)
+    ]).then(function (r) {
+      if ((r[0] && r[0].error) || r[1].error || r[2].error) throw new Error("office");
+      if (r[0]) OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] };
+      OFFICE.tasks = r[1].data || [];
+      OFFICE.chat = (r[2].data || []).reverse();
+    });
+  }
+  function officeSig() {
+    return (OFFICE.chat || []).map(function (c) { return c.id + c.status; }).join(",") + "|" + (OFFICE.tasks || []).map(function (t) { return t.id + t.status; }).join(",");
+  }
   function officeLoad(force) {
     if (OFFICE.busy) return;
     if (!force && OFFICE.map && Date.now() - OFFICE.at < 30000) return;
     if (!force && OFFICE.failed && Date.now() - OFFICE.at < 600000) return;   // a failure waits ten minutes, so drawing the page cannot loop requests
-    if (!LIVE) { OFFICE.map = OFFICE.map || OFFICE_DEMO; OFFICE.tasks = OFFICE.tasks || []; OFFICE.at = Date.now(); return; }
+    if (!LIVE) {
+      OFFICE.map = OFFICE.map || OFFICE_DEMO; OFFICE.tasks = OFFICE.tasks || [];
+      OFFICE.chat = OFFICE.chat || [{ id: 1, node: "chief", side: "office", body: "כאן אפשר לכתוב לי ישירות. אני רואה כל הודעה תוך חצי דקה, ועונה כאן.", at: new Date(Date.now() - 36e5).toISOString(), status: "seen" }];
+      OFFICE.at = Date.now(); return;
+    }
     if (!window.LADAAT_DB || !window.LADAAT_DB.client) return;
-    var c = window.LADAAT_DB.client;
     OFFICE.busy = true;
-    function done(failed) { OFFICE.busy = false; OFFICE.at = Date.now(); OFFICE.failed = failed; if (ui.space === "__office") renderMain(); }
-    Promise.all([
-      c.from("settings").select("value").eq("key", "office_map").maybeSingle(),
-      c.from("office_tasks").select("id,dept,body,sent_by,sent_at,status,status_at,note").order("sent_at", { ascending: false }).limit(30)
-    ]).then(function (r) {
-      if (r[0].error || r[1].error) { done(true); return; }
-      OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] };
-      OFFICE.tasks = r[1].data || [];
-      done(false);
-    }, function () { done(true); });
+    officeFetch(true).then(function () { OFFICE.busy = false; OFFICE.at = Date.now(); OFFICE.failed = false; OFFICE.sig = officeSig(); if (ui.space === "__office") renderMain(); },
+      function () { OFFICE.busy = false; OFFICE.at = Date.now(); OFFICE.failed = true; if (ui.space === "__office") renderMain(); });
   }
-  function officeSend(dept) {
-    var body = String(OFFICE.draft || "").trim();
+  // every five seconds while the page is open: a new answer, or "המנהל קיבל", without reloading; only the conversation is drawn again
+  setInterval(function () {
+    if (ui.space !== "__office" || !LIVE || OFFICE.busy || !OFFICE.map || document.visibilityState !== "visible") return;
+    if (!window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    OFFICE.busy = true;
+    officeFetch(false).then(function () {
+      OFFICE.busy = false;
+      var s = officeSig(); if (s === OFFICE.sig) return;
+      OFFICE.sig = s; officePaintThread(); officeBadges();
+    }, function () { OFFICE.busy = false; });
+  }, 5000);
+  function officeSend() {
+    var body = String(OFFICE.draft || "").trim(), id = OFFICE.sel, task = OFFICE.asTask;
     if (!body || OFFICE.sending) return;
     function sent() {
-      OFFICE.sending = false; OFFICE.open = null; OFFICE.draft = "";
-      toast("המשימה נשלחה. המנהל הראשי יקבל אותה תוך חצי דקה.");
-      officeLoad(true); renderMain();
+      OFFICE.sending = false; OFFICE.draft = ""; OFFICE.asTask = false;
+      officePaintAside();
+      if (task) toast("המשימה נשלחה. המנהל הראשי יקבל אותה תוך חצי דקה.");
     }
+    function failed(e) { OFFICE.sending = false; officePaintAside(); toast(calmErr(e, "office", task ? "המשימה לא נשלחה. נסה שוב בעוד רגע." : "ההודעה לא נשלחה. נסה שוב בעוד רגע.")); }
+    var now = new Date().toISOString();
     if (!LIVE) {
-      OFFICE.tasks.unshift({ id: Date.now(), dept: dept, body: body, sent_by: state.me, sent_at: new Date().toISOString(), status: "new" });
+      if (task) OFFICE.tasks.unshift({ id: Date.now(), dept: id, body: body, sent_by: state.me, sent_at: now, status: "new" });
+      else OFFICE.chat.push({ id: Date.now(), node: id, side: "moshe", body: body, by_id: state.me, at: now, status: "new" });
       sent(); return;
     }
-    OFFICE.sending = true; renderMain();
-    window.LADAAT_DB.client.from("office_tasks").insert({ dept: dept, body: body }).then(function (r) {
-      if (r && r.error) { OFFICE.sending = false; renderMain(); toast(calmErr(r.error, "office", "המשימה לא נשלחה. נסה שוב בעוד רגע.")); return; }
+    OFFICE.sending = true; officePaintAside();
+    var c = window.LADAAT_DB.client;
+    (task ? c.from("office_tasks").insert({ dept: id, body: body }).select("id,dept,body,sent_by,sent_at,status,status_at").single()
+      : c.from("office_chat").insert({ node: id, side: "moshe", body: body }).select("id,node,side,body,by_id,at,status").single()).then(function (r) {
+      if (r && r.error) { failed(r.error); return; }
+      if (r && r.data) { if (task) OFFICE.tasks.unshift(r.data); else OFFICE.chat.push(r.data); OFFICE.sig = officeSig(); }
       sent();
-    }, function (e) { OFFICE.sending = false; renderMain(); toast(calmErr(e, "office", "המשימה לא נשלחה. נסה שוב בעוד רגע.")); });
+    }, failed);
   }
+
+  // ---- the map: the layout of מפת-המשרד.html, worked out from the data (any number of departments, rows of COLS) ----
+  // avail: the width of the frame, so the map is laid out to fit it (3 to 5 departments in a row) and nothing falls outside the frame
+  function officeSvg(m, avail) {
+    var CW = 236, DW = 212, DH = 62, KW = 200, KH = 48, STEP = 56, M = 24;
+    var COLS = Math.max(3, Math.min(5, avail ? Math.floor((avail / 0.86 - M * 2) / CW) : 5));
+    var W = M * 2 + COLS * CW, MID = W / 2;
+    var svg = document.createElementNS(OFFICE_NS, "svg");
+    svg.setAttribute("role", "group"); svg.setAttribute("aria-label", "מפת המשרד");
+    function E(tag, a, p) { var e = document.createElementNS(OFFICE_NS, tag); for (var k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
+    function T(a, text, room, p) { var e = E("text", a, p); e.textContent = text || ""; if (room) e.setAttribute("data-room", room); return e; }
+    var edges = E("g", {}), nodes = E("g", {});
+    function ortho(pts, dash, cls) { return E("path", { class: "edge" + (dash ? " dash" : "") + (cls ? " " + cls : ""), d: "M" + pts.map(function (p) { return p.join(" "); }).join(" L") }, edges); }
+    function node(o, x, y, w, hh) {
+      var bx = x - w / 2, by = y - hh / 2, ty = OFFICE_TYPE[o.type] || OFFICE_TYPE.doc, st = OFFICE_ST[o.st] || OFFICE_ST.ok;
+      var g = E("g", { class: "nd" + (o.future ? " future" : "") + (o.type === "proc" ? " proc" : "") + (o.id === OFFICE.sel ? " on" : ""), "data-id": o.id, opacity: o.st === "past" ? .6 : 1,
+        tabindex: 0, role: "button", "aria-label": o.t + " · " + ty[0] + " · " + st[0] }, nodes);
+      E("rect", { class: "box", x: bx, y: by, width: w, height: hh, rx: 6 }, g);
+      E("rect", { x: bx + w - 5, y: by + 1, width: 4, height: hh - 2, rx: 2, fill: ty[1] }, g);   // the type, as a bar on the right edge
+      E("circle", { cx: bx + 13, cy: by + 13, r: 4.5, fill: st[1] }, g);
+      if (officeTalks(o)) {   // answers not read yet, at the bottom corner
+        var bg = E("g", { class: "badge", visibility: "hidden" }, g);
+        E("circle", { cx: bx + 15, cy: by + hh - 14, r: 9 }, bg);
+        T({ x: bx + 15, y: by + hh - 10, "text-anchor": "middle" }, "", 0, bg);
+      }
+      var tx = bx + w - 16, room = w - 40;
+      T({ class: "t", x: tx, y: y - 4, "text-anchor": "start" }, o.t, room, g);
+      T({ class: "s", x: tx, y: y + 15, "text-anchor": "start" }, o.s, room, g);
+      function pick() { officePick(o.id); }
+      g.addEventListener("click", pick);
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      return g;
+    }
+    var y = M;
+    // 1. the way to the live site: one band at the top
+    var flow = m.flow || [];
+    if (flow.length) {
+      // the steps in one row, or in two or three when the frame is narrow; from the end of a row a line runs to the start of the next
+      var FL = flow.length, FG = 34, FH = 50, RG = 34, fits = Math.max(1, Math.floor((W - M * 2 + FG) / (150 + FG)));
+      var nRows = Math.ceil(FL / Math.min(FL, fits)), per = Math.ceil(FL / nRows), FW = (W - M * 2 - (per - 1) * FG) / per;
+      T({ class: "grph", x: W - M, y: y + 12, "text-anchor": "start" }, "הדרך של כל שינוי עד האתר החי", 0, nodes);
+      y += 24;
+      E("path", { d: "M0 0 L10 5 L0 10 z", fill: "#94a3b8" }, E("marker", { id: "ofm-ah", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, E("defs", {})));
+      flow.forEach(function (f, i) {
+        var r = Math.floor(i / per), c = i % per, cx = W - M - FW / 2 - c * (FW + FG), ry = y + r * (FH + RG);
+        if (c) E("path", { class: "edge", d: "M" + (cx + FW / 2 + FG - 2) + " " + (ry + FH / 2) + " L" + (cx + FW / 2 + 3) + " " + (ry + FH / 2), "marker-end": "url(#ofm-ah)" }, edges);
+        else if (r) { var px = W - M - FW / 2 - (per - 1) * (FW + FG), my = ry - RG / 2;
+          E("path", { class: "edge", d: "M" + px + " " + (ry - RG) + " L" + px + " " + my + " L" + cx + " " + my + " L" + cx + " " + (ry - 3), "marker-end": "url(#ofm-ah)" }, edges); }
+        node(Object.assign({ type: "flow", st: "ok" }, f), cx, ry + FH / 2, FW, FH);
+      });
+      y += nRows * FH + (nRows - 1) * RG + 40;
+    }
+    // 2. the owner and the chief, and the watcher beside the chief
+    var heads = m.heads || [], owner = heads.find(function (o) { return o.type === "owner"; }), chief = heads.find(function (o) { return o.id === "chief"; });
+    var OH = 54, CH = 60, ownerY = y + OH / 2, chiefY = owner ? ownerY + OH / 2 + 46 + CH / 2 : y + CH / 2;
+    if (owner) { ortho([[MID, ownerY + OH / 2], [MID, chiefY - CH / 2]]); node(owner, MID, ownerY, 220, OH); }
+    if (chief) node(chief, MID, chiefY, 220, CH);
+    // the watcher (and any other head) to the left of the chief, never past the frame's edge
+    var prev = MID - 110;
+    heads.filter(function (o) { return o !== owner && o !== chief; }).forEach(function (o) {
+      var wx = Math.max(M + 95, prev - 34 - 95); ortho([[prev, chiefY], [wx + 95, chiefY]], 1); node(o, wx, chiefY, 190, 50); prev = wx - 95;
+    });
+    y = chiefY + CH / 2 + 34;
+    // 3. the departments, rows of COLS from the right; one trunk from the chief, a bus for every row
+    var depts = m.depts || [], rows = [];
+    for (var i = 0; i < depts.length; i += COLS) rows.push(depts.slice(i, i + COLS));
+    var TRUNK = W - 8, busYs = [];
+    rows.forEach(function (row, r) {
+      var busY = y, top = busY + 30;
+      busYs.push(busY);
+      var xs = row.map(function (_, j) { return W - M - CW / 2 - j * CW; });
+      var right = r === 0 ? Math.max(xs[0], MID, rows.length > 1 ? TRUNK : 0) : TRUNK, left = Math.min(xs[xs.length - 1], r === 0 ? MID : Infinity);
+      ortho([[right, busY], [left, busY]]);
+      var deepest = 0;
+      row.forEach(function (d, j) {
+        var cx = xs[j], cy = top + DH / 2, kids = d.kids || [];
+        ortho([[cx, busY], [cx, top]]);
+        node(Object.assign({}, d, { type: "dept" }), cx, cy, DW, DH);
+        var sx = cx + DW / 2 - 14, ky0 = top + DH + 14 + KH / 2;
+        if (kids.length) ortho([[sx, top + DH], [sx, ky0 + (kids.length - 1) * STEP]]);
+        kids.forEach(function (k, n) { var ky = ky0 + n * STEP, kx = cx - 6; ortho([[sx, ky], [kx + KW / 2, ky]]); node(k, kx, ky, KW, KH); });
+        deepest = Math.max(deepest, kids.length);
+      });
+      y = top + DH + (deepest ? 14 + deepest * STEP - (STEP - KH) : 0) + 40;
+    });
+    if (busYs.length) ortho([[MID, chiefY + CH / 2], [MID, busYs[0]]]);
+    if (rows.length > 1) ortho([[TRUNK, busYs[0]], [TRUNK, busYs[busYs.length - 1]]]);
+    var H = y - 40 + M;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.style.minWidth = Math.round(W * 0.72) + "px";   // below that the canvas scrolls instead of shrinking the words
+    return svg;
+  }
+  // a text that does not fit its box is cut with "…", and the whole of it is in the tooltip (needs the map on the page)
+  function officeFit() {
+    document.querySelectorAll(".ofm svg text[data-room]").forEach(function (t) {
+      var max = +t.getAttribute("data-room"), full = t.textContent, s = full;
+      if (!max || t.getComputedTextLength() <= max) return;
+      while (s.length > 1 && t.getComputedTextLength() > max) { s = s.slice(0, -1); t.textContent = s.trimEnd() + "…"; }
+      var ti = document.createElementNS(OFFICE_NS, "title"); ti.textContent = full; t.appendChild(ti);
+    });
+  }
+  function officeBadges() {
+    document.querySelectorAll(".ofm .nd[data-id]").forEach(function (g) {
+      var b = g.querySelector(".badge"); if (!b) return;
+      var n = g.getAttribute("data-id") === OFFICE.sel ? 0 : officeUnread(g.getAttribute("data-id"));
+      b.setAttribute("visibility", n ? "visible" : "hidden"); b.querySelector("text").textContent = n > 9 ? "9+" : String(n);
+    });
+  }
+  function officePick(id) {
+    if (OFFICE.sel !== id) { OFFICE.draft = ""; OFFICE.asTask = false; }
+    OFFICE.sel = id;
+    document.querySelectorAll(".ofm .nd.on").forEach(function (g) { g.classList.remove("on"); });
+    var g = document.querySelector('.ofm .nd[data-id="' + id + '"]'); if (g) g.classList.add("on");
+    officePaintAside(); officeBadges();
+    var ta = document.querySelector(".ofm-compose textarea"); if (ta) ta.focus({ preventScroll: true });
+  }
+
+  // ---- the side panel: the details of the chosen part, and the conversation with it ----
+  function officeThreadItems(id) {
+    var chat = (OFFICE.chat || []).filter(function (c) { return c.node === id; }).map(function (c) { return { at: c.at, c: c }; });
+    var tasks = (OFFICE.tasks || []).filter(function (t) { return t.dept === id; }).map(function (t) { return { at: t.sent_at, t: t }; });
+    return chat.concat(tasks).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+  }
+  function officePaintThread() {
+    var el = document.querySelector(".ofm-thread"); if (!el) return;
+    var all = officeNodes(officeMap()), o = all[OFFICE.sel], items = officeThreadItems(OFFICE.sel);
+    var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    el.replaceChildren(); add(el, items.length ? items.map(function (x) {
+      if (x.t) return h("div", { class: "ofm-msg moshe task" },
+        h("span", { class: "ofm-kind", text: OFFICE_TASK_ST[x.t.status] || "משימה" }), h("div", { class: "ofm-body", text: x.t.body }),
+        h("div", { class: "ofm-when", text: ago(new Date(x.t.sent_at).getTime()) }));
+      var c = x.c, mine = c.side === "moshe";
+      return h("div", { class: "ofm-msg " + (mine ? "moshe" : "office") },
+        mine ? null : h("span", { class: "ofm-kind", text: o ? o.t : "המשרד" }),
+        h("div", { class: "ofm-body", text: c.body }),
+        h("div", { class: "ofm-when", text: ago(new Date(c.at).getTime()) + (mine ? (c.status === "seen" ? " · המנהל קיבל" : " · נשלח") : "") }));
+    }) : h("div", { class: "ofm-empty", text: "עוד לא נכתב כאן דבר. מה שתכתוב יגיע אל המנהל הראשי תוך חצי דקה, והתשובה תופיע כאן." }));
+    if (stick || !el.dataset.painted) el.scrollTop = el.scrollHeight;
+    el.dataset.painted = "1";
+    officeMarkSeen(OFFICE.sel);
+  }
+  // "ל" before a name: "למנהל הראשי", not "להמנהל הראשי"
+  function officeTo(t) { t = String(t || ""); return "ל" + (t.charAt(0) === "ה" ? t.slice(1) : t); }
+  function officePaintAside() {
+    var el = document.querySelector(".ofm-aside"); if (!el) return;
+    var all = officeNodes(officeMap()), o = all[OFFICE.sel] || all.chief;
+    if (!o) { el.replaceChildren(); return; }
+    OFFICE.sel = o.id;
+    var ty = OFFICE_TYPE[o.type] || OFFICE_TYPE.doc, st = OFFICE_ST[o.st] || OFFICE_ST.ok, talk = officeTalks(o);
+    var ta = talk ? h("textarea", { rows: 3, maxlength: 4000, "aria-label": (OFFICE.asTask ? "משימה חדשה " : "הודעה ") + officeTo(o.t),
+      placeholder: OFFICE.asTask ? "מה צריך לעשות, ולמה." : "לכתוב " + officeTo(o.t) + "…",
+      oninput: function (e) { OFFICE.draft = e.target.value; var b = el.querySelector(".ofm-send"); if (b) b.disabled = !e.target.value.trim(); },
+      onkeydown: function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); officeSend(); } } }, OFFICE.draft) : null;
+    el.replaceChildren(); add(el, [
+      h("span", { class: "ofm-tag", style: "background:" + ty[1], text: ty[0] }),
+      h("h2", { text: o.t }),
+      h("div", { class: "ofm-st" }, h("span", { class: "ofm-dot", style: "background:" + st[1] }), h("span", { text: st[0] + (o.s ? " · " + o.s : "") })),
+      o.d ? h("p", { text: o.d }) : null,
+      talk ? h("div", { class: "ofm-talk" },
+        h("div", { class: "ofm-talk-h", text: "השיחה" }),
+        h("div", { class: "ofm-thread", "aria-live": "polite" }),
+        h("div", { class: "ofm-compose" + (OFFICE.asTask ? " task" : "") }, ta,
+          h("div", { class: "ofm-compose-row" },
+            h("label", { class: "ofm-astask" },
+              h("input", { type: "checkbox", checked: OFFICE.asTask, onchange: function (e) { OFFICE.asTask = e.target.checked; officePaintAside(); var t = el.querySelector("textarea"); if (t) t.focus(); } }),
+              h("span", { text: "משימה חדשה" })),
+            h("button", { class: "ofm-send", type: "button", disabled: OFFICE.sending || !String(OFFICE.draft).trim(), onclick: officeSend },
+              OFFICE.sending ? "שולח…" : OFFICE.asTask ? "שליחת המשימה" : "שליחה")))) : null]);
+    if (talk) officePaintThread();
+  }
+  // the frame's width, from the page it is drawn into (its padding, the side panel and the gap between them)
+  function officeAvail() { var el = document.getElementById("main"); return el && el.clientWidth ? el.clientWidth - 44 - 320 - 22 - 2 : 0; }
   function renderOffice() {
     officeLoad(false);
-    var m = OFFICE.map, tasks = OFFICE.tasks || [];
-    var head = h("div", { class: "head" },
-      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
-      h("h2", { text: "המשרד" }),
-      m && m.updated ? h("span", { class: "where", text: "מעודכן ל-" + dfmt.format(new Date(m.updated).getTime()) }) : null);
-    if (!m) return h("div", { class: "main adm adm-office" }, head, h("div", { class: "adm-calm", text: OFFICE.failed ? "המשרד לא נטען כרגע. נסה שוב בעוד רגע." : "טוען…" }));
-    var depts = m.depts || [];
-    function deptName(id) { var d = depts.find(function (x) { return x.id === id; }); return d ? d.t : id; }
-    function st(code) { return code && OFFICE_ST[code] ? h("span", { class: "of-st" + (code === "busy" ? " busy" : ""), text: OFFICE_ST[code] }) : null; }
-    function who(o, cls) {
-      return h("div", { class: cls },
-        h("div", { class: "of-line" }, h("b", { text: o.t }), st(o.st), o.s ? h("span", { class: "where", text: o.s }) : null),
-        o.d ? h("p", { class: "of-d", text: o.d }) : null);
-    }
-    function form(d) {
-      return h("div", { class: "of-form" },
-        h("textarea", { rows: 3, maxlength: 4000, "aria-label": "משימה חדשה ל" + d.t, placeholder: "מה צריך לעשות, ולמה. המנהל הראשי מעביר את זה למחלקה.",
-          oninput: function (e) { OFFICE.draft = e.target.value; var b = e.target.parentNode.querySelector(".btn-main"); if (b) b.disabled = !e.target.value.trim(); } }, OFFICE.draft),
-        h("div", { class: "of-form-row" },
-          h("button", { class: "btn btn-main sm", type: "button", disabled: OFFICE.sending || !String(OFFICE.draft).trim(), onclick: function () { officeSend(d.id); } }, OFFICE.sending ? "שולח…" : "שליחה"),
-          h("button", { class: "act", type: "button", onclick: function () { OFFICE.open = null; OFFICE.draft = ""; renderMain(); } }, "ביטול")));
-    }
-    function dept(d) {
-      var open = tasks.filter(function (t) { return t.dept === d.id && t.status !== "done"; }).length, kids = d.kids || [];
-      return h("li", { class: "of-dept" },
-        h("div", { class: "of-line" },
-          h("b", { text: d.t }), st(d.st), d.s ? h("span", { class: "where", text: d.s }) : null,
-          h("span", { class: "of-gap" }),
-          open ? h("span", { class: "where", text: open === 1 ? "משימה אחת פתוחה" : open + " משימות פתוחות" }) : null,
-          OFFICE.open === d.id ? null : h("button", { class: "act", type: "button", onclick: function () { OFFICE.open = d.id; OFFICE.draft = ""; renderMain();
-            setTimeout(function () { var ta = document.querySelector(".of-form textarea"); if (ta) ta.focus(); }, 0); } }, icon("plus"), "משימה חדשה")),
-        d.d ? h("p", { class: "of-d", text: d.d }) : null,
-        kids.length ? h("ul", { class: "of-kids" }, kids.map(function (k) {
-          return h("li", null, h("span", { text: k.t }), k.s ? h("span", { class: "where", text: k.s }) : null, k.st && k.st !== "ok" ? st(k.st) : null);
-        })) : null,
-        OFFICE.open === d.id ? form(d) : null);
-    }
-    return h("div", { class: "main adm adm-office" }, head,
-      h("p", { class: "legend", text: "מי עובד על האתר, ומה המצב של כל מחלקה. משימה שנשלחת מכאן מגיעה אל המנהל הראשי תוך חצי דקה, והוא מעביר אותה למחלקה." }),
-      h("section", { class: "adm-sec" },
-        m.chief ? who(m.chief, "of-chief") : null,
-        m.watch ? who(m.watch, "of-watch") : null),
-      h("section", { class: "adm-sec" },
-        h("h3", { class: "disc-head", text: "המחלקות" }),
-        depts.length ? h("ul", { class: "of-depts" }, depts.map(dept)) : h("div", { class: "adm-calm", text: "המנהל הראשי עוד לא כתב את מבנה המשרד." })),
-      h("section", { class: "adm-sec" },
-        h("h3", { class: "disc-head", text: "משימות אחרונות" }),
-        tasks.length ? h("ul", { class: "wk-list of-tasks" }, tasks.map(function (t) {
-          return h("li", { class: "of-task" + (t.status === "done" ? " done" : "") },
-            h("span", { class: "dec-kind", text: deptName(t.dept) }),
-            h("span", { class: "of-body", text: t.body }),
-            h("span", { class: "where", text: (t.sent_by ? user(t.sent_by).name + " · " : "") + ago(new Date(t.sent_at).getTime()) }),
-            h("span", { class: "of-tst" + (t.status === "new" ? " new" : ""), text: OFFICE_TASK_ST[t.status] || t.status }));
-        })) : h("div", { class: "adm-calm", text: "עוד לא נשלחו משימות מכאן." })));
+    var m = officeMap();
+    var bar = h("div", { class: "ofm-bar" },
+      h("button", { class: "ofm-back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h1", { text: "מפת המשרד" }),
+      h("span", { class: "ofm-meta", text: (m && m.updated ? "מעודכן ל-" + dfmt.format(new Date(m.updated).getTime()) + " · " : "") + "לחיצה על רכיב פותחת את הפרטים שלו ואת השיחה איתו" }));
+    if (!m) return h("div", { class: "main ofm" }, bar, h("div", { class: "ofm-calm", text: OFFICE.failed ? "המפה לא נטענה כרגע. נסה שוב בעוד רגע." : "טוען…" }));
+    var legend = h("div", { class: "ofm-legend" },
+      ["owner", "chief", "dept", "sub", "test", "doc", "proc"].map(function (k) { return h("span", null, h("i", { style: "background:" + OFFICE_TYPE[k][1] }), OFFICE_TYPE[k][0]); }),
+      h("span", null, h("i", { class: "future" }), "עתידי"),
+      ["ok", "busy", "off"].map(function (k) { return h("span", null, h("b", { style: "background:" + OFFICE_ST[k][1] }), k === "off" ? "מחכה, בבנייה או בארכיון" : OFFICE_ST[k][0]); }));
+    var page = h("div", { class: "main ofm" }, bar,
+      h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas" }, officeSvg(m, officeAvail())), h("aside", { class: "ofm-aside" })),
+      legend);
+    setTimeout(function () { officeFit(); officePaintAside(); officeBadges(); }, 0);
+    return page;
   }
   // ---------- the code lock for this computer (Moshe 24.11.2026: "סיסמה לאפליקציה במחשב") ----------
   // The sealing itself is in site/db.js (lockTry, lockSet, lockOff, lockWipe, vGet/vSet); here: the lock screen (option 1 of the mockup Moshe
