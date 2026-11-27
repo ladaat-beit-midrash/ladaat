@@ -2,7 +2,7 @@
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();
     ui.reply = {}; ui.picker = null; ui.sum.text = ""; ui.sum.key = ""; ui.seen = {}; ui.netSel = null; ui.modal = null;
-    ui.space = "__home"; ui.thread = null;
+    ui.space = "general"; ui.thread = null;
     render();
     toast("עכשיו אתה צופה כ" + me().name);
   });
@@ -187,12 +187,12 @@
       if (nav && nav.type === "reload") p = JSON.parse(sessionStorage.getItem("ladaat-here") || "null");
       sessionStorage.removeItem("ladaat-here");
     } catch (e) { p = null; }
-    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "__home" || ui.thread) return;
+    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "general" || ui.thread) return;
     if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp)) return; if (p.thread && !thread(p.thread)) p.thread = null; }
-    if (p.space === "__home" && !p.y) return;
+    if (p.space === "general" && !p.thread && !p.y) return;   // the opening page (27.11.2026)
     if (p.profile) ui.profile = p.profile;
     if (p.tag) ui.tag = p.tag;
-    if (p.space !== "__home") go(p.space, p.thread || null);
+    if (p.space !== "general" || p.thread) go(p.space, p.thread || null);
     // the page fills in a moment (a discussion is read from the server when it opens): the place is set once it is there, for up to 3 seconds
     var tries = 0;
     (function at() {

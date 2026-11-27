@@ -6038,7 +6038,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   state.threads.forEach(function (t) { t.posts = t.posts.filter(function (p) { return !p.pending; }); });
 
   function freshUI() {
-    return { space: "__home", thread: null, profile: null, mobileMain: false, drafts: {}, modal: null, reply: {}, picker: null,
+    return { space: "general", thread: null, profile: null, mobileMain: false, drafts: {}, modal: null, reply: {}, picker: null,
       aiOpen: false, aiTab: "ask", aiBusy: false, sum: { scope: "auto", days: 30, text: "", busy: false, key: "" }, learning: false,
       seen: {}, threadMode: "flow", collapsed: {}, netMode: "spaces", netSel: null,
       src: {}, srcOpen: {}, more: null, editing: null, confirmDel: null, tag: null, q: "", att: {}, poll: {}, pollOpen: {} };
@@ -7682,7 +7682,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
-  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
+  function calmSlot() { if (calmTaken() || quietNow() || (ui.space !== "__home" && ui.space !== "general") || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -7798,7 +7798,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
     var nav = document.getElementById("topnav");
-    var items = navOn() ? [["__home", "הדף האישי"], ["general", "בית המדרש"], ["__events", S("סיומים")]]
+    // the order, right to left (Moshe 27.11.2026): "בית המדרש" first, "הדף האישי" in the middle, then "סיומים"
+    var items = navOn() ? [["general", "בית המדרש"], ["__home", "הדף האישי"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
     var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.replaceChildren(icon("plus", "glyph-ic"), navOn() ? "כתיבה חדשה" : "מאמר חדש"); var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
@@ -7981,7 +7982,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();
       try { if (saveT) { clearTimeout(saveT); saveT = null; save(); } else if (LIVE) saveLocal(); else save(); } catch (x) {}   // a save still waiting is sent now, so the reload below does not wipe it
-      go("__home"); toTop();
+      go("general"); toTop();   // the opening page, "בית המדרש" (Moshe 27.11.2026)
       var mainEl = document.getElementById("main");
       if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
       if (LIVE && state.me) refreshLive(true);
@@ -23201,7 +23202,8 @@ function renderThreadBody(s, t) {
   function quoteSpace(x) { return space(x.space_id) || state.spaces.find(function (sp) { return sp.name === x.space_name; }) || null; }
   var QPOP = window.LADAAT_QPOP = { since: 0, shown: false, why: "" };   // why: the last reason it waited (for a check from the console)
   function quotePopTick() {
-    if (QPOP.shown || !LIVE || !state.me || ui.space !== "__home" || document.hidden) { QPOP.why = QPOP.shown ? "shown" : "place:" + ui.space; if (ui.space !== "__home") QPOP.since = 0; return; }
+    var atHome = ui.space === "__home" || (ui.space === "general" && !ui.thread);   // the opening page is "בית המדרש" (27.11.2026)
+    if (QPOP.shown || !LIVE || !state.me || !atHome || document.hidden) { QPOP.why = QPOP.shown ? "shown" : "place:" + ui.space; if (!atHome) QPOP.since = 0; return; }
     var ae = document.activeElement;
     if (!QPOP.since || (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable))) { QPOP.since = Date.now(); return; }
     QPOP.why = Date.now() - QPOP.since < 20000 ? "wait" : ui.modal ? "modal:" + ui.modal.kind : ui.tour != null ? "tour" : quietNow() ? "quiet" : document.documentElement.classList.contains("sw-quiet") ? "still" : "";
@@ -25338,7 +25340,7 @@ function renderThreadBody(s, t) {
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();
     ui.reply = {}; ui.picker = null; ui.sum.text = ""; ui.sum.key = ""; ui.seen = {}; ui.netSel = null; ui.modal = null;
-    ui.space = "__home"; ui.thread = null;
+    ui.space = "general"; ui.thread = null;
     render();
     toast("עכשיו אתה צופה כ" + me().name);
   });
@@ -25523,12 +25525,12 @@ function renderThreadBody(s, t) {
       if (nav && nav.type === "reload") p = JSON.parse(sessionStorage.getItem("ladaat-here") || "null");
       sessionStorage.removeItem("ladaat-here");
     } catch (e) { p = null; }
-    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "__home" || ui.thread) return;
+    if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "general" || ui.thread) return;
     if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp)) return; if (p.thread && !thread(p.thread)) p.thread = null; }
-    if (p.space === "__home" && !p.y) return;
+    if (p.space === "general" && !p.thread && !p.y) return;   // the opening page (27.11.2026)
     if (p.profile) ui.profile = p.profile;
     if (p.tag) ui.tag = p.tag;
-    if (p.space !== "__home") go(p.space, p.thread || null);
+    if (p.space !== "general" || p.thread) go(p.space, p.thread || null);
     // the page fills in a moment (a discussion is read from the server when it opens): the place is set once it is there, for up to 3 seconds
     var tries = 0;
     (function at() {

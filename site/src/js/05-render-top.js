@@ -12,7 +12,7 @@
   function calmVisit() { var m = typeof inspMemory === "function" ? inspMemory() : null; return (m && m.visit) || 1; }
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
-  function calmSlot() { if (calmTaken() || quietNow() || ui.space !== "__home" || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
+  function calmSlot() { if (calmTaken() || quietNow() || (ui.space !== "__home" && ui.space !== "general") || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -128,7 +128,8 @@
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
     var nav = document.getElementById("topnav");
-    var items = navOn() ? [["__home", "הדף האישי"], ["general", "בית המדרש"], ["__events", S("סיומים")]]
+    // the order, right to left (Moshe 27.11.2026): "בית המדרש" first, "הדף האישי" in the middle, then "סיומים"
+    var items = navOn() ? [["general", "בית המדרש"], ["__home", "הדף האישי"], ["__events", S("סיומים")]]
       : [["general", H("פורום", "בית המדרש")], ["__articles", W("מאמרים ודיונים", "מאמרים וחידושים")], ["__events", S("סיומים")]];
     var pubBtn = document.getElementById("pub"); if (pubBtn) { pubBtn.replaceChildren(icon("plus", "glyph-ic"), navOn() ? "כתיבה חדשה" : "מאמר חדש"); var pubSp = pubHere(); pubBtn.title = pubSp && !pubSp.public ? "כתיבה ב״" + spaceTitle(pubSp) + "״" : "כתיבה בבית המדרש"; }
     var arrows = h("span", { class: "hist-btns" },
@@ -311,7 +312,7 @@
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;
       e.preventDefault();
       try { if (saveT) { clearTimeout(saveT); saveT = null; save(); } else if (LIVE) saveLocal(); else save(); } catch (x) {}   // a save still waiting is sent now, so the reload below does not wipe it
-      go("__home"); toTop();
+      go("general"); toTop();   // the opening page, "בית המדרש" (Moshe 27.11.2026)
       var mainEl = document.getElementById("main");
       if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
       if (LIVE && state.me) refreshLive(true);

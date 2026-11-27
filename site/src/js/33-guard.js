@@ -152,7 +152,8 @@
   function quoteSpace(x) { return space(x.space_id) || state.spaces.find(function (sp) { return sp.name === x.space_name; }) || null; }
   var QPOP = window.LADAAT_QPOP = { since: 0, shown: false, why: "" };   // why: the last reason it waited (for a check from the console)
   function quotePopTick() {
-    if (QPOP.shown || !LIVE || !state.me || ui.space !== "__home" || document.hidden) { QPOP.why = QPOP.shown ? "shown" : "place:" + ui.space; if (ui.space !== "__home") QPOP.since = 0; return; }
+    var atHome = ui.space === "__home" || (ui.space === "general" && !ui.thread);   // the opening page is "בית המדרש" (27.11.2026)
+    if (QPOP.shown || !LIVE || !state.me || !atHome || document.hidden) { QPOP.why = QPOP.shown ? "shown" : "place:" + ui.space; if (!atHome) QPOP.since = 0; return; }
     var ae = document.activeElement;
     if (!QPOP.since || (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable))) { QPOP.since = Date.now(); return; }
     QPOP.why = Date.now() - QPOP.since < 20000 ? "wait" : ui.modal ? "modal:" + ui.modal.kind : ui.tour != null ? "tour" : quietNow() ? "quiet" : document.documentElement.classList.contains("sw-quiet") ? "still" : "";
