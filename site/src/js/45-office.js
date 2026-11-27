@@ -23,6 +23,7 @@
   // the shape of update-252 (chief, watch, departments without ids for their sub-departments) is read as well
   function officeMap() {
     var m = OFFICE.map;
+    if (!m && LIVE) { try { m = OFFICE.map = JSON.parse(localStorage.getItem("ladaat-office-map") || "null"); } catch (e) { m = null; } if (m) OFFICE.at = 0; }
     if (!m) return null;
     if (m.heads) return m;
     var st = function (x) { return x === "wait" ? "off" : x || "ok"; };
@@ -59,7 +60,7 @@
       c.from("office_chat").select("*").order("at", { ascending: false }).limit(600)
     ]).then(function (r) {
       if ((r[0] && r[0].error) || r[1].error || r[2].error) throw new Error("office");
-      if (r[0]) OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] };
+      if (r[0]) { OFFICE.map = (r[0].data && r[0].data.value) || { depts: [] }; try { localStorage.setItem("ladaat-office-map", JSON.stringify(OFFICE.map)); } catch (e) {} }
       OFFICE.tasks = r[1].data || [];
       OFFICE.chat = (r[2].data || []).reverse();
     });
@@ -140,7 +141,7 @@
     var svg = document.createElementNS(OFFICE_NS, "svg");
     svg.setAttribute("role", "group"); svg.setAttribute("aria-label", "מפת המשרד");
     function E(tag, a, p) { var e = document.createElementNS(OFFICE_NS, tag); for (var k in a) e.setAttribute(k, a[k]); (p || svg).appendChild(e); return e; }
-    function T(a, text, room, p) { var e = E("text", a, p); e.textContent = text || ""; if (room) e.setAttribute("data-room", room); return e; }
+    function T(a, text, room, p, font) { var e = E("text", a, p); officeFitText(e, String(text || ""), room, font); return e; }
     var edges = E("g", {}), nodes = E("g", {});
     function ortho(pts, dash, cls) { return E("path", { class: "edge" + (dash ? " dash" : "") + (cls ? " " + cls : ""), d: "M" + pts.map(function (p) { return p.join(" "); }).join(" L") }, edges); }
     function node(o, x, y, w, hh) {
@@ -156,8 +157,9 @@
         T({ x: bx + 15, y: by + hh - 10, "text-anchor": "middle" }, "", 0, bg);
       }
       var tx = bx + w - 16, room = w - 40;
-      T({ class: "t", x: tx, y: y - 4, "text-anchor": "start" }, o.t, room, g);
-      T({ class: "s", x: tx, y: y + 15, "text-anchor": "start" }, o.s, room, g);
+      var quiet = o.type === "flow";
+      T({ class: "t", x: tx, y: y - 4, "text-anchor": "start" }, o.t, room, g, quiet ? "500 13.5px" : "600 15px");
+      T({ class: "s", x: tx, y: y + 15, "text-anchor": "start" }, o.s, room, g, quiet ? "12px" : "13px");
       function pick() { officePick(o.id); }
       g.addEventListener("click", pick);
       g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
@@ -223,7 +225,21 @@
     svg.style.minWidth = Math.round(W * 0.72) + "px";   // below that the canvas scrolls instead of shrinking the words
     return svg;
   }
-  // a text that does not fit its box is cut with "…", and the whole of it is in the tooltip (needs the map on the page)
+  // a text that does not fit its box is cut with "…", and the whole of it is in the tooltip. Measured on a canvas in the map's own face,
+  // so the box is drawn once, already cut (cutting after the paint moved the words, "יש קפיצות בטעינה", Moshe 27.11.2026)
+  var OFFICE_CTX = null;
+  function officeFitText(e, full, max, font) {
+    e.textContent = full;
+    if (!max || !font) return;
+    OFFICE_CTX = OFFICE_CTX || document.createElement("canvas").getContext("2d");
+    if (!OFFICE_CTX) return;
+    OFFICE_CTX.font = font + ' "Segoe UI", Arial, sans-serif';
+    if (OFFICE_CTX.measureText(full).width <= max) return;
+    var cut = full;
+    while (cut.length > 1 && OFFICE_CTX.measureText(cut.trimEnd() + "…").width > max) cut = cut.slice(0, -1);
+    e.textContent = cut.trimEnd() + "…";
+    var ti = document.createElementNS(OFFICE_NS, "title"); ti.textContent = full; e.appendChild(ti);
+  }
   function officeFit() {
     document.querySelectorAll(".ofm svg text[data-room]").forEach(function (t) {
       var max = +t.getAttribute("data-room"), full = t.textContent, s = full;
@@ -254,10 +270,11 @@
     var tasks = (OFFICE.tasks || []).filter(function (t) { return t.dept === id; }).map(function (t) { return { at: t.sent_at, t: t }; });
     return chat.concat(tasks).sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
   }
-  function officePaintThread() {
-    var el = document.querySelector(".ofm-thread"); if (!el) return;
+  function officePaintThread(el) {
+    el = el || document.querySelector(".ofm-thread"); if (!el) return;
     var all = officeNodes(officeMap()), o = all[OFFICE.sel], items = officeThreadItems(OFFICE.sel);
-    var stick = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    // a page drawn anew (by any change on the site) keeps the conversation where it was read: at its end, or where the member scrolled
+    var live = el.isConnected, stick = live ? el.scrollHeight - el.scrollTop - el.clientHeight < 40 : OFFICE.threadStick !== false;
     el.replaceChildren(); add(el, items.length ? items.map(function (x) {
       if (x.t) return h("div", { class: "ofm-msg moshe task" },
         h("span", { class: "ofm-kind", text: OFFICE_TASK_ST[x.t.status] || "משימה" }), h("div", { class: "ofm-body", text: x.t.body }),
@@ -269,7 +286,9 @@
         c.audio || c.audioUrl ? officeAudio(c) : null,
         h("div", { class: "ofm-when", text: ago(new Date(c.at).getTime()) + (mine ? (c.status === "seen" ? " · המנהל קיבל" : " · נשלח") : "") }));
     }) : h("div", { class: "ofm-empty", text: "עוד לא נכתב כאן דבר. מה שתכתוב יגיע אל המנהל הראשי תוך חצי דקה, והתשובה תופיע כאן." }));
-    if (stick || !el.dataset.painted) el.scrollTop = el.scrollHeight;
+    if (live) { if (stick || !el.dataset.painted) el.scrollTop = el.scrollHeight; }
+    else requestAnimationFrame(function () { el.scrollTop = stick || OFFICE.threadTop == null ? el.scrollHeight : OFFICE.threadTop; });
+    if (!el.dataset.watch) { el.dataset.watch = "1"; el.addEventListener("scroll", function () { OFFICE.threadStick = el.scrollHeight - el.scrollTop - el.clientHeight < 40; OFFICE.threadTop = el.scrollTop; }, { passive: true }); }
     el.dataset.painted = "1";
     officeMarkSeen(OFFICE.sel);
   }
@@ -351,8 +370,8 @@
   }
   // "ל" before a name: "למנהל הראשי", not "להמנהל הראשי"
   function officeTo(t) { t = String(t || ""); return "ל" + (t.charAt(0) === "ה" ? t.slice(1) : t); }
-  function officePaintAside() {
-    var el = document.querySelector(".ofm-aside"); if (!el) return;
+  function officePaintAside(el) {
+    el = el || document.querySelector(".ofm-aside"); if (!el) return;
     var all = officeNodes(officeMap()), o = all[OFFICE.sel] || all.chief;
     if (!o) { el.replaceChildren(); return; }
     OFFICE.sel = o.id;
@@ -383,7 +402,7 @@
               h("span", { text: "משימה חדשה" })),
             h("button", { class: "ofm-send", type: "button", disabled: OFFICE.sending || !String(OFFICE.draft).trim(), onclick: officeSend },
               OFFICE.sending ? "שולח…" : OFFICE.asTask ? "שליחת המשימה" : "שליחה")))) : null]);
-    if (talk) officePaintThread();
+    if (talk) officePaintThread(el.querySelector(".ofm-thread"));
   }
   // the frame's width, from the page it is drawn into (its padding, the side panel and the gap between them)
   function officeAvail() { var el = document.getElementById("main"); return el && el.clientWidth ? el.clientWidth - 44 - 320 - 22 - 2 : 0; }
@@ -423,14 +442,19 @@
       h("button", { class: "ofm-back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
       h("h1", { text: "מפת המשרד" }),
       h("span", { class: "ofm-meta", text: (m && m.updated ? "מעודכן ל-" + dfmt.format(new Date(m.updated).getTime()) + " · " : "") + "לחיצה על רכיב פותחת את הפרטים שלו ואת השיחה איתו" }));
-    if (!m) return h("div", { class: "main ofm" }, bar, h("div", { class: "ofm-calm", text: OFFICE.failed ? "המפה לא נטענה כרגע. נסה שוב בעוד רגע." : "טוען…" }));
+    // the first visit on this computer, before the server answers: the same frame, with its places kept, and the words inside it
+    if (!m) return h("div", { class: "main ofm" }, bar,
+      h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas ofm-wait" }, h("div", { class: "ofm-calm", text: OFFICE.failed ? "המפה לא נטענה כרגע. נסה שוב בעוד רגע." : "טוען…" })),
+        h("aside", { class: "ofm-aside" })));
+    var aside = h("aside", { class: "ofm-aside" });
+    officePaintAside(aside);
     var legend = h("div", { class: "ofm-legend" },
       ["owner", "chief", "dept", "sub", "test", "doc", "proc"].map(function (k) { return h("span", null, h("i", { style: "background:" + OFFICE_TYPE[k][1] }), OFFICE_TYPE[k][0]); }),
       h("span", null, h("i", { class: "future" }), "עתידי"),
       ["ok", "busy", "off"].map(function (k) { return h("span", null, h("b", { style: "background:" + OFFICE_ST[k][1] }), k === "off" ? "מחכה, בבנייה או בארכיון" : OFFICE_ST[k][0]); }));
     var page = h("div", { class: "main ofm" }, bar,
-      h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas" }, officeSvg(m, officeAvail())), h("aside", { class: "ofm-aside" })),
+      h("div", { class: "ofm-grid" }, h("div", { class: "ofm-canvas" }, officeSvg(m, officeAvail())), aside),
       legend);
-    setTimeout(function () { officeFit(); officePaintAside(); officeBadges(); }, 0);
+    setTimeout(officeBadges, 0);
     return page;
   }
