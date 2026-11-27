@@ -6957,7 +6957,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // small and grey. In the page only: the server still writes them as before, so the answers already kept look the same way
   var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא)(?::\s*([^)\n]*))?\)\.?$/;
   function aiSrcSplit(text) {
-    var lines = String(text || "").split("\n"), keep = [], labels = [], read = "";
+    var lines = String(text || "").split("\n"), keep = [], labels = [], read = "", alt = false;
+    // "נענה במודל חלופי" (Moshe 27.11.2026: "תווית אפורה קטנה… בלי שם החברה"): the server's last line (AI_FALLBACK_LINE), after "מה שקראתי"
+    // when there is one; it goes first, so the list above it is still known, and becomes the last of the quiet labels
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (lines.length && lines[lines.length - 1].trim() === "נענה במודל חלופי") { lines.pop(); alt = true; }
     var at = -1;
     for (var i = lines.length - 1; i >= 0; i--) if (lines[i].trim() === "מה שקראתי:") { at = i; break; }
     // "מה שקראתי:" counts only when what follows it is its links (or nothing)
@@ -6968,6 +6972,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       if ((m = AI_SRC_RE.exec(x))) { labels.push(m[1] + (m[2] ? ": " + m[2].trim() : "")); return; }
       keep.push(l);
     });
+    if (alt) labels.push("נענה במודל חלופי");
     return { body: keep.join("\n").replace(/^\s*\n/, "").replace(/\s+$/, ""), labels: labels, read: read };
   }
   function aiSrcFoot(sp) {
