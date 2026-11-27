@@ -132,6 +132,39 @@ async function sefBooks(admin: any, q: string): Promise<{ paths: string[]; rest:
   }
   return null;
 }
+// the main places of a subject in an author's books, by Sefaria's topic pages (their sources are ordered by weight): a word search ranks
+// "ארץ ישראל" by how many times it stands, and in משנה תורה that is hundreds of places, so מלכים ה and אישות יג were not among the first
+// hundred (the quality scan 27.11, 10). Only a topic whose Hebrew name is the subject itself; only sources in the author's books; at most six
+async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const books = [...new Set(paths.map((p) => p.split("/").pop() || "").filter((b) => b.length > 2))];
+  if (!books.length || subject.length < 2) return [];
+  const flat = (s: string) => String(s || "").replace(/["״'׳]/g, "").trim();
+  const nm = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(subject) + "?limit=10&type=Topic", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+    .then((r) => r.json()).catch(() => ({}));
+  const tp = (nm?.completion_objects || []).find((c: any) => c?.type === "Topic" && flat(c.title) === flat(subject));
+  const slug = String(tp?.key || "");
+  if (!slug) return [];
+  const tj = await fetch("https://www.sefaria.org/api/v2/topics/" + encodeURIComponent(slug) + "?with_refs=1", { headers: SEF_UA, signal: AbortSignal.timeout(10000) })
+    .then((r) => r.json()).catch(() => ({}));
+  // the refs, wherever the answer keeps them ("about", "sources"…), without sheets
+  const all: any[] = [];
+  const walk = (o: any, d = 0) => { if (!o || d > 4) return; if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
+    if (typeof o === "object") { if (typeof o.ref === "string" && !o.is_sheet) all.push(o); else Object.values(o).forEach((x) => walk(x, d + 1)); } };
+  walk(tj?.refs);
+  const mine = all.filter((x) => books.some((b) => x.ref.startsWith(b + ",") || x.ref.startsWith(b + " ")))
+    .sort((a, b) => (+(b?.order?.pr || 0)) - (+(a?.order?.pr || 0)) || (+(b?.order?.tfidf || 0)) - (+(a?.order?.tfidf || 0)));
+  const seen = new Set<string>(), pick = mine.filter((x) => !seen.has(x.ref) && seen.add(x.ref)).slice(0, 6);
+  console.log("sefTopic " + slug + ": " + all.length + " refs, " + pick.length + " in " + books.join("|"));
+  const out = await Promise.all(pick.map(async (x) => {
+    const t = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(x.ref) + "?version=hebrew", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json()).catch(() => ({}));
+    const v = t?.versions?.[0]?.text;
+    const text = (Array.isArray(v) ? v.flat(3).join(" ") : String(v || "")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+    const ref = String(t?.ref || x.ref);
+    return text ? { ref, heRef: String(t?.heRef || ref), text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") } : null;
+  }));
+  return out.filter(Boolean) as any[];
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return reply("ok");
   try {
@@ -184,18 +217,38 @@ Deno.serve(async (req) => {
       const q = String(body.q || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
       const size = Math.min(10, Math.max(1, Number(body.size) || 6));
       if (q.length < 2) return reply({ error: "בקשה לא תקינה" }, 400);
-      const key = "sefaria:" + size + ":" + q;
+      // phrase: the subject's words as one phrase, and the places where they stand most are first (the quality scan 27.11, 10: "איפה הרמב״ם כותב
+      // על ארץ ישראל" brought five places that mention it in passing, נזירות and גירושין, and not מלכים ה or אישות יג)
+      const phrase = body.phrase === true;
+      const key = "sefaria:" + size + (phrase ? ":p6" : "") + ":" + q;
       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
       // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":
       // "איפה הרמב״ם כותב על ארץ ישראל" found nothing, the whole library's first places were not his)
       const by = await sefBooks(admin, q);
-      const send = (query: string, filters: string[]) => fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
+      const send = (query: string, filters: string[], slop = phrase ? 0 : 10) => fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
         headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-        body: JSON.stringify({ query, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true,
+        body: JSON.stringify({ query, type: "text", field: "naive_lemmatizer", size: phrase ? 100 : size * 3, slop, source_proj: true,
           ...(filters.length ? { filters, filter_fields: filters.map(() => "path") } : {}) }) });
       let inBy = !!(by && by.rest.length > 1);
       let r = inBy ? await send(by!.rest, by!.paths) : await send(q, []);
+      // the exact phrase found nothing: the words near each other, as before
+      if (phrase && r.ok) {
+        const j0 = await r.clone().json().catch(() => ({}));
+        if (!(j0?.hits?.hits || []).length) r = inBy ? await send(by!.rest, by!.paths, 10) : await send(q, [], 10);
+      }
+      // the plain spelling, as the books write it ("נטילת ידים", not "ידיים": the משנה ברורה found nothing, the manager live 27.11)
+      const plainSp = (s: string) => s.replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
+      if (r.ok && plainSp(inBy ? by!.rest : q) !== (inBy ? by!.rest : q)) {
+        const j1 = await r.clone().json().catch(() => ({}));
+        if (!(j1?.hits?.hits || []).length) r = inBy ? await send(plainSp(by!.rest), by!.paths, 10) : await send(plainSp(q), [], 10);
+      }
+      // a word the place itself does not use ("שחרית" where the book writes "בבוקר") leaves nothing: the subject's first two words, last
+      const rw = plainSp(inBy ? by!.rest : q).split(" ");
+      if (r.ok && phrase && inBy && rw.length > 2) {
+        const j2 = await r.clone().json().catch(() => ({}));
+        if (!(j2?.hits?.hits || []).length) r = await send(rw.slice(0, 2).join(" "), by!.paths, 0);
+      }
       if (inBy && r.ok) {
         const j0 = await r.clone().json().catch(() => ({}));
         if (!(j0?.hits?.hits || []).length) { r = await send(q, []); inBy = false; }   // nothing in his books: the whole library, as before
@@ -203,7 +256,23 @@ Deno.serve(async (req) => {
       if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
       const j = await r.json().catch(() => ({}));
       const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string }[] = [];
-      for (const x of j?.hits?.hits || []) {
+      let hits: any[] = j?.hits?.hits || [];
+      if (phrase) {
+        // how many times the phrase itself stands in the place (without vowels and quote marks), most first; the search's order breaks a tie
+        const flat = (t: string) => t.replace(/<[^>]+>/g, "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+        const ph = flat(inBy ? by!.rest : q).trim();
+        const n = (x: any) => ph.length > 1 ? flat(String(x?._source?.exact || x?._source?.naive_lemmatizer || "")).split(ph).length - 1 : 0;
+        hits = hits.map((x, i) => ({ x, i, n: n(x) })).sort((a, b) => b.n - a.n || a.i - b.i).map((y) => y.x);
+        // two places at most from one part ("הלכות קידוש החודש" filled the whole list, and "הלכות מלכים" was left out)
+        const per: Record<string, number> = {};
+        hits = hits.filter((x) => { const k = String(x?._source?.heRef || x?._source?.ref || "").replace(/\s+\S+$/, ""); per[k] = (per[k] || 0) + 1; return per[k] <= 2; });
+        // in an author's books, the subject's main places by its topic page come first
+        if (inBy) for (const t of await sefTopic(by!.rest, by!.paths).catch((e) => { console.log("sefTopic " + (e as Error)?.message); return []; })) {
+          if (seen.has(t.ref) || results.length >= size) continue;
+          seen.add(t.ref); results.push(t);
+        }
+      }
+      for (const x of hits) {
         const s = x?._source || {}, ref = String(s.ref || ""), he = String(s.heRef || ref);
         if (!ref || seen.has(ref)) continue;
         // his books, not what was written on them ("ביאור שטיינזלץ על משנה תורה"), unless a commentary was asked for itself

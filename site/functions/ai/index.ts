@@ -550,7 +550,10 @@ async function aiForumOf(admin: any, me: string): Promise<string | null> {
   return ns.id;
 }
 // a request that only says where to look ("תחפש בויקי", "בוויקיפדיה", "תחפש ברשת"), with no subject of its own
-const WEB_ONLY_ASK = /^(?:(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|תסתכל)(?:\s+לי)?\s+)?(?:גם\s+)?(?:ב|ב־)?(?:ויקי|וויקי|ויקיפדיה|וויקיפדיה|רשת|אינטרנט|גוגל|ויקישיבה)[.!?\s]*$/;
+// the side panel's own requests for the web ("תחפש ברשת מי היה…"), and its questions of general knowledge ("מי היה…", "מה ידוע על…")
+const ASK_WEB = /(?:^|\s)(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|תסתכל|חיפוש)(?:\s+לי)?\s+(?:גם\s+)?(?:ב|ב־)?(?:ויקי|וויקי|ויקיפדיה|וויקיפדיה|רשת|אינטרנט|גוגל)(?=[\s,:.?!]|$)/;
+const ASK_WHO = /^(?:מי\s+(?:היה|הייתה|היו)|מה\s+(?:ידוע|אתה\s+יודע|את\s+יודעת)\s+על|(?:ספר|תספר)\s+לי\s+(?:על|מי\s+היה))\s+\S/;
+const WEB_ONLY_ASK =/^(?:(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|תסתכל)(?:\s+לי)?\s+)?(?:גם\s+)?(?:ב|ב־)?(?:ויקי|וויקי|ויקיפדיה|וויקיפדיה|רשת|אינטרנט|גוגל|ויקישיבה)[.!?\s]*$/;
 // the member's question before this one, from the talk the page sends ("#N <name>: …" lines): the last line of his that is not this request
 function prevAsk(turns: Turn[], mine: string): string {
   const all = String(turns[turns.length - 1]?.content || "");
@@ -1394,6 +1397,28 @@ Deno.serve(async (req) => {
       const r = await routeElsewhere(admin, c, kind, turns, sys, json).catch(() => null);
       if (r) { a = r; via = r.via; }
     }
+    // the side panel (kind "ask") has no routing step, and every question was answered from memory, "תחפש ברשת מי היה רבי צדוק הכהן" too
+    // (the manager, live, 27.11.2026). A request for the web, or a question on who someone was or what is known about something, goes to
+    // the same web search as the chat (Google when on, then Wikipedia, with the reliability of each source), free. Found: that is the answer.
+    // Asked for the web and nothing found: the honest "not found". A "who was" with nothing found goes on to the model, as before
+    if (!a && kind === "ask" && !json) {
+      const qa = String(turns[turns.length - 1]?.content || "").replace(/\s+/g, " ").trim();
+      const webAsk = WEB_ONLY_ASK.test(qa) || ASK_WEB.test(qa), whoAsk = !webAsk && ASK_WHO.test(qa) && qa.length < 160;
+      if (webAsk || whoAsk) {
+        let wq = qa.replace(ASK_WEB, " ").replace(/\s+/g, " ").trim();
+        // "תחפש בויקי" alone: the member's question before it
+        if (wq.length < 3 || WEB_ONLY_ASK.test(qa)) wq = [...turns].slice(1, -1).reverse().find((t) => t.role === "user")?.content?.replace(/\s+/g, " ").trim().slice(0, 200) || wq;
+        try {
+          // (the panel's own prompt drew a title first, "מבנה דמותו של הוגה חסידי", 27.11): the answer itself, from its first word
+          // the chat's own voice (postChat), as the chat's web answers: the panel's prompt drew a title first, "הרובד ההיסטורי והגותו של…"
+          const wa = await webAnswer(wq, systemFor("postChat", "gemini", false, c.prompts || {}) + "\n\nבלי כותרת ובלי משפט פתיחה: התחל בתשובה עצמה.", { ...b, gate }, false, { ...c, long: LONG_ASK.test(qa), ask: qa });
+          if (/^מידע כללי מהרשת/.test(wa.text) || webAsk) {
+            a = { text: wa.text, tin: wa.tin, tout: wa.tout }; readMat = wa.mat || ""; paid = false; via = "gemini";
+            if (!wa.mat) checkOn = false;   // an honest "not found", or Google's answer with its own sources
+          }
+        } catch (e) { console.error("ask web", (e as Error)?.message); }
+      }
+    }
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -1436,7 +1461,9 @@ Deno.serve(async (req) => {
         what = "talk"; sys = sys.replace(TRIAGE_NOTE, "") + TALK_NOTE; a = null as unknown as Answer; checkOn = false;
       }
       // "מה (הוא) כתב על X" (c5564516, bc7e08d3): the texts themselves, through Sefaria's search; nothing found is said plainly
-      let authorAsk = !talkFix && !noAnswer && what !== "otz" && what !== "find" && what !== "site" ? mineText.match(AUTHOR_ASK) : null;
+      // (the library without a place: "איפה הרמב״ם כותב על ארץ ישראל" went to otz with the book "משנה תורה לרמב"ם" and no place, and got
+      // "לא מצאתי באוצריא ספר בשם…", the quality scan 27.11, 10: a search in his writings is the answer)
+      let authorAsk = !talkFix && !noAnswer && (what !== "otz" || !String(d?.otz?.place || "").trim()) && what !== "find" && what !== "site" ? mineText.match(AUTHOR_ASK) : null;
       // "מה אתה אומר על…", "מה זה אומר על…", "מה אמרו החברים על…" are not an author's writings
       if (authorAsk && /(?:^|\s)(?:אתה|את|אתם|זה|זאת|אני|אנחנו|החברים|חברים|כאן|באתר)(?=\s|$)/.test(authorAsk[1] + " " + authorAsk[2])) authorAsk = null;
       if (authorAsk) what = "author";
@@ -1505,8 +1532,14 @@ Deno.serve(async (req) => {
         // question before it in the talk; and a failure on the web never fails the whole answer
         let wq = String(d?.web?.q || "").trim();
         if (!wq || WEB_ONLY_ASK.test(wq) || WEB_ONLY_ASK.test(mineText)) wq = prevAsk(turns, mineText) || wq || mineText;
+        // the router drops the quote marks of an abbreviation the member wrote ("רמ״ד ואלי" → "רמד ואלי"): they are put back, so the
+        // search knows it for an abbreviation (27.11: "רמד ואלי קבלה איטליה" found no article, about 1 in 4)
+        for (const m of mineText.matchAll(/(?:^|[\s(])ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!:)]|$)/g)) {
+          const plain = m[1] + m[2];
+          wq = wq.replace(new RegExp("(^|\\s)(ה?)" + plain + "(?=[\\s,.?!:]|$)", "g"), "$1$2" + m[1] + "״" + m[2]);
+        }
         try {
-          const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText) });
+          const wa = await webAnswer(wq.slice(0, 200), sys.replace(TRIAGE_NOTE, ""), { ...b, gate }, pkind === "postChat", { ...c, long: LONG_ASK.test(mineText), ask: WEB_ONLY_ASK.test(mineText) ? "" : mineText });
           a = { text: wa.text, tin: (a?.tin || 0) + wa.tin, tout: (a?.tout || 0) + wa.tout }; readMat = wa.mat || "";
           // nothing on the web, and the member asked for the unverified too (his explicit request wins): what is told, every claim marked
           if (/^חיפשתי ברשת, ולא מצאתי/.test(wa.text) && UNVERIFIED_OK.test(mineText)) {
@@ -2315,12 +2348,27 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
 // question itself goes out, never the talk, a private place or a member's name. The answer is written only from the articles read, objective,
 // both sides where there is a dispute, in the site's spirit; every answer says "מידע כללי מהרשת" and links what was read. Nothing read that
 // answers: "לא מצאתי מידע אמין על כך". (Google Search inside Gemini is free only on the 2.5 models, 500 a day for each project: a later layer)
-const WEB_UA = "LadaatStudyHall/1.0 (beit midrash study assistant)";
+// Wikimedia asks every client for a way to reach it (its User-Agent policy); without one, requests from shared cloud addresses get 429 far
+// more often, and that was the "not found" about 1 in 4 on Wali (27.11.2026: "web wiki: 429" in the log). The site's public address only
+const WEB_UA = "LadaatStudyHall/1.1 (https://divine-sunset-7d29.ml364412435.workers.dev/; beit midrash study assistant)";
 async function wikiRead(lang: string, q: string): Promise<{ title: string; url: string; text: string }[]> {
   const api = "https://" + lang + ".wikipedia.org/w/api.php";
+  // one more try after a short pause: Wikipedia sometimes turns a request away (429, 5xx, a timeout), and the whole search came back empty,
+  // "not found" for a question that found him a minute before (27.11, Wali: the 1 in 10 left)
   const get = async (params: Record<string, string>) => {
-    const r = await fetch(api + "?" + new URLSearchParams({ format: "json", formatversion: "2", ...params }), { headers: { "User-Agent": WEB_UA }, signal: AbortSignal.timeout(12000) });
-    return r.ok ? r.json() : null;
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(api + "?" + new URLSearchParams({ format: "json", formatversion: "2", ...params }), { headers: { "User-Agent": WEB_UA }, signal: AbortSignal.timeout(i ? 8000 : 10000) });
+        if (r.ok) return r.json();
+        await r.body?.cancel();
+        console.log("web wiki: " + r.status);
+        if (r.status !== 429 && r.status < 500) return null;
+        if (i < 2) await wait(Math.min(4000, Math.max(i ? 2500 : 1000, (+(r.headers.get("retry-after") || 0)) * 1000)));
+        continue;
+      } catch (e) { console.log("web wiki: " + String((e as Error)?.name || "error")); }
+      if (i < 2) await wait(1000);
+    }
+    return null;
   };
   // the words as the member wrote them, then without quote marks and the question's own words ("מה מספרים על הרמ״ד" → "רמד")
   const q2 = q.replace(/["״׳'?!]/g, "").replace(/^(?:מי\s+היה|מי\s+הייתה|מי\s+זה|מה\s+מספרים\s+על|ספר\s+לי\s+על|תספר\s+לי\s+על|מהו|מהי|מה\s+זה|מה\s+ידוע\s+על)\s+/, "")
@@ -2331,16 +2379,22 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   // abbreviation stands for the first names: "רמ״ד ואלי" is "משה דוד ואלי" (the ר of רבי, or none, then the names' first letters)
   const vv = (s: string) => s.replace(/(^|\s)וו(?=[א-ת])/g, "$1ו");
   const acr = [...q.matchAll(/(?:^|\s)ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!]|$)/g)].map((m) => m[1] + m[2]);
-  const ASKW = /^(?:היה|הייתה|היו|ידוע|ידועים|מספרים|תספר|ספר|תענה|ענה|שוב|בהרחבה|פרט|תפרט|כאן|בצאט|מידע|אודות|לגבי|בבקשה|אפשר|רוצה|מחפש|תחפש|חפש|בויקי|ויקיפדיה)$/;
+  const ASKW = /^(?:היה|הייתה|היו|אתה|יודע|יודעת|ידוע|ידועים|מספרים|תספר|ספר|תענה|ענה|שוב|בהרחבה|פרט|תפרט|כאן|בצאט|מידע|אודות|לגבי|בבקשה|אפשר|רוצה|מחפש|תחפש|חפש|בויקי|ויקיפדיה)$/;
   const words = vv(q).replace(/["״׳']/g, "").replace(/[?!.,:()]/g, " ").split(/\s+/).map((w) => w.replace(/^ה(?=[א-ת]{3,})/, ""))
     .filter((w) => w.length > 2 && !ASKW.test(w) && !acr.includes(w));
   const score = (t: string) => {
     const tw = vv(t).replace(/\s*\(.*?\)\s*/g, " ").trim().split(/\s+/);
     let n = words.filter((w) => tw.some((x) => x.includes(w))).length;
+    // the title is the abbreviation itself ("רמח״ל" for "הרמח״ל ישר ומסילת הישרים", 27.11: it scored 0, and "ישרים מקבילים" was read)
+    const tp = t.replace(/["״׳'\s]/g, "");
+    if (acr.includes(tp)) n += 2;
     // the first letters of the names before the last one ("רמ״ד ואלי"), or of all of them ("רמח״ל" = משה חיים לוצאטו)
     const ini = tw.slice(0, -1).map((x) => x[0]).join(""), all = tw.map((x) => x[0]).join("");
     // the router sends the words without quote marks ("הרמד ואלי"): a short word may be the abbreviation as well
     if (ini && [...acr, ...words.filter((w) => w.length <= 4)].some((a) => [ini, all].some((i) => i.length > 1 && (a === i || (a.length > 2 && a.slice(1) === i))))) n++;
+    // all the names' first letters are the abbreviation the member wrote, exactly ("שי״ר" = שלמה יהודה רפפורט): that is the person, whatever
+    // words the router added around it ("שם יושן ראשון שי״ר" found "שמואל שי" first, 27.11)
+    if (acr.some((a) => a.length > 2 && (a === all || a.slice(1) === all))) n += 2;
     return n;
   };
   const need = Math.min(2, words.length + acr.length);
@@ -2348,10 +2402,22 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   // last, each of the question's own words alone in the titles ("intitle:ואלי"): the article writes "רמ״ד", so a search for "רמד ואלי",
   // with both words or with both in the title, found nothing (27.11). The longest words first, three at most
   const lone = [...words].sort((a, b) => b.length - a.length).slice(0, 3).map((w) => "intitle:" + w);
-  const tries = [...new Set([name, q2, vv(q2), q, ...lone].filter((x) => x && x.length > 1))];
+  // an abbreviation alone, in the quote mark Wikipedia's titles use ("נצי\"ב", "רמ\"ד ואלי"), and the question in it too: a member writes ״,
+  // and "מי היה הנצי״ב?" was found once and "not found" once (the quality scan 27.11, 5.4). Then as written, and without quote marks
+  const acrQ = [...q.matchAll(/(?:^|\s)ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!]|$)/g)].map((m) => m[1] + "\"" + m[2]);
+  const qa = q.replace(/״/g, "\"");
+  const tries = [...new Set([name, ...acrQ.slice(0, 2), q2, vv(q2), qa, q, ...lone].filter((x) => x && x.length > 1))];
   let found: string[] = [];
-  for (const t of tries) {
-    const s = await get({ action: "query", list: "search", srsearch: t, srlimit: "3", srprop: "" }).catch(() => null);
+  // first, the abbreviation as a title itself, through its redirect ('שי"ר' → שלמה יהודה רפפורט, 'הנצי"ב' → נפתלי צבי יהודה ברלין), in one
+  // request: the text search did not find those pages, and what the router added ("שם ישראל הרטפי שי״ר") led it astray (the scan 27.11, 5.4)
+  const direct = [...new Set([...acrQ, ...acrQ.map((a) => "ה" + a)])].slice(0, 6);
+  if (direct.length) {
+    const dt = await get({ action: "query", titles: direct.join("|"), redirects: "1" }).catch(() => null);
+    for (const p of dt?.query?.pages || []) if (p && !p.missing && p.title && !found.includes(String(p.title))) found.push(String(p.title));
+  }
+  for (const t of found.length && found.some((t) => score(t) >= need) ? [] : tries) {
+    // a word alone in the titles brings more ("intitle:ואלי": the first three were "ואלי", "אולימפיאדת סקוו ואלי" and a river, 27.11)
+    const s = await get({ action: "query", list: "search", srsearch: t, srlimit: t.startsWith("intitle:") ? "10" : "3", srprop: "" }).catch(() => null);
     for (const x of s?.query?.search || []) if (x?.title && !found.includes(String(x.title))) found.push(String(x.title));
     if (found.some((t) => score(t) >= need)) break;
   }
@@ -2360,8 +2426,11 @@ async function wikiRead(lang: string, q: string): Promise<{ title: string; url: 
   // only an abbreviation and no title fits it: the search's first, which is usually the article it redirects to
   let titles = (near.length || words.length ? near : found.slice(0, 1)).slice(0, 3);
   if (!titles.length) return [];
+  // a title that is one of the question's words exactly ("ואלי") may be a disambiguation page, wherever it stood: "רמד ואלי קבלה איטליה" (the
+  // router drops the quote marks) kept "איטליה" and "יהדות איטליה" first, "ואלי" fourth, and the article was never reached (27.11, 1 in 4)
+  const exact = found.filter((t) => !titles.includes(t) && words.includes(vv(t).replace(/["״׳']/g, "")));
   // a disambiguation page ("ואלי") stands for the person: its link that shares two of the question's words (an abbreviation counts) is the article
-  const dp = await get({ action: "query", prop: "pageprops", ppprop: "disambiguation", titles: titles.join("|"), redirects: "1" }).catch(() => null);
+  const dp = await get({ action: "query", prop: "pageprops", ppprop: "disambiguation", titles: [...titles, ...exact].join("|"), redirects: "1" }).catch(() => null);
   const dis = (dp?.query?.pages || []).filter((p: any) => p?.pageprops && "disambiguation" in p.pageprops).map((p: any) => String(p.title));
   for (const d of dis) {
     const l = await get({ action: "query", prop: "links", titles: d, pllimit: "100", plnamespace: "0" }).catch(() => null);
@@ -2423,7 +2492,8 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
   let out = lines.map((l) => keepLine(l) ? l : l.replace(YEAR_RE, (m) => {
     const core = yearCore(m);
     return core && readFlat.includes(core) ? m : lenient ? m + " (לא מאומת)" : "";
-  }).replace(/\s+([,.:;)])/g, "$1").replace(/\(\s*\)/g, "").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")).join("\n");
+  // what is left of a removed date is not left hanging: "( – ז׳ בטבת…)" and "(, 1697 –" (Wali, 27.11) lose the dash or the comma
+  }).replace(/\(\s*[-–,]\s*/g, "(").replace(/\s*[-–,]\s*\)/g, ")").replace(/\s+([,.:;)])/g, "$1").replace(/\(\s*\)/g, "").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")).join("\n");
   let tin = 0, tout = 0;
   // 2. names, books, places and quotes: the model lists what is not in the reading; the code marks those sentences
   if (NAME_HINT.test(out)) {
@@ -2457,7 +2527,9 @@ const WEB_RULES = "ענה על השאלה מתוך המקורות שלפניך �
   "אם המקורות אינם עוסקים בשאלה עצמה, כתוב רק: ״לא מצאתי מידע אמין על כך.״ " +
   // (Moshe 27.11.2026, 07:42-07:43: "מה הוא כתב על ארץ איטליה" got the encyclopedia's summary of him again; "שיגיב שהוא לא יודע")
   "גם כשהמקורות עוסקים באדם או בנושא, אבל אין בהם תשובה למה שנשאל עצמו (נשאל מה כתב על עניין מסוים, מתי, איפה, למה), כתוב רק: ״לא מצאתי מידע אמין על כך.״ " +
-  "לעולם אל תכתוב סיכום כללי במקום תשובה.";
+  "לעולם אל תכתוב סיכום כללי במקום תשובה. " +
+  // (27.11, ״מה ידוע על רבי משה דוד ואלי… ועל המקובלים באיטליה?״: his article answered the first part, and "not found" came back for all)
+  "כשנשאלו כמה דברים, והמקורות עונים רק על חלק מהם: ענה על החלק שיש עליו מקור, ובסוף כתוב במשפט אחד על מה לא מצאת מידע.";
 // sites never brought as a source: social networks and video, whatever they say
 const WEB_SKIP = /(?:^|\.)(?:facebook|instagram|tiktok|twitter|x|reddit|youtube|pinterest|threads)\.com$|(?:^|\.)t\.me$/i;
 async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: any = {}): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
@@ -2473,21 +2545,28 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
   // settings ai.webGoogleKeySuffix ("olEg", Moshe 27.11.2026): a project with no billing, so it can never cost anything. No such key, 429 or
   // any failure: the encyclopedia below, and never another key (not a member's, not another site key)
   if (c?.webGoogle === true && opts?.gate) {
-    const g = await googleAnswer(q, sys, short, opts.gate, c).catch(() => null);
+    // (the manager, 27.11.2026: "check that Google really runs live") every way out is in the log, without the question
+    const g = await googleAnswer(q, sys, short, opts.gate, c).catch((e) => { console.log("web google: failed " + String((e as any)?.code || (e as Error)?.message || "").slice(0, 60)); return null; });
     if (g) { tin += g.tin; tout += g.tout; if (g.text) return g as any; }
   }
   // 2. the encyclopedia: Hebrew, then English. (ויקישיבה first was asked for: its API turns away every server, a bot check, 27.11.2026)
-  let arts = await wikiRead("he", q).catch(() => []);
-  if (!arts.length) arts = await wikiRead("en", q).catch(() => []);
+  const wr = (lang: string) => wikiRead(lang, q).catch((e) => { console.log("web wiki: threw " + String((e as Error)?.message || "").slice(0, 80)); return []; });
+  let arts = await wr("he");
+  if (!arts.length) arts = await wr("en");
   if (arts.length) {
     const material = arts.map((a, i) => "[" + (i + 1) + "] " + a.title + " (" + a.url + ")\n" + a.text).join("\n\n");
     try {
-      const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + q }], sys + "\n\nלפניך ערכים מאנציקלופדיה פתוחה ברשת (ויקיפדיה) שנמצאו לשאלת החבר. " +
+      // the member's own question, not only the router's words: "רמ״ד ואלי קבלה איטליה" was judged as a question on Kabbalah in Italy, and his
+      // article was "not about it" (27.11, Wali: the last of the 1 in 4). The search itself still goes out with the router's words only
+      const ask = String(c?.ask || "").replace(/\s+/g, " ").trim().slice(0, 500);
+      // without the router's words beside it: "שם ישראל הרציג שי״ר" (its guess) made שי״ר's own article "not about it" (27.11)
+      const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + (ask || q) }], sys + "\n\nלפניך ערכים מאנציקלופדיה פתוחה ברשת (ויקיפדיה) שנמצאו לשאלת החבר. " +
         WEB_RULES + short + "\n\nהערכים:\n" + material, false, opts);
       tin += r.tin; tout += r.tout;
       const t = dropFalseFix(String(r.text || "").trim());
       if (t && !/^לא מצאתי מידע/.test(t)) {
-        const links = arts.map((a) => "• [" + (/^https:\/\/he\./.test(a.url) ? "ויקיפדיה" : "Wikipedia") + ": " + a.title.replace(/[\[\]]/g, "") + "](" + a.url + ")").join("\n");
+        const links = arts.map((a) => "• [" + (/^https:\/\/he\./.test(a.url) ? "ויקיפדיה" : "Wikipedia") + ": " + a.title.replace(/[\[\]]/g, "") + "](" + a.url + ")" +
+          trustTag(webTrust(a.url))).join("\n");
         return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout, mat: material };
       }
     } catch { /* the next layer */ }
@@ -2527,26 +2606,68 @@ async function authorAnswer(auth: string, who0: string, topic0: string, turns: T
   const search = async (q: string) => {
     const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "search", q, size: 10 }) });
+      body: JSON.stringify({ action: "search", q, size: 10, phrase: true }) });   // the subject as one phrase, its main places first
     const j = await r.json().catch(() => ({}));
     return Array.isArray(j?.results) ? j.results : [];
   };
   let hits: any[] = [];
-  for (const q of [...new Set([last ? last + " " + core : "", core].filter((x) => x.trim().length > 1))]) {
+  // the whole name first: "משנה ברורה נטילת ידיים שחרית" is searched in that book (sources knows a book of two words), while "ברורה …" was
+  // searched in the whole library and found nothing of it (the manager, live 27.11: only "סימן ד" itself was read). Then the plain spelling
+  // ("ידים", as the books write it)
+  const plainSp = (s: string) => s.replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
+  const whoQ = whoWords.length > 1 || /\s/.test(who) ? who : "";
+  for (const q of [...new Set([whoQ ? whoQ + " " + core : "", last ? last + " " + core : "", whoQ ? whoQ + " " + plainSp(core) : "", core].filter((x) => x.trim().length > 1))]) {
     const rs = await search(q).catch(() => []);
     // only his books: the place's name holds his name (Sefaria writes the book with its author, "פירוש ... ואלי")
     hits = rs.filter((x: any) => !whoWords.length || whoWords.some((w) => plain(String(x.heRef || "") + " " + String(x.ref || "")).includes(w)));
     if (hits.length) break;
   }
   if (!hits.length) return notFound(offer);
-  hits = hits.slice(0, 5);
-  const material = hits.map((x: any, i: number) => "[" + (i + 1) + "] " + x.heRef + "\n" + x.text).join("\n\n");
+  hits = hits.slice(0, 8);
+  // (the quality scan 27.11, 10) the places that speak of the subject itself, a line on each, and no "[1]": the place's name is the reference
+  const material = hits.map((x: any) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n");
   const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine.slice(0, 300) }], sys + "\n\nלפניך קטעים מכתביו של " + (who || "המחבר") +
-    " שנמצאו בחיפוש על " + topic + ". ענה מתוכם בלבד, וציין ליד כל דבר את מספר הקטע. אם אין בהם תשובה למה שנשאל, כתוב רק: ״אין כאן תשובה״.\n\nהקטעים:\n" + material, false, opts);
-  const t = dropFalseFix(String(r.text || "").trim());
+    " שנמצאו בחיפוש על " + topic + ". ענה מתוכם בלבד. בחר רק את המקומות שעוסקים בנושא עצמו במפורש, החשובים ביותר קודם, עד חמישה; " +
+    "מקום שרק מזכיר את המילים בדרך אגב, השמט. לכל מקום שורה אחת, בצורה הזו: <שם המקום בדיוק כפי שכתוב אחרי ״מקום:״>: <משפט אחד, מה כתוב שם על הנושא, מתוך הקטע>. " +
+    "שורה עם שם המקום בלבד, בלי המשפט, אינה תשובה. " +
+    "אל תכתוב מספרים בסוגריים. אם אין בהם תשובה למה שנשאל, כתוב רק: ״אין כאן תשובה״.\n\nהקטעים:\n" + material, false, opts);
+  const t = dropFalseFix(String(r.text || "").trim()).replace(/\s*\[\d{1,2}\]/g, "");
   if (!t || /^אין כאן תשובה/.test(t)) return { ...notFound(offer), tin: r.tin, tout: r.tout };
-  const links = hits.map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")").join("\n");
+  // the links of the places the answer brought (all of them, when it named none as written)
+  const flatR = (s: string) => s.replace(/["״'׳]/g, "");
+  const used = hits.filter((x: any) => flatR(t).includes(flatR(String(x.heRef))));
+  const links = (used.length ? used : hits.slice(0, 5)).map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n");
   return { text: t + "\n\nמה שקראתי:\n" + links, tin: r.tin, tout: r.tout, mat: material };
+}
+// ---------- רמת אמינות לכל מקור מהרשת (משה 27.11.2026: ״שיחפש בכל הרשת. ושינפה רמת אמינות ושידווח מה הרמה״) ----------
+// By the site itself, in code (never the model's word on it). High: known Torah institutions, libraries, Sefaria, ויקישיבה, the National
+// Library, HebrewBooks, academic and government sites, and Wikipedia, always (one rule, the manager 27.11: by footnotes it
+// came out once medium and once high, and nobody could see why). Medium: known article and news sites, open encyclopedias. Low: forums, blogs, social networks, and any site not known here (the honest side: we do
+// not know it). A sentence that only a low source supports is marked "(לא מאומת)"; every source line ends with its level, small and grey
+// (the list "מה שקראתי" is drawn so in the page). The levels' words never change: the page and the tests know them
+const TRUST_HIGH = /(?:^|\.)(?:wikipedia\.org|sefaria\.org(?:\.il)?|wikishiva\.org|nli\.org\.il|hebrewbooks\.org|otzar\.org|daat\.ac\.il|yeshiva\.org\.il|din\.org\.il|yhb\.org\.il|etzion\.org\.il|mechon-mamre\.org|alhatorah\.org|wikisource\.org|jewishencyclopedia\.com|britannica\.com|jstor\.org|chabad\.org|chabadlibrary\.org|tora\.co\.il|toraland\.org\.il|herzog\.ac\.il|kotar\.cet\.ac\.il|[a-z0-9-]+\.ac\.il|[a-z0-9-]+\.gov\.il|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.uk)$/i;
+const TRUST_MID = /(?:^|\.)(?:hamichlol\.org\.il|chabadpedia\.co\.il|kipa\.co\.il|inn\.co\.il|ynet\.co\.il|haaretz\.co\.il|maariv\.co\.il|makorrishon\.co\.il|jpost\.com|timesofisrael\.com|bhol\.co\.il|kikar\.co\.il|hidabroot\.org|meida\.org\.il|toldot\.com|jewishvirtuallibrary\.org|myjewishlearning\.com|thelehrhaus\.com|tablet(?:mag)?\.com|academia\.edu|researchgate\.net|daf-yomi\.com|dafyomi\.co\.il|torahmusings\.com|aish\.com|ou\.org|yutorah\.org|haaretz\.com|davar1\.co\.il|news1\.co\.il)$/i;
+const TRUST_LOW = /(?:^|\.)(?:facebook|instagram|tiktok|twitter|x|reddit|youtube|pinterest|threads|quora|medium|tumblr|blogspot|wordpress|wix|weebly|tapuz|prog)\.(?:com|co\.il|org)$|(?:^|\.)t\.me$|forum|blog/i;
+type Trust = "גבוהה" | "בינונית" | "נמוכה";
+function webTrust(url: string): Trust {
+  let host = "", path = "";
+  try { const u = new URL(url); host = u.hostname.replace(/^www\./, "").toLowerCase(); path = u.pathname.toLowerCase(); } catch { host = String(url || "").toLowerCase(); }
+  if (!host) return "נמוכה";
+  if (TRUST_LOW.test(host) || /(?:^|\/)(?:forum|forums|blog|blogs|community|threads?)(?:\/|$)/.test(path)) return "נמוכה";
+  if (TRUST_HIGH.test(host)) return "גבוהה";
+  if (TRUST_MID.test(host)) return "בינונית";
+  return "נמוכה";
+}
+const trustTag = (t: Trust) => " · אמינות " + t;
+// Google's links are redirects (vertexaisearch…/grounding-api-redirect/…) that expire: the real address, by one request without following
+async function realUrl(u: string): Promise<string> {
+  if (!/^https:\/\/vertexaisearch\.cloud\.google\.com\//.test(u)) return u;
+  try {
+    const r = await fetch(u, { method: "GET", redirect: "manual", signal: AbortSignal.timeout(5000) });
+    await r.body?.cancel();
+    const loc = r.headers.get("location") || "";
+    return /^https?:\/\//.test(loc) ? loc : u;
+  } catch { return u; }
 }
 // the one key for Google Search: a site key (GEMINI_API_KEY..._9) whose value ends with the suffix in the settings. Never printed, never kept
 function googleKey(c: any): GKey | null {
@@ -2557,7 +2678,7 @@ function googleKey(c: any): GKey | null {
 // one call, one key. Anything but a full answer with sources read is null, and the caller goes on to the encyclopedia
 async function googleAnswer(q: string, sys: string, short: string, g: Gate, c: any): Promise<{ text: string; tin: number; tout: number } | null> {
   const k = googleKey(c);
-  if (!k) return null;
+  if (!k) { console.log("web google: no key"); return null; }
   const model = "gemini-2.5-flash", nKeys = geminiKeys(c).length;
   await takeGemini(g, model, q.length / 3 + 1500, false, k.n, nKeys);   // counted on its own key, as every call; full: null, below
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
@@ -2570,11 +2691,29 @@ async function googleAnswer(q: string, sys: string, short: string, g: Gate, c: a
   if (!r.ok) { await r.body?.cancel(); console.log("web google: " + r.status); return null; }   // 429 too: never the next key
   const j = await r.json().catch(() => ({}));
   const tin = j.usageMetadata?.promptTokenCount || 0, tout = j.usageMetadata?.candidatesTokenCount || 0;
-  const t = dropFalseFix(cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim());
-  const chunks = (j.candidates?.[0]?.groundingMetadata?.groundingChunks || []).map((x: any) => x?.web).filter((w: any) => w?.uri && w?.title && !WEB_SKIP.test(String(w.title)));
-  if (!t || !chunks.length || /^לא מצאתי מידע/.test(t)) return { text: "", tin, tout };
-  const seen = new Set<string>(); const links = chunks.filter((w: any) => !seen.has(w.title) && seen.add(w.title)).slice(0, 5)
-    .map((w: any) => "• [" + String(w.title).replace(/[\[\]]/g, "") + "](" + w.uri + ")").join("\n");
+  let t = dropFalseFix(cleanAI((j.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("")).trim());
+  const gm = j.candidates?.[0]?.groundingMetadata || {};
+  // every chunk with its real address and its level; the index is kept, since the supports below point to it
+  const all = await Promise.all((gm.groundingChunks || []).map(async (x: any) => {
+    const w = x?.web; if (!w?.uri) return null;
+    const url = await realUrl(String(w.uri)), site = String(w.domain || w.title || "").replace(/^www\./, "");
+    const host = (() => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return site; } })();
+    return { url, site: site || host, host, trust: webTrust(/^https?:/.test(url) && !/vertexaisearch/.test(url) ? url : "https://" + (site || host) + "/") as Trust };
+  }));
+  const shown = all.filter((c: any) => c && !WEB_SKIP.test(c.host) && !WEB_SKIP.test(c.site));
+  if (!t || !shown.length || /^לא מצאתי מידע/.test(t)) { console.log("web google: nothing (" + (t ? shown.length + " sources" : "no text") + ")"); return { text: "", tin, tout }; }
+  // a sentence that only low sources (or a social network) support: "(לא מאומת)" at its end (Moshe: "מסננים, או מסמנים ׳לא אומת׳")
+  for (const s of gm.groundingSupports || []) {
+    const seg = String(s?.segment?.text || "").trim(), idx: number[] = s?.groundingChunkIndices || [];
+    if (seg.length < 8 || !idx.length || !t.includes(seg)) continue;
+    if (idx.every((i) => !all[i] || all[i].trust === "נמוכה" || WEB_SKIP.test(all[i].host)) && !t.includes(seg + " (לא מאומת)"))
+      t = t.replace(seg, seg.replace(/([.!?:]?)$/, " (לא מאומת)$1"));
+  }
+  const order: Record<Trust, number> = { "גבוהה": 0, "בינונית": 1, "נמוכה": 2 };
+  const seen = new Set<string>(); const links = shown.filter((c: any) => !seen.has(c.url) && seen.add(c.url))
+    .sort((a: any, b: any) => order[a.trust as Trust] - order[b.trust as Trust]).slice(0, 5)
+    .map((c: any) => "• [" + String(c.site).replace(/[\[\]]/g, "") + "](" + c.url + ")" + trustTag(c.trust)).join("\n");
+  console.log("web google: ok " + shown.map((c: any) => c.trust).join(","));
   return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout };
 }
 
@@ -2953,7 +3092,7 @@ async function unansweredRun(admin: any, key: string, max: number): Promise<void
       if (!text || /^אין מקור\.?$/.test(text)) { await admin.rpc("ai_unanswered_mark", { key, p_thread: t.id, p_status: "no_source" }); continue; }
       text = (await selfCheck(text, q, mat, auth, opts)).text.trim();
       // everything that was read (up to 6), so a source the answer quotes is always in the list
-      const links = found.map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")").join("\n");
+      const links = found.map((x: any) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n");
       text += "\n\nמה שקראתי:\n" + links;
       const { data: np, error: pe } = await admin.from("posts").insert({ space_id: t.space, thread_id: t.id, author: null, by_ai: true,
         asked_by: t.author, text, reply_to: t.post }).select("id").single();
