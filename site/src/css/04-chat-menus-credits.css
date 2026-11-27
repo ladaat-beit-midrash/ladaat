@@ -100,8 +100,20 @@
 .wk-list li + li { border-top: 1px dashed color-mix(in srgb, var(--line) 70%, transparent); }
 ol.wk-list { counter-reset: wk; }
 ol.wk-list li::before { counter-increment: wk; content: counter(wk); color: var(--gilt); font-family: var(--f-display); min-width: 1.2em; }
-.texts-list { display: flex; flex-direction: column; gap: 12px; }
-.text-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.texts-list { display: flex; flex-direction: column; gap: 8px; }
+.text-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 16px; display: flex; flex-direction: column; gap: 6px; }
+.text-item[open] { padding-bottom: 14px; }
+/* a list in ניהול where every item is one closed line, opened for editing by a click (Moshe 27.11.2026: "לכווץ את כל המתגים האלה
+   לשורה אחת נפתחת"): the name, its state in quiet grey, and a small fold mark that turns when the line is open */
+.adm-fold > summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; padding: 2px 0; }
+.adm-fold > summary::-webkit-details-marker { display: none; }
+.adm-fold > summary b { color: var(--ink); font-weight: 600; }
+.adm-fold > summary:hover b { color: var(--accent); }
+.adm-fold-st { color: var(--muted); font-size: .82rem; }
+.adm-fold > summary .ic { margin-inline-start: auto; width: 14px; height: 14px; color: var(--muted); transition: transform var(--m-fast) var(--m-hover); }
+.adm-fold[open] > summary .ic { transform: rotate(180deg); }
+.adm-fold[open] > summary { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .adm-fold > summary .ic { transition: none; } }
 .text-item textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); resize: vertical; }
 .text-item .where { font-size: .8rem; color: var(--muted); }
 .search-modal input { width: 100%; padding: 12px 16px; font-size: 1.05rem; border: 1px solid var(--accent); border-radius: var(--r-pill); background: var(--bg); }/* dialogs: gentler corners, a close button in the corner, right-to-left text */

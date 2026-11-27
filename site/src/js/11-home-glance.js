@@ -72,11 +72,16 @@
         var key = g[0], c = glCfg(key), t = glText(key, g[1], g[2]);
         var ti = h("input", { type: "text", id: "glc-t-" + key, maxlength: "60", value: c.title || "", placeholder: g[1] });
         var su = h("input", { type: "text", id: "glc-s-" + key, maxlength: "120", value: c.sub || "", placeholder: g[2] || "בלי תיאור" });
-        return h("li", { class: "gl-cards-item" + (c.hidden ? " is-off" : "") }, h("form", { onsubmit: function (e) {
+        // one closed line for each window, its name and whether the members see it; a click opens it for editing (Moshe 27.11.2026:
+        // "לכווץ את כל המתגים האלה לשורה אחת נפתחת"). The open one stays open when the page is drawn again after a save
+        return h("li", { class: "gl-cards-item" + (c.hidden ? " is-off" : "") }, h("details", { class: "adm-fold", open: ui.glCardOpen === key,
+          ontoggle: function (e) { if (e.target.open) ui.glCardOpen = key; else if (ui.glCardOpen === key) ui.glCardOpen = null; } },
+          h("summary", null, h("b", { text: t.title }), h("span", { class: "adm-fold-st", text: c.hidden ? "מוסתר" : "מוצג לחברים" }), icon("down")),
+          h("form", { onsubmit: function (e) {
           e.preventDefault();
           glSet(key, { title: ti.value.trim() === g[1] ? "" : ti.value.trim(), sub: su.value.trim() === g[2] ? "" : su.value.trim() }, "שינה את הטקסט של החלון ״" + g[1] + "״"); toast("נשמר");
         } },
-          h("div", { class: "gl-cards-head" }, h("b", { text: t.title }),
+          h("div", { class: "gl-cards-head" },
             h("label", { class: "pref", style: "padding:0" }, h("input", { type: "checkbox", checked: !c.hidden, onchange: function (e) {
               glSet(key, { hidden: !e.target.checked }, (e.target.checked ? "הציג" : "הסתיר") + " את החלון ״" + t.title + "״");
             } }), h("span", { text: "מוצג לחברים" }))),
@@ -85,7 +90,7 @@
             h("label", { class: "field", for: "glc-s-" + key }, "תיאור", su)),
           h("div", { class: "row", style: "gap:8px" },
             h("button", { class: "btn btn-main sm", type: "submit" }, "שמירה"),
-            h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + g[1] + "״"); } }, "החזרת הנוסח המקורי"))));
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { glSet(key, { title: "", sub: "" }, "החזיר את הטקסט המקורי של החלון ״" + g[1] + "״"); } }, "החזרת הנוסח המקורי")))));
       })));
   }
   // a status card redraws only itself when its period changes

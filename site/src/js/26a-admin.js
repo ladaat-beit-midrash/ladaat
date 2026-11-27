@@ -74,8 +74,12 @@
         var ta = h("textarea", { id: "txt-" + row[0].replace(".", "-"), rows: defText(row).indexOf("\n") !== -1 ? 14 : defText(row).length > 80 ? 3 : 1, "aria-label": row[1] });
         ta.value = (state.texts || {})[row[0]] || defText(row);
         boxes[row[0]] = ta;
-        return h("div", { class: "text-item" }, h("b", { text: row[1] }), ta,
-          h("span", { class: "where", text: (state.texts || {})[row[0]] ? "נוסח מותאם" : "נוסח מקורי" }));
+        // one closed line for each text, opened for editing by a click, like the windows of "בית המדרש במבט" (Moshe 27.11.2026:
+        // "לכווץ את כל המתגים האלה לשורה אחת נפתחת", a standing line for every such list in ניהול). A closed box is still saved
+        ui.textOpen = ui.textOpen || {};
+        return h("details", { class: "text-item adm-fold", open: !!ui.textOpen[row[0]], ontoggle: function (e) { ui.textOpen[row[0]] = e.target.open; } },
+          h("summary", null, h("b", { text: row[1] }), h("span", { class: "adm-fold-st", text: (state.texts || {})[row[0]] ? "נוסח מותאם" : "נוסח מקורי" }), icon("down")),
+          ta);
       })),
       h("div", { class: "row" }, h("span", { class: "spacer" }),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () {
