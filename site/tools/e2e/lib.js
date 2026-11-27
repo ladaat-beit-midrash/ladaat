@@ -17,7 +17,11 @@ async function fetchRetry(url, init, tries = 3, ms = 45000) {
 }
 // the staging page's own public key (the same one every visitor's browser gets)
 function anonKey() {
-  const cfg = fs.readFileSync(path.join(SITE, "public-staging", "config.js"), "utf8");
+  // build.js empties public-staging and writes it again; a check that runs beside it waits up to 20 s for config.js
+  // (27.11.2026: the quick privacy check stopped a deploy with ENOENT while another build ran)
+  const file = path.join(SITE, "public-staging", "config.js");
+  for (let i = 0; i < 40 && !fs.existsSync(file); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+  const cfg = fs.readFileSync(file, "utf8");
   const m = /supabaseKey:\s*"([^"]+)"/.exec(cfg);
   if (!m || !cfg.includes(REF)) throw new Error("config.js של אתר הבדיקה לא נמצא או לא מצביע על פרויקט הבדיקה");
   return m[1];
