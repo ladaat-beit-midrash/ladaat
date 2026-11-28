@@ -22778,10 +22778,24 @@ function renderThreadBody(s, t) {
     ui.modal = null;
     if (/^(בדיקה דחופה|ועדת הפיקוח):/.test(n.text || "") && isGuard()) { guardOpen("open"); return; }
     if (n.target.ev) { go("__events"); return; }
-    if (n.target.ct) { openModal({ kind: "contact" }); return; }
+    if (n.target.ct) { openContactNote(n.target.ct); return; }
     if (n.target.wl) { openModal({ kind: "blessWrite", who: n.target.wl }); return; }
     if (n.target.sd) { ui.sdOpen = n.target.sd; SD.list = LIVE ? null : SD.list; SD.notes = {}; go("__sdrafts"); return; }
     go(n.target.s, n.target.t || null, n.target.p || null);
+  }
+  // a bell line about a report (Moshe 28.11.2026: ״שלחיצה תהיה קישור להודעת התקלה בצ'אט עוזר AI, ששם דווחה התקלה״): a report given to
+  // עוזר AI names the member's message in its text ("[הודעה <id>]", the ai function), so the line opens that very message, in his chat with
+  // עוזר AI or in the discussion, and the page lands on it with its short highlight. A message no longer loaded: the chat, or the discussion,
+  // still opens. A report sent by the flag or by "פנייה להנהלה" has no such message, and opens his list of contacts as before
+  function openContactNote(ctId) {
+    var c = (state.contacts || []).find(function (x) { return x.id === ctId; }), text = String(c && c.text || "");
+    var pm = /\[הודעה ([0-9a-f-]{36})\]/.exec(text), tm = /#t-([0-9a-f-]{36})/.exec(text);
+    var at = pm ? findPost(pm[1]) : null;
+    if (at && at.s) { go(at.s.id, at.t ? at.t.id : null, pm[1]); return; }
+    var th = tm ? state.threads.find(function (t) { return t.id === tm[1]; }) : null;
+    if (th && space(th.spaceId)) { go(th.spaceId, th.id, null); return; }
+    if (/^נמסר לעוזר AI בצ'אט/.test(text) && FEATURES.ai) { aiChatWith(); return; }
+    openModal({ kind: "contact" });
   }
   function mailLinks(list) {
     return h("ul", { class: "dm-links" }, list.map(function (x) {
