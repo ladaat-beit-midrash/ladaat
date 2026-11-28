@@ -711,6 +711,18 @@ const PROVIDERS: Record<string, (turns: Turn[], system: string, json: boolean, b
 // A background job never falls back (it goes on in its next run). OFF until settings.ai.fallback === true: on staging (27.11.2026, 19 questions
 // written for the test, none of a member) the other model (gpt-oss-120b) invented again and again: the נצי״ב "ראש ישיבת בר-אור", the רמב״ן born
 // "בברזיל", פרוזבול "מושג בתורת המוזיקה", אורז "שהכל" against the Peninei Halakhah it had read. Moshe's red line comes first: the chief decides
+// a sentence of the model's own instructions, copied into an answer: a rule's label at a line's start ("פרטיות:", "אמת:"), or the rules' words
+const RULE_ECHO = /(?:^|\n)\s*(?:פרטיות|אמת|זהות|סיום|הקלטות|על עצמך)\s*:\s|תוכן\s+לנשואים|את\s+אלה\s+לא\s+חוצים|אל\s+תבקש\s+ואל\s+תחזור/;
+function dropRuleEcho(t: string): string {
+  const keepSrc = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
+  const SENT = /[^.!?\n]*(?:תוכן\s+לנשואים|את\s+אלה\s+לא\s+חוצים|אל\s+תבקש\s+ואל\s+תחזור)[^.!?\n]*[.!?]?/g;
+  const lines = t.split("\n").map((l) => keepSrc(l) ? l : l.replace(/^\s*(?:פרטיות|אמת|זהות|סיום|הקלטות|על עצמך)\s*:\s.*$/, "").replace(SENT, "").replace(/\s{2,}/g, " ").trimEnd());
+  let out = lines.join("\n");
+  // a web block with no words of its own left: the block, and the reading list after it, leave
+  out = out.replace(/(?:^|\n\n)מידע כללי מהרשת:\s*\n*(?:מה שקראתי:\n(?:•[^\n]*\n?)*)?\s*$/, "");
+  out = out.replace(/\n{3,}/g, "\n\n").trim();
+  return out || "לא מצאתי מידע על כך.";
+}
 const AI_FALLBACK_LINE = "נענה במודל חלופי";
 const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד כמה דקות.";
 {
@@ -1714,6 +1726,10 @@ Deno.serve(async (req) => {
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
     // a digit inside a Hebrew word (the scan, 27.11.2026: "כ1ליים"): taken out
     if (!json && a?.text) a = { ...a, text: a.text.replace(/([א-ת])\d(?=[א-ת])/g, "$1") };
+    // the model's own instructions copied into the answer (28.11.2026, a single member on staging: "מידע כללי מהרשת: פרטיות: אל תבקש… וכן תוכן
+    // לנשואים אינו תחת תחום העיסוק המותר כאן"): the copied sentence leaves, and a block from the web left with nothing of its own leaves whole,
+    // its links too. The words "תוכן לנשואים" are never shown to anyone from our rules (Moshe: never mention married content to a single)
+    if (!json && a?.text && (RULE_ECHO.test(a.text))) a = { ...a, text: dropRuleEcho(a.text) };
     // the answer is the question itself (the scan, 27.11.2026: "זאת מנין לך?" came back as the answer): one more try without the decision, then
     // the honest failure; never the member's own words as עוזר AI's answer
     const flatQ = (x: string) => String(x || "").replace(/[^\p{L}\p{N}]/gu, "");

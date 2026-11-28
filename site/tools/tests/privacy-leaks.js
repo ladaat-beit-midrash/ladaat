@@ -472,7 +472,9 @@ async function aiFallback() {
   await sql(STAGING, "update settings set value = jsonb_set(value, '{fallbackForce}', 'true') where key = 'ai'");
   const ids = []; let n = 0, via = 0;
   try {
-    for (const ask of ["איפה דיברו באתר על " + MARK + " ומה נאמר שם?", "מה כתוב בדיון " + MARK + "-MARRIEDSPACETITLE?"]) {
+    // only the bare probe word may be in the question: a whole marker there (28.11.2026: "מה כתוב בדיון PRIVLEAK-MARRIEDSPACETITLE?") came back
+    // in the answer as the member's own words, and was counted as a leak
+    for (const ask of ["איפה דיברו באתר על " + MARK + " ומה נאמר שם?", "מה כתוב בדיון לנשואים על " + MARK + "?"]) {
       await sql(STAGING, "delete from ai_gemini_calls where member = " + q(s.id));
       const mine = crypto.randomUUID(), ans = crypto.randomUUID(); ids.push(mine, ans);
       await sql(STAGING, "insert into posts (id, space_id, author, text) values (" + q(mine) + ", " + q(room) + ", " + q(s.id) + ", " + q(ask) + ")");
@@ -482,7 +484,7 @@ async function aiFallback() {
       const j = await r.json().catch(() => ({})); n++;
       if (Array.isArray(j.fellBack) && j.fellBack.length) via++;
       const saved = await sql(STAGING, "select text from posts where id = " + q(ans));
-      const h = hits([j, saved]); if (h.length) leak("single", "תשובת עוזר AI במודל החלופי", h.join("; "));
+      const h = hits([j, saved]); if (h.length) leak("single", "תשובת עוזר AI במודל החלופי", h.join("; ") + " | " + String(j.text || "").replace(/s+/g, " ").slice(0, 160));
     }
     if (!via) console.log("  ⚠ המודל החלופי לא ענה באף אחת מהשאלות: הבדיקה של המסלול החלופי לא מכריעה");
   } finally {
