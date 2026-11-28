@@ -32,8 +32,6 @@ function backupCheck() {
       : { ok: true, text: "גיבוי: " + whole[0].name + " (לפני " + hours + " שעות)" };
   } catch (e) { return { ok: false, text: "תיקיית הגיבויים לא נקראה (" + e.code + ")" }; }
 }
-const backup = backupCheck();
-
 const t0 = Date.now();
 const head = spawnSync("git", ["-C", ROOT, "log", "-1", "--format=%h"], { encoding: "utf8" }).stdout.trim();
 const r = spawnSync(process.execPath, [path.join(__dirname, "weekly.js")], {
@@ -50,6 +48,9 @@ for (const block of out.split(/\n== /).slice(1)) {
   const fails = block.split(/\r?\n/).filter((l) => /^\s*(✗|נכשל|ERR)/.test(l)).slice(0, 3).map((l) => l.trim().slice(0, 160));
   parts.push({ name, fails });
 }
+// after the tests, not before: on a night the computer was off (Shabbat) both run late, side by side, and the backup that ran meanwhile
+// counted as missing (28.11.2026: "נכשל, גם הגיבוי", the backup saved at 19:04, the tests began at 19:01)
+const backup = backupCheck();
 const testsOk = r.status === 0, ok = testsOk && backup.ok;
 const failed = testsOk ? [] : parts.filter((p) => p.fails.length);
 const mins = Math.round((Date.now() - t0) / 6000) / 10;

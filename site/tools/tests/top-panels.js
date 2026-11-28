@@ -12,7 +12,7 @@ const PORT = +process.env.PORT || 8600 + (process.pid % 97), U = "http://127.0.0
 const H = +process.env.H || 700, WIDTHS = []; for (let w = 500; w <= 1600; w += 50) WIDTHS.push(w);
 if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(",").map(Number));   // ONLY=529,800: just those widths
 (async () => {
-  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small"], { env: { ...process.env, PORT }, stdio: "ignore" });
+  const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small", "--prefs"], { env: { ...process.env, PORT }, stdio: "ignore" });
   await wait(2500);
   const b = await chromium.launch({ executablePath: exe, headless: true });
   const bad = [], seen = [];
@@ -25,7 +25,10 @@ if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(
       await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[Object.keys(files).find((n) => n.endsWith(".css"))] }));
     }
     const pg = await ctx.newPage(); const errs = []; pg.on("pageerror", (e) => errs.push(e.message));
+    // --prefs above: the member toured already. Without it the tour started on every visit and lay over the bar; each click on a button
+    // waited its 30 s, and the round never ended (28.11.2026: 25 minutes, no line, the night stopped it). And "דילוג" if it came all the same
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(2500);
+    await pg.evaluate(() => { const x = [...document.querySelectorAll("#tour button")].find((y) => /דילוג/.test(y.textContent)); if (x) x.click(); });
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(250); }
     for (const mode of ["whole", "whole+pin", "slim"]) {
       // the state held for the whole round: the page's own drawing puts the member's choices back on <html> (applyPersonal), so it is kept
