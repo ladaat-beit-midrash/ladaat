@@ -32,7 +32,9 @@
         if (tg === "TD" || tg === "TH") { copy(c, into, head); into.appendChild(document.createTextNode(" ")); continue; }
         if (/^H[1-6]$/.test(tg)) { at = el("h3", into); shape++; copy(c, at, true); continue; }
         if (tg === "LI" || (tg === "P" && /MsoListParagraph/i.test(c.className || ""))) { at = el("li", into); shape++; copy(c, at, head); continue; }
-        if (PARA.test(tg)) { at = el("div", into); copy(c, at, head); if (tg === "P") el("br", el("div", into)); continue; }
+        // each paragraph is one line, as the plain words are (Yossi 28.11.2026: "עושה שורות ריקות במקום כתיבה רצופה"): a blank line after every
+        // <p> doubled the spacing of a paste from Word, Google Docs or a page. An empty paragraph the writer left on purpose stays a blank line
+        if (PARA.test(tg)) { at = el("div", into); copy(c, at, head); continue; }
         if (tg === "A") { var hr = (c.getAttribute("href") || "").trim(); if (/^(https?|otzaria):\/\/[^\s<>"']+$/i.test(hr)) { at = el("a", into); at.setAttribute("data-href", hr); shape++; } copy(c, at, head); continue; }
         var bold = !head && (((tg === "B" || tg === "STRONG") && !/font-weight:(normal|[1-4]00)/.test(st)) || /font-weight:(bold|[6-9]00)/.test(st));
         var ital = tg === "I" || tg === "EM" || st.indexOf("font-style:italic") !== -1;

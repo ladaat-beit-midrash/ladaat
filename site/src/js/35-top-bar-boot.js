@@ -189,7 +189,9 @@
       sessionStorage.removeItem("ladaat-here");
     } catch (e) { p = null; }
     if (!p || p.me !== state.me || location.hash || Date.now() - p.at > 12 * 3600000 || ui.space !== "general" || ui.thread) return;
-    if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp)) return; if (p.thread && !thread(p.thread)) p.thread = null; }
+    // a chat is not brought back (Moshe 28.11.2026: "שרענון יסגור את חלונית הצ'אט אם היא פתוחה"): the reload opens "בית המדרש", like the
+    // floating chat, which a reload never reopens
+    if (p.space && p.space.indexOf("__") !== 0) { var sp = space(p.space); if (!sp || !canSee(sp) || sp.kind === "chat") return; if (p.thread && !thread(p.thread)) p.thread = null; }
     if (p.space === "general" && !p.thread && !p.y) return;   // the opening page (27.11.2026)
     if (p.profile) ui.profile = p.profile;
     if (p.tag) ui.tag = p.tag;
