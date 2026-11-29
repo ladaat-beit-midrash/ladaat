@@ -1001,7 +1001,7 @@
   // there (media/admor-hazaken.jpg); without it the note stands without a picture
   var YK_END = Date.UTC(2026, 10, 30, 21, 0), YK_KEY = "yk5787";
   function ykOn() { return Date.now() < YK_END && !!state && !!state.me && !(typeof quietNow === "function" && quietNow()); }
-  function ykSeen() { var p = prefsOf(state.me) || {}; if (p[YK_KEY]) return true; try { return localStorage.getItem("ladaat-" + YK_KEY + "-" + state.me) === "1"; } catch (e) { return false; } }
+  function ykSeen() { if (/[?&]yk=1/.test(location.search) && !document.body.dataset.ykShown) return false; var p = prefsOf(state.me) || {}; if (p[YK_KEY]) return true; try { return localStorage.getItem("ladaat-" + YK_KEY + "-" + state.me) === "1"; } catch (e) { return false; } }
   function ykMark() { var p = prefsOf(state.me); if (p) { p[YK_KEY] = 1; save(); } try { localStorage.setItem("ladaat-" + YK_KEY + "-" + state.me, "1"); } catch (e) {} }
   function ykLine() {
     var top = document.querySelector("header.top"), was = document.getElementById("yk-line");
@@ -1013,7 +1013,7 @@
     if (!ykOn() || ykSeen() || document.getElementById("yk")) return;
     if (ui.space !== "general" || ui.thread || ui.modal || ui.tour != null || document.getElementById("overlay") || document.hidden) return;
     var ae = document.activeElement; if (ae && /^(TEXTAREA|INPUT)$/.test(ae.tagName)) return;
-    ykMark();
+    ykMark(); document.body.dataset.ykShown = "1";
     var veil = h("div", { id: "yk-veil" }), box;
     function shut() { veil.remove(); box.remove(); document.removeEventListener("keydown", esc, true); ykLine(); }
     function esc(e) { if (e.key === "Escape") { e.stopPropagation(); shut(); } }
