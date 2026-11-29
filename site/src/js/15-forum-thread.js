@@ -4,7 +4,9 @@
   // "הסתרה" for this discussion (prefs.iyunHide), or everywhere by its switch in the personal settings (prefs.off.iyun)
   var iyunData = {};
   function iyunEl(s, t) {
-    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum") return null;
+    // only in a discussion of Torah: not in "הפורום של הפורום", where the site itself is discussed (Moshe 29.11.2026: ״בשיח טכני לא אמור
+    // להיות המשך עיון״)
+    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum" || s.id === "proposals") return null;
     var pref = prefsOf(state.me);
     if ((pref.off || {}).iyun || (pref.iyunHide || {})[t.id]) return null;
     var live = t.posts.filter(function (p) { return !p.deleted && !p.pending && p.author !== AI; });

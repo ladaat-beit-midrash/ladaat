@@ -439,6 +439,7 @@
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
+      typeof chavTag === "function" ? chavTag(s) : null,   // "חברותא", in the member's own chat with עוזר AI only (23)
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)

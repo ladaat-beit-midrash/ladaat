@@ -1138,6 +1138,10 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-foot .ai-read .md-list { margin: 1px 0 0; padding-inline-start: 1.1rem; }
 .ai-foot .ai-read a, .ai-foot .ai-read a.ext-link { color: inherit; text-decoration: none; border-bottom: 0; }
 .ai-foot .ai-read a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.head .chav-row { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: 6px; }
+.head .chav-tag { font-size: .8rem; padding: 3px 12px; }
+.head .chav-line { font-size: .78rem; color: var(--muted); }
+.ai-foot .ai-read .ai-trust { font-style: normal; font-family: inherit; font-size: .92em; color: color-mix(in srgb, var(--muted) 70%, transparent); white-space: nowrap; }
 .ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
 /* "עזר לי" / "לא עזר" under an answer of עוזר AI (Moshe 27.11.2026, direction 2): an icon and a quiet word, as "השב" and "ציטוט", seen on hover;
@@ -6970,7 +6974,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // where an answer of עוזר AI came from (Moshe 27.11.2026, 07:39): "באותיות קטנות אפורות מתחת למידע". The line "מידע כללי מהרשת:" at its
   // head, the line "(מתוך ספריית אוצריא: …)" or "(מתוך ספריא: …)", and "מה שקראתי:" with its links leave the body and are drawn under it,
   // small and grey. In the page only: the server still writes them as before, so the answers already kept look the same way
-  var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא)(?::\s*([^)\n]*))?\)\.?$/;
+  var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא|מתוך הצילום)(?::\s*([^)\n]*))?\)\.?$/;
   function aiSrcSplit(text) {
     var lines = String(text || "").split("\n"), keep = [], labels = [], read = "", alt = false;
     // "נענה במודל חלופי" (Moshe 27.11.2026: "תווית אפורה קטנה… בלי שם החברה"): the server's last line (AI_FALLBACK_LINE), after "מה שקראתי"
@@ -6984,7 +6988,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     lines.forEach(function (l) {
       var x = l.trim(), m;
       if (x === "מידע כללי מהרשת:") { labels.push("מידע כללי מהרשת"); return; }
-      if ((m = AI_SRC_RE.exec(x))) { labels.push(m[1] + (m[2] ? ": " + m[2].trim() : "")); return; }
+      if ((m = AI_SRC_RE.exec(x))) { labels.push((m[1] === "מתוך הצילום" ? "מהצילום" : m[1]) +(m[2] ? ": " + m[2].trim() : "")); return; }
       keep.push(l);
     });
     if (alt) labels.push("נענה במודל חלופי");
@@ -6993,7 +6997,21 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function aiSrcFoot(sp) {
     if (!sp.labels.length && !sp.read) return null;
     return h("div", { class: "ai-foot" }, sp.labels.length ? h("span", { class: "ai-src", text: sp.labels.join(" · ") }) : null,
-      sp.read ? bodyEl(sp.read, "ai-read") : null);
+      sp.read ? aiTrust(bodyEl(sp.read, "ai-read")) : null);
+  }
+  // "· אמינות גבוהה / בינונית / נמוכה" after each source in "מה שקראתי" (the server's trustTag, dfc88f8; Moshe approved mockup 3, part א,
+  // 29.11.2026): its own quiet word, upright and fainter than the link, the same in the chat, the forum and the side panel
+  var AI_TRUST_RE = /\s*·\s*אמינות (גבוהה|בינונית|נמוכה)\s*$/;
+  function aiTrust(el) {
+    [].forEach.call(el.querySelectorAll("li"), function (li) {
+      var tw = document.createTreeWalker(li, NodeFilter.SHOW_TEXT), n, last = null;
+      while ((n = tw.nextNode())) if (n.nodeValue.trim()) last = n;
+      var m = last && AI_TRUST_RE.exec(last.nodeValue);
+      if (!m) return;
+      last.nodeValue = last.nodeValue.slice(0, m.index);
+      last.parentNode.insertBefore(h("span", { class: "ai-trust", text: " · אמינות " + m[1] }), last.nextSibling);
+    });
+    return el;
   }
   // "(לא בדקתי)" and "(לא מאומת)" in an answer of עוזר AI (Moshe 27.11.2026, 07:41): one wording, "(– המידע לא אומת)", small and grey,
   // as the mark "נערך" beside an edited message. In the page only
@@ -7034,8 +7052,12 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       if (on && on.helped === helped && !(helped === false && AI_FB.open !== key)) return;
       var next = { helped: helped, sent: false };
       AI_FB.open = helped ? null : key;
+      // at once, on the button itself (Yossi 29.11.2026: ״תגובת לייק של עוזר איטית״): the mark is seen in the same moment, and the
+      // whole page is drawn again only after that moment was painted
+      row.classList.add("set");
+      [].forEach.call(row.querySelectorAll("button"), function (b, i) { var o = (i === 0) === helped; b.classList.toggle("on", o); b.setAttribute("aria-pressed", o ? "true" : "false"); });
       save({ helped: helped, missing: "" }, next).then(function (ok) { if (!ok) toast("לא הצלחתי לשמור את הסימון. אפשר לנסות שוב."); });
-      redraw();
+      requestAnimationFrame(function () { setTimeout(redraw, 0); });
     }
     var row = h("div", { class: "ai-fb" + (on ? " set" : "") },
       h("button", { class: "act" + (on && on.helped ? " on" : ""), type: "button", "aria-pressed": on && on.helped ? "true" : "false", onclick: function () { mark(true); } }, thumb(false), "עזר לי"),
@@ -8791,6 +8813,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       chip,
       s.married ? h("span", { class: "chip lock", text: "לנשואים" }) : null,
       !s.public ? avatars(s.members) : null,
+      typeof chavTag === "function" ? chavTag(s) : null,   // "חברותא", in the member's own chat with עוזר AI only (23)
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
         // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)
@@ -13411,7 +13434,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // "הסתרה" for this discussion (prefs.iyunHide), or everywhere by its switch in the personal settings (prefs.off.iyun)
   var iyunData = {};
   function iyunEl(s, t) {
-    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum") return null;
+    // only in a discussion of Torah: not in "הפורום של הפורום", where the site itself is discussed (Moshe 29.11.2026: ״בשיח טכני לא אמור
+    // להיות המשך עיון״)
+    if (!LIVE || !FEATURES.ai || !aiCfg().enabled || !s || s.kind !== "forum" || s.id === "proposals") return null;
     var pref = prefsOf(state.me);
     if ((pref.off || {}).iyun || (pref.iyunHide || {})[t.id]) return null;
     var live = t.posts.filter(function (p) { return !p.deleted && !p.pending && p.author !== AI; });
@@ -16789,6 +16814,23 @@ function renderThreadBody(s, t) {
       if (keep && AI_STARTS.indexOf(keep) === -1) setTimeout(function () { var t2 = document.querySelector("#main form.composer textarea"); if (t2 && !t2.value) { t2.value = keep; ui.drafts[k] = keep; } }, 60);
     }, 30);
   }
+  // "חברותא" (Moshe approved mockup 3, part ג, 29.11.2026): one quiet tag at the head of the member's own chat with עוזר AI (rule 16א).
+  // While it is on, עוזר AI brings the source and asks what the member understands before it says its own view (askPublic, 29); an
+  // explicit request ("תגיד לי כבר") wins. Kept for this chat, in the member's own prefs
+  function chavOn(s) { return !!(s && state.me && (prefsOf(state.me).chav || {})[s.id]); }
+  function chavTag(s) {
+    if (!FEATURES.ai || !isAiChat(s)) return null;
+    var on = chavOn(s);
+    return h("span", { class: "chav-row" },
+      h("button", { class: "tag-btn chav-tag", type: "button", "aria-pressed": on ? "true" : "false", title: "עוזר AI לומד איתך כמו חברותא: שואל ומקשה, ולא נותן מיד את התשובה",
+        onclick: function () { var p = prefsOf(state.me), c = p.chav = p.chav || {}; if (on) delete c[s.id]; else c[s.id] = 1; save(); renderMain(); } }, "חברותא"),
+      on ? h("span", { class: "chav-line", text: "עוזר AI שואל ומקשה איתך, ולא נותן מיד את התשובה. לחיצה נוספת מחזירה לרגיל." }) : null);
+  }
+  var CHAV_NOTE = "מצב חברותא (החבר בחר בו): למד איתו כמו חברותא. הבא את המקור, ולפני שאתה אומר מה אתה חושב, שאל אותו שאלה אחת או שתיים: מה הוא מבין, " +
+    "או קושיה שתעזור לו לחשוב. אל תיתן מיד את כל התשובה. אם הוא מבקש במפורש שתגיד כבר, אמור. קצר, חם, ובגובה העיניים.";
+  // a question on a photo (mockup 3, part ב): in his own chat, when the message he asks about carries a picture
+  var PHOTO_NOTE = "החבר צירף צילום. אם יש בצילום טקסט (דף, ספר, מכתב), ענה מתוך מה שכתוב בצילום בלבד, ואל תשלים מהזיכרון. מה שלא נקרא בבירור, " +
+    "אמור בפשטות שלא הצלחת לקרוא אותו. אם ענית מתוך הצילום, הוסף בסוף, בשורה נפרדת, בדיוק: (מתוך הצילום)";
   // a quiet "העתקה" under an answer of עוזר AI in a panel (Yossi 25.11.2026: "כפתור העתק חסר"): the answer's words, without the AI line
   function aiCopy(id) {
     return h("button", { class: "act ai-copy", type: "button", title: "העתקת התשובה", onclick: function () {
@@ -21212,6 +21254,9 @@ function renderThreadBody(s, t) {
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
       "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (אתה מכיר את כולה, ומותר לך להתייחס לכל הודעה בה; ענה על הבקשה של עכשיו):\n" + (t ? transcript(t.posts, 40) : transcript(s.messages.slice(-30), 30, 12000)) + "\n\n" +
+      // חברותא and a question on a photo, in his own chat with עוזר AI only (23: CHAV_NOTE, PHOTO_NOTE)
+      (isAiChat(s) && chavOn(s) ? CHAV_NOTE + "\n\n" : "") +
+      (isAiChat(s) && replyToId && (((s.messages || []).find(function (m) { return m.id === replyToId; }) || {}).files || []).some(function (f) { return f && /^image\//.test(f.type || ""); }) ? PHOTO_NOTE + "\n\n" : "") +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;

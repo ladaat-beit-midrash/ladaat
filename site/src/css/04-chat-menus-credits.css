@@ -314,6 +314,10 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .ai-foot .ai-read .md-list { margin: 1px 0 0; padding-inline-start: 1.1rem; }
 .ai-foot .ai-read a, .ai-foot .ai-read a.ext-link { color: inherit; text-decoration: none; border-bottom: 0; }
 .ai-foot .ai-read a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.head .chav-row { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: 6px; }
+.head .chav-tag { font-size: .8rem; padding: 3px 12px; }
+.head .chav-line { font-size: .78rem; color: var(--muted); }
+.ai-foot .ai-read .ai-trust { font-style: normal; font-family: inherit; font-size: .92em; color: color-mix(in srgb, var(--muted) 70%, transparent); white-space: nowrap; }
 .ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
 /* "עזר לי" / "לא עזר" under an answer of עוזר AI (Moshe 27.11.2026, direction 2): an icon and a quiet word, as "השב" and "ציטוט", seen on hover;

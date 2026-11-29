@@ -576,6 +576,9 @@
       (c.answerRules ? "הוראות להשבה מאת הנהלת בית המדרש: " + c.answerRules + "\n" : "") +
       (c.publicRules ? "הוראות לכתיבה בשרשור מאת הנהלת בית המדרש: " + c.publicRules + "\n" : "") +
       "\nהמקום: " + whereText(s) + (t ? "\nנושא השרשור: " + t.title : "") + "\n\nהשיחה עד עכשיו (אתה מכיר את כולה, ומותר לך להתייחס לכל הודעה בה; ענה על הבקשה של עכשיו):\n" + (t ? transcript(t.posts, 40) : transcript(s.messages.slice(-30), 30, 12000)) + "\n\n" +
+      // חברותא and a question on a photo, in his own chat with עוזר AI only (23: CHAV_NOTE, PHOTO_NOTE)
+      (isAiChat(s) && chavOn(s) ? CHAV_NOTE + "\n\n" : "") +
+      (isAiChat(s) && replyToId && (((s.messages || []).find(function (m) { return m.id === replyToId; }) || {}).files || []).some(function (f) { return f && /^image\//.test(f.type || ""); }) ? PHOTO_NOTE + "\n\n" : "") +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
     if (replyToId) post.replyTo = replyToId;

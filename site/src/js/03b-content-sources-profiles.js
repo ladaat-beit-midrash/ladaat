@@ -391,7 +391,7 @@
   // where an answer of עוזר AI came from (Moshe 27.11.2026, 07:39): "באותיות קטנות אפורות מתחת למידע". The line "מידע כללי מהרשת:" at its
   // head, the line "(מתוך ספריית אוצריא: …)" or "(מתוך ספריא: …)", and "מה שקראתי:" with its links leave the body and are drawn under it,
   // small and grey. In the page only: the server still writes them as before, so the answers already kept look the same way
-  var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא)(?::\s*([^)\n]*))?\)\.?$/;
+  var AI_SRC_RE = /^\((מתוך ספריית אוצריא|מתוך ספריא|מתוך הצילום)(?::\s*([^)\n]*))?\)\.?$/;
   function aiSrcSplit(text) {
     var lines = String(text || "").split("\n"), keep = [], labels = [], read = "", alt = false;
     // "נענה במודל חלופי" (Moshe 27.11.2026: "תווית אפורה קטנה… בלי שם החברה"): the server's last line (AI_FALLBACK_LINE), after "מה שקראתי"
@@ -405,7 +405,7 @@
     lines.forEach(function (l) {
       var x = l.trim(), m;
       if (x === "מידע כללי מהרשת:") { labels.push("מידע כללי מהרשת"); return; }
-      if ((m = AI_SRC_RE.exec(x))) { labels.push(m[1] + (m[2] ? ": " + m[2].trim() : "")); return; }
+      if ((m = AI_SRC_RE.exec(x))) { labels.push((m[1] === "מתוך הצילום" ? "מהצילום" : m[1]) +(m[2] ? ": " + m[2].trim() : "")); return; }
       keep.push(l);
     });
     if (alt) labels.push("נענה במודל חלופי");
@@ -414,7 +414,21 @@
   function aiSrcFoot(sp) {
     if (!sp.labels.length && !sp.read) return null;
     return h("div", { class: "ai-foot" }, sp.labels.length ? h("span", { class: "ai-src", text: sp.labels.join(" · ") }) : null,
-      sp.read ? bodyEl(sp.read, "ai-read") : null);
+      sp.read ? aiTrust(bodyEl(sp.read, "ai-read")) : null);
+  }
+  // "· אמינות גבוהה / בינונית / נמוכה" after each source in "מה שקראתי" (the server's trustTag, dfc88f8; Moshe approved mockup 3, part א,
+  // 29.11.2026): its own quiet word, upright and fainter than the link, the same in the chat, the forum and the side panel
+  var AI_TRUST_RE = /\s*·\s*אמינות (גבוהה|בינונית|נמוכה)\s*$/;
+  function aiTrust(el) {
+    [].forEach.call(el.querySelectorAll("li"), function (li) {
+      var tw = document.createTreeWalker(li, NodeFilter.SHOW_TEXT), n, last = null;
+      while ((n = tw.nextNode())) if (n.nodeValue.trim()) last = n;
+      var m = last && AI_TRUST_RE.exec(last.nodeValue);
+      if (!m) return;
+      last.nodeValue = last.nodeValue.slice(0, m.index);
+      last.parentNode.insertBefore(h("span", { class: "ai-trust", text: " · אמינות " + m[1] }), last.nextSibling);
+    });
+    return el;
   }
   // "(לא בדקתי)" and "(לא מאומת)" in an answer of עוזר AI (Moshe 27.11.2026, 07:41): one wording, "(– המידע לא אומת)", small and grey,
   // as the mark "נערך" beside an edited message. In the page only
@@ -455,8 +469,12 @@
       if (on && on.helped === helped && !(helped === false && AI_FB.open !== key)) return;
       var next = { helped: helped, sent: false };
       AI_FB.open = helped ? null : key;
+      // at once, on the button itself (Yossi 29.11.2026: ״תגובת לייק של עוזר איטית״): the mark is seen in the same moment, and the
+      // whole page is drawn again only after that moment was painted
+      row.classList.add("set");
+      [].forEach.call(row.querySelectorAll("button"), function (b, i) { var o = (i === 0) === helped; b.classList.toggle("on", o); b.setAttribute("aria-pressed", o ? "true" : "false"); });
       save({ helped: helped, missing: "" }, next).then(function (ok) { if (!ok) toast("לא הצלחתי לשמור את הסימון. אפשר לנסות שוב."); });
-      redraw();
+      requestAnimationFrame(function () { setTimeout(redraw, 0); });
     }
     var row = h("div", { class: "ai-fb" + (on ? " set" : "") },
       h("button", { class: "act" + (on && on.helped ? " on" : ""), type: "button", "aria-pressed": on && on.helped ? "true" : "false", onclick: function () { mark(true); } }, thumb(false), "עזר לי"),

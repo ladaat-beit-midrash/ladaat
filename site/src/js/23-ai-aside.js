@@ -34,6 +34,23 @@
       if (keep && AI_STARTS.indexOf(keep) === -1) setTimeout(function () { var t2 = document.querySelector("#main form.composer textarea"); if (t2 && !t2.value) { t2.value = keep; ui.drafts[k] = keep; } }, 60);
     }, 30);
   }
+  // "חברותא" (Moshe approved mockup 3, part ג, 29.11.2026): one quiet tag at the head of the member's own chat with עוזר AI (rule 16א).
+  // While it is on, עוזר AI brings the source and asks what the member understands before it says its own view (askPublic, 29); an
+  // explicit request ("תגיד לי כבר") wins. Kept for this chat, in the member's own prefs
+  function chavOn(s) { return !!(s && state.me && (prefsOf(state.me).chav || {})[s.id]); }
+  function chavTag(s) {
+    if (!FEATURES.ai || !isAiChat(s)) return null;
+    var on = chavOn(s);
+    return h("span", { class: "chav-row" },
+      h("button", { class: "tag-btn chav-tag", type: "button", "aria-pressed": on ? "true" : "false", title: "עוזר AI לומד איתך כמו חברותא: שואל ומקשה, ולא נותן מיד את התשובה",
+        onclick: function () { var p = prefsOf(state.me), c = p.chav = p.chav || {}; if (on) delete c[s.id]; else c[s.id] = 1; save(); renderMain(); } }, "חברותא"),
+      on ? h("span", { class: "chav-line", text: "עוזר AI שואל ומקשה איתך, ולא נותן מיד את התשובה. לחיצה נוספת מחזירה לרגיל." }) : null);
+  }
+  var CHAV_NOTE = "מצב חברותא (החבר בחר בו): למד איתו כמו חברותא. הבא את המקור, ולפני שאתה אומר מה אתה חושב, שאל אותו שאלה אחת או שתיים: מה הוא מבין, " +
+    "או קושיה שתעזור לו לחשוב. אל תיתן מיד את כל התשובה. אם הוא מבקש במפורש שתגיד כבר, אמור. קצר, חם, ובגובה העיניים.";
+  // a question on a photo (mockup 3, part ב): in his own chat, when the message he asks about carries a picture
+  var PHOTO_NOTE = "החבר צירף צילום. אם יש בצילום טקסט (דף, ספר, מכתב), ענה מתוך מה שכתוב בצילום בלבד, ואל תשלים מהזיכרון. מה שלא נקרא בבירור, " +
+    "אמור בפשטות שלא הצלחת לקרוא אותו. אם ענית מתוך הצילום, הוסף בסוף, בשורה נפרדת, בדיוק: (מתוך הצילום)";
   // a quiet "העתקה" under an answer of עוזר AI in a panel (Yossi 25.11.2026: "כפתור העתק חסר"): the answer's words, without the AI line
   function aiCopy(id) {
     return h("button", { class: "act ai-copy", type: "button", title: "העתקת התשובה", onclick: function () {
