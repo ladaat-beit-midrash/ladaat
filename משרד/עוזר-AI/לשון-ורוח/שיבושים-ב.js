@@ -1,0 +1,161 @@
+// לשון ורוח (30.11, לפי בודק א, הוראה שלישית): בדיקת שיבושים, גרסה ב.
+//   node משרד\עוזר-AI\לשון-ורוח\שיבושים-ב.js
+// מודד: (א) 55 התשובות של סבב 0 וסבב 1 (8 השיבושים, וסימונים שגויים לתשובה), (ב) 9 שיבושים חדשים מהתחומים האחרים,
+// שהבדיקה לא נבנתה לפיהם, (ג) 5 מקרים עם לשון אמיתית מספריא: החלפה מול המקור, (ד) הזמן של הקוד.
+// המילון: מילון-מילים.txt (נבנה ב-שיבושים-מול-מקור.js). המקור: ספריא, במטמון.
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..", "..", "..");
+const TMP = path.join(ROOT, "משרד", "זמני");
+const CACHE = path.join(TMP, "לשון-מטמון-ספריא.json");
+const cache = fs.existsSync(CACHE) ? JSON.parse(fs.readFileSync(CACHE, "utf8")) : {};
+
+const clean = (s) => String(s || "").replace(/<[^>]+>/g, " ").replace(/[֑-ׇ]/g, "").replace(/&(?:[a-z]+|#\d+);/gi, " ");
+const WORD = /[א-ת]+(?:[״"'׳][א-ת]+)?/g;
+const words = (s) => (clean(s).match(WORD) || []);
+const fin = (w) => w.replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ");
+function lev(a, b, max = 2) { if (Math.abs(a.length - b.length) > max) return 9; const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; }
+const body = (a) => String(a || "").split("\n").filter((l) => !/^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית)/.test(l.trim())).join("\n").replace(/\[[^\]]*\]\([^)]*\)/g, "");
+const PRE = /^(?:ו|ה|ב|ל|מ|ש|כ|וה|וב|ול|ומ|וש|שה|שב|של|כש|מה|לה|בה|כה|וכש|ושה|מש)/;
+const NONFINAL_END = /[כמנפצ]$/;   // a Hebrew word never ends in these forms: "האשמ"
+const NOT_WORDS = new Set(["הה", "וו", "הו"]);
+// w is s with one letter more, and that letter is a slip: doubled (not ו or י, the letters of full spelling), or a letter that is not
+// a vowel letter (א is allowed: "מסאר"); never at the head, where letters of use stand
+function extraOf(w, s) {
+  for (let i = 1; i < w.length; i++) {
+    if (w.slice(0, i) + w.slice(i + 1) !== s) continue;
+    const c = w[i], dbl = w[i - 1] === c || w[i + 1] === c;
+    if (/[וי]/.test(c)) continue;
+    if (dbl || !/[ה]/.test(c)) return true;
+  }
+  return false;
+}
+
+// a dictionary with a fast lookup of the words one letter away (by length)
+function makeDict(list) {
+  const set = new Set(list.map(fin));
+  // an extra letter (the common slip in copying: "התתירו", "לחזכרון", "מסאר", "והמטיבב"): taking one letter out leaves a word.
+  // A doubled letter counts always; a single ו or י only when doubled, since they are the vowels of full spelling ("רופא" → "רפא")
+  const extra = (w) => { for (let i = 0; i < w.length; i++) { const c = w[i], dbl = w[i - 1] === c || w[i + 1] === c;
+    // default: a doubled letter only (LOOSE=1: any extra letter but a single ו or י)
+    if (process.env.LOOSE ? (!dbl && /[וי]/.test(c)) : !dbl) continue;
+    const s = w.slice(0, i) + w.slice(i + 1); if (s.length >= 2 && set.has(s)) return s; } return null; };
+  return { has: (w) => set.has(w), extra, size: set.size };
+}
+
+// the check, as it would run in ai/index.ts: answer, what was read, the dictionary →
+//   replace: [[wrong, right]] (from the source only), flag: [word] (to the model, which may fix only these)
+function check(answer, read, dict) {
+  const out = { replace: [], flag: [] };
+  const seen = new Set();
+  const add = (kind, x) => { const k = kind + ":" + (Array.isArray(x) ? x[0] : x); if (!seen.has(k)) { seen.add(k); out[kind].push(x); } };
+  let t = body(answer);
+  // an HTML entity left inside a word ("המב&#;ה"): the word is joined back, and checked against the source, or flagged
+  const joined = new Set();
+  t = t.replace(/([א-ת]*)&#?[a-z0-9]*;([א-ת]*)/gi, (m, a, b) => { if (a || b) { joined.add(fin(a + b)); return a + b; } add("flag", m); return " "; });
+  const srcRaw = words(read), srcSeq = srcRaw.map(fin), src = new Set(srcSeq), srcList = [...src].filter((w) => w.length >= 3);
+  const form = new Map(); srcRaw.forEach((w) => form.set(fin(w), w));   // the word as it is written in the source, with its final letter
+  const orig = (s) => form.get(s) || s;
+  const after = new Map();   // a word of the source → the words that follow it there
+  for (let i = 0; i + 1 < srcSeq.length; i++) { if (!after.has(srcSeq[i])) after.set(srcSeq[i], new Set()); after.get(srcSeq[i]).add(srcSeq[i + 1]); }
+  const known = (w) => { if (src.has(w) || dict.has(w)) return true; const m = w.match(PRE); return !!(m && w.length - m[0].length >= 2 && (src.has(w.slice(m[0].length)) || dict.has(w.slice(m[0].length)))); };
+  const nearSrc = (w, max) => { let best = null, bd = 9; for (const s of srcList) { const d = lev(w, s, max); if (d < bd) { bd = d; best = s; } if (bd === 1) break; } return bd <= max ? best : null; };
+  const seq = (t.match(WORD) || []);
+  for (let i = 0; i < seq.length; i++) {
+    const w0 = seq[i], w = fin(w0);
+    if (/[״"'׳]/.test(w0)) continue;
+    if (NOT_WORDS.has(w0)) { add("flag", w0); continue; }
+    if (w.length < 3) continue;
+    // 1. a joined word, or a word that ends in a non-final letter ("האשמ", "החמצ"): from the source if close, otherwise flagged
+    if (joined.has(w) || NONFINAL_END.test(w0)) { const s = src.has(w) ? w : nearSrc(w, 2); s && s[0] === w[0] ? add("replace", [w0, orig(s)]) : add("flag", w0); continue; }
+    if (src.has(w)) continue;
+    // 2. the context of the source, on both sides: the words before and after it are there around a word one letter away, of the
+    //    same length ("את שמש בערבית" → "את שמע בערבית"). One side is not enough: "החמץ באור ליד" is not "החמץ לאור הנר"
+    const prev = i > 0 ? fin(seq[i - 1]) : null, next = i + 1 < seq.length ? fin(seq[i + 1]) : null;
+    const nexts = prev && next && after.get(prev);
+    if (nexts) { const s = [...nexts].find((s) => s.length === w.length && lev(w, s, 1) === 1 && after.get(s)?.has(next)); if (s) { add("replace", [w0, orig(s)]); continue; } }
+    if (known(w)) continue;
+    // 3. the word of the source with one letter more: the copy went wrong ("התתירו" → "התירו", "ניטלינן" → "ניטלין").
+    //    Not a letter of use at its head ("הסובלים" is "סובלים" with ה), and not a single ו or י (full spelling: "בתפילה", "בתפלה")
+    const s = srcList.find((s) => s.length === w.length - 1 && extraOf(w, s));
+    if (s) { add("replace", [w0, orig(s)]); continue; }
+    // 4. not in the source, not in the dictionary: to the model only when it looks like a word with an extra letter
+    const m = w.match(PRE), core = m && w.length - m[0].length >= 3 ? w.slice(m[0].length) : null;
+    if (dict.extra(w) || (core && dict.extra(core))) add("flag", w0);
+  }
+  return out;
+}
+module.exports = { check, makeDict };
+
+async function sefaria(ref) {
+  if (cache[ref]) return cache[ref];
+  for (let k = 0; k < 2; k++) {
+    try { const j = await (await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref).replace(/%3A/g, ":") + "?version=hebrew", { signal: AbortSignal.timeout(30000) })).json();
+      const t = JSON.stringify(j.versions?.[0]?.text || ""); if (t.length > 2) return (cache[ref] = t); } catch {}
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  return "";
+}
+const refsOf = (a) => (String(a).match(/sefaria\.org\/([^)\s]+)/g) || []).map((u) => u.replace(/^sefaria\.org\//, ""));
+const hit = (w, t) => fin(w) === fin(t) || (fin(w).endsWith(fin(t)) && PRE.test(fin(w).slice(0, w.length - t.length)) && w.length - t.length <= 2);
+
+if (require.main === module) (async () => {
+  const dict = makeDict(fs.readFileSync(path.join(__dirname, "מילון-מילים.txt"), "utf8").split("\n").filter(Boolean));
+  const times = [];
+  const run = (a, r) => { const t0 = process.hrtime.bigint(); const c = check(a, r, dict); times.push(Number(process.hrtime.bigint() - t0) / 1e6); return c; };
+
+  // (א) the 55 answers
+  const TRUTH = ["לחזכרון", "יוורה", "נייני", "כנה", "הוחלן", "ההחזיקה", "התתירו", "מסאר"];
+  const sets = [["סבב 0", require(path.join(TMP, "סריקת-איכות-אחרי-סבב.json"))], ["סבב 1", require("./תוצאות-גולמי.json")]];
+  let n = 0; const caught = new Set(), other = [], repl = [];
+  for (const [name, set] of sets) for (const x of Object.values(set)) {
+    if (!x.answer || /^לא הצלחתי/.test(x.answer)) continue; n++;
+    let read = ""; for (const r of refsOf(x.answer)) read += " " + await sefaria(r);
+    const c = run(x.answer, read);
+    for (const w of [...c.flag, ...c.replace.map((p) => p[0])]) { const tt = TRUTH.find((t) => hit(w, t)); tt ? caught.add(tt) : other.push(name + " #" + x.n + ": " + w); }
+    for (const [w, r] of c.replace) repl.push(name + " #" + x.n + ": " + w + " → " + r);
+  }
+  console.log("(א) " + n + " תשובות: נתפסו " + caught.size + "/8 (" + TRUTH.filter((t) => !caught.has(t)).join(", ") + " חסרים) · סימונים אחרים: " + other.length + " (" + (other.length / n).toFixed(2) + " לתשובה)");
+  console.log("    האחרים: " + other.join(" | "));
+  console.log("    החלפות: " + (repl.join(" | ") || "אין"));
+
+  // (ב) 9 new garbles, from the other fields: the real answers, with the source they quote
+  const NEW = require(path.join(TMP, "לשון-מבחן-חדש.json"));
+  const SRC = { "קריאת שמש": ["Mishnah_Berakhot.1.1"], "האשמ": ["Mishnah_Berakhot.1.1"], "באור ליד עשרה": ["Mishnah_Pesachim.1.1"], "המב&#;ה": ["Mishnah_Bava_Kamma.1.1"], "הה הלכה": ["Eruvin.13b"] };
+  const BAD = { "קריאת שמש": ["שמש"], "האשמ": ["האשמ"], "באור ליד עשרה": ["ליד", "עשרה", "באור"], "הבבריאה": ["הבבריאה"], "מן הברכת": ["הברכת"], "הה הלכה": ["הה"], "כאובדים": ["כאובדים"], "ששס דעירובין": ["ששס"], "המב&#;ה": ["המב&#;ה", "המבה"] };
+  let got = 0; const lines = [];
+  for (const [p, x] of Object.entries(NEW)) {
+    let read = ""; for (const r of [...refsOf(x.answer), ...(SRC[p] || [])]) read += " " + await sefaria(r);
+    const c = run(x.answer, read);
+    const all = [...c.flag, ...c.replace.map((q) => q[0])];
+    const ok = all.some((w) => BAD[p].some((b) => hit(w, b) || w.includes(b)));
+    got += ok; const r = c.replace.find((q) => BAD[p].some((b) => hit(q[0], b) || q[0].includes(b)));
+    lines.push((ok ? "✓ " : "✗ ") + p + (r ? " → הוחלף ב״" + r[1] + "״" : ok ? " → סומן" : "") + " · בתשובה סומנו עוד " + (all.length - (ok ? 1 : 0)));
+  }
+  console.log("(ב) שיבושים חדשים: " + got + "/9\n    " + lines.join("\n    "));
+
+  // (ג) 5 cases from the real text of Sefaria: a garbled answer and what was read; the right word must come back, and nothing else change
+  const CASES = [
+    ["Shabbat.122b", "במשנה כתוב: ״כל הכלים ניטלינן בשבת, ודלתותיהן עמהן״.", "ניטלינן", "ניטלין"],
+    ["Mishnah_Berakhot.1.1", "במשנה הראשונה בברכות: ״מאימתי קורין את שמש בערבית״.", "שמש", "שמע"],
+    ["Mishnah_Pesachim.1.1", "בליל ארבעה עשר בודקין את החמצ לאור הנר.", "החמצ", "החמץ"],
+    ["Shulchan_Arukh,_Orach_Chayim.188.7", "כתוב שם שאם נזכר קודם שהתחיל הטוב והמטיבב, אומר ברוך שנתן ראשי חדשים.", "והמטיבב", "והמטיב"],
+    ["Mishnah_Bava_Kamma.1.1", "ארבעה אבות נזיקין: השור והבור והמב&#;ה וההבער.", "המבה", "והמבעה"],
+  ];
+  let good = 0; const cl = [];
+  for (const [ref, ans, wrong, right] of CASES) {
+    const c = run(ans, await sefaria(ref));
+    const r = c.replace.find((q) => fin(q[0]).includes(fin(wrong).replace(/^ו/, "")) || fin(wrong).includes(fin(q[0])));
+    const ok = r && (fin(r[1]) === fin(right) || fin(r[1]) === fin(right).replace(/^ו/, ""));
+    const extra = c.replace.length - (r ? 1 : 0) + c.flag.length;
+    good += ok && !extra ? 1 : 0;
+    cl.push((ok && !extra ? "✓ " : "✗ ") + ref + ": " + wrong + " → " + (r ? r[1] : "לא הוחלף") + (extra ? " · עוד " + extra + " שינויים או סימונים: " + JSON.stringify(c) : ""));
+  }
+  console.log("(ג) מקרי ספריא: " + good + "/5\n    " + cl.join("\n    "));
+
+  // (ד) time
+  times.sort((a, b) => a - b);
+  console.log("(ד) זמן הקוד לתשובה: חציון " + times[Math.floor(times.length / 2)].toFixed(1) + " מ״ש, מרבי " + times[times.length - 1].toFixed(1) + " מ״ש (" + times.length + " תשובות). טעינת המילון לא כלולה.");
+  fs.writeFileSync(CACHE, JSON.stringify(cache));
+  process.exit(0);
+})();
