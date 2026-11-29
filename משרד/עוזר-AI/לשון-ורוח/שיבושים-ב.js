@@ -129,7 +129,53 @@ function alignSegments(answer, read, opt = {}) {
   }
   return out;
 }
-module.exports = { check, makeDict, alignSegments };
+// numbers in Hebrew: words ("ארבעה עשר", "שלוש", "לארבעה"), letters ("י״ד", "ג׳", "קפ״ח") and digits → values
+const UNITS = { "אחד": 1, "אחת": 1, "שנים": 2, "שניים": 2, "שתים": 2, "שתיים": 2, "שני": 2, "שתי": 2, "שלשה": 3, "שלושה": 3, "שלש": 3, "שלוש": 3, "שלשת": 3, "שלושת": 3,
+  "ארבעה": 4, "ארבע": 4, "ארבעת": 4, "חמשה": 5, "חמישה": 5, "חמש": 5, "חמשת": 5, "חמישת": 5, "ששה": 6, "שישה": 6, "שש": 6, "ששת": 6, "שבעה": 7, "שבע": 7, "שבעת": 7,
+  "שמונה": 8, "שמנה": 8, "שמונת": 8, "תשעה": 9, "תשע": 9, "תשעת": 9, "עשרה": 10, "עשר": 10, "עשרת": 10 };
+const TENS = { "עשרים": 20, "שלשים": 30, "שלושים": 30, "ארבעים": 40, "חמשים": 50, "חמישים": 50, "ששים": 60, "שישים": 60, "שבעים": 70, "שמונים": 80, "תשעים": 90, "מאה": 100 };
+const GEM = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
+const numWord = (w) => { if (UNITS[w] || TENS[w]) return UNITS[w] || TENS[w]; const m = w.match(/^(?:ו|ב|ל|מ|כ|ה|ש|וב|ול|ומ|וה|בה|לה|מה|שב|של)(.+)$/); return m ? (UNITS[m[1]] || TENS[m[1]] || 0) : 0; };
+// letters as a number only in the order of a number (hundreds, tens, units, with ט״ו and ט״ז): never an acronym like רש״י
+const gem = (t) => { const l = t.replace(/[״"'׳]/g, ""); if (!/[״"'׳]/.test(t) || l.length > 4) return 0; const v = [...l].map((c) => GEM[c] || 0);
+  if (v.some((x) => !x)) return 0; if (!/^(?:טו|טז)$/.test(l)) for (let i = 1; i < v.length; i++) if (v[i] >= v[i - 1]) return 0; return v.reduce((a, b) => a + b, 0); };
+function numbers(text) {
+  const toks = clean(text).replace(/[,.:;()]/g, " ").split(/\s+/).filter(Boolean), out = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (/^\d+$/.test(t)) { out.push(+t); continue; }
+    const g = gem(t.replace(/^[והבלמכש](?=[א-ת][״"'׳]|[א-ת]{2}[״"'׳])/, "")); if (g) { out.push(g); continue; }
+    const u = numWord(t); if (!u) continue;
+    // "ארבעה עשר", "ארבע עשרה": a unit and then ten
+    const nx = toks[i + 1]; if (u < 10 && nx && /^(?:עשר|עשרה)$/.test(nx)) { out.push(10 + u); i++; continue; }
+    out.push(u);
+  }
+  return out;
+}
+// a number told in the answer's own words ("כתוב ש…", or a quote), where the parallel passage of the source has another number:
+// a slip of content, not of language ("באור ליד עשרה" for "אור לארבעה עשר"). Flagged and sent back; never replaced. A number with no
+// other number beside it in the source is never flagged (the source may say it in other words: "ג׳ שעות", "י״ד")
+function numberConflicts(answer, read) {
+  const raw = words(read), norm = raw.map(fin), out = [];
+  if (raw.length < 3) return out;
+  const b = String(body(answer)).replace(/\s*\((?:לא בדקתי|לא מאומת)\)/g, "");
+  const runs = [...[...b.matchAll(QUOTE_LEAD)].map((m) => m[1] || m[2]), ...[...b.matchAll(QUOTE_SOFT)].map((m) => m[1])];
+  for (const seg of runs) {
+    const aw = words(seg), A = aw.map(fin).join(" "), mine = numbers(seg);
+    if (!mine.length || aw.length < 2) continue;
+    let best = null;
+    for (let L = Math.max(2, aw.length - 2); L <= aw.length + 2; L++) for (let i = 0; i + L <= norm.length; i++) {
+      const B = norm.slice(i, i + L).join(" "); if (Math.abs(B.length - A.length) > A.length * 0.6) continue;
+      const r = lev(A, B, Math.ceil(A.length * 0.6)) / A.length; if (!best || r < best.r) best = { r, i, L };
+    }
+    if (!best || best.r > 0.6) continue;   // no parallel passage in the source
+    // the passage, and eight words on each side of it: the number may stand just before ("אור לארבעה עשר, בודקין…")
+    const around = raw.slice(Math.max(0, best.i - 8), best.i + best.L + 8).join(" "), theirs = numbers(around);
+    for (const n of mine) if (!theirs.includes(n) && theirs.some((m) => m !== n)) out.push({ from: seg.trim(), number: n, source: theirs, around });
+  }
+  return out;
+}
+module.exports = { check, makeDict, alignSegments, numbers, numberConflicts };
 
 async function sefaria(ref) {
   if (cache[ref]) return cache[ref];
