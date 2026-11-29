@@ -64,16 +64,29 @@ function cutDeep(text: string) {
   const re = /<h([1-6])>([^<]*)<\/h\1>/g; let m: RegExpExecArray | null;
   while ((m = re.exec(text))) hs.push({ lvl: Number(m[1]), head: m[2].replace(/["'׳״]/g, "").trim(), from: m.index, to: re.lastIndex });
   let tanina = false;
+  // a book of parts (מחשבה 2, בודק א, 30.11.2026: the Tanya's first "פרק א" was in the approbations, and "שער היחוד, פרק ז" was read as
+  // chapter 7 of Likkutei Amarim): the approbations, an introduction or the title page open a stretch that makes no keys; every heading at
+  // the parts' level (the highest level that comes twice and more) is a part, and every chapter in it gets one more key, "q<chapter>p<part>"
+  const cnt: Record<number, number> = {};
+  for (const h of hs) cnt[h.lvl] = (cnt[h.lvl] || 0) + 1;
+  const partLvl = Object.keys(cnt).map(Number).sort((a, b) => a - b).find((l) => cnt[l] >= 2 && hs.some((h) => h.lvl > l && /^פרק\s/.test(h.head))) || 0;
+  let part = 0, skip = 0;
   for (let i = 0; i < hs.length; i++) {
     const h = hs[i];
+    if (skip && h.lvl > skip) continue;
+    skip = 0;
+    if (partLvl && h.lvl === partLvl) part++;
+    if (/^(?:הסכמ|הקדמ|שער הספר|שער$)/.test(h.head)) { skip = h.lvl; continue; }
     if (/תנינא/.test(h.head)) tanina = true;
     let k = "", x: RegExpMatchArray | null;
     if ((x = h.head.match(/^סימן\s+([א-ת]+)/))) k = "s" + gem(x[1]);
     else if ((x = h.head.match(/^תורה\s+([א-ת]+)/))) k = (tanina ? "tt" : "t") + gem(x[1]);
     else if ((x = h.head.match(/^פרק\s+([א-ת]+)/))) k = "q" + gem(x[1]);
-    if (!k || out[k]) continue;
+    if (!k) continue;
     let j = i + 1; while (j < hs.length && hs[j].lvl > h.lvl) j++;
-    out[k] = lines(text.slice(h.to, j < hs.length ? hs[j].from : text.length)).join("\n");
+    const body = () => lines(text.slice(h.to, j < hs.length ? hs[j].from : text.length)).join("\n");
+    if (part && k[0] === "q" && !out[k + "p" + part]) out[k + "p" + part] = body();
+    if (!out[k]) out[k] = body();
   }
   return out;
 }
@@ -199,7 +212,7 @@ Deno.serve(async (req) => {
     // one piece of one book: a daf side ("8a") or a chapter ("p3")
     if (body.action === "piece") {
       const path = String(body.path || ""), ref = String(body.ref || "");
-      if (!path.startsWith(ROOT) || !path.endsWith(".txt") || path.includes("..") || path.length > 300 || !/^(\d{1,3}[ab]|p\d{1,3}|(?:s|t|tt|q)\d{1,3})$/.test(ref))
+      if (!path.startsWith(ROOT) || !path.endsWith(".txt") || path.includes("..") || path.length > 300 || !/^(\d{1,3}[ab]|p\d{1,3}|(?:s|t|tt|q)\d{1,3}(?:p\d)?)$/.test(ref))
         return reply({ error: "בקשה לא תקינה" }, 400);
       const key = path + "#" + ref;
       let text = await get(key);
