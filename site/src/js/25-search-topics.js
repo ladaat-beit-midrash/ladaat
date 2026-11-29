@@ -81,7 +81,7 @@
     return h("div", { class: "main" },
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
-        h("h2", { text: g }), h("span", { class: "chip pub", text: list.length + " שרשורים" }),
+        h("h2", { text: g }), h("span", { class: "chip pub", text: list.length === 1 ? "שרשור אחד" : list.length + " שרשורים" }),
         h("span", { class: "spacer" }),
         list.length > 1 ? h("div", { class: "seg", role: "group", "aria-label": "סדר הדיונים" }, [["recent", "אחרונים"], ["talk", "הכי מדוברים"]].map(function (x) {
           return h("button", { type: "button", "aria-pressed": (byTalk ? "talk" : "recent") === x[0] ? "true" : "false", onclick: function () { ui.topicSort = x[0]; renderMain(); } }, x[1]);
