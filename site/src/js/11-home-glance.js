@@ -708,6 +708,9 @@
         h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
         h("span", { class: "spacer" }),
+        // from here to all the last messages too, read or not (a member, 28.11.2026: "להוסיף כאן כפתור לכל ההודעות האחרונות שנכתבו")
+        FORUM_RECENT && space("general") ? h("button", { class: "btn quiet sm unread-recent", type: "button", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה",
+          onclick: function () { ui.forumRecent = "general"; go("general"); } }, icon("msgs"), "ההודעות האחרונות") : null,
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
           save(); go("__home"); toast("הכול סומן כנקרא");

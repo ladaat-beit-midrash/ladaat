@@ -420,7 +420,18 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubble .tm > .bub-reply { order: 1; } .bubble .tm > .bub-quote { order: 2; margin-inline-end: auto; }
 .bubble .tm > time { order: 3; } .bubble .tm > .seen-mark, .bubble .tm > .send-mark { order: 4; } .bubble .tm > .bub-more { order: 5; }
 /* a chat of more than two: the read circles only, no check, not even the queue's "sent" one (Moshe 29.11.2026) */
+/* a wide screen: the page goes to its edges, with no empty band on each side (Moshe 29.11.2026, 1710 px, "שלא יהיה רווח בצדדים").
+   Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
+.wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "ההודעות האחרונות" in the head of "לא נקראו", beside "סימון הכול כנקרא" and like it (28.11.2026) */
+.head .unread-recent { display: inline-flex; align-items: center; gap: 6px; }
+.head .unread-recent .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+/* the chat in the side panel: its whole panel has the list's blue-grey with the dots, so the "מקליד" row kept under the list (28 px, so the
+   list does not jump) and the air around it are not a white band between the messages and the writing (Moshe 29.11.2026, "למה יש שורה לבנה") */
+html body #dock .chat-panel { background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px); background-size: 18px 18px; }
+html body #dock .chat-panel > .bubbles { background: transparent !important; }
 /* a picture's chip in the writing box (Moshe 29.11.2026, "ברורה, בלי שם הקובץ"): the picture itself, small, the word "תמונה",
    then behind a thin line the spoiler with its word ("הסתרה" / "מוסתרת") and the ✕ */
 .src-chip.pic-chip { align-items: center; gap: 0; padding: 2px 4px 2px 3px; }
@@ -592,6 +603,7 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 #main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
 #main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
 html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
+html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { padding-top: 4px !important; }   /* the first row right under the buttons (29.11.2026) */
 /* "סינון" in the forum (Moshe 27.11.2026): the tabs and the filters in a drawer under the buttons' row, closed by default. The button
    is like its neighbours (a thin border, transparent), the third from the left; open, a light blue ground. The drawer opens by its
    height alone (grid rows 0fr to 1fr), softly, so the list below moves with it and never jumps; with reduced motion it simply opens */
@@ -601,9 +613,11 @@ html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; pad
 #main .row .filter-btn[aria-expanded="true"] { background: #eef3f9; }
 #main .row .filter-btn .fb-ic { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #main .row .filter-btn .fb-on { color: var(--muted); font-weight: 400; margin-inline-start: -6px; }
-#main .filter-drawer { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
+/* closed, the drawer takes no air either: its 0 px slot in the column added a second gap of 8 px under the buttons' row (Moshe 29.11.2026,
+   "את הרווח לצמצם"); it gets it back as it opens, with the same softness */
+#main .filter-drawer { display: grid; grid-template-rows: 0fr; margin-top: -8px; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), margin-top .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
 #main .filter-drawer > .fd-in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-#main .filter-drawer.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
+#main .filter-drawer.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), margin-top .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
 #main .filter-drawer .forum-tabs { margin: 0 !important; }
 #main .filter-drawer .tagbar { padding: 2px 0 4px; }
 @media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }

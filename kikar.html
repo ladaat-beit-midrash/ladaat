@@ -4381,7 +4381,18 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubble .tm > .bub-reply { order: 1; } .bubble .tm > .bub-quote { order: 2; margin-inline-end: auto; }
 .bubble .tm > time { order: 3; } .bubble .tm > .seen-mark, .bubble .tm > .send-mark { order: 4; } .bubble .tm > .bub-more { order: 5; }
 /* a chat of more than two: the read circles only, no check, not even the queue's "sent" one (Moshe 29.11.2026) */
+/* a wide screen: the page goes to its edges, with no empty band on each side (Moshe 29.11.2026, 1710 px, "שלא יהיה רווח בצדדים").
+   Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
+.wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "ההודעות האחרונות" in the head of "לא נקראו", beside "סימון הכול כנקרא" and like it (28.11.2026) */
+.head .unread-recent { display: inline-flex; align-items: center; gap: 6px; }
+.head .unread-recent .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+/* the chat in the side panel: its whole panel has the list's blue-grey with the dots, so the "מקליד" row kept under the list (28 px, so the
+   list does not jump) and the air around it are not a white band between the messages and the writing (Moshe 29.11.2026, "למה יש שורה לבנה") */
+html body #dock .chat-panel { background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px); background-size: 18px 18px; }
+html body #dock .chat-panel > .bubbles { background: transparent !important; }
 /* a picture's chip in the writing box (Moshe 29.11.2026, "ברורה, בלי שם הקובץ"): the picture itself, small, the word "תמונה",
    then behind a thin line the spoiler with its word ("הסתרה" / "מוסתרת") and the ✕ */
 .src-chip.pic-chip { align-items: center; gap: 0; padding: 2px 4px 2px 3px; }
@@ -4553,6 +4564,7 @@ html.sw-slimtop body .top .pin-btn[aria-pressed="true"]:hover { background: #d3e
 #main:has(.forum-tabs) .forum-tabs { margin-bottom: 2px; }
 #main:has(.forum-tabs) .forum-tabs button { padding-top: 5px; padding-bottom: 6px; }
 html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; padding-bottom: 11px !important; }
+html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { padding-top: 4px !important; }   /* the first row right under the buttons (29.11.2026) */
 /* "סינון" in the forum (Moshe 27.11.2026): the tabs and the filters in a drawer under the buttons' row, closed by default. The button
    is like its neighbours (a thin border, transparent), the third from the left; open, a light blue ground. The drawer opens by its
    height alone (grid rows 0fr to 1fr), softly, so the list below moves with it and never jumps; with reduced motion it simply opens */
@@ -4562,9 +4574,11 @@ html body #main:has(.forum-tabs) .thread-row { padding-top: 11px !important; pad
 #main .row .filter-btn[aria-expanded="true"] { background: #eef3f9; }
 #main .row .filter-btn .fb-ic { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 #main .row .filter-btn .fb-on { color: var(--muted); font-weight: 400; margin-inline-start: -6px; }
-#main .filter-drawer { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
+/* closed, the drawer takes no air either: its 0 px slot in the column added a second gap of 8 px under the buttons' row (Moshe 29.11.2026,
+   "את הרווח לצמצם"); it gets it back as it opens, with the same softness */
+#main .filter-drawer { display: grid; grid-template-rows: 0fr; margin-top: -8px; opacity: 0; visibility: hidden; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), margin-top .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s linear .32s; }
 #main .filter-drawer > .fd-in { overflow: hidden; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-#main .filter-drawer.open { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
+#main .filter-drawer.open { grid-template-rows: 1fr; margin-top: 0; opacity: 1; visibility: visible; transition: grid-template-rows .32s cubic-bezier(.2,.7,.2,1), margin-top .32s cubic-bezier(.2,.7,.2,1), opacity .25s ease, visibility 0s; }
 #main .filter-drawer .forum-tabs { margin: 0 !important; }
 #main .filter-drawer .tagbar { padding: 2px 0 4px; }
 @media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
@@ -6588,7 +6602,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (parts.some(function (x) { return x.block; })) {
       var box = h("div", { class: cls });
       parts.forEach(function (x, i) {
-        if (x.block) { box.appendChild(spoilerEl(bodyEl(x.text, "spoil-txt spoil-blk-txt"), true)); return; }
+        // without the line breaks at its edges: in pre-wrap the first one was an empty line at the top of the open box (29.11.2026)
+        if (x.block) { box.appendChild(spoilerEl(bodyEl(String(x.text).replace(/^\s*\n|\n\s*$/g, ""), "spoil-txt spoil-blk-txt"), true)); return; }
         var b = bodyEl(x.text, "spoil-run"); while (b.firstChild) box.appendChild(b.firstChild);
         if (i < parts.length - 1) box.appendChild(document.createTextNode("\n"));
       });
@@ -7374,6 +7389,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     return h("span", { class: "more-menu" }, ext,
       canHeart ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; ui.heartEdit = p.id; renderMain(); } }, p.heart ? "עריכת ״איך זה נוגע בי״" : "איך זה נוגע בי") : null,
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
+      // the management pins the discussion from any of its messages too (28.11.2026, "איך עושים נעיצה?")
+      isAdmin() && at && at.t && !p.pending ? h("button", { class: "act pin-post", type: "button", onclick: function () { ui.more = null; pinToggle(at.t); } }, icon("pin"), at.t.pinned ? "ביטול נעיצת הדיון" : "נעיצת הדיון") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id
         ? h("button", { class: "act danger armed", type: "button", onclick: function () {
@@ -11302,6 +11319,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("button", { class: "back", type: "button", onclick: function () { go("__home"); } }, "לדף האישי"),
         h("h2", { text: "הודעות שלא קראת" }), h("span", { class: "chip pub", text: total + " הודעות" }),
         h("span", { class: "spacer" }),
+        // from here to all the last messages too, read or not (a member, 28.11.2026: "להוסיף כאן כפתור לכל ההודעות האחרונות שנכתבו")
+        FORUM_RECENT && space("general") ? h("button", { class: "btn quiet sm unread-recent", type: "button", title: "ההודעות האחרונות מכל הדיונים, החדשה ראשונה",
+          onclick: function () { ui.forumRecent = "general"; go("general"); } }, icon("msgs"), "ההודעות האחרונות") : null,
         total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
           var at = Date.now(); places.forEach(function (pl) { (state.reads[state.me] = state.reads[state.me] || {})[pl.key] = at; });
           save(); go("__home"); toast("הכול סומן כנקרא");
@@ -19578,6 +19598,11 @@ function renderThreadBody(s, t) {
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
   // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
   // deleting comes last, in calm red, after a hairline
+  // pins a discussion at the head of "בית המדרש", or lets it go: from the discussion's ⋯ and from the ⋯ of any message in it (the management)
+  function pinToggle(t) {
+    t.pinned = !t.pinned; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain();
+    toast(t.pinned ? "הדיון ננעץ בראש בית המדרש" : "הנעיצה בוטלה");
+  }
   function threadMore(s, t, canPin, facesOn) {
     var open = ui.thMore === t.id;
     var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
@@ -19596,6 +19621,8 @@ function renderThreadBody(s, t) {
     return h("span", { class: "th-more" }, btn,
       h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
         onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        // pinning first, for the management (a member asked "איך עושים נעיצה?", 28.11.2026: it was eighth of ten)
+        canPin ? h("button", { class: "act", type: "button", onclick: function () { ui.thMore = null; pinToggle(t); } }, icon("pin"), t.pinned ? "ביטול הנעיצה" : "נעיצה בראש בית המדרש") : null,
         // moved here from the head of the discussion (the simplification scan, 12.11.2026): search, the way of reading, and "סימון כלא נקרא"
         h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.thMore = null; ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); var q = document.getElementById("ts-q"); if (q) q.focus(); } }, icon("search"), "חיפוש בשרשור"),
         facesOn ? null : (function (to) {
@@ -19612,7 +19639,6 @@ function renderThreadBody(s, t) {
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
           onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
-        canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
         del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
         del));
   }

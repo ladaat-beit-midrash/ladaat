@@ -114,6 +114,11 @@
   // "סימון כלא נקרא": the thread comes back as unread, from the last message somebody else wrote in it
   // the thread's "⋯ אפשרויות": a small menu that grows from its button and closes faster, on a click outside or Escape;
   // deleting comes last, in calm red, after a hairline
+  // pins a discussion at the head of "בית המדרש", or lets it go: from the discussion's ⋯ and from the ⋯ of any message in it (the management)
+  function pinToggle(t) {
+    t.pinned = !t.pinned; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain();
+    toast(t.pinned ? "הדיון ננעץ בראש בית המדרש" : "הנעיצה בוטלה");
+  }
   function threadMore(s, t, canPin, facesOn) {
     var open = ui.thMore === t.id;
     var btn = h("button", { class: "act th-more-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": open ? "true" : "false", title: "אפשרויות", "aria-label": "אפשרויות",
@@ -132,6 +137,8 @@
     return h("span", { class: "th-more" }, btn,
       h("div", { class: "th-menu", role: "menu", "aria-label": "אפשרויות", onclick: function (e) { e.stopPropagation(); },
         onkeydown: function (e) { if (e.key === "Escape") closeThreadMore(true); } },
+        // pinning first, for the management (a member asked "איך עושים נעיצה?", 28.11.2026: it was eighth of ten)
+        canPin ? h("button", { class: "act", type: "button", onclick: function () { ui.thMore = null; pinToggle(t); } }, icon("pin"), t.pinned ? "ביטול הנעיצה" : "נעיצה בראש בית המדרש") : null,
         // moved here from the head of the discussion (the simplification scan, 12.11.2026): search, the way of reading, and "סימון כלא נקרא"
         h("button", { class: "act", type: "button", title: "חיפוש בכל ההודעות של השרשור", onclick: function () { ui.thMore = null; ui.tsOpen = ui.tsOpen === t.id ? null : t.id; ui.tsQ = ""; renderMain(); var q = document.getElementById("ts-q"); if (q) q.focus(); } }, icon("search"), "חיפוש בשרשור"),
         facesOn ? null : (function (to) {
@@ -148,7 +155,6 @@
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
           onclick: function () { t.faces = !t.faces; ui.thMore = null; save(); renderMain(); toast(t.faces ? "הדיון מוצג כשבעים פנים" : "הדיון חזר לתצוגה הרגילה"); } }, icon("book"), t.faces ? "ביטול ״שבעים פנים״" : "שבעים פנים") : null,
-        canPin ? h("button", { class: "act", type: "button", onclick: function () { t.pinned = !t.pinned; ui.thMore = null; adminLog((t.pinned ? "נעץ את השרשור" : "ביטל נעיצה של השרשור") + " ״" + t.title + "״"); save(); renderMain(); toast(t.pinned ? "השרשור ננעץ בראש בית המדרש" : "הנעיצה בוטלה"); } }, icon("pin"), t.pinned ? "ביטול נעיצה" : "נעיצה בראש בית המדרש") : null,
         del ? h("span", { class: "th-menu-sep", "aria-hidden": "true" }) : null,
         del));
   }

@@ -758,6 +758,8 @@
     return h("span", { class: "more-menu" }, ext,
       canHeart ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; ui.heartEdit = p.id; renderMain(); } }, p.heart ? "עריכת ״איך זה נוגע בי״" : "איך זה נוגע בי") : null,
       canBranch ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; openModal({ kind: "branch", pid: p.id }); } }, "פתיחה כנושא חדש") : null,
+      // the management pins the discussion from any of its messages too (28.11.2026, "איך עושים נעיצה?")
+      isAdmin() && at && at.t && !p.pending ? h("button", { class: "act pin-post", type: "button", onclick: function () { ui.more = null; pinToggle(at.t); } }, icon("pin"), at.t.pinned ? "ביטול נעיצת הדיון" : "נעיצת הדיון") : null,
       isAdmin() && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.more = null; askHidePost(p); } }, "מחיקה שקטה") : null,
       ui.confirmDel === p.id
         ? h("button", { class: "act danger armed", type: "button", onclick: function () {

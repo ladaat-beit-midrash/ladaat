@@ -538,7 +538,8 @@
     if (parts.some(function (x) { return x.block; })) {
       var box = h("div", { class: cls });
       parts.forEach(function (x, i) {
-        if (x.block) { box.appendChild(spoilerEl(bodyEl(x.text, "spoil-txt spoil-blk-txt"), true)); return; }
+        // without the line breaks at its edges: in pre-wrap the first one was an empty line at the top of the open box (29.11.2026)
+        if (x.block) { box.appendChild(spoilerEl(bodyEl(String(x.text).replace(/^\s*\n|\n\s*$/g, ""), "spoil-txt spoil-blk-txt"), true)); return; }
         var b = bodyEl(x.text, "spoil-run"); while (b.firstChild) box.appendChild(b.firstChild);
         if (i < parts.length - 1) box.appendChild(document.createTextNode("\n"));
       });
