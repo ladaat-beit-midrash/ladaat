@@ -259,7 +259,11 @@ Deno.serve(async (req) => {
         if (!(j0?.hits?.hits || []).length) { r = await send(q, []); inBy = false; }   // nothing in his books: the whole library, as before
       }
       if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
-      const j = await r.json().catch(() => ({}));
+      // a page that is not JSON (Sefaria answers HTML with 200 after many quick requests; ״מהירות״ and בודק ג, 30.11.2026) is a failure: one
+      // more try after a second, and never cached as "nothing found" (it stayed so for a week)
+      let j = await r.json().catch(() => null);
+      if (!j?.hits) { await new Promise((res) => setTimeout(res, 1000)); const r2 = await send(q, []).catch(() => null); j = r2?.ok ? await r2.json().catch(() => null) : null; inBy = false; }
+      if (!j?.hits) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
       const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string; topic?: boolean }[] = [];
       let hits: any[] = j?.hits?.hits || [];
       if (phrase) {
