@@ -67,7 +67,13 @@ function check(answer, read, dict) {
     if (NOT_WORDS.has(w0)) { add("flag", w0); continue; }
     if (w.length < 3) continue;
     // 1. a joined word, or a word that ends in a non-final letter ("האשמ", "החמצ"): from the source if close, otherwise flagged
-    if (joined.has(w) || NONFINAL_END.test(w0)) { const s = src.has(w) ? w : nearSrc(w, 2); s && s[0] === w[0] ? add("replace", [w0, orig(s)]) : add("flag", w0); continue; }
+    //    the source word must be the same word with its final letter ("החמצ"), the whole of a cut word ("האשמ" → "האשמורה", one such
+    //    word only), or, for a joined word, one letter away ("המבה" → "המבעה"). Never just the nearest ("האשמ" is not "האדם")
+    if (joined.has(w) || NONFINAL_END.test(w0)) {
+      const cut = srcList.filter((s) => s.length > w.length && s.startsWith(w));
+      const s = src.has(w) ? w : cut.length === 1 ? cut[0] : joined.has(w) ? srcList.find((s) => lev(w, s, 1) === 1) : null;
+      s ? add("replace", [w0, orig(s)]) : add("flag", w0); continue;
+    }
     if (src.has(w)) continue;
     // 2. the context of the source, on both sides: the words before and after it are there around a word one letter away, of the
     //    same length ("את שמש בערבית" → "את שמע בערבית"). One side is not enough: "החמץ באור ליד" is not "החמץ לאור הנר"
@@ -85,7 +91,45 @@ function check(answer, read, dict) {
   }
   return out;
 }
-module.exports = { check, makeDict };
+// a run of words presented as the source (inside ״ ״, or after ״כתוב:״ / ״שנינו:״ / ״כתב:״), set beside the closest run in what was read.
+// A small difference with no explanation is a slip of copying: the run is given back in the source's own words. A larger one goes to
+// the model with the source's words beside it. A name or a place (רבי…, דף, פרק, סימן, a number) is never changed: then only flagged
+const QUOTE_LEAD = /(?:כתוב|כתב|שנינו|תנן|תניא|אמרו|נאמר|לשונו)\s*:\s*([^.\n;״]{6,160})|(?<![א-ת])״([^״\n]{6,160})״(?![א-ת])/g;   // ״ of an acronym (י״א) is not a quote
+const QUOTE_SOFT = /(?:כתוב|כתב|נאמר|מבואר|שנינו)\s+ש([^.\n;,]{6,160})/g;
+const PROTECT =/^(?:רבי|ר׳|רב|הרב|רבן|דף|פרק|סימן|סעיף|הלכה|משנה|עמוד|ע״[אב]|[א-ת]{1,3}[״'׳][א-ת]?|\d+)$/;
+function alignSegments(answer, read, opt = {}) {
+  const REPLACE = opt.replace ?? 0.3, FLAG = opt.flag ?? 0.5, SOFT = opt.soft ?? 0.25;   // "כתוב ש…" is a telling: flagged only when nearly a copy
+  const raw = words(read), norm = raw.map(fin);
+  const out = [];
+  if (raw.length < 3) return out;
+  const flat = (a) => a.join(" ");
+  const b = String(body(answer)).replace(/\s*\((?:לא בדקתי|לא מאומת)\)/g, "");
+  const runs = [...[...b.matchAll(QUOTE_LEAD)].map((m) => [(m[1] || m[2]), true]), ...[...b.matchAll(QUOTE_SOFT)].map((m) => [m[1], false])];
+  for (const [segRaw, quoted] of runs) {
+    const seg = segRaw.replace(/\([^)]*\)/g, " ").trim(), aw = words(seg);
+    if (aw.length < 2) continue;
+    const an = aw.map(fin), A = flat(an);
+    if (flat(norm).includes(A)) continue;   // the run is in the source as it is
+    let best = null;
+    for (let L = Math.max(2, an.length - 2); L <= an.length + 2; L++)
+      for (let i = 0; i + L <= norm.length; i++) {
+        const B = flat(norm.slice(i, i + L));
+        if (Math.abs(B.length - A.length) > A.length * FLAG) continue;
+        const d = lev(A, B, Math.ceil(A.length * FLAG)), r = d / A.length;
+        // the closest; on a tie, the run of the same length (no word added at its end: "…עד חצות רבן")
+        if (!best || r < best.r || (r === best.r && Math.abs(L - an.length) < Math.abs(best.L - an.length))) best = { r, i, L };
+      }
+    if (!best || best.r > (quoted ? FLAG : SOFT)) continue;
+    const srcRun = raw.slice(best.i, best.i + best.L);
+    // what changes, word by word: a protected word that is not in the source run blocks the replacing
+    const touched = aw.filter((w) => !srcRun.map(fin).includes(fin(w)));
+    const blocked = touched.some((w) => PROTECT.test(w));
+    // only a quote is given back in the source's words; "כתוב ש…" is the answer's own telling, and only flagged
+    out.push({ from: seg, to: flat(srcRun), ratio: +best.r.toFixed(2), action: quoted && best.r <= REPLACE && !blocked ? "replace" : "flag" });
+  }
+  return out;
+}
+module.exports = { check, makeDict, alignSegments };
 
 async function sefaria(ref) {
   if (cache[ref]) return cache[ref];
