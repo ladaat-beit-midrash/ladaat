@@ -376,6 +376,9 @@
     // In the talk with the AI helper the message is "נקראה" once the helper answered after it (Moshe 22.11.2026)
     var partnerSeen = partner ? Object.keys(state.reads[partner] || {}).reduce(function (mx, k) { return Math.max(mx, +state.reads[partner][k] || 0); }, 0) : 0;
     var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
+    // checks only in a talk between two (or with the AI helper); a chat of more than two shows the read circles only (Moshe 29.11.2026),
+    // and a message on its way there keeps only the words of the queue ("שולח…", "לא נשלחה"), not its check (.no-ticks in 12)
+    var ticks = !!partner || (typeof isAiChat === "function" && isAiChat(s));
     // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
     // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
     // "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026, instead of the checks there): a tiny light circle with each member's
@@ -400,7 +403,7 @@
     // the day line as in a messaging app (Moshe 12.11.2026): "היום", "אתמול", or the day and date
     function dayName(ts) { var d = new Date(ts).toDateString(), now = new Date(); if (d === now.toDateString()) return "היום"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "אתמול" : dayFmt.format(ts); }
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
+      h("div", { class: "bubbles" + (ticks ? "" : " no-ticks"), id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
         var i = j + start, mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
@@ -431,7 +434,7 @@
                     ? h("span", { class: "send-mark", "data-pid": m.id, "data-st": "sending" }, h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")))
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
-                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                  : ticks ? h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")) : null) : null,
                 // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): quiet thin-line signs, no frame, the word on the pointer.
                 // "השב" is the short curved arrow coming down and turning left (option 4, turned over; Moshe allowed this arrow against 17א),
                 // "ציטוט" the quotation marks. Seen with the dots when the pointer is on the bubble; they start a reply or a quote, as the menu does

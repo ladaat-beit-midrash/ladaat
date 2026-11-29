@@ -31,6 +31,8 @@
     var list = ui.att[key] = ui.att[key] || [];
     if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
+    // the chip's small picture, from the file in this browser; not saved with the message (not enumerable)
+    if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
     if (hide && /^image\//.test(file.type)) a.spoil = true;
     list.push(a); renderMain();
     var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file), sent = null;
@@ -208,12 +210,16 @@
     var list = ui.att[key] || [];
     if (!list.length) return null;
     return h("div", { class: "src-chips" }, list.map(function (a, i) {
-      return h("span", { class: "src-chip" }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : "")) : (/^image/.test(a.type) ? "תמונה: " : /pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+      // a picture shows itself, small, with the word "תמונה": its file name ("unnamed.jpg") said nothing (Moshe 29.11.2026)
+      var pic = /^image\//.test(a.type) && !a.voice, src = pic && (a.thumb || a.data);
+      return h("span", { class: "src-chip" + (pic ? " pic-chip" : "") }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : ""))
+        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))
+        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
-          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
+          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "מוסתרת" : "הסתרה") : null,
         // by the file itself: an upload that failed meanwhile may have moved the others in the list
-        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
+        h("button", { type: "button", class: "chip-x", "aria-label": pic ? "הסרת התמונה" : "הסרה", title: pic ? "הסרת התמונה" : "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
     }));
   }
   function dataToBlobUrl(data) {

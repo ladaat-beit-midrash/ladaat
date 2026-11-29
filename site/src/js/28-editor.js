@@ -714,6 +714,11 @@
       this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
     };
     spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
+    // the hidden words stand in their place, lightly blurred, and a click on them reveals them (Moshe 29.11.2026, "ספוילר קריא, בטשטוש
+    // קל ולחיצה"); the small eye before them hides them again. A link inside does not open while it is blurred (12)
+    txt.title = "לחיצה חושפת";
+    txt.addEventListener("click", function (ev) { if (sp.classList.contains("open")) return; ev.preventDefault(); flip.call(spBtn, ev); txt.removeAttribute("title"); });
+    spBtn.addEventListener("click", function () { if (sp.classList.contains("open")) txt.removeAttribute("title"); else txt.title = "לחיצה חושפת"; });
     sp.appendChild(spBtn); sp.appendChild(txt);
     return sp;
   }

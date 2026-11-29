@@ -1270,6 +1270,9 @@
     var list = filter ? all.filter(function (t) { return (t.tags || []).indexOf(filter) !== -1; }) : all;
     var fl = ui.flavorFilter && all.some(function (t) { return flavorsOf(t).indexOf(ui.flavorFilter) !== -1; }) ? ui.flavorFilter : null;
     if (fl) list = list.filter(function (t) { return flavorsOf(t).indexOf(fl) !== -1; });
+    // "בית המדרש" (general), the main page since 27.11, lists by the last message, the newest first, after the pinned ones (29.11.2026);
+    // the other forums keep "for you" (threadsOf). keptOrder still holds the rows while the member is down in the list
+    if (s.id === "general") list = list.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || lastTs(b) - lastTs(a); });
     list = keptOrder(list);
     var kindsUsed = Object.keys(FLAVORS).filter(function (k) { return all.some(function (t) { return flavorsOf(t).indexOf(k) !== -1; }); });
     var used = shownTags().filter(function (c) { return all.some(function (t) { return (t.tags || []).indexOf(c) !== -1; }); });

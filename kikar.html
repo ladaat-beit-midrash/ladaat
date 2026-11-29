@@ -4380,6 +4380,32 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubble .bx > .tm { width: 100%; justify-content: flex-start !important; }
 .bubble .tm > .bub-reply { order: 1; } .bubble .tm > .bub-quote { order: 2; margin-inline-end: auto; }
 .bubble .tm > time { order: 3; } .bubble .tm > .seen-mark, .bubble .tm > .send-mark { order: 4; } .bubble .tm > .bub-more { order: 5; }
+/* a chat of more than two: the read circles only, no check, not even the queue's "sent" one (Moshe 29.11.2026) */
+.bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* a picture's chip in the writing box (Moshe 29.11.2026, "ברורה, בלי שם הקובץ"): the picture itself, small, the word "תמונה",
+   then behind a thin line the spoiler with its word ("הסתרה" / "מוסתרת") and the ✕ */
+.src-chip.pic-chip { align-items: center; gap: 0; padding: 2px 4px 2px 3px; }
+.src-chip .chip-pic { display: inline-flex; align-items: center; gap: 6px; padding-inline-end: 8px; }
+.src-chip .chip-pic img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 14%, transparent); }
+.src-chip.pic-chip .chip-spoil { padding: 0 8px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); font-size: .78rem; line-height: 1.6; }
+.src-chip.pic-chip .chip-x { padding: 0 4px 0 6px; font-weight: 400; color: var(--muted); }
+.src-chip.pic-chip .chip-x:hover { color: var(--accent); }
+/* the spoiler, readable as a spoiler (Moshe 29.11.2026, "ספוילר קריא, בטשטוש קל ולחיצה"): the hidden words in their place, lightly
+   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur */
+.spoiler .spoil-btn { height: auto; padding: 0 2px; border: 0; background: transparent !important; color: color-mix(in srgb, var(--accent) 70%, var(--muted)); vertical-align: -1px; margin-inline-end: 3px; }
+.spoiler .spoil-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.spoiler .spoil-btn:hover, .spoiler.open .spoil-btn { color: var(--accent); }
+.spoiler .spoil-btn .ic { width: 1.05em; height: 1.05em; }
+.spoiler .spoil-txt, .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { display: inline; padding: 0 3px; border-radius: var(--r-s); box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  background: color-mix(in srgb, var(--accent) 7%, transparent); animation: none !important; }
+.spoiler:not(.open) > .spoil-txt { filter: blur(.32em); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.spoiler:not(.open) > .spoil-txt * { pointer-events: none; }
+.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.27em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+div.spoiler.blk > .spoil-txt, div.spoiler.blk.open > .spoil-txt { display: block; margin-top: 2px; padding: 8px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); white-space: pre-wrap; }
+div.spoiler.blk > .spoil-txt.att-spoil { display: inline-block; padding: 0; border: 0; background: none; overflow: hidden; border-radius: var(--r-s); white-space: normal; filter: none; }
+.spoiler:not(.open) > .att-spoil img { filter: blur(18px); transform: scale(1.06); }
+.spoiler .att-spoil img { transition: filter var(--m-base) var(--m-out), transform var(--m-base) var(--m-out); }
+@media (prefers-reduced-motion: no-preference) { .spoiler > .spoil-txt { transition: filter var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); } }
 /* a sign out of sight does not catch the pointer, so it never stands over a like or a mark beside it (the deploy check "לייק ואז 💡") */
 .bubble .bub-ic { pointer-events: none; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { pointer-events: auto; }
@@ -13369,6 +13395,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var list = filter ? all.filter(function (t) { return (t.tags || []).indexOf(filter) !== -1; }) : all;
     var fl = ui.flavorFilter && all.some(function (t) { return flavorsOf(t).indexOf(ui.flavorFilter) !== -1; }) ? ui.flavorFilter : null;
     if (fl) list = list.filter(function (t) { return flavorsOf(t).indexOf(fl) !== -1; });
+    // "בית המדרש" (general), the main page since 27.11, lists by the last message, the newest first, after the pinned ones (29.11.2026);
+    // the other forums keep "for you" (threadsOf). keptOrder still holds the rows while the member is down in the list
+    if (s.id === "general") list = list.slice().sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || lastTs(b) - lastTs(a); });
     list = keptOrder(list);
     var kindsUsed = Object.keys(FLAVORS).filter(function (k) { return all.some(function (t) { return flavorsOf(t).indexOf(k) !== -1; }); });
     var used = shownTags().filter(function (c) { return all.some(function (t) { return (t.tags || []).indexOf(c) !== -1; }); });
@@ -15281,6 +15310,9 @@ function renderThreadBody(s, t) {
     // In the talk with the AI helper the message is "נקראה" once the helper answered after it (Moshe 22.11.2026)
     var partnerSeen = partner ? Object.keys(state.reads[partner] || {}).reduce(function (mx, k) { return Math.max(mx, +state.reads[partner][k] || 0); }, 0) : 0;
     var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
+    // checks only in a talk between two (or with the AI helper); a chat of more than two shows the read circles only (Moshe 29.11.2026),
+    // and a message on its way there keeps only the words of the queue ("שולח…", "לא נשלחה"), not its check (.no-ticks in 12)
+    var ticks = !!partner || (typeof isAiChat === "function" && isAiChat(s));
     // only while the window is in front of the member: a window left visible behind another one is not reading (a member saw "נקראה"
     // on a message the other could not have seen, 13.11.2026); when it comes back to the front, readOnFocus marks it
     // "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026, instead of the checks there): a tiny light circle with each member's
@@ -15305,7 +15337,7 @@ function renderThreadBody(s, t) {
     // the day line as in a messaging app (Moshe 12.11.2026): "היום", "אתמול", or the day and date
     function dayName(ts) { var d = new Date(ts).toDateString(), now = new Date(); if (d === now.toDateString()) return "היום"; now.setDate(now.getDate() - 1); return d === now.toDateString() ? "אתמול" : dayFmt.format(ts); }
     return h("div", { class: "panel chat-panel" },
-      h("div", { class: "bubbles", id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
+      h("div", { class: "bubbles" + (ticks ? "" : " no-ticks"), id: inDock ? "bubbles-dock" : "bubbles", onscroll: inDock ? dockScroll : null }, start ? null : olderChatLine(s), shown.length ? shown.map(function (m, j) {
         var i = j + start, mine = m.author === state.me;
         var prev = s.messages[i - 1];
         var newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
@@ -15336,7 +15368,7 @@ function renderThreadBody(s, t) {
                     ? h("span", { class: "send-mark", "data-pid": m.id, "data-st": "sending" }, h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")))
                   : LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) && window.LADAAT_DB.sendState(m.id) !== "sent" ? sendMark(m, true)
                   : partner && (m.ts <= partnerSeen || isHere(partner)) ? h("span", { class: "seen-mark arrived", title: "הגיעה", "aria-label": "הגיעה" }, icon("tick2"))
-                  : h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick"))) : null,
+                  : ticks ? h("span", { class: "seen-mark", title: "נשלחה", "aria-label": "נשלחה" }, icon("tick")) : null) : null,
                 // "השב" and "ציטוט" beside the three dots (Moshe 24.11.2026, from Yossi): quiet thin-line signs, no frame, the word on the pointer.
                 // "השב" is the short curved arrow coming down and turning left (option 4, turned over; Moshe allowed this arrow against 17א),
                 // "ציטוט" the quotation marks. Seen with the dots when the pointer is on the bubble; they start a reply or a quote, as the menu does
@@ -17694,7 +17726,8 @@ function renderThreadBody(s, t) {
       var t = payTotal(packs[pick][1]);
       payLine.textContent = packs[pick][2] + ": " + packs[pick][0] + " קרדיטים. לתשלום " + nis(t) + ", כולל עמלת PayPal של " + nis(t - packs[pick][1]) + " (" + feePct(packs[pick][1]) + "%).";
     }
-    function choose(i) { pick = i; packEls.forEach(function (el, j) { el.classList.toggle("best", j === i); }); if (payLine) showTotal(); }
+    // the chosen package's "בחירה" is the page's main action, in blue; the others stay quiet, as in the demo (Moshe 29.11.2026)
+    function choose(i) { pick = i; packEls.forEach(function (el, j) { el.classList.toggle("best", j === i); var bt = el.querySelector(".btn"); if (bt) { bt.classList.toggle("quiet", j !== i); bt.classList.toggle("btn-main", j === i); } }); if (payLine) showTotal(); }
     var customCredits = h("span", { class: "pack-credits" }, h("b", { text: String(packs[3][0]) }), " קרדיטים");
     var customIn = h("input", { type: "number", class: "sw-amount", min: String(CUSTOM_MIN), max: String(CUSTOM_MAX), step: "1", value: String(packs[3][1]), "aria-label": "סכום בשקלים" });
     customIn.oninput = function () {
@@ -17727,7 +17760,7 @@ function renderThreadBody(s, t) {
           h("label", { class: "sw-amount-row" }, customIn, h("span", { text: "₪" })),
           customCredits,
           h("span", { class: "pack-per", text: "בין " + CUSTOM_MIN + " ל-" + CUSTOM_MAX + " ₪" }),
-          pp ? h("button", { class: "btn quiet", type: "button", onclick: function () { choose(3); } }, "בחירה") :
+          pp ? h("button", { class: pick === 3 ? "btn btn-main" : "btn quiet", type: "button", onclick: function () { choose(3); } }, "בחירה") :
           LIVE ? h("span", { class: "pack-per", text: "בהעברה, בכל סכום" }) :
           h("button", { class: "btn quiet", type: "button", onclick: function () {
             var c = packs[3];
@@ -17745,9 +17778,9 @@ function renderThreadBody(s, t) {
           h("span", { class: "pack-per", text: "מחיר עלות" }),
           h("span", { class: "pack-worth", text: worth(p[0]) }),
           // on the real site there is no payment processor: the member transfers the sum and the management loads the credits
-          pp ? h("button", { class: "btn quiet", type: "button", onclick: function () { choose(i); } }, "בחירה") :
+          pp ? h("button", { class: pick === i ? "btn btn-main" : "btn quiet", type: "button", onclick: function () { choose(i); } }, "בחירה") :
           LIVE ? h("span", { class: "pack-per", text: "להעברה של " + nis(p[1]) }) :
-          h("button", { class: i === 1 ? "btn" : "btn quiet", type: "button", onclick: function () {
+          h("button", { class: i === 1 ? "btn btn-main" : "btn quiet", type: "button", onclick: function () {
             if (state.pool && state.pool.credits < p[0]) { toast("במכסה נשארו רק " + state.pool.credits + " קרדיטים"); return; }
             if (state.pool) state.pool.credits -= p[0];
             state.credits[state.me] = balance() + p[0];
@@ -20685,6 +20718,11 @@ function renderThreadBody(s, t) {
       this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
     };
     spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
+    // the hidden words stand in their place, lightly blurred, and a click on them reveals them (Moshe 29.11.2026, "ספוילר קריא, בטשטוש
+    // קל ולחיצה"); the small eye before them hides them again. A link inside does not open while it is blurred (12)
+    txt.title = "לחיצה חושפת";
+    txt.addEventListener("click", function (ev) { if (sp.classList.contains("open")) return; ev.preventDefault(); flip.call(spBtn, ev); txt.removeAttribute("title"); });
+    spBtn.addEventListener("click", function () { if (sp.classList.contains("open")) txt.removeAttribute("title"); else txt.title = "לחיצה חושפת"; });
     sp.appendChild(spBtn); sp.appendChild(txt);
     return sp;
   }
@@ -20760,6 +20798,8 @@ function renderThreadBody(s, t) {
     var list = ui.att[key] = ui.att[key] || [];
     if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
+    // the chip's small picture, from the file in this browser; not saved with the message (not enumerable)
+    if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
     if (hide && /^image\//.test(file.type)) a.spoil = true;
     list.push(a); renderMain();
     var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file), sent = null;
@@ -20937,12 +20977,16 @@ function renderThreadBody(s, t) {
     var list = ui.att[key] || [];
     if (!list.length) return null;
     return h("div", { class: "src-chips" }, list.map(function (a, i) {
-      return h("span", { class: "src-chip" }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : "")) : (/^image/.test(a.type) ? "תמונה: " : /pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+      // a picture shows itself, small, with the word "תמונה": its file name ("unnamed.jpg") said nothing (Moshe 29.11.2026)
+      var pic = /^image\//.test(a.type) && !a.voice, src = pic && (a.thumb || a.data);
+      return h("span", { class: "src-chip" + (pic ? " pic-chip" : "") }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : ""))
+        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))
+        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
-          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "ספוילר" : "") : null,
+          onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "מוסתרת" : "הסתרה") : null,
         // by the file itself: an upload that failed meanwhile may have moved the others in the list
-        h("button", { type: "button", "aria-label": "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
+        h("button", { type: "button", class: "chip-x", "aria-label": pic ? "הסרת התמונה" : "הסרה", title: pic ? "הסרת התמונה" : "הסרה", onclick: function () { var j = list.indexOf(a); if (j !== -1) list.splice(j, 1); renderMain(); } }, "✕"));
     }));
   }
   function dataToBlobUrl(data) {

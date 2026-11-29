@@ -298,7 +298,8 @@
       var t = payTotal(packs[pick][1]);
       payLine.textContent = packs[pick][2] + ": " + packs[pick][0] + " קרדיטים. לתשלום " + nis(t) + ", כולל עמלת PayPal של " + nis(t - packs[pick][1]) + " (" + feePct(packs[pick][1]) + "%).";
     }
-    function choose(i) { pick = i; packEls.forEach(function (el, j) { el.classList.toggle("best", j === i); }); if (payLine) showTotal(); }
+    // the chosen package's "בחירה" is the page's main action, in blue; the others stay quiet, as in the demo (Moshe 29.11.2026)
+    function choose(i) { pick = i; packEls.forEach(function (el, j) { el.classList.toggle("best", j === i); var bt = el.querySelector(".btn"); if (bt) { bt.classList.toggle("quiet", j !== i); bt.classList.toggle("btn-main", j === i); } }); if (payLine) showTotal(); }
     var customCredits = h("span", { class: "pack-credits" }, h("b", { text: String(packs[3][0]) }), " קרדיטים");
     var customIn = h("input", { type: "number", class: "sw-amount", min: String(CUSTOM_MIN), max: String(CUSTOM_MAX), step: "1", value: String(packs[3][1]), "aria-label": "סכום בשקלים" });
     customIn.oninput = function () {
@@ -331,7 +332,7 @@
           h("label", { class: "sw-amount-row" }, customIn, h("span", { text: "₪" })),
           customCredits,
           h("span", { class: "pack-per", text: "בין " + CUSTOM_MIN + " ל-" + CUSTOM_MAX + " ₪" }),
-          pp ? h("button", { class: "btn quiet", type: "button", onclick: function () { choose(3); } }, "בחירה") :
+          pp ? h("button", { class: pick === 3 ? "btn btn-main" : "btn quiet", type: "button", onclick: function () { choose(3); } }, "בחירה") :
           LIVE ? h("span", { class: "pack-per", text: "בהעברה, בכל סכום" }) :
           h("button", { class: "btn quiet", type: "button", onclick: function () {
             var c = packs[3];
@@ -349,9 +350,9 @@
           h("span", { class: "pack-per", text: "מחיר עלות" }),
           h("span", { class: "pack-worth", text: worth(p[0]) }),
           // on the real site there is no payment processor: the member transfers the sum and the management loads the credits
-          pp ? h("button", { class: "btn quiet", type: "button", onclick: function () { choose(i); } }, "בחירה") :
+          pp ? h("button", { class: pick === i ? "btn btn-main" : "btn quiet", type: "button", onclick: function () { choose(i); } }, "בחירה") :
           LIVE ? h("span", { class: "pack-per", text: "להעברה של " + nis(p[1]) }) :
-          h("button", { class: i === 1 ? "btn" : "btn quiet", type: "button", onclick: function () {
+          h("button", { class: i === 1 ? "btn btn-main" : "btn quiet", type: "button", onclick: function () {
             if (state.pool && state.pool.credits < p[0]) { toast("במכסה נשארו רק " + state.pool.credits + " קרדיטים"); return; }
             if (state.pool) state.pool.credits -= p[0];
             state.credits[state.me] = balance() + p[0];
