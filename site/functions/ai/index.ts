@@ -2747,19 +2747,30 @@ async function conceptRead(auth: string, q0: string): Promise<{ material: string
     .map((w) => w.replace(/^ו(?=[א-ת]{3,})/, "")).filter((w) => w.length > 1 && !CONCEPT_ASKW.test(w.replace(/^ה(?=[א-ת]{2,})/, "")) && !CONCEPT_ASKW.test(w));
   if (!words.length) return empty;
   const subject = words.slice(0, 6).join(" ");
-  let results: any[] = [];
-  try {
-    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
-      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "search", q: subject, size: 8, phrase: true }) });
-    const j = await r.json().catch(() => ({}));
-    results = Array.isArray(j?.results) ? j.results : [];
-  } catch (e) { console.log("concept: " + String((e as Error)?.name || "error")); return empty; }
   // a place counts only when its own words hold the subject's (plain spelling, without vowels)
   const core = words.map((w) => plain(w).replace(/^ה(?=[א-ת]{3,})/, "")).filter((w) => w.length > 2);
-  const need = Math.min(2, core.length);
-  const kept = results.filter((x) => { const t = plain(String(x?.text || "")); return core.filter((w) => t.includes(w)).length >= need; }).slice(0, 5);
-  console.log("concept: " + results.length + " found, " + kept.length + " kept");
+  const search = async (q: string, phrase: boolean) => {
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "search", q, size: 8, phrase }) });
+    const j = await r.json().catch(() => ({}));
+    return Array.isArray(j?.results) ? j.results : [];
+  };
+  // a second, wider search before "not found" (the manager, 29.11): the subject as one phrase; then its words near each other, in the plain
+  // spelling; then its two longest words alone. Each keeps only places that hold the words searched
+  const longest = [...core].sort((x, y) => y.length - x.length).slice(0, 2);
+  const tries: [string, boolean, string[]][] = [[subject, true, core], [plain(subject), false, core], [longest.join(" "), false, longest]];
+  let kept: any[] = [], n = 0;
+  for (const [q, phrase, need0] of tries) {
+    if (q.trim().length < 2 || (n && q === tries[n - 1][0] && phrase === tries[n - 1][1])) { n++; continue; }
+    const results = await search(q, phrase).catch((e) => { console.log("concept: " + String((e as Error)?.name || "error")); return [] as any[]; });
+    const need = Math.min(2, need0.length);
+    // a source of the subject's own topic page (chosen by Sefaria for that subject) is kept as it is: "כי משי ידיה" holds no word of the question
+    kept = results.filter((x: any) => { if (x?.topic === true) return true; const t = plain(String(x?.text || "")); return need0.filter((w) => t.includes(w)).length >= need; }).slice(0, 5);
+    console.log("concept " + (n + 1) + ": " + results.length + " found, " + kept.length + " kept");
+    n++;
+    if (kept.length) break;
+  }
   if (!kept.length) return empty;
   return {
     material: kept.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"),

@@ -137,11 +137,16 @@ async function sefBooks(admin: any, q: string): Promise<{ paths: string[]; rest:
 // hundred (the quality scan 27.11, 10). Only a topic whose Hebrew name is the subject itself; only sources in the author's books; at most six
 async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
   const books = [...new Set(paths.map((p) => p.split("/").pop() || "").filter((b) => b.length > 2))];
-  if (!books.length || subject.length < 2) return [];
-  const flat = (s: string) => String(s || "").replace(/["״'׳]/g, "").trim();
-  const nm = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(subject) + "?limit=10&type=Topic", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
-    .then((r) => r.json()).catch(() => ({}));
-  const tp = (nm?.completion_objects || []).find((c: any) => c?.type === "Topic" && flat(c.title) === flat(subject));
+  if (subject.length < 2) return [];   // no books: the whole library (a question on a subject, 29.11)
+  // the same name in either spelling ("נטילת ידים" is "נטילת ידיים", 29.11)
+  const flat = (s: string) => String(s || "").replace(/["״'׳]/g, "").replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו").replace(/s+/g, " ").trim();
+  let tp: any = null;
+  for (const name of [...new Set([subject, flat(subject)])]) {
+    const nm = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(name) + "?limit=10&type=Topic", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+      .then((r) => r.json()).catch(() => ({}));
+    tp = (nm?.completion_objects || []).find((c: any) => c?.type === "Topic" && flat(c.title) === flat(subject));
+    if (tp) break;
+  }
   const slug = String(tp?.key || "");
   if (!slug) return [];
   const tj = await fetch("https://www.sefaria.org/api/v2/topics/" + encodeURIComponent(slug) + "?with_refs=1", { headers: SEF_UA, signal: AbortSignal.timeout(10000) })
@@ -151,7 +156,7 @@ async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string
   const walk = (o: any, d = 0) => { if (!o || d > 4) return; if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
     if (typeof o === "object") { if (typeof o.ref === "string" && !o.is_sheet) all.push(o); else Object.values(o).forEach((x) => walk(x, d + 1)); } };
   walk(tj?.refs);
-  const mine = all.filter((x) => books.some((b) => x.ref.startsWith(b + ",") || x.ref.startsWith(b + " ")))
+  const mine = all.filter((x) => !books.length || books.some((b) => x.ref.startsWith(b + ",") || x.ref.startsWith(b + " ")))
     .sort((a, b) => (+(b?.order?.pr || 0)) - (+(a?.order?.pr || 0)) || (+(b?.order?.tfidf || 0)) - (+(a?.order?.tfidf || 0)));
   const seen = new Set<string>(), pick = mine.filter((x) => !seen.has(x.ref) && seen.add(x.ref)).slice(0, 6);
   console.log("sefTopic " + slug + ": " + all.length + " refs, " + pick.length + " in " + books.join("|"));
@@ -161,7 +166,7 @@ async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string
     const v = t?.versions?.[0]?.text;
     const text = (Array.isArray(v) ? v.flat(3).join(" ") : String(v || "")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
     const ref = String(t?.ref || x.ref);
-    return text ? { ref, heRef: String(t?.heRef || ref), text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") } : null;
+    return text ? { ref, heRef: String(t?.heRef || ref), text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":"), topic: true } : null;
   }));
   return out.filter(Boolean) as any[];
 }
@@ -220,7 +225,7 @@ Deno.serve(async (req) => {
       // phrase: the subject's words as one phrase, and the places where they stand most are first (the quality scan 27.11, 10: "איפה הרמב״ם כותב
       // על ארץ ישראל" brought five places that mention it in passing, נזירות and גירושין, and not מלכים ה or אישות יג)
       const phrase = body.phrase === true;
-      const key = "sefaria:" + size + (phrase ? ":p6" : "") + ":" + q;
+      const key = "sefaria:" + size + (phrase ? ":p11" : "") + ":" + q;
       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
       // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":
@@ -255,7 +260,7 @@ Deno.serve(async (req) => {
       }
       if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
       const j = await r.json().catch(() => ({}));
-      const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string }[] = [];
+      const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string; topic?: boolean }[] = [];
       let hits: any[] = j?.hits?.hits || [];
       if (phrase) {
         // how many times the phrase itself stands in the place (without vowels and quote marks), most first; the search's order breaks a tie
@@ -266,8 +271,17 @@ Deno.serve(async (req) => {
         // two places at most from one part ("הלכות קידוש החודש" filled the whole list, and "הלכות מלכים" was left out)
         const per: Record<string, number> = {};
         hits = hits.filter((x) => { const k = String(x?._source?.heRef || x?._source?.ref || "").replace(/\s+\S+$/, ""); per[k] = (per[k] || 0) + 1; return per[k] <= 2; });
-        // in an author's books, the subject's main places by its topic page come first
-        if (inBy) for (const t of await sefTopic(by!.rest, by!.paths).catch((e) => { console.log("sefTopic " + (e as Error)?.message); return []; })) {
+        // a subject's main places by its topic page: in the author's books, or in the whole library for a question on a subject ("המקור
+        // לנטילת ידיים של שחרית" read three places that only mention it, 29.11); the topic's name is the subject, or its first two words
+        const subj = inBy ? by!.rest : q, subj2 = subj.split(" ").slice(0, 2).join(" ");
+        // the subject, then its first two words, each also without a prefix letter on its first word ("לנטילת ידיים", from "המקור לנטילת ידיים")
+        const strip1 = (x: string) => x.replace(/^[לבמהו](?=[א-ת]{3,})/, "");
+        let topics: any[] = [];
+        for (const name of [...new Set([subj, strip1(subj), subj2, strip1(subj2)])]) {
+          topics = await sefTopic(name, inBy ? by!.paths : []).catch(() => [] as any[]);
+          if (topics.length) break;
+        }
+        for (const t of topics) {
           if (seen.has(t.ref) || results.length >= size) continue;
           seen.add(t.ref); results.push(t);
         }
