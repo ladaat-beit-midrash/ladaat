@@ -1141,6 +1141,13 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .head .chav-row { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: 6px; }
 .head .chav-tag { font-size: .8rem; padding: 3px 12px; }
 .head .chav-line { font-size: .78rem; color: var(--muted); }
+.head .ai-guide-hint { font-size: .78rem; color: var(--muted); }
+.head .ai-guide-hint a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.ai-guide h3 { margin: 22px 0 4px; font-size: 1rem; font-weight: 600; color: var(--accent); }
+.ai-guide-list { list-style: none; margin: 0; padding: 0; }
+.ai-guide-list li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .92rem; line-height: 1.6; }
+.ai-guide-list li:last-child { border-bottom: 0; }
+.ai-guide-list b { font-weight: 600; color: var(--ink); }
 .ai-foot .ai-read .ai-trust { font-style: normal; font-family: inherit; font-size: .92em; color: color-mix(in srgb, var(--muted) 70%, transparent); white-space: nowrap; }
 .ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
@@ -9936,6 +9943,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (ui.space === "__editprofile" && state.me) { main.replaceChildren(renderEditProfile()); return; }   // עריכת הפרופיל, a page of its own (Moshe 22.11.2026)
     if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }
     if (ui.space === "__ai" && FEATURES.ai) { main.replaceChildren(renderAiHub()); return; }   // עמוד עוזר AI (23, Moshe 24.11.2026)   // the member's own Gemini key (14, Moshe 23.11.2026)
+    if (ui.space === "__aiguide" && FEATURES.ai) { main.replaceChildren(renderAiGuide()); return; }   // ״איך עובדים עם עוזר AI״ (23, Moshe 29.11.2026)
     if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
     if (ui.space === "__notice") {
       if (isAdmin()) { main.replaceChildren(renderNotice()); return; }
@@ -16824,7 +16832,49 @@ function renderThreadBody(s, t) {
     return h("span", { class: "chav-row" },
       h("button", { class: "tag-btn chav-tag", type: "button", "aria-pressed": on ? "true" : "false", title: "עוזר AI לומד איתך כמו חברותא: שואל ומקשה, ולא נותן מיד את התשובה",
         onclick: function () { var p = prefsOf(state.me), c = p.chav = p.chav || {}; if (on) delete c[s.id]; else c[s.id] = 1; save(); renderMain(); } }, "חברותא"),
-      on ? h("span", { class: "chav-line", text: "עוזר AI שואל ומקשה איתך, ולא נותן מיד את התשובה. לחיצה נוספת מחזירה לרגיל." }) : null);
+      on ? h("span", { class: "chav-line", text: "עוזר AI שואל ומקשה איתך, ולא נותן מיד את התשובה. לחיצה נוספת מחזירה לרגיל." }) : aiGuideHint(s));
+  }
+  // "איך עובדים איתי? כאן" (Moshe 29.11.2026): one grey line at the head of the member's own chat with עוזר AI, the first time only. It is
+  // marked seen as soon as it is drawn, so it never comes back
+  function aiGuideHint(s) {
+    if (!FEATURES.ai || !isAiChat(s) || !state.me) return null;
+    var p = prefsOf(state.me);
+    if (p.aiGuideSeen && p.aiGuideSeen !== ui.aiGuideNow) return null;
+    if (!p.aiGuideSeen) { p.aiGuideSeen = ui.aiGuideNow = Date.now(); setTimeout(save, 0); }
+    return h("span", { class: "ai-guide-hint" }, "איך עובדים איתי? ", h("a", { href: "#", onclick: function (e) { e.preventDefault(); ui.aiGuideNow = null; go("__aiguide"); } }, "כאן"));
+  }
+  // the page "איך עובדים עם עוזר AI" (Moshe approved the guide, 29.11.2026; the text of משרד\זמני\מדריך-עוזר-AI.md): short, in the
+  // singular, the site's own quiet page, with a quiet word back to the page of עוזר AI
+  function renderAiGuide() {
+    var b = function (t, rest) { return h("li", null, h("b", { text: t }), " " + rest); };
+    var part = function (title, items) { return [h("h3", { text: title }), h("ul", { class: "ai-guide-list" }, items)]; };
+    var sign = avatar(AI); sign.classList.add("chat-sign", "ai-hub-sign");
+    return h("div", { class: "main ai-hub ai-guide" },
+      h("div", { class: "head" }, sign, h("h2", { text: "איך עובדים עם עוזר AI" }), h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () { go("__ai"); } }, "לעמוד עוזר AI")),
+      h("p", { class: "ai-hub-lead", text: "עוזר AI הוא עוד יד בבית המדרש. הוא מחפש, קורא, מסכם ושואל, ואתה מחליט מה לעשות עם זה. הוא רואה רק את מה שמותר לך לראות." }),
+      part("איך מדברים איתו", [
+        b("בשיחה הפרטית שלך:", "״עוזר AI״ בסרגל. כותבים כמו לחבר. השיחה שלך בלבד."),
+        b("בדיון או בצ'אט:", "מתייגים ״@עוזר AI״, או בקיצור ״@שן״, והוא עונה שם, לעיני כולם."),
+        b("ליד דיון ארוך:", "הכפתור ״עוזר AI״ בראש הדיון פותח חלונית בצד. אפשר לבקש סיכום, הסבר, או ״מה פספסתי״.")]),
+      part("מה הוא יודע לעשות", [
+        b("לענות ממקורות:", "מאוצריא, מספריא ומהרשת. מתחת לתשובה כתוב מאיפה היא באה, ולצד כל מקור רמת האמינות שלו. מה שלא נבדק מסומן ״(– המידע לא אומת)״."),
+        b("דף מקורות או סוגיה:", "כותבים נושא, ומקבלים מקורות מסודרים."),
+        b("למצוא דיונים:", "״איפה דיברו על…״, גם כשהמילים אחרות."),
+        b("שאלה על צילום:", "מדביקים צילום של דף ושואלים. התשובה רק ממה שבצילום, ומה שלא נקרא, הוא אומר."),
+        b("הקלטה או סרטון קצר:", "לפעמים קל יותר לומר או להראות."),
+        b("ללמוד בחברותא:", "בראש השיחה, ״חברותא״. במצב הזה הוא שואל ומקשה, ולא נותן מיד את התשובה. ״תגיד לי כבר״ עובד תמיד."),
+        b("להעביר לפורום:", "תשובה ארוכה מתאימה לדיון. ״העברה לפורום״ פותח דיון בפורום הפרטי שלך עם עוזר AI.")]),
+      part("מה כדאי לדעת", [
+        b("הוא זוכר את השיחה:", "את מה שנאמר בה, עד כ-30 הודעות אחורה. ״מה שאלתי קודם?״ עובד. משיחה לשיחה הוא לא זוכר."),
+        b("קצר או ארוך, לפי מה שתבקש.", "בצ'אט הוא קצר כברירת מחדל."),
+        b("הוא לא ממציא:", "כשאין מקור, הוא אומר ״לא מצאתי״. בשאלה מעשית בהלכה הוא מביא את הלשון, ומפנה לרב."),
+        b("״עזר לי״ או ״לא עזר״", "מתחת לתשובה. ״לא עזר״ שואל מה היה חסר, ורק ההנהלה רואה."),
+        b("מחיקה:", "תשובה שביקשת אפשר למחוק, בשקט ולצמיתות."),
+        b("משהו לא עובד?", "כתוב לו. זה מגיע ישר להנהלה, בלי עלות.")]),
+      part("כמה זה עולה", [
+        h("li", null, "כל יום יש מכסה חינמית. מפתח אישי, ״המפתח האישי שלי״ בעמוד עוזר AI, נותן כמעט בלי מגבלה. החיבור לוקח כמה לחיצות, ויש הדרכה עם צילומים.")]),
+      h("div", { class: "ai-hub-acts", style: "margin-top:22px" }, h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI")));
   }
   var CHAV_NOTE = "מצב חברותא (החבר בחר בו): למד איתו כמו חברותא. הבא את המקור, ולפני שאתה אומר מה אתה חושב, שאל אותו שאלה אחת או שתיים: מה הוא מבין, " +
     "או קושיה שתעזור לו לחשוב. אל תיתן מיד את כל התשובה. אם הוא מבקש במפורש שתגיד כבר, אמור. קצר, חם, ובגובה העיניים.";
@@ -16884,7 +16934,8 @@ function renderThreadBody(s, t) {
         row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?", true); }),
         row("הקלטה או סרטון קצר", "לפעמים קל יותר לומר או להראות: הקלטה, או סרטון קצר בהדבקה.", function () { aiChatWith(); }),
         row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
-        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })),
+        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); }),
+        row("איך עובדים עם עוזר AI", "מדריך קצר: איך מדברים איתו, מה הוא יודע לעשות, ומה כדאי לדעת.", function () { go("__aiguide"); })),
       isAdmin() && LIVE ? aiFbWeekEl() : null);
   }
   // the management's weekly summary of "עזר לי" / "לא עזר" (update-256, ai_feedback_week; Moshe approved the tool with a weekly summary,

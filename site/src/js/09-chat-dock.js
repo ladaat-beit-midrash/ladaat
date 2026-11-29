@@ -234,6 +234,7 @@
     if (ui.space === "__editprofile" && state.me) { main.replaceChildren(renderEditProfile()); return; }   // עריכת הפרופיל, a page of its own (Moshe 22.11.2026)
     if (ui.space === "__aikey") { main.replaceChildren(renderAiKey()); return; }
     if (ui.space === "__ai" && FEATURES.ai) { main.replaceChildren(renderAiHub()); return; }   // עמוד עוזר AI (23, Moshe 24.11.2026)   // the member's own Gemini key (14, Moshe 23.11.2026)
+    if (ui.space === "__aiguide" && FEATURES.ai) { main.replaceChildren(renderAiGuide()); return; }   // ״איך עובדים עם עוזר AI״ (23, Moshe 29.11.2026)
     if (ui.space === "__members") { main.replaceChildren(renderMembers()); return; }
     if (ui.space === "__notice") {
       if (isAdmin()) { main.replaceChildren(renderNotice()); return; }

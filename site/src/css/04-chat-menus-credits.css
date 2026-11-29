@@ -317,6 +317,13 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .head .chav-row { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: 6px; }
 .head .chav-tag { font-size: .8rem; padding: 3px 12px; }
 .head .chav-line { font-size: .78rem; color: var(--muted); }
+.head .ai-guide-hint { font-size: .78rem; color: var(--muted); }
+.head .ai-guide-hint a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.ai-guide h3 { margin: 22px 0 4px; font-size: 1rem; font-weight: 600; color: var(--accent); }
+.ai-guide-list { list-style: none; margin: 0; padding: 0; }
+.ai-guide-list li { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: .92rem; line-height: 1.6; }
+.ai-guide-list li:last-child { border-bottom: 0; }
+.ai-guide-list b { font-weight: 600; color: var(--ink); }
 .ai-foot .ai-read .ai-trust { font-style: normal; font-family: inherit; font-size: .92em; color: color-mix(in srgb, var(--muted) 70%, transparent); white-space: nowrap; }
 .ai-unv { font-size: .76rem; color: var(--muted); white-space: nowrap; }
 .chat-panel .bubble .edited.ai-unv { font-size: .7rem; margin-inline-end: 0; }
