@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
       if (!path.startsWith(ROOT) || !path.endsWith(".txt") || path.includes("..") || path.length > 300 || !/^(\d{1,3}[ab]|p\d{1,3}|(?:s|t|tt|q)\d{1,3}(?:p\d)?)$/.test(ref))
         return reply({ error: "בקשה לא תקינה" }, 400);
       const key = path + "#" + ref;
-      let text = await get(key);
+      let text = await get(key), last = 0;
       if (text == null) {
         const r = await fetch(RAW + enc(path));
         if (r.status === 404) return reply({ error: "הספר לא נמצא בספרייה", code: "not_found" }, 404);
@@ -227,8 +227,11 @@ Deno.serve(async (req) => {
         const rows = Object.keys(pieces).map((k) => ({ key: path + "#" + k, text: pieces[k] }));
         for (let i = 0; i < rows.length; i += 200) await admin.from("source_cache").upsert(rows.slice(i, i + 200));
         text = pieces[ref];
+        // (מחשבה 3ג, 30.11.2026) the highest chapter of the same part, so the answer can say "יש נג פרקים, ואין בו פרק נה"
+        const qm = ref.match(/^q\d+(p\d)?$/);
+        if (qm) for (const k of Object.keys(pieces)) { const km = k.match(/^q(\d+)(p\d)?$/); if (km && (km[2] || "") === (qm[1] || "")) last = Math.max(last, Number(km[1])); }
       }
-      if (text == null) return reply({ error: "המקום הזה לא נמצא בספר", code: "not_found" }, 404);
+      if (text == null) return reply({ error: "המקום הזה לא נמצא בספר", code: "not_found", ...(last ? { last } : {}) }, 404);
       return reply({ text, credit: CREDIT });
     }
     // a search of words in the whole text, through Sefaria's open API (the chief manager approved 27.11.2026, instead of an index of our own:

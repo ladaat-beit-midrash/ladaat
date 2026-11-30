@@ -692,6 +692,25 @@ function askNote(ask: string): string {
   if (LONG_ASK.test(t) && !/במשפט\s+אחד|בשורה\s+אחת|בקצרה/.test(t)) lines.push("החבר ביקש בהרחבה: כמה פסקאות, מכל מה שנקרא. לא לפתוח ב״בקצרה״. מה שאין לו מקור לא נכתב כדי למלא אורך.");
   return lines.length ? "הוראת החבר, גוברת על כל הוראת אורך וצורה למעלה:\n" + lines.join("\n") : "";
 }
+// (״שלמות והוראות״ ג, בודק ג אישר, 30.11.2026) whether the answer kept the member's explicit form; the reason, or null. Pure code
+function instructionCheck(text: string, ask: string): string | null {
+  const body = String(text || "").replace(/\n*(?:מה שקראתי|מה עוד פתוח)[\s\S]*$/, "").trim();   // the footer is not counted
+  const sents = body.split(/(?<=[.?!])\s+/).filter((x) => x.trim().length > 2).length;
+  const words = body.split(/\s+/).length, lines = body.split(/\n+/).filter((l) => l.trim()).length;
+  if (/במשפט\s+אחד|בשורה\s+אחת/.test(ask) && sents > 1 && lines > 1) return "משפט אחד בלבד.";
+  if (/בשני\s+משפטים/.test(ask) && sents !== 2) return "בדיוק שני משפטים.";
+  if (/בשלוש\s+שורות/.test(ask) && lines !== 3) return "בדיוק שלוש שורות.";
+  if (LONG_ASK.test(ask) && words < 90 && !/לא מצאתי/.test(body)) return "בהרחבה: כמה פסקאות, מכל מה שנקרא.";
+  if (/^בקצרה/.test(body) && LONG_ASK.test(ask)) return "בלי ״בקצרה״: החבר ביקש בהרחבה.";
+  if (/בטבלה/.test(ask) && !/^\s*\|.*\|\s*$/m.test(body)) return "טבלה.";
+  if (/כן\s+או\s+לא/.test(ask) && !/^(?:כן|לא)(?=\s|[.,!]|$)/.test(body)) return "המילה הראשונה ״כן״ או ״לא״.";
+  const pts = (ask.match(/ב(שתי|שלוש|ארבע|חמש)\s+נקודות/) || [])[1];
+  if (pts) { const want = ({ "שתי": 2, "שלוש": 3, "ארבע": 4, "חמש": 5 } as Record<string, number>)[pts]; const got = (body.match(/^\s*(?:[•\-*]|\d+[.)])\s/gm) || []).length;
+    if (got !== want) return "בדיוק " + want + " נקודות."; }
+  if (/רק\s+(?:את\s+)?(?:ה)?שמות/.test(ask) && /[.:!?]|\s(?:הם|היא|הן|כתוב|מקור)\s/.test(body)) return "רק השמות, בלי שום מילה נוספת.";
+  if (/רק\s+(?:את\s+)?(?:ה)?מקורות|רק\s+מראי?\s+מקום/.test(ask) && body.split(/\n+/).some((l) => l.split(/\s+/).length > 12)) return "רק מראי מקום, אחד בשורה.";
+  return null;
+}
 function systemFor(kind: string, route: string, json: boolean, own: Record<string, string>) {
   const pick = (k: string) => (typeof own?.[k] === "string" && own[k].trim() ? own[k].trim() : PROMPTS[k] || "").slice(0, 6000);
   // the member's length comes last, after the management's own texts too, so a "שורה עד שלוש" above never wins over "תפרט" (Moshe 27.11.2026)
@@ -939,6 +958,7 @@ function applyProof(text: string, fixes: any[], mat: string): string {
 // one check of an answer against what was read (בודק ב, 30.11.2026: ״הקשר״ 4.2 and 10, ״מהירות״ 6 and ״כנות״'s quote check, made one): (א) a quote
 // between ״ ״ that is not in the reading loses its marks, so it is never shown as the source's words; (ב) a sentence that names a rav ("רבי/הרב
 // X"), a book ("בספר X") or a place ("סימן/דף/פרק X") not in the reading leaves whole. The model's check in selfCheck stays beside it (ג)
+const RULING_RE = /(?:^|\s)(?:מחמירים|מקילים|מותר|אסור|חוזר|אינו\s+חוזר|מברכים|מברך|חייב|פטור|יצא)(?=\s|[.,!?]|$)/;
 function verifyAgainst(text: string, mat: string): string {
   const pl = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳«»„“”]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   const all = pl(mat);
@@ -964,9 +984,27 @@ function verifyAgainst(text: string, mat: string): string {
       const near = nearest(q);
       return near ? "״" + near + "״" : "";
     }).replace(/\s{2,}/g, " ");
+    // (א2) a quote without quote marks, after "כתוב ב…:" (הקשר ג7, 30.11.2026, שיחה 18): checked like a quote; not in the reading, the nearest
+    // passage in its place, or else "כתוב…:" leaves and the words stay as the answer's own telling
+    l = l.replace(/((?:כתוב|כתב|לשונו|בלשונו|אומר|אומרת)\s+(?:ב[^:\n]{0,40})?:\s*)([^״\n]{12,})$/, (m, lead, q) => {
+      const parts = q.split(/…|\.\.\./).map(pl).filter((x: string) => x.split(" ").length >= 3);
+      if (!parts.length || parts.every((x: string) => all.includes(x))) return m;
+      const near = nearest(q);
+      return near ? lead + "״" + near + "״" : "";   // told as the book's words and not there: it leaves (a reversed ruling stayed as telling)
+    });
     // (ב) a sentence that names a rav or a book that was not read
-    return l.split(/(?<=[.!?])\s+/).filter((sen) => {
+    const sens = l.split(/(?<=[.!?])\s+/);
+    const quoted = sens.some((sen) => /״[^״\n]{8,}״/.test(sen));
+    return sens.filter((sen) => {
       for (const m of sen.matchAll(NAMED)) { const w = pl(m[1] || m[2] || ""); if (w && !all.includes(w)) return false; }
+      // (ג) a ruling with no three words of the reading in it and no quote of the reading beside it in its line (הקשר ג6, 30.11.2026, the red
+      // line of שיחה 19: a reversed ruling): it leaves. The plain-words ruling right before its quote stays
+      if (RULING_RE.test(sen) && !quoted) {
+        const w = pl(sen).split(" ");
+        let found = false;
+        for (let i = 0; i + 3 <= w.length && !found; i++) if (all.includes(w.slice(i, i + 3).join(" "))) found = true;
+        if (!found) return false;
+      }
       return true;
     }).join(" ");
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -990,11 +1028,13 @@ const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנס
     }
     // settings.ai.fallbackForce === true (the staging site's tests only, privacy-leaks.js): straight to the other model, as if Gemini were spent
     const gf = b?.gate as Gate | undefined;
-    try { if (gf?.c?.fallbackForce === true && gf.admin && !gf.bg && ["post", "ask"].includes(gf.kind)) throw new AIError("rate_limited", "forced"); return await geminiOwn(turns, system, json, b); }
+    // (אבטחה, 30.11.2026) only on the staging site: on live a setting can never send a member's question to another model
+    const onStaging = /qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "");
+    try { if (onStaging && gf?.c?.fallbackForce === true && gf.admin && !gf.bg && ["post", "ask"].includes(gf.kind)) throw new AIError("rate_limited", "forced"); return await geminiOwn(turns, system, json, b); }
     catch (e) {
       const g = b?.gate as Gate | undefined;
       // (בודק ג 1, 30.11.2026: a member's question never goes to a model other than Gemini or Claude) only the staging tests' fallbackForce
-      if (!g?.admin || g.c?.fallbackForce !== true || g.bg || !["post", "ask"].includes(g.kind) || !(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e;
+      if (!onStaging || !g?.admin || g.c?.fallbackForce !== true || g.bg || !["post", "ask"].includes(g.kind) || !(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e;
       // (the chief, 27.11.2026: "לא ממציאים קודם לכל דבר"): from what was read, every claim as an exact quote of it; the code checks the quotes
       const sys2 = json ? system : system + "\n\nחובה: כל דבר שאתה כותב מתוך המקורות שלפניך, כתוב אותו כציטוט מדויק במירכאות ״…״, מילה במילה מתוך הלשון שם, ואחריו המקום. " +
         "אל תכתוב שום טענה שאינה ציטוט כזה, חוץ ממשפט קישור קצר. אם הלשון אינה עונה על השאלה, כתוב רק ״לא מצאתי״.";
@@ -1863,6 +1903,10 @@ Deno.serve(async (req) => {
       if (what === "otz" && !authorAsk && (!String(d?.otz?.place || "").trim() || !String(d?.otz?.book || "").trim()) && !PLACE_RE.test(mineText) && !/(?:מסכת|במסכת)\s/.test(mineText)) {
         what = "concept"; d = { ...d, concept: { q: askSubject(mineText) } };
       }
+      // (מחשבה 3א, 30.11.2026) a concept of the central table, even with a name ("הרמח״ל… יושר"): the table first, never the encyclopedia
+      if (["web", "answer", "strong"].includes(what) && !srcAsk && CONCEPT_CENTRAL.some(([re]) => re.test(mineText.replace(/[֑-ׇ"״'׳]/g, "")))) {
+        what = "concept"; authorAsk = null; d = { ...d, concept: { q: askSubject(mineText) } };
+      }
       // (גמרא 5.1) where in the Gemara or the Mishnah a saying or a ruling is, with no place: the Talmud's own search, then the page itself
       const SHAS_ASK = /(?:איפה|היכן|באיזה\s+(?:מקום|דף)|באיזו\s+מסכת|מקור(?:ו)?)\s.{0,30}(?:ב?גמרא|ב?ש״?ס|בתלמוד|במשנה)|(?:ב?גמרא|בש״?ס|בתלמוד).{0,20}(?:איפה|היכן)|מי\s+אמר\s+(?:בגמרא\s+)?[״"׳']/;
       if (SHAS_ASK.test(mineText) && !PLACE_RE.test(mineText) && !srcAsk && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
@@ -1923,7 +1967,8 @@ Deno.serve(async (req) => {
         // nothing read: the router's own words, without any place, book or quote in them (״מקורות״, 29.11.2026: "שבת קב עמוד א" from memory, wrong,
         // after "בלי מקור"); a sentence that names one leaves, and if nothing is left, only the honest words
         const bare = own.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !CITE_RE.test(x)).join(" ").trim();
-        if (!readMat && quoteAsk) a = { ...(a || { tin: 0, tout: 0 }), text: "לא מצאתי את המשפט הזה כלשונו במקורות שבידי." };
+        if (!readMat && !quoteAsk && RULING_RE.test(bare)) a = { ...(a || { tin: 0, tout: 0 }), text: HALACHA_NONE };
+        else if (!readMat && quoteAsk) a = { ...(a || { tin: 0, tout: 0 }), text: "לא מצאתי את המשפט הזה כלשונו במקורות שבידי." };
         else if (!readMat) a = { ...(a || { tin: 0, tout: 0 }), text: bare ? "לא מצאתי לזה מקור שקראתי. בקצרה, ובלי מקור:\n" + bare : "לא מצאתי לזה מקור שקראתי, ואני לא יודע." };
       }
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
@@ -2092,10 +2137,7 @@ Deno.serve(async (req) => {
         // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
         a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
           : "את זה אספר לך בשיחה הפרטית שלנו (״עוזר AI״), כדי שמה שקורה בדיונים שלך יישאר אצלך." };
-      } else if (what === "reason" && openOnly && c.reasonElsewhere === true) {   // off unless the management turns it on (בודק ג 1)
-        // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
-        const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
-        a = r ? r : { ...a, text: own }; if (r) via = r.via;
+      // (בודק ג 1 ואבטחה, 30.11.2026) "reason" no longer goes to other models: a member's question stays with Gemini or Claude
       } else if (a) a = { ...a, text: own };
       if (a && !a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
@@ -2183,6 +2225,23 @@ Deno.serve(async (req) => {
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
       if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
       a = { ...a, text: ckText, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
+    }
+    // the member's explicit form not kept (״שלמות והוראות״ ג): one more call that rewrites the body only, from the same answer and what was
+    // read; "בהרחבה" only with something read and before 8 seconds (בודק ג), the rest before 9 seconds, so the 15-second ceiling holds
+    if (!json && (pkind === "post" || pkind === "postChat") && a?.text && a.text !== AI_FAIL_TEXT && !preWhy && !preFix && !preKey && !preSite && !preAnswer) {
+      const why = instructionCheck(a.text, mineText), isLong = !!why && /בהרחבה/.test(why), took = Date.now() - T0;
+      if (why && (isLong ? !!readMat && took < 8000 : took < 9000)) {
+        console.log("instr_retry: " + why);
+        const cut = a.text.search(/\n*(?:מה שקראתי:|מה עוד פתוח:)/), bodyT = cut >= 0 ? a.text.slice(0, cut) : a.text, foot = cut >= 0 ? a.text.slice(cut) : "";
+        try {
+          const r = await PROVIDERS.gemini([{ role: "user", content: "התשובה:\n" + bodyT }], sys.replace(TRIAGE_NOTE, "") + "\n\nכתוב מחדש את התשובה שבהודעה, כך שתקיים את הוראת החבר: " + why +
+            " בלי שום עובדה, שם, מקום או ציטוט שאינם בתשובה" + (readMat ? " או בלשון שב-<sources>" : "") + ". רק את התשובה עצמה." + (readMat ? "\n\n<sources>\n" + readMat.slice(0, 12000) + "\n</sources>" : ""), false, { ...b, gate });
+          const t = dropFalseFix(dropOffer(String(r.text || "").trim()));
+          a = { ...a, tin: a.tin + r.tin, tout: a.tout + r.tout };
+          if (t) { const nt = t + (foot ? "\n" + foot.replace(/^\n*/, "\n") : ""); a = { ...a, text: readMat ? verifyAgainst(nt, readMat) || a.text : nt }; }
+        } catch (e) { console.error("instr_retry", (e as Error)?.message); }
+        mark("instr");
+      }
     }
     if (forumOffer && a?.text && !preWhy && !preFix && !preKey && !preSite && !preAnswer && a.text !== AI_FAIL_TEXT) a = { ...a, text: a.text.trimEnd() + "\n" + AI_FORUM_OFFER };
     // (Moshe 27.11.2026, "גם בפרטי"): an answer written by the other model says so, in one small grey line at its end, with no company's name
@@ -2958,7 +3017,15 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
       body: JSON.stringify({ action: "piece", path: "אוצריא/" + path, ref }), signal: AbortSignal.timeout(45000) });
     const j = await r.json().catch(() => ({}));
-    if (j?.code === "not_found") return none("פתחתי את ״" + title + "״ באוצריא, ולא מצאתי בו את " + place.slice(0, 40) + ".");
+    if (j?.code === "not_found") {
+      // a chapter past the end (מחשבה 3ג): the part's own number of chapters, never "no such book"
+      const asked = Number((ref.match(/^q(\d+)/) || [])[1] || 0), lastQ = Number(j?.last || 0);
+      const HEB = (n: number) => { const L: [number, string][] = [[400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"], [90, "צ"], [80, "פ"], [70, "ע"], [60, "ס"], [50, "נ"], [40, "מ"], [30, "ל"], [20, "כ"], [10, "י"], [9, "ט"], [8, "ח"], [7, "ז"], [6, "ו"], [5, "ה"], [4, "ד"], [3, "ג"], [2, "ב"], [1, "א"]]; let o = ""; for (const [v, c] of L) while (n >= v) { if (n === 15) { o += "טו"; n = 0; break; } if (n === 16) { o += "טז"; n = 0; break; } o += c; n -= v; } return o; };
+      const PART = ["", "ליקוטי אמרים", "שער היחוד והאמונה", "אגרת התשובה", "אגרת הקודש", "קונטרס אחרון"];
+      const pm = ref.match(/p(\d)$/), name = path === OTZ_TANYA && pm ? PART[Number(pm[1])] || title : title;
+      if (asked && lastQ && asked > lastQ) return none("ב״" + name + "״ יש " + HEB(lastQ) + " פרקים, ואין בו פרק " + HEB(asked) + ".");
+      return none("פתחתי את ״" + title + "״ באוצריא, ולא מצאתי בו את " + place.slice(0, 40) + ".");
+    }
     words = String(j?.text || "");
   } catch { /* below */ }
   // (גמרא 1, 30.11.2026): a daf without a side, both sides; and "not found" on one side reads the other once, before the honest words
@@ -3227,6 +3294,17 @@ const WEB_RULES = "ענה על השאלה מתוך המקורות שלפניך �
   "כשנשאלו כמה דברים, והמקורות עונים רק על חלק מהם: ענה על החלק שיש עליו מקור, ובסוף כתוב במשפט אחד על מה לא מצאת מידע.";
 // sites never brought as a source: social networks and video, whatever they say
 const WEB_SKIP = /(?:^|\.)(?:facebook|instagram|tiktok|twitter|x|reddit|youtube|pinterest|threads)\.com$|(?:^|\.)t\.me$/i;
+// one identity check on the answer itself, after every web layer (אנשים 3.6, המנהל, 30.11.2026: the photographer for "הרב זוננפלד"): asked
+// who a rabbi was, by the member's own words (a title, or an abbreviation of a name: "רש״ש", "החיד״א"), and the answer's first sentence does
+// not present a rabbi: it is not the answer. "מה זה צה״ל?" is not a question on a person, and is never refused here
+const RAV_ASK = /(?:^|\s)(?:הרב|רבי|ר[׳']|רבנו|רבינו|מרן|האדמו["״]?ר|הגאון|הצדיק)\s|(?:^|\s)ה?[א-ת]{1,4}["״][א-ת](?=[\s,.?!:]|$)/;
+const RAV_IS = /(?:^|\s)(?:הרב|רבי|רב|רבה|ראש ישיבה|ראש הישיבה|פוסק|מקובל|אדמו["״]ר|דיין|גאון|מגדולי|תלמיד חכם)(?=\s|[,.]|$)|(?:^|\s)ר['׳]\s/;
+function identityOk(ask: string, text: string): boolean {
+  const a = String(ask || "").split("\n")[0];
+  if (!RAV_ASK.test(a) || !/מי\s+(?:היה|הייתה|זה|זאת)|ספר\s+לי\s+על|מה\s+ידוע\s+על|תספר\s+(?:לי\s+)?על/.test(a)) return true;
+  const body = String(text || "").replace(/^מידע כללי מהרשת:\s*/, "").split(/\n\s*\n|(?<=[.!?])\s/)[0] || "";
+  return RAV_IS.test(body);
+}
 async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: any = {}): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   // (״כנות ואימות״ 7, 30.11.2026: "לא מצאתי מידע אמין על הגר״א" when only the color of his eyes was asked): the board's fixed words, no query
@@ -3243,7 +3321,7 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
   if (c?.webGoogle === true && opts?.gate) {
     // (the manager, 27.11.2026: "check that Google really runs live") every way out is in the log, without the question
     const g = await googleAnswer(q, sys, short, opts.gate, c).catch((e) => { console.log("web google: failed " + String((e as any)?.code || (e as Error)?.message || "").slice(0, 60)); return null; });
-    if (g) { tin += g.tin; tout += g.tout; if (g.text) return g as any; }
+    if (g) { tin += g.tin; tout += g.tout; if (g.text && identityOk(String(c?.ask || q), g.text)) return g as any; if (g.text) console.log("web: identity mismatch (google)"); }
   }
   // 2. the encyclopedia: Hebrew, then English. (ויקישיבה first was asked for: its API turns away every server, a bot check, 27.11.2026)
   const wr = (lang: string) => wikiRead(lang, q, String(c?.ask || "")).catch((e) => { console.log("web wiki: threw " + String((e as Error)?.message || "").slice(0, 80)); return []; });
@@ -3265,7 +3343,8 @@ async function webAnswer(q0: string, sys: string, opts: any, chat: boolean, c: a
         WEB_RULES + short + "\n\nהערכים:\n" + material, false, opts);
       tin += r.tin; tout += r.tout;
       const t = dropFalseFix(String(r.text || "").trim());
-      if (t && !/^לא מצאתי מידע/.test(t)) {
+      if (t && !/^לא מצאתי מידע/.test(t) && !identityOk(String(c?.ask || q), t)) console.log("web: identity mismatch (wiki)");
+      else if (t && !/^לא מצאתי מידע/.test(t)) {
         const links = arts.map((a) => "• [" + (/^https:\/\/he\./.test(a.url) ? "ויקיפדיה" : "Wikipedia") + ": " + a.title.replace(/[\[\]]/g, "") + "](" + a.url + ")" +
           trustTag(webTrust(a.url))).join("\n");
         return { text: "מידע כללי מהרשת:\n" + t + "\n\nמה שקראתי:\n" + links, tin, tout, mat: material };
@@ -3365,6 +3444,9 @@ const CONCEPT_CENTRAL: [RegExp, string[], RegExp][] = [
   [/נפש\s*ה?(?:אלוקית|אלהית)|חלק\s*אלוה/, ["Tanya, Part I; Likkutei Amarim 2"], /אלוה|נפש/],
   [/נפש\s*ה?בהמית|שתי\s*נפשות|כמה\s*נפשות/, ["Tanya, Part I; Likkutei Amarim 1"], /נפש|נשמות/],
   [/בינוני/, ["Tanya, Part I; Likkutei Amarim 12"], /בינוני/],
+  // (מחשבה 3ב, 30.11.2026; read on Sefaria: ליקו״מ סד:א "ואין שם אלקות כביכול", נפה״ח ג:ז "שמצדו יתברך ומצדנו")
+  [/אין\s*בו\s*אלו?קות|מקום\s*ש?אין\s*(?:בו\s*)?(?:אלו?קות|ה׳)|מלא\s*כל\s*הארץ\s*כבודו/, ["Likutei Moharan 64:1", "Tanya, Part II; Shaar HaYichud VehaEmunah 7", "Nefesh HaChayim, Gate III 7"], /אלקות|אלוקות|צמצ|ממלא|הסתר/],
+  [/מצדו\s.*מצדנו|מצדנו/, ["Nefesh HaChayim, Gate III 7"], /מצדו|מצדנו/],
   [/עשר\s*ספירות|בלימה/, ["Sefer Yetzirah 1:2"], /ספירות|בלימה/],
   [/מסילת\s*ישרים|חובת\s*האדם\s*בעולמו/, ["Mesillat Yesharim 1"], /חובת|חובתו|עולמו/],
 ];
@@ -3478,7 +3560,8 @@ async function authorAnswer(auth: string, who0: string, topic0: string, turns: T
     const B = await otzBooks();
     // a book about him is not his ("שבחי הבעשט" was shown as one "מספריו", ״כנות ואימות״ 30.11.2026)
     if (last && Array.isArray(B?.b)) books = B.b.filter((p: string) => plain(p).includes(last)).map((p: string) => p.split("/").pop()!.replace(/\.txt$/, ""))
-      .filter((t: string) => !/^(?:שבחי|תולדות|קורות|ספר\s+הזכרונות|זכרונות|סיפורי|מעשיות|אגרות\s+על|הנהגות)\s|(?:^|\s)על\s/.test(t)).slice(0, 4);
+      // (כנות, סבב 3: also "ספר שבחי…", "מעשי…", "חיי…", "זכרון…")
+      .filter((t: string) => !/^(?:ספר\s+)?(?:שבחי|תולדות|קורות|הזכרונות|זכרונות|זכרון|סיפורי|מעשיות|מעשי|חיי|אגרות\s+על|הנהגות)\s|(?:^|\s)על\s/.test(t)).slice(0, 4);
   } catch { /* the library is not reachable now */ }
   const offer = books.length ? "\nבספרייה יש מספריו: " + books.join(", ") + ". אם תכתוב ספר ומקום, אקרא אותו." : "\nאם תכתוב שם של ספר שלו ומקום בו, אקרא אותו.";
   if (!topic || topic.length < 2) return notFound(offer);
