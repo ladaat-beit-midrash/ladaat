@@ -56,6 +56,7 @@ function check(answer, read, dict) {
   const srcRaw = words(read), srcSeq = srcRaw.map(fin), src = new Set(srcSeq), srcList = [...src].filter((w) => w.length >= 3);
   const form = new Map(); srcRaw.forEach((w) => form.set(fin(w), w));   // the word as it is written in the source, with its final letter
   const orig = (s) => form.get(s) || s;
+  const srcDict = makeDict(srcSeq);
   const after = new Map();   // a word of the source → the words that follow it there
   for (let i = 0; i + 1 < srcSeq.length; i++) { if (!after.has(srcSeq[i])) after.set(srcSeq[i], new Set()); after.get(srcSeq[i]).add(srcSeq[i + 1]); }
   const known = (w) => { if (src.has(w) || dict.has(w)) return true; const m = w.match(PRE); return !!(m && w.length - m[0].length >= 2 && (src.has(w.slice(m[0].length)) || dict.has(w.slice(m[0].length)))); };
@@ -87,7 +88,8 @@ function check(answer, read, dict) {
     if (s) { add("replace", [w0, orig(s)]); continue; }
     // 4. not in the source, not in the dictionary: to the model only when it looks like a word with an extra letter
     const m = w.match(PRE), core = m && w.length - m[0].length >= 3 ? w.slice(m[0].length) : null;
-    if (dict.extra(w) || (core && dict.extra(core))) add("flag", w0);
+    // with no dictionary (round 3, ט.1), the words of what was read stand in for it
+    if (dict.extra(w) || (core && dict.extra(core)) || srcDict.extra(w) || (core && srcDict.extra(core))) add("flag", w0);
   }
   return out;
 }
@@ -178,19 +180,24 @@ function numberConflicts(answer, read) {
 module.exports = { check, makeDict, alignSegments, numbers, numberConflicts };
 
 async function sefaria(ref) {
+  if (cache[ref] === "∅") return "";   // known to fail: not asked again
   if (cache[ref]) return cache[ref];
   for (let k = 0; k < 2; k++) {
     try { const j = await (await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref).replace(/%3A/g, ":") + "?version=hebrew", { signal: AbortSignal.timeout(30000) })).json();
       const t = JSON.stringify(j.versions?.[0]?.text || ""); if (t.length > 2) return (cache[ref] = t); } catch {}
     await new Promise((r) => setTimeout(r, 1500));
   }
+  cache[ref] = "∅";
   return "";
 }
 const refsOf = (a) => (String(a).match(/sefaria\.org\/([^)\s]+)/g) || []).map((u) => u.replace(/^sefaria\.org\//, ""));
 const hit = (w, t) => fin(w) === fin(t) || (fin(w).endsWith(fin(t)) && PRE.test(fin(w).slice(0, w.length - t.length)) && w.length - t.length <= 2);
 
 if (require.main === module) (async () => {
-  const dict = makeDict(fs.readFileSync(path.join(__dirname, "מילון-מילים.txt"), "utf8").split("\n").filter(Boolean));
+  // DICT_FILE= another dictionary, DICT=none: none (the measure of a small dictionary for round 3)
+  let list = process.env.DICT === "none" ? [] : fs.readFileSync(path.join(__dirname, process.env.DICT_FILE || "מילון-מילים.txt"), "utf8").split("\n").filter(Boolean);
+  const dict = makeDict(list);
+  console.log("מילון: " + dict.size + " מילים");
   const times = [];
   const run = (a, r) => { const t0 = process.hrtime.bigint(); const c = check(a, r, dict); times.push(Number(process.hrtime.bigint() - t0) / 1e6); return c; };
 
