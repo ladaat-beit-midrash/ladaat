@@ -3439,17 +3439,20 @@ function fixSources(text: string, mat = "", halacha = false): string {
   // what was read for one link: its block in mat ("מקום: <name>" or "[ספריא: <name>]"), up to the next one
   const segOf = (k: any) => {
     const m = String(mat || ""), i = [m.indexOf("מקום: " + k.label), m.indexOf(k.label)].find((x) => x >= 0);
-    return i == null || i < 0 ? "" : m.slice(i, i + 4000).split(/\n\n(?=מקום: |\[)/)[0];
+    // up to the end of its own source: a <source> block ends at </source> (חי 180, 9: the Shulchan Arukh's window ran into the Mishna Berura)
+    return i == null || i < 0 ? "" : m.slice(i, i + 4000).split(/\n\n(?=מקום: |\[)|<\/source>/)[0];
   };
   // the claim beside a place is in the source: its quote ״…״, or 60% of its own words (three letters and more)
   const inSource = (sentence: string, seg: string) => {
     if (!seg) return false;
-    const fs = flat(seg), q = sentence.match(/״([^״]{6,})״/);
-    if (q) return fs.includes(flat(q[1]));
+    // quote marks only where no letter touches them from outside: the ״ of "קפ״ד" or "ס״ק" opens no quote (חי 180, 9)
+    const fs = flat(seg), qs = [...sentence.matchAll(/(?<![א-ת])״([^״\n]{6,})״(?![א-ת])/g)].map((m) => m[1]);
+    if (qs.length) return qs.some((q) => fs.includes(flat(q.split(/…|\.\.\./)[0])));
     const w = flat(sentence.replace(/\([^()]*\)/g, " ")).split(" ").filter((x) => x.length >= 3);
     return w.length >= 3 && w.filter((x) => fs.includes(x)).length / w.length >= 0.6;
   };
   // 1. places in the body
+  body = body.replace(/\(([^()]*)\(([^()]*)\)\s*\)/g, "($1, $2)");
   body = body.replace(/\(([^()]{2,90})\)/g, (all, p, off) => {
     if (!SRC_REF.test(p) || /לא בדקתי|לא מאומת/.test(p)) return all;
     const np = srcNorm(p);
@@ -3457,7 +3460,7 @@ function fixSources(text: string, mat = "", halacha = false): string {
     const sentence = body.slice(Math.max(0, body.lastIndexOf(".", off) + 1), (body.indexOf(".", off) + 1 || body.length));
     const pb = srcBook(p);
     const same = pb.length > 2 ? links.filter((k) => (" " + k.book + " ").includes(" " + pb + " ")) : [];
-    const ok = same.filter((k) => inSource(sentence, segOf(k)));
+    const ok = (same.length ? same : links).filter((k) => inSource(sentence, segOf(k)));
     if (ok.length === 1) return "(" + ok[0].label + ")";
     return "(לא בדקתי)";   // the place leaves, and the claim it stood beside is marked there
   });
@@ -4201,7 +4204,25 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   for (let i = 0; i < saTries.length; i += 4) saRes.push(...await Promise.all(saTries.slice(i, i + 4).map((t) => sefariaSearch(admin, t, 4, "Halakhah/Shulchan Arukh/Shulchan Arukh, " + part).catch(() => []))));
   saRes.forEach((rs, i) => { for (const x of rs) if (!saHits.some((y) => y.ref === x.ref)) saHits.push({ ...x, n: i < (hint.sa || []).length ? 1 : 0 }); });
   const coreS = [...new Set(core.map(spell))];
-  const saTop = saHits.map((x) => ({ ...x, n: x.n + coreS.filter((w) => plainH(x.text).includes(w)).length })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 2);
+  const FAMILIES: string[][][] = [
+    [["שחרית", "בבוקר", "הבוקר"], ["ערבית", "בלילה", "לילה"], ["מנחה"], ["מוסף"]],
+    [["שבת", "בשבת"], ["ראש חודש", "ר״ח", "רח"], ["יום טוב", "יו״ט", "יוט"], ["חנוכה"], ["פורים"], ["תשעה באב"]],
+    [["ברכת המזון", "בהמ״ז", "בהמז", "הטוב והמטיב"], ["תפלה", "שמונה עשרה", "עמידה"]],
+  ];
+  const asked = plainH(q0 + " " + mine);
+  const caseScore = (text: string) => {
+    const t2 = plainH(text); let n = 0;
+    // a whole word, with up to two letters of use before it ("בשחרית", "ובשבת"): "רח" never inside "רחמים"
+    const has = (str: string, w: string) => new RegExp("(?:^|\\s)[ובלהמש]{0,2}" + plainH(w) + "(?=[\\s.,:;!?]|$)").test(str);
+    for (const fam of FAMILIES) {
+      const mineM = fam.filter((m) => m.some((w) => has(asked, w)));
+      if (!mineM.length) continue;
+      if (mineM.some((m) => m.some((w) => has(t2, w)))) n += 2;
+      else if (fam.some((m) => !mineM.includes(m) && m.some((w) => has(t2, w)))) n -= 3;
+    }
+    return n;
+  };
+  const saTop = saHits.map((x) => ({ ...x, n: x.n + coreS.filter((w) => plainH(x.text).includes(w)).length + caseScore(x.text) })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 2);
   const saRead: { ref: string; heRef: string; text: string; url: string; hal?: boolean }[] = [];
   if (saTop.length) {
     const [texts, mb] = await Promise.all([Promise.all(saTop.map((x) => sefariaPlace(admin, x.ref).catch(() => ""))), mbOn(admin, saTop[0].ref).catch(() => [])]);
@@ -4239,7 +4260,8 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const mat = read.map((x) => "<source name=\"ספריא\" place=\"" + x.heRef.replace(/"/g, "״") + "\">\n" + x.text + "\n</source>").join("\n");
   const halSys = sys + "\n\n" +
     "<task>לפניך לשון מספרי הלכה שנמצאו לשאלת החבר. הראשונים הם השולחן ערוך, והמשנה ברורה עליו. ענה רק מתוך הלשון הזו.</task>\n<rules>\n" +
-    "1. בדוק בשקט שהמקור עוסק באותו מקרה בדיוק: אותה תפילה או ברכה, אותו יום, אותו שלב. מקור על עניין אחר אינו תשובה, גם אם יש בו מילים דומות. ראש חודש ושבת הם מקרים שונים, וכך גם תפילה וברכת המזון: דין של אחד מהם אינו תשובה על השני.\n" +
+    "1. בדוק בשקט שהמקור עוסק באותו מקרה בדיוק: אותה תפילה או ברכה, אותו יום, אותו שלב. מקור על עניין אחר אינו תשובה, גם אם יש בו מילים דומות. ראש חודש ושבת הם מקרים שונים, וכך גם תפילה וברכת המזון: דין של אחד מהם אינו תשובה על השני. " +
+    "כשהמקור מביא כמה מקרים (״…יצא, אבל אם… לא יצא״), כתוב לעצמך, בשקט, את המקרה של החבר במילים שלו: מה עשה, על מה, ומתי. אחר כך בחר את החצי שבו אותם פרטים בדיוק, באותו סדר, וממנו בלבד צטט. אם החבר עשה א׳ על ב׳, החצי ׳ב׳ על א׳׳ הוא מקרה אחר.\n" +
     "2. המשפט הראשון: הדין, במילים פשוטות. מיד אחריו לשון המקור במרכאות ״…״, עד 20 מילים, מועתקת כמו שהיא, והמקום בסוגריים כפי שהוא כתוב ב-place.\n" +
     "3. כשיש במקור חילוק (נזכר לפני או אחרי, עקר רגליו או לא, ביום או בלילה, ספק או ודאי), כתוב כל צד בשורה קצרה משלו.\n" +
     "4. ״הגה״ בתוך סעיף שנקרא היא דברי הרמ״א, והיא תמיד נכנסת לתשובה כשהיא מוסיפה, מסייגת או חולקת: ״והרמ״א כתב: ״…״ (המקום)״. כשהרמ״א חולק על המחבר, כתוב את שתי הדעות, ובסוף: ״ספרדים נוהגים כמחבר, ואשכנזים כרמ״א״. כשהמשנה ברורה מוסיף, משפט אחד: ״במשנה ברורה: …״, עם המקום.\n" +
@@ -4247,7 +4269,9 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
     "6. אם אף מקור כאן לא עוסק באותו מקרה, החזר רק את המילים ״לא מצאתי״.\n</rules>\n" +
     // the example was read in the Shulchan Arukh, Orach Chayim 422:1, on Sefaria (the halacha worker, 30.11.2026)
     "<example>שאלה: שכחתי יעלה ויבוא בערבית של ראש חודש.\nתשובה: אינך חוזר. ״ואם לא אמרו בערבית אין מחזירין אותו… מפני שאין מקדשין את החודש בלילה״ (שולחן ערוך, אורח חיים תכ״ב:א׳).\n" +
-    "בשחרית ובמנחה כן חוזרים: נזכר לפני שסיים, חוזר לרצה; סיים את התפילה, חוזר לראש.</example>\n\n<sources>\n" + mat + "\n</sources>";
+    "בשחרית ובמנחה כן חוזרים: נזכר לפני שסיים, חוזר לרצה; סיים את התפילה, חוזר לראש.</example>\n" +
+    // (הלכה 15: read in רו:א on Sefaria by the halacha worker)
+    "<example>שאלה: בירכתי בורא פרי האדמה על תפוח. יצאתי?\nתשובה: יצאת. ״בירך על פירות האילן בורא פרי האדמה יצא״ (שולחן ערוך, אורח חיים ר״ו:א׳). ההפך, בורא פרי העץ על פרי האדמה, לא יוצאים.</example>\n\n<sources>\n" + mat + "\n</sources>";
   const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine }], halSys, false, opts);
   let t = dropFalseFix(String(r.text || "").trim());
   // a broken sentence (״הלכה״ 8, 30.11.2026: "אם שכח לומר אתה חוננתנו – נת (…)"): one more try, then the honest words
@@ -4268,6 +4292,12 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const inMat = (q: string) => q.split(/…|\.\.\./).map(flat).filter((p) => p.split(" ").length >= 3).every((p) => all.includes(p));
   const quotes = [...t.matchAll(/״([^״]{8,})״/g)].map((m) => m[1]);
   if (!quotes.some(inMat)) { console.log("DBGHAL no quote in the reading: " + quotes.length); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
+  // the verdict must be the one of the quoted half (הלכה 15, 30.11.2026, live 177: "לא יצאת" from the other half of רו:א)
+  const VERD = /(?:^|\s)(לא\s+יצא\S*|יצא\S*|אינו\s+חוזר|אינך\s+חוזר|חוזר\S*|אין\s+מחזירין|מחזירין|אינו\s+מברך|מברך)(?=[\s.,:]|$)/;
+  const negV = (v: string) => /^(?:לא|אינו|אינך|אין)/.test(v.trim());
+  const q0q = quotes.find(inMat) || "";
+  const vq = flat(q0q).match(VERD)?.[1], va = flat(t.split(/[.״]/)[0]).match(VERD)?.[1];
+  if (vq && va && negV(vq) !== negV(va)) { console.log("DBGHAL verdict flips the quote: " + va + " / " + vq); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
   // the source the verified quote stands in must be about the question: two of its distinctive words (״הלכה״ 7, 30.11.2026: a ruling on
   // "מעין שלוש" was dressed on Grace after Meals; one on Tisha B'Av on Havdalah)
   const GENERIC = /^(?:ברכה|ברכת|לברך|בירך|אמר|לומר|שכח|הדין|יצא|צריך|אפשר|עושים|נזכר|אחרי|לפני|באמצע|כבר|עוד)$/;
