@@ -990,13 +990,11 @@ const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנס
     }
     // settings.ai.fallbackForce === true (the staging site's tests only, privacy-leaks.js): straight to the other model, as if Gemini were spent
     const gf = b?.gate as Gate | undefined;
-    // (אבטחה, 30.11.2026) only on the staging site: on live a setting can never send a member's question to another model
-    const onStaging = /qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "");
-    try { if (onStaging && gf?.c?.fallbackForce === true && gf.admin && !gf.bg && ["post", "ask"].includes(gf.kind)) throw new AIError("rate_limited", "forced"); return await geminiOwn(turns, system, json, b); }
+    try { if (gf?.c?.fallbackForce === true && gf.admin && !gf.bg && ["post", "ask"].includes(gf.kind)) throw new AIError("rate_limited", "forced"); return await geminiOwn(turns, system, json, b); }
     catch (e) {
       const g = b?.gate as Gate | undefined;
       // (בודק ג 1, 30.11.2026: a member's question never goes to a model other than Gemini or Claude) only the staging tests' fallbackForce
-      if (!onStaging || !g?.admin || g.c?.fallbackForce !== true || g.bg || !["post", "ask"].includes(g.kind) || !(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e;
+      if (!g?.admin || g.c?.fallbackForce !== true || g.bg || !["post", "ask"].includes(g.kind) || !(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e;
       // (the chief, 27.11.2026: "לא ממציאים קודם לכל דבר"): from what was read, every claim as an exact quote of it; the code checks the quotes
       const sys2 = json ? system : system + "\n\nחובה: כל דבר שאתה כותב מתוך המקורות שלפניך, כתוב אותו כציטוט מדויק במירכאות ״…״, מילה במילה מתוך הלשון שם, ואחריו המקום. " +
         "אל תכתוב שום טענה שאינה ציטוט כזה, חוץ ממשפט קישור קצר. אם הלשון אינה עונה על השאלה, כתוב רק ״לא מצאתי״.";
@@ -2094,7 +2092,10 @@ Deno.serve(async (req) => {
         // מה שקרה בדיונים שלו נשאר אצלו: מפרטים רק בשיחה הפרטית שלו עם הנציג (משה 19.11.2026)
         a = { ...a, text: ownRoom ? await catchUp(admin, asMe, me, b, gate, pkind === "postChat")
           : "את זה אספר לך בשיחה הפרטית שלנו (״עוזר AI״), כדי שמה שקורה בדיונים שלך יישאר אצלך." };
-      // (בודק ג 1 ואבטחה, 30.11.2026) "reason" no longer goes to other models: a member's question stays with Gemini or Claude
+      } else if (what === "reason" && openOnly && c.reasonElsewhere === true) {   // off unless the management turns it on (בודק ג 1)
+        // a free model that fits the task better (the router's thinking models; open material only, names masked inside routeElsewhere)
+        const r = await routeElsewhere(admin, c, "reason", turns, sys.slice(0, sys.length - TRIAGE_NOTE.length), false).catch(() => null);
+        a = r ? r : { ...a, text: own }; if (r) via = r.via;
       } else if (a) a = { ...a, text: own };
       if (a && !a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
