@@ -4385,6 +4385,11 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* the sources under an answer of עוזר AI ("מה שקראתי"): grey and quiet, but a link still looks like one, with the thin pale line every link
+   in a message has (Moshe: "קו דק וחיוור קבוע"), here in the grey of the footer; it darkens a little under the pointer (30.11.2026) */
+html body .ai-foot .ai-read a, html body .ai-foot .ai-read a.ext-link { text-decoration: none; padding-bottom: 1px;
+  background: linear-gradient(color-mix(in srgb, var(--muted) 35%, transparent), color-mix(in srgb, var(--muted) 35%, transparent)) right bottom / 100% 1px no-repeat; }
+html body .ai-foot .ai-read a:hover { text-decoration: none; background-image: linear-gradient(color-mix(in srgb, var(--muted) 75%, transparent), color-mix(in srgb, var(--muted) 75%, transparent)); }
 /* "ההודעות האחרונות" in the head of "לא נקראו", beside "סימון הכול כנקרא" and like it (28.11.2026) */
 .head .unread-recent { display: inline-flex; align-items: center; gap: 6px; }
 .head .unread-recent .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; }
