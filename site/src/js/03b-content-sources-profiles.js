@@ -481,7 +481,7 @@
       h("button", { class: "act" + (on && on.helped === false ? " on" : ""), type: "button", "aria-pressed": on && on.helped === false ? "true" : "false", onclick: function () { mark(false); } }, thumb(true), "לא עזר"),
       on && on.sent ? h("span", { class: "ai-fb-thanks", text: "תודה, זה הגיע להנהלה." }) : null);
     if (AI_FB.open !== key || !on || on.helped !== false || on.sent) return row;
-    var inp = h("input", { type: "text", maxlength: 600, placeholder: "מה היה חסר? אפשר גם לא לכתוב", "aria-label": "מה היה חסר", value: AI_FB.text[key] || "",
+    var inp = h("input", { type: "text", maxlength: 600, placeholder: "במילה או שתיים, אם תרצה", "aria-label": "מה היה חסר", value: AI_FB.text[key] || "",
       oninput: function (e) { AI_FB.text[key] = e.target.value; },
       onkeydown: function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } if (e.key === "Escape") { AI_FB.open = null; redraw(); } } });
     function send() {

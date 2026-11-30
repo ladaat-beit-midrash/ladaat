@@ -143,6 +143,15 @@
         more === 1 ? "עוד תגובה אחת" : "עוד " + more + " תגובות") : null,
       open ? mnReplyBox(n) : null);
   }
+  // "הסתרה" beside a note and its short reply (Moshe 30.11.2026): the chosen words, or a sample to type over, between "||" as a spoiler
+  function mnHideBtn(ta) {
+    return h("button", { class: "act mn-hide", type: "button", title: "הסתרה: טקסט שנחשף בלחיצה", "aria-label": "הסתרה", onmousedown: function (e) { e.preventDefault(); },
+      onclick: function () {
+        var a = ta.selectionStart || 0, z = ta.selectionEnd || 0, v = ta.value, w = v.slice(a, z) || "טקסט מוסתר";
+        ta.value = v.slice(0, a) + "||" + w + "||" + v.slice(z); ta.focus(); ta.setSelectionRange(a + 2, a + 2 + w.length);
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      } }, icon("eye"), "הסתרה");
+  }
   function mnReplyBox(n) {
     var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה…", title: "Enter לשליחה, Shift+Enter לשורה חדשה", "aria-label": "תגובה על ההערה" });
     ta.value = (ui.mnReplyText || {})[n.id] || "";
@@ -157,22 +166,33 @@
       ui.mnReply = null; save(); renderMain();
     }
     mnKeys(ta, send, close);
-    return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
+    return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), mnHideBtn(ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
   }
-  // a note's words as they were written, with a tagged member drawn as a tag (only the tags: a note has no other marks)
+  // a note's words as they were written, with a tagged member drawn as a tag, and hidden words "||…||" as the spoiler of a message
+  // (Moshe 30.11.2026: the spoiler in the margin notes too); no other marks
   function mnText(text) {
-    var box = h("div", { class: "mn-text" }), s = String(text || ""), at = 0, m;
-    if (!mentionAlt()) { box.textContent = s; return box; }
+    var box = h("div", { class: "mn-text" }), s = String(text || ""), sp = /\|\|((?:(?!\|\|)[^\n])+)\|\|/g, at = 0, m;
+    while ((m = sp.exec(s))) {
+      if (m.index > at) mnTags(box, s.slice(at, m.index));
+      box.appendChild(spoilerEl(mnTags(h("span", { class: "spoil-txt" }), m[1]), false));
+      at = sp.lastIndex;
+    }
+    if (at < s.length) mnTags(box, s.slice(at));
+    return box;
+  }
+  function mnTags(el, s) {
+    var at = 0, m;
+    if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
       var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
-      if (m.index > at) box.appendChild(document.createTextNode(s.slice(at, m.index)));
-      box.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
+      if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
+      el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
       at = re.lastIndex;
     }
-    if (at < s.length) box.appendChild(document.createTextNode(s.slice(at)));
-    return box;
+    if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
+    return el;
   }
   function mnComposer(p, d) {
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
@@ -209,7 +229,7 @@
     [30, 160, 420].forEach(function (ms) { setTimeout(grab, ms); }); setTimeout(function () { d.focused = true; }, 450);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
-      h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
+      h("div", { class: "mn-row" }, mnHideBtn(ta), cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn btn-main sm mn-add", type: "button", onclick: add }, "הוספה")));
   }

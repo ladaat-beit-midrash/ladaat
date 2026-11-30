@@ -4385,6 +4385,22 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "מה היה חסר?" after "לא עזר" (Moshe 30.11.2026, "לשפר עיצוב משמעותית", chose "ב"): a quiet margin note under the answer, in the
+   language of "מה שקראתי": a thin blue-grey line at its side, a small italic heading, a field on a hairline, "שליחה" in blue words and
+   "לא עכשיו" in grey, and "רק ההנהלה רואה את זה." inside the same line */
+html body .ai-fb-miss { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 8px; padding: 6px 12px 2px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+html body .ai-fb-miss::before { content: "מה היה חסר?"; flex-basis: 100%; font: italic .8rem var(--f-display); color: color-mix(in srgb, var(--muted) 85%, transparent); }
+html body .ai-fb-miss input { flex: 1 1 220px; max-width: 300px; font: .84rem var(--f-body); padding: 3px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent) !important; border-radius: 0; background: transparent; box-shadow: none !important; outline: none !important; }
+html body .ai-fb-miss input:focus { border-bottom-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+html body .ai-fb-miss input::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); font-style: italic; }
+html body .ai-fb-miss .act { color: color-mix(in srgb, var(--muted) 90%, transparent) !important; font-size: .76rem !important; white-space: nowrap; }
+html body .ai-fb-miss .act:hover { color: var(--accent) !important; }
+html body .ai-fb-miss .act:first-of-type { color: var(--accent) !important; font-weight: 600; }
+html body .ai-fb-note { margin: 0; padding: 0 12px 6px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); font-size: .7rem; color: color-mix(in srgb, var(--muted) 60%, transparent); }
+/* "הסתרה" beside a margin note and its short reply: a quiet eye and word, as its neighbours */
+.mn-hide { display: inline-flex; align-items: center; gap: 4px; flex: none; } .mn-hide .ic { width: 13px; height: 13px; fill: none; stroke: currentColor; }
+.mn-rbox .mn-hide { align-self: center; font-size: 0; padding: 4px; }   /* the margin column is narrow: the eye alone, the word on the pointer */
+.mn-rbox .mn-hide .ic { width: 15px; height: 15px; }
 /* the sources under an answer of עוזר AI ("מה שקראתי"): grey and quiet, but a link still looks like one, with the thin pale line every link
    in a message has (Moshe: "קו דק וחיוור קבוע"), here in the grey of the footer; it darkens a little under the pointer (30.11.2026) */
 html body .ai-foot .ai-read a, html body .ai-foot .ai-read a.ext-link { text-decoration: none; padding-bottom: 1px;
@@ -4407,17 +4423,20 @@ html body #dock .chat-panel > .bubbles { background: transparent !important; }
 .src-chip.pic-chip .chip-x { padding: 0 4px 0 6px; font-weight: 400; color: var(--muted); }
 .src-chip.pic-chip .chip-x:hover { color: var(--accent); }
 /* the spoiler, readable as a spoiler (Moshe 29.11.2026, "ספוילר קריא, בטשטוש קל ולחיצה"): the hidden words in their place, lightly
-   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur */
+   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur.
+   Open, they read as the message itself, with no ground behind them (Yossi 28.11, "קשה מדי לקריאה"; Moshe 30.11 chose "א") */
 .spoiler .spoil-btn { height: auto; padding: 0 2px; border: 0; background: transparent !important; color: color-mix(in srgb, var(--accent) 70%, var(--muted)); vertical-align: -1px; margin-inline-end: 3px; }
 .spoiler .spoil-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .spoiler .spoil-btn:hover, .spoiler.open .spoil-btn { color: var(--accent); }
 .spoiler .spoil-btn .ic { width: 1.05em; height: 1.05em; }
 .spoiler .spoil-txt, .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { display: inline; padding: 0 3px; border-radius: var(--r-s); box-decoration-break: clone; -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--accent) 7%, transparent); animation: none !important; }
-.spoiler:not(.open) > .spoil-txt { filter: blur(.32em); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  background: color-mix(in srgb, var(--accent) 4%, transparent); animation: none !important; }
+.spoiler.open > .spoil-txt { padding: 0; background: transparent; }
+.spoiler:not(.open) > .spoil-txt { filter: blur(.2em); cursor: pointer; user-select: none; -webkit-user-select: none; }
 .spoiler:not(.open) > .spoil-txt * { pointer-events: none; }
-.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.27em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.16em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
 div.spoiler.blk > .spoil-txt, div.spoiler.blk.open > .spoil-txt { display: block; margin-top: 2px; padding: 8px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); white-space: pre-wrap; }
+div.spoiler.blk.open > .spoil-txt { padding: 4px 12px; background: transparent; }
 div.spoiler.blk > .spoil-txt.att-spoil { display: inline-block; padding: 0; border: 0; background: none; overflow: hidden; border-radius: var(--r-s); white-space: normal; filter: none; }
 .spoiler:not(.open) > .att-spoil img { filter: blur(18px); transform: scale(1.06); }
 .spoiler .att-spoil img { transition: filter var(--m-base) var(--m-out), transform var(--m-base) var(--m-out); }
@@ -7117,7 +7136,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       h("button", { class: "act" + (on && on.helped === false ? " on" : ""), type: "button", "aria-pressed": on && on.helped === false ? "true" : "false", onclick: function () { mark(false); } }, thumb(true), "לא עזר"),
       on && on.sent ? h("span", { class: "ai-fb-thanks", text: "תודה, זה הגיע להנהלה." }) : null);
     if (AI_FB.open !== key || !on || on.helped !== false || on.sent) return row;
-    var inp = h("input", { type: "text", maxlength: 600, placeholder: "מה היה חסר? אפשר גם לא לכתוב", "aria-label": "מה היה חסר", value: AI_FB.text[key] || "",
+    var inp = h("input", { type: "text", maxlength: 600, placeholder: "במילה או שתיים, אם תרצה", "aria-label": "מה היה חסר", value: AI_FB.text[key] || "",
       oninput: function (e) { AI_FB.text[key] = e.target.value; },
       onkeydown: function (e) { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } if (e.key === "Escape") { AI_FB.open = null; redraw(); } } });
     function send() {
@@ -11953,7 +11972,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           h("b", { class: "event-title", text: e.title }),
           h("span", { class: "where", text: heDate(e.ts) + " · " + hm(e.ts) + " · " + e.place }),
           e.invited ? h("span", { class: "chip lock", style: "align-self:flex-start", text: "לחברים נבחרים · " + e.invited.length + " מוזמנים" }) : null,
-          e.desc ? h("p", { text: e.desc }) : null,
+          e.desc ? spoilPlain(h("p"), e.desc) : null,   // "||…||" in the details is a spoiler, as in a message (Moshe 30.11.2026)
           h("div", { class: "row" },
             going.length ? avatars(going) : null,
             h("span", { class: "where", text: (going.length ? (going.length === 1 ? "חבר אחד אישר הגעה" : going.length + " אישרו הגעה") : "עוד אין אישורי הגעה") + (maybe.length ? " · " + (maybe.length === 1 ? "אחד עוד לא יודע" : maybe.length + " עוד לא יודעים") : "") + (notGoing.length ? " · " + (notGoing.length === 1 ? "אחד לא יוכל" : notGoing.length + " לא יוכלו") : "") }),
@@ -13887,6 +13906,15 @@ function renderThreadBody(s, t) {
         more === 1 ? "עוד תגובה אחת" : "עוד " + more + " תגובות") : null,
       open ? mnReplyBox(n) : null);
   }
+  // "הסתרה" beside a note and its short reply (Moshe 30.11.2026): the chosen words, or a sample to type over, between "||" as a spoiler
+  function mnHideBtn(ta) {
+    return h("button", { class: "act mn-hide", type: "button", title: "הסתרה: טקסט שנחשף בלחיצה", "aria-label": "הסתרה", onmousedown: function (e) { e.preventDefault(); },
+      onclick: function () {
+        var a = ta.selectionStart || 0, z = ta.selectionEnd || 0, v = ta.value, w = v.slice(a, z) || "טקסט מוסתר";
+        ta.value = v.slice(0, a) + "||" + w + "||" + v.slice(z); ta.focus(); ta.setSelectionRange(a + 2, a + 2 + w.length);
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+      } }, icon("eye"), "הסתרה");
+  }
   function mnReplyBox(n) {
     var ta = h("textarea", { class: "mn-rta", rows: 1, maxlength: String(MN_REPLY_MAX), placeholder: "תגובה קצרה…", title: "Enter לשליחה, Shift+Enter לשורה חדשה", "aria-label": "תגובה על ההערה" });
     ta.value = (ui.mnReplyText || {})[n.id] || "";
@@ -13901,22 +13929,33 @@ function renderThreadBody(s, t) {
       ui.mnReply = null; save(); renderMain();
     }
     mnKeys(ta, send, close);
-    return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
+    return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), mnHideBtn(ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
   }
-  // a note's words as they were written, with a tagged member drawn as a tag (only the tags: a note has no other marks)
+  // a note's words as they were written, with a tagged member drawn as a tag, and hidden words "||…||" as the spoiler of a message
+  // (Moshe 30.11.2026: the spoiler in the margin notes too); no other marks
   function mnText(text) {
-    var box = h("div", { class: "mn-text" }), s = String(text || ""), at = 0, m;
-    if (!mentionAlt()) { box.textContent = s; return box; }
+    var box = h("div", { class: "mn-text" }), s = String(text || ""), sp = /\|\|((?:(?!\|\|)[^\n])+)\|\|/g, at = 0, m;
+    while ((m = sp.exec(s))) {
+      if (m.index > at) mnTags(box, s.slice(at, m.index));
+      box.appendChild(spoilerEl(mnTags(h("span", { class: "spoil-txt" }), m[1]), false));
+      at = sp.lastIndex;
+    }
+    if (at < s.length) mnTags(box, s.slice(at));
+    return box;
+  }
+  function mnTags(el, s) {
+    var at = 0, m;
+    if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
       var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
-      if (m.index > at) box.appendChild(document.createTextNode(s.slice(at, m.index)));
-      box.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
+      if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
+      el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
       at = re.lastIndex;
     }
-    if (at < s.length) box.appendChild(document.createTextNode(s.slice(at)));
-    return box;
+    if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
+    return el;
   }
   function mnComposer(p, d) {
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), placeholder: "מה המשפט הזה מעורר אצלך… (@ כדי לתייג)", "aria-label": "הערה בשוליים" });
@@ -13953,7 +13992,7 @@ function renderThreadBody(s, t) {
     [30, 160, 420].forEach(function (ms) { setTimeout(grab, ms); }); setTimeout(function () { d.focused = true; }, 450);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
-      h("div", { class: "mn-row" }, cnt, h("span", { class: "spacer" }),
+      h("div", { class: "mn-row" }, mnHideBtn(ta), cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn btn-main sm mn-add", type: "button", onclick: add }, "הוספה")));
   }
@@ -20734,6 +20773,17 @@ function renderThreadBody(s, t) {
   function openSiteHash(hash, e) {
     if (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); }
     if (location.hash === hash) openFromHash(); else location.hash = hash;
+  }
+  // plain words with "||hidden||" in them as spoilers, and nothing else read as a mark (an event's details, Moshe 30.11.2026)
+  function spoilPlain(el, s) {
+    var re = /\|\|((?:(?!\|\|)[^\n])+)\|\|/g, at = 0, m; s = String(s || "");
+    while ((m = re.exec(s))) {
+      if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
+      el.appendChild(spoilerEl(h("span", { class: "spoil-txt", text: m[1] }), false));
+      at = re.lastIndex;
+    }
+    if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
+    return el;
   }
   // the spoiler itself, around words (inline) or around lines (block: spoilParts, Moshe 13.11.2026)
   function spoilerEl(txt, block) {

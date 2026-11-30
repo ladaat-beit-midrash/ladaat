@@ -424,6 +424,22 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "מה היה חסר?" after "לא עזר" (Moshe 30.11.2026, "לשפר עיצוב משמעותית", chose "ב"): a quiet margin note under the answer, in the
+   language of "מה שקראתי": a thin blue-grey line at its side, a small italic heading, a field on a hairline, "שליחה" in blue words and
+   "לא עכשיו" in grey, and "רק ההנהלה רואה את זה." inside the same line */
+html body .ai-fb-miss { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 8px; padding: 6px 12px 2px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+html body .ai-fb-miss::before { content: "מה היה חסר?"; flex-basis: 100%; font: italic .8rem var(--f-display); color: color-mix(in srgb, var(--muted) 85%, transparent); }
+html body .ai-fb-miss input { flex: 1 1 220px; max-width: 300px; font: .84rem var(--f-body); padding: 3px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--muted) 22%, transparent) !important; border-radius: 0; background: transparent; box-shadow: none !important; outline: none !important; }
+html body .ai-fb-miss input:focus { border-bottom-color: color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+html body .ai-fb-miss input::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); font-style: italic; }
+html body .ai-fb-miss .act { color: color-mix(in srgb, var(--muted) 90%, transparent) !important; font-size: .76rem !important; white-space: nowrap; }
+html body .ai-fb-miss .act:hover { color: var(--accent) !important; }
+html body .ai-fb-miss .act:first-of-type { color: var(--accent) !important; font-weight: 600; }
+html body .ai-fb-note { margin: 0; padding: 0 12px 6px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 22%, transparent); font-size: .7rem; color: color-mix(in srgb, var(--muted) 60%, transparent); }
+/* "הסתרה" beside a margin note and its short reply: a quiet eye and word, as its neighbours */
+.mn-hide { display: inline-flex; align-items: center; gap: 4px; flex: none; } .mn-hide .ic { width: 13px; height: 13px; fill: none; stroke: currentColor; }
+.mn-rbox .mn-hide { align-self: center; font-size: 0; padding: 4px; }   /* the margin column is narrow: the eye alone, the word on the pointer */
+.mn-rbox .mn-hide .ic { width: 15px; height: 15px; }
 /* the sources under an answer of עוזר AI ("מה שקראתי"): grey and quiet, but a link still looks like one, with the thin pale line every link
    in a message has (Moshe: "קו דק וחיוור קבוע"), here in the grey of the footer; it darkens a little under the pointer (30.11.2026) */
 html body .ai-foot .ai-read a, html body .ai-foot .ai-read a.ext-link { text-decoration: none; padding-bottom: 1px;
@@ -446,17 +462,20 @@ html body #dock .chat-panel > .bubbles { background: transparent !important; }
 .src-chip.pic-chip .chip-x { padding: 0 4px 0 6px; font-weight: 400; color: var(--muted); }
 .src-chip.pic-chip .chip-x:hover { color: var(--accent); }
 /* the spoiler, readable as a spoiler (Moshe 29.11.2026, "ספוילר קריא, בטשטוש קל ולחיצה"): the hidden words in their place, lightly
-   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur */
+   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur.
+   Open, they read as the message itself, with no ground behind them (Yossi 28.11, "קשה מדי לקריאה"; Moshe 30.11 chose "א") */
 .spoiler .spoil-btn { height: auto; padding: 0 2px; border: 0; background: transparent !important; color: color-mix(in srgb, var(--accent) 70%, var(--muted)); vertical-align: -1px; margin-inline-end: 3px; }
 .spoiler .spoil-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .spoiler .spoil-btn:hover, .spoiler.open .spoil-btn { color: var(--accent); }
 .spoiler .spoil-btn .ic { width: 1.05em; height: 1.05em; }
 .spoiler .spoil-txt, .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { display: inline; padding: 0 3px; border-radius: var(--r-s); box-decoration-break: clone; -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--accent) 7%, transparent); animation: none !important; }
-.spoiler:not(.open) > .spoil-txt { filter: blur(.32em); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  background: color-mix(in srgb, var(--accent) 4%, transparent); animation: none !important; }
+.spoiler.open > .spoil-txt { padding: 0; background: transparent; }
+.spoiler:not(.open) > .spoil-txt { filter: blur(.2em); cursor: pointer; user-select: none; -webkit-user-select: none; }
 .spoiler:not(.open) > .spoil-txt * { pointer-events: none; }
-.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.27em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.16em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
 div.spoiler.blk > .spoil-txt, div.spoiler.blk.open > .spoil-txt { display: block; margin-top: 2px; padding: 8px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); white-space: pre-wrap; }
+div.spoiler.blk.open > .spoil-txt { padding: 4px 12px; background: transparent; }
 div.spoiler.blk > .spoil-txt.att-spoil { display: inline-block; padding: 0; border: 0; background: none; overflow: hidden; border-radius: var(--r-s); white-space: normal; filter: none; }
 .spoiler:not(.open) > .att-spoil img { filter: blur(18px); transform: scale(1.06); }
 .spoiler .att-spoil img { transition: filter var(--m-base) var(--m-out), transform var(--m-base) var(--m-out); }

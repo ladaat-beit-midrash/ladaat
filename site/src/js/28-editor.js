@@ -700,6 +700,17 @@
     if (e) { if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; e.preventDefault(); e.stopPropagation(); }
     if (location.hash === hash) openFromHash(); else location.hash = hash;
   }
+  // plain words with "||hidden||" in them as spoilers, and nothing else read as a mark (an event's details, Moshe 30.11.2026)
+  function spoilPlain(el, s) {
+    var re = /\|\|((?:(?!\|\|)[^\n])+)\|\|/g, at = 0, m; s = String(s || "");
+    while ((m = re.exec(s))) {
+      if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
+      el.appendChild(spoilerEl(h("span", { class: "spoil-txt", text: m[1] }), false));
+      at = re.lastIndex;
+    }
+    if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
+    return el;
+  }
   // the spoiler itself, around words (inline) or around lines (block: spoilParts, Moshe 13.11.2026)
   function spoilerEl(txt, block) {
     var sp = h(block ? "div" : "span", { class: "spoiler" + (block ? " blk" : "") });

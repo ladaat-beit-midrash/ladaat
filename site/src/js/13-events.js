@@ -52,7 +52,7 @@
           h("b", { class: "event-title", text: e.title }),
           h("span", { class: "where", text: heDate(e.ts) + " · " + hm(e.ts) + " · " + e.place }),
           e.invited ? h("span", { class: "chip lock", style: "align-self:flex-start", text: "לחברים נבחרים · " + e.invited.length + " מוזמנים" }) : null,
-          e.desc ? h("p", { text: e.desc }) : null,
+          e.desc ? spoilPlain(h("p"), e.desc) : null,   // "||…||" in the details is a spoiler, as in a message (Moshe 30.11.2026)
           h("div", { class: "row" },
             going.length ? avatars(going) : null,
             h("span", { class: "where", text: (going.length ? (going.length === 1 ? "חבר אחד אישר הגעה" : going.length + " אישרו הגעה") : "עוד אין אישורי הגעה") + (maybe.length ? " · " + (maybe.length === 1 ? "אחד עוד לא יודע" : maybe.length + " עוד לא יודעים") : "") + (notGoing.length ? " · " + (notGoing.length === 1 ? "אחד לא יוכל" : notGoing.length + " לא יוכלו") : "") }),
