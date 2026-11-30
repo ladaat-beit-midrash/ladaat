@@ -262,6 +262,8 @@ async function geminiFetch(g: Gate, model: string, payload: Record<string, unkno
     try { await takeGemini(g, model, tokens, last, k.n, keys.length); }
     catch (e) { if (!last && e instanceof AIError && (e.code === "model_day" || e.code === "rate_limited")) continue; throw e; }
     let r = await send(k.key);
+    // Google's own reason for a refusal, in the log (30.11.2026: our gate had counted 8 calls, and Google still answered 429): never the key
+    if (r.status === 429 || r.status === 503) { const why = await r.clone().text().catch(() => ""); console.log("gemini " + r.status + " key " + k.n + " " + model + ": " + why.replace(/AIza[\w-]+/g, "").replace(/\s+/g, " ").slice(0, 300)); }
     if ((r.status === 429 || r.status === 503) && !last) { await r.body?.cancel(); continue; }
     if ((r.status === 429 || r.status === 503) && (g as any).noWait) { await r.body?.cancel(); throw new AIError("rate_limited", "העוזר עמוס כרגע. נסה שוב בעוד דקה."); }
     if (r.status === 429 || r.status === 503) { await r.body?.cancel(); (g as any).waited = ((g as any).waited || 0) + 5000; await wait(5000); await takeGemini(g, model, tokens, true, k.n, keys.length); r = await send(k.key); }
