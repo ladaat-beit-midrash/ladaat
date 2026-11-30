@@ -1,0 +1,2252 @@
+{
+ "meta": {
+  "file": "תנך-ומדרש-ומוסר.json",
+  "domain": "tanach",
+  "layers": [
+   2,
+   3
+  ],
+  "owner": "עוזר AI: מקורות וחיפוש",
+  "approver": "בודק ג",
+  "approved": false,
+  "updated": "2026-11-30",
+  "_doc": "תנ״ך ומפרשיו, מדרש ומוסר. כל ספר נבדק מול ספריא עצמה (/api/v2/raw/index, ומקום לדוגמה ב-/api/v3/texts עם טקסט עברי ו-heRef), דרך אתר הניסיון (pg_net), ומול קטלוג אוצריא והכותרות בקובץ עצמו. כל שורה ב-index: הביטוי נמצא בלשון המקום. שום שורה מהזיכרון. הבונים: משרד\\זמני\\מפה-תנך-בונה.js, מפה-תנך-שאלות.js, מפה-תנך-כתיבה.js"
+ },
+ "books": [
+  {
+   "id": "genesis",
+   "he": "בראשית",
+   "aliases": [],
+   "sefaria": "Genesis",
+   "sefariaPath": "Tanakh/Torah/Genesis",
+   "otzaria": "תנך/תורה/בראשית.txt",
+   "refForm": "Genesis {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Genesis 1:1 נפתח עם טקסט (בראשית א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "exodus",
+   "he": "שמות",
+   "aliases": [],
+   "sefaria": "Exodus",
+   "sefariaPath": "Tanakh/Torah/Exodus",
+   "otzaria": "תנך/תורה/שמות.txt",
+   "refForm": "Exodus {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Exodus 1:1 נפתח עם טקסט (שמות א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "leviticus",
+   "he": "ויקרא",
+   "aliases": [],
+   "sefaria": "Leviticus",
+   "sefariaPath": "Tanakh/Torah/Leviticus",
+   "otzaria": "תנך/תורה/ויקרא.txt",
+   "refForm": "Leviticus {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Leviticus 1:1 נפתח עם טקסט (ויקרא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "numbers",
+   "he": "במדבר",
+   "aliases": [],
+   "sefaria": "Numbers",
+   "sefariaPath": "Tanakh/Torah/Numbers",
+   "otzaria": "תנך/תורה/במדבר.txt",
+   "refForm": "Numbers {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Numbers 1:1 נפתח עם טקסט (במדבר א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "deuteronomy",
+   "he": "דברים",
+   "aliases": [],
+   "sefaria": "Deuteronomy",
+   "sefariaPath": "Tanakh/Torah/Deuteronomy",
+   "otzaria": "תנך/תורה/דברים.txt",
+   "refForm": "Deuteronomy {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Deuteronomy 1:1 נפתח עם טקסט (דברים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "joshua",
+   "he": "יהושע",
+   "aliases": [],
+   "sefaria": "Joshua",
+   "sefariaPath": "Tanakh/Prophets/Joshua",
+   "otzaria": "תנך/נביאים/יהושע.txt",
+   "refForm": "Joshua {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Joshua 1:1 נפתח עם טקסט (יהושע א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "judges",
+   "he": "שופטים",
+   "aliases": [],
+   "sefaria": "Judges",
+   "sefariaPath": "Tanakh/Prophets/Judges",
+   "otzaria": "תנך/נביאים/שופטים.txt",
+   "refForm": "Judges {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Judges 1:1 נפתח עם טקסט (שופטים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "i-samuel",
+   "he": "שמואל א",
+   "aliases": [],
+   "sefaria": "I Samuel",
+   "sefariaPath": "Tanakh/Prophets/I Samuel",
+   "otzaria": "תנך/נביאים/שמואל א.txt",
+   "refForm": "I Samuel {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-I Samuel 1:1 נפתח עם טקסט (שמואל א א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ii-samuel",
+   "he": "שמואל ב",
+   "aliases": [],
+   "sefaria": "II Samuel",
+   "sefariaPath": "Tanakh/Prophets/II Samuel",
+   "otzaria": "תנך/נביאים/שמואל ב.txt",
+   "refForm": "II Samuel {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-II Samuel 1:1 נפתח עם טקסט (שמואל ב א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "i-kings",
+   "he": "מלכים א",
+   "aliases": [],
+   "sefaria": "I Kings",
+   "sefariaPath": "Tanakh/Prophets/I Kings",
+   "otzaria": "תנך/נביאים/מלכים א.txt",
+   "refForm": "I Kings {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-I Kings 1:1 נפתח עם טקסט (מלכים א א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ii-kings",
+   "he": "מלכים ב",
+   "aliases": [],
+   "sefaria": "II Kings",
+   "sefariaPath": "Tanakh/Prophets/II Kings",
+   "otzaria": "תנך/נביאים/מלכים ב.txt",
+   "refForm": "II Kings {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-II Kings 1:1 נפתח עם טקסט (מלכים ב א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "isaiah",
+   "he": "ישעיהו",
+   "aliases": [],
+   "sefaria": "Isaiah",
+   "sefariaPath": "Tanakh/Prophets/Isaiah",
+   "otzaria": "תנך/נביאים/ישעיהו.txt",
+   "refForm": "Isaiah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Isaiah 1:1 נפתח עם טקסט (ישעיהו א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "jeremiah",
+   "he": "ירמיהו",
+   "aliases": [],
+   "sefaria": "Jeremiah",
+   "sefariaPath": "Tanakh/Prophets/Jeremiah",
+   "otzaria": "תנך/נביאים/ירמיהו.txt",
+   "refForm": "Jeremiah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Jeremiah 1:1 נפתח עם טקסט (ירמיהו א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ezekiel",
+   "he": "יחזקאל",
+   "aliases": [],
+   "sefaria": "Ezekiel",
+   "sefariaPath": "Tanakh/Prophets/Ezekiel",
+   "otzaria": "תנך/נביאים/יחזקאל.txt",
+   "refForm": "Ezekiel {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ezekiel 1:1 נפתח עם טקסט (יחזקאל א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "hosea",
+   "he": "הושע",
+   "aliases": [],
+   "sefaria": "Hosea",
+   "sefariaPath": "Tanakh/Prophets/Hosea",
+   "otzaria": "תנך/נביאים/הושע.txt",
+   "refForm": "Hosea {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Hosea 1:1 נפתח עם טקסט (הושע א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "joel",
+   "he": "יואל",
+   "aliases": [],
+   "sefaria": "Joel",
+   "sefariaPath": "Tanakh/Prophets/Joel",
+   "otzaria": "תנך/נביאים/יואל.txt",
+   "refForm": "Joel {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Joel 1:1 נפתח עם טקסט (יואל א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "amos",
+   "he": "עמוס",
+   "aliases": [],
+   "sefaria": "Amos",
+   "sefariaPath": "Tanakh/Prophets/Amos",
+   "otzaria": "תנך/נביאים/עמוס.txt",
+   "refForm": "Amos {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Amos 1:1 נפתח עם טקסט (עמוס א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "obadiah",
+   "he": "עובדיה",
+   "aliases": [],
+   "sefaria": "Obadiah",
+   "sefariaPath": "Tanakh/Prophets/Obadiah",
+   "otzaria": "תנך/נביאים/עובדיה.txt",
+   "refForm": "Obadiah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Obadiah 1:1 נפתח עם טקסט (עובדיה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "jonah",
+   "he": "יונה",
+   "aliases": [],
+   "sefaria": "Jonah",
+   "sefariaPath": "Tanakh/Prophets/Jonah",
+   "otzaria": "תנך/נביאים/יונה.txt",
+   "refForm": "Jonah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Jonah 1:1 נפתח עם טקסט (יונה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "micah",
+   "he": "מיכה",
+   "aliases": [],
+   "sefaria": "Micah",
+   "sefariaPath": "Tanakh/Prophets/Micah",
+   "otzaria": "תנך/נביאים/מיכה.txt",
+   "refForm": "Micah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Micah 1:1 נפתח עם טקסט (מיכה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "nahum",
+   "he": "נחום",
+   "aliases": [],
+   "sefaria": "Nahum",
+   "sefariaPath": "Tanakh/Prophets/Nahum",
+   "otzaria": "תנך/נביאים/נחום.txt",
+   "refForm": "Nahum {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Nahum 1:1 נפתח עם טקסט (נחום א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "habakkuk",
+   "he": "חבקוק",
+   "aliases": [],
+   "sefaria": "Habakkuk",
+   "sefariaPath": "Tanakh/Prophets/Habakkuk",
+   "otzaria": "תנך/נביאים/חבקוק.txt",
+   "refForm": "Habakkuk {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Habakkuk 1:1 נפתח עם טקסט (חבקוק א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "zephaniah",
+   "he": "צפניה",
+   "aliases": [],
+   "sefaria": "Zephaniah",
+   "sefariaPath": "Tanakh/Prophets/Zephaniah",
+   "otzaria": "תנך/נביאים/צפניה.txt",
+   "refForm": "Zephaniah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Zephaniah 1:1 נפתח עם טקסט (צפניה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "haggai",
+   "he": "חגי",
+   "aliases": [],
+   "sefaria": "Haggai",
+   "sefariaPath": "Tanakh/Prophets/Haggai",
+   "otzaria": "תנך/נביאים/חגי.txt",
+   "refForm": "Haggai {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Haggai 1:1 נפתח עם טקסט (חגי א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "zechariah",
+   "he": "זכריה",
+   "aliases": [],
+   "sefaria": "Zechariah",
+   "sefariaPath": "Tanakh/Prophets/Zechariah",
+   "otzaria": "תנך/נביאים/זכריה.txt",
+   "refForm": "Zechariah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Zechariah 1:1 נפתח עם טקסט (זכריה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "malachi",
+   "he": "מלאכי",
+   "aliases": [],
+   "sefaria": "Malachi",
+   "sefariaPath": "Tanakh/Prophets/Malachi",
+   "otzaria": "תנך/נביאים/מלאכי.txt",
+   "refForm": "Malachi {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malachi 1:1 נפתח עם טקסט (מלאכי א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "psalms",
+   "he": "תהילים",
+   "aliases": [],
+   "sefaria": "Psalms",
+   "sefariaPath": "Tanakh/Writings/Psalms",
+   "otzaria": "תנך/כתובים/תהילים.txt",
+   "refForm": "Psalms {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Psalms 1:1 נפתח עם טקסט (תהילים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "proverbs",
+   "he": "משלי",
+   "aliases": [],
+   "sefaria": "Proverbs",
+   "sefariaPath": "Tanakh/Writings/Proverbs",
+   "otzaria": "תנך/כתובים/משלי.txt",
+   "refForm": "Proverbs {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Proverbs 1:1 נפתח עם טקסט (משלי א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "job",
+   "he": "איוב",
+   "aliases": [],
+   "sefaria": "Job",
+   "sefariaPath": "Tanakh/Writings/Job",
+   "otzaria": "תנך/כתובים/איוב.txt",
+   "refForm": "Job {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Job 1:1 נפתח עם טקסט (איוב א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "song-of-songs",
+   "he": "שיר השירים",
+   "aliases": [],
+   "sefaria": "Song of Songs",
+   "sefariaPath": "Tanakh/Writings/Song of Songs",
+   "otzaria": "תנך/כתובים/שיר השירים.txt",
+   "refForm": "Song of Songs {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Song of Songs 1:1 נפתח עם טקסט (שיר השירים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ruth",
+   "he": "רות",
+   "aliases": [],
+   "sefaria": "Ruth",
+   "sefariaPath": "Tanakh/Writings/Ruth",
+   "otzaria": "תנך/כתובים/רות.txt",
+   "refForm": "Ruth {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ruth 1:1 נפתח עם טקסט (רות א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "lamentations",
+   "he": "איכה",
+   "aliases": [],
+   "sefaria": "Lamentations",
+   "sefariaPath": "Tanakh/Writings/Lamentations",
+   "otzaria": "תנך/כתובים/איכה.txt",
+   "refForm": "Lamentations {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Lamentations 1:1 נפתח עם טקסט (איכה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ecclesiastes",
+   "he": "קהלת",
+   "aliases": [],
+   "sefaria": "Ecclesiastes",
+   "sefariaPath": "Tanakh/Writings/Ecclesiastes",
+   "otzaria": "תנך/כתובים/קהלת.txt",
+   "refForm": "Ecclesiastes {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ecclesiastes 1:1 נפתח עם טקסט (קהלת א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "esther",
+   "he": "אסתר",
+   "aliases": [],
+   "sefaria": "Esther",
+   "sefariaPath": "Tanakh/Writings/Esther",
+   "otzaria": "תנך/כתובים/אסתר.txt",
+   "refForm": "Esther {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Esther 1:1 נפתח עם טקסט (אסתר א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "daniel",
+   "he": "דניאל",
+   "aliases": [],
+   "sefaria": "Daniel",
+   "sefariaPath": "Tanakh/Writings/Daniel",
+   "otzaria": "תנך/כתובים/דניאל.txt",
+   "refForm": "Daniel {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Daniel 1:1 נפתח עם טקסט (דניאל א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ezra",
+   "he": "עזרא",
+   "aliases": [],
+   "sefaria": "Ezra",
+   "sefariaPath": "Tanakh/Writings/Ezra",
+   "otzaria": "תנך/כתובים/עזרא.txt",
+   "refForm": "Ezra {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ezra 1:1 נפתח עם טקסט (עזרא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "nehemiah",
+   "he": "נחמיה",
+   "aliases": [],
+   "sefaria": "Nehemiah",
+   "sefariaPath": "Tanakh/Writings/Nehemiah",
+   "otzaria": "תנך/כתובים/נחמיה.txt",
+   "refForm": "Nehemiah {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Nehemiah 1:1 נפתח עם טקסט (נחמיה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "i-chronicles",
+   "he": "דברי הימים א",
+   "aliases": [],
+   "sefaria": "I Chronicles",
+   "sefariaPath": "Tanakh/Writings/I Chronicles",
+   "otzaria": "תנך/כתובים/דברי הימים א.txt",
+   "refForm": "I Chronicles {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-I Chronicles 1:1 נפתח עם טקסט (דברי הימים א א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "ii-chronicles",
+   "he": "דברי הימים ב",
+   "aliases": [],
+   "sefaria": "II Chronicles",
+   "sefariaPath": "Tanakh/Writings/II Chronicles",
+   "otzaria": "תנך/כתובים/דברי הימים ב.txt",
+   "refForm": "II Chronicles {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-II Chronicles 1:1 נפתח עם טקסט (דברי הימים ב א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "תנ״ך"
+  },
+  {
+   "id": "rashi-on-genesis",
+   "he": "רש״י על בראשית",
+   "aliases": [
+    "רשי על בראשית"
+   ],
+   "sefaria": "Rashi on Genesis",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Rashi/Torah/Rashi on Genesis",
+   "otzaria": "תנך/ראשונים/רשי/תורה/רשי על בראשית.txt",
+   "refForm": "Rashi on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Rashi on Genesis 1:1 נפתח עם טקסט (רש\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Rashi"
+  },
+  {
+   "id": "rashi-on-exodus",
+   "he": "רש״י על שמות",
+   "aliases": [
+    "רשי על שמות"
+   ],
+   "sefaria": "Rashi on Exodus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Rashi/Torah/Rashi on Exodus",
+   "otzaria": "תנך/ראשונים/רשי/תורה/רשי על שמות.txt",
+   "refForm": "Rashi on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Rashi on Exodus 1:1 נפתח עם טקסט (רש\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Rashi"
+  },
+  {
+   "id": "rashi-on-leviticus",
+   "he": "רש״י על ויקרא",
+   "aliases": [
+    "רשי על ויקרא"
+   ],
+   "sefaria": "Rashi on Leviticus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Rashi/Torah/Rashi on Leviticus",
+   "otzaria": "תנך/ראשונים/רשי/תורה/רשי על ויקרא.txt",
+   "refForm": "Rashi on Leviticus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Rashi on Leviticus 1:1 נפתח עם טקסט (רש\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Rashi"
+  },
+  {
+   "id": "rashi-on-numbers",
+   "he": "רש״י על במדבר",
+   "aliases": [
+    "רשי על במדבר"
+   ],
+   "sefaria": "Rashi on Numbers",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Rashi/Torah/Rashi on Numbers",
+   "otzaria": "תנך/ראשונים/רשי/תורה/רשי על במדבר.txt",
+   "refForm": "Rashi on Numbers {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Rashi on Numbers 1:1 נפתח עם טקסט (רש\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Rashi"
+  },
+  {
+   "id": "rashi-on-deuteronomy",
+   "he": "רש״י על דברים",
+   "aliases": [
+    "רשי על דברים"
+   ],
+   "sefaria": "Rashi on Deuteronomy",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Rashi/Torah/Rashi on Deuteronomy",
+   "otzaria": "תנך/ראשונים/רשי/תורה/רשי על דברים.txt",
+   "refForm": "Rashi on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Rashi on Deuteronomy 1:1 נפתח עם טקסט (רש\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Rashi"
+  },
+  {
+   "id": "ramban-on-genesis",
+   "he": "רמב״ן על בראשית",
+   "aliases": [
+    "רמבן על בראשית"
+   ],
+   "sefaria": "Ramban on Genesis",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ramban/Torah/Ramban on Genesis",
+   "otzaria": "תנך/ראשונים/רמבן/תורה/רמבן על בראשית.txt",
+   "refForm": "Ramban on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ramban on Genesis 1:1 נפתח עם טקסט (רמב\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ramban"
+  },
+  {
+   "id": "ramban-on-exodus",
+   "he": "רמב״ן על שמות",
+   "aliases": [
+    "רמבן על שמות"
+   ],
+   "sefaria": "Ramban on Exodus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ramban/Torah/Ramban on Exodus",
+   "otzaria": "תנך/ראשונים/רמבן/תורה/רמבן על שמות.txt",
+   "refForm": "Ramban on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ramban on Exodus 1:1 נפתח עם טקסט (רמב\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ramban"
+  },
+  {
+   "id": "ramban-on-leviticus",
+   "he": "רמב״ן על ויקרא",
+   "aliases": [
+    "רמבן על ויקרא"
+   ],
+   "sefaria": "Ramban on Leviticus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ramban/Torah/Ramban on Leviticus",
+   "otzaria": "תנך/ראשונים/רמבן/תורה/רמבן על ויקרא.txt",
+   "refForm": "Ramban on Leviticus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ramban on Leviticus 1:1 נפתח עם טקסט (רמב\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ramban"
+  },
+  {
+   "id": "ramban-on-numbers",
+   "he": "רמב״ן על במדבר",
+   "aliases": [
+    "רמבן על במדבר"
+   ],
+   "sefaria": "Ramban on Numbers",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ramban/Torah/Ramban on Numbers",
+   "otzaria": "תנך/ראשונים/רמבן/תורה/רמבן על במדבר.txt",
+   "refForm": "Ramban on Numbers {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ramban on Numbers 1:1 נפתח עם טקסט (רמב\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ramban"
+  },
+  {
+   "id": "ramban-on-deuteronomy",
+   "he": "רמב״ן על דברים",
+   "aliases": [
+    "רמבן על דברים"
+   ],
+   "sefaria": "Ramban on Deuteronomy",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ramban/Torah/Ramban on Deuteronomy",
+   "otzaria": "תנך/ראשונים/רמבן/תורה/רמבן על דברים.txt",
+   "refForm": "Ramban on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ramban on Deuteronomy 1:1 נפתח עם טקסט (רמב\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ramban"
+  },
+  {
+   "id": "ibn-ezra-on-genesis",
+   "he": "אבן עזרא על בראשית",
+   "aliases": [],
+   "sefaria": "Ibn Ezra on Genesis",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ibn Ezra/Torah/Ibn Ezra on Genesis",
+   "otzaria": "תנך/ראשונים/אבן עזרא/תורה/אבן עזרא על בראשית.txt",
+   "refForm": "Ibn Ezra on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ibn Ezra on Genesis 1:1 נפתח עם טקסט (אבן עזרא על בראשית א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ibn Ezra"
+  },
+  {
+   "id": "ibn-ezra-on-exodus",
+   "he": "אבן עזרא על שמות",
+   "aliases": [],
+   "sefaria": "Ibn Ezra on Exodus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ibn Ezra/Torah/Ibn Ezra on Exodus",
+   "otzaria": "תנך/ראשונים/אבן עזרא/תורה/אבן עזרא על שמות.txt",
+   "refForm": "Ibn Ezra on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ibn Ezra on Exodus 1:1 נפתח עם טקסט (אבן עזרא על שמות א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ibn Ezra"
+  },
+  {
+   "id": "ibn-ezra-on-leviticus",
+   "he": "אבן עזרא על ויקרא",
+   "aliases": [],
+   "sefaria": "Ibn Ezra on Leviticus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ibn Ezra/Torah/Ibn Ezra on Leviticus",
+   "otzaria": "תנך/ראשונים/אבן עזרא/תורה/אבן עזרא על ויקרא.txt",
+   "refForm": "Ibn Ezra on Leviticus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ibn Ezra on Leviticus 1:1 נפתח עם טקסט (אבן עזרא על ויקרא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ibn Ezra"
+  },
+  {
+   "id": "ibn-ezra-on-numbers",
+   "he": "אבן עזרא על במדבר",
+   "aliases": [],
+   "sefaria": "Ibn Ezra on Numbers",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ibn Ezra/Torah/Ibn Ezra on Numbers",
+   "otzaria": "תנך/ראשונים/אבן עזרא/תורה/אבן עזרא על במדבר.txt",
+   "refForm": "Ibn Ezra on Numbers {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ibn Ezra on Numbers 1:1 נפתח עם טקסט (אבן עזרא על במדבר א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ibn Ezra"
+  },
+  {
+   "id": "ibn-ezra-on-deuteronomy",
+   "he": "אבן עזרא על דברים",
+   "aliases": [],
+   "sefaria": "Ibn Ezra on Deuteronomy",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Ibn Ezra/Torah/Ibn Ezra on Deuteronomy",
+   "otzaria": "תנך/ראשונים/אבן עזרא/תורה/אבן עזרא על דברים.txt",
+   "refForm": "Ibn Ezra on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Ibn Ezra on Deuteronomy 1:1 נפתח עם טקסט (אבן עזרא על דברים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Ibn Ezra"
+  },
+  {
+   "id": "sforno-on-genesis",
+   "he": "ספורנו על בראשית",
+   "aliases": [],
+   "sefaria": "Sforno on Genesis",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Sforno/Torah/Sforno on Genesis",
+   "otzaria": "תנך/ראשונים/ספורנו/תורה/ספורנו על בראשית.txt",
+   "refForm": "Sforno on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sforno on Genesis 1:1 נפתח עם טקסט (ספורנו על בראשית א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Sforno"
+  },
+  {
+   "id": "sforno-on-exodus",
+   "he": "ספורנו על שמות",
+   "aliases": [],
+   "sefaria": "Sforno on Exodus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Sforno/Torah/Sforno on Exodus",
+   "otzaria": "תנך/ראשונים/ספורנו/תורה/ספורנו על שמות.txt",
+   "refForm": "Sforno on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sforno on Exodus 1:1 נפתח עם טקסט (ספורנו על שמות א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Sforno"
+  },
+  {
+   "id": "sforno-on-leviticus",
+   "he": "ספורנו על ויקרא",
+   "aliases": [],
+   "sefaria": "Sforno on Leviticus",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Sforno/Torah/Sforno on Leviticus",
+   "otzaria": "תנך/ראשונים/ספורנו/תורה/ספורנו על ויקרא.txt",
+   "refForm": "Sforno on Leviticus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sforno on Leviticus 1:1 נפתח עם טקסט (ספורנו על ויקרא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Sforno"
+  },
+  {
+   "id": "sforno-on-deuteronomy",
+   "he": "ספורנו על דברים",
+   "aliases": [],
+   "sefaria": "Sforno on Deuteronomy",
+   "sefariaPath": "Tanakh/Rishonim on Tanakh/Sforno/Torah/Sforno on Deuteronomy",
+   "otzaria": "תנך/ראשונים/ספורנו/תורה/ספורנו על דברים.txt",
+   "refForm": "Sforno on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sforno on Deuteronomy 1:1 נפתח עם טקסט (ספורנו על דברים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Sforno"
+  },
+  {
+   "id": "or-hachaim-on-genesis",
+   "he": "אור החיים על בראשית",
+   "aliases": [],
+   "sefaria": "Or HaChaim on Genesis",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Genesis",
+   "otzaria": "תנך/אחרונים/אור החיים/תורה/אור החיים על בראשית.txt",
+   "refForm": "Or HaChaim on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Or HaChaim on Genesis 1:1 נפתח עם טקסט (אור החיים על בראשית א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Or HaChaim"
+  },
+  {
+   "id": "or-hachaim-on-exodus",
+   "he": "אור החיים על שמות",
+   "aliases": [],
+   "sefaria": "Or HaChaim on Exodus",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Exodus",
+   "otzaria": "תנך/אחרונים/אור החיים/תורה/אור החיים על שמות.txt",
+   "refForm": "Or HaChaim on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Or HaChaim on Exodus 1:1 נפתח עם טקסט (אור החיים על שמות א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Or HaChaim"
+  },
+  {
+   "id": "or-hachaim-on-leviticus",
+   "he": "אור החיים על ויקרא",
+   "aliases": [],
+   "sefaria": "Or HaChaim on Leviticus",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Leviticus",
+   "otzaria": "תנך/אחרונים/אור החיים/תורה/אור החיים על ויקרא.txt",
+   "refForm": "Or HaChaim on Leviticus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Or HaChaim on Leviticus 1:1 נפתח עם טקסט (אור החיים על ויקרא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Or HaChaim"
+  },
+  {
+   "id": "or-hachaim-on-numbers",
+   "he": "אור החיים על במדבר",
+   "aliases": [],
+   "sefaria": "Or HaChaim on Numbers",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Numbers",
+   "otzaria": "תנך/אחרונים/אור החיים/תורה/אור החיים על במדבר.txt",
+   "refForm": "Or HaChaim on Numbers {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Or HaChaim on Numbers 1:1 נפתח עם טקסט (אור החיים על במדבר א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Or HaChaim"
+  },
+  {
+   "id": "or-hachaim-on-deuteronomy",
+   "he": "אור החיים על דברים",
+   "aliases": [],
+   "sefaria": "Or HaChaim on Deuteronomy",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Or HaChaim/Torah/Or HaChaim on Deuteronomy",
+   "otzaria": "תנך/אחרונים/אור החיים/תורה/אור החיים על דברים.txt",
+   "refForm": "Or HaChaim on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Or HaChaim on Deuteronomy 1:1 נפתח עם טקסט (אור החיים על דברים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Or HaChaim"
+  },
+  {
+   "id": "malbim-on-genesis",
+   "he": "מלבי״ם על בראשית",
+   "aliases": [
+    "מלבים על בראשית"
+   ],
+   "sefaria": "Malbim on Genesis",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Malbim/Torah/Malbim on Genesis",
+   "otzaria": "תנך/אחרונים/מלבים/תורה/מלבים על בראשית.txt",
+   "refForm": "Malbim on Genesis {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malbim on Genesis 1:1 נפתח עם טקסט (מלבי\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Malbim"
+  },
+  {
+   "id": "malbim-on-exodus",
+   "he": "מלבי״ם על שמות",
+   "aliases": [
+    "מלבים על שמות"
+   ],
+   "sefaria": "Malbim on Exodus",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Malbim/Torah/Malbim on Exodus",
+   "otzaria": "תנך/אחרונים/מלבים/תורה/מלבים על שמות.txt",
+   "refForm": "Malbim on Exodus {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malbim on Exodus 1:1 נפתח עם טקסט (מלבי\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Malbim"
+  },
+  {
+   "id": "malbim-on-leviticus",
+   "he": "מלבי״ם על ויקרא",
+   "aliases": [
+    "מלבים על ויקרא"
+   ],
+   "sefaria": "Malbim on Leviticus",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Malbim/Torah/Malbim on Leviticus",
+   "otzaria": "תנך/אחרונים/מלבים/תורה/מלבים על ויקרא.txt",
+   "refForm": "Malbim on Leviticus, {part} {siman}:{paragraph}",
+   "units": [
+    "part",
+    "siman",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malbim on Leviticus, Vayikra 1:1 נפתח עם טקסט (מלבי\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Malbim"
+  },
+  {
+   "id": "malbim-on-numbers",
+   "he": "מלבי״ם על במדבר",
+   "aliases": [
+    "מלבים על במדבר"
+   ],
+   "sefaria": "Malbim on Numbers",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Malbim/Torah/Malbim on Numbers",
+   "otzaria": "תנך/אחרונים/מלבים/תורה/מלבים על במדבר.txt",
+   "refForm": "Malbim on Numbers {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malbim on Numbers 1:1 נפתח עם טקסט (מלבי\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Malbim"
+  },
+  {
+   "id": "malbim-on-deuteronomy",
+   "he": "מלבי״ם על דברים",
+   "aliases": [
+    "מלבים על דברים"
+   ],
+   "sefaria": "Malbim on Deuteronomy",
+   "sefariaPath": "Tanakh/Acharonim on Tanakh/Malbim/Torah/Malbim on Deuteronomy",
+   "otzaria": "תנך/אחרונים/מלבים/תורה/מלבים על דברים.txt",
+   "refForm": "Malbim on Deuteronomy {chapter}:{verse}:{comment}",
+   "units": [
+    "chapter",
+    "verse",
+    "comment"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Malbim on Deuteronomy 1:1 נפתח עם טקסט (מלבי\\); אוצריא: הנתיב בקטלוג",
+   "family": "מפרשי התורה",
+   "commentator": "Malbim"
+  },
+  {
+   "id": "bereshit-rabbah",
+   "he": "בראשית רבה",
+   "aliases": [],
+   "sefaria": "Bereshit Rabbah",
+   "sefariaPath": "Midrash/Aggadah/Midrash Rabbah/Bereshit Rabbah",
+   "otzaria": "מדרש/אגדה/מדרש רבה/בראשית רבה.txt",
+   "refForm": "Bereshit Rabbah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Bereshit Rabbah 1:1 נפתח עם טקסט (בראשית רבה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "shemot-rabbah",
+   "he": "שמות רבה",
+   "aliases": [],
+   "sefaria": "Shemot Rabbah",
+   "sefariaPath": "Midrash/Aggadah/Midrash Rabbah/Shemot Rabbah",
+   "otzaria": "מדרש/אגדה/מדרש רבה/שמות רבה.txt",
+   "refForm": "Shemot Rabbah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Shemot Rabbah 1:1 נפתח עם טקסט (שמות רבה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "vayikra-rabbah",
+   "he": "ויקרא רבה",
+   "aliases": [],
+   "sefaria": "Vayikra Rabbah",
+   "sefariaPath": "Midrash/Aggadah/Midrash Rabbah/Vayikra Rabbah",
+   "otzaria": "מדרש/אגדה/מדרש רבה/ויקרא רבה.txt",
+   "refForm": "Vayikra Rabbah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Vayikra Rabbah 1:1 נפתח עם טקסט (ויקרא רבה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "bamidbar-rabbah",
+   "he": "במדבר רבה",
+   "aliases": [],
+   "sefaria": "Bamidbar Rabbah",
+   "sefariaPath": "Midrash/Aggadah/Midrash Rabbah/Bamidbar Rabbah",
+   "otzaria": "מדרש/אגדה/מדרש רבה/במדבר רבה.txt",
+   "refForm": "Bamidbar Rabbah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Bamidbar Rabbah 1:1 נפתח עם טקסט (במדבר רבה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "devarim-rabbah",
+   "he": "דברים רבה",
+   "aliases": [],
+   "sefaria": "Devarim Rabbah",
+   "sefariaPath": "Midrash/Aggadah/Midrash Rabbah/Devarim Rabbah",
+   "otzaria": "מדרש/אגדה/מדרש רבה/דברים רבה.txt",
+   "refForm": "Devarim Rabbah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Devarim Rabbah 1:1 נפתח עם טקסט (דברים רבה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "midrash-tanchuma",
+   "he": "מדרש תנחומא",
+   "aliases": [],
+   "sefaria": "Midrash Tanchuma",
+   "sefariaPath": "Midrash/Aggadah/Midrash Tanchuma",
+   "otzaria": "מדרש/אגדה/מדרש תנחומא.txt",
+   "refForm": "Midrash Tanchuma, {part} {siman}:{paragraph}",
+   "units": [
+    "part",
+    "siman",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Midrash Tanchuma, Bereshit 1:1 נפתח עם טקסט (מדרש תנחומא, בראשית א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "mekhilta-derabbi-yishmael",
+   "he": "מכילתא דרבי ישמעאל",
+   "aliases": [],
+   "sefaria": "Mekhilta DeRabbi Yishmael",
+   "sefariaPath": "Midrash/Halakhah/Mekhilta DeRabbi Yishmael",
+   "otzaria": "מדרש/הלכה/מכילתא דרבי ישמעאל.txt",
+   "refForm": "Mekhilta DeRabbi Yishmael, {part} {chapter}:{paragraph}",
+   "units": [
+    "part",
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Mekhilta DeRabbi Yishmael, Tractate Pischa 1:1 נפתח עם טקסט (מכילתא דרבי ישמעאל, מַסֶּכְתָּא דְפִסְחָא א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "sifra",
+   "he": "ספרא",
+   "aliases": [],
+   "sefaria": "Sifra",
+   "sefariaPath": "Midrash/Halakhah/Sifra",
+   "otzaria": "מדרש/הלכה/ספרא.txt",
+   "refForm": "Sifra, {part} {paragraph}",
+   "units": [
+    "part",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sifra, Baraita DeRabbi Yishmael 1 נפתח עם טקסט (ספרא, ברייתא דרבי ישמעאל א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "sifrei-bamidbar",
+   "he": "ספרי במדבר",
+   "aliases": [],
+   "sefaria": "Sifrei Bamidbar",
+   "sefariaPath": "Midrash/Halakhah/Sifrei Bamidbar",
+   "otzaria": "מדרש/הלכה/ספרי במדבר.txt",
+   "refForm": "Sifrei Bamidbar {paragraph}:{paragraph2}",
+   "units": [
+    "paragraph",
+    "paragraph2"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sifrei Bamidbar 1:1 נפתח עם טקסט (ספרי במדבר א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "sifrei-devarim",
+   "he": "ספרי דברים",
+   "aliases": [],
+   "sefaria": "Sifrei Devarim",
+   "sefariaPath": "Midrash/Halakhah/Sifrei Devarim",
+   "otzaria": "מדרש/הלכה/ספרי דברים.txt",
+   "refForm": "Sifrei Devarim {paragraph}:{paragraph2}",
+   "units": [
+    "paragraph",
+    "paragraph2"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sifrei Devarim 1:1 נפתח עם טקסט (ספרי דברים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "yalkut-shimoni-on-torah",
+   "he": "ילקוט שמעוני על התורה",
+   "aliases": [],
+   "sefaria": "Yalkut Shimoni on Torah",
+   "sefariaPath": "Midrash/Aggadah/Yalkut Shimoni on Torah",
+   "otzaria": "מדרש/אגדה/ילקוט שמעוני על התורה.txt",
+   "refForm": "Yalkut Shimoni on Torah {remez}:{paragraph}",
+   "units": [
+    "remez",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Yalkut Shimoni on Torah 1:1 נפתח עם טקסט (ילקוט שמעוני על התורה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מדרש"
+  },
+  {
+   "id": "mesillat-yesharim",
+   "he": "מסילת ישרים",
+   "aliases": [],
+   "sefaria": "Mesillat Yesharim",
+   "sefariaPath": "Musar/Acharonim/Mesillat Yesharim",
+   "otzaria": "ספרי מוסר/אחרונים/מסילת ישרים.txt",
+   "refForm": "Mesillat Yesharim {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Mesillat Yesharim 1:1 נפתח עם טקסט (מסילת ישרים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מוסר"
+  },
+  {
+   "id": "shaarei-teshuvah",
+   "he": "שערי תשובה",
+   "aliases": [],
+   "sefaria": "Sha'arei Teshuvah",
+   "sefariaPath": "Musar/Rishonim/Sha'arei Teshuvah",
+   "otzaria": "ספרי מוסר/ראשונים/שערי תשובה.txt",
+   "refForm": "Sha'arei Teshuvah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Sha'arei Teshuvah 1:1 נפתח עם טקסט (שערי תשובה א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מוסר"
+  },
+  {
+   "id": "orchot-tzadikim",
+   "he": "אורחות צדיקים",
+   "aliases": [],
+   "sefaria": "Orchot Tzadikim",
+   "sefariaPath": "Musar/Rishonim/Orchot Tzadikim",
+   "otzaria": "ספרי מוסר/ראשונים/אורחות צדיקים.txt",
+   "refForm": "Orchot Tzadikim {gate}:{paragraph}",
+   "units": [
+    "gate",
+    "paragraph"
+   ],
+   "checked": "ספריא, 30.11.2026: האינדקס, ו-Orchot Tzadikim 1:1 נפתח עם טקסט (אורחות צדיקים א׳:א׳); אוצריא: הנתיב בקטלוג",
+   "family": "מוסר"
+  }
+ ],
+ "readOrder": {
+  "where": {
+   "books": [
+    "genesis",
+    "exodus",
+    "leviticus",
+    "numbers",
+    "deuteronomy",
+    "joshua",
+    "judges",
+    "i-samuel",
+    "ii-samuel",
+    "i-kings",
+    "ii-kings",
+    "isaiah",
+    "jeremiah",
+    "ezekiel",
+    "hosea",
+    "joel",
+    "amos",
+    "obadiah",
+    "jonah",
+    "micah",
+    "nahum",
+    "habakkuk",
+    "zephaniah",
+    "haggai",
+    "zechariah",
+    "malachi",
+    "psalms",
+    "proverbs",
+    "job",
+    "song-of-songs",
+    "ruth",
+    "lamentations",
+    "ecclesiastes",
+    "esther",
+    "daniel",
+    "ezra",
+    "nehemiah",
+    "i-chronicles",
+    "ii-chronicles"
+   ],
+   "max": 2,
+   "_doc": "איפה כתוב פסוק: הפסוק עצמו, קישור אחד או שניים"
+  },
+  "source": {
+   "books": [
+    "genesis",
+    "exodus",
+    "leviticus",
+    "numbers",
+    "deuteronomy",
+    "joshua",
+    "judges",
+    "i-samuel",
+    "ii-samuel",
+    "i-kings",
+    "ii-kings",
+    "isaiah",
+    "jeremiah",
+    "ezekiel",
+    "hosea",
+    "joel",
+    "amos",
+    "obadiah",
+    "jonah",
+    "micah",
+    "nahum",
+    "habakkuk",
+    "zephaniah",
+    "haggai",
+    "zechariah",
+    "malachi",
+    "psalms",
+    "proverbs",
+    "job",
+    "song-of-songs",
+    "ruth",
+    "lamentations",
+    "ecclesiastes",
+    "esther",
+    "daniel",
+    "ezra",
+    "nehemiah",
+    "i-chronicles",
+    "ii-chronicles",
+    "bereshit-rabbah",
+    "shemot-rabbah",
+    "vayikra-rabbah",
+    "bamidbar-rabbah",
+    "devarim-rabbah",
+    "midrash-tanchuma",
+    "mekhilta-derabbi-yishmael",
+    "sifra",
+    "sifrei-bamidbar",
+    "sifrei-devarim",
+    "yalkut-shimoni-on-torah"
+   ],
+   "max": 4,
+   "_doc": "מקור לביטוי: הפסוק, ואחריו המדרש"
+  },
+  "explain": {
+   "books": [
+    "rashi-on-genesis",
+    "rashi-on-exodus",
+    "rashi-on-leviticus",
+    "rashi-on-numbers",
+    "rashi-on-deuteronomy",
+    "ramban-on-genesis",
+    "ramban-on-exodus",
+    "ramban-on-leviticus",
+    "ramban-on-numbers",
+    "ramban-on-deuteronomy",
+    "ibn-ezra-on-genesis",
+    "ibn-ezra-on-exodus",
+    "ibn-ezra-on-leviticus",
+    "ibn-ezra-on-numbers",
+    "ibn-ezra-on-deuteronomy",
+    "sforno-on-genesis",
+    "sforno-on-exodus",
+    "sforno-on-leviticus",
+    "sforno-on-deuteronomy",
+    "or-hachaim-on-genesis",
+    "or-hachaim-on-exodus",
+    "or-hachaim-on-leviticus",
+    "or-hachaim-on-numbers",
+    "or-hachaim-on-deuteronomy",
+    "malbim-on-genesis",
+    "malbim-on-exodus",
+    "malbim-on-leviticus",
+    "malbim-on-numbers",
+    "malbim-on-deuteronomy",
+    "bereshit-rabbah",
+    "shemot-rabbah",
+    "vayikra-rabbah",
+    "bamidbar-rabbah",
+    "devarim-rabbah",
+    "midrash-tanchuma",
+    "mekhilta-derabbi-yishmael",
+    "sifra",
+    "sifrei-bamidbar",
+    "sifrei-devarim",
+    "yalkut-shimoni-on-torah"
+   ],
+   "max": 4,
+   "_doc": "פירוש פסוק: רש״י, רמב״ן, אבן עזרא, ספורנו, אור החיים, מלבי״ם, ואחריהם המדרש. רק המפרש על אותו ספר"
+  },
+  "compare": {
+   "books": [
+    "rashi-on-genesis",
+    "rashi-on-exodus",
+    "rashi-on-leviticus",
+    "rashi-on-numbers",
+    "rashi-on-deuteronomy",
+    "ramban-on-genesis",
+    "ramban-on-exodus",
+    "ramban-on-leviticus",
+    "ramban-on-numbers",
+    "ramban-on-deuteronomy",
+    "ibn-ezra-on-genesis",
+    "ibn-ezra-on-exodus",
+    "ibn-ezra-on-leviticus",
+    "ibn-ezra-on-numbers",
+    "ibn-ezra-on-deuteronomy",
+    "sforno-on-genesis",
+    "sforno-on-exodus",
+    "sforno-on-leviticus",
+    "sforno-on-deuteronomy",
+    "or-hachaim-on-genesis",
+    "or-hachaim-on-exodus",
+    "or-hachaim-on-leviticus",
+    "or-hachaim-on-numbers",
+    "or-hachaim-on-deuteronomy",
+    "malbim-on-genesis",
+    "malbim-on-exodus",
+    "malbim-on-leviticus",
+    "malbim-on-numbers",
+    "malbim-on-deuteronomy"
+   ],
+   "max": 4,
+   "_doc": "השוואת פירושים: אחד לכל שיטה"
+  },
+  "who": {
+   "books": [
+    "bereshit-rabbah",
+    "shemot-rabbah",
+    "vayikra-rabbah",
+    "bamidbar-rabbah",
+    "devarim-rabbah",
+    "midrash-tanchuma",
+    "mekhilta-derabbi-yishmael",
+    "sifra",
+    "sifrei-bamidbar",
+    "sifrei-devarim",
+    "yalkut-shimoni-on-torah"
+   ],
+   "max": 2,
+   "_doc": "מי אמר: המדרש שבו נאמר"
+  },
+  "personal": {
+   "books": [
+    "mesillat-yesharim",
+    "shaarei-teshuvah",
+    "orchot-tzadikim"
+   ],
+   "max": 2,
+   "_doc": "מידות ועבודת ה׳: מסילת ישרים, שערי תשובה, אורחות צדיקים"
+  }
+ },
+ "index": [
+  {
+   "terms": [
+    "ואהבת לרעך כמוך"
+   ],
+   "book": "leviticus",
+   "place": "19:18",
+   "sefariaRef": "Leviticus 19:18",
+   "checked": "ספריא, 30.11.2026: ״ואהבת לרעך כמוך״ בלשון ויקרא י״ט:י״ח",
+   "note": ""
+  },
+  {
+   "terms": [
+    "ובחרת בחיים"
+   ],
+   "book": "deuteronomy",
+   "place": "30:19",
+   "sefariaRef": "Deuteronomy 30:19",
+   "checked": "ספריא, 30.11.2026: ״ובחרת בחיים״ בלשון דברים ל׳:י״ט",
+   "note": ""
+  },
+  {
+   "terms": [
+    "שמע ישראל"
+   ],
+   "book": "deuteronomy",
+   "place": "6:4",
+   "sefariaRef": "Deuteronomy 6:4",
+   "checked": "ספריא, 30.11.2026: ״שמע ישראל״ בלשון דברים ו׳:ד׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "בראשית ברא"
+   ],
+   "book": "genesis",
+   "place": "1:1",
+   "sefariaRef": "Genesis 1:1",
+   "checked": "ספריא, 30.11.2026: ״בראשית ברא״ בלשון בראשית א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "אשר הוצאתיך מארץ מצרים"
+   ],
+   "book": "exodus",
+   "place": "20:2",
+   "sefariaRef": "Exodus 20:2",
+   "checked": "ספריא, 30.11.2026: ״אשר הוצאתיך מארץ מצרים״ בלשון שמות כ׳:ב׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "לא אחסר"
+   ],
+   "book": "psalms",
+   "place": "23:1",
+   "sefariaRef": "Psalms 23:1",
+   "checked": "ספריא, 30.11.2026: ״לא אחסר״ בלשון תהילים כ״ג:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "חנך לנער על פי דרכו"
+   ],
+   "book": "proverbs",
+   "place": "22:6",
+   "sefariaRef": "Proverbs 22:6",
+   "checked": "ספריא, 30.11.2026: ״חנך לנער על פי דרכו״ בלשון משלי כ״ב:ו׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "הבל הבלים"
+   ],
+   "book": "ecclesiastes",
+   "place": "1:2",
+   "sefariaRef": "Ecclesiastes 1:2",
+   "checked": "ספריא, 30.11.2026: ״הבל הבלים״ בלשון קהלת א׳:ב׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "וכתתו חרבותם לאתים"
+   ],
+   "book": "isaiah",
+   "place": "2:4",
+   "sefariaRef": "Isaiah 2:4",
+   "checked": "ספריא, 30.11.2026: ״וכתתו חרבותם לאתים״ בלשון ישעיהו ב׳:ד׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "והצנע לכת עם אלהיך"
+   ],
+   "book": "micah",
+   "place": "6:8",
+   "sefariaRef": "Micah 6:8",
+   "checked": "ספריא, 30.11.2026: ״והצנע לכת עם אלהיך״ בלשון מיכה ו׳:ח׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "כי אל אשר תלכי אלך"
+   ],
+   "book": "ruth",
+   "place": "1:16",
+   "sefariaRef": "Ruth 1:16",
+   "checked": "ספריא, 30.11.2026: ״כי אל אשר תלכי אלך״ בלשון רות א׳:ט״ז",
+   "note": ""
+  },
+  {
+   "terms": [
+    "לא היה צריך להתחיל את התורה"
+   ],
+   "book": "rashi-on-genesis",
+   "place": "1:1:1",
+   "sefariaRef": "Rashi on Genesis 1:1:1",
+   "checked": "ספריא, 30.11.2026: ״לא היה צריך להתחיל את התורה״ בלשון רש\\",
+   "note": ""
+  },
+  {
+   "terms": [
+    "יסוד החסידות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "1:1",
+   "sefariaRef": "Mesillat Yesharim 1:1",
+   "checked": "ספריא, 30.11.2026: ״יסוד החסידות״ בלשון מסילת ישרים א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "מן הטובות אשר היטיב"
+   ],
+   "book": "shaarei-teshuvah",
+   "place": "1:1",
+   "sefariaRef": "Sha'arei Teshuvah 1:1",
+   "checked": "ספריא, 30.11.2026: ״מן הטובות אשר היטיב״ בלשון שערי תשובה א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "בארץ מצרים לאמר"
+   ],
+   "book": "mekhilta-derabbi-yishmael",
+   "place": "Tractate Pischa 1:1",
+   "sefariaRef": "Mekhilta DeRabbi Yishmael, Tractate Pischa 1:1",
+   "checked": "ספריא, 30.11.2026: ״בארץ מצרים לאמר״ בלשון מכילתא דרבי ישמעאל, מַסֶּכְתָּא דְפִסְחָא א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "אמון"
+   ],
+   "book": "bereshit-rabbah",
+   "place": "1:1",
+   "sefariaRef": "Bereshit Rabbah 1:1",
+   "checked": "ספריא, 30.11.2026: ״אמון״ בלשון בראשית רבה א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "אהיה אשר אהיה"
+   ],
+   "book": "exodus",
+   "place": "3:14",
+   "sefariaRef": "Exodus 3:14",
+   "checked": "ספריא, 30.11.2026: ״אהיה אשר אהיה״ בלשון שמות ג׳:י״ד",
+   "note": ""
+  },
+  {
+   "terms": [
+    "כלל גדול בתורה"
+   ],
+   "book": "sifra",
+   "place": "Kedoshim, Chapter 4 12",
+   "sefariaRef": "Sifra, Kedoshim, Chapter 4 12",
+   "checked": "ספריא, 30.11.2026: ״כלל גדול בתורה״ בלשון ספרא, קדושים, פרק ד י״ב",
+   "note": ""
+  },
+  {
+   "terms": [
+    "בראשית"
+   ],
+   "book": "midrash-tanchuma",
+   "place": "Bereshit 1:1",
+   "sefariaRef": "Midrash Tanchuma, Bereshit 1:1",
+   "checked": "ספריא, 30.11.2026: ״בראשית״ בלשון מדרש תנחומא, בראשית א׳:א׳",
+   "note": ""
+  },
+  {
+   "terms": [
+    "בראשית"
+   ],
+   "book": "yalkut-shimoni-on-torah",
+   "place": "1:1",
+   "sefariaRef": "Yalkut Shimoni on Torah 1:1",
+   "checked": "ספריא, 30.11.2026: ״בראשית״ בלשון ילקוט שמעוני על התורה א׳:א׳",
+   "note": ""
+  }
+ ],
+ "patterns": [
+  {
+   "id": "tanach-where-quote",
+   "re": "(?:^|\\s)(?:איפה|היכן)\\s.*״[^״]{3,}״",
+   "domain": "tanach",
+   "intent": "where",
+   "action": "read:index",
+   "examples": [
+    "איפה כתוב ״ואהבת לרעך כמוך״?",
+    "איפה כתוב ״הבל הבלים״?",
+    "איפה כתוב ״אהיה אשר אהיה״?"
+   ]
+  },
+  {
+   "id": "tanach-commentator",
+   "re": "(?:^|\\s)ה?(?:רש[״\"]?י|רמב[״\"]?ן|אבן עזרא|ספורנו|אור החיים|מלבי[״\"]?ם)\\s+(?:אומר|כותב|מפרש|על)\\s",
+   "domain": "tanach",
+   "intent": "explain",
+   "action": "read:index",
+   "examples": [
+    "מה רש״י אומר על הפסוק הראשון בתורה?",
+    "מה הרמב״ן כותב על ״לך לך״?",
+    "מה אבן עזרא מפרש בפסוק הזה?"
+   ]
+  },
+  {
+   "id": "mussar-book",
+   "re": "(?:^|\\s)(?:מסילת ישרים|שערי תשובה|אורחות צדיקים)(?=\\s|[?.!,״]|$)",
+   "domain": "mussar",
+   "intent": "personal",
+   "action": "read:index",
+   "examples": [
+    "מה כתוב בפתיחה של מסילת ישרים?",
+    "במה פותח רבנו יונה את שערי תשובה?",
+    "מה אומר ספר אורחות צדיקים על ענווה?"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "q": "איפה כתוב ״ואהבת לרעך כמוך״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "leviticus",
+    "place": "19:18"
+   }
+  },
+  {
+   "q": "מה המקור ל״ובחרת בחיים״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "source",
+    "book": "deuteronomy",
+    "place": "30:19"
+   }
+  },
+  {
+   "q": "איפה בתורה ״שמע ישראל״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "deuteronomy",
+    "place": "6:4"
+   }
+  },
+  {
+   "q": "מה הפסוק הראשון בתורה?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "genesis",
+    "place": "1:1"
+   }
+  },
+  {
+   "q": "איפה כתוב ״אשר הוצאתיך מארץ מצרים מבית עבדים״ בעשרת הדברות?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "exodus",
+    "place": "20:2"
+   }
+  },
+  {
+   "q": "איפה בתהלים ״לא אחסר״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "psalms",
+    "place": "23:1"
+   }
+  },
+  {
+   "q": "מה המקור ל״חנוך לנער על פי דרכו״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "source",
+    "book": "proverbs",
+    "place": "22:6"
+   }
+  },
+  {
+   "q": "איפה כתוב ״הבל הבלים״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "ecclesiastes",
+    "place": "1:2"
+   }
+  },
+  {
+   "q": "איפה הנביא אומר ״וכתתו חרבותם לאתים״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "isaiah",
+    "place": "2:4"
+   }
+  },
+  {
+   "q": "מה המקור ל״והצנע לכת עם אלהיך״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "source",
+    "book": "micah",
+    "place": "6:8"
+   }
+  },
+  {
+   "q": "איפה רות אומרת ״כי אל אשר תלכי אלך״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "ruth",
+    "place": "1:16"
+   }
+  },
+  {
+   "q": "מה רש״י אומר על הפסוק הראשון בתורה?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "explain",
+    "book": "rashi-on-genesis",
+    "place": "1:1:1"
+   }
+  },
+  {
+   "q": "מה כתוב בפתיחה של מסילת ישרים?",
+   "expect": {
+    "domain": "mussar",
+    "intent": "explain",
+    "book": "mesillat-yesharim",
+    "place": "1:1"
+   }
+  },
+  {
+   "q": "במה פותח רבנו יונה את שערי תשובה?",
+   "expect": {
+    "domain": "mussar",
+    "intent": "explain",
+    "book": "shaarei-teshuvah",
+    "place": "1:1"
+   }
+  },
+  {
+   "q": "מה דורשת המכילתא על ״בארץ מצרים לאמר״ בפתיחת מסכתא דפסחא?",
+   "expect": {
+    "domain": "midrash",
+    "intent": "explain",
+    "book": "mekhilta-derabbi-yishmael",
+    "place": "Tractate Pischa 1:1"
+   }
+  },
+  {
+   "q": "מה אומר בראשית רבה על ״ואהיה אצלו אמון״?",
+   "expect": {
+    "domain": "midrash",
+    "intent": "explain",
+    "book": "bereshit-rabbah",
+    "place": "1:1"
+   }
+  },
+  {
+   "q": "איפה כתוב ״אהיה אשר אהיה״?",
+   "expect": {
+    "domain": "tanach",
+    "intent": "where",
+    "book": "exodus",
+    "place": "3:14"
+   }
+  },
+  {
+   "q": "איפה בספרא רבי עקיבא אומר ש״ואהבת לרעך כמוך״ הוא כלל גדול?",
+   "expect": {
+    "domain": "midrash",
+    "intent": "who",
+    "book": "sifra",
+    "place": "Kedoshim, Chapter 4 12"
+   }
+  },
+  {
+   "q": "מה אומר מדרש תנחומא בפתיחת פרשת בראשית?",
+   "expect": {
+    "domain": "midrash",
+    "intent": "explain",
+    "book": "midrash-tanchuma",
+    "place": "Bereshit 1:1"
+   }
+  },
+  {
+   "q": "מה הילקוט שמעוני מביא ברמז הראשון?",
+   "expect": {
+    "domain": "midrash",
+    "intent": "explain",
+    "book": "yalkut-shimoni-on-torah",
+    "place": "1:1"
+   }
+  }
+ ],
+ "extra": {
+  "parts": {
+   "ramban-on-genesis": [
+    "intro",
+    "Foreword"
+   ],
+   "ramban-on-exodus": [
+    "intro"
+   ],
+   "ramban-on-leviticus": [
+    "intro"
+   ],
+   "ramban-on-numbers": [
+    "intro"
+   ],
+   "ramban-on-deuteronomy": [
+    "intro"
+   ],
+   "ibn-ezra-on-genesis": [
+    "Introduction"
+   ],
+   "sforno-on-genesis": [
+    "Introduction"
+   ],
+   "or-hachaim-on-genesis": [
+    "Introduction"
+   ],
+   "malbim-on-leviticus": [
+    "Vayikra",
+    "Tzav",
+    "Shmini",
+    "Tazria",
+    "Metzora",
+    "Achrei Mot",
+    "Kedoshim",
+    "Emor",
+    "Behar",
+    "Bechukotai"
+   ],
+   "midrash-tanchuma": [
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz",
+    "Vayigash",
+    "Vayechi",
+    "Shemot",
+    "Vaera",
+    "Bo",
+    "Beshalach",
+    "Yitro",
+    "Mishpatim",
+    "Terumah",
+    "Tetzaveh",
+    "Ki Tisa",
+    "Vayakhel",
+    "Pekudei",
+    "Vayikra",
+    "Tzav",
+    "Shmini",
+    "Tazria",
+    "Metzora",
+    "Achrei Mot",
+    "Kedoshim",
+    "Emor",
+    "Behar",
+    "Bechukotai",
+    "Bamidbar",
+    "Nasso",
+    "Beha'alotcha",
+    "Sh'lach",
+    "Korach",
+    "Chukat",
+    "Balak"
+   ],
+   "mekhilta-derabbi-yishmael": [
+    "Tractate Pischa",
+    "Tractate Vayehi Beshalach",
+    "Tractate Shirah",
+    "Tractate Vayassa",
+    "Tractate Amalek",
+    "Tractate Bachodesh",
+    "Tractate Nezikin",
+    "Tractate Kaspa",
+    "Tractate Shabbata"
+   ],
+   "sifra": [
+    "Baraita DeRabbi Yishmael",
+    "Vayikra Dibbura DeNedavah, Chapter 1",
+    "Vayikra Dibbura DeNedavah, Chapter 2",
+    "Vayikra Dibbura DeNedavah, Section 2",
+    "Vayikra Dibbura DeNedavah, Chapter 3",
+    "Vayikra Dibbura DeNedavah, Section 3",
+    "Vayikra Dibbura DeNedavah, Chapter 4",
+    "Vayikra Dibbura DeNedavah, Section 4",
+    "Vayikra Dibbura DeNedavah, Chapter 5",
+    "Vayikra Dibbura DeNedavah, Chapter 6",
+    "Vayikra Dibbura DeNedavah, Section 5",
+    "Vayikra Dibbura DeNedavah, Chapter 7",
+    "Vayikra Dibbura DeNedavah, Section 6",
+    "Vayikra Dibbura DeNedavah, Chapter 8",
+    "Vayikra Dibbura DeNedavah, Section 7",
+    "Vayikra Dibbura DeNedavah, Chapter 9",
+    "Vayikra Dibbura DeNedavah, Section 8",
+    "Vayikra Dibbura DeNedavah, Chapter 10",
+    "Vayikra Dibbura DeNedavah, Section 9",
+    "Vayikra Dibbura DeNedavah, Chapter 11",
+    "Vayikra Dibbura DeNedavah, Section 10",
+    "Vayikra Dibbura DeNedavah, Chapter 12",
+    "Vayikra Dibbura DeNedavah, Section 11",
+    "Vayikra Dibbura DeNedavah, Chapter 13",
+    "Vayikra Dibbura DeNedavah, Section 12",
+    "Vayikra Dibbura DeNedavah, Chapter 14",
+    "Vayikra Dibbura DeNedavah, Section 13",
+    "Vayikra Dibbura DeNedavah, Chapter 15",
+    "Vayikra Dibbura DeNedavah, Chapter 16",
+    "Vayikra Dibbura DeNedavah, Chapter 17",
+    "Vayikra Dibbura DeNedavah, Section 14",
+    "Vayikra Dibbura DeNedavah, Chapter 18",
+    "Vayikra Dibbura DeNedavah, Chapter 19",
+    "Vayikra Dibbura DeNedavah, Chapter 20",
+    "Vayikra Dibbura DeChovah, Section 1",
+    "Vayikra Dibbura DeChovah, Chapter 1",
+    "Vayikra Dibbura DeChovah, Section 2",
+    "Vayikra Dibbura DeChovah, Chapter 2",
+    "Vayikra Dibbura DeChovah, Chapter 3",
+    "Vayikra Dibbura DeChovah, Section 3"
+   ],
+   "mesillat-yesharim": [
+    "Introduction"
+   ],
+   "orchot-tzadikim": [
+    "intro",
+    "Simanei Sefer HaMiddot"
+   ]
+  },
+  "grammar": {
+   "sefaria": "ההפניה: refForm, בשמות המדויקים של ספריא (Sha'arei Teshuvah, Mekhilta DeRabbi Yishmael). ספר של חלקים: {part} הוא אחד מ-extra.parts. הכתובת: https://www.sefaria.org/ ואחריה ההפניה, רווח=_ (: ו-, נשארים). heRef הוא הנוסח העברי בטקסט ובקישור (fixSources, checkLinks)",
+   "otzaria": "הקובץ: raw.githubusercontent.com/Sivan22/otzaria-library/<SHA>/אוצריא/<otzaria>. sources חותך לפי כותרות: ״פרק <אות>״ ב-h2 הוא p<מספר> (cut), וכותרות עמוקות יותר ב-cutDeep. בתנ״ך: h2 פרק, והפסוקים שורות בתוכו. רש״י ומלבי״ם: h2 פרק, h3 פסוק. רמב״ן, אבן עזרא, ספורנו, אור החיים: הקדמה ב-h2, h3 פרק, h4 פסוק. מדרש רבה: h2 פרק. מסילת ישרים: הקדמה ב-h2, h3 פרק",
+   "link": "otzaria://open/book/<id>?index=<שורה> מהקטלוג שבדף (otzResolve); בלי התאמה: otzaria://open/detection?q=<המקום>"
+  },
+  "otzHeadings": {
+   "genesis": [
+    "h1 בראשית",
+    "h2 פרק א",
+    "h2 פרק ב",
+    "h2 פרק ג",
+    "h2 פרק ד",
+    "h2 פרק ה",
+    "h2 פרק ו",
+    "h2 פרק ז",
+    "h2 פרק ח",
+    "h2 פרק ט",
+    "h2 פרק י",
+    "h2 פרק יא"
+   ],
+   "rashi-on-genesis": [
+    "h1 רש\"י על בראשית",
+    "h2 פרק א",
+    "h3 פסוק א",
+    "h3 פסוק ב",
+    "h3 פסוק ד",
+    "h3 פסוק ה",
+    "h3 פסוק ו",
+    "h3 פסוק ז",
+    "h3 פסוק ח",
+    "h3 פסוק ט",
+    "h3 פסוק י",
+    "h3 פסוק יא"
+   ],
+   "ramban-on-genesis": [
+    "h1 רמב\"ן על בראשית",
+    "h2 הקדמה",
+    "h2 פתיחה לפירוש התורה",
+    "h2 ",
+    "h3 פרק א",
+    "h4 פסוק א",
+    "h4 פסוק ג",
+    "h4 פסוק ד",
+    "h4 פסוק ה",
+    "h4 פסוק ו",
+    "h4 פסוק ז",
+    "h4 פסוק ח"
+   ],
+   "ibn-ezra-on-genesis": [
+    "h1 אבן עזרא על בראשית",
+    "h2 הקדמה",
+    "h2 ",
+    "h3 פרק א",
+    "h4 פסוק א",
+    "h4 פסוק ב",
+    "h4 פסוק ג",
+    "h4 פסוק ד",
+    "h4 פסוק ה",
+    "h4 פסוק ו",
+    "h4 פסוק ז",
+    "h4 פסוק ח"
+   ],
+   "sforno-on-genesis": [
+    "h1 ספורנו על בראשית",
+    "h2 הקדמה",
+    "h2 ",
+    "h3 פרק א",
+    "h4 פסוק א",
+    "h4 פסוק ב",
+    "h4 פסוק ג",
+    "h4 פסוק ד",
+    "h4 פסוק ה",
+    "h4 פסוק ו",
+    "h4 פסוק ז",
+    "h4 פסוק ח"
+   ],
+   "or-hachaim-on-genesis": [
+    "h1 אור החיים על בראשית",
+    "h2 הקדמה",
+    "h2 ",
+    "h3 פרק א",
+    "h4 פסוק א",
+    "h4 פסוק ו",
+    "h4 פסוק ז",
+    "h4 פסוק ח",
+    "h4 פסוק ט",
+    "h4 פסוק י",
+    "h4 פסוק יא",
+    "h4 פסוק יב"
+   ],
+   "malbim-on-genesis": [
+    "h1 מלבי\"ם על בראשית",
+    "h2 פרק א",
+    "h3 פסוק א",
+    "h3 פסוק ב",
+    "h3 פסוק ג",
+    "h3 פסוק ד",
+    "h3 פסוק ה",
+    "h3 פסוק ו",
+    "h3 פסוק ז",
+    "h3 פסוק ח",
+    "h3 פסוק ט",
+    "h3 פסוק י"
+   ],
+   "bereshit-rabbah": [
+    "h1 בראשית רבה",
+    "h2 פרק א",
+    "h2 פרק ב",
+    "h2 פרק ג",
+    "h2 פרק ד",
+    "h2 פרק ה",
+    "h2 פרק ו",
+    "h2 פרק ז",
+    "h2 פרק ח",
+    "h2 פרק ט",
+    "h2 פרק י",
+    "h2 פרק יא"
+   ],
+   "mesillat-yesharim": [
+    "h1 מסילת ישרים",
+    "h2 הקדמה",
+    "h2 ",
+    "h3 פרק א",
+    "h3 פרק ב",
+    "h3 פרק ג",
+    "h3 פרק ד",
+    "h3 פרק ה",
+    "h3 פרק ו",
+    "h3 פרק ז",
+    "h3 פרק ח",
+    "h3 פרק ט"
+   ]
+  },
+  "gaps": [
+   {
+    "he": "ספורנו על במדבר",
+    "sefaria": "Sforno on Numbers",
+    "why": "המקום לדוגמה לא נפתח עם טקסט"
+   }
+  ]
+ }
+}
