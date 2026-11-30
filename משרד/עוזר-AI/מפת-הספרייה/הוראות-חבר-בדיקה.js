@@ -157,7 +157,49 @@ for (const t of data.tests) {
   if (t.fails !== undefined && !m.instructionCheck(t.fails, t.q)) { bad++; console.log("✗ לא נתפס: " + t.q); }
   if (t.passes !== undefined && m.instructionCheck(t.passes, t.q)) { bad++; console.log("✗ נתפס בטעות (" + m.instructionCheck(t.passes, t.q) + "): " + t.q); }
 }
-data.tests_result = bad ? bad + " נכשלו" : "כל " + data.tests.length + " הבדיקות עוברות מול index.ts (" + new Date().toISOString().slice(0, 16) + ")";
-fs.writeFileSync(OUT, JSON.stringify(data, null, 1) + "\n");
-console.log((bad ? "✗ " : "✓ ") + data.tests_result + ". נכתב: " + OUT);
+const result = bad ? bad + " נכשלו" : "כל " + data.tests.length + " הבדיקות עוברות מול index.ts (" + new Date().toISOString().slice(0, 16) + ")";
+
+// the binding shape (תבנית.json, המשלב ב): meta, patterns (id, re, action check:<id>, exactly 3 examples), tests with expect, the rest in extra
+const EX = {
+  one_sentence: ["במשפט אחד: מה זה מוקצה?", "בשורה אחת: מי היה הרשב״א?", "תסביר במשפט אחד מה זה עירוב"],
+  two_sentences: ["בשני משפטים: מה ההבדל בין חסידות למוסר?", "תענה בשני משפטים: מה זה תיקו?", "בשני משפטים, מי היה הנצי״ב?"],
+  three_lines: ["בשלוש שורות: מי היה רבי עקיבא?", "תכתוב בשלוש שורות על ברכת הלבנה", "בשלוש שורות, מה זה צמצום?"],
+  long: ["בהרחבה: מה המחלוקת בין ב״ש וב״ה בנר חנוכה?", "תפרט לי על הנצי״ב", "תסביר לעומק מה זה ביטול תורה"],
+  short: ["בקצרה: מי היה הרב קוק?", "בקיצור, מה זה מוקצה?", "תענה בקצרה: כמה ימים בספירה?"],
+  points: ["בשלוש נקודות: למה קוראים רות בשבועות?", "בשתי נקודות: מה ההבדל בין פשט לדרש?", "בחמש נקודות: מה עושים בליל הסדר?"],
+  list_detailed: ["רשימה מפורטת: ארבע התעניות על החורבן", "תן לי רשימה מפורטת של ספרי הרמח״ל", "רשימה מפורטת של ארבע הכוסות"],
+  list: ["תן לי רשימה של ארבעה אבות נזיקין", "ארבעת המינים, כל אחד בשורה", "רשימה של מסכתות סדר מועד"],
+  table: ["בטבלה: ארבע הכוסות ועל מה כל כוס", "תעשה לי בטבלה את שלושת הרגלים", "בטבלה של שתי עמודות: ספרי הרמב״ם"],
+  only_sources: ["רק מקורות, בלי הסבר: איפה מדובר על ברכת הלבנה?", "רק מראי מקום על כיבוד הורים", "תן רק את המקורות לדין מוקצה"],
+  only_names: ["רק את שמות המסכתות בסדר מועד", "רק השמות של ספרי התניא", "תכתוב רק את השמות של חמשת חומשי תורה"],
+  no_preface: ["בלי הקדמות: כמה ימים סופרים בספירת העומר?", "בלי הקדמה, מה זה מוקצה?", "תענה בלי הקדמות: מי חיבר את הטור?"],
+  yes_no: ["כן או לא: מברכים שהחיינו על ספירת העומר?", "רק כן או לא: עשרה בטבת הוא צום?", "תענה כן או לא, מותר לטלטל מוקצה?"],
+  child: ["תסביר לי כאילו אני בן 10: למה יושבים בסוכה?", "כאילו אני ילד: מה זה שבת?", "תסביר את זה לילד: למה מדליקים נרות?"],
+  beginner: ["אני רק מתחיל ללמוד גמרא. מה זה תיקו?", "אני מתחיל, מה זה סוגיא?", "אני רק מתחיל ללמוד, מה זה ״קל וחומר״?"],
+  scholar: ["תענה לי בלשון הלומדים: מה החילוק בין חפצא לגברא?", "כמו לבן תורה: מה זה תרי ותרי?", "כמו לתלמיד חכם: מה גדר ברירה?"],
+  reformat: ["עכשיו במשפט אחד.", "בשלוש נקודות", "תסכם את זה בקצרה"],
+};
+const reOf = (x) => x.re === "LONG_ASK" ? m.LONG_ASK.source : x.re === "REFORMAT_ASK" ? (src.match(/const REFORMAT_ASK = \/(.+)\/;/) || [])[1] : x.re;
+const patterns = [], extraInstr = [];
+for (const x of data.instructions) {
+  const { re, examples, ...rest } = x;
+  if (re && EX[x.id]) patterns.push({ id: x.id, re: reOf(x), action: "check:" + x.id, examples: EX[x.id], _doc: x.name });
+  extraInstr.push({ ...rest, pattern: re ? x.id : null });
+}
+for (const p of patterns) for (const e of p.examples) if (!new RegExp(p.re).test(e)) { bad++; console.log("✗ דוגמה לא תואמת " + p.id + ": " + e); }
+const tests = data.tests.map(({ q, note, noteNot, fails, passes }) => ({
+  q, expect: { action: note && note.length ? "check:" + note[0] : "none" },
+  ...(note && note.length > 1 ? { also: note.slice(1).map((i) => "check:" + i) } : {}),
+  ...(noteNot ? { not: noteNot.map((i) => "check:" + i) } : {}),
+  ...(fails !== undefined ? { fails } : {}), ...(passes !== undefined ? { passes } : {}),
+}));
+const out = {
+  meta: { file: "הוראות-חבר.json", domain: "site", layers: [1, 7], owner: data.owner, approver: data.approver, approved: false, updated: data.updated,
+    _doc: data.title + ". " + data.layer + " הבדיקות: node משרד\\עוזר-AI\\מפת-הספרייה\\הוראות-חבר-בדיקה.js. " + result },
+  patterns, tests,
+  extra: { _doc: "expect.action הוא check:<id> של ההוראה הראשונה שנתפסת, ו-none כשאין. also: עוד הוראות שנתפסות. not: הוראות שאסור שייתפסו. fails או passes: תשובה ש-instructionCheck חייב לתפוס, או לא לתפוס",
+    where: data.where, priority: data.priority, conflicts: data.conflicts, retry_policy: data.retry_policy, instructions: extraInstr, gaps_for_round_3: data.gaps_for_round_3 },
+};
+fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + "\n");
+console.log((bad ? "✗ " : "✓ ") + result + ", " + patterns.length + " ביטויים. נכתב: " + OUT);
 process.exit(bad ? 1 : 0);
