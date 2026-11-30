@@ -186,15 +186,39 @@ for (const x of INTENTS) for (const e of x.ex) if (classify(e).intent !== x.id) 
 for (const d of DOMAINS) for (const e of d.ex) { const r = classify(e); if (r.domain !== d.id && !(r.tie || []).includes(d.id)) { bad++; console.log("✗ דוגמה של תחום", d.id, ":", e, "→", r.domain); } }
 console.log(bad ? bad + " כשלים" : "כל הבדיקות עברו: " + TESTS.length + " שאלות, " + INTENTS.length * 3 + " דוגמאות כוונה, " + DOMAINS.length * 3 + " דוגמאות תחום");
 
+// ---------- הפלט, לפי משרד\עוזר-AI\מפת-הספרייה\תבנית.json (המשלב ב, 30.11) ----------
+// הכוונות והתחומים שלי ← הערכים הקבועים של התבנית. הנתיב (what) ← action route:<נתיב>; נתיב שתלוי בתחום ← read:index
+const INTENT_MAP = { "שיחה": ["followup", "talk"], "הסבר מחדש": ["followup", "rephrase"], "מקור": ["source", "source"], "מי אמר": ["who", "who-said"],
+  "איפה": ["where", "where"], "דיווח": [null, "report"], "נתוני אתר": [null, "stats"], "אתר": [null, "find"], "דין": ["din", "din"],
+  "מה כתב": ["where", "author"], "השוואה": ["compare", "compare"], "מי היה": ["who", "who-was"], "הסבר": ["explain", "explain"] };
+const DOMAIN_MAP = { "הלכה": "halacha", "גמרא": "gemara", "משנה": "gemara", "קבלה": "kabbala", "חסידות": "chassidut", "מחשבה": "machshava",
+  "מוסר": "mussar", "תנ״ך": "tanach", "מדרש": "midrash", "אנשים": "people", "אתר": "site" };
+const DOMAIN_SLUG = { "הלכה": "halacha", "גמרא": "gemara", "משנה": "mishna", "קבלה": "kabbala", "חסידות": "chassidut", "מחשבה": "machshava",
+  "מוסר": "mussar", "תנ״ך": "tanach", "מדרש": "midrash", "אנשים": "people", "אתר": "site" };
+const action = (what) => /^[a-z]+$/.test(String(what || "")) ? "route:" + what : "read:index";
+const slugCount = {};
 const json = {
-  "שם": "מזהה השאלה, שכבה 1 של מפת הספרייה",
-  "עובד": "עוזר AI: ניתוב", "תאריך": "30.11.2026", "מאשר": "בודק ג",
-  "שימוש": "ההתאמה היא על לשון החבר בלבד (mineText), אחרי כיווץ רווחים. הכוונה: הראשונה ברשימה שמתאימה. התחום: מספר ההתאמות הגבוה ביותר, ובתיקו הראשון ברשימה. בשם כפול: DOUBLE_PERSON מכריע בין אדם לספר. אין כוונה: קריאת lite אחת (TRIAGE_NOTE), כמו היום. הביטויים נכתבו בלי \\b, כי הוא לא רואה אותיות עבריות.",
-  "כוונות": INTENTS.map((x) => ({ "כוונה": x.id, "נתיב": x.what, ...(x.domain ? { "תחום קבוע": x.domain } : {}), "ביטוי": x.re.source, "למה": x.why, "דוגמאות": x.ex })),
-  "תחומים": DOMAINS.map((d) => ({ "תחום": d.id, "קוראים קודם": d.first, "ביטוי": d.re.source, "דוגמאות": d.ex })),
-  "שם כפול": { "ספרים": DOUBLE, "אדם אם": DOUBLE_PERSON.source, "כלל": "״מי היה / מתי נפטר / נולד״ = האדם (רשת). כל השאר = הספר. ספק = הספר, כי בו אפשר לקרוא." },
-  "מטריצה": { "שכבות": LAYERS, "שורות": MATRIX.map((m) => ({ "סוג שאלה": m.type, "נתיב": m.what, "שכבות": Object.fromEntries(LAYERS.map((l, i) => [l, m.row[i]])) })) },
-  "שאלות בדיקה": TESTS.map(([q, intent, domain, what]) => ({ "שאלה": q, "כוונה": intent, "תחום": domain, "נתיב": what })),
+  meta: { file: "מזהה-שאלה.json", domain: "site", layers: [1], owner: "עוזר AI: ניתוב", approver: "בודק ג", approved: false, updated: "2026-11-30",
+    _doc: "שכבה 1, מזהה השאלה, לכל התחומים. meta.domain הוא site רק כי התבנית דורשת ערך אחד, והקובץ משמש את כולם. ההתאמה על לשון החבר בלבד (mineText), אחרי כיווץ רווחים. הכוונה: ה-pattern הראשון לפי הסדר, מבין אלה שיש להם intent או action של route. התחום: מבין ה-patterns של התחומים, זה שיש לו הכי הרבה התאמות, ובתיקו הראשון לפי הסדר. כוונה עם domain קבוע גוברת. שם כפול: extra.double. אין כוונה: קריאת lite אחת (TRIAGE_NOTE), כמו היום. הביטויים בלי \\b, כי הוא לא רואה אותיות עבריות. נבנה ונבדק ב-מזהה-שאלה-בונה.js" },
+  books: [],
+  readOrder: {},
+  index: [],
+  patterns: [
+    ...INTENTS.map((x, i) => { const [intent, slug] = INTENT_MAP[x.id]; const id = "intent-" + slug + (slugCount[slug] = (slugCount[slug] || 0) + 1) ;
+      return { id, re: x.re.source, ...(x.domain ? { domain: DOMAIN_MAP[x.domain] } : {}), ...(intent ? { intent } : {}), action: action(x.what), order: i + 1,
+        examples: x.ex, _doc: x.id + ". " + x.why + (action(x.what) === "read:index" ? " הנתיב: " + x.what + "." : "") }; }),
+    ...DOMAINS.map((d) => ({ id: "domain-" + DOMAIN_SLUG[d.id], re: d.re.source, domain: DOMAIN_MAP[d.id], action: "read:index", examples: d.ex,
+      _doc: "תחום " + d.id + ". קוראים קודם: " + d.first + "." })),
+  ],
+  tests: TESTS.map(([q, intent, domain, what]) => ({ q, expect: {
+    ...(domain ? { domain: DOMAIN_MAP[domain] } : {}), ...(INTENT_MAP[intent][0] ? { intent: INTENT_MAP[intent][0] } : {}),
+    ...(what ? { action: "route:" + what } : {}) }, _doc: "כוונה אצלי: " + intent + (domain ? ", תחום: " + domain : "") })),
+  extra: {
+    _doc: "מה שייחודי לשכבה 1: השם העברי של כל כוונה, שם כפול, והמטריצה של סוג שאלה מול 7 השכבות.",
+    intentNames: Object.fromEntries(Object.entries(INTENT_MAP).map(([he, [intent, slug]]) => [he, { intent, slug }])),
+    double: { books: DOUBLE, personIf: DOUBLE_PERSON.source, rule: "״מי היה / מתי נפטר / נולד״ = האדם (רשת). כל השאר = הספר. ספק = הספר, כי בו אפשר לקרוא." },
+    matrix: { layers: LAYERS, rows: MATRIX.map((m) => ({ type: m.type, route: m.what, layers: Object.fromEntries(LAYERS.map((l, i) => [l, m.row[i]])) })) },
+  },
 };
 fs.writeFileSync(OUT, JSON.stringify(json, null, 1) + "\n");
 console.log("נכתב:", OUT);
