@@ -4275,14 +4275,22 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const r = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine }], halSys, false, opts);
   let t = dropFalseFix(String(r.text || "").trim());
   // a broken sentence (״הלכה״ 8, 30.11.2026: "אם שכח לומר אתה חוננתנו – נת (…)"): one more try, then the honest words
-  const broken = (x: string) => /[–\-:]\s*(?!(?:לא|כן|מותר|אסור)\s*[.(]?\s*$)[א-ת״׳"']{1,3}\s*(?:\(|$)/m.test(x) || x.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim().split(" ").length < 5;
+  // (כנות ואימות, נסיגה בחי 180) only the body is looked at: no parentheses, no quotes, no source lines; a fragment with a geresh (ג׳, ק״ח) is a
+  // number, never a broken word. And when the second try is broken too, the first stays if its quote was read; never the honest failure on a
+  // good answer
+  const broken = (x: string) => {
+    const b0 = x.split("\n").filter((l) => !/^(?:מה שקראתי:|•\s*\[|למעשה,)/.test(l.trim())).join("\n").replace(/\([^)]*\)/g, " ");
+    const b = b0.replace(/״[^״\n]*״/g, " ״ ");
+    return /\s[–-]\s*[א-ת]{1,3}\s*$/m.test(b) || b0.replace(/\s+/g, " ").trim().split(" ").length < 5;
+  };
+  const quotedOk = (x: string) => [...x.matchAll(/״([^״]{8,})״/g)].some((m) => plainH(mat).replace(/[^א-ת ]/g, " ").replace(/\s+/g, " ").includes(plainH(m[1]).replace(/[^א-ת ]/g, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 5).join(" ")));
   if (t && !/^לא מצאתי/.test(t) && broken(t)) {
     console.log("DBGHAL broken sentence, once more");
     const r2 = await PROVIDERS.gemini([{ role: "user", content: "השאלה: " + mine }], halSys + "\n\nהתשובה הקודמת נקטעה באמצע משפט. כתוב משפטים שלמים.", false, opts).catch(() => null);
     const t2 = r2 ? dropFalseFix(String(r2.text || "").trim()) : "";
     if (r2) { r.tin += r2.tin; r.tout += r2.tout; }
-    if (!t2 || broken(t2)) return { text: HALACHA_NONE, tin: r.tin, tout: r.tout };
-    t = t2;
+    if (t2 && !broken(t2)) t = t2;
+    else if (!quotedOk(t)) return { text: HALACHA_NONE, tin: r.tin, tout: r.tout };
   }
   if (!t || /^לא מצאתי/.test(t)) return { text: HALACHA_NONE, tin: r.tin, tout: r.tout };
   // the quoted words must be in what was read (two rulings were dressed in a place about something else, 30.11.2026): a quote cut at "…",
