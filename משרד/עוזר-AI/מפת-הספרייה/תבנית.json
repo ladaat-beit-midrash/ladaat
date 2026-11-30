@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "file": "הלכה.json",
+    "domain": "halacha",
+    "layers": [2, 3],
+    "owner": "עוזר AI: הלכה",
+    "approver": "בודק א",
+    "approved": false,
+    "updated": "2026-11-30",
+    "_doc": "המפתחות באנגלית קבועים, כי הקוד קורא אותם. הערכים בעברית. domain אחד מ: halacha, gemara, machshava, kabbala, chassidut, mussar, tanach, midrash, people, site. שדה שמתחיל ב-_ הוא הערה, והקוד מדלג עליו"
+  },
+  "books": [
+    {
+      "id": "sa-oc",
+      "he": "שולחן ערוך, אורח חיים",
+      "aliases": ["שו״ע או״ח", "שולחן ערוך או״ח", "המחבר"],
+      "sefaria": "Shulchan Arukh, Orach Chayim",
+      "sefariaPath": "Halakhah/Shulchan Arukh/Shulchan Arukh, Orach Chayim",
+      "otzaria": "הלכה/שולחן ערוך/שולחן ערוך אורח חיים.txt",
+      "refForm": "Shulchan Arukh, Orach Chayim {siman}:{seif}",
+      "units": ["siman", "seif"],
+      "author": "רבי יוסף קארו",
+      "checked": "ספריא, 30.11.2026",
+      "_doc": "id קצר ויחיד בקובץ. sefaria הוא השם המדויק ב-API של ספריא. otzaria הוא הנתיב בקטלוג, בלי ״אוצריא/״, או null. refForm עם {יחידה} לכל יחידה ב-units. checked: איפה ומתי זה נבדק. בלי checked, השורה לא נכנסת"
+    }
+  ],
+  "readOrder": {
+    "din": { "books": ["sa-oc", "mb"], "max": 4, "_doc": "לכל כוונה: הספרים לפי סדר הקריאה, ו-max מקורות לכל היותר. הכוונות: din, source, explain, who, where, compare, followup, personal" }
+  },
+  "index": [
+    {
+      "terms": ["שכח רצה בברכת המזון", "לא אמר רצה", "רצה והחליצנו"],
+      "book": "sa-oc",
+      "place": "188:6",
+      "sefariaRef": "Shulchan Arukh, Orach Chayim 188:6",
+      "checked": "ספריא, 30.11.2026: ״טעה ולא הזכיר של שבת… חוזר לראש״",
+      "note": "",
+      "_doc": "שכבה 3, המקום המרכזי. terms הם ביטויים כמו שחבר כותב, לא רגקס. book הוא id מ-books. checked כולל כמה מילים מהלשון שנקראה, כהוכחה שהמקום נבדק"
+    }
+  ],
+  "patterns": [
+    {
+      "id": "din-forgot",
+      "re": "(?:^|\\s)שכחתי\\s",
+      "domain": "halacha",
+      "intent": "din",
+      "action": "read:index",
+      "examples": ["שכחתי יעלה ויבוא בשחרית", "שכחתי רצה בברכת המזון", "שכחתי על הנסים"],
+      "_doc": "שכבות 1, 4 ו-7: רגקס של JavaScript, כמחרוזת, בלי דגלים. action אחד מ: route:<נתיב>, read:index, read:book:<id>, check:<שם>, refuse, ask. בדיוק 3 דוגמאות, שכולן תואמות את re"
+    }
+  ],
+  "tests": [
+    {
+      "q": "שכחתי רצה בברכת המזון בשבת, מה עושים?",
+      "expect": { "domain": "halacha", "intent": "din", "book": "sa-oc", "place": "188:6" },
+      "_doc": "לפחות 20. expect כולל רק את מה שהקוד קובע: domain, intent, book, place, action. כל אחת מהן נכנסת לשער כבדיקת יחידה"
+    }
+  ],
+  "extra": {
+    "_doc": "כל מה שייחודי לתחום, בצורה שלכם: מסכתות ודפים אחרונים, אנשים, תבניות, הוראות חבר. הקוד קורא מכאן רק מה שהמשלב מחבר במפורש"
+  }
+}
