@@ -193,6 +193,14 @@ for cm in commentators:
                   "sefaria": sef, "otzaria": cm["אוצריא"], **({"refForm": form, "units": units} if form else {"units": units}), "era": cm["תקופה"], "author": ", ".join(cm["מחבר במסד"]),
                   "refNote": cm["הפניה"], "tractates": cm["מסכתות"],
                   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות)" + ("; ספריא /api/v2/index, הכותרת זהה בשתי מסכתות" if sef else "; השם בספריא לא אומת") + ", " + DAY})
+# era and eraSource (המשלב ב, 30.11: required, from a source and not computed): גמרא-ומשנה-era.js, run once with the network, wrote them
+ERA = json.load(open(os.path.join(HERE, "גמרא-ומשנה-era.json"), encoding="utf-8")) if os.path.exists(os.path.join(HERE, "גמרא-ומשנה-era.json")) else {}
+for b in books:
+    e = ERA.get(b["id"])
+    if not e or not e.get("era"): continue
+    b["era"], b["eraSource"] = e["era"], e["eraSource"]
+    if e.get("sefaria") and not b.get("sefaria"):   # the Yerushalmi's name, verified by the same title (30.11)
+        b["sefaria"] = e["sefaria"]; b["refForm"] = e["sefaria"] + " {perek}:{halacha}"; b["checked"] = b["checked"].replace("השם בספריא לא אומת", "השם בספריא אומת ב-/api/v2/raw/index")
 bid = {t["שם"]: "bavli-" + slug(t["בבלי"]["ספריא"]) for t in tractates if t["בבלי"]}
 index = [{"terms": [s["ביטוי"], s["סוגיה"]], "book": bid[s["מסכת"]], "place": s["דף"], "sefariaRef": SEF[s["מסכת"]] + " " + s["דף"],
           "checked": "אוצריא המקומי, " + DAY + ": ״" + s["ביטוי"] + "״ נמצא בדף", "note": ("הביטוי מופיע " + str(s["פעמים במסכת"]) + " פעמים במסכת" if s["פעמים במסכת"] > 1 else "")} for s in sugyot]

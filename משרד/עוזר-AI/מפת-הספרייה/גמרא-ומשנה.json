@@ -28,7 +28,9 @@
     "amud"
    ],
    "last": "64a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Berakhot: A"
   },
   {
    "id": "mishna-mishnah-berakhot",
@@ -44,7 +46,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Berakhot: T"
   },
   {
    "id": "yerushalmi-berakhot",
@@ -52,14 +56,17 @@
    "aliases": [
     "ירושלמי ברכות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Berakhot",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי ברכות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Berakhot: A",
+   "refForm": "Jerusalem Talmud Berakhot {perek}:{halacha}"
   },
   {
    "id": "bavli-shabbat",
@@ -73,7 +80,9 @@
     "amud"
    ],
    "last": "157b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Shabbat: A"
   },
   {
    "id": "mishna-mishnah-shabbat",
@@ -89,7 +98,9 @@
     "mishna"
    ],
    "last": 24,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Shabbat: T"
   },
   {
    "id": "yerushalmi-shabbat",
@@ -97,14 +108,17 @@
    "aliases": [
     "ירושלמי שבת"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Shabbat",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי שבת.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 24,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shabbat: A",
+   "refForm": "Jerusalem Talmud Shabbat {perek}:{halacha}"
   },
   {
    "id": "bavli-eruvin",
@@ -120,7 +134,9 @@
     "amud"
    ],
    "last": "105a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Eruvin: A"
   },
   {
    "id": "mishna-mishnah-eruvin",
@@ -136,7 +152,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Eruvin: T"
   },
   {
    "id": "yerushalmi-eruvin",
@@ -144,14 +162,17 @@
    "aliases": [
     "ירושלמי עירובין"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Eruvin",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי עירובין.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Eruvin: A",
+   "refForm": "Jerusalem Talmud Eruvin {perek}:{halacha}"
   },
   {
    "id": "bavli-pesachim",
@@ -165,7 +186,9 @@
     "amud"
    ],
    "last": "121b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Pesachim: A"
   },
   {
    "id": "mishna-mishnah-pesachim",
@@ -181,7 +204,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Pesachim: T"
   },
   {
    "id": "yerushalmi-pesachim",
@@ -189,14 +214,17 @@
    "aliases": [
     "ירושלמי פסחים"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Pesachim",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי פסחים.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Pesachim: A",
+   "refForm": "Jerusalem Talmud Pesachim {perek}:{halacha}"
   },
   {
    "id": "bavli-rosh-hashanah",
@@ -212,7 +240,9 @@
     "amud"
    ],
    "last": "35a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Rosh Hashanah: A"
   },
   {
    "id": "mishna-mishnah-rosh-hashanah",
@@ -228,7 +258,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Rosh Hashanah: T"
   },
   {
    "id": "yerushalmi-rosh-hashanah",
@@ -236,14 +268,17 @@
    "aliases": [
     "ירושלמי ראש השנה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Rosh Hashanah",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי ראש השנה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Rosh Hashanah: A",
+   "refForm": "Jerusalem Talmud Rosh Hashanah {perek}:{halacha}"
   },
   {
    "id": "bavli-yoma",
@@ -257,7 +292,9 @@
     "amud"
    ],
    "last": "88a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Yoma: A"
   },
   {
    "id": "mishna-mishnah-yoma",
@@ -273,7 +310,9 @@
     "mishna"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Yoma: T"
   },
   {
    "id": "yerushalmi-yoma",
@@ -281,14 +320,17 @@
    "aliases": [
     "ירושלמי יומא"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Yoma",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי יומא.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Yoma: A",
+   "refForm": "Jerusalem Talmud Yoma {perek}:{halacha}"
   },
   {
    "id": "bavli-sukkah",
@@ -302,7 +344,9 @@
     "amud"
    ],
    "last": "56b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Sukkah: A"
   },
   {
    "id": "mishna-mishnah-sukkah",
@@ -318,7 +362,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Sukkah: T"
   },
   {
    "id": "yerushalmi-sukkah",
@@ -326,14 +372,17 @@
    "aliases": [
     "ירושלמי סוכה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Sukkah",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי סוכה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sukkah: A",
+   "refForm": "Jerusalem Talmud Sukkah {perek}:{halacha}"
   },
   {
    "id": "bavli-beitzah",
@@ -347,7 +396,9 @@
     "amud"
    ],
    "last": "40b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Beitzah: A"
   },
   {
    "id": "mishna-mishnah-beitzah",
@@ -363,7 +414,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Beitzah: T"
   },
   {
    "id": "yerushalmi-beitzah",
@@ -371,14 +424,17 @@
    "aliases": [
     "ירושלמי ביצה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Beitzah",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי ביצה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Beitzah: A",
+   "refForm": "Jerusalem Talmud Beitzah {perek}:{halacha}"
   },
   {
    "id": "bavli-taanit",
@@ -392,7 +448,9 @@
     "amud"
    ],
    "last": "31a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Taanit: A"
   },
   {
    "id": "mishna-mishnah-taanit",
@@ -408,7 +466,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Ta'anit: T"
   },
   {
    "id": "yerushalmi-taanit",
@@ -416,14 +476,17 @@
    "aliases": [
     "ירושלמי תענית"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Taanit",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי תענית.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Taanit: A",
+   "refForm": "Jerusalem Talmud Taanit {perek}:{halacha}"
   },
   {
    "id": "bavli-megillah",
@@ -437,7 +500,9 @@
     "amud"
    ],
    "last": "32a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Megillah: A"
   },
   {
    "id": "mishna-mishnah-megillah",
@@ -453,7 +518,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Megillah: T"
   },
   {
    "id": "yerushalmi-megillah",
@@ -461,14 +528,17 @@
    "aliases": [
     "ירושלמי מגילה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Megillah",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי מגילה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Megillah: A",
+   "refForm": "Jerusalem Talmud Megillah {perek}:{halacha}"
   },
   {
    "id": "bavli-moed-katan",
@@ -484,7 +554,9 @@
     "amud"
    ],
    "last": "29a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Moed Katan: A"
   },
   {
    "id": "mishna-mishnah-moed-katan",
@@ -500,7 +572,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Moed Katan: T"
   },
   {
    "id": "yerushalmi-moed-katan",
@@ -508,14 +582,17 @@
    "aliases": [
     "ירושלמי מועד קטן"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Moed Katan",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי מועד קטן.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Moed Katan: A",
+   "refForm": "Jerusalem Talmud Moed Katan {perek}:{halacha}"
   },
   {
    "id": "bavli-chagigah",
@@ -529,7 +606,9 @@
     "amud"
    ],
    "last": "27a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Chagigah: A"
   },
   {
    "id": "mishna-mishnah-chagigah",
@@ -545,7 +624,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Chagigah: T"
   },
   {
    "id": "yerushalmi-chagigah",
@@ -553,14 +634,17 @@
    "aliases": [
     "ירושלמי חגיגה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Chagigah",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי חגיגה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Chagigah: A",
+   "refForm": "Jerusalem Talmud Chagigah {perek}:{halacha}"
   },
   {
    "id": "bavli-yevamot",
@@ -574,7 +658,9 @@
     "amud"
    ],
    "last": "122b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Yevamot: A"
   },
   {
    "id": "mishna-mishnah-yevamot",
@@ -590,7 +676,9 @@
     "mishna"
    ],
    "last": 16,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Yevamot: T"
   },
   {
    "id": "yerushalmi-yevamot",
@@ -598,14 +686,17 @@
    "aliases": [
     "ירושלמי יבמות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Yevamot",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי יבמות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 16,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Yevamot: A",
+   "refForm": "Jerusalem Talmud Yevamot {perek}:{halacha}"
   },
   {
    "id": "bavli-ketubot",
@@ -619,7 +710,9 @@
     "amud"
    ],
    "last": "112b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Ketubot: A"
   },
   {
    "id": "mishna-mishnah-ketubot",
@@ -635,7 +728,9 @@
     "mishna"
    ],
    "last": 13,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Ketubot: T"
   },
   {
    "id": "yerushalmi-ketubot",
@@ -643,14 +738,17 @@
    "aliases": [
     "ירושלמי כתובות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Ketubot",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי כתובות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 13,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Ketubot: A",
+   "refForm": "Jerusalem Talmud Ketubot {perek}:{halacha}"
   },
   {
    "id": "bavli-nedarim",
@@ -664,7 +762,9 @@
     "amud"
    ],
    "last": "91b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Nedarim: A"
   },
   {
    "id": "mishna-mishnah-nedarim",
@@ -680,7 +780,9 @@
     "mishna"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Nedarim: T"
   },
   {
    "id": "yerushalmi-nedarim",
@@ -688,14 +790,17 @@
    "aliases": [
     "ירושלמי נדרים"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Nedarim",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי נדרים.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Nedarim: A",
+   "refForm": "Jerusalem Talmud Nedarim {perek}:{halacha}"
   },
   {
    "id": "bavli-nazir",
@@ -709,7 +814,9 @@
     "amud"
    ],
    "last": "66b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Nazir: A"
   },
   {
    "id": "mishna-mishnah-nazir",
@@ -725,7 +832,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Nazir: T"
   },
   {
    "id": "yerushalmi-nazir",
@@ -733,14 +842,17 @@
    "aliases": [
     "ירושלמי נזיר"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Nazir",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי נזיר.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Nazir: A",
+   "refForm": "Jerusalem Talmud Nazir {perek}:{halacha}"
   },
   {
    "id": "bavli-sotah",
@@ -754,7 +866,9 @@
     "amud"
    ],
    "last": "49b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Sotah: A"
   },
   {
    "id": "mishna-mishnah-sotah",
@@ -770,7 +884,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Sotah: T"
   },
   {
    "id": "yerushalmi-sotah",
@@ -778,14 +894,17 @@
    "aliases": [
     "ירושלמי סוטה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Sotah",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי סוטה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sotah: A",
+   "refForm": "Jerusalem Talmud Sotah {perek}:{halacha}"
   },
   {
    "id": "bavli-gittin",
@@ -801,7 +920,9 @@
     "amud"
    ],
    "last": "90b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Gittin: A"
   },
   {
    "id": "mishna-mishnah-gittin",
@@ -817,7 +938,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Gittin: T"
   },
   {
    "id": "yerushalmi-gittin",
@@ -825,14 +948,17 @@
    "aliases": [
     "ירושלמי גיטין"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Gittin",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי גיטין.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Gittin: A",
+   "refForm": "Jerusalem Talmud Gittin {perek}:{halacha}"
   },
   {
    "id": "bavli-kiddushin",
@@ -848,7 +974,9 @@
     "amud"
    ],
    "last": "82b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Kiddushin: A"
   },
   {
    "id": "mishna-mishnah-kiddushin",
@@ -864,7 +992,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Kiddushin: T"
   },
   {
    "id": "yerushalmi-kiddushin",
@@ -872,14 +1002,17 @@
    "aliases": [
     "ירושלמי קידושין"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Kiddushin",
    "otzaria": "תלמוד ירושלמי/סדר נשים/תלמוד ירושלמי קידושין.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Kiddushin: A",
+   "refForm": "Jerusalem Talmud Kiddushin {perek}:{halacha}"
   },
   {
    "id": "bavli-bava-kamma",
@@ -897,7 +1030,9 @@
     "amud"
    ],
    "last": "119b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Bava Kamma: A"
   },
   {
    "id": "mishna-mishnah-bava-kamma",
@@ -913,7 +1048,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Kamma: T"
   },
   {
    "id": "yerushalmi-bava-kamma",
@@ -921,14 +1058,17 @@
    "aliases": [
     "ירושלמי בבא קמא"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Bava Kamma",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי בבא קמא.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Kamma: A",
+   "refForm": "Jerusalem Talmud Bava Kamma {perek}:{halacha}"
   },
   {
    "id": "bavli-bava-metzia",
@@ -945,7 +1085,9 @@
     "amud"
    ],
    "last": "119a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Bava Metzia: A"
   },
   {
    "id": "mishna-mishnah-bava-metzia",
@@ -961,7 +1103,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Metzia: T"
   },
   {
    "id": "yerushalmi-bava-metzia",
@@ -969,14 +1113,17 @@
    "aliases": [
     "ירושלמי בבא מציעא"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Bava Metzia",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי בבא מציעא.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Metzia: A",
+   "refForm": "Jerusalem Talmud Bava Metzia {perek}:{halacha}"
   },
   {
    "id": "bavli-bava-batra",
@@ -992,7 +1139,9 @@
     "amud"
    ],
    "last": "176b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Bava Batra: A"
   },
   {
    "id": "mishna-mishnah-bava-batra",
@@ -1008,7 +1157,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Batra: T"
   },
   {
    "id": "yerushalmi-bava-batra",
@@ -1016,14 +1167,17 @@
    "aliases": [
     "ירושלמי בבא בתרא"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Bava Batra",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי בבא בתרא.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Batra: A",
+   "refForm": "Jerusalem Talmud Bava Batra {perek}:{halacha}"
   },
   {
    "id": "bavli-sanhedrin",
@@ -1037,7 +1191,9 @@
     "amud"
    ],
    "last": "113b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Sanhedrin: A"
   },
   {
    "id": "mishna-mishnah-sanhedrin",
@@ -1053,7 +1209,9 @@
     "mishna"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Sanhedrin: T"
   },
   {
    "id": "yerushalmi-sanhedrin",
@@ -1061,14 +1219,17 @@
    "aliases": [
     "ירושלמי סנהדרין"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Sanhedrin",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי סנהדרין.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sanhedrin: A",
+   "refForm": "Jerusalem Talmud Sanhedrin {perek}:{halacha}"
   },
   {
    "id": "bavli-makkot",
@@ -1082,7 +1243,9 @@
     "amud"
    ],
    "last": "24b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Makkot: A"
   },
   {
    "id": "mishna-mishnah-makkot",
@@ -1098,7 +1261,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Makkot: T"
   },
   {
    "id": "yerushalmi-makkot",
@@ -1106,14 +1271,17 @@
    "aliases": [
     "ירושלמי מכות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Makkot",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי מכות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Makkot: A",
+   "refForm": "Jerusalem Talmud Makkot {perek}:{halacha}"
   },
   {
    "id": "bavli-shevuot",
@@ -1127,7 +1295,9 @@
     "amud"
    ],
    "last": "49b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Shevuot: A"
   },
   {
    "id": "mishna-mishnah-shevuot",
@@ -1143,7 +1313,9 @@
     "mishna"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Shevuot: T"
   },
   {
    "id": "yerushalmi-shevuot",
@@ -1151,14 +1323,17 @@
    "aliases": [
     "ירושלמי שבועות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Shevuot",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי שבועות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shevuot: A",
+   "refForm": "Jerusalem Talmud Shevuot {perek}:{halacha}"
   },
   {
    "id": "bavli-avodah-zarah",
@@ -1174,7 +1349,9 @@
     "amud"
    ],
    "last": "76b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Avodah Zarah: A"
   },
   {
    "id": "mishna-mishnah-avodah-zarah",
@@ -1190,7 +1367,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Avodah Zarah: T"
   },
   {
    "id": "yerushalmi-avodah-zarah",
@@ -1198,14 +1377,17 @@
    "aliases": [
     "ירושלמי עבודה זרה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Avodah Zarah",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי עבודה זרה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Avodah Zarah: A",
+   "refForm": "Jerusalem Talmud Avodah Zarah {perek}:{halacha}"
   },
   {
    "id": "bavli-horayot",
@@ -1219,7 +1401,9 @@
     "amud"
    ],
    "last": "14a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Horayot: A"
   },
   {
    "id": "mishna-mishnah-horayot",
@@ -1235,7 +1419,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Horayot: T"
   },
   {
    "id": "yerushalmi-horayot",
@@ -1243,14 +1429,17 @@
    "aliases": [
     "ירושלמי הוריות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Horayot",
    "otzaria": "תלמוד ירושלמי/סדר נזיקין/תלמוד ירושלמי הוריות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Horayot: A",
+   "refForm": "Jerusalem Talmud Horayot {perek}:{halacha}"
   },
   {
    "id": "bavli-zevachim",
@@ -1264,7 +1453,9 @@
     "amud"
    ],
    "last": "120b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Zevachim: A"
   },
   {
    "id": "mishna-mishnah-zevachim",
@@ -1280,7 +1471,9 @@
     "mishna"
    ],
    "last": 14,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Zevachim: T"
   },
   {
    "id": "bavli-menachot",
@@ -1294,7 +1487,9 @@
     "amud"
    ],
    "last": "110a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Menachot: A"
   },
   {
    "id": "mishna-mishnah-menachot",
@@ -1310,7 +1505,9 @@
     "mishna"
    ],
    "last": 13,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Menachot: T"
   },
   {
    "id": "bavli-chullin",
@@ -1326,7 +1523,9 @@
     "amud"
    ],
    "last": "142a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Chullin: A"
   },
   {
    "id": "mishna-mishnah-chullin",
@@ -1342,7 +1541,9 @@
     "mishna"
    ],
    "last": 12,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Chullin: T"
   },
   {
    "id": "bavli-bekhorot",
@@ -1356,7 +1557,9 @@
     "amud"
    ],
    "last": "61a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Bekhorot: A"
   },
   {
    "id": "mishna-mishnah-bekhorot",
@@ -1372,7 +1575,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Bekhorot: T"
   },
   {
    "id": "bavli-arakhin",
@@ -1386,7 +1591,9 @@
     "amud"
    ],
    "last": "34a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Arakhin: A"
   },
   {
    "id": "mishna-mishnah-arakhin",
@@ -1402,7 +1609,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Arakhin: T"
   },
   {
    "id": "bavli-temurah",
@@ -1416,7 +1625,9 @@
     "amud"
    ],
    "last": "34a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Temurah: A"
   },
   {
    "id": "mishna-mishnah-temurah",
@@ -1432,7 +1643,9 @@
     "mishna"
    ],
    "last": 7,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Temurah: T"
   },
   {
    "id": "bavli-keritot",
@@ -1446,7 +1659,9 @@
     "amud"
    ],
    "last": "28b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Keritot: A"
   },
   {
    "id": "mishna-mishnah-keritot",
@@ -1462,7 +1677,9 @@
     "mishna"
    ],
    "last": 6,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Keritot: T"
   },
   {
    "id": "bavli-meilah",
@@ -1476,7 +1693,9 @@
     "amud"
    ],
    "last": "22a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Meilah: A"
   },
   {
    "id": "mishna-mishnah-meilah",
@@ -1492,7 +1711,9 @@
     "mishna"
    ],
    "last": 6,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Meilah: T"
   },
   {
    "id": "bavli-tamid",
@@ -1506,7 +1727,9 @@
     "amud"
    ],
    "last": "33b",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Tamid: A"
   },
   {
    "id": "mishna-mishnah-tamid",
@@ -1522,7 +1745,9 @@
     "mishna"
    ],
    "last": 7,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Tamid: T"
   },
   {
    "id": "bavli-niddah",
@@ -1538,7 +1763,9 @@
     "amud"
    ],
    "last": "73a",
-   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, דף אחרון) וספריא /api/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Niddah: A"
   },
   {
    "id": "mishna-mishnah-niddah",
@@ -1554,7 +1781,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Niddah: T"
   },
   {
    "id": "yerushalmi-niddah",
@@ -1562,14 +1791,17 @@
    "aliases": [
     "ירושלמי נדה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Niddah",
    "otzaria": "תלמוד ירושלמי/סדר טהרות/תלמוד ירושלמי נדה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Niddah: A",
+   "refForm": "Jerusalem Talmud Niddah {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-peah",
@@ -1585,7 +1817,9 @@
     "mishna"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Peah: T"
   },
   {
    "id": "yerushalmi-peah",
@@ -1593,14 +1827,17 @@
    "aliases": [
     "ירושלמי פאה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Peah",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי פאה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Peah: A",
+   "refForm": "Jerusalem Talmud Peah {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-demai",
@@ -1616,7 +1853,9 @@
     "mishna"
    ],
    "last": 7,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Demai: T"
   },
   {
    "id": "yerushalmi-demai",
@@ -1624,14 +1863,17 @@
    "aliases": [
     "ירושלמי דמאי"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Demai",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי דמאי.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 7,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Demai: A",
+   "refForm": "Jerusalem Talmud Demai {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-kilayim",
@@ -1647,7 +1889,9 @@
     "mishna"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Kilayim: T"
   },
   {
    "id": "yerushalmi-kilayim",
@@ -1655,14 +1899,17 @@
    "aliases": [
     "ירושלמי כלאים"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Kilayim",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי כלאים.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 9,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Kilayim: A",
+   "refForm": "Jerusalem Talmud Kilayim {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-sheviit",
@@ -1678,7 +1925,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Sheviit: T"
   },
   {
    "id": "yerushalmi-sheviit",
@@ -1686,14 +1935,17 @@
    "aliases": [
     "ירושלמי שביעית"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Sheviit",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי שביעית.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sheviit: A",
+   "refForm": "Jerusalem Talmud Sheviit {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-terumot",
@@ -1709,7 +1961,9 @@
     "mishna"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Terumot: T"
   },
   {
    "id": "yerushalmi-terumot",
@@ -1717,14 +1971,17 @@
    "aliases": [
     "ירושלמי תרומות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Terumot",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי תרומות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 11,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Terumot: A",
+   "refForm": "Jerusalem Talmud Terumot {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-maasrot",
@@ -1740,7 +1997,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Maasrot: T"
   },
   {
    "id": "yerushalmi-maasrot",
@@ -1748,14 +2007,17 @@
    "aliases": [
     "ירושלמי מעשרות"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Maasrot",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי מעשרות.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Maasrot: A",
+   "refForm": "Jerusalem Talmud Maasrot {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-maaser-sheni",
@@ -1771,7 +2033,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Maaser Sheni: T"
   },
   {
    "id": "yerushalmi-maaser-sheni",
@@ -1779,14 +2043,17 @@
    "aliases": [
     "ירושלמי מעשר שני"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Maaser Sheni",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי מעשר שני.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Maaser Sheni: A",
+   "refForm": "Jerusalem Talmud Maaser Sheni {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-challah",
@@ -1802,7 +2069,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Challah: T"
   },
   {
    "id": "yerushalmi-challah",
@@ -1810,14 +2079,17 @@
    "aliases": [
     "ירושלמי חלה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Challah",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי חלה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא: era=A בשאר מסכתות הירושלמי; בחלה השדה ריק. אוצריא המקומי: חז״ל",
+   "refForm": "Jerusalem Talmud Challah {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-orlah",
@@ -1833,7 +2105,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Orlah: T"
   },
   {
    "id": "yerushalmi-orlah",
@@ -1841,14 +2115,17 @@
    "aliases": [
     "ירושלמי ערלה"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Orlah",
    "otzaria": "תלמוד ירושלמי/סדר זרעים/תלמוד ירושלמי ערלה.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Orlah: A",
+   "refForm": "Jerusalem Talmud Orlah {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-bikkurim",
@@ -1864,7 +2141,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Bikkurim: T"
   },
   {
    "id": "mishna-mishnah-shekalim",
@@ -1880,7 +2159,9 @@
     "mishna"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Shekalim: T"
   },
   {
    "id": "yerushalmi-shekalim",
@@ -1888,14 +2169,17 @@
    "aliases": [
     "ירושלמי שקלים"
    ],
-   "sefaria": null,
+   "sefaria": "Jerusalem Talmud Shekalim",
    "otzaria": "תלמוד ירושלמי/סדר מועד/תלמוד ירושלמי שקלים.txt",
    "units": [
     "perek",
     "halacha"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, פרקים); השם בספריא אומת ב-/api/v2/raw/index, 30.11.2026",
+   "era": "אמוראים",
+   "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shekalim: A",
+   "refForm": "Jerusalem Talmud Shekalim {perek}:{halacha}"
   },
   {
    "id": "mishna-mishnah-eduyot",
@@ -1911,7 +2195,9 @@
     "mishna"
    ],
    "last": 8,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Eduyot: T"
   },
   {
    "id": "mishna-pirkei-avot",
@@ -1927,7 +2213,9 @@
     "mishna"
    ],
    "last": 6,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Pirkei Avot: T"
   },
   {
    "id": "mishna-mishnah-middot",
@@ -1943,7 +2231,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Middot: T"
   },
   {
    "id": "mishna-mishnah-kinnim",
@@ -1959,7 +2249,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Kinnim: T"
   },
   {
    "id": "mishna-mishnah-kelim",
@@ -1975,7 +2267,9 @@
     "mishna"
    ],
    "last": 30,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Kelim: T"
   },
   {
    "id": "mishna-mishnah-oholot",
@@ -1991,7 +2285,9 @@
     "mishna"
    ],
    "last": 18,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Oholot: T"
   },
   {
    "id": "mishna-mishnah-negaim",
@@ -2007,7 +2303,9 @@
     "mishna"
    ],
    "last": 14,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Negaim: T"
   },
   {
    "id": "mishna-mishnah-parah",
@@ -2023,7 +2321,9 @@
     "mishna"
    ],
    "last": 12,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Parah: T"
   },
   {
    "id": "mishna-mishnah-tahorot",
@@ -2039,7 +2339,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Tahorot: T"
   },
   {
    "id": "mishna-mishnah-mikvaot",
@@ -2055,7 +2357,9 @@
     "mishna"
    ],
    "last": 10,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Mikvaot: T"
   },
   {
    "id": "mishna-mishnah-makhshirin",
@@ -2071,7 +2375,9 @@
     "mishna"
    ],
    "last": 6,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Makhshirin: T"
   },
   {
    "id": "mishna-mishnah-zavim",
@@ -2087,7 +2393,9 @@
     "mishna"
    ],
    "last": 5,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Zavim: T"
   },
   {
    "id": "mishna-mishnah-tevul-yom",
@@ -2103,7 +2411,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Tevul Yom: T"
   },
   {
    "id": "mishna-mishnah-yadayim",
@@ -2119,7 +2429,9 @@
     "mishna"
    ],
    "last": 4,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Yadayim: T"
   },
   {
    "id": "mishna-mishnah-oktzin",
@@ -2135,7 +2447,9 @@
     "mishna"
    ],
    "last": 3,
-   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מספר פרקים) וספריא /api/index, 30.11.2026",
+   "era": "תנאים",
+   "eraSource": "ספריא, השדה era באינדקס של Mishnah Oktzin: T"
   },
   {
    "id": "rashi-bavli",
@@ -2194,7 +2508,8 @@
     "תמורה",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rashi on Berakhot: RI"
   },
   {
    "id": "tosafot-bavli",
@@ -2253,7 +2568,8 @@
     "תמורה",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Tosafot on Berakhot: RI"
   },
   {
    "id": "rif-bavli",
@@ -2299,7 +2615,8 @@
     "שבת",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rif Berakhot: RI"
   },
   {
    "id": "rosh-bavli",
@@ -2349,7 +2666,8 @@
     "שבת",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rosh on Berakhot: RI"
   },
   {
    "id": "ramban-bavli",
@@ -2398,7 +2716,8 @@
     "שבת",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Chiddushei Ramban on Berakhot: RI"
   },
   {
    "id": "rashba-bavli",
@@ -2439,7 +2758,8 @@
     "שבועות",
     "שבת"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rashba on Berakhot: RI"
   },
   {
    "id": "ritva-bavli",
@@ -2479,7 +2799,8 @@
     "שבועות",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Ritva on Berakhot: RI"
   },
   {
    "id": "ran-bavli",
@@ -2507,7 +2828,8 @@
     "ראש השנה",
     "שבת"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, הקטגוריה של Ran on Shabbat: Talmud/Bavli/Rishonim on Talmud/Rif/Commentary/Ran"
   },
   {
    "id": "meiri-bavli",
@@ -2558,7 +2880,8 @@
     "תמיד",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Meiri on Berakhot: RI"
   },
   {
    "id": "rashbam-bavli",
@@ -2582,7 +2905,8 @@
     "מנחות",
     "פסחים"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rashbam on Pesachim: RI"
   },
   {
    "id": "rabbeinu-chananel-bavli",
@@ -2622,7 +2946,8 @@
     "עבודה זרה",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rabbeinu Chananel on Taanit: RI"
   },
   {
    "id": "rabbeinu-gershom-bavli",
@@ -2655,7 +2980,8 @@
     "תמיד",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rabbeinu Gershom on Taanit: RI"
   },
   {
    "id": "shita-mekubetzet-bavli",
@@ -2672,7 +2998,7 @@
     "daf",
     "amud"
    ],
-   "era": "אחרונים",
+   "era": "ראשונים",
    "author": "בצלאל בן אברהם אשכנזי",
    "refNote": "דף ועמוד, כמו בגמרא",
    "tractates": [
@@ -2686,7 +3012,8 @@
     "נזיר",
     "סוטה"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Shita Mekubetzet on Berakhot: RI (סתירה: ספריא era=ראשונים, קטגוריה=אחרונים, תיקיית אוצריא=אחרונים, דור באוצריא=אחרונים)"
   },
   {
    "id": "maharsha-halachot-bavli",
@@ -2740,7 +3067,8 @@
     "שבת",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Chidushei Halachot on Berakhot: AH"
   },
   {
    "id": "maharsha-agadot-bavli",
@@ -2799,7 +3127,8 @@
     "תמיד",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Chidushei Agadot on Berakhot: AH"
   },
   {
    "id": "maharam-bavli",
@@ -2838,7 +3167,8 @@
     "קידושין",
     "שבת"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Maharam on Shabbat: AH"
   },
   {
    "id": "maharam-shif-bavli",
@@ -2870,7 +3200,8 @@
     "ראש השנה",
     "שבת"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026",
+   "eraSource": "אוצריא, תיקיית הקובץ: תלמוד בבלי/אחרונים/מהרם שיף"
   },
   {
    "id": "penei-yehoshua-bavli",
@@ -2908,7 +3239,8 @@
     "שבועות",
     "שבת"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Penei Yehoshua on Berakhot: AH"
   },
   {
    "id": "rashash-bavli",
@@ -2965,7 +3297,8 @@
     "תמורה",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, הקטגוריה של Rashash on Berakhot: Talmud/Bavli/Acharonim on Talmud/Rashash/Seder Zeraim"
   },
   {
    "id": "gilyon-hashas-bavli",
@@ -3023,7 +3356,8 @@
     "תמורה",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, הקטגוריה של Gilyon HaShas on Berakhot: Talmud/Bavli/Acharonim on Talmud/Gilyon HaShas/Seder Zeraim"
   },
   {
    "id": "rabbi-akiva-eiger-bavli",
@@ -3071,7 +3405,8 @@
     "מסכת תמורה",
     "מסכת תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026",
+   "eraSource": "אוצריא, תיקיית הקובץ: תלמוד בבלי/אחרונים/חידושי רבי עקיבא איגר"
   },
   {
    "id": "bartenura-mishna",
@@ -3089,7 +3424,7 @@
     "perek",
     "mishna"
    ],
-   "era": "ראשונים",
+   "era": "אחרונים",
    "author": "עובדיה מברטנורא",
    "refNote": "פרק/משנה",
    "tractates": [
@@ -3157,7 +3492,8 @@
     "תענית",
     "תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Bartenura on Mishnah Berakhot: AH (סתירה: ספריא era=אחרונים, קטגוריה=ראשונים, תיקיית אוצריא=ראשונים, דור באוצריא=אחרונים)"
   },
   {
    "id": "rambam-mishna-mishna",
@@ -3245,7 +3581,8 @@
     "תמורה",
     "תמיד"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Rambam on Mishnah Berakhot: RI"
   },
   {
    "id": "tosafot-yom-tov-mishna",
@@ -3332,7 +3669,8 @@
     "תענית",
     "תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Tosafot Yom Tov on Mishnah Berakhot: AH"
   },
   {
    "id": "yachin-mishna",
@@ -3417,7 +3755,8 @@
     "תענית",
     "תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Yachin on Mishnah Berakhot: AH"
   },
   {
    "id": "boaz-mishna",
@@ -3496,7 +3835,8 @@
     "על משנה תענית",
     "על משנה תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); השם בספריא לא אומת, 30.11.2026",
+   "eraSource": "אוצריא, תיקיית הקובץ: משנה/אחרונים/בועז"
   },
   {
    "id": "tosafot-rabbi-akiva-eiger-mishna",
@@ -3578,7 +3918,8 @@
     "תענית",
     "תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "ספריא, השדה era באינדקס של Tosafot Rabbi Akiva Eiger on Mishnah Berakhot: AH"
   },
   {
    "id": "penei-moshe-yerushalmi",
@@ -3637,7 +3978,8 @@
     "תענית",
     "תרומות"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "אוצריא המקומי, דור הספר במסד (book_generation): אחרונים, פני משה על תלמוד ירושלמי ביצה.txt"
   },
   {
    "id": "korban-haedah-yerushalmi",
@@ -3679,7 +4021,8 @@
     "שקלים",
     "תענית"
    ],
-   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026"
+   "checked": "אוצריא המקומי (נתיב, מחבר, כותרות); ספריא /api/v2/index, הכותרת זהה בשתי מסכתות, 30.11.2026",
+   "eraSource": "אוצריא המקומי, דור הספר במסד (book_generation): אחרונים, קרבן העדה על תלמוד ירושלמי מועד קטן.txt"
   }
  ],
  "readOrder": {

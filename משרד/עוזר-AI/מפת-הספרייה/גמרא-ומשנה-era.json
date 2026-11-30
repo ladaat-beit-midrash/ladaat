@@ -1,0 +1,746 @@
+{
+ "bavli-berakhot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Berakhot: A"
+ },
+ "mishna-mishnah-berakhot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Berakhot: T"
+ },
+ "yerushalmi-berakhot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Berakhot: A",
+  "sefaria": "Jerusalem Talmud Berakhot",
+  "yer": true
+ },
+ "bavli-shabbat": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Shabbat: A"
+ },
+ "mishna-mishnah-shabbat": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Shabbat: T"
+ },
+ "yerushalmi-shabbat": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shabbat: A",
+  "sefaria": "Jerusalem Talmud Shabbat",
+  "yer": true
+ },
+ "bavli-eruvin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Eruvin: A"
+ },
+ "mishna-mishnah-eruvin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Eruvin: T"
+ },
+ "yerushalmi-eruvin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Eruvin: A",
+  "sefaria": "Jerusalem Talmud Eruvin",
+  "yer": true
+ },
+ "bavli-pesachim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Pesachim: A"
+ },
+ "mishna-mishnah-pesachim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Pesachim: T"
+ },
+ "yerushalmi-pesachim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Pesachim: A",
+  "sefaria": "Jerusalem Talmud Pesachim",
+  "yer": true
+ },
+ "bavli-rosh-hashanah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Rosh Hashanah: A"
+ },
+ "mishna-mishnah-rosh-hashanah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Rosh Hashanah: T"
+ },
+ "yerushalmi-rosh-hashanah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Rosh Hashanah: A",
+  "sefaria": "Jerusalem Talmud Rosh Hashanah",
+  "yer": true
+ },
+ "bavli-yoma": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Yoma: A"
+ },
+ "mishna-mishnah-yoma": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Yoma: T"
+ },
+ "yerushalmi-yoma": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Yoma: A",
+  "sefaria": "Jerusalem Talmud Yoma",
+  "yer": true
+ },
+ "bavli-sukkah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Sukkah: A"
+ },
+ "mishna-mishnah-sukkah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Sukkah: T"
+ },
+ "yerushalmi-sukkah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sukkah: A",
+  "sefaria": "Jerusalem Talmud Sukkah",
+  "yer": true
+ },
+ "bavli-beitzah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Beitzah: A"
+ },
+ "mishna-mishnah-beitzah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Beitzah: T"
+ },
+ "yerushalmi-beitzah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Beitzah: A",
+  "sefaria": "Jerusalem Talmud Beitzah",
+  "yer": true
+ },
+ "bavli-taanit": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Taanit: A"
+ },
+ "mishna-mishnah-taanit": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Ta'anit: T"
+ },
+ "yerushalmi-taanit": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Taanit: A",
+  "sefaria": "Jerusalem Talmud Taanit",
+  "yer": true
+ },
+ "bavli-megillah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Megillah: A"
+ },
+ "mishna-mishnah-megillah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Megillah: T"
+ },
+ "yerushalmi-megillah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Megillah: A",
+  "sefaria": "Jerusalem Talmud Megillah",
+  "yer": true
+ },
+ "bavli-moed-katan": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Moed Katan: A"
+ },
+ "mishna-mishnah-moed-katan": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Moed Katan: T"
+ },
+ "yerushalmi-moed-katan": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Moed Katan: A",
+  "sefaria": "Jerusalem Talmud Moed Katan",
+  "yer": true
+ },
+ "bavli-chagigah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Chagigah: A"
+ },
+ "mishna-mishnah-chagigah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Chagigah: T"
+ },
+ "yerushalmi-chagigah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Chagigah: A",
+  "sefaria": "Jerusalem Talmud Chagigah",
+  "yer": true
+ },
+ "bavli-yevamot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Yevamot: A"
+ },
+ "mishna-mishnah-yevamot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Yevamot: T"
+ },
+ "yerushalmi-yevamot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Yevamot: A",
+  "sefaria": "Jerusalem Talmud Yevamot",
+  "yer": true
+ },
+ "bavli-ketubot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Ketubot: A"
+ },
+ "mishna-mishnah-ketubot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Ketubot: T"
+ },
+ "yerushalmi-ketubot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Ketubot: A",
+  "sefaria": "Jerusalem Talmud Ketubot",
+  "yer": true
+ },
+ "bavli-nedarim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Nedarim: A"
+ },
+ "mishna-mishnah-nedarim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Nedarim: T"
+ },
+ "yerushalmi-nedarim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Nedarim: A",
+  "sefaria": "Jerusalem Talmud Nedarim",
+  "yer": true
+ },
+ "bavli-nazir": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Nazir: A"
+ },
+ "mishna-mishnah-nazir": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Nazir: T"
+ },
+ "yerushalmi-nazir": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Nazir: A",
+  "sefaria": "Jerusalem Talmud Nazir",
+  "yer": true
+ },
+ "bavli-sotah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Sotah: A"
+ },
+ "mishna-mishnah-sotah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Sotah: T"
+ },
+ "yerushalmi-sotah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sotah: A",
+  "sefaria": "Jerusalem Talmud Sotah",
+  "yer": true
+ },
+ "bavli-gittin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Gittin: A"
+ },
+ "mishna-mishnah-gittin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Gittin: T"
+ },
+ "yerushalmi-gittin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Gittin: A",
+  "sefaria": "Jerusalem Talmud Gittin",
+  "yer": true
+ },
+ "bavli-kiddushin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Kiddushin: A"
+ },
+ "mishna-mishnah-kiddushin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Kiddushin: T"
+ },
+ "yerushalmi-kiddushin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Kiddushin: A",
+  "sefaria": "Jerusalem Talmud Kiddushin",
+  "yer": true
+ },
+ "bavli-bava-kamma": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Bava Kamma: A"
+ },
+ "mishna-mishnah-bava-kamma": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Kamma: T"
+ },
+ "yerushalmi-bava-kamma": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Kamma: A",
+  "sefaria": "Jerusalem Talmud Bava Kamma",
+  "yer": true
+ },
+ "bavli-bava-metzia": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Bava Metzia: A"
+ },
+ "mishna-mishnah-bava-metzia": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Metzia: T"
+ },
+ "yerushalmi-bava-metzia": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Metzia: A",
+  "sefaria": "Jerusalem Talmud Bava Metzia",
+  "yer": true
+ },
+ "bavli-bava-batra": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Bava Batra: A"
+ },
+ "mishna-mishnah-bava-batra": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Bava Batra: T"
+ },
+ "yerushalmi-bava-batra": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Bava Batra: A",
+  "sefaria": "Jerusalem Talmud Bava Batra",
+  "yer": true
+ },
+ "bavli-sanhedrin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Sanhedrin: A"
+ },
+ "mishna-mishnah-sanhedrin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Sanhedrin: T"
+ },
+ "yerushalmi-sanhedrin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sanhedrin: A",
+  "sefaria": "Jerusalem Talmud Sanhedrin",
+  "yer": true
+ },
+ "bavli-makkot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Makkot: A"
+ },
+ "mishna-mishnah-makkot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Makkot: T"
+ },
+ "yerushalmi-makkot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Makkot: A",
+  "sefaria": "Jerusalem Talmud Makkot",
+  "yer": true
+ },
+ "bavli-shevuot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Shevuot: A"
+ },
+ "mishna-mishnah-shevuot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Shevuot: T"
+ },
+ "yerushalmi-shevuot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shevuot: A",
+  "sefaria": "Jerusalem Talmud Shevuot",
+  "yer": true
+ },
+ "bavli-avodah-zarah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Avodah Zarah: A"
+ },
+ "mishna-mishnah-avodah-zarah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Avodah Zarah: T"
+ },
+ "yerushalmi-avodah-zarah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Avodah Zarah: A",
+  "sefaria": "Jerusalem Talmud Avodah Zarah",
+  "yer": true
+ },
+ "bavli-horayot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Horayot: A"
+ },
+ "mishna-mishnah-horayot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Horayot: T"
+ },
+ "yerushalmi-horayot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Horayot: A",
+  "sefaria": "Jerusalem Talmud Horayot",
+  "yer": true
+ },
+ "bavli-zevachim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Zevachim: A"
+ },
+ "mishna-mishnah-zevachim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Zevachim: T"
+ },
+ "bavli-menachot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Menachot: A"
+ },
+ "mishna-mishnah-menachot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Menachot: T"
+ },
+ "bavli-chullin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Chullin: A"
+ },
+ "mishna-mishnah-chullin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Chullin: T"
+ },
+ "bavli-bekhorot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Bekhorot: A"
+ },
+ "mishna-mishnah-bekhorot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Bekhorot: T"
+ },
+ "bavli-arakhin": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Arakhin: A"
+ },
+ "mishna-mishnah-arakhin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Arakhin: T"
+ },
+ "bavli-temurah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Temurah: A"
+ },
+ "mishna-mishnah-temurah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Temurah: T"
+ },
+ "bavli-keritot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Keritot: A"
+ },
+ "mishna-mishnah-keritot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Keritot: T"
+ },
+ "bavli-meilah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Meilah: A"
+ },
+ "mishna-mishnah-meilah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Meilah: T"
+ },
+ "bavli-tamid": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Tamid: A"
+ },
+ "mishna-mishnah-tamid": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Tamid: T"
+ },
+ "bavli-niddah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Niddah: A"
+ },
+ "mishna-mishnah-niddah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Niddah: T"
+ },
+ "yerushalmi-niddah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Niddah: A",
+  "sefaria": "Jerusalem Talmud Niddah",
+  "yer": true
+ },
+ "mishna-mishnah-peah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Peah: T"
+ },
+ "yerushalmi-peah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Peah: A",
+  "sefaria": "Jerusalem Talmud Peah",
+  "yer": true
+ },
+ "mishna-mishnah-demai": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Demai: T"
+ },
+ "yerushalmi-demai": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Demai: A",
+  "sefaria": "Jerusalem Talmud Demai",
+  "yer": true
+ },
+ "mishna-mishnah-kilayim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Kilayim: T"
+ },
+ "yerushalmi-kilayim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Kilayim: A",
+  "sefaria": "Jerusalem Talmud Kilayim",
+  "yer": true
+ },
+ "mishna-mishnah-sheviit": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Sheviit: T"
+ },
+ "yerushalmi-sheviit": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Sheviit: A",
+  "sefaria": "Jerusalem Talmud Sheviit",
+  "yer": true
+ },
+ "mishna-mishnah-terumot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Terumot: T"
+ },
+ "yerushalmi-terumot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Terumot: A",
+  "sefaria": "Jerusalem Talmud Terumot",
+  "yer": true
+ },
+ "mishna-mishnah-maasrot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Maasrot: T"
+ },
+ "yerushalmi-maasrot": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Maasrot: A",
+  "sefaria": "Jerusalem Talmud Maasrot",
+  "yer": true
+ },
+ "mishna-mishnah-maaser-sheni": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Maaser Sheni: T"
+ },
+ "yerushalmi-maaser-sheni": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Maaser Sheni: A",
+  "sefaria": "Jerusalem Talmud Maaser Sheni",
+  "yer": true
+ },
+ "mishna-mishnah-challah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Challah: T"
+ },
+ "yerushalmi-challah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא: era=A בשאר מסכתות הירושלמי; בחלה השדה ריק. אוצריא המקומי: חז״ל",
+  "sefaria": "Jerusalem Talmud Challah",
+  "yer": true
+ },
+ "mishna-mishnah-orlah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Orlah: T"
+ },
+ "yerushalmi-orlah": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Orlah: A",
+  "sefaria": "Jerusalem Talmud Orlah",
+  "yer": true
+ },
+ "mishna-mishnah-bikkurim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Bikkurim: T"
+ },
+ "mishna-mishnah-shekalim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Shekalim: T"
+ },
+ "yerushalmi-shekalim": {
+  "era": "אמוראים",
+  "eraSource": "ספריא, השדה era באינדקס של Jerusalem Talmud Shekalim: A",
+  "sefaria": "Jerusalem Talmud Shekalim",
+  "yer": true
+ },
+ "mishna-mishnah-eduyot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Eduyot: T"
+ },
+ "mishna-pirkei-avot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Pirkei Avot: T"
+ },
+ "mishna-mishnah-middot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Middot: T"
+ },
+ "mishna-mishnah-kinnim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Kinnim: T"
+ },
+ "mishna-mishnah-kelim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Kelim: T"
+ },
+ "mishna-mishnah-oholot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Oholot: T"
+ },
+ "mishna-mishnah-negaim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Negaim: T"
+ },
+ "mishna-mishnah-parah": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Parah: T"
+ },
+ "mishna-mishnah-tahorot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Tahorot: T"
+ },
+ "mishna-mishnah-mikvaot": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Mikvaot: T"
+ },
+ "mishna-mishnah-makhshirin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Makhshirin: T"
+ },
+ "mishna-mishnah-zavim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Zavim: T"
+ },
+ "mishna-mishnah-tevul-yom": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Tevul Yom: T"
+ },
+ "mishna-mishnah-yadayim": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Yadayim: T"
+ },
+ "mishna-mishnah-oktzin": {
+  "era": "תנאים",
+  "eraSource": "ספריא, השדה era באינדקס של Mishnah Oktzin: T"
+ },
+ "rashi-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rashi on Berakhot: RI"
+ },
+ "tosafot-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Tosafot on Berakhot: RI"
+ },
+ "rif-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rif Berakhot: RI"
+ },
+ "rosh-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rosh on Berakhot: RI"
+ },
+ "ramban-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Chiddushei Ramban on Berakhot: RI"
+ },
+ "rashba-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rashba on Berakhot: RI"
+ },
+ "ritva-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Ritva on Berakhot: RI"
+ },
+ "ran-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, הקטגוריה של Ran on Shabbat: Talmud/Bavli/Rishonim on Talmud/Rif/Commentary/Ran"
+ },
+ "meiri-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Meiri on Berakhot: RI"
+ },
+ "rashbam-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rashbam on Pesachim: RI"
+ },
+ "rabbeinu-chananel-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rabbeinu Chananel on Taanit: RI"
+ },
+ "rabbeinu-gershom-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rabbeinu Gershom on Taanit: RI"
+ },
+ "shita-mekubetzet-bavli": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Shita Mekubetzet on Berakhot: RI (סתירה: ספריא era=ראשונים, קטגוריה=אחרונים, תיקיית אוצריא=אחרונים, דור באוצריא=אחרונים)"
+ },
+ "maharsha-halachot-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Chidushei Halachot on Berakhot: AH"
+ },
+ "maharsha-agadot-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Chidushei Agadot on Berakhot: AH"
+ },
+ "maharam-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Maharam on Shabbat: AH"
+ },
+ "maharam-shif-bavli": {
+  "era": "אחרונים",
+  "eraSource": "אוצריא, תיקיית הקובץ: תלמוד בבלי/אחרונים/מהרם שיף"
+ },
+ "penei-yehoshua-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Penei Yehoshua on Berakhot: AH"
+ },
+ "rashash-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, הקטגוריה של Rashash on Berakhot: Talmud/Bavli/Acharonim on Talmud/Rashash/Seder Zeraim"
+ },
+ "gilyon-hashas-bavli": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, הקטגוריה של Gilyon HaShas on Berakhot: Talmud/Bavli/Acharonim on Talmud/Gilyon HaShas/Seder Zeraim"
+ },
+ "rabbi-akiva-eiger-bavli": {
+  "era": "אחרונים",
+  "eraSource": "אוצריא, תיקיית הקובץ: תלמוד בבלי/אחרונים/חידושי רבי עקיבא איגר"
+ },
+ "bartenura-mishna": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Bartenura on Mishnah Berakhot: AH (סתירה: ספריא era=אחרונים, קטגוריה=ראשונים, תיקיית אוצריא=ראשונים, דור באוצריא=אחרונים)"
+ },
+ "rambam-mishna-mishna": {
+  "era": "ראשונים",
+  "eraSource": "ספריא, השדה era באינדקס של Rambam on Mishnah Berakhot: RI"
+ },
+ "tosafot-yom-tov-mishna": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Tosafot Yom Tov on Mishnah Berakhot: AH"
+ },
+ "yachin-mishna": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Yachin on Mishnah Berakhot: AH"
+ },
+ "boaz-mishna": {
+  "era": "אחרונים",
+  "eraSource": "אוצריא, תיקיית הקובץ: משנה/אחרונים/בועז"
+ },
+ "tosafot-rabbi-akiva-eiger-mishna": {
+  "era": "אחרונים",
+  "eraSource": "ספריא, השדה era באינדקס של Tosafot Rabbi Akiva Eiger on Mishnah Berakhot: AH"
+ },
+ "penei-moshe-yerushalmi": {
+  "era": "אחרונים",
+  "eraSource": "אוצריא המקומי, דור הספר במסד (book_generation): אחרונים, פני משה על תלמוד ירושלמי ביצה.txt"
+ },
+ "korban-haedah-yerushalmi": {
+  "era": "אחרונים",
+  "eraSource": "אוצריא המקומי, דור הספר במסד (book_generation): אחרונים, קרבן העדה על תלמוד ירושלמי מועד קטן.txt"
+ }
+}
