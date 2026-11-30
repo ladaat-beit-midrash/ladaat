@@ -3,7 +3,9 @@
 //   templateCheck(answer, intent, {short}) → { ok, fails: [סיבה] }
 //   proofInCode(answer, read, dict)        → { text, retry, changed: [[לפני, אחרי]], flags: [מילה] }
 const fs = require("fs"), path = require("path");
-const T = JSON.parse(fs.readFileSync(path.join(__dirname, "תבניות.json"), "utf8"));
+// the file is in the library's frame (תבנית.json): meta and tests at the root, the templates themselves in extra
+const J = JSON.parse(fs.readFileSync(path.join(__dirname, "תבניות.json"), "utf8"));
+const T = J.extra || J;
 const L = require(path.join(__dirname, "..", "לשון-ורוח", "שיבושים-ב.js"));
 const BY = Object.fromEntries(T.תבניות.map((t) => [t.כוונה, t]));
 const BAN = T.אסור_בכל_תבנית;
@@ -132,14 +134,13 @@ if (require.main === module) {
   const R = JSON.parse(fs.readFileSync(path.join(__dirname, "מזהה-שאלה.json"), "utf8"));
   const PERSONAL = /(?:^|\s)(?:קשה\s+לי|אני\s+מרגיש|אני\s+מרגישה|אולי\s+אני|יש\s+לך\s+(?:עצה|טיפ)|אני\s+לא\s+(?:מצליח|מתקדם|מבין\s+את\s+עצמי))/;
   const NAMES = /(?:הרמב״?ם|רש״?י|הרב\s|רבי\s|ר׳\s|בספר|הגמרא|הזוהר|התניא|שיטת|המהר״?ל|הרמב״?ן|שו״?ע|משנ״?ב|ה?משנה\s+ברורה)/;
-  const intentOf = (q) => { if (PERSONAL.test(q) && !NAMES.test(q)) return "אישי";
-    const k = R.כוונות.find((k) => new RegExp(k.ביטוי).test(q)); const id = k ? k.כוונה : "הסבר"; const m = T.מיפוי_מהניתוב[id];
-    // the mapping first: the router's names win, and where a name means something else there ("מי אמר" = מה כתב X על Y), it is translated
-    const mt = m && m.split(/[.\s]/)[0];
-    return mt && BY[mt] ? mt : BY[id] ? id : id; };
+  // the router's intent → the code's intent (extra.מיפוי_לכוונות_הקוד); PERSONAL_ASK before the router
+  const MAP = T.מיפוי_לכוונות_הקוד;
+  const intentOf = (q) => { if (PERSONAL.test(q) && !NAMES.test(q)) return "personal";
+    const k = R.כוונות.find((k) => new RegExp(k.ביטוי).test(q)); return MAP[k ? k.כוונה : "הסבר"] ?? null; };
   let iq = 0; const im = [];
-  for (const [q0, want] of T.שאלות_בדיקה.שאלות) { const q = q0.replace(/^גבולי[^:]*:\s*/, ""), got = intentOf(q); if (got === want) iq++; else im.push(q0.slice(0, 40) + " → " + got + " (צפוי " + want + ")"); }
-  console.log("כוונות (מזהה-שאלה + PERSONAL_ASK): " + iq + "/" + T.שאלות_בדיקה.שאלות.length + (im.length ? "\n    " + im.join("\n    ") : ""));
+  for (const t of J.tests) { const got = intentOf(t.q); if (got === t.expect.intent) iq++; else im.push(t.q.slice(0, 40) + " → " + got + " (צפוי " + t.expect.intent + ")"); }
+  console.log("כוונות (מזהה-שאלה + PERSONAL_ASK): " + iq + "/" + J.tests.length + (im.length ? "\n    " + im.join("\n    ") : ""));
   // proofInCode on the real garbled answers, with their real sources (the cache of Sefaria)
   const dict = L.makeDict(fs.readFileSync(path.join(__dirname, "..", "לשון-ורוח", "מילון-מילים.txt"), "utf8").split("\n").filter(Boolean));
   const C = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "זמני", "לשון-מטמון-ספריא.json"), "utf8"));
