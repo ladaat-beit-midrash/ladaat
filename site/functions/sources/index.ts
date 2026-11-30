@@ -238,12 +238,15 @@ Deno.serve(async (req) => {
       // phrase: the subject's words as one phrase, and the places where they stand most are first (the quality scan 27.11, 10: "איפה הרמב״ם כותב
       // על ארץ ישראל" brought five places that mention it in passing, נזירות and גירושין, and not מלכים ה or אישות יג)
       const phrase = body.phrase === true;
-      const key = "sefaria:" + size + (phrase ? ":p11" : "") + ":" + q;
+      // (גמרא 5.2, 30.11.2026) "איפה בגמרא…": only the Talmud and the Mishnah themselves, never their commentaries
+      const SHAS_PATHS = ["Talmud/Bavli", "Mishnah"];
+      const shas = Array.isArray(body.paths) && body.paths.length > 0 && body.paths.every((x: unknown) => SHAS_PATHS.includes(String(x)));
+      const key = "sefaria:" + size + (phrase ? ":p11" : "") + (shas ? ":shas" : "") + ":" + q;
       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
       // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":
       // "איפה הרמב״ם כותב על ארץ ישראל" found nothing, the whole library's first places were not his)
-      const by = await sefBooks(admin, q);
+      const by = shas ? { rest: q, paths: SHAS_PATHS } : await sefBooks(admin, q);
       const send = (query: string, filters: string[], slop = phrase ? 0 : 10) => fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
         headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
         body: JSON.stringify({ query, type: "text", field: "naive_lemmatizer", size: phrase ? 100 : size * 3, slop, source_proj: true,
