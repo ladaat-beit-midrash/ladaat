@@ -20,8 +20,11 @@ function sentences(t) {
 }
 const wc = (s) => s.split(/\s+/).filter(Boolean).length;
 
+// the analysis of its own, allowed only in its own sentence with Moshe's mark (30.11)
+const OWN_MARK = "אולי אפשר לומר, וזה ניתוח שלי, לא ממקור";
 function templateCheck(answer, intent, opt = {}) {
-  const t = BY[intent], fails = [];
+  // a domain may widen a template (קבלה: a full explanation from the Zohar and the Ari)
+  const base = BY[intent], t = base && opt.domain && base.לפי_תחום && base.לפי_תחום[opt.domain] ? { ...base, ...base.לפי_תחום[opt.domain] } : base, fails = [];
   if (!t) return { ok: false, fails: ["אין תבנית לכוונה " + intent] };
   const b = body(answer);
   if (!b) return { ok: false, fails: ["ריקה"] };
@@ -43,6 +46,11 @@ function templateCheck(answer, intent, opt = {}) {
   // a comparison is one line per view, so "מבואר" three times there is not a chain (בודק א, תנאי 3)
   if (intent !== "השוואה") for (const par of b.split(/\n+/)) { const n = (par.match(/(?:^|\s)(?:מבואר|איתא|ומבואר|ואיתא)(?=\s)/g) || []).length; if (n >= 3) fails.push("שרשרת מקורות"); }
   if (intent === "דין" && !notFound && !/כדאי לשאול רב\.?\s*$/.test(b)) fails.push("דין בלי ״למעשה, כדאי לשאול רב״");
+  // own analysis: one sentence at most, opening with the mark; never in a ruling or a personal question
+  const own = S.filter((s) => /ניתוח שלי/.test(s));
+  if (own.length > 1) fails.push("יותר ממשפט אחד של ניתוח שלי");
+  if (own.some((s) => !s.startsWith(OWN_MARK))) fails.push("ניתוח שלי בלי הסימון בפתיחת המשפט");
+  if (own.length && (intent === "דין" || intent === "אישי")) fails.push("ניתוח שלי ב" + intent);
   return { ok: !fails.length, fails };
 }
 
@@ -85,7 +93,16 @@ if (require.main === module) {
   const R1 = require(path.join(__dirname, "..", "לשון-ורוח", "תוצאות-גולמי.json"));
   const cases = [];
   // 7: the examples of the templates themselves pass their own template
-  for (const t of T.תבניות) cases.push(["דוגמה: " + t.כוונה, t.דוגמה.תשובה, t.כוונה, {}, true]);
+  for (const t of T.תבניות) if (t.דוגמה && t.דוגמה.תשובה) cases.push(["דוגמה: " + t.כוונה, t.דוגמה.תשובה, t.כוונה, {}, true]);
+  // Moshe's decisions, 30.11
+  const ownOk = "״ויאבק״ פירושו שנאבקו גוף אל גוף. רש״י (בראשית לב, כה): ״לשון ויתקשר״. אולי אפשר לומר, וזה ניתוח שלי, לא ממקור: שהמאבק הוא גם קשר.";
+  cases.push(["החלטה 3: ניתוח שלי מסומן, בהסבר", ownOk, "הסבר", {}, true]);
+  cases.push(["החלטה 3: ניתוח שלי בלי הסימון", "״ויאבק״ פירושו שנאבקו. זה ניתוח שלי: המאבק הוא קשר.", "הסבר", {}, false]);
+  cases.push(["החלטה 3: ניתוח שלי בדין", "אומרים ברוך שנתן. אולי אפשר לומר, וזה ניתוח שלי, לא ממקור: שזה קל. למעשה, כדאי לשאול רב.", "דין", {}, false]);
+  cases.push(["החלטה 2: אשכנז וספרד בדין", "אם נזכרת לפני ״הטוב והמטיב״, אומרים ברכה קצרה.\nלספרדים (שולחן ערוך): כך.\nלאשכנזים (רמ״א): כך.\nלמעשה, כדאי לשאול רב.", "דין", {}, true]);
+  const kab = Array.from({ length: 9 }, (_, i) => "משפט " + (i + 1) + " בהסבר של הצמצום.").join(" ");
+  cases.push(["החלטה 4: קבלה, 9 משפטים בתחום קבלה", kab, "הסבר", { domain: "קבלה" }, true]);
+  cases.push(["החלטה 4: אותם 9 משפטים בלי תחום", kab, "הסבר", {}, false]);
   // 7: real answers of round 1 that the checker failed, fail here too
   cases.push(["סבב 1 #1, מוקצה: משפט של 60 מילים", R1[1].answer, "הסבר", {}, false]);
   cases.push(["סבב 1 #2, קשה לקום: ציטוט בשאלה אישית", R1[2].answer, "אישי", {}, false]);
