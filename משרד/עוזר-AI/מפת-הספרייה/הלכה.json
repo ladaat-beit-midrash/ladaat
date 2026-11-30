@@ -31,6 +31,8 @@
     "seif"
    ],
    "author": "רבי יוסף קארו",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Shulchan Arukh, Orach Chayim: era=AH, compDate=1563",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -50,6 +52,8 @@
     "seif"
    ],
    "author": "רבי יוסף קארו",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Shulchan Arukh, Yoreh De'ah: era=AH, compDate=1563",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -69,6 +73,8 @@
     "seif"
    ],
    "author": "רבי יוסף קארו",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Shulchan Arukh, Even HaEzer: era=AH, compDate=1563",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -88,6 +94,8 @@
     "seif"
    ],
    "author": "רבי יוסף קארו",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Shulchan Arukh, Choshen Mishpat: era=AH, compDate=1563",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -106,6 +114,8 @@
     "seifKatan"
    ],
    "author": "רבי ישראל מאיר הכהן (החפץ חיים)",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Mishnah Berurah: era=AH, compDate=1875–1905",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -123,6 +133,8 @@
     "seif"
    ],
    "author": "רבי ישראל מאיר הכהן (החפץ חיים)",
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Biur Halacha: era=AH, compDate=1875–1905",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -138,6 +150,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Magen Avraham: era=AH, compDate=1665–1671",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -153,6 +167,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Turei Zahav on Shulchan Arukh, Orach Chayim: era=AH, compDate=1635–1645",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -168,6 +184,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Turei Zahav on Shulchan Arukh, Yoreh De'ah: era=AH, compDate=1635–1645",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -183,6 +201,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Siftei Kohen on Shulchan Arukh, Yoreh De'ah: era=AH, compDate=1641–1645",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -198,6 +218,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Siftei Kohen on Shulchan Arukh, Choshen Mishpat: era=AH, compDate=1638–1662",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -213,6 +235,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Ba'er Hetev on Shulchan Arukh, Orach Chayim: era=AH, compDate=1665–1705",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -226,6 +250,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Pitchei Teshuva on Shulchan Arukh, Yoreh De'ah: era=AH, compDate=1830–1836",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -239,6 +265,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Sha'arei Teshuvah on Shulchan Arukh, Orach Chayim: era=AH, compDate=1800–1820",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -254,6 +282,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Beur HaGra on Shulchan Arukh, Orach Chayim: era=AH, compDate=1748–1798",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -269,6 +299,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Ketzot HaChoshen on Shulchan Arukh, Choshen Mishpat: era=AH, compDate=1764–1796",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -284,6 +316,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Netivot HaMishpat, Beurim on Shulchan Arukh, Choshen Mishpat: era=AH, compDate=1789–1809",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -299,6 +333,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Beit Shmuel: era=AH, compDate=1684–1694",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -314,6 +350,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Chelkat Mechokek: era=AH, compDate=1628–1658",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -330,6 +368,8 @@
     "section",
     "siman"
    ],
+   "era": "ראשונים",
+   "eraSource": "ספריא, api/v2/raw/index של Tur: era=RI, compDate=1300–1340",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -345,6 +385,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Beit Yosef, Orach Chayim: era=AH, compDate=1522–1542",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת), 30.11.2026"
   },
   {
@@ -361,6 +403,8 @@
     "perek",
     "halacha"
    ],
+   "era": "ראשונים",
+   "eraSource": "ספריא, api/v2/raw/index של Mishneh Torah, Blessings: era=RI, compDate=1176–1178",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026",
    "_doc": "הרמב״ם בספריא לפי הלכות: Mishneh Torah, <הלכות> <פרק>:<הלכה>. נבדק ״Mishneh Torah, Blessings״. באוצריא: הלכה/משנה תורה/<ספר>/משנה תורה, <הלכות>.txt"
   },
@@ -377,6 +421,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Arukh HaShulchan, Orach Chaim: era=AH, compDate=1865–1905",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -393,6 +439,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Kitzur Shulchan Arukh: era=AH, compDate=1844–1864",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -406,6 +454,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Chayyei Adam: era=AH, compDate=1790–1810",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -419,6 +469,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Chokhmat Adam: era=AH, compDate=1795–1815",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -435,6 +487,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Shulchan Arukh HaRav, Orach Chayim: era=AH, compDate=1795–1805",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -450,6 +504,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Kaf HaChayim on Shulchan Arukh, Orach Chayim: era=AH, compDate=1900–1940",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת), 30.11.2026"
   },
   {
@@ -465,6 +521,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Ben Ish Hai: era=AH, compDate=1894–1898",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -478,6 +536,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Mateh Efrayim: era=AH, compDate=1795–1825",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -492,6 +552,8 @@
    "units": [
     "mitzvah"
    ],
+   "era": "ראשונים",
+   "eraSource": "ספריא, api/v2/raw/index של Sefer HaChinukh: era=RI, compDate=1255–1285",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -505,6 +567,8 @@
     "siman",
     "seif"
    ],
+   "era": "אחרונים",
+   "eraSource": "ספריא, api/v2/raw/index של Chafetz Chaim: era=AH, compDate=1873",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת) ואוצריא (files_manifest, d1106d9), 30.11.2026"
   },
   {
@@ -521,6 +585,8 @@
     "seif",
     "sub"
    ],
+   "era": "דורנו",
+   "eraSource": "ספריא, api/v2/raw/index של Peninei Halakhah, Prayer: era=CO, compDate=1998–2002",
    "checked": "ספריא (api/v2/raw/index החזיר את הכותרת), 30.11.2026"
   },
   {
@@ -534,6 +600,8 @@
     "siman",
     "seif"
    ],
+   "era": "דורנו",
+   "eraSource": "אוצריא: הספר בתיקייה ״הלכה/מחברי זמננו״",
    "checked": "אוצריא (files_manifest, d1106d9), 30.11.2026"
   }
  ],
