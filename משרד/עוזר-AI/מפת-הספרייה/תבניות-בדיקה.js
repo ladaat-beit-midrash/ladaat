@@ -40,7 +40,8 @@ function templateCheck(answer, intent, opt = {}) {
   for (const q of Q) if (wc(q) > t.ציטוט.מרבי_מילים) fails.push("ציטוט של " + wc(q) + " מילים");
   if (intent === "אישי" && Q.length && !opt.askedSource) fails.push("ציטוט בשאלה אישית");
   // a chain: three "מבואר / איתא / כתוב" in one paragraph
-  for (const par of b.split(/\n+/)) { const n = (par.match(/(?:^|\s)(?:מבואר|איתא|ומבואר|ואיתא)(?=\s)/g) || []).length; if (n >= 3) fails.push("שרשרת מקורות"); }
+  // a comparison is one line per view, so "מבואר" three times there is not a chain (בודק א, תנאי 3)
+  if (intent !== "השוואה") for (const par of b.split(/\n+/)) { const n = (par.match(/(?:^|\s)(?:מבואר|איתא|ומבואר|ואיתא)(?=\s)/g) || []).length; if (n >= 3) fails.push("שרשרת מקורות"); }
   if (intent === "דין" && !notFound && !/כדאי לשאול רב\.?\s*$/.test(b)) fails.push("דין בלי ״למעשה, כדאי לשאול רב״");
   return { ok: !fails.length, fails };
 }
@@ -98,8 +99,11 @@ if (require.main === module) {
   cases.push(["דין בלי ״כדאי לשאול רב״", "אומרים ברוך שנתן ראשי חדשים. בשולחן ערוך (אורח חיים קפח, ז).", "דין", {}, false]);
   cases.push(["ציטוט של 25 מילים במקור", "זו המשנה: ״" + Array(25).fill("מילה").join(" ") + "״.", "מקור", {}, false]);
   cases.push(["״לא מצאתי״ של דין עובר", "לא מצאתי את זה בספרים שבידי. כדאי לשאול רב.", "דין", {}, true]);
-  cases.push(["״במה אפשר לעזור?״ בסוף", "רבי יהושע. במה אפשר לעזור?", "מי_אמר", {}, false]);
+  cases.push(["״במה אפשר לעזור?״ בסוף", "רבי יהושע. במה אפשר לעזור?", "מי אמר", {}, false]);
   cases.push(["״אתם״ בתשובה", "אתם יכולים להתחיל בפרק אחד בשבוע.", "אישי", {}, false]);
+  cases.push(["רבים בתוך ציטוט אינו רבים", "הלשון במשנה: ״חיבין אתם לקרות״ (ברכות א, א).", "מקור", {}, true]);
+  cases.push(["פאתוס בתוך ציטוט אינו פאתוס", "רש״י כותב: ״לשון ויתקשר, ולשון ארמי הוא״, וזה ״נצחי ועצום״ רק כמונח.", "הסבר", {}, true]);
+  cases.push(["שרשרת בהשוואה מותרת", "יש בזה שלוש שיטות.\nלרבי אליעזר מבואר ״עד סוף האשמורה הראשונה״, וחכמים מבואר ״עד חצות״, ורבן גמליאל מבואר ״עד שיעלה עמוד השחר״.", "השוואה", {}, true]);
   let ok = 0;
   for (const [name, a, intent, opt, want] of cases) {
     const r = templateCheck(a, intent, opt), pass = r.ok === want;
@@ -107,6 +111,18 @@ if (require.main === module) {
     console.log((pass ? "✓ " : "✗ ") + name + (r.fails.length ? " · " + r.fails.slice(0, 3).join(" | ") : ""));
   }
   console.log("templateCheck: " + ok + "/" + cases.length);
+  // the 20 test questions: the router's own table (מזהה-שאלה.json), and PERSONAL_ASK before it
+  const R = JSON.parse(fs.readFileSync(path.join(__dirname, "מזהה-שאלה.json"), "utf8"));
+  const PERSONAL = /(?:^|\s)(?:קשה\s+לי|אני\s+מרגיש|אני\s+מרגישה|אולי\s+אני|יש\s+לך\s+(?:עצה|טיפ)|אני\s+לא\s+(?:מצליח|מתקדם|מבין\s+את\s+עצמי))/;
+  const NAMES = /(?:הרמב״?ם|רש״?י|הרב\s|רבי\s|ר׳\s|בספר|הגמרא|הזוהר|התניא|שיטת|המהר״?ל|הרמב״?ן|שו״?ע|משנ״?ב|ה?משנה\s+ברורה)/;
+  const intentOf = (q) => { if (PERSONAL.test(q) && !NAMES.test(q)) return "אישי";
+    const k = R.כוונות.find((k) => new RegExp(k.ביטוי).test(q)); const id = k ? k.כוונה : "הסבר"; const m = T.מיפוי_מהניתוב[id];
+    // the mapping first: the router's names win, and where a name means something else there ("מי אמר" = מה כתב X על Y), it is translated
+    const mt = m && m.split(/[.\s]/)[0];
+    return mt && BY[mt] ? mt : BY[id] ? id : id; };
+  let iq = 0; const im = [];
+  for (const [q0, want] of T.שאלות_בדיקה.שאלות) { const q = q0.replace(/^גבולי[^:]*:\s*/, ""), got = intentOf(q); if (got === want) iq++; else im.push(q0.slice(0, 40) + " → " + got + " (צפוי " + want + ")"); }
+  console.log("כוונות (מזהה-שאלה + PERSONAL_ASK): " + iq + "/" + T.שאלות_בדיקה.שאלות.length + (im.length ? "\n    " + im.join("\n    ") : ""));
   // proofInCode on the real garbled answers, with their real sources (the cache of Sefaria)
   const dict = L.makeDict(fs.readFileSync(path.join(__dirname, "..", "לשון-ורוח", "מילון-מילים.txt"), "utf8").split("\n").filter(Boolean));
   const C = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "זמני", "לשון-מטמון-ספריא.json"), "utf8"));
