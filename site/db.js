@@ -363,6 +363,9 @@
     });
   }
   async function loadServer(meId) {
+    // the sign-in first, before the changes too: a changes read with an expired one goes out as a visitor's, is refused ("42501 permission
+    // denied for table profiles", 26.11.2026) and fell through to the full read, which dropped the held history before it waited anyway
+    if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
