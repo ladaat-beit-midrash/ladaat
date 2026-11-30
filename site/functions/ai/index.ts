@@ -997,6 +997,10 @@ function verifyAgainst(text: string, mat: string): string {
     const quoted = sens.some((sen) => /״[^״\n]{8,}״/.test(sen));
     return sens.filter((sen) => {
       for (const m of sen.matchAll(NAMED)) { const w = pl(m[1] || m[2] || ""); if (w && !all.includes(w)) return false; }
+      // (ב2) an invented condition (בודק א, 30.11.2026, live שאלה 32): "ובלבד ש…", "רק אם…", "בתנאי ש…", "אלא אם…" whose words are not, 70% of
+      // them, in the reading: the sentence leaves. A true distinction of the source (תכב:א) stays
+      const cond = sen.match(/(?:ובלבד\s+ש|בתנאי\s+ש|רק\s+אם|אלא\s+אם)\s*([^.,;!?]{4,})/);
+      if (cond) { const cw = pl(cond[1]).split(" ").filter((x) => x.length > 1); if (cw.length && cw.filter((x) => allW.includes(x) || all.includes(x)).length / cw.length < 0.7) return false; }
       // (ג) a ruling with no three words of the reading in it and no quote of the reading beside it in its line (הקשר ג6, 30.11.2026, the red
       // line of שיחה 19: a reversed ruling): it leaves. The plain-words ruling right before its quote stays
       if (RULING_RE.test(sen) && !quoted) {
@@ -1894,7 +1898,7 @@ Deno.serve(async (req) => {
       const halBook = authorAsk ? (authorAsk[1] + " " + authorAsk[2]).match(/משנה\s+ברורה|משנ״?ב|שולחן\s+ערוך|שו״?ע|ערוך\s+השולחן|קיצור\s+שולחן\s+ערוך|ביאור\s+הלכה|מגן\s+אברהם|כף\s+החיים/) : null;
       if (halBook) { what = "halacha"; d = { ...d, halacha: { q: halBook[0] + " " + String(authorAsk![3] || "").replace(/[?!.]+$/, "") } }; authorAsk = null; }
       // a practical question of halacha: only what was read (HALACHA_ASK); a book and a place named go on to the library (otz) as before
-      if (!talkFix && !noAnswer && !authorAsk && what !== "otz" && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
+      if (!talkFix && !noAnswer && !authorAsk && (what !== "otz" || !String(d?.otz?.book || d?.book || "").trim()) && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
         && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
@@ -2142,6 +2146,7 @@ Deno.serve(async (req) => {
       if (a && !a.text) return reply({ error: "הבקשה הזו צריכה את המודל החזק, שעולה קרדיטים.", code: "needs_strong" }, 409);
     }
     const onPlain = live ? (all: string) => live(liveClean(all, pkind === "postChat")) : undefined;
+    if (!a && !json && triage) sys = sys.replace(TRIAGE_NOTE, "");   // (30.11.2026, live: the router's JSON as an answer)
     if (!a) try { a = await PROVIDERS[route](turns, sys, json, strongAsk ? { ...b, gate, geminiModel: strongAsk, onChunk: onPlain } : { ...b, gate, onChunk: onPlain }); }
     catch (e) {
       let err = e;
@@ -2260,6 +2265,17 @@ Deno.serve(async (req) => {
       if (!ok) { console.log("fallback refused: " + (readF ? "quotes " + quotes.length : "nothing read") + " | " + routed); a = { ...a, text: AI_FALLBACK_FAIL }; }
     }
     if (!json && (gate as any).fellBack && a?.text && a.text !== AI_FAIL_TEXT && a.text !== AI_FALLBACK_FAIL) a = { ...a, text: a.text.trimEnd() + "\n\n" + AI_FALLBACK_LINE };
+    // the last guard (בודק א והלכה 13, 30.11.2026, live, שאלה 13: the router's {"do":"otz","book":"","place":""} was shown as the answer): a text
+    // that looks like the router's JSON never leaves; one plain try without the decision, then the honest failure
+    const ROUTER_JSON = /^\s*(?:\{|\[\s*\{)|"do"\s*:|"(?:book|place|halacha|concept|web|otz)"\s*:\s*[{"]/;
+    if (!json && a?.text && ROUTER_JSON.test(a.text)) {
+      console.error("router json as answer: " + routed);
+      try {
+        const r2 = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, ""), false, { ...b, gate });
+        const t2 = dropFalseFix(dropOffer(String(r2.text || "").trim()));
+        a = t2 && !ROUTER_JSON.test(t2) ? { text: t2, tin: a.tin + r2.tin, tout: a.tout + r2.tout } : { ...a, text: AI_FAIL_TEXT };
+      } catch { a = { ...a, text: AI_FAIL_TEXT }; }
+    }
     const data = json ? parseJSON(a.text) : undefined;
 
     // the price: the real tokens at the management's rates, in shekels with the margin, rounded up to whole credits
