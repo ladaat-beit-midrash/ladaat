@@ -2,7 +2,10 @@
   "meta": {
     "file": "הלכה.json",
     "domain": "halacha",
-    "layers": [2, 3],
+    "layers": [
+      2,
+      3
+    ],
     "owner": "עוזר AI: הלכה",
     "approver": "בודק א",
     "approved": false,
@@ -13,23 +16,43 @@
     {
       "id": "sa-oc",
       "he": "שולחן ערוך, אורח חיים",
-      "aliases": ["שו״ע או״ח", "שולחן ערוך או״ח", "המחבר"],
+      "aliases": [
+        "שו״ע או״ח",
+        "שולחן ערוך או״ח",
+        "המחבר"
+      ],
       "sefaria": "Shulchan Arukh, Orach Chayim",
       "sefariaPath": "Halakhah/Shulchan Arukh/Shulchan Arukh, Orach Chayim",
       "otzaria": "הלכה/שולחן ערוך/שולחן ערוך אורח חיים.txt",
       "refForm": "Shulchan Arukh, Orach Chayim {siman}:{seif}",
-      "units": ["siman", "seif"],
+      "units": [
+        "siman",
+        "seif"
+      ],
       "author": "רבי יוסף קארו",
+      "era": "אחרונים",
+      "eraSource": "ספריא, דף הספר: Acharonim",
       "checked": "ספריא, 30.11.2026",
-      "_doc": "id קצר ויחיד בקובץ. sefaria הוא השם המדויק ב-API של ספריא. otzaria הוא הנתיב בקטלוג, בלי ״אוצריא/״, או null. refForm עם {יחידה} לכל יחידה ב-units. checked: איפה ומתי זה נבדק. בלי checked, השורה לא נכנסת"
+      "_doc": "id קצר ויחיד בקובץ. sefaria הוא השם המדויק ב-API של ספריא. otzaria הוא הנתיב בקטלוג, בלי ״אוצריא/״, או null. refForm עם {יחידה} לכל יחידה ב-units. checked: איפה ומתי זה נבדק. בלי checked, השורה לא נכנסת. era חובה, אחד מ: תנאים, אמוראים, סבוראים, גאונים, ראשונים, אחרונים, דורנו (לשו״ע: ״אחרונים״, לפי ספריא). eraSource: מאיפה נלקח. נלקח ממקור, לא מחישוב (רעק״א יצא בחישוב בראשונים)"
     }
   ],
   "readOrder": {
-    "din": { "books": ["sa-oc", "mb"], "max": 4, "_doc": "לכל כוונה: הספרים לפי סדר הקריאה, ו-max מקורות לכל היותר. הכוונות: din, source, explain, who, where, compare, followup, personal" }
+    "din": {
+      "books": [
+        "sa-oc",
+        "mb"
+      ],
+      "max": 4,
+      "_doc": "לכל כוונה: הספרים לפי סדר הקריאה, ו-max מקורות לכל היותר. הכוונות: din, source, explain, who, where, compare, followup, personal"
+    }
   },
   "index": [
     {
-      "terms": ["שכח רצה בברכת המזון", "לא אמר רצה", "רצה והחליצנו"],
+      "terms": [
+        "שכח רצה בברכת המזון",
+        "לא אמר רצה",
+        "רצה והחליצנו"
+      ],
       "book": "sa-oc",
       "place": "188:6",
       "sefariaRef": "Shulchan Arukh, Orach Chayim 188:6",
@@ -45,14 +68,23 @@
       "domain": "halacha",
       "intent": "din",
       "action": "read:index",
-      "examples": ["שכחתי יעלה ויבוא בשחרית", "שכחתי רצה בברכת המזון", "שכחתי על הנסים"],
+      "examples": [
+        "שכחתי יעלה ויבוא בשחרית",
+        "שכחתי רצה בברכת המזון",
+        "שכחתי על הנסים"
+      ],
       "_doc": "שכבות 1, 4 ו-7: רגקס של JavaScript, כמחרוזת, בלי דגלים. action אחד מ: route:<נתיב>, read:index, read:book:<id>, check:<שם>, refuse, ask. בדיוק 3 דוגמאות, שכולן תואמות את re"
     }
   ],
   "tests": [
     {
       "q": "שכחתי רצה בברכת המזון בשבת, מה עושים?",
-      "expect": { "domain": "halacha", "intent": "din", "book": "sa-oc", "place": "188:6" },
+      "expect": {
+        "domain": "halacha",
+        "intent": "din",
+        "book": "sa-oc",
+        "place": "188:6"
+      },
       "_doc": "לפחות 20. expect כולל רק את מה שהקוד קובע: domain, intent, book, place, action. כל אחת מהן נכנסת לשער כבדיקת יחידה"
     }
   ],

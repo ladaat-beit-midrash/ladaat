@@ -3,11 +3,14 @@
 // קובץ שעוד אין בו meta מדווח כ״עוד לא בתבנית״, ולא נכשל. קובץ עם meta חייב לעבור הכול
 const fs = require("fs"), path = require("path");
 const DIR = process.env.LIB_DIR || path.join(__dirname, "..", "..", "..", "משרד", "עוזר-AI", "מפת-הספרייה");
-const DOMAINS = ["halacha", "gemara", "machshava", "kabbala", "chassidut", "mussar", "tanach", "midrash", "people", "site"];
-const INTENTS = ["din", "source", "explain", "who", "where", "compare", "followup", "personal"];
+// "all" and "any": a check of layer 7 holds in every domain and intent (בודק-סופי.json)
+const DOMAINS = ["all", "halacha", "gemara", "machshava", "kabbala", "chassidut", "mussar", "tanach", "midrash", "people", "site"];
+const INTENTS = ["any", "din", "source", "explain", "who", "where", "compare", "followup", "personal"];
+const ERAS = ["תנאים", "אמוראים", "סבוראים", "גאונים", "ראשונים", "אחרונים", "דורנו"];
 const ACTION = /^(?:route:[a-z]+|read:index|read:book:[\w-]+|check:[\w-]+|refuse|ask)$/;
 const only = process.argv[2];
 let bad = 0, checked = 0;
+const noEra = {};
 const fail = (f, m) => { bad++; console.log("נכשל  " + f + ": " + m); };
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "תבנית.json" && (!only || x === only))) {
   let j;
@@ -22,6 +25,10 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "
   for (const b of books) {
     if (!b.id || ids.has(b.id)) fail(f, "ספר בלי id, או id כפול: " + b.id); ids.add(b.id);
     if (!b.he || !b.checked) fail(f, "ספר " + b.id + ": חסר he או checked");
+    // era from a source, never computed (the manager, 30.11.2026)
+    // until every head has added it: reported, and the table is not connected to library.json without it; a wrong value fails at once
+    if (b.era == null || !b.eraSource) noEra[f] = (noEra[f] || 0) + 1;
+    else if (!ERAS.includes(b.era)) fail(f, "ספר " + b.id + ": era לא מוכר, אחד מ: " + ERAS.join(", "));
     if (b.refForm) for (const u of b.units || []) if (!b.refForm.includes("{" + u + "}")) fail(f, "ספר " + b.id + ": refForm בלי {" + u + "}");
   }
   for (const [intent, o] of Object.entries(j.readOrder || {})) {
@@ -54,5 +61,6 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "
   }
   if (!bad) console.log("עבר  " + f + ": " + books.length + " ספרים, " + (j.index || []).length + " מקומות, " + (j.patterns || []).length + " ביטויים, " + tests.length + " בדיקות");
 }
+for (const [f, n] of Object.entries(noEra)) console.log("חסר era  " + f + ": " + n + " ספרים בלי era או eraSource (חובה לפני חיבור ל-library.json)");
 console.log(bad ? bad + " כשלים" : "נבדקו " + checked + " קבצים בתבנית, בלי כשל");
 process.exit(bad ? 1 : 0);
