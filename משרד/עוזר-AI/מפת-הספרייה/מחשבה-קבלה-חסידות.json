@@ -1,0 +1,4338 @@
+{
+ "meta": {
+  "file": "מחשבה-קבלה-חסידות.json",
+  "domain": "machshava",
+  "layers": [
+   2,
+   3
+  ],
+  "owner": "עוזר AI: מחשבה וחסידות (אגף 2)",
+  "approver": "בודק ב",
+  "approved": false,
+  "updated": "2026-11-30",
+  "_doc": "domain של כל שורת אינדקס בשדה domain (kabbala, chassidut, machshava, mussar, midrash). level בכל ספר הוא הרובד בפרד״ס לפי הקטגוריה של ספריא. checked באינדקס כולל את הלשון שנקראה"
+ },
+ "books": [
+  {
+   "id": "zohar",
+   "he": "ספר הזהר",
+   "aliases": [
+    "זוהר",
+    "הזוהר",
+    "זהר"
+   ],
+   "otzaria": "קבלה/זהר/ספר הזהר.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Zohar",
+   "sefaria": "Zohar",
+   "refForm": "Zohar, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz",
+    "Vayigash"
+   ]
+  },
+  {
+   "id": "tikkunei-zohar",
+   "he": "תקוני הזהר",
+   "aliases": [
+    "תיקוני זוהר",
+    "תקו״ז"
+   ],
+   "otzaria": "קבלה/זהר/תקוני הזהר.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Zohar",
+   "sefaria": "Tikkunei Zohar",
+   "refForm": "Tikkunei Zohar {daf}:{paragraph}",
+   "units": [
+    "daf",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "sefer-etz-chaim",
+   "he": "עץ חיים",
+   "aliases": [
+    "ע״ח",
+    "עץ חיים"
+   ],
+   "otzaria": "קבלה/כתבי הארי וחיים ויטאל/עץ חיים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Sefer Etz Chaim",
+   "refForm": "Sefer Etz Chaim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Shaar HaKlalim",
+    "default"
+   ]
+  },
+  {
+   "id": "sha-ar-hakavanot",
+   "he": "שער הכוונות",
+   "aliases": [],
+   "otzaria": "קבלה/כתבי הארי וחיים ויטאל/שער הכוונות.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Sha'ar HaKavanot",
+   "refForm": "Sha'ar HaKavanot, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Sermons on the Intentions of Blessings",
+    "Sermons on Morning Blessings",
+    "Sermons on Tzitzit",
+    "Sermons on Tefillin",
+    "Sermons on Morning Prayers",
+    "Sermons on Kaddish",
+    "Morning Prayers",
+    "Sermons on Intentions of the Shema Recitation",
+    "Sermons on the Standing Prayer",
+    "Sermons on the Repetition of the Standing Prayer",
+    "Sermons on Vaya'avor"
+   ]
+  },
+  {
+   "id": "pri-etz-chaim",
+   "he": "פרי עץ חיים",
+   "aliases": [],
+   "otzaria": "קבלה/כתבי הארי וחיים ויטאל/פרי עץ חיים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Pri Etz Chaim",
+   "refForm": "Pri Etz Chaim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Gate of Prayer",
+    "Gate of Blessings",
+    "Gate of Fringes",
+    "Gate of Teffilin",
+    "Gate of the World of Action",
+    "Gate of the Holies",
+    "Gate of Songs",
+    "Gate of the Recitation of the Shema",
+    "Gate of the Silent Prayer",
+    "Gate of the Repetition of the Silent Prayer",
+    "Gate of Amen Intention",
+    "Gate of Confession"
+   ]
+  },
+  {
+   "id": "sha-ar-hagilgulim",
+   "he": "שער הגלגולים",
+   "aliases": [],
+   "otzaria": "קבלה/כתבי הארי וחיים ויטאל/שער הגלגולים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Sha'ar HaGilgulim",
+   "refForm": "Sha'ar HaGilgulim {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "sha-ar-hahakdamot",
+   "he": "שער ההקדמות",
+   "aliases": [],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Sha'ar HaHakdamot",
+   "refForm": "Sha'ar HaHakdamot, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introductions",
+    "Adam Kadmon",
+    "Akudim",
+    "Mati velo Mati",
+    "Nekudim",
+    "The Seven Kings of Edom",
+    "Tikkun",
+    "A Short Discourse on Adam Kadmon",
+    "Derush Gadol",
+    "Zeir Anpin and Nukba",
+    "Atzilut",
+    "Abba and Imma"
+   ]
+  },
+  {
+   "id": "sha-ar-ruach-hakodesh",
+   "he": "שער רוח הקודש",
+   "aliases": [],
+   "otzaria": "קבלה/כתבי הארי וחיים ויטאל/שער רוח הקודש.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Arizal and Chaim Vital",
+   "sefaria": "Sha'ar Ruach HaKodesh",
+   "refForm": "Sha'ar Ruach HaKodesh, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "default",
+    "Silent Prayer Before Yichud"
+   ]
+  },
+  {
+   "id": "sefer-yetzirah",
+   "he": "ספר יצירה",
+   "aliases": [],
+   "otzaria": "קבלה/ספר יצירה/ספר יצירה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Sefer Yetzirah",
+   "sefaria": "Sefer Yetzirah",
+   "refForm": "Sefer Yetzirah {chapter}:{mishnah}",
+   "units": [
+    "chapter",
+    "mishnah"
+   ]
+  },
+  {
+   "id": "sefer-habahir",
+   "he": "ספר הבהיר",
+   "aliases": [],
+   "otzaria": "קבלה/ספר הבהיר.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah",
+   "sefaria": "Sefer HaBahir",
+   "refForm": "Sefer HaBahir {siman}",
+   "units": [
+    "siman"
+   ]
+  },
+  {
+   "id": "kalach-pitchei-chokhmah",
+   "he": "קל\"ח פתחי חכמה",
+   "aliases": [
+    "קל״ח",
+    "קלח פתחי חכמה"
+   ],
+   "otzaria": "קבלה/רמחל/קלח פתחי חכמה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Ramchal",
+   "sefaria": "Kalach Pitchei Chokhmah",
+   "refForm": "Kalach Pitchei Chokhmah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "derekh-hashem",
+   "he": "דרך ה'",
+   "aliases": [
+    "דרך השם"
+   ],
+   "otzaria": "מחשבת ישראל/אחרונים/רמחל/דרך ה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim",
+   "sefaria": "Derekh Hashem",
+   "refForm": "Derekh Hashem, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Part One",
+    "Part Two",
+    "Part Three",
+    "Part Four"
+   ]
+  },
+  {
+   "id": "da-at-tevunot",
+   "he": "דעת תבונות",
+   "aliases": [],
+   "otzaria": "קבלה/רמחל/דעת תבונות.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Ramchal",
+   "sefaria": "Da'at Tevunot",
+   "refForm": "Da'at Tevunot {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "pardes-rimmonim",
+   "he": "פרדס רמונים",
+   "aliases": [
+    "פרדס",
+    "פרדס רימונים"
+   ],
+   "otzaria": "קבלה/רמק/פרדס רמונים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Ramak",
+   "sefaria": "Pardes Rimmonim",
+   "refForm": "Pardes Rimmonim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Author's Introduction",
+    "Index",
+    "A Prayer",
+    "default"
+   ]
+  },
+  {
+   "id": "tomer-devorah",
+   "he": "תומר דבורה",
+   "aliases": [],
+   "otzaria": "ספרי מוסר/ראשונים/תומר דבורה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "מוסר, לא רובד פרשני",
+   "sefariaCategory": "Musar/Rishonim",
+   "sefaria": "Tomer Devorah",
+   "refForm": "Tomer Devorah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "ohr-ne-erav",
+   "he": "אור נערב",
+   "aliases": [],
+   "otzaria": "קבלה/רמק/אור נערב.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Ramak",
+   "sefaria": "Ohr Ne'erav",
+   "refForm": "Ohr Ne'erav, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "PART I",
+    "PART II",
+    "PART III",
+    "PART IV",
+    "PART V",
+    "PART VI",
+    "PART VII",
+    "Appendix The Introductory Material"
+   ]
+  },
+  {
+   "id": "shomer-emunim",
+   "he": "שומר אמונים",
+   "aliases": [],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "סוד",
+   "sefariaCategory": "Kabbalah/Other Kabbalah Works",
+   "sefaria": "Shomer Emunim",
+   "refForm": "Shomer Emunim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "First Introduction",
+    "First Dialogue",
+    "Second Introduction",
+    "Second Dialogue",
+    "Questions and Answers"
+   ]
+  },
+  {
+   "id": "tanya-la",
+   "he": "תניא, ליקוטי אמרים",
+   "aliases": [
+    "ליקוטי אמרים",
+    "ליקו״א",
+    "תניא",
+    "בעל התניא"
+   ],
+   "otzaria": "חסידות/חבד/תניא.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Tanya, Part I; Likkutei Amarim",
+   "otzariaPart": 1,
+   "refForm": "Tanya, Part I; Likkutei Amarim {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "tanya-shy",
+   "he": "תניא, שער היחוד והאמונה",
+   "aliases": [
+    "שער היחוד והאמונה",
+    "שער היחוד",
+    "שהיו״א",
+    "בעל התניא"
+   ],
+   "otzaria": "חסידות/חבד/תניא.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Tanya, Part II; Shaar HaYichud VehaEmunah",
+   "otzariaPart": 2,
+   "refForm": "Tanya, Part II; Shaar HaYichud VehaEmunah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "tanya-it",
+   "he": "תניא, אגרת התשובה",
+   "aliases": [
+    "אגרת התשובה",
+    "אגה״ת",
+    "בעל התניא"
+   ],
+   "otzaria": "חסידות/חבד/תניא.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Tanya, Part III; Iggeret HaTeshuvah",
+   "otzariaPart": 3,
+   "refForm": "Tanya, Part III; Iggeret HaTeshuvah {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "tanya-ih",
+   "he": "תניא, אגרת הקודש",
+   "aliases": [
+    "אגרת הקודש",
+    "אגרת הקדש",
+    "אגה״ק",
+    "בעל התניא"
+   ],
+   "otzaria": "חסידות/חבד/תניא.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Tanya, Part IV; Iggeret HaKodesh",
+   "otzariaPart": 4,
+   "refForm": "Tanya, Part IV; Iggeret HaKodesh {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "tanya-ka",
+   "he": "תניא, קונטרס אחרון",
+   "aliases": [
+    "קונטרס אחרון",
+    "בעל התניא"
+   ],
+   "otzaria": "חסידות/חבד/תניא.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Tanya, Part V; Kuntres Acharon",
+   "otzariaPart": 5,
+   "refForm": "Tanya, Part V; Kuntres Acharon {chapter}:{paragraph}",
+   "units": [
+    "chapter",
+    "paragraph"
+   ]
+  },
+  {
+   "id": "likkutei-torah",
+   "he": "לקוטי תורה",
+   "aliases": [],
+   "otzaria": "חסידות/חבד/לקוטי תורה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Likkutei Torah",
+   "refForm": "Likkutei Torah, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Beshalach",
+    "Pekudei",
+    "Vayikra",
+    "Tzav",
+    "Shmini",
+    "Tazria",
+    "Metzora",
+    "Achrei Mot",
+    "Kedoshim",
+    "Emor",
+    "Behar",
+    "Bechukotai"
+   ]
+  },
+  {
+   "id": "torah-ohr",
+   "he": "תורה אור",
+   "aliases": [],
+   "otzaria": "חסידות/חבד/תורה אור.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Chabad",
+   "court": "חב״ד",
+   "sefaria": "Torah Ohr",
+   "refForm": "Torah Ohr, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz",
+    "Vayigash",
+    "Vayechi"
+   ]
+  },
+  {
+   "id": "likutei-moharan",
+   "he": "ליקוטי מוהר\"ן",
+   "aliases": [
+    "ליקו״מ",
+    "לקוטי מוהר״ן",
+    "ליקוטי מוהרן"
+   ],
+   "otzaria": "חסידות/ברסלב/ליקוטי מוהרן.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Breslov",
+   "court": "ברסלב",
+   "sefaria": "Likutei Moharan",
+   "refForm": "Likutei Moharan, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "A Pleasant Song",
+    "Go See",
+    "default",
+    "Part II",
+    "Additions from Manuscript"
+   ]
+  },
+  {
+   "id": "noam-elimelekh",
+   "he": "נועם אלימלך",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי ראשית/נועם אלימלך.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Early Works",
+   "court": "ליז׳נסק",
+   "sefaria": "Noam Elimelekh",
+   "refForm": "Noam Elimelekh, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Sefer Bereshit",
+    "Sefer Shemot",
+    "Sefer Vayikra",
+    "Sefer Bamidbar",
+    "Sefer Devarim",
+    "Additions"
+   ]
+  },
+  {
+   "id": "kedushat-levi",
+   "he": "קדושת לוי",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי ראשית/קדושת לוי.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Early Works",
+   "court": "ברדיטשוב",
+   "sefaria": "Kedushat Levi",
+   "refForm": "Kedushat Levi, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Letters of Approbation",
+    "Genesis",
+    "Exodus",
+    "Leviticus",
+    "Numbers",
+    "Deuteronomy",
+    "Likutim",
+    "Likutim on Avot",
+    "Haggadah MiSavi De'vey Atuni",
+    "Kedushot for Purim",
+    "The Rules of Festivals",
+    "Chidushei Agadot"
+   ]
+  },
+  {
+   "id": "me-or-einayim",
+   "he": "מאור עינים",
+   "aliases": [
+    "מאור עיניים"
+   ],
+   "otzaria": "חסידות/ספרי ראשית/מאור עינים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Early Works",
+   "court": "צ׳רנוביל",
+   "sefaria": "Me'or Einayim",
+   "refForm": "Me'or Einayim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Title",
+    "Approbations",
+    "Introduction",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev"
+   ]
+  },
+  {
+   "id": "sefat-emet",
+   "he": "שפת אמת",
+   "aliases": [
+    "שפ״א"
+   ],
+   "otzaria": "חסידות/ספרי חסידות נוספים/שפת אמת.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Other Chasidut Works",
+   "court": "גור",
+   "sefaria": "Sefat Emet",
+   "refForm": "Sefat Emet, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Genesis",
+    "Exodus",
+    "Leviticus",
+    "Numbers",
+    "Deuteronomy"
+   ]
+  },
+  {
+   "id": "agra-dekala",
+   "he": "אגרא דכלה",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי חסידות נוספים/אגרא דכלה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Other Chasidut Works",
+   "court": "דינוב",
+   "sefaria": "Agra DeKala",
+   "refForm": "Agra DeKala, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Permutations of Bereshit",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz",
+    "Vayigash"
+   ]
+  },
+  {
+   "id": "degel-machaneh-ephraim",
+   "he": "דגל מחנה אפרים",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי חסידות נוספים/דגל מחנה אפרים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Other Chasidut Works",
+   "court": "הבעש״ט ותלמידיו",
+   "sefaria": "Degel Machaneh Ephraim",
+   "refForm": "Degel Machaneh Ephraim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Title",
+    "Approbations",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz"
+   ]
+  },
+  {
+   "id": "toldot-yaakov-yosef",
+   "he": "תולדות יעקב יוסף",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי ראשית/תולדות יעקב יוסף.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Early Works",
+   "court": "הבעש״ט ותלמידיו",
+   "sefaria": "Toldot Yaakov Yosef",
+   "refForm": "Toldot Yaakov Yosef, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Title",
+    "Introduction",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz"
+   ]
+  },
+  {
+   "id": "maggid-devarav-leyaakov",
+   "he": "מגיד דבריו ליעקב",
+   "aliases": [],
+   "otzaria": "חסידות/ספרי ראשית/מגיד דבריו ליעקב.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Early Works",
+   "court": "המגיד ממזריטש",
+   "sefaria": "Maggid Devarav leYaakov",
+   "refForm": "Maggid Devarav leYaakov, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "default"
+   ]
+  },
+  {
+   "id": "mei-hashiloach",
+   "he": "מי השלוח",
+   "aliases": [
+    "מי השילוח"
+   ],
+   "otzaria": "חסידות/איזביצה/מי השלוח.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Izhbitz",
+   "court": "איזביצא",
+   "sefaria": "Mei HaShiloach",
+   "refForm": "Mei HaShiloach, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Volume I",
+    "Volume II",
+    "Mei HaShiloach Anthology"
+   ]
+  },
+  {
+   "id": "ba-al-shem-tov",
+   "he": "בעל שם טוב על התורה",
+   "aliases": [],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Other Chasidut Works",
+   "court": "הבעש״ט ותלמידיו",
+   "sefaria": "Ba'al Shem Tov",
+   "refForm": "Ba'al Shem Tov, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Kuntres Meirat Einayim",
+    "Bereshit",
+    "Noach",
+    "Lech Lecha",
+    "Vayera",
+    "Chayei Sara",
+    "Toldot",
+    "Vayetzei",
+    "Vayishlach",
+    "Vayeshev",
+    "Miketz"
+   ]
+  },
+  {
+   "id": "tzidkat-hatzadik",
+   "he": "צדקת הצדיק",
+   "aliases": [],
+   "otzaria": "חסידות/ר' צדוק הכוהן/צדקת הצדיק.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/R' Tzadok HaKohen",
+   "court": "ר׳ צדוק הכהן",
+   "sefaria": "Tzidkat HaTzadik",
+   "refForm": "Tzidkat HaTzadik {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ]
+  },
+  {
+   "id": "sichot-haran",
+   "he": "שיחות הר\"ן",
+   "aliases": [],
+   "otzaria": "חסידות/ברסלב/שיחות הרן.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "סוד ודרוש",
+   "sefariaCategory": "Chasidut/Breslov",
+   "court": "ברסלב",
+   "sefaria": "Sichot HaRan",
+   "refForm": "Sichot HaRan {chapter}:{verse}",
+   "units": [
+    "chapter",
+    "verse"
+   ]
+  },
+  {
+   "id": "kuzari",
+   "he": "הכוזרי",
+   "aliases": [
+    "כוזרי",
+    "ספר הכוזרי"
+   ],
+   "otzaria": "מחשבת ישראל/ראשונים/הכוזרי.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim",
+   "sefaria": "Kuzari",
+   "refForm": "Kuzari {essay}:{statement}",
+   "units": [
+    "essay",
+    "statement"
+   ]
+  },
+  {
+   "id": "guide-for-the-perplexed",
+   "he": "מורה נבוכים",
+   "aliases": [
+    "המורה",
+    "מו״נ",
+    "מורה הנבוכים"
+   ],
+   "otzaria": "מחשבת ישראל/ראשונים/מורה נבוכים/מורה נבוכים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim",
+   "sefaria": "Guide for the Perplexed",
+   "refForm": "Guide for the Perplexed, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction of Ibn Tibon",
+    "Letter to R Joseph son of Judah",
+    "Prefatory Remarks",
+    "Part 1",
+    "Part 2",
+    "Part 3"
+   ]
+  },
+  {
+   "id": "duties-of-the-heart",
+   "he": "חובות הלבבות",
+   "aliases": [
+    "חוה״ל",
+    "חובות הלבבות"
+   ],
+   "otzaria": "מחשבת ישראל/ראשונים/חובות הלבבות/חובות הלבבות.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim/Duties of the Heart",
+   "sefaria": "Duties of the Heart",
+   "refForm": "Duties of the Heart, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction of the Author",
+    "First Treatise on Unity",
+    "Second Treatise on Examination",
+    "Third Treatise on Service of God",
+    "Fourth Treatise on Trust",
+    "Fifth Treatise on Devotion",
+    "Sixth Treatise on Submission",
+    "Seventh Treatise on Repentance",
+    "Eighth Treatise on Examining the Soul",
+    "Ninth Treatise on Abstinence",
+    "Tenth Treatise on Devotion to God",
+    "Addenda"
+   ]
+  },
+  {
+   "id": "haemunot-vehadeot",
+   "he": "האמונות והדעות",
+   "aliases": [
+    "אמונות ודעות",
+    "רס״ג"
+   ],
+   "otzaria": "מחשבת ישראל/ראשונים/האמונות והדעות.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim",
+   "sefaria": "HaEmunot veHaDeot",
+   "refForm": "HaEmunot veHaDeot, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "[Treatise I] The Creation of the World",
+    "[Treatise II] The Unity of the Creator",
+    "[Treatise III] Revelation and the Commandments",
+    "[Treatise IV] Free Will; Obedience and Disobedience",
+    "[Treatise V] Merit and Demerit",
+    "[Treatise VI] The Soul and Death",
+    "[Treatise VII] The Resurrection of the Dead",
+    "[Treatise VIII] Messianic Redemption",
+    "[Treatise IX] The World to Come",
+    "[Treatise X] Moral Conduct; Thought and Belief"
+   ]
+  },
+  {
+   "id": "netzach-yisrael",
+   "he": "נצח ישראל",
+   "aliases": [
+    "נצח ישראל"
+   ],
+   "otzaria": "מחשבת ישראל/אחרונים/מהרל מפראג/נצח ישראל.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim/Maharal",
+   "sefaria": "Netzach Yisrael",
+   "refForm": "Netzach Yisrael, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "intro",
+    "default"
+   ]
+  },
+  {
+   "id": "gevurot-hashem",
+   "he": "גבורות השם",
+   "aliases": [],
+   "otzaria": "מחשבת ישראל/אחרונים/מהרל מפראג/גבורות השם.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim/Maharal",
+   "sefaria": "Gevurot Hashem",
+   "refForm": "Gevurot Hashem, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction to Gevurot Hashem",
+    "Second Introduction to Gevurot Hashem",
+    "Third Introduction to Gevurot Hashem",
+    "default",
+    "Summary of the Laws of Pesach",
+    "Laws of Yayin Nesach"
+   ]
+  },
+  {
+   "id": "tiferet-yisrael",
+   "he": "תפארת ישראל",
+   "aliases": [],
+   "otzaria": "מחשבת ישראל/אחרונים/מהרל מפראג/תפארת ישראל.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim/Maharal",
+   "sefaria": "Tiferet Yisrael",
+   "refForm": "Tiferet Yisrael, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction to Tiferet Yisrael",
+    "default"
+   ]
+  },
+  {
+   "id": "be-er-hagolah",
+   "he": "באר הגולה",
+   "aliases": [],
+   "otzaria": "מחשבת ישראל/אחרונים/מהרל מפראג/באר הגולה.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim/Maharal",
+   "sefaria": "Be'er HaGolah",
+   "refForm": "Be'er HaGolah, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction to Be'er HaGolah",
+    "Well 1",
+    "Well 2",
+    "Well 3",
+    "Well 4",
+    "Well 5",
+    "Well 6",
+    "Well 7"
+   ]
+  },
+  {
+   "id": "netivot-olam",
+   "he": "נתיבות עולם",
+   "aliases": [
+    "נתיבות עולם",
+    "המהר״ל"
+   ],
+   "otzaria": "מחשבת ישראל/אחרונים/מהרל מפראג/נתיבות עולם.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim/Maharal",
+   "sefaria": "Netivot Olam",
+   "refForm": "Netivot Olam, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction to Netivot Olam",
+    "Netiv Hatorah",
+    "Netiv Ha'Avodah",
+    "Netiv Gmilut Chasadim",
+    "Netiv Hatzdaka",
+    "Netiv Hadin",
+    "Netiv Haemet",
+    "Netiv Haemuna",
+    "Netiv Hashalom",
+    "Netiv Ahavat Reia",
+    "Netiv Haanava",
+    "Netiv Yirat Hashem"
+   ]
+  },
+  {
+   "id": "nefesh-hachayim",
+   "he": "נפש החיים",
+   "aliases": [
+    "נפה״ח",
+    "נפש החיים"
+   ],
+   "otzaria": "מחשבת ישראל/אחרונים/נפש החיים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Acharonim",
+   "sefaria": "Nefesh HaChayim",
+   "refForm": "Nefesh HaChayim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "An Introduction by the Author's Son",
+    "Gate I",
+    "Reb Itzele's Long Annotation",
+    "Gate II",
+    "Gate III",
+    "Chapters",
+    "Gate IV"
+   ]
+  },
+  {
+   "id": "orot",
+   "he": "אורות",
+   "aliases": [
+    "אורות",
+    "הרב קוק"
+   ],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Modern/Rav Kook",
+   "sefaria": "Orot",
+   "refForm": "Orot, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Lights from Darkness",
+    "The Process of Ideals in Israel",
+    "Seeds",
+    "Lights of Israel"
+   ]
+  },
+  {
+   "id": "orot-hateshuvah",
+   "he": "אורות התשובה",
+   "aliases": [
+    "אורות התשובה"
+   ],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Modern/Rav Kook",
+   "sefaria": "Orot HaTeshuvah",
+   "refForm": "Orot HaTeshuvah, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "Foreword",
+    "default"
+   ]
+  },
+  {
+   "id": "ein-ayah",
+   "he": "עין אי\"ה",
+   "aliases": [],
+   "otzaria": null,
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index)",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Talmud/Bavli/Acharonim on Talmud",
+   "sefaria": "Ein Ayah",
+   "refForm": "Ein Ayah {chapter}:{section}:{comment}",
+   "units": [
+    "chapter",
+    "section",
+    "comment"
+   ]
+  },
+  {
+   "id": "mesillat-yesharim",
+   "he": "מסילת ישרים",
+   "aliases": [
+    "מס״י",
+    "מסילת ישרים"
+   ],
+   "otzaria": "ספרי מוסר/אחרונים/מסילת ישרים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "מוסר, לא רובד פרשני",
+   "sefariaCategory": "Musar/Acharonim",
+   "sefaria": "Mesillat Yesharim",
+   "refForm": "Mesillat Yesharim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Introduction",
+    "default"
+   ]
+  },
+  {
+   "id": "sefer-haikkarim",
+   "he": "ספר העקרים",
+   "aliases": [],
+   "otzaria": "מחשבת ישראל/ראשונים/ספר העקרים.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim",
+   "sefaria": "Sefer HaIkkarim",
+   "refForm": "Sefer HaIkkarim, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Title",
+    "Forward",
+    "Introduction",
+    "Maamar 1",
+    "Maamar 2",
+    "Maamar 3",
+    "Maamar 4"
+   ]
+  },
+  {
+   "id": "akeidat-yitzchak",
+   "he": "עקידת יצחק",
+   "aliases": [],
+   "otzaria": "מחשבת ישראל/ראשונים/עקידת יצחק.txt",
+   "checked": "ספריא, 30.11.2026 (api/v2/raw/index); אוצריא: הקטלוג של האתר",
+   "level": "עיון, לא רובד פרשני",
+   "sefariaCategory": "Jewish Thought/Rishonim",
+   "sefaria": "Akeidat Yitzchak",
+   "refForm": "Akeidat Yitzchak, {section}",
+   "units": [
+    "section"
+   ],
+   "_nodes": [
+    "Index",
+    "Author's Introduction",
+    "Mavo Shearim",
+    "default",
+    "Neilat Shearim"
+   ]
+  }
+ ],
+ "readOrder": {
+  "explain": {
+   "books": [
+    "sefer-etz-chaim",
+    "tanya-la",
+    "nefesh-hachayim",
+    "guide-for-the-perplexed",
+    "kuzari",
+    "mesillat-yesharim"
+   ],
+   "max": 4,
+   "_doc": "קודם האינדקס (index). אחריו הספרים לפי מפת החיפוש לפי נושא, ב-extra.searchByTopic. קבלה: מסגור ״לפי האר״י…״, ״בדרך הסוד…״, ולא כפשט"
+  },
+  "source": {
+   "books": [
+    "tanya-la",
+    "likutei-moharan",
+    "nefesh-hachayim",
+    "kalach-pitchei-chokhmah"
+   ],
+   "max": 3,
+   "_doc": "״איפה כתוב…״: המקום המרכזי מהאינדקס, ואחריו חיפוש בספרים האלה"
+  },
+  "compare": {
+   "books": [
+    "tanya-shy",
+    "nefesh-hachayim",
+    "sefer-etz-chaim",
+    "kalach-pitchei-chokhmah",
+    "likutei-moharan"
+   ],
+   "max": 5,
+   "_doc": "שיטות: שורה לכל שיטה, עם המקום, בלי הכרעה. מפת השיטות ב-extra.schools"
+  }
+ },
+ "index": [
+  {
+   "terms": [
+    "שתי נפשות",
+    "נפש הבהמית",
+    "נפש החיונית"
+   ],
+   "book": "tanya-la",
+   "place": "1",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 1",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״תי נשמות, דכתיב: ונשמות אני עשיתי, שהן שתי נפשות –נפש אחת מצד הקליפה וסטרא אחרא, והיא המתלבשת בדם האדם להחיות הגוף, וכדכתיב: כי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נפש אלוקית",
+    "חלק אלוה ממעל"
+   ],
+   "book": "tanya-la",
+   "place": "2",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 2",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ב׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ונפש השנית בישראל, היא חלק אלוה ממעל ממש, כמו שכתוב: ויפח באפיו נשמת חיים, ואתה נפחת בי, וכ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עשר כוחות הנפש",
+    "חב״ד חג״ת",
+    "שכל ומידות"
+   ],
+   "book": "tanya-la",
+   "place": "3",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 3",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ג׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״הנחלקות לשתים, שהן: שלש אמות ושבע כפולות; פירוש, חכמה בינה ודעת, ושבעת ימי הבנין: חסד גבורה תפארת כו. וכך בנפש האדם, שנחלקת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "לבושי הנפש",
+    "מחשבה דיבור ומעשה"
+   ],
+   "book": "tanya-la",
+   "place": "4",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 4",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ד׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ועוד יש לכל נפש אלהית שלשה לבושים, שהם מחשבה דבור ומעשה של תריג מצות התורה; שכשהאדם מקיים במע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יחוד נפלא בתורה",
+    "השגת התורה"
+   ],
+   "book": "tanya-la",
+   "place": "5",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 5",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ה׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ם בהלכות הערוכות לפנינו, וגם שכלו מלובש בהם. והוא יחוד נפלא שאין יחוד כמוהו ולא כערכו נמצא כלל בגשמיות, להיות לאחדים ומ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "סטרא אחרא",
+    "קליפות"
+   ],
+   "book": "tanya-la",
+   "place": "6",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 6",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ו׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״רות קדושות, ומתלבשת בשלשה לבושים קדושים, כך הנפש דסטרא אחרא מקליפות נוגה המלובשת בדם האדם, כלולה מעשר כתרין דמסאבותא, ש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "קליפת נוגה",
+    "נוגה"
+   ],
+   "book": "tanya-la",
+   "place": "7",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 7",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ז׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״קליפות וסטרא אחרא, שהיא קליפה רביעית הנקראת קליפת נוגה, שבעולם הזה, הנקרא עולם העשיה, רובו ככולו רע, רק מעט טוב מע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עיר קטנה",
+    "מלחמת היצר",
+    "שני מלכים"
+   ],
+   "book": "tanya-la",
+   "place": "9",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 9",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ט׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״וחין. אך הנה כתיב: ולאום מלאום יאמץ, כי הגוף נקרא עיר קטנה, וכמו ששני מלכים נלחמים על עיר אחת, שכל אחד רוצה לכבשה ולמל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צדיק גמור",
+    "צדיק וטוב לו",
+    "צדיק ורע לו"
+   ],
+   "book": "tanya-la",
+   "place": "10",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 10",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ב: ובערת הרע מקרבך, ואין הרע נהפך לטוב ממש – נקרא צדיק שאינו גמור וצדיק ורע לו. דהיינו, שיש בו עדיין מעט מזער רע ב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "רשע וטוב לו",
+    "רשע ורע לו"
+   ],
+   "book": "tanya-la",
+   "place": "11",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 11",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״א",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״וזה לעומת זה, רשע וטוב לו לעומת צדיק ורע לו. דהיינו, שהטוב שבנפשו האלהית שבמוחו ובחלל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בינוני",
+    "מדת הבינוני"
+   ],
+   "book": "tanya-la",
+   "place": "12",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 12",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״ב",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״והבינוני, הוא שלעולם אין הרע גובר כל כך לכבוש את העיר קטנה להתלבש בג״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בינוני בכל אדם",
+    "כל אדם יכול להיות בינוני"
+   ],
+   "book": "tanya-la",
+   "place": "14",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 14",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״ד",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״נוני, היא מדת כל אדם ואחריה כל אדם ימשוך, שכל אדם יכול להיות בינוני בכל עת ובכל שעה. כי, הבינוני אינו מואס ברע, שז״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עובד אלוקים ואשר לא עבדו",
+    "בין עובד לאשר לא עבדו"
+   ],
+   "book": "tanya-la",
+   "place": "15",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 15",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ט״ו",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״זה יובן מה שכתוב: ושבתם וראיתם בין צדיק לרשע, בין עובד אלהים לאשר לא עבדו. שההפרש בין עובד אלהים לצדיק הוא, שעובד הוא לש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כי קרוב אליך הדבר",
+    "קרוב אליך הדבר מאד"
+   ],
+   "book": "tanya-la",
+   "place": "17",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 17",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״ז",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ובזה יובן מה שכתוב: כי קרוב אליך הדבר מאד, בפיך ובלבבך לעשותו. דלכאורה, הוא – בלבבך – נגד הח״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבה מסותרת",
+    "אהבה טבעית"
+   ],
+   "book": "tanya-la",
+   "place": "18",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 18",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״ח",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״מש, מעומקא דלבא, באמת לאמיתו, בדחילו ורחימו, שהיא אהבה מסותרת שבלב כללות ישראל, שהיא ירושה לנו מאבותינו. רק שצריך לבאר ול״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נר ה׳ נשמת אדם",
+    "נר ה׳"
+   ],
+   "book": "tanya-la",
+   "place": "19",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 19",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים י״ט",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ולתוספת ביאור, צריך לבאר היטב מה שכתוב: נר ה נשמת אדם. פירוש, שישראל הקרוים אדם, נשמתם היא, למשל, כאור הנר שמתנענ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מצוות רצון ה׳",
+    "תורה ומצוות רצונו"
+   ],
+   "book": "tanya-la",
+   "place": "23",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 23",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ג",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״וש לנפשו ובטלים לגמרי אליה מכל וכל, כי מיד שעולה ברצונו של אדם לפשוט ידו או רגלו, הן נשמעות לרצונו תכף ומיד בלי שום״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עבירה נתוק",
+    "חומר העבירה"
+   ],
+   "book": "tanya-la",
+   "place": "24",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 24",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ד",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״וזכרונםלברכה על פסוק: כי תשטה אשתו – אין אדם עובר עבירה וכו, דאפילו אשה המנאפת שדעתה קלה, היתה מושלת ברוח תאותה, לו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מסירות נפש",
+    "למסור נפשו",
+    "קידוש השם"
+   ],
+   "book": "tanya-la",
+   "place": "25",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 25",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ה",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״שלא ליפרד בשום אופן מיחודו ואחדותו יתברך, אפילו במסירת נפש ממש, בלי שום טעם ושכל מושג, אלא בטבע אלהי. וכל שכן בשבירת ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עצבות",
+    "מרה שחורה"
+   ],
+   "book": "tanya-la",
+   "place": "26",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 26",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ו",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״צחון היצר, אי אפשר לנצחו בעצלות וכבדות – הנמשכות מעצבות וטמטום הלב כאבן, כי אם, בזריזות – הנמשכת משמחה ופתיחת הלב,״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אתכפיא",
+    "אתכפיא סטרא אחרא",
+    "כפיית היצר"
+   ],
+   "book": "tanya-la",
+   "place": "27",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 27",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ז",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ידים, כנזכר לעיל. ובכל דחיה ודחיה שמדחהו ממחשבתו, אתכפיא סטרא אחרא לתתא, ובאתערותא דלתתא – אתערותא דלעילא, ואתכפיא ס״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מחשבות זרות בתפילה",
+    "מחשבות זרות"
+   ],
+   "book": "tanya-la",
+   "place": "28",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 28",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ח",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ואפילו אם נופלים לו הרהורי תאוות ושאר מחשבות זרות בשעת העבודה בתורה או בתפלה בכוונה, אל ישית לב אליהן, אלא יס״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "טמטום הלב",
+    "טמטום"
+   ],
+   "book": "tanya-la",
+   "place": "29",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 29",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים כ״ט",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״צות בנפשות הבינונים, אשר לפעמים ועתים רבים יש להם טמטום הלב שנעשה כאבן, ולא יכול לפתוח לבו בשום אופן לעבודה שבלב זו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שפל רוח",
+    "שפלות",
+    "והוי שפל רוח"
+   ],
+   "book": "tanya-la",
+   "place": "30",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 30",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ישים אל לבו, לקיים מאמר רבותינוזכרונםלברכה: והוי שפל רוח בפני כל האדם. והוי – באמת לאמיתו, בפני כל האדם – ממש, אפילו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שמחה בעבודה",
+    "שמחה"
+   ],
+   "book": "tanya-la",
+   "place": "31",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 31",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל״א",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״כתיב: עוז וחדוה במקומו, ואין השכינה שורה אלא מתוך שמחה וכן לדבר הלכה וכו, אלא, שאם העצבות היא ממילי דשמיא, היא מבח״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבת ישראל",
+    "ואהבת לרעך כמוך"
+   ],
+   "book": "tanya-la",
+   "place": "32",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 32",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל״ב",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״רי זו דרך ישרה וקלה לבא לידי קיום מצות ואהבת לרעך כמוך לכל נפש מישראל – למגדול ועד קטן. כי מאחר שגופו נמאס ומתועב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דירה בתחתונים",
+    "תכלית הבריאה בחסידות"
+   ],
+   "book": "tanya-la",
+   "place": "36",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 36",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל״ו",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״בריאת עולם הזה הוא – שנתאוה הקדושברוךהוא להיות לו דירה בתחתונים. והנה, לא שייך לפניו יתברך בחינת מעלה ומטה, כי הוא יתברך ממ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ימות המשיח",
+    "תכלית השלמות"
+   ],
+   "book": "tanya-la",
+   "place": "37",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 37",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל״ז",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״והנה, תכלית השלימות הזה של ימות המשיח ותחיית המתים, שהוא גילוי אוראיןסוף ברוךהוא בעולם הזה הגשמי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כוונה במצוות",
+    "תפילה בלא כוונה"
+   ],
+   "book": "tanya-la",
+   "place": "38",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 38",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים ל״ח",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״נה עשרה, וכדאיתא [בריש פרק ב דברכות]: עד כאן מצות כוונה, מכאן ואילך מצות קריאה וכו. והיינו, משום שהנשמה אינה צריכה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דחילו ורחימו",
+    "יראה ואהבה",
+    "בלא דחילו"
+   ],
+   "book": "tanya-la",
+   "place": "40",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 40",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ת, ובהן מתלבש ומתייחד אוראיןסוף ברוךהוא ממש, ובלא דחילו ורחימו לא יכלא לסלקא ולמיקם קדם ה, כמו שכתוב בתיקונים, רק ל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יראה תתאה",
+    "יראת חטא"
+   ],
+   "book": "tanya-la",
+   "place": "41",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 41",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״א",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״רון תמיד ראשית העבודה ועיקרה ושרשה. והוא, כי אף שהיראה היא שרש לסור מרע והאהבה לועשה טוב, אףעלפיכן, לא די לעורר הא״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יראה עילאה",
+    "יראה עילאה ותתאה"
+   ],
+   "book": "tanya-la",
+   "place": "43",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 43",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ג",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״, רק שהיא השער והפתח לקיום התורה והמצות. אך היראה עילאה, ירא בשת ויראה פנימית, שהיא נמשכת מפנימית האלהות שבתוך העול״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבה רבה",
+    "אהבת עולם",
+    "שתי מדרגות אהבה"
+   ],
+   "book": "tanya-la",
+   "place": "44",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 44",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ד",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״והנה, כל מדרגת אהבה מב מדרגות אלו: אהבה רבה ואהבת עולם – נחלקת לכמה בחינות ומדר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מדת רחמים על הנפש",
+    "מדת יעקב",
+    "רחמים רבים"
+   ],
+   "book": "tanya-la",
+   "place": "45",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 45",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ה",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״, על ידי מדתו של יעקב אבינו עליו השלום, שהיא מדת הרחמים, לעורר במחשבתו תחלה רחמים רבים לפני ה על ניצוץ אלהות המחיה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כמים הפנים לפנים",
+    "אהבה מעוררת אהבה"
+   ],
+   "book": "tanya-la",
+   "place": "46",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 46",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ו",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״כמו שיתבאר. והוא, כאשר ישים אל לבו מה שאמר הכתוב: כמים הפנים לפנים, כן לב האדם אל האדם; פירוש, כמו שכדמות וצורת הפנים שה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יציאת מצרים בכל יום",
+    "בכל דור ודור"
+   ],
+   "book": "tanya-la",
+   "place": "47",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 47",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ז",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ום ויום – חייב אדם לראות עצמו כאילו הוא יצא היום ממצרים. והיא יציאת נפש האלהית ממאסר הגוף, משכא דחויא, ליכלל ביחוד״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צמצומים בחסידות",
+    "צמצומים רבים"
+   ],
+   "book": "tanya-la",
+   "place": "49",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 49",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים מ״ט",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״כידוע לטועמים מעץ החיים, אך דרך כלל, הם שלשה מיני צמצומים עצומים כלליים. לשלשה מיני עולמות כלליים. ובכל כלל יש רבוא ר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שכינה בבית המקדש",
+    "השראת שכינה"
+   ],
+   "book": "tanya-la",
+   "place": "53",
+   "sefariaRef": "Tanya, Part I; Likkutei Amarim 53",
+   "he": "תניא, חלק ראשון; ליקוטי אמרים נ״ג",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ים, שבו היה הארון והלוחות בבית קדשי קדשים – היתה השכינה, שהיא מלכות דאצילות, שהיא בחינת גילוי אוראיןסוף ברוךהוא, שו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דבר ה׳ מהווה",
+    "לעולם ה׳ דברך נצב בשמים",
+    "התהוות מחדש"
+   ],
+   "book": "tanya-shy",
+   "place": "1",
+   "sefariaRef": "Tanya, Part II; Shaar HaYichud VehaEmunah 1",
+   "he": "תניא, חלק שני; שער היחוד והאמונה א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ר כל כך והשבות אל לבבך? הנה, כתיב: לעולם, ה, דברך נצב בשמים, ופירש הבעלשםטוב זכרונו לברכה: כי דברך שאמרת יהי רקיע בתוך״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יש מאין",
+    "בריאה מאין"
+   ],
+   "book": "tanya-shy",
+   "place": "2",
+   "sefariaRef": "Tanya, Part II; Shaar HaYichud VehaEmunah 2",
+   "he": "תניא, חלק שני; שער היחוד והאמונה ב׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״נת חתיכת כסף לתמונת כלי, למעשה שמים וארץ, שהוא יש מאין. והוא פלא גדול יותר מקריעת ים סוף על דרך משל, שהוליך ה את ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יחודא עילאה ויחודא תתאה",
+    "שמע ישראל וברוך שם"
+   ],
+   "book": "tanya-shy",
+   "place": "7",
+   "sefariaRef": "Tanya, Part II; Shaar HaYichud VehaEmunah 7",
+   "he": "תניא, חלק שני; שער היחוד והאמונה ז׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ה יובן מה שכתוב בזהר הקדוש, דפסוק שמע ישראל – הוא יחודא עילאה, וברוך שם כבוד מלכותו לעולם ועד – הוא יחודא תתאה, כי ועד הו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צמצום",
+    "צמצום כפשוטו",
+    "צמצום שלא כפשוטו"
+   ],
+   "book": "tanya-shy",
+   "place": "7",
+   "sefariaRef": "Tanya, Part II; Shaar HaYichud VehaEmunah 7",
+   "he": "תניא, חלק שני; שער היחוד והאמונה ז׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״י הארי זכרונו לברכה, והבינו ענין הצמצום המוזכר שם כפשוטו, שהקדושברוךהוא סילק עצמו ומהותו חס ושלום מעולם הזה, רק שמשג״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מצות תשובה",
+    "עזיבת החטא"
+   ],
+   "book": "tanya-it",
+   "place": "1",
+   "sefariaRef": "Tanya, Part III; Iggeret HaTeshuvah 1",
+   "he": "תניא, חלק שלישי; אגרת התשובה א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״כאן לשון הברייתא: והנה, מצות התשובה מן התורה, היא עזיבת החטא בלבד (כדאיתא בגמרא פרק ג דסנהדרין ובחשןמשפט סוף סימן לד לענ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תענית לתשובה",
+    "תעניות"
+   ],
+   "book": "tanya-it",
+   "place": "2",
+   "sefariaRef": "Tanya, Part III; Iggeret HaTeshuvah 2",
+   "he": "תניא, חלק שלישי; אגרת התשובה ב׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״יה לרצון). ועכשיו, שאין לנו קרבן להפיק רצון מה – התענית הוא במקום קרבן, כמו שכתוב בגמרא שיהא מיעוט חלבי ודמי שנתמעט״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תשובה עילאה",
+    "תשובה עילאה ותתאה"
+   ],
+   "book": "tanya-it",
+   "place": "8",
+   "sefariaRef": "Tanya, Part III; Iggeret HaTeshuvah 8",
+   "he": "תניא, חלק שלישי; אגרת התשובה ח׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ה שלימה. והנה, בחינת יחוד זה ותשובה זו, היא בחינת תשובה עילאה שלאחר תשובה תתאה, וכמו שכתוב בזוהר הקדוש ברעיא מהימנא פרשת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צדקה בחסידות",
+    "כח הצדקה"
+   ],
+   "book": "tanya-ih",
+   "place": "9",
+   "sefariaRef": "Tanya, Part IV; Iggeret HaKodesh 9",
+   "he": "תניא, אגרת הקדש ט׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ל עיקר עבודת ה בעתים הללו בעקבות משיחא היא עבודת הצדקה, כמו שאמרו רבותינוזכרונםלברכה: אין ישראל נגאלין אלא בצדקה.״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צלם אלוקים",
+    "בצלם אלקים",
+    "האדם בצלם"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate I 1",
+   "sefariaRef": "Nefesh HaChayim, Gate I 1",
+   "he": "נפש החיים, שער א א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״כתיב ויברא אלקים את האדם בצלמו בצלם אלקים ברא אותו וכן כתיב כי בצלם אלקים עשה את האדם. הנה עומק״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "השפעת מעשי האדם בעולמות",
+    "אדם מנהיג עולמות"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate I 4",
+   "sefariaRef": "Nefesh HaChayim, Gate I 4",
+   "he": "נפש החיים, שער א ד׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ו. שכל א עולה כפי שרשה לפעול פעולתה בגבהי מרומים בעולמות וצחצחות האורות העליונים. הגהה: וקרוב לשמוע שגם זה בכלל כוונ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נפש רוח נשמה",
+    "נר״ן"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate I 15",
+   "sefariaRef": "Nefesh HaChayim, Gate I 15",
+   "he": "נפש החיים, שער א ט״ו",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״וכי יפלא. הלא שם נשמה פירושו הוא נשימה. והרי נראה לעין שנשימת האדם הוא ההבל העולה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ממלא כל עלמין",
+    "סובב כל עלמין"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate III 2",
+   "sefariaRef": "Nefesh HaChayim, Gate III 2",
+   "he": "נפש החיים, שער ג ב׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ה בגוף. הכל הוא רק על ענין התפשטותו יתש בהעולמות וממלאם ושליטותו עליהם כנל. שרק בדבר זה לבד מתדמין בענינם. וכן רמז״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מצדו ומצדנו",
+    "הסתר וכסוי"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate III 7",
+   "sefariaRef": "Nefesh HaChayim, Gate III 7",
+   "he": "נפש החיים, שער ג ז׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ואלו הב בחי הנל שמצדו יתברך ומצדנו הן הן עצמן ענין הצמצום והקו הנזכר בדברי האריזל. ואשר מבואר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אין עוד מלבדו",
+    "אין עוד מלבדו בנפש החיים"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate III 12",
+   "sefariaRef": "Nefesh HaChayim, Gate III 12",
+   "he": "נפש החיים, שער ג י״ב",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ענין שדרשו זל (חולין ז ב) על פסוק כי ה הוא האלקים אין עוד מלבדו ארח אפילו כשפים. כי כל עניני פעולות הכשפים נמשך מהכחות הטומ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תורה לשמה",
+    "לשמה"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate IV 3",
+   "sefariaRef": "Nefesh HaChayim, Gate IV 3",
+   "he": "נפש החיים, שער ד ג׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אבל האמת כי ענין לשמה פירש לשם התורה. והענין כמו שפירש הראש זל על מאמר רא בר צדוק״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "קוב״ה ואורייתא",
+    "מעלת לימוד התורה"
+   ],
+   "book": "nefesh-hachayim",
+   "place": "Gate IV 10",
+   "sefariaRef": "Nefesh HaChayim, Gate IV 10",
+   "he": "נפש החיים, שער ד י׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״להם כביכול לי אתם לוקחים כו. וזש בכמ בזוהר דקבה ואורייתא חד. וגדולה מזו בפ בשלח ס עא ואוליפנא דקבה תורה איקרי כו ואי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אשרי תמימי דרך",
+    "תורה א בליקוטי מוהר״ן"
+   ],
+   "book": "likutei-moharan",
+   "place": "1:1",
+   "sefariaRef": "Likutei Moharan 1:1",
+   "he": "ליקוטי מוהר\"ן א׳:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״(תהלים קיט) אשרי תמימי דרך, ההולכים בתורת ה: דע כי על ידי התורה נתקבלים כל התפלות וכל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תפילה כחרב",
+    "נשקו של משיח"
+   ],
+   "book": "likutei-moharan",
+   "place": "2:1",
+   "sefariaRef": "Likutei Moharan 2:1",
+   "he": "ליקוטי מוהר\"ן ב׳:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ומה פרק ב דף קעז.): מנוקבא דפרדשקא משך רוחא דחיי למשיחא. א כי עקר כלי זינו של משיח הוא התפלה, שהוא בחינת חטם, כמו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בשבילי נברא העולם",
+    "חייב אדם לומר בשבילי"
+   ],
+   "book": "likutei-moharan",
+   "place": "5:1",
+   "sefariaRef": "Likutei Moharan 5:1",
+   "he": "ליקוטי מוהר\"ן ה׳:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״צח:ו) א כי צריך כל אדם לומר: כל העולם לא נברא אלא בשבילי (סנהדרין לז). נמצא, כשהעולם נברא בשבילי, צריך אני לראות ולע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "זכרון",
+    "זכרון עלמא דאתי"
+   ],
+   "book": "likutei-moharan",
+   "place": "54:1",
+   "sefariaRef": "Likutei Moharan 54:1",
+   "he": "ליקוטי מוהר\"ן נ״ד:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״כיריעה: (תהילים קד:א-ב) א כי צריכין לשמר מאד את הזכרון, שלא יפל לשכחה, בחינת מיתת הלב. ועקר הזכרון הוא לזכר תמיד ב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חלל הפנוי",
+    "אפיקורסות",
+    "קושיות שאין עליהן תשובה"
+   ],
+   "book": "likutei-moharan",
+   "place": "64:1",
+   "sefariaRef": "Likutei Moharan 64:1",
+   "he": "ליקוטי מוהר\"ן ס״ד:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״לצדדין, ועל ידי הצמצום הזה נעשה חלל הפנוי, ובתוך החלל הפנוי הזה, נתהוו כל הימים והמדות, שהם בריאת העולם (כמש בעץ חיים ב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ניגון של צדיק",
+    "נגון"
+   ],
+   "book": "likutei-moharan",
+   "place": "64:5",
+   "sefariaRef": "Likutei Moharan 64:5",
+   "he": "ליקוטי מוהר\"ן ס״ד:ה׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ה ודע, שעל ידי הנגון של הצדיק שהוא בחינת משה, הוא מעלה את הנשמות מן האפיקורסות ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אזמרה",
+    "נקודה טובה",
+    "לדון לכף זכות"
+   ],
+   "book": "likutei-moharan",
+   "place": "282:1",
+   "sefariaRef": "Likutei Moharan 282:1",
+   "he": "ליקוטי מוהר\"ן רפ״ב:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״, ואפלו מי שהוא רשע גמור, צריך לחפש ולמצא בו איזה מעט טוב, שבאותו המעט אינו רשע, ועל ידי זה שמוצא בו מעט טוב, ודן אות״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אמונה פשוטה",
+    "אמונה בברסלב"
+   ],
+   "book": "likutei-moharan",
+   "place": "Part II 5:1",
+   "sefariaRef": "Likutei Moharan, Part II 5:1",
+   "he": "ליקוטי מוהר\"ן, תנינא ה׳:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ישראל הוא משפט לאלהי יעקב (תהלים פא): א העקר הוא האמונה, וצריך כל אחד לחפש את עצמו ולחזק את עצמו באמונה. כי יש סובל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מצוה גדולה להיות בשמחה",
+    "שמחה תמיד"
+   ],
+   "book": "likutei-moharan",
+   "place": "Part II 24:1",
+   "sefariaRef": "Likutei Moharan, Part II 24:1",
+   "he": "ליקוטי מוהר\"ן, תנינא כ״ד:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״מצוה גדולה להיות בשמחה תמיד, ולהתגבר להרחיק העצבות והמרה שחרה בכל כחו. וכל החולאת הבאין״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "התבודדות",
+    "שיחה בינו לבין קונו"
+   ],
+   "book": "likutei-moharan",
+   "place": "Part II 25:1",
+   "sefariaRef": "Likutei Moharan, Part II 25:1",
+   "he": "ליקוטי מוהר\"ן, תנינא כ״ה:א׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״ההתבודדות הוא מעלה עליונה וגדולה מן הכל, דהינו לקבע לו עלכלפנים שעה א״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "גשר צר מאוד",
+    "לא לפחד כלל"
+   ],
+   "book": "likutei-moharan",
+   "place": "Part II 48:2",
+   "sefariaRef": "Likutei Moharan, Part II 48:2",
+   "he": "ליקוטי מוהר\"ן, תנינא מ״ח:ב׳",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״זה דחק ועת צרה, חס ושלום. ודע, שהאדם צריך לעבר על גשר צר מאד מאד, והכלל והעקר – שלא יתפחד כלל:״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חלום מלך כוזר",
+    "כוונתך רצויה"
+   ],
+   "book": "kuzari",
+   "place": "1:1",
+   "sefariaRef": "Kuzari 1:1",
+   "he": "הכוזרי א׳:א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״עליו חלום פעמים רבות כאלו מלאך מדבר עמו ואומר לו: כונתך רצויה אצל הבורא אבל מעשך איננו רצוי. והוא היה משתדל מאד בתורת הכו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ישראל באומות כלב באיברים",
+    "לב באיברים"
+   ],
+   "book": "kuzari",
+   "place": "2:36",
+   "sefariaRef": "Kuzari 2:36",
+   "he": "הכוזרי ב׳:ל״ו",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״(לו) אמר החבר: ישראל באמות כלב באברים, הוא רב חליים מכלם ורב בריאות מכלם.״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "החסיד המושל",
+    "החסיד בכוזרי"
+   ],
+   "book": "kuzari",
+   "place": "3:5",
+   "sefariaRef": "Kuzari 3:5",
+   "he": "הכוזרי ג׳:ה׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״(ה) אמר החבר: החסיד הוא מי שהוא מושל, נשמע בחושיו וכחותיו הנפשיים והגופיים, ומנ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שמות ה׳",
+    "אלקים והוי״ה"
+   ],
+   "book": "kuzari",
+   "place": "4:1",
+   "sefariaRef": "Kuzari 4:1",
+   "he": "הכוזרי ד׳:א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״(א) אמר החבר: אלהים תאר למושל בדבר מן הדברים, ולדין שלו, ויש שיהיה בכל כשהוא רו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מעלת ארץ ישראל בכוזרי",
+    "ארץ ישראל בכוזרי"
+   ],
+   "book": "kuzari",
+   "place": "2:14",
+   "sefariaRef": "Kuzari 2:14",
+   "he": "הכוזרי ב׳:י״ד",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״: אדם וחוה אברהם ושרה יצחק ורבקה יעקב ולאה, והיא הארץ הנקראת: לפני ה, הנאמר עליה: תמיד עיני ה אלהיך בה, ועליה נפל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צלם ודמות",
+    "הגשמה בצלם"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 1 1",
+   "sefariaRef": "Guide for the Perplexed, Part 1 1",
+   "he": "מורה נבוכים, חלק א' א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״רים ויבא גוי צדיק שמר אמנים (ישעיהו כו,ב) המונחים צלם ודמות משמעות שגויה של המונח צלם 1 צלם ודמות. אנשים חשבו שצל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דברה תורה כלשון בני אדם",
+    "הגשמה"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 1 26",
+   "sefariaRef": "Guide for the Perplexed, Part 1 26",
+   "he": "מורה נבוכים, חלק א' כ״ו",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אופני ההגשמה במקרא העיקרון: דיברה תורה כלשון בני אדם 4 אתה מכיר את אמרתם הכוללת את כל מיני הפירושים (שאינם כפשט)״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תארים שליליים",
+    "תארי שלילה"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 1 58",
+   "sefariaRef": "Guide for the Perplexed, Part 1 58",
+   "he": "מורה נבוכים, חלק א' נ״ח",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״תוארי השלילה עמוק יותר מן האמור עד כה הצגת תורת תוארי השלילה 1 דע שתיאור״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חידוש העולם",
+    "קדמות העולם"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 2 13",
+   "sefariaRef": "Guide for the Perplexed, Part 2 13",
+   "he": "מורה נבוכים, חלק ב' י״ג",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מיפוי הדעות בבריאה: חידוש או קדמות פתיחה 1 דעותיהם של בני האדם לגבי קדמות העולם או חי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נבואה, שלוש דעות",
+    "נבואה ברמב״ם"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 2 32",
+   "sefariaRef": "Guide for the Perplexed, Part 2 32",
+   "he": "מורה נבוכים, חלק ב' ל״ב",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מיפוי הגישות בנבואה פתיחה 1 דעות בני האדם על הנבואה הן כדעותיהם על קדמות העולם״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "הרע בעולם",
+    "מקור הרע"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 3 12",
+   "sefariaRef": "Guide for the Perplexed, Part 3 12",
+   "he": "מורה נבוכים, חלק ג' י״ב",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״סיווג הרע ואחריות האדם המחשבה שהרע בעולם רב מן הטוב 1 רבות עולה בדמיו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "השגחה ברמב״ם",
+    "השגחה פרטית ברמב״ם"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 3 17",
+   "sefariaRef": "Guide for the Perplexed, Part 3 17",
+   "he": "מורה נבוכים, חלק ג' י״ז",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מיפוי הדעות בהשגחה פתיחה 1 דעות בני האדם על ההשגחה הן חמש, וכולן קדומות, כלומר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "טעמי המצוות",
+    "טעם המצוות"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 3 26",
+   "sefariaRef": "Guide for the Perplexed, Part 3 26",
+   "he": "מורה נבוכים, חלק ג' כ״ו",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מה באשר למצוות שנצטווינו: כי יש מי שאינו מבקש לכך טעם כלל, ואומר שהמצוות כולן נובעות מן החפץ גרידא; ויש מי שאומר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "קרבנות במורה",
+    "טעם הקרבנות"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 3 32",
+   "sefariaRef": "Guide for the Perplexed, Part 3 32",
+   "he": "מורה נבוכים, חלק ג' ל״ב",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ו, עד שאבריו יתייבשו ויתקשו צעד אחר צעד, בהדרגה. הקרבנות כדוגמה לניהול הדרגתי במצוות 4 בהנהגה זו עצמה, ומאותו מנהיג״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שלמות האדם",
+    "ארבעה מיני שלמות"
+   ],
+   "book": "guide-for-the-perplexed",
+   "place": "Part 3 54",
+   "sefariaRef": "Guide for the Perplexed, Part 3 54",
+   "he": "מורה נבוכים, חלק ג' נ״ד",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בהירו שהשלמויות המצויות לאדם – ארבעה מינים הם: א: שלמות קניינית) הראשון – והוא הנחות שבהם, והוא אשר בו מכלים אנשי ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חובות הלבבות",
+    "חובות האיברים"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Introduction of the Author",
+   "sefariaRef": "Duties of the Heart, Introduction of the Author",
+   "he": "חובות הלבבות, הקדמת המחבר",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ם לדעת חובות האברים והיא החכמה הנראית. והשני לדעת חובות הלבבות והם המצפונים והיא החכמה הצפונה. חובות האברים יחלקו לב חלקים״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יחוד ה׳",
+    "שער היחוד בחובות הלבבות"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "First Treatise on Unity 1",
+   "sefariaRef": "Duties of the Heart, First Treatise on Unity 1",
+   "he": "חובות הלבבות, שער ראשון - שער ייחוד א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אמר המחבר: בגדר יחוד האלהים בלב שלם הוא שיהיו הלב והלשון שוים ביחוד הבורא ית אחר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בחינה בנפלאות הבריאה",
+    "שער הבחינה"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Second Treatise on Examination 1",
+   "sefariaRef": "Duties of the Heart, Second Treatise on Examination 1",
+   "he": "חובות הלבבות, שער שני - שער הבחינה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אמר המחבר אך מהות הבחינה היא התבונן בסימני חכמת הבורא בברואים ושערם בנפש כפי כח הכרת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חובת עבודת ה׳",
+    "שער עבודת האלהים"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Third Treatise on Service of God 1",
+   "sefariaRef": "Duties of the Heart, Third Treatise on Service of God 1",
+   "he": "חובות הלבבות, שער שלישי - שער עבודת האלוהים א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אמר המחבר אך הצרך אל ההערה על עבודת ה וחלקיה הוא מפני שהאדם חיב בעבודת ה יתברך מדרך השכל וההכרה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ביטחון",
+    "שער הביטחון",
+    "בטחון"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Fourth Treatise on Trust 1",
+   "sefariaRef": "Duties of the Heart, Fourth Treatise on Trust 1",
+   "he": "חובות הלבבות, שער רביעי - שער הביטחון א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אך מהות הבטחון היא מנוחת נפש הבוטח ושיהיה לבו סמוך על מי שבטח עליו שיעשה ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יחוד המעשה",
+    "לשם שמים"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Fifth Treatise on Devotion 1",
+   "sefariaRef": "Duties of the Heart, Fifth Treatise on Devotion 1",
+   "he": "חובות הלבבות, שער חמישי - שער ייחוד המעשה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אבל מה הוא יחוד המעשה לאלהים, הוא הכונה בנראה ובנסתר במעשה עבודת האלהים לשמו להגי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כניעה",
+    "שער הכניעה"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Sixth Treatise on Submission 1",
+   "sefariaRef": "Duties of the Heart, Sixth Treatise on Submission 1",
+   "he": "חובות הלבבות, שער שישי - שער הכניעה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אבל הכניעה היא שפלות הנפש ושחותה ומעוט ערכה אצלה. והיא מדה ממדות הנפש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תשובה בחובות הלבבות",
+    "שער התשובה"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Seventh Treatise on Repentance 1",
+   "sefariaRef": "Duties of the Heart, Seventh Treatise on Repentance 1",
+   "he": "חובות הלבבות, שער שביעי - שער התשובה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ואומר בבאור מהות התשובה שטעם התשובה הוא התקנת האדם לעבודת הבורא יתברך אחר יציאתו ממ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חשבון הנפש",
+    "שער חשבון הנפש"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Eighth Treatise on Examining the Soul 1",
+   "sefariaRef": "Duties of the Heart, Eighth Treatise on Examining the Soul 1",
+   "he": "חובות הלבבות, שער שמיני - שער חשבון הנפש א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אבל החשבון עם הנפש הוא השתדלות האדם בעניני תורתו ועולמו בינו ובין שכלו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "פרישות",
+    "שער הפרישות"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Ninth Treatise on Abstinence 1",
+   "sefariaRef": "Duties of the Heart, Ninth Treatise on Abstinence 1",
+   "he": "חובות הלבבות, שער תשיעי - שער הפרישות א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אבל מהות הפרישות הכוללת וצרך אנשי העוהז אליה, אומר בתשובת השאלה הזאת כי הפרי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבת ה׳",
+    "שער אהבת ה׳"
+   ],
+   "book": "duties-of-the-heart",
+   "place": "Tenth Treatise on Devotion to God 1",
+   "sefariaRef": "Duties of the Heart, Tenth Treatise on Devotion to God 1",
+   "he": "חובות הלבבות, שער עשירי - שער אהבת ה' א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״אשר יבקע לה אור השכל ויגלה לה גנות מה שנטתה אליו באהבתה ונמשכה עדיו ברעיוניה מאשר בו הצלתה בשני המעונים תשוב מזה ו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חובת האדם בעולמו",
+    "יסוד החסידות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "1",
+   "sefariaRef": "Mesillat Yesharim 1",
+   "he": "מסילת ישרים א׳",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״ושרש העבודה התמימה הוא שיתברר ויתאמת אצל האדם מה חובתו בעולמו ולמה צריך שישים מבטו ומגמתו בכל אשר הוא עמל כל ימי חייו. וה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "זהירות",
+    "מדת הזהירות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "2",
+   "sefariaRef": "Mesillat Yesharim 2",
+   "he": "מסילת ישרים ב׳",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הזהירות הנה ענין הזהירות הוא שיהיה האדם נזהר במעשיו ובעניניו, כלומר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "זריזות",
+    "מדת הזריזות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "6",
+   "sefariaRef": "Mesillat Yesharim 6",
+   "he": "מסילת ישרים ו׳",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הזריזות אחר הזהירות יבוא הזריזות, כי הזהירות סובב על הלא תעשה והזרי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נקיות",
+    "מדת הנקיות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "10",
+   "sefariaRef": "Mesillat Yesharim 10",
+   "he": "מסילת ישרים י׳",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הנקיות מדת הנקיות היא היות האדם נקי לגמרי מכל מדה רעה ומכל חטא. לא״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "פרישות במסילת ישרים",
+    "מדת הפרישות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "13",
+   "sefariaRef": "Mesillat Yesharim 13",
+   "he": "מסילת ישרים י״ג",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הפרישות הפרישות היא תחלת החסידות. ותראה שכל מה שבארנו עד עתה הוא מה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "טהרה",
+    "מדת הטהרה"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "16",
+   "sefariaRef": "Mesillat Yesharim 16",
+   "he": "מסילת ישרים ט״ז",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הטהרה הטהרה היא תקון הלב והמחשבות. וזה הלשון מצאנהו אצל דוד שאמר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חסידות (מדה)",
+    "מדת החסידות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "18",
+   "sefariaRef": "Mesillat Yesharim 18",
+   "he": "מסילת ישרים י״ח",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת החסידות מדת החסידות צריכה היא באמת לבאור גדול, כי מנהגים רבים ודרכי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ענווה",
+    "מדת הענווה",
+    "ענוה"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "22",
+   "sefariaRef": "Mesillat Yesharim 22",
+   "he": "מסילת ישרים כ״ב",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור מדת הענוה וחלקיה הנה כבר דברנו למעלה מגנות הגאוה, ומכללה נשמע שבח הענ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יראת חטא",
+    "יראת הרוממות"
+   ],
+   "book": "mesillat-yesharim",
+   "place": "24",
+   "sefariaRef": "Mesillat Yesharim 24",
+   "he": "מסילת ישרים כ״ד",
+   "domain": "mussar",
+   "checked": "ספריא, 30.11.2026: ״בבאור יראת חטא הנה ראותנו המדה הזאת נמנית אחר כל המדות הטובות אשר זכרנו עד״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מציאות ה׳",
+    "הבורא יתברך"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part One, On the Creator",
+   "sefariaRef": "Derekh Hashem, Part One, On the Creator",
+   "he": "דרך ה', חלק ראשון, בבורא יתברך",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מציאות ה‎: כל איש מישראל צריך שיאמין וידע שיש שם מצוי ראשון קדמון״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תכלית הבריאה",
+    "להטיב מטובו"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part One, On the Purpose of Creation",
+   "sefariaRef": "Derekh Hashem, Part One, On the Purpose of Creation",
+   "he": "דרך ה', חלק ראשון, בתכלית הבריאה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״התכלית בבריאה: הנה התכלית בבריאה היה להטיב מטובו ית‎ לזולתו והנה תראה כי הוא לבדו יתש השלימות האמיתי ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בחירה חופשית",
+    "בחירה"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part One, On Mankind",
+   "sefariaRef": "Derekh Hashem, Part One, On Mankind",
+   "he": "דרך ה', חלק ראשון, במין האנושי",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״שקולה לב‎ הצדדין ולא מוכרחת לא‎ מהם ויהיה בו כח הבחירה לבחור בדעת ובחפץ באיזה מהם שירצה והיכולת גכ בידו לקנות איזה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "העולם הרוחני",
+    "מלאכים",
+    "עולמות עליונים"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part One, On the Spiritual Realm",
+   "sefariaRef": "Derekh Hashem, Part One, On the Spiritual Realm",
+   "he": "דרך ה', חלק ראשון, בחלקי הבריאה ומצביהם",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״לגופות כלל ונחלקים לב‎ חלקים. הא‎ נקרא כחות והב‎ מלאכים וגם הם ממעלות רבות ושונות ולהם חוקים טבעיים במציאותם כפי מע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "השגחה",
+    "השגחה כללית"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Two, On Divine Providence in General",
+   "sefariaRef": "Derekh Hashem, Part Two, On Divine Providence in General",
+   "he": "דרך ה', חלק שני, בענין השגחתו יתברך בכלל",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״או חסרון ונמצא בבחינה זו פועל ומניע ולא נפעל גם ההשגחה עליו מוכרח שתשתנה מההשגחה על שאר המינים. הנה יצטרך להשגיח ו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "השגחה פרטית",
+    "השגחה אישית"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Two, On Personal Providence",
+   "sefariaRef": "Derekh Hashem, Part Two, On Personal Providence",
+   "he": "דרך ה', חלק שני, בהשגחה האישיית",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״שמד בה: מקרים לאדם מצד יחשיו: עוד צריך לדעת שהנה ההשגחה העליונה בכל פרט מהפרטים משגחת על כל הנקשר בו מן הקודמים ומן״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ישראל והעמים",
+    "בחירת ישראל"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Two, On Israel and the Nations",
+   "sefariaRef": "Derekh Hashem, Part Two, On Israel and the Nations",
+   "he": "דרך ה', חלק שני, בענין ישראל ואומות העולם",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מן הענינים העמוקים שבהנהגתו ית‎ הוא ענין ישראל ואומות העולם שמצד טבע האנושי נראה היותם שוים באמת ומצד ענינ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "השפעת הכוכבים",
+    "מזל",
+    "אין מזל לישראל"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Two, On the Influence of the Stars",
+   "sefariaRef": "Derekh Hashem, Part Two, On the Influence of the Stars",
+   "he": "דרך ה', חלק שני, בענין השפעת הככבים",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״שמוש הכוכבים לצורך העצמים השפלים: הנה כבר ביארנו בחא שכל עניני הגשמים שר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נשמה וכוחותיה",
+    "חלקי הנשמה"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Three, On the Soul and Its Activities",
+   "sefariaRef": "Derekh Hashem, Part Three, On the Soul and Its Activities",
+   "he": "דרך ה', חלק שלישי, בענין הנפש ופעולותיה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״שנרכבו בו ב‎ מציאיות רחוקים ונבדלים זה מזה הגוף והנשמה וזה כי הנה יש באדם מציאות נפש כמו שיש לכל הבח משמשת לרגשה ו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נבואה",
+    "רוח הקודש",
+    "נבואה ברמח״ל"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Three, On Divine Inspiration and Prophecy",
+   "sefariaRef": "Derekh Hashem, Part Three, On Divine Inspiration and Prophecy",
+   "he": "דרך ה', חלק שלישי, בענין הרוח הקודש והנבואה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מת הוא שיהיה ניכר ונרגש בבירור לבעליו וכמש: ענין הנבואה: ואמנם למעלה מכל זה יש מעלה אחרת והיא הנבואה וענינה שיגיע ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נבואת משה",
+    "מעלת משה רבנו"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Three, On Moshe's Unique Status",
+   "sefariaRef": "Derekh Hashem, Part Three, On Moshe's Unique Status",
+   "he": "דרך ה', חלק שלישי, בהבדל שבין נבואת כל הנביאים למשה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״הפרש בין כל הנביאים למשה רבינו עה: הנה מדריגות הנבואה עד כלל יתחלקו לב‎. אחת מדריגת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עבודת ה׳",
+    "תורה ועבודה"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Divine Service",
+   "sefariaRef": "Derekh Hashem, Part Four, On Divine Service",
+   "he": "דרך ה', חלק רביעי, בחלקי העבודה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״חלקי העבודה: כלל העבודה מתחלק לב‎ חלקים הא‎ התלמוד והב‎ המעשה: חלקי המע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תלמוד תורה בדרך ה׳",
+    "לימוד תורה"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Torah Study",
+   "sefariaRef": "Derekh Hashem, Part Four, On Torah Study",
+   "he": "דרך ה', חלק רביעי, בתלמוד תורה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״הנה תלמוד התורה הוא ענין מוכרח לפי שזולתו אא להגיע אל המעשה כי אם לא ידע מה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבה ויראה",
+    "יראת ה׳ ואהבתו"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Love and Fear of God",
+   "sefariaRef": "Derekh Hashem, Part Four, On Love and Fear of God",
+   "he": "דרך ה', חלק רביעי, באהבה ויראה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ביראה: הנה כבר ביארנו בחלק א‎ פד ענין האהבה והיראה שהם המקרבים ומדביקים האדם בבוראו וזה נא‎ באהבה ויראה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תפילה",
+    "ענין התפילה"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Prayer",
+   "sefariaRef": "Derekh Hashem, Part Four, On Prayer",
+   "he": "דרך ה', חלק רביעי, בתפלה",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ענין התפלה: ענין התפלה הוא כי הנה מן הסדרים שסידרה החכמה העליונה הוא ש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ברכות",
+    "ענין הברכות"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Blessings",
+   "sefariaRef": "Derekh Hashem, Part Four, On Blessings",
+   "he": "דרך ה', חלק רביעי, בברכות",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מצאות המתגלגלות והולכות ליקבע בשלימות וכמשל: ענין ברכות הנהנין: והנה עפ דרך זה הוסדו ענין הברכות שתיקנו זל על כל ענ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "זמנים ומועדים",
+    "שבת ומועדים"
+   ],
+   "book": "derekh-hashem",
+   "place": "Part Four, On Divine Service and the Calendar",
+   "sefariaRef": "Derekh Hashem, Part Four, On Divine Service and the Calendar",
+   "he": "דרך ה', חלק רביעי, בעבודה הזמניית",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ת הוא מה שנתחייבנו בו בזמנים ידועים ופרטיה שביתת השבת וקדושתו שביתת העשור ועינויו שביתת היט וקדושת חשמ החמץ והמצה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "רשימו",
+    "רשימו של האור"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "26",
+   "sefariaRef": "Kalach Pitchei Chokhmah 26",
+   "he": "קל\"ח פתחי חכמה כ״ו",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ענין החלל הרשימו והמקום: זה האור שנאצל היה נקרא רשימו מן האור הקדום, שלרוב ג״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עיגולים ויושר",
+    "עגולים ויושר"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "8",
+   "sefariaRef": "Kalach Pitchei Chokhmah 8",
+   "he": "קל\"ח פתחי חכמה ח׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ונות סותרים זה עם זה. ומה שקשה יותר בזה, הוא ענין העגולים והיושר, שנמצאת עשייה במרכז, ולפי זה היה הקו באמצע העשייה, ועובר עד״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צמצום ברמח״ל",
+    "פעולה מוגבלת"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "24",
+   "sefariaRef": "Kalach Pitchei Chokhmah 24",
+   "he": "קל\"ח פתחי חכמה כ״ד",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ענין הצמצום [כד -ל]: פעולת הצמצום: בענין המשכת הפעולה לחוץ ממנו - רצה ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אור נאצל",
+    "גילוי אור"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "25",
+   "sefariaRef": "Kalach Pitchei Chokhmah 25",
+   "he": "קל\"ח פתחי חכמה כ״ה",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״תולדות הצמצום - גילוי אור נאצל: הצמצום הזה עשה שיראה ממנו בה - האור והזיו. מה שקודם לכן -״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "קו",
+    "קו אור אין סוף"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "29",
+   "sefariaRef": "Kalach Pitchei Chokhmah 29",
+   "he": "קל\"ח פתחי חכמה כ״ט",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״הספירות ופנימיותן - בנין הרשימו והארת הקו: הספירות הם מה שיצא מסוד המקום שנעשה בזמן הצמצום. כל ספירה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "סוד היחוד",
+    "גילוי היחוד"
+   ],
+   "book": "kalach-pitchei-chokhmah",
+   "place": "4",
+   "sefariaRef": "Kalach Pitchei Chokhmah 4",
+   "he": "קל\"ח פתחי חכמה ד׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״א יהיה אפילו בושת למקבלים אותו. ושיער לגלות בפועל יחודו השלם - שאין שום מניעה נמצאת לפניו, ולא שום חסרון. לכן שם הה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תכלית הבריאה בקבלה",
+    "שלמות השמות"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "1:1",
+   "sefariaRef": "Sefer Etz Chaim 1:1",
+   "he": "עץ חיים א׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ר כי סיבת הדבר היה לפי שהנה הוא יתברך מוכרח שיהיה שלם בכל פעולותיו וכוחותיו ובכל שמותיו של גדולה ומעלה וכבוד ואם לא היה מוציא״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צמצום בעץ חיים",
+    "מקום פנוי",
+    "חלל"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "1:2",
+   "sefariaRef": "Sefer Etz Chaim 1:2",
+   "he": "עץ חיים א׳:ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ים היה אור עליון פשוט ממלא כל המציאות ולא היה שום מקום פנוי בבחי אויר ריקני וחלל אלא הכל היה ממולא מן אור אס פשוט ההוא״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אור אין סוף",
+    "אור א״ס"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "1:2",
+   "sefariaRef": "Sefer Etz Chaim 1:2",
+   "he": "עץ חיים א׳:ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״הכינוים האלו מורים הם היות קצבה וגבול ותחום ומדה באור אס העליון חו וכן נודע שאור אס נוקב ועובר בעובי כל ספי וספי ומל״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עיגולים ויושר בעץ חיים",
+    "ספירות בעיגולים",
+    "ג׳ קוים"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "1:2",
+   "sefariaRef": "Sefer Etz Chaim 1:2",
+   "he": "עץ חיים א׳:ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״בקו האמצעי ורבים יחכמו ויאמרו כי הם בצורת גלגלים עגולים זה תוך זה וזה מקיף וסובב לזה. והנה מי שיסתכל בדברי רשבי בס״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שבירת הכלים",
+    "שבירה"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "9:1",
+   "sefariaRef": "Sefer Etz Chaim 9:1",
+   "he": "עץ חיים ט׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״השער השני שער שבירת הכלים ובו ח פרקים: ונחזור אל הכוונה ונאמר כי הלא אוא היו מת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שבעת המלכים",
+    "ז׳ מלכים"
+   ],
+   "book": "sefer-etz-chaim",
+   "place": "9:2",
+   "sefariaRef": "Sefer Etz Chaim 9:2",
+   "he": "עץ חיים ט׳:ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״היותן נחלקים לד פרצופים כנל וגם נתבאר סדר יציאת ז מלכים ונמצא כי ירדו ז המלכים שהם זעיר ונוקבא ועוד ד אחוריים דאוא״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אדם קדמון",
+    "א״ק"
+   ],
+   "book": "sha-ar-hahakdamot",
+   "place": "Adam Kadmon 1",
+   "sefariaRef": "Sha'ar HaHakdamot, Adam Kadmon 1",
+   "he": "שער ההקדמות, דרושי אדם קדמון א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרושי אדם קדמון ונבאר עתה ענין אצילות עולם הנקרא אדם קדמון לכל קדומים וזה ע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עולם העקודים",
+    "עקודים"
+   ],
+   "book": "sha-ar-hahakdamot",
+   "place": "Akudim 1",
+   "sefariaRef": "Sha'ar HaHakdamot, Akudim 1",
+   "he": "שער ההקדמות, דרוש העקודים א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרוש העקודים ונבאר עתה אופן יציאת אורות אלו הנקראים עקודים מן הפה של אק״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עולם הנקודים",
+    "נקודים"
+   ],
+   "book": "sha-ar-hahakdamot",
+   "place": "Nekudim 1",
+   "sefariaRef": "Sha'ar HaHakdamot, Nekudim 1",
+   "he": "שער ההקדמות, דרושי הנקודים א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרוש א בעולם הנקודים כבר נתבאר לעיל בתחלת הדרוש הזה כי לא התחיל בחי מציאות כלים״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מלכי אדום",
+    "שבעת המלכים שמתו"
+   ],
+   "book": "sha-ar-hahakdamot",
+   "place": "The Seven Kings of Edom 1",
+   "sefariaRef": "Sha'ar HaHakdamot, The Seven Kings of Edom 1",
+   "he": "שער ההקדמות, דרושי שבעה מלכים א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרוש שבעה מלכים וזה מספרם דעת א. חסד ב. גבורה ג. תת ד. נצח והוד הם תרי פלגי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תיקון",
+    "עולם התיקון"
+   ],
+   "book": "sha-ar-hahakdamot",
+   "place": "Tikkun 1",
+   "sefariaRef": "Sha'ar HaHakdamot, Tikkun 1",
+   "he": "שער ההקדמות, תיקון א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרוש בתקון אריך אפין ועתה נבאר תקון אא הנתקן אחר תקון עי עד הנזל וכבר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "גלגול נשמות",
+    "גלגול"
+   ],
+   "book": "sha-ar-hagilgulim",
+   "place": "1",
+   "sefariaRef": "Sha'ar HaGilgulim 1",
+   "he": "שער הגלגולים א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ליקח נרן, ואחכ פגם בהם עי חטאו, ולכן יצטרך לחזור בגלגול לתקן את אשר עוות, הנה בחזרתו לבא בגלגול, ותבא בו הנפש, אעפ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עיבור נשמות",
+    "עיבור"
+   ],
+   "book": "sha-ar-hagilgulim",
+   "place": "2",
+   "sefariaRef": "Sha'ar HaGilgulim 2",
+   "he": "שער הגלגולים ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״: וענין זה שהוא גלגול בחיים, נקרא אצל החכמים סוד העבור וזהו ההפרש שיש בין גלגול לעבור. ולפעמים אפשר שיתעבר בו רוח״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ל״ב נתיבות חכמה",
+    "נתיבות פליאות"
+   ],
+   "book": "sefer-yetzirah",
+   "place": "1:1",
+   "sefariaRef": "Sefer Yetzirah 1:1",
+   "he": "ספר יצירה א׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״בשלשים ושתים נתיבות פליאות חכמה חקק יה יהוה צבאות אלהי ישראל אלהים חיים ומלך עו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עשר ספירות",
+    "ספירות בלימה"
+   ],
+   "book": "sefer-yetzirah",
+   "place": "1:2",
+   "sefariaRef": "Sefer Yetzirah 1:2",
+   "he": "ספר יצירה א׳:ב׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״עשר ספירות בלי מה ועשרים ושתים אותיות יסוד שלש אמות ושבע כפולות ושתים״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עשר אצבעות",
+    "ברית יחיד מכוונת"
+   ],
+   "book": "sefer-yetzirah",
+   "place": "1:3",
+   "sefariaRef": "Sefer Yetzirah 1:3",
+   "he": "ספר יצירה א׳:ג׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״עשר ספירות בלימה מספר עשר אצבעות חמש כנגד חמש וברית יחיד מכוונת באמצע כמלת הלשון וכמילת מעור״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כ״ב אותיות",
+    "אותיות היסוד"
+   ],
+   "book": "sefer-yetzirah",
+   "place": "2:1",
+   "sefariaRef": "Sefer Yetzirah 2:1",
+   "he": "ספר יצירה ב׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״עשרים ושתים אותיות יסוד שלש אמות שבע כפולות ושתים עשרה פשוטות. שלש אמות אמש יס״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עשר ולא תשע",
+    "מספר הספירות"
+   ],
+   "book": "pardes-rimmonim",
+   "place": "1:1",
+   "sefariaRef": "Pardes Rimmonim 1:1",
+   "he": "פרדס רמונים א׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״השער הראשון הנקרא עשר ולא תשע: ידוע ומפורסם כי בדבר מנין הספירות כל העוסקים בחכמה הזאת הנ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עצמות וכלים",
+    "ספירות עצמות או כלים"
+   ],
+   "book": "pardes-rimmonim",
+   "place": "4:1",
+   "sefariaRef": "Pardes Rimmonim 4:1",
+   "he": "פרדס רמונים ד׳:א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״שער הרביעי הוא שער עצמות וכלים: השער הזה שמו מוכיח עליו, והוא לבאר בענין הספירות אם הם עצמ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "י״ג מדות של רחמים",
+    "תומר דבורה",
+    "התדמות לבורא"
+   ],
+   "book": "tomer-devorah",
+   "place": "1",
+   "sefariaRef": "Tomer Devorah 1",
+   "he": "תומר דבורה א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דמה לקונו. לפיכך ראוי שיתדמה אל פעלות הכתר שהן יג מדות של רחמים עליונות. ורמוזות בסוד הפסוקים (מיכה ז, יח) מי אל כ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צמצום כפשוטו בשומר אמונים",
+    "ויכוח שני"
+   ],
+   "book": "shomer-emunim",
+   "place": "Second Dialogue 62",
+   "sefariaRef": "Shomer Emunim, Second Dialogue 62",
+   "he": "שומר אמונים, ויכוח שני ס״ב",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״אס שבו היה הצמצום אין תפיסה בו כלל ואם הצמצום הוא כפשוטו הרי המחשבה תופסת ויודעת בו ציור כנז בהצעה ד. וכן שאר ההקדמו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "פתח אליהו",
+    "אנת הוא חד"
+   ],
+   "book": "tikkunei-zohar",
+   "place": "17a",
+   "sefariaRef": "Tikkunei Zohar 17a",
+   "he": "תקוני הזהר י״ז א",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״ן ונשמתין עלאין למהוי עמהון באסכמותא ורעותא כחדא. פתח אליהו ואמר רבון עלמין דאנת הוא חד ולא בחשבן. אנת הוא עלאה על כל ע״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כוונת הציצית",
+    "ציצית בקבלה"
+   ],
+   "book": "sha-ar-hakavanot",
+   "place": "Sermons on Tzitzit 1",
+   "sefariaRef": "Sha'ar HaKavanot, Sermons on Tzitzit 1",
+   "he": "שער הכוונות, דרושי ציצית א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״דרוש א בענין הציצית דע כי ענין הציצית הוא בחי אור המקיף כנודע אצלינו כי יש אמ ו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כוונת התפילין",
+    "תפילין בקבלה"
+   ],
+   "book": "sha-ar-hakavanot",
+   "place": "Sermons on Tefillin 1",
+   "sefariaRef": "Sha'ar HaKavanot, Sermons on Tefillin 1",
+   "he": "שער הכוונות, דרושי תפילין א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״שארבע פרשיות של התפילין הם חוב חוג ובמא אמרו כי התפלין שר הם אימא על ברא. אבל הביאור הוא כי כל ארבע פרשיות אלו הס״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כוונת הקדיש",
+    "קדיש בקבלה"
+   ],
+   "book": "sha-ar-hakavanot",
+   "place": "Sermons on Kaddish 1",
+   "sefariaRef": "Sha'ar HaKavanot, Sermons on Kaddish 1",
+   "he": "שער הכוונות, דרושי הקדיש א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״סדר הקדיש בעה: ועתה נבאר סדר הקדיש של קודם הודו לה קראו כו ואגב נבאר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כוונות התפילה",
+    "שער התפילה"
+   ],
+   "book": "pri-etz-chaim",
+   "place": "Gate of Prayer 1",
+   "sefariaRef": "Pri Etz Chaim, Gate of Prayer 1",
+   "he": "פרי עץ חיים, שער התפלה א׳",
+   "domain": "kabbala",
+   "checked": "ספריא, 30.11.2026: ״נפשות בעשיה, ורוחין ביצירה וכו. וכנגדם יש ב בחי בתפלה, ונזכר בזהר פרשת במדבר ופרשת ויקהל דרא עא, והן - המעשה, וסד״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "האמונה בעצמו",
+    "להאמין בעצמו"
+   ],
+   "book": "tzidkat-hatzadik",
+   "place": "154",
+   "sefariaRef": "Tzidkat HaTzadik 154",
+   "he": "צדקת הצדיק קנ״ד",
+   "domain": "chassidut",
+   "checked": "ספריא, 30.11.2026: ״קנד] כשם שצריך אדם להאמין בהשי כך צריך אחכ להאמין בעצמו. רל שיש להשי עסק עמו ‏ושאיננו פועל בטל שבין לילה כו וכחיתו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תשובה ברב קוק",
+    "אורות התשובה"
+   ],
+   "book": "orot-hateshuvah",
+   "place": "1",
+   "sefariaRef": "Orot HaTeshuvah 1",
+   "he": "אורות התשובה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״תשובה טבעית, אמונית, שכלית את התשובה אנו מוצאים בשלש מערכות : א)״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ארץ ישראל ברב קוק",
+    "אורות, ארץ ישראל"
+   ],
+   "book": "orot",
+   "place": "Lights from Darkness, Land of Israel 1",
+   "sefariaRef": "Orot, Lights from Darkness, Land of Israel 1",
+   "he": "אורות, אורות מאופל, ארץ ישראל א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ארץ ישראל איננה דבר חיצוני, קנין חיצוני לאמה, רק בתור אמצעי למטרה של״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבת ישראל ברב קוק",
+    "אורות ישראל"
+   ],
+   "book": "orot",
+   "place": "Lights of Israel, Love of Israel 1",
+   "sefariaRef": "Orot, Lights of Israel, Love of Israel 1",
+   "he": "אורות, אורות ישראל, אהבת ישראל א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״א. אהבת ישראל והעבודה של הסניגוריא על הכלל ועל הפרטים איננה רק עבודה הרגש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "גלות",
+    "סוד הגלות",
+    "נצח ישראל"
+   ],
+   "book": "netzach-yisrael",
+   "place": "1",
+   "sefariaRef": "Netzach Yisrael 1",
+   "he": "נצח ישראל א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ן אין לפרש ענין הגאולה האחרונה, אם לא שנבאר ענין הגלות והחורבן, שבזה יוודע הטוב והתשועה שאנו מקוין. וכאשר אנו באים״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "חידוש העולם ברס״ג",
+    "בריאת העולם"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise I] The Creation of the World 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise I] The Creation of the World 1",
+   "he": "האמונות והדעות, מאמר הראשון; חדוש א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״יתברך ויתעלה הודיענו כי כל הדברים מחודשים, ‏והוא חדשם לא מדבר כמו שאמר (בראשית א א) בראשית ברא אלהים וגו. ואומר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "מצוות שכליות ושמעיות",
+    "טעמי המצוות ברס״ג"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise III] Revelation and the Commandments 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise III] Revelation and the Commandments 1",
+   "he": "האמונות והדעות, מאמר השלישי; צווי ואזהרה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ב אותו העיון לענין הזה דברים וענינים, ואומר: כי ‏השכל מחייב להקביל כל מטיב אם בהטבה, אם הוא צריך אליה, אם בהורות,״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בחירה ברס״ג",
+    "עבודה ומרי"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise IV] Free Will; Obedience and Disobedience 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise IV] Free Will; Obedience and Disobedience 1",
+   "he": "האמונות והדעות, מאמר הרביעי; עבודה ומרי א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״לו יכולת לעבדו, ושם אותה לפניו והשליטו עליה. ושם הבחירה ברשותו, וצוהו ‏שיבחר בטוב, כאשר אמר (דברים ל יט) ראה נתתי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "הנפש ברס״ג",
+    "נפש ומוות"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise VI] The Soul and Death 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise VI] The Soul and Death 1",
+   "he": "האמונות והדעות, מאמר השישי; מהות הנפש א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בעצם הנפש והמות ובמה שסמוך לו: אמר יהודה בן שאול. אמר המחבר, הודיענו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תחיית המתים",
+    "תחית המתים"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise VII] The Resurrection of the Dead 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise VII] The Resurrection of the Dead 1",
+   "he": "האמונות והדעות, מאמר השביעי; תחיית המתיים א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בתחיית המתים והוא הנכבד שבמועדי בני ישראל אשר יעדם הבורא בם בעת הי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "הגאולה",
+    "ימות המשיח ברס״ג"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise VIII] Messianic Redemption 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise VIII] Messianic Redemption 1",
+   "he": "האמונות והדעות, מאמר השמיני; גאולה אחרונה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בגאולה האחרונה אמר יהודה בן שאול, אמר המחבר: הודיענו אלהינו על פי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עולם הבא",
+    "גן עדן",
+    "עולם הגמול"
+   ],
+   "book": "haemunot-vehadeot",
+   "place": "[Treatise IX] The World to Come 1",
+   "sefariaRef": "HaEmunot veHaDeot, [Treatise IX] The World to Come 1",
+   "he": "האמונות והדעות, מאמר התשיעי; גמול ועונש א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בגמול ועונש:‏ אמר יהודה בן שאול. אמר המחבר, הודיענו אלהינו יתברך״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עיקרי הדת",
+    "עיקרים",
+    "שלושה עיקרים"
+   ],
+   "book": "sefer-haikkarim",
+   "place": "Maamar 1 4",
+   "sefariaRef": "Sefer HaIkkarim, Maamar 1 4",
+   "he": "ספר העקרים, מאמר א ד׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״הדרך הנכון שיראה לי בספירת העקרים שהם שרשים ויסודות לתורה האלהית הוא, כי העקרים הכוללים וההכר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תורה במהר״ל",
+    "נתיבות עולם, תורה",
+    "נתיב תורה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatorah 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatorah 1",
+   "he": "נתיבות עולם, נתיב התורה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״, ד). שלמה המלך עליו השלום רצה להזהיר את האדם על התורה, ואמר כאשר נתן התורה אל האדם, אמר השם יתברך אל האדם יתמוך ד״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עבודה במהר״ל",
+    "נתיבות עולם, עבודה",
+    "נתיב עבודה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Ha'Avodah 1",
+   "sefariaRef": "Netivot Olam, Netiv Ha'Avodah 1",
+   "he": "נתיבות עולם, נתיב העבודה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״נו (משלי טו, ח), שלמה המלך עליו השלום בא לומר על העבודה שהוא אל השם יתברך, שאין לומר שהוא יתברך חפץ בעבודה הזאת בשב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "גמילות חסדים במהר״ל",
+    "נתיבות עולם, גמילות חסדים",
+    "נתיב גמילות חסדים"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Gmilut Chasadim 1",
+   "sefariaRef": "Netivot Olam, Netiv Gmilut Chasadim 1",
+   "he": "נתיבות עולם, נתיב גמילות חסדים א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״יבאר ענייני גמילות חסדים והכנסת אורחים ובקור חולים והלוויית המת ושמחת חתן וכלה: בספר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צדקה במהר״ל",
+    "נתיבות עולם, צדקה",
+    "נתיב צדקה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatzdaka 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatzdaka 1",
+   "he": "נתיבות עולם, נתיב הצדקה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (כא) רודף צדקה וחסד ימצא חיים צדקה וכבוד. אמר לשון רודף, כי יש לאדם לרדוף״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דין במהר״ל",
+    "נתיבות עולם, דין",
+    "נתיב דין"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hadin 1",
+   "sefariaRef": "Netivot Olam, Netiv Hadin 1",
+   "he": "נתיבות עולם, נתיב הדין א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״און. שלמה המלך רצה לומר כאשר העולם נוהג במשפט שיש דין בין איש לחבירו דבר זה הוא שמחה אל הצדיק אשר חפץ ואוהב היושר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אמת במהר״ל",
+    "נתיבות עולם, אמת",
+    "נתיב אמת"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Haemet 1",
+   "sefariaRef": "Netivot Olam, Netiv Haemet 1",
+   "he": "נתיבות עולם, נתיב האמת א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (יב) שפת אמת תכון לעד ועד ארגיעה לשון שקר. שלמה המלך בא לדבר על מדת האמת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אמונה במהר״ל",
+    "נתיבות עולם, אמונה",
+    "נתיב אמונה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Haemuna 1",
+   "sefariaRef": "Netivot Olam, Netiv Haemuna 1",
+   "he": "נתיבות עולם, נתיב האמונה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ד שהוא בעל חסד, אבל איש אמונים מי ימצא. הן שתהיה האמונה בו ית צריך שיהיה שהוא מאמין באמונה שלימה, הן שתהיה האמונה ש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שלום במהר״ל",
+    "נתיבות עולם, שלום",
+    "נתיב שלום"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hashalom 1",
+   "sefariaRef": "Netivot Olam, Netiv Hashalom 1",
+   "he": "נתיבות עולם, נתיב השלום א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (יב) מרמה בלב חורשי רע וליועצי שלום שמחה. שלמה המלך רל כי בני אדם אשר הם חורשי און והם אותם שמש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבת רעים במהר״ל",
+    "נתיבות עולם, אהבת רעים",
+    "נתיב אהבת רעים"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Ahavat Reia 1",
+   "sefariaRef": "Netivot Olam, Netiv Ahavat Reia 1",
+   "he": "נתיבות עולם, נתיב אהבת ריע א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ר זה כאלו לא היו ישראל עם אחד, ולכך המצוה בישראל ואהבת לרעך כמוך. וכבר בארנו בפרק משה קבל כי דבר זה שאוהב הבריות ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ענווה במהר״ל",
+    "נתיבות עולם, ענווה",
+    "נתיב ענווה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Haanava 1",
+   "sefariaRef": "Netivot Olam, Netiv Haanava 1",
+   "he": "נתיבות עולם, נתיב הענוה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (כב) עקב ענוה יראת ה וגו, שלמה המלך אמר כי בעל ענוה שהוא משפיל עצמו אי אפ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "יראת ה׳ במהר״ל",
+    "נתיבות עולם, יראת ה׳",
+    "נתיב יראת ה׳"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Yirat Hashem 1",
+   "sefariaRef": "Netivot Olam, Netiv Yirat Hashem 1",
+   "he": "נתיבות עולם, נתיב יראת השם א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (ט) תחלת חכמה יראת ה ודעת קדושים בינה שלמה המלך עליו השלום אמר תחלת חכמה יראת״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שמירת הלשון במהר״ל",
+    "נתיבות עולם, שמירת הלשון",
+    "נתיב שמירת הלשון"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Halashon 1",
+   "sefariaRef": "Netivot Olam, Netiv Halashon 1",
+   "he": "נתיבות עולם, נתיב הלשון א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (יח) החיים והמות ביד הלשון ואוהביה יאכלו פריה. שלמה המלך עה רצה לומר כי החיים והמות בי״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "אהבת ה׳ במהר״ל",
+    "נתיבות עולם, אהבת ה׳",
+    "נתיב אהבת ה׳"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Ahavat Hashem 1",
+   "sefariaRef": "Netivot Olam, Netiv Ahavat Hashem 1",
+   "he": "נתיבות עולם, נתיב אהבת השם א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״יולד. שלמה המלך רצה לומר, כי האדם אשר אוהב את רעו אהבתו דביקה בו, אף אם הגופות נפרדים מכל מקום נפשו של אוהב קשורה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שתיקה במהר״ל",
+    "נתיבות עולם, שתיקה",
+    "נתיב שתיקה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hashtika 1",
+   "sefariaRef": "Netivot Olam, Netiv Hashtika 1",
+   "he": "נתיבות עולם, נתיב השתיקה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״שהתבאר: ובירושלמי בפסחים (פט, הט) תנא ר חייא יפה שתיקה לחכמים קל וחומר לטפשים גם אויל מחריש חכם יחשב אין צריך לומר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צניעות במהר״ל",
+    "נתיבות עולם, צניעות",
+    "נתיב צניעות"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatzniut 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatzniut 1",
+   "he": "נתיבות עולם, נתיב הצניעות א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בוד ולפיכך ויבא קלון. ואת צנועים חכמה כי מי שהוא בצניעות נמשך אחריו החכמה, כי החכמה ראוי לה הצניעות: ובמדרש (ילקוט מ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כח היצר במהר״ל",
+    "נתיבות עולם, כח היצר",
+    "נתיב כח היצר"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Koach Hayeitzer 1",
+   "sefariaRef": "Netivot Olam, Netiv Koach Hayeitzer 1",
+   "he": "נתיבות עולם, נתיב כח היצר א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ת זה: ובגמרא בפרק החליל (סוכה נב, א) דרש הכתוב על יצר הרע שהוא שונא ואויב האדם וקאמר שלמה קראו שונא שנאמר אם רעב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "צדק במהר״ל",
+    "נתיבות עולם, צדק",
+    "נתיב צדק"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatzedek 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatzedek 1",
+   "he": "נתיבות עולם, נתיב הצדק א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״וצא ברשעתו מן המיצוע, הפך הצדיק שנקרא צדיק בשביל הצדק והיושר שבו, והרשע הפך זה יוצא מן הצדק בזרוע רמה שלו וכדכתיב״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תשובה במהר״ל",
+    "נתיבות עולם, תשובה",
+    "נתיב תשובה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatshuva 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatshuva 1",
+   "he": "נתיבות עולם, נתיב התשובה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״וגו. כלומר וכי אין אתם יראים כי תלכו מן העולם בלא תשובה, ולכך יש לכם להתחרט על מעשיכם. וכנגד ג כתות מדבר; כי יש חוט״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ייסורים במהר״ל",
+    "נתיבות עולם, ייסורים",
+    "נתיב ייסורים"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hayisurin 1",
+   "sefariaRef": "Netivot Olam, Netiv Hayisurin 1",
+   "he": "נתיבות עולם, נתיב היסורין א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״, אשרי אדם יפיק חכמה וגו. שלמה המלך רצה לומר כאשר יסורין באים על האדם אל יהא בועט בהם רק יקבל היסורין באהבה. ואמר עו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "זריזות במהר״ל",
+    "נתיבות עולם, זריזות",
+    "נתיב זריזות"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hazrizut 1",
+   "sefariaRef": "Netivot Olam, Netiv Hazrizut 1",
+   "he": "נתיבות עולם, נתיב הזריזות א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ציר מאכלה. שלמה המלך עה בא להזהיר את האדם על מדת הזריזות, שלא יהיה האדם עצל במעשיו. ובפרט כאשר יש זמן מיוחד ומוגבל ש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תוכחה במהר״ל",
+    "נתיבות עולם, תוכחה",
+    "נתיב תוכחה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatochacha 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatochacha 1",
+   "he": "נתיבות עולם, נתיב התוכחה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ר זה. ולמוכיחים ינעם, פי מי שמוכיח את חבירו בדברי תוכחה עד שהוא רוצה לסלק הרע מן הרשע, וכמו שהוא רוצה להחזיק הנועם״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "בושה במהר״ל",
+    "נתיבות עולם, בושה",
+    "נתיב בושה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Habusha 1",
+   "sefariaRef": "Netivot Olam, Netiv Habusha 1",
+   "he": "נתיבות עולם, נתיב הבושה א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ניא ובעבור תהיה יראתו על פניכם לבלתי תחטאו מלמד שהבושה מביאה לידי יראת חטא מכאן אמרו סימן יפה לאדם שהוא ביישן, אחר״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "תמימות במהר״ל",
+    "נתיבות עולם, תמימות",
+    "נתיב תמימות"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hatmimut 1",
+   "sefariaRef": "Netivot Olam, Netiv Hatmimut 1",
+   "he": "נתיבות עולם, נתיב התמימות א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״יסחו ממנו. שלמה המלך עה בא לבאר מעלת היושר ומעלת התמימות. וההפרש אשר יש בין שתי המדות האלו, כי בכל מקום נזכרו ביחד,״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "לב טוב במהר״ל",
+    "נתיבות עולם, לב טוב",
+    "נתיב לב טוב"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Lev Tov 1",
+   "sefariaRef": "Netivot Olam, Netiv Lev Tov 1",
+   "he": "נתיבות עולם, נתיב לב טוב א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״מה המלך רצה לומר כי מי שהוא טהור לב וזה מי שיש לו לב טוב נקרא טהור לב, ולא אמר לב טוב מפני כי לב טוב משמע כאשר יש לו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עין טובה במהר״ל",
+    "נתיבות עולם, עין טובה",
+    "נתיב עין טובה"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Ayin Tov 1",
+   "sefariaRef": "Netivot Olam, Netiv Ayin Tov 1",
+   "he": "נתיבות עולם, נתיב עין טוב א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״יה מתברך מן השי כי מלחמו נתן לדל, שכאשר הוא נותן בעין טובה שלא בצרות עין רק בהרחבה. וההפרש שיש בין לב טוב ובין עין טו״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "עושר במהר״ל",
+    "נתיבות עולם, עושר",
+    "נתיב עושר"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Haosher 1",
+   "sefariaRef": "Netivot Olam, Netiv Haosher 1",
+   "he": "נתיבות עולם, נתיב העושר א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ל. שלמה המלך עה רל, שהאדם לא יהיה רודף להגיע אחר העושר רק שיהיה מסתפק במה שנתן השי אליו ולא ירדוף בכח ובחזקה להתעש״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "ביטחון במהר״ל",
+    "נתיבות עולם, ביטחון",
+    "נתיב ביטחון"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Habitachon 1",
+   "sefariaRef": "Netivot Olam, Netiv Habitachon 1",
+   "he": "נתיבות עולם, נתיב הבטחון א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״ען. שלמה המלך עה רצה לומר, האדם ישים בטחונו בו ית בטחון גמור על מה שהוא צריך, ואל ישען על בינתו לומר כי עי תבונתו י״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "כעס במהר״ל",
+    "נתיבות עולם, כעס",
+    "נתיב כעס"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hakaas 1",
+   "sefariaRef": "Netivot Olam, Netiv Hakaas 1",
+   "he": "נתיבות עולם, נתיב הכעס א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״וס הוא רב תבונה, וזה כמו שאמר שלמה בספר קהלת (ז) וכעס בחיק כסילים ינוח. וזה מפני כי הכעס הוא התפעלות האדם וכל התפ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "נדיבות במהר״ל",
+    "נתיבות עולם, נדיבות",
+    "נתיב נדיבות"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Hanedivut 1",
+   "sefariaRef": "Netivot Olam, Netiv Hanedivut 1",
+   "he": "נתיבות עולם, נתיב הנדיבות א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״בספר משלי (יט) רבים יחלו פני נדיב וכל הרע לאיש מתן. שלמה המלך עה בא לומר על מדת הנדיבות, כי מ״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "שם טוב במהר״ל",
+    "נתיבות עולם, שם טוב",
+    "נתיב שם טוב"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Sheim Tov 1",
+   "sefariaRef": "Netivot Olam, Netiv Sheim Tov 1",
+   "he": "נתיבות עולם, נתיב שם טוב א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״קהלת (ז) טוב שם משמן טוב. שלמה המלך אמר שיותר טוב שם טוב משמן טוב, ומה ענין שם לשמן טוב ואין להם שייכות זה לזה כלל,״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  },
+  {
+   "terms": [
+    "דרך ארץ במהר״ל",
+    "נתיבות עולם, דרך ארץ",
+    "נתיב דרך ארץ"
+   ],
+   "book": "netivot-olam",
+   "place": "Netiv Derech Eretz 1",
+   "sefariaRef": "Netivot Olam, Netiv Derech Eretz 1",
+   "he": "נתיבות עולם, נתיב דרך ארץ א׳",
+   "domain": "machshava",
+   "checked": "ספריא, 30.11.2026: ״א יסור ממנו. ואמר ואל תטוש תורת אמך, פי הדבר שהוא דרך ארץ שהוא הנהגה שהוא ראוי לאדם, ואין בזה דברי מוסר שהם קשים על ה״",
+   "note": "נבדק בידי מחשבה, verify.js"
+  }
+ ],
+ "patterns": [
+  {
+   "id": "kabbala-frame",
+   "re": "(?:קבלה|בקבלה|האר״?י|הזוהר|בזוהר|בסוד|ספירות|פרצופים|עולמות\\s+אבי״?ע|עץ\\s+חיים)",
+   "domain": "kabbala",
+   "intent": "explain",
+   "action": "read:index",
+   "examples": [
+    "מה זה פרצופים בקבלה?",
+    "מה אומר האר״י על הצמצום?",
+    "איך מסבירים בזוהר את בריאת העולם?"
+   ]
+  },
+  {
+   "id": "chassidut-frame",
+   "re": "(?:חסידות|בחסידות|התניא|בתניא|ליקוטי\\s+מוהר״?ן|ברסלב|חב״?ד|הבעש״?ט|המגיד)",
+   "domain": "chassidut",
+   "intent": "explain",
+   "action": "read:index",
+   "examples": [
+    "מה זה בינוני בתניא?",
+    "מה אומרת החסידות על שמחה?",
+    "איפה בליקוטי מוהר״ן מדבר על התבודדות?"
+   ]
+  },
+  {
+   "id": "mussar-frame",
+   "re": "(?:מסילת\\s+ישרים|מוסר|מידת\\s+ה|מדת\\s+ה|חובות\\s+הלבבות)",
+   "domain": "mussar",
+   "intent": "explain",
+   "action": "read:index",
+   "examples": [
+    "מה זה מדת הזריזות?",
+    "מה כתוב במסילת ישרים על ענווה?",
+    "מה אומר ספר המוסר על כעס?"
+   ]
+  },
+  {
+   "id": "machshava-frame",
+   "re": "(?:כוזרי|הכוזרי|מורה\\s+נבוכים|המהר״?ל|נפש\\s+החיים|הרב\\s+קוק|רס״?ג|השגחה|בחירה\\s+חופשית)",
+   "domain": "machshava",
+   "intent": "explain",
+   "action": "read:index",
+   "examples": [
+    "מה אומר הכוזרי על ארץ ישראל?",
+    "מה זה השגחה פרטית?",
+    "איך המהר״ל מסביר את הגלות?"
+   ]
+  },
+  {
+   "id": "compare-schools",
+   "re": "(?:מחלוקת|חולק|חולקים|שיטות|לעומת|ההבדל\\s+בין)",
+   "domain": "machshava",
+   "intent": "compare",
+   "action": "read:index",
+   "examples": [
+    "מי חולק על בעל התניא בצמצום?",
+    "מה ההבדל בין חב״ד לברסלב בשמחה?",
+    "יש שיטות בתכלית הבריאה?"
+   ]
+  }
+ ],
+ "tests": [
+  {
+   "q": "מה זה צמצום לפי בעל התניא?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "tanya-shy",
+    "place": "7"
+   }
+  },
+  {
+   "q": "מה זה בינוני?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-la",
+    "place": "12"
+   }
+  },
+  {
+   "q": "מה זה אתכפיא?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-la",
+    "place": "27"
+   }
+  },
+  {
+   "q": "מה זה נפש אלוקית?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-la",
+    "place": "2"
+   }
+  },
+  {
+   "q": "מה זה דירה בתחתונים?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-la",
+    "place": "36"
+   }
+  },
+  {
+   "q": "מה זה חלל הפנוי?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "likutei-moharan",
+    "place": "64:1"
+   }
+  },
+  {
+   "q": "מה זה עיגולים ויושר?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "kalach-pitchei-chokhmah",
+    "place": "8"
+   }
+  },
+  {
+   "q": "מה זה אור אין סוף?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "sefer-etz-chaim",
+    "place": "1:2"
+   }
+  },
+  {
+   "q": "מה זה שבירת הכלים?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "sefer-etz-chaim",
+    "place": "9:1"
+   }
+  },
+  {
+   "q": "מה זה גלגול נשמות?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "sha-ar-hagilgulim",
+    "place": "1"
+   }
+  },
+  {
+   "q": "מה זה עשר ספירות בלימה?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "sefer-yetzirah",
+    "place": "1:2"
+   }
+  },
+  {
+   "q": "מה זה מצדו ומצדנו בנפש החיים?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "nefesh-hachayim",
+    "place": "Gate III 7"
+   }
+  },
+  {
+   "q": "מה זה תורה לשמה?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "nefesh-hachayim",
+    "place": "Gate IV 3"
+   }
+  },
+  {
+   "q": "מה זה תארים שליליים?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "guide-for-the-perplexed",
+    "place": "Part 1 58"
+   }
+  },
+  {
+   "q": "מה זה ביטחון?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "duties-of-the-heart",
+    "place": "Fourth Treatise on Trust 1"
+   }
+  },
+  {
+   "q": "מה זה חשבון הנפש?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "duties-of-the-heart",
+    "place": "Eighth Treatise on Examining the Soul 1"
+   }
+  },
+  {
+   "q": "מה זה מדת הזריזות?",
+   "expect": {
+    "domain": "mussar",
+    "intent": "explain",
+    "book": "mesillat-yesharim",
+    "place": "6"
+   }
+  },
+  {
+   "q": "מה זה התבודדות?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "likutei-moharan",
+    "place": "Part II 25:1"
+   }
+  },
+  {
+   "q": "איפה כתוב שכל העולם גשר צר מאוד?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "where",
+    "book": "likutei-moharan",
+    "place": "Part II 48:2"
+   }
+  },
+  {
+   "q": "מה זה השגחה פרטית?",
+   "expect": {
+    "domain": "machshava",
+    "intent": "explain",
+    "book": "derekh-hashem",
+    "place": "Part Two, On Personal Providence"
+   }
+  },
+  {
+   "q": "מה זה רשימו?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "kalach-pitchei-chokhmah",
+    "place": "26"
+   }
+  },
+  {
+   "q": "מה זה אדם קדמון?",
+   "expect": {
+    "domain": "kabbala",
+    "intent": "explain",
+    "book": "sha-ar-hahakdamot",
+    "place": "Adam Kadmon 1"
+   }
+  },
+  {
+   "q": "מה זה עובד אלוקים ואשר לא עבדו?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-la",
+    "place": "15"
+   }
+  },
+  {
+   "q": "מה זה יחודא עילאה?",
+   "expect": {
+    "domain": "chassidut",
+    "intent": "explain",
+    "book": "tanya-shy",
+    "place": "7"
+   }
+  }
+ ],
+ "extra": {
+  "searchByTopic": [
+   {
+    "topic": "קבלה: מושג (צמצום, פרצופים, עולמות, ספירות)",
+    "domain": "kabbala",
+    "books": [
+     "sefer-etz-chaim",
+     "sha-ar-hahakdamot",
+     "kalach-pitchei-chokhmah",
+     "pardes-rimmonim",
+     "zohar"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "קבלה: כוונות התפילה והמצוות",
+    "domain": "kabbala",
+    "books": [
+     "sha-ar-hakavanot",
+     "pri-etz-chaim"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "קבלה: גלגול ועיבור",
+    "domain": "kabbala",
+    "books": [
+     "sha-ar-hagilgulim"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "קבלה: ספירות, אותיות ושמות",
+    "domain": "kabbala",
+    "books": [
+     "sefer-yetzirah",
+     "pardes-rimmonim",
+     "sefer-habahir",
+     "tikkunei-zohar"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "חסידות: עבודת ה׳ (נפש, בינוני, אהבה ויראה, ביטול)",
+    "domain": "chassidut",
+    "books": [
+     "tanya-la",
+     "likutei-moharan",
+     "maggid-devarav-leyaakov",
+     "noam-elimelekh",
+     "kedushat-levi",
+     "me-or-einayim"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "חסידות: פרשה ומועד",
+    "domain": "chassidut",
+    "books": [
+     "sefat-emet",
+     "kedushat-levi",
+     "noam-elimelekh",
+     "me-or-einayim",
+     "degel-machaneh-ephraim",
+     "toldot-yaakov-yosef",
+     "mei-hashiloach",
+     "likkutei-torah",
+     "torah-ohr"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מחשבה: אמונה ויסודות",
+    "domain": "machshava",
+    "books": [
+     "guide-for-the-perplexed",
+     "kuzari",
+     "haemunot-vehadeot",
+     "duties-of-the-heart",
+     "sefer-haikkarim",
+     "derekh-hashem"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מחשבה: השגחה, בחירה, שכר ועונש",
+    "domain": "machshava",
+    "books": [
+     "guide-for-the-perplexed",
+     "derekh-hashem",
+     "haemunot-vehadeot",
+     "kuzari",
+     "da-at-tevunot"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מחשבה: ישראל, גלות וגאולה",
+    "domain": "machshava",
+    "books": [
+     "netzach-yisrael",
+     "kuzari",
+     "gevurot-hashem",
+     "orot",
+     "haemunot-vehadeot"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מחשבה: תורה ומצוות",
+    "domain": "machshava",
+    "books": [
+     "guide-for-the-perplexed",
+     "tiferet-yisrael",
+     "nefesh-hachayim",
+     "haemunot-vehadeot"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מחשבה: תשובה",
+    "domain": "machshava",
+    "books": [
+     "orot-hateshuvah",
+     "duties-of-the-heart",
+     "tanya-it",
+     "netivot-olam"
+    ],
+    "max": 4
+   },
+   {
+    "topic": "מוסר: מידה",
+    "domain": "mussar",
+    "books": [
+     "mesillat-yesharim",
+     "duties-of-the-heart",
+     "netivot-olam",
+     "tomer-devorah"
+    ],
+    "max": 4
+   }
+  ],
+  "onionMachshava": [
+   {
+    "layer": 1,
+    "he": "מקרא",
+    "level": "פשט",
+    "how": "הפסוק, ומפרש פשט אחד לפחות (רש״י, רשב״ם, אבן עזרא, רד״ק). בקובץ תנך-ומדרש-ומוסר.json"
+   },
+   {
+    "layer": 2,
+    "he": "אגדה ומדרש",
+    "level": "דרוש",
+    "how": "אגדות הש״ס ומדרש רבה, לפי האינדקס (domain midrash) או חיפוש המאמר. מסגור: ״חז״ל דורשים…״"
+   },
+   {
+    "layer": 3,
+    "he": "ראשונים בהגות",
+    "level": "עיון",
+    "books": [
+     "haemunot-vehadeot",
+     "duties-of-the-heart",
+     "kuzari",
+     "guide-for-the-perplexed",
+     "sefer-haikkarim",
+     "akeidat-yitzchak"
+    ]
+   },
+   {
+    "layer": 4,
+    "he": "זוהר",
+    "level": "סוד",
+    "books": [
+     "zohar",
+     "tikkunei-zohar",
+     "sefer-habahir",
+     "sefer-yetzirah"
+    ],
+    "how": "מסגור: ״לפי הזוהר…״"
+   },
+   {
+    "layer": 5,
+    "he": "האר״י וממשיכיו",
+    "level": "סוד",
+    "books": [
+     "sefer-etz-chaim",
+     "sha-ar-hahakdamot",
+     "sha-ar-hakavanot",
+     "pri-etz-chaim",
+     "sha-ar-hagilgulim",
+     "pardes-rimmonim",
+     "kalach-pitchei-chokhmah",
+     "da-at-tevunot"
+    ],
+    "how": "מסגור: ״בכתבי האר״י…״. הרמ״ק (פרדס רמונים) לפני האר״י בזמן"
+   },
+   {
+    "layer": 6,
+    "he": "חסידות ומחשבה של האחרונים",
+    "level": "סוד ודרוש / עיון",
+    "books": [
+     "tanya-la",
+     "likutei-moharan",
+     "maggid-devarav-leyaakov",
+     "noam-elimelekh",
+     "kedushat-levi",
+     "me-or-einayim",
+     "sefat-emet",
+     "mei-hashiloach",
+     "tzidkat-hatzadik",
+     "netivot-olam",
+     "nefesh-hachayim",
+     "derekh-hashem",
+     "orot"
+    ],
+    "how": "לפי החצר או ההוגה, כל אחד בשורה משלו"
+   }
+  ],
+  "schools": [],
+  "_doc": "searchByTopic: סדר הקריאה לפי נושא. onionMachshava: שרשרת ״גלדי בצל״ למחשבה (המוח-התורני.md, סעיף 5). schools: מפת השיטות (מחשבה-חלקים/שיטות-*.json), כל עובדה עם ״עד״ מהמקור"
+ }
+}
