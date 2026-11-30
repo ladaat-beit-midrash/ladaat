@@ -59,6 +59,9 @@ function cut(text: string) {
 // the books of the smart references (Moshe 20.11.2026): headings at any level (סימן in שולחן ערוך at h2, in משנה ברורה at h3; תורה in
 // ליקוטי מוהר״ן at h3, with תנינא after its own heading; פרק in תניא at h4). Each piece runs to the next heading of the same level or above.
 // Keys: "s58" סימן, "t58" תורה, "tt7" תנינא תורה, "q32" פרק; the first of a repeated one stays. The cut of the dafim and chapters above is untouched
+// the cache key of a search holds a hash of the words, never the member's words themselves (אבטחה, הצעה-מפתח-מטמון-hash.md, 30.11.2026).
+// The same words after the same cleaning give the same hash, so ai and sources still share the cache
+const qk = async (x: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ladaat-q:" + x)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 function cutDeep(text: string) {
   const out: Record<string, string> = {}, hs: { lvl: number; head: string; from: number; to: number }[] = [];
   const re = /<h([1-6])>([^<]*)<\/h\1>/g; let m: RegExpExecArray | null;
@@ -241,7 +244,7 @@ Deno.serve(async (req) => {
       // (גמרא 5.2, 30.11.2026) "איפה בגמרא…": only the Talmud and the Mishnah themselves, never their commentaries
       const SHAS_PATHS = ["Talmud/Bavli", "Mishnah"];
       const shas = Array.isArray(body.paths) && body.paths.length > 0 && body.paths.every((x: unknown) => SHAS_PATHS.includes(String(x)));
-      const key = "sefaria:" + size + (phrase ? ":p11" : "") + (shas ? ":shas" : "") + ":" + q;
+      const key = "sefaria:h:" + size + (phrase ? ":p11" : "") + (shas ? ":shas" : "") + ":" + await qk(q);
       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
       // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":

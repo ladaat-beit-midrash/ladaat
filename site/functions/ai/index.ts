@@ -1901,9 +1901,11 @@ Deno.serve(async (req) => {
         // Nothing read: the router's own short answer, said plainly to be without a source; and the self check reads for it as for any answer
         dbgQ = String(d?.concept?.q || "").trim() || askSubject(mineText);
         // the central place first (מחשבה 1), and the search beside it, at once
-        let [cc, cs] = await Promise.all([conceptCentral(admin, dbgQ + " " + mineText).catch(() => ({ material: "", links: "" })), conceptRead(auth, dbgQ).catch(() => ({ material: "", links: "" }))]);
+        const s2 = askSubject(mineText), none0 = { material: "", links: "" };
+        let [cc, cs, cs2] = await Promise.all([conceptCentral(admin, dbgQ + " " + mineText).catch(() => none0), conceptRead(auth, dbgQ).catch(() => none0),
+          s2 && s2 !== dbgQ ? conceptRead(auth, s2).catch(() => none0) : Promise.resolve(none0)]);
         // nothing found: once more, the member's own subject (ניתוב 4)
-        if (!cc.material && !cs.material) { const s2 = askSubject(mineText); if (s2 && s2 !== dbgQ) { cs = await conceptRead(auth, s2).catch(() => cs); dbgQ += " → " + s2; } }
+        if (!cc.material && !cs.material && cs2.material) { cs = cs2; dbgQ += " → " + s2; }
         const cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
         if (cr.material) {
           try {
@@ -2032,7 +2034,7 @@ Deno.serve(async (req) => {
           if (m) { ob = (/(?:^|\s)ב?ה?משנה(?=\s|$)/.test(mineText) && !/גמרא|(?:^|\s)דף(?=\s)/.test(mineText) ? "משנה " : "") + m[1]; if (!op && /הראשונה|בתחילת|ריש/.test(mineText)) op = "פרק א"; }
         }
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
-        const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "הלכות " + hl[1];
+        const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : "";
         let oa = await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus }, pkind === "postChat");
@@ -2041,14 +2043,18 @@ Deno.serve(async (req) => {
         if (/^(?:לא מצאתי באוצריא ספר בשם|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי)/.test(oa.text)) {
           const q2 = (ob + " " + op + " " + askSubject(mineText)).replace(/\s+/g, " ").trim();
           dbgQ += " → ספריא: " + q2;
-          const cr = await conceptRead(auth, q2).catch(() => ({ material: "", links: "" }));
+          const cr0 = await conceptRead(auth, q2).catch(() => ({ material: "", links: "" }));
+          // only a place whose book is the one asked about (בודק ג, 30.11.2026); anything else: the honest words
+          const bookW = otzNorm(ob).replace(/^(?:ספר|מסכת|הלכות)\s+/, "").split(" ").filter((w) => w.length > 1).slice(0, 2);
+          const sameBook = (blk: string) => { const h = otzNorm((blk.match(/^מקום: (.+)$/m) || blk.match(/\[ספריא: ([^\]]+)\]/) || [])[1] || ""); return bookW.length > 0 && bookW.every((w) => h.includes(w)); };
+          const cr = { material: cr0.material.split("\n\n").filter(sameBook).join("\n\n"), links: cr0.links.split("\n").filter(sameBook).join("\n") };
           if (cr.material) {
             try {
               const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״. " +
                 "מקום שאינו מדבר על השאלה עצמה, אל תביא אותו. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n\n" + cr.material, false, { ...b, gate, writer: true });
               const t = dropFalseFix(String(r.text || "").trim());
               oa = { ...oa, tin: oa.tin + r.tin, tout: oa.tout + r.tout };
-              if (t && !/^לא מצאתי/.test(t)) oa = { text: t + "\n\nמה שקראתי:\n" + cr.links, tin: oa.tin, tout: oa.tout, mat: cr.material };
+              if (t && !/^לא מצאתי/.test(t)) oa = { text: "באוצריא לא מצאתי את " + (ob + " " + op).trim() + ". בספריא קראתי:\n" + t + "\n\nמה שקראתי:\n" + cr.links, tin: oa.tin, tout: oa.tout, mat: cr.material };
             } catch (e) { console.error("otz sefaria", (e as Error)?.message); }
           }
         }
@@ -2900,7 +2906,7 @@ function otzBookPath(B: any, cat: any, name: string): string | null {
   const cm = k0.match(/^(רשי|תוספות|ריטבא|רשבא|רן|מהרשא|מהרשל|רמבן|ראש|מאירי)\s+(?:על\s+)?(?:מסכת\s+)?(.+)$/);
   if (cm) for (const k of [cm[1] + " על " + cm[2], cm[1] + " על " + cm[2].replace(/^ב(?=[א-ת]{3,})/, "")]) if (k in B.byT) return B.b[B.byT[k]];
   // (ניתוב 1, 30.11.2026: "מסכת אבות", "רש״י בראשית" ended in "לא מצאתי ספר בשם") the usual other forms of a name
-  const k1 = k0.replace(/^(?:מסכת|פרקי)\s+/, ""), k3 = k0.replace(/^רשי\s+(?!על\s)/, "רשי על ");
+  const k1 = k0.replace(/^(?:מסכת\s+|פרקי\s+)?אבות$/, "משנה אבות"), k3 = k0.replace(/^רשי\s+(?!על\s)/, "רשי על ");
   const tries = [...new Set([k0, otzNorm(name), "ה" + k0, k1, k3])];
   for (const k of tries) {
     if (k in B.byT) return B.b[B.byT[k]];
@@ -3906,10 +3912,13 @@ async function openQRun(admin: any, key: string, max: number): Promise<void> {
 // and does not close it. Free: the default Gemini, no member's quota and no credits
 // Sefaria's search, from the server itself: the function "sources" serves members only (it checks the member's token), and this run has
 // no member. The same request, the same shape and the same cache (source_cache, "sefaria:<size>:<q>", a week) as sources' action "search"
+// the cache key of a search holds a hash of the words, never the member's words themselves (אבטחה, הצעה-מפתח-מטמון-hash.md, 30.11.2026).
+// The same words after the same cleaning give the same hash, so ai and sources still share the cache
+const qk = async (x: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ladaat-q:" + x)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 async function sefariaSearch(admin: any, words: string, size: number, path = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
   const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
-  const key = "sefaria:" + size + ":" + (path ? path + ":" : "") + q;
+  const key = "sefaria:h:" + size + (path ? ":" + path : "") + ":" + await qk(q);
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
