@@ -27,6 +27,8 @@ function resolve(part) {
   const p = String(part).replace(/\\/g, "/").replace(/\.txt$/, "");
   if (p === "order") return { name: "order", files: ["site/src/order.txt"] };
   if (p === "db") return { name: "db", files: ["site/db.js"] };
+  // a plain mutex around a commit (read-tree, add, commit), so two private-index commits never race (30.11)
+  if (p === "git") return { name: "git", files: [] };
   if (!p.includes("/")) {
     const files = ["js", "css"].map((d) => "site/src/" + d + "/" + p + "." + d).filter((f) => fs.existsSync(path.join(ROOT, f)));
     if (files.length) return { name: p, files };
