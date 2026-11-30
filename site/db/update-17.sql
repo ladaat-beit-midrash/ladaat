@@ -11,5 +11,7 @@ create table if not exists public.source_cache (
   created_at  timestamptz not null default now()
 );
 alter table public.source_cache enable row level security;
+-- no member reads it (update-259, 30.11.2026): its keys hold the search words of members' questions. Only the server functions, with service_role
 drop policy if exists "members read" on public.source_cache;
-create policy "members read" on public.source_cache for select using (public.is_member());
+revoke all on public.source_cache from public, anon, authenticated;
+grant select, insert, update, delete on public.source_cache to service_role;

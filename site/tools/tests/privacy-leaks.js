@@ -293,6 +293,26 @@ async function groupReads() {
   return 2;
 }
 
+// ---------- 1f. source_cache (update-259; security review 30.11.2026) ----------
+// its keys hold the search words of members' questions ("sefaria:<size>:<q>"), so no member and no visitor reads it. tables() below
+// scans only what the grants open, so a grant or policy that came back would pass it silently: this case asks the table by name.
+// Control: the cache has rows (the server reads them), else the check proves nothing
+async function sourceCache() {
+  const S = (await L.session("single")).id;
+  const ask = async (role, sub) => {
+    const body = `do $$ declare n int; begin perform set_config('request.jwt.claims', json_build_object('sub', '${sub}', 'role', '${role}')::text, true); ` +
+      `set local role ${role}; select count(*) into n from public.source_cache; raise exception 'RESULT=rows=%', n; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT="), s.indexOf("RESULT=") + 20).split("\\")[0] : /permission denied/.test(s) ? "denied" : "error: " + s.slice(0, 120); }
+  };
+  const all = (await sql(STAGING, "select count(*)::int n from public.source_cache"))[0].n;
+  if (!all) leak("staging", "מטמון המקורות · ביקורת", "source_cache ריקה באתר הניסיון: הבדיקה עיוורת");
+  for (const [who, role, sub] of [["single", "authenticated", S], ["anon", "anon", "00000000-0000-0000-0000-000000000000"]]) {
+    const r = await ask(role, sub);
+    if (r !== "denied" && r !== "RESULT=rows=0") leak(who, "מטמון המקורות (source_cache)", "מילות החיפוש של חברים נקראות: " + r);
+  }
+  return 2;
+}
+
 async function tables(who, call) {
   const cols = await sql(STAGING, `select c.table_name t, c.column_name col, c.data_type dt
     from information_schema.columns c join information_schema.role_table_grants g on g.table_schema = 'public' and g.table_name = c.table_name
@@ -571,6 +591,7 @@ async function pages() {
     console.log("\nחבר רווק, שלא שייך לאף מקום סגור:\n  טבלאות: " + ns1 + " בקשות\n\nמבקר מבחוץ (המפתח הציבורי):\n  טבלאות: " + na1 + " בקשות");
     report.single = { nt: ns1 }; report.anon = { nt: na1 };
   }
+  console.log("  מטמון המקורות (update-259), רווק ומבקר מבחוץ: " + (await sourceCache()) + " מקרים");
   for (const [who, call] of QUICK ? [] : [["single", singleCall], ["anon", anonCall]]) {
     console.log("\n" + (who === "anon" ? "מבקר מבחוץ (המפתח הציבורי)" : "חבר רווק, שלא שייך לאף מקום סגור") + ":");
     const nt = await tables(who, call); console.log("  טבלאות: " + nt + " בקשות");
