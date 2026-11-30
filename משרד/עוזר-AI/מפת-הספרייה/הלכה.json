@@ -115,9 +115,9 @@
     "ביאוה״ל",
     "הביאור הלכה"
    ],
-   "sefaria": "Beur Halakhah",
+   "sefaria": "Biur Halacha",
    "otzaria": "הלכה/שולחן ערוך/מפרשים/משנה ברורה/ביאור הלכה.txt",
-   "refForm": "Beur Halakhah {siman}:{seif}",
+   "refForm": "Biur Halacha {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -219,9 +219,9 @@
    "id": "pitchei-teshuva-yd",
    "he": "פתחי תשובה על יו״ד",
    "aliases": [],
-   "sefaria": "Pithei Teshuva on Shulchan Arukh, Yoreh De'ah",
+   "sefaria": "Pitchei Teshuva on Shulchan Arukh, Yoreh De'ah",
    "otzaria": "הלכה/שולחן ערוך/מפרשים/פתחי תשובה/פתחי תשובה על שולחן ערוך יורה דעה.txt",
-   "refForm": "Pithei Teshuva on Shulchan Arukh, Yoreh De'ah {siman}:{seif}",
+   "refForm": "Pitchei Teshuva on Shulchan Arukh, Yoreh De'ah {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -247,9 +247,9 @@
    "aliases": [
     "הגר״א"
    ],
-   "sefaria": "Biur HaGra on Shulchan Arukh, Orach Chayim",
+   "sefaria": "Beur HaGra on Shulchan Arukh, Orach Chayim",
    "otzaria": "הלכה/שולחן ערוך/מפרשים/ביאור הגרא/ביאור הגרא על שולחן ערוך אורח חיים.txt",
-   "refForm": "Biur HaGra on Shulchan Arukh, Orach Chayim {siman}:{seif}",
+   "refForm": "Beur HaGra on Shulchan Arukh, Orach Chayim {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -292,9 +292,9 @@
    "aliases": [
     "ב״ש"
    ],
-   "sefaria": "Beit Shmuel on Shulchan Arukh, Even HaEzer",
+   "sefaria": "Beit Shmuel",
    "otzaria": "הלכה/שולחן ערוך/מפרשים/בית שמואל/בית שמואל.txt",
-   "refForm": "Beit Shmuel on Shulchan Arukh, Even HaEzer {siman}:{seif}",
+   "refForm": "Beit Shmuel {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -307,9 +307,9 @@
    "aliases": [
     "ח״מ"
    ],
-   "sefaria": "Chelkat Mechokek on Shulchan Arukh, Even HaEzer",
+   "sefaria": "Chelkat Mechokek",
    "otzaria": "הלכה/שולחן ערוך/מפרשים/חלקת מחוקק/חלקת מחוקק.txt",
-   "refForm": "Chelkat Mechokek on Shulchan Arukh, Even HaEzer {siman}:{seif}",
+   "refForm": "Chelkat Mechokek {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -399,9 +399,9 @@
    "id": "chayei-adam",
    "he": "חיי אדם",
    "aliases": [],
-   "sefaria": "Chayei Adam",
+   "sefaria": "Chayyei Adam",
    "otzaria": "הלכה/חיי אדם.txt",
-   "refForm": "Chayei Adam {siman}:{seif}",
+   "refForm": "Chayyei Adam {siman}:{seif}",
    "units": [
     "siman",
     "seif"
@@ -498,9 +498,9 @@
    "id": "chofetz-chaim",
    "he": "חפץ חיים",
    "aliases": [],
-   "sefaria": "Chofetz Chaim",
+   "sefaria": "Chafetz Chaim",
    "otzaria": "הלכה/אחרונים/חפץ חיים.txt",
-   "refForm": "Chofetz Chaim {siman}:{seif}",
+   "refForm": "Chafetz Chaim {siman}:{seif}",
    "units": [
     "siman",
     "seif"
