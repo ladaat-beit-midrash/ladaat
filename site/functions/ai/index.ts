@@ -968,6 +968,10 @@ function verifyAgainst(text: string, mat: string): string {
   // sentences, בודק ב 30.11.2026)
   const NAMED = /(?:^|\s)[ושכ]?(?:רבי|הרב|רבנו|ר׳|ר')\s+([א-ת״"]{2,}(?:\s+[א-ת״"]{2,})?)|(?:^|\s)ב?ספר(?:ו)?\s+([א-ת״"]{2,}(?:\s+[א-ת״"]{2,})?)/g;
   const allW = all.split(" ");
+  const FUNC_W = /^(?:רק|אם|לא|אלא|ש|של|על|את|או|גם|כי|זה|הוא|היא|הם|לפני|אחרי|קודם|עד|כש|אבל|ובלבד|בתנאי|כן|אין|יש|כל|מה|לו|לה|בו|בה)$/;
+  const bare = (w: string) => w.replace(/^(?:[ובכלמשה]|וה|וב|ול|ומ|וש|שה|שב|של|כש|מה|לה|בה)(?=[א-ת]{3,})/, "");
+  const contentW = (x: string) => pl(x).split(" ").filter((w) => w.length > 1 && !FUNC_W.test(w) && !FUNC_W.test(bare(w)) && !RULING_RE.test(" " + bare(w) + " ") && !RULING_RE.test(" " + w + " "));
+  const hasW = (w: string) => all.includes(w) || all.includes(bare(w));
   // the passage of the reading nearest to a broken quote: the window of the same length that shares the most words (two thirds at least)
   const nearest = (q: string): string => {
     const qw = pl(q).split(" ").filter(Boolean), n = qw.length;
@@ -999,16 +1003,13 @@ function verifyAgainst(text: string, mat: string): string {
       for (const m of sen.matchAll(NAMED)) { const w = pl(m[1] || m[2] || ""); if (w && !all.includes(w)) return false; }
       // (ב2) an invented condition (בודק א, 30.11.2026, live שאלה 32): "ובלבד ש…", "רק אם…", "בתנאי ש…", "אלא אם…" whose words are not, 70% of
       // them, in the reading: the sentence leaves. A true distinction of the source (תכב:א) stays
-      const cond = sen.match(/(?:ובלבד\s+ש|בתנאי\s+ש|רק\s+אם|אלא\s+אם)\s*([^.,;!?]{4,})/);
-      if (cond) { const cw = pl(cond[1]).split(" ").filter((x) => x.length > 1); if (cw.length && cw.filter((x) => allW.includes(x) || all.includes(x)).length / cw.length < 0.7) return false; }
-      // (ג) a ruling with no three words of the reading in it and no quote of the reading beside it in its line (הקשר ג6, 30.11.2026, the red
-      // line of שיחה 19: a reversed ruling): it leaves. The plain-words ruling right before its quote stays
-      if (RULING_RE.test(sen) && !quoted) {
-        const w = pl(sen).split(" ");
-        let found = false;
-        for (let i = 0; i + 3 <= w.length && !found; i++) if (all.includes(w.slice(i, i + 3).join(" "))) found = true;
-        if (!found) return false;
-      }
+      // (בודק א, 30.11.2026: a true condition said in today's words, "רק אם נזכר לפני שהתחיל", must stay) the content words only, without the
+      // letters of use; the function words and the ruling words themselves are not counted
+      const cond = sen.match(/(?:ובלבד\s+ש|בתנאי\s+ש|רק\s+אם|רק\s+כש|אלא\s+אם)\s*([^.,;!?]{3,})/);
+      if (cond) { const cw = contentW(cond[1]); if (cw.length && cw.filter(hasW).length / cw.length < 0.7) return false; }
+      // (ג) a ruling whose content words are not, half of them, in the reading, and with no quote of the reading beside it in its line (הקשר
+      // ג6, 30.11.2026, the red line of שיחה 19: a reversed ruling): it leaves. The plain-words ruling right before its quote stays
+      if (RULING_RE.test(sen) && !quoted) { const cw = contentW(sen); if (!cw.length || cw.filter(hasW).length / cw.length < 0.5) return false; }
       return true;
     }).join(" ");
   }).join("\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -1741,7 +1742,7 @@ Deno.serve(async (req) => {
       "• halacha: שאלה מעשית בהלכה (מה הדין, מותר או אסור, חוזר או לא, איזו ברכה, ״שכחתי…״) שלא נאמר בה ספר ומקום. halacha.q הוא שתיים עד חמש " +
       "מילות מפתח בלשון הפוסקים (״שכח יעלה ויבוא ברכת המזון ראש חודש״). halacha.sa הוא מערך של שניים או שלושה ניסוחים קצרים, שתיים עד ארבע מילים כל אחד, " +
       "כפי שהם כתובים בשולחן ערוך עצמו ובכתיב שלו (״יעלה ויבא ערבית״, ״על הנסים מחזירין״, ״טל ומטר שומע תפלה״, ״מסופק אם התפלל״, ״נסתפק אם בירך״, " +
-      "״שכח ולא הבדיל״, ״הזכיר של שבת הטוב והמטיב״). מלשון החבר ללשון הספר, למשל (״הלכה״ 9, נבדק בספריא): ״לא זוכר אם בירכתי ברכת המזון״ = ״אינו יודע אם בירך ברכת המזון״; ״שכחתי לברך המוציא״ = ״שכח ולא בירך המוציא״; ״שכחתי אתה חוננתנו״ = ״טעה ולא הבדיל משלים תפלתו״; ״כמה מחכים בין בשר לחלב״ = ״לא יאכל גבינה אחריו שש שעות״; ״בירכתי האדמה על פרי העץ״ = ״בירך על פירות האילן בורא פרי האדמה״; ״כלי חלבי בסיר בשרי״ = ״כף חולבת בקדרה של בשר״. halacha.part הוא ״או״ח״, ״יו״ד״, ״אה״ע״ או ״חו״מ״. text ריק. לעולם אל תענה על הלכה מהזיכרון.\n" +
+      "״שכח ולא הבדיל״, ״שבתות למנוחה לעמו ישראל באהבה״). מלשון החבר ללשון הספר, למשל (״הלכה״ 9, נבדק בספריא): ״לא זוכר אם בירכתי ברכת המזון״ = ״אינו יודע אם בירך ברכת המזון״; ״שכחתי לברך המוציא״ = ״שכח ולא בירך המוציא״; ״שכחתי אתה חוננתנו״ = ״טעה ולא הבדיל משלים תפלתו״; ״כמה מחכים בין בשר לחלב״ = ״לא יאכל גבינה אחריו שש שעות״; ״בירכתי האדמה על פרי העץ״ = ״בירך על פירות האילן בורא פרי האדמה״; ״כלי חלבי בסיר בשרי״ = ״כף חולבת בקדרה של בשר״. halacha.part הוא ״או״ח״, ״יו״ד״, ״אה״ע״ או ״חו״מ״. text ריק. לעולם אל תענה על הלכה מהזיכרון.\n" +
       // (the quality scan, 27.11.2026: "מה זה צמצום", "היחס בין העיגולים ליושר" were written from memory, one view as fact)
       "• concept: שאלה על מושג, רעיון או שיטה בתורה, בגמרא, בקבלה, בחסידות או במחשבה, שלא נאמר בה ספר ומקום (״מה זה צמצום?״, ״היחס בין העיגולים ליושר״, " +
       "״מה קודם, האור או הכלי?״). concept.q הוא שם המושג בכמה מילים, כפי שנכתב או מהשיחה. ב-text כתוב תשובה קצרה משלך: היא תשמש רק אם לא יימצא מקור.\n" +
@@ -1902,8 +1903,9 @@ Deno.serve(async (req) => {
         && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
+      if (what === "otz") { const sp = splitBookPlace(String(d?.otz?.book ?? d?.book ?? ""), String(d?.otz?.place ?? d?.place ?? "")); d = { ...d, otz: { ...(d?.otz || {}), book: sp.book, place: sp.place } }; }
       // (ניתוב 2 ומחשבה 3, 30.11.2026): the library with no place, or with no book, that the member did not write either, is a concept
-      const PLACE_RE = /(?:^|\s)ב?(?:סימן|סי׳|פרק|דף|תורה|משנה|הלכה|שער|אות)\s+[א-ת]{1,4}["״׳']?[.:]?(?=\s|[?.!,]|$)|[א-ת]{1,3}[.:](?=\s|$)|תחילת|ריש\s|הראשונה/;
+      const PLACE_RE = /(?:^|\s)ב?(?:סימן|סי׳|פרק|דף|תורה|משנה|הלכה|שער|אות)\s+[א-ת]{1,4}["״׳']?[.:]?(?=\s|[?.!,]|$)|[א-ת]{1,3}[.:](?=\s|[?!,]|$)|[א-ת]{1,2}:[א-ת]{1,2}(?=\s|[?!.,]|$)|תחילת|ריש\s|הראשונה|השנייה|השניה|השלישית|הרביעית|החמישית/;
       if (what === "otz" && !authorAsk && (!String(d?.otz?.place || "").trim() || !String(d?.otz?.book || "").trim()) && !PLACE_RE.test(mineText) && !/(?:מסכת|במסכת)\s/.test(mineText)) {
         what = "concept"; d = { ...d, concept: { q: askSubject(mineText) } };
       }
@@ -2080,10 +2082,16 @@ Deno.serve(async (req) => {
           const f = await shasFind(auth, sq).catch(() => null);
           if (f) { ob = f.book; op = f.place; } else ob = "";
         }
+        // "המשנה השנייה בברכות" (גמרא 3ב 3): the ordinal is the place, and a tractate is found by its name, with or without "מסכת"
+        const ORD: Record<string, string> = { הראשונה: "א", השנייה: "ב", השניה: "ב", השלישית: "ג", הרביעית: "ד", החמישית: "ה", השישית: "ו", השביעית: "ז", השמינית: "ח", התשיעית: "ט", העשירית: "י" };
+        const om = mineText.match(/(?:ה?משנה|הפרק)\s+(הראשונה|השנייה|השניה|השלישית|הרביעית|החמישית|השישית|השביעית|השמינית|התשיעית|העשירית)/);
+        if (om && !op) op = /הפרק/.test(om[0]) ? "פרק " + ORD[om[1]] : "פרק א משנה " + ORD[om[1]];
+        if (!ob) { const tn = BAVLI_TR.filter((t) => new RegExp("(?:^|\\s)(?:מסכת\\s+|במסכת\\s+|ב)?" + t + "(?=\\s|[?.!,:]|$)").test(mineText)).sort((x, y) => y.length - x.length)[0]; if (tn) ob = (/(?:^|\s)ב?ה?משנה(?=\s|$)/.test(mineText) && !/גמרא|(?:^|\s)דף(?=\s)/.test(mineText) ? "משנה " : "") + tn; }
         if (!ob) {
           const m = mineText.match(/(?:מסכת|במסכת)\s+([א-ת]+(?:\s+(?:קמא|מציעא|בתרא|שני|ראשון))?)/);
           if (m) { ob = (/(?:^|\s)ב?ה?משנה(?=\s|$)/.test(mineText) && !/גמרא|(?:^|\s)דף(?=\s)/.test(mineText) ? "משנה " : "") + m[1]; if (!op && /הראשונה|בתחילת|ריש/.test(mineText)) op = "פרק א"; }
         }
+        ({ book: ob, place: op } = splitBookPlace(ob, op));
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
         const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
@@ -3010,6 +3018,7 @@ function otzPlaceKey(path: string, place: string): string | null {
   }
   if ((m = p.match(/(?:^|\s)(?:סימן|סי)\s+([א-ת]{1,4}|\d{1,3})/))) return "s" + libNum(m[1]);
   if ((m = p.match(/(?:^|\s)תורה\s+([א-ת]{1,3}|\d{1,3})/))) return "t" + libNum(m[1]);
+  if (/^משנה\//.test(path) && (m = p.match(/^([א-ת]{1,2})(?:\s+[א-ת]{1,2})?$/))) return "p" + libNum(m[1]);   // "א:ב" (after otzNorm, "א ב")
   if ((m = p.match(/(?:^|\s)פרק\s+([א-ת]{1,3}|\d{1,3})/))) return (/^(?:משנה|הלכה\/משנה תורה)\//.test(path) ? "p" : "q") + libNum(m[1]);
   return null;
 }
@@ -3017,7 +3026,8 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
   if (!B) return none("ספריית אוצריא לא זמינה לי כרגע. אפשר לנסות שוב בעוד רגע.");
-  const path = book.trim() ? otzBookPath(B, cat, book) : null;
+  if (!book.trim()) return none("לא מצאתי את המקום הזה.");   // never "ספר בשם ״״" (גמרא 3ב 5)
+  const path = otzBookPath(B, cat, book);
   if (!path) return none("לא מצאתי באוצריא ספר בשם ״" + book.slice(0, 60) + "״. אפשר לכתוב את שמו המלא?");
   const title = path.split("/").pop()!.replace(/\.txt$/, "");
   let ref = otzPlaceKey(path, place);
@@ -3498,17 +3508,34 @@ async function conceptCentral(admin: any, q: string): Promise<{ material: string
 }
 // (גמרא 5, 30.11.2026) "מי אמר ׳לבסומי בפוריא׳?": the saying searched in the Talmud and the Mishnah only; the first place that is the text
 // itself (not a commentary), as a book and a place for the library ("מגילה ז ב" → "מגילה", "ז ב")
+// (גמרא 3ב 2, בודק א, 30.11.2026, live: "מגילה ז" was sent as a book) a daf or a mishna glued to the book is split off: the longest tractate
+// name at the start, then the place. A book that is not a tractate is left as it is. 12 of 12 in בדיקת-פיצול-ספר.js
+const BAVLI_TR: string[] = ["ברכות","שבת","עירובין","פסחים","ראש השנה","יומא","סוכה","ביצה","תענית","מגילה","מועד קטן","חגיגה","יבמות","כתובות","נדרים","נזיר","סוטה","גיטין","קידושין","בבא קמא","בבא מציעא","בבא בתרא","סנהדרין","מכות","שבועות","עבודה זרה","הוריות","זבחים","מנחות","חולין","בכורות","ערכין","תמורה","כריתות","מעילה","תמיד","נדה"];
+function splitBookPlace(book0: string, place0: string): { book: string; place: string } {
+  const book = String(book0 || "").replace(/["״׳']/g, "").replace(/^(?:מסכת|גמרא|בבלי)\s+/, "").replace(/\s+/g, " ").trim();
+  const place = String(place0 || "").trim();
+  // the Mishna: "משנה ברכות א:ב", "משנה ברכות א ב", "משנה ברכות פרק א"
+  const mm = book.match(/^משנה\s+(.+?)\s+([א-ת]{1,2})(?:[:\s]+([א-ת]{1,2}))?$/);
+  if (mm && BAVLI_TR.concat(["אבות", "עדיות", "מדות", "קנים", "תמיד", "כלים", "אהלות", "נגעים", "פרה", "טהרות", "מקואות", "נדה", "מכשירין", "זבים", "טבול יום", "ידים", "עוקצין", "פאה", "דמאי", "כלאים", "שביעית", "תרומות", "מעשרות", "מעשר שני", "חלה", "ערלה", "ביכורים", "שקלים"]).includes(mm[1]))
+    return { book: "משנה " + mm[1], place: place || ("פרק " + mm[2] + (mm[3] ? " משנה " + mm[3] : "")) };
+  const tr = BAVLI_TR.filter((t) => book === t || book.startsWith(t + " ")).sort((a, b) => b.length - a.length)[0];
+  if (!tr || book === tr) return { book: book0, place: place0 };
+  const rest = book.slice(tr.length).trim().replace(/^דף\s+/, "");
+  if (!/^[א-ת]{1,3}(?:\s*[.:]|\s+(?:עמוד\s+|ע)?[אב])?$/.test(rest)) return { book: book0, place: place0 };
+  return { book: tr, place: !place ? rest : /^(?:עמוד\s+|ע)?[אב]$/.test(place) ? rest + " " + place : place };
+}
 async function shasFind(auth: string, q: string): Promise<{ book: string; place: string } | null> {
   const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(15000),
     headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
     body: JSON.stringify({ action: "search", q: q.slice(0, 120), size: 6, phrase: true, paths: ["Talmud/Bavli", "Mishnah"] }) }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
   for (const x of Array.isArray(j?.results) ? j.results : []) {
-    const ref = String(x?.ref || ""), he = String(x?.heRef || "").replace(/["״׳']/g, "").trim();
+    const ref = String(x?.ref || ""), he = String(x?.heRef || "").replace(/["״׳']/g, "").replace(/[–-].*$/, "").trim();
     if (/ on |Rishonim|Acharonim|Commentary/.test(ref)) continue;
-    const m = he.match(/^(?:משנה\s+)?(.+?)\s+([א-ת]{1,3})(?:[\s:]+([א-ת]{1,3}))?$/);
-    if (!m) continue;
-    return /^Mishnah /.test(ref) ? { book: "משנה " + m[1], place: "פרק " + m[2] } : { book: m[1], place: m[2] + (m[3] ? " " + m[3] : "") };
+    // (גמרא 3ב 1, 30.11.2026, live 16: "מגילה ז ב:יג" was read as the book "מגילה ז"; 12 of 12 in בדיקת-ספר-ומקום.js)
+    if (/^Mishnah /.test(ref)) { const m = he.match(/^משנה\s+(.+?)\s+([א-ת]{1,3})(?::([א-ת]{1,3}))?$/); if (m) return { book: "משנה " + m[1], place: "פרק " + m[2] + (m[3] ? " משנה " + m[3] : "") }; continue; }
+    const m = he.match(/^(.+?)\s+([א-ת]{1,3})\s+([אב])(?::[א-ת]{1,3})?$/);
+    if (m) return { book: m[1], place: m[2] + (m[3] === "ב" ? ":" : ".") };
   }
   return null;
 }
@@ -4138,7 +4165,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const mat = read.map((x) => "<source name=\"ספריא\" place=\"" + x.heRef.replace(/"/g, "״") + "\">\n" + x.text + "\n</source>").join("\n");
   const halSys = sys + "\n\n" +
     "<task>לפניך לשון מספרי הלכה שנמצאו לשאלת החבר. הראשונים הם השולחן ערוך, והמשנה ברורה עליו. ענה רק מתוך הלשון הזו.</task>\n<rules>\n" +
-    "1. בדוק בשקט שהמקור עוסק באותו מקרה בדיוק: אותה תפילה או ברכה, אותו יום, אותו שלב. מקור על עניין אחר אינו תשובה, גם אם יש בו מילים דומות.\n" +
+    "1. בדוק בשקט שהמקור עוסק באותו מקרה בדיוק: אותה תפילה או ברכה, אותו יום, אותו שלב. מקור על עניין אחר אינו תשובה, גם אם יש בו מילים דומות. ראש חודש ושבת הם מקרים שונים, וכך גם תפילה וברכת המזון: דין של אחד מהם אינו תשובה על השני.\n" +
     "2. המשפט הראשון: הדין, במילים פשוטות. מיד אחריו לשון המקור במרכאות ״…״, עד 20 מילים, מועתקת כמו שהיא, והמקום בסוגריים כפי שהוא כתוב ב-place.\n" +
     "3. כשיש במקור חילוק (נזכר לפני או אחרי, עקר רגליו או לא, ביום או בלילה, ספק או ודאי), כתוב כל צד בשורה קצרה משלו.\n" +
     "4. ״הגה״ בתוך סעיף שנקרא היא דברי הרמ״א, והיא תמיד נכנסת לתשובה כשהיא מוסיפה, מסייגת או חולקת: ״והרמ״א כתב: ״…״ (המקום)״. כשהרמ״א חולק על המחבר, כתוב את שתי הדעות, ובסוף: ״ספרדים נוהגים כמחבר, ואשכנזים כרמ״א״. כשהמשנה ברורה מוסיף, משפט אחד: ״במשנה ברורה: …״, עם המקום.\n" +

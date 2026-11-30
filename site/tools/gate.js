@@ -16,7 +16,7 @@ const runA = (cmd, args) => new Promise((res) => {
 const T = (f) => runA(process.execPath, [path.join(here, "tests", f)]);
 (async () => {
 const [tests, recent, inPlace, mailLink, rules, smartRefs, aiClean, registry, sqlPrivacy, check] = await Promise.all([
-  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("table-registry.js"), T("sql-privacy.js"),
+  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("ai-book-place.js"), T("table-registry.js"), T("sql-privacy.js"),
   runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
 
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
