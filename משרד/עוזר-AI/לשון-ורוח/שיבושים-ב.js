@@ -126,6 +126,8 @@ function alignSegments(answer, read, opt = {}) {
     // what changes, word by word: a protected word that is not in the source run blocks the replacing
     const touched = aw.filter((w) => !srcRun.map(fin).includes(fin(w)));
     const blocked = touched.some((w) => PROTECT.test(w));
+    // a telling ("כתוב ש…") that differs from the source only by words that join ("הם", "של", "כי") is the answer's own phrasing: no flag
+    if (!quoted && touched.every((w) => /^(?:ו?(?:הם|הן|הוא|היא|זה|זו|של|כי|את|עם|על|אל|גם|רק|כל|אשר|ש|ה|ו|ב|ל|כ|מ)|.{1,2})$/.test(w))) continue;
     // only a quote is given back in the source's words; "כתוב ש…" is the answer's own telling, and only flagged
     out.push({ from: seg, to: flat(srcRun), ratio: +best.r.toFixed(2), action: quoted && best.r <= REPLACE && !blocked ? "replace" : "flag" });
   }
