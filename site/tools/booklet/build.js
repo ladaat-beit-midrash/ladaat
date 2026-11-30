@@ -8,7 +8,7 @@
 //      node site\tools\booklet\build.js --content <קובץ התוכן> [--month ...] [--out <pdf>] [--issue 1] [--html]
 //      כל ציטוט («שם|ציטוט») נבדק מילה במילה מול ההודעות של אותו כותב בחודש. ציטוט אחד שלא נמצא, והחוברת לא נבנית.
 // הסינון כמו digest_source: פורום פתוח, לא קבוע, לא לנשואים, לא מעגל, בלי תגית נשואים ובלי תגית סגורה, בלי הודעות AI, מחוקות או מוסתרות.
-// המקור כרגע: סביבת הניסיון (api.js מסרב לאתר החי). לחי: המנהל מחבר מקור קריאה בלבד.
+// המקור: אתר הניסיון (api.js מסרב לאתר החי), או עם --backup הגיבוי הלילי של האתר החי שעל המחשב. לחוברת שמופצת: --backup.
 const fs = require("fs"), path = require("path");
 const { STAGING, sql, ROOT } = require("../staging/api.js");
 const { chromium } = require(path.join(ROOT, "site", "tools", "e2e", "node_modules", "playwright-core"));
@@ -49,7 +49,29 @@ const godName = (() => {
 })();
 
 // ---------- הנתונים ----------
+// --backup: מהגיבוי הלילי של האתר החי שעל המחשב (בלי גישה לאתר), במקום מאתר הניסיון, שיש בו גם נתוני בדיקה.
+// אותו סינון כמו בשאילתה שלמטה, ונקראות רק הטבלאות והשדות שהיא קוראת. שדה פרטיות חסר = המקום לא נכנס.
+function loadBackup(m) {
+  const home = process.env.LADAAT_BACKUP_DIR || path.join(require("os").homedir(), "לדעת-גיבויים");
+  const need = ["posts", "threads", "spaces", "categories", "profiles", "reactions"];
+  const name = fs.readdirSync(home).filter((n) => /^\d{4}-\d\d-\d\d_/.test(n) && need.every((t) => fs.existsSync(path.join(home, n, "data", "public." + t + ".jsonl")))).sort().pop();
+  if (!name) throw new Error("אין גיבוי ב-" + home);
+  const table = (t) => fs.readFileSync(path.join(home, name, "data", "public." + t + ".jsonl"), "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l));
+  const cats = table("categories"), closed = new Set(cats.filter((c) => c.married_only !== false || c.restricted !== false).map((c) => c.name));
+  const spaces = new Set(table("spaces").filter((x) => x.kind === "forum" && x.is_public === true && x.fixed === false && x.married_only === false && x.circle === null && x.deleted_at === null).map((x) => x.id));
+  const threads = new Map(table("threads").filter((t) => t.deleted_at === null && !(t.tags || []).some((g) => closed.has(g))).map((t) => [t.id, t]));
+  const names = new Map(table("profiles").map((p) => [p.id, p.name || ""]));
+  const reacts = new Map();
+  for (const r of table("reactions")) { const o = reacts.get(r.post_id) || {}; o[r.emoji] = (o[r.emoji] || 0) + 1; reacts.set(r.post_id, o); }
+  const posts = table("posts");
+  const inMonth = new Set(posts.filter((p) => { const d = new Date(p.created_at); return d >= m.from && d < m.to && spaces.has(p.space_id) && threads.has(p.thread_id); }).map((p) => p.thread_id));
+  console.log("המקור: הגיבוי " + name);
+  return posts.filter((p) => inMonth.has(p.thread_id) && p.deleted === false && p.hidden_at === null && String(p.text || "").trim())
+    .map((p) => ({ id: p.id, thread_id: p.thread_id, title: threads.get(p.thread_id).title, tags: threads.get(p.thread_id).tags, author: names.get(p.author) || "", by_ai: p.by_ai, created_at: p.created_at, text: p.text, quote: p.quote, reacts: reacts.get(p.id) || {} }))
+    .sort((a, b) => a.thread_id.localeCompare(b.thread_id) || new Date(a.created_at) - new Date(b.created_at));
+}
 async function load(m) {
+  if (has("backup")) return loadBackup(m);
   const q = `
     with t as (
       select distinct th.id from posts po join threads th on th.id = po.thread_id join spaces sp on sp.id = po.space_id
