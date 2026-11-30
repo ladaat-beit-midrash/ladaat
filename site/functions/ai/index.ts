@@ -2075,7 +2075,7 @@ Deno.serve(async (req) => {
         const oSys = sys.replace(TRIAGE_NOTE, "") + "\n\nגם כשנשאלת רק ״איפה״, כתוב את המקום, ובשתיים או שלוש שורות מה כתוב בו בעניין שנשאל.\nכשהשאלה מניחה פרט (מקום בספר, מחבר, קרבה בין אנשים, מספר) והמקורות שלפניך אומרים אחרת, פתח בתיקון: ״לא כך: …״, בלשון המקור. כשהמקורות אינם מזכירים את הפרט כלל, אל תבנה עליו: כתוב ״לא מצאתי שכך כתוב.״";
         // (the blind scan, 30.11.2026) the router left the book empty ("המשנה הראשונה במסכת ברכות") or added a part ("ליקוטי מוהרן חלק א"):
         // the tractate from the member's own words, and the book again without its part
-        let ob = String(d?.otz?.book || "").trim(), op = String(d?.otz?.place || "").trim();
+        let ob = String(d?.otz?.book || "").trim(), op = String(d?.otz?.place || "").trim(), noRead = "";
         if (/^(?:ש״?ס|שס|גמרא|תלמוד)$/.test(ob.replace(/"/g, "״"))) {
           const sq = String(d?.otz?.q || "").trim() || askSubject(mineText);
           dbgQ = "ש״ס: " + sq;
@@ -2092,11 +2092,24 @@ Deno.serve(async (req) => {
           if (m) { ob = (/(?:^|\s)ב?ה?משנה(?=\s|$)/.test(mineText) && !/גמרא|(?:^|\s)דף(?=\s)/.test(mineText) ? "משנה " : "") + m[1]; if (!op && /הראשונה|בתחילת|ריש/.test(mineText)) op = "פרק א"; }
         }
         ({ book: ob, place: op } = splitBookPlace(ob, op));
+        // the member's own words, by the locator (שכבה 4): a daf or a mishna he wrote wins over the router's guess; past the end of the tractate,
+        // the honest end and nothing read; the Yerushalmi is never read as the Bavli
+        const pr = REF.parseRef(mineText);
+        let refKey = "";
+        if (pr?.book && pr.key && !pr.yer) {
+          if (pr.beyond) {
+            const endK = String(REF.END[pr.book] || ""), heN = (n: number) => { let o = ""; for (const [v, ch] of [[400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"], [90, "צ"], [80, "פ"], [70, "ע"], [60, "ס"], [50, "נ"], [40, "מ"], [30, "ל"], [20, "כ"], [10, "י"], [9, "ט"], [8, "ח"], [7, "ז"], [6, "ו"], [5, "ה"], [4, "ד"], [3, "ג"], [2, "ב"], [1, "א"]] as [number, string][]) while (n >= v) { if (n === 15) { o += "טו"; n = 0; break; } if (n === 16) { o += "טז"; n = 0; break; } o += ch; n -= v; } return o; };
+            const em = endK.match(/^p?(\d+)([ab])?$/);
+            noRead = em ? (/^משנה /.test(pr.book) ? "ב״" + pr.book + "״ יש " + heN(+em[1]) + " פרקים, ואין בה פרק " + heN(+String(pr.key).replace(/^p(\d+).*$/, "$1")) + "."
+              : "במסכת " + pr.book + " אין דף " + heN(+String(pr.key).replace(/\D/g, "")) + ". היא מסתיימת בדף " + heN(+em[1]) + (em[2] === "b" ? " עמוד ב" : "") + ".") : "";
+          } else { ob = pr.book; refKey = String(pr.key).replace(/m\d+$/, ""); if (!op) op = /^p/.test(pr.key) ? "פרק " + pr.key.replace(/^p(\d+).*$/, "$1") : String(pr.key); }
+        } else if (pr?.yer && !ob) ob = "תלמוד ירושלמי " + String(pr.book).replace(/^ירושלמי\s+/, "");
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
         const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : "";
-        let oa = await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus }, pkind === "postChat");
+        let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
+          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
         // (ניתוב 1ב, 30.11.2026: the board's order, the library and then Sefaria) a book or place not found: Sefaria's search, before the honest words
         if (/^(?:לא מצאתי באוצריא ספר בשם|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי)/.test(oa.text)) {
@@ -3030,7 +3043,7 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
   const path = otzBookPath(B, cat, book);
   if (!path) return none("לא מצאתי באוצריא ספר בשם ״" + book.slice(0, 60) + "״. אפשר לכתוב את שמו המלא?");
   const title = path.split("/").pop()!.replace(/\.txt$/, "");
-  let ref = otzPlaceKey(path, place);
+  let ref = opts?.ref && /^(?:\d{1,3}[ab]?|p\d{1,3})$/.test(opts.ref) ? String(opts.ref) : otzPlaceKey(path, place);
   // the Tanya's part (מחשבה 2, 30.11.2026): by the part named in the place, or by the book's name; "תניא" alone is Likkutei Amarim
   if (ref && path === OTZ_TANYA && /^q\d+$/.test(ref)) {
     const pl = otzNorm(place), byPlace = /שער היחוד|שהיוא/.test(pl) ? 2 : /אגרת התשובה|אגהת/.test(pl) ? 3 : /אגרת הקו?דש|אגהק/.test(pl) ? 4 : /קונטרס אחרון/.test(pl) ? 5 : 0;
@@ -3508,6 +3521,67 @@ async function conceptCentral(admin: any, q: string): Promise<{ material: string
 }
 // (גמרא 5, 30.11.2026) "מי אמר ׳לבסומי בפוריא׳?": the saying searched in the Talmud and the Mishnah only; the first place that is the text
 // itself (not a commentary), as a book and a place for the library ("מגילה ז ב" → "מגילה", "ז ב")
+// ---------- מאתר המקום, שכבה 4 (גמרא ומשנה, 0805e30; 46 ניסוחים ו-5 של בודק א): מדברי החבר עצמו ← ספר ומפתח לאוצריא ----------
+// { book, key, beyond?, yer? }: key "2a"/"2b", "2" (both sides), "p1" a chapter, "p1m2" a chapter and a mishna. beyond: past the end of the tractate
+// (סוף-מסכתות.json, from the library itself), nothing is read. yer: the Yerushalmi, never given to the Bavli
+const REF = (() => {
+  const END: Record<string, string> = {"משנה ברכות":"p9","משנה פאה":"p8","משנה דמאי":"p7","משנה כלאים":"p9","משנה שביעית":"p10","משנה תרומות":"p11","משנה מעשרות":"p5","משנה מעשר שני":"p5","משנה חלה":"p4","משנה ערלה":"p3","משנה ביכורים":"p4","משנה שבת":"p24","משנה עירובין":"p10","משנה פסחים":"p10","משנה שקלים":"p8","משנה יומא":"p8","משנה סוכה":"p5","משנה ביצה":"p5","משנה ראש השנה":"p4","משנה תענית":"p4","משנה מגילה":"p4","משנה מועד קטן":"p3","משנה חגיגה":"p3","משנה יבמות":"p16","משנה כתובות":"p13","משנה נדרים":"p11","משנה נזיר":"p9","משנה סוטה":"p9","משנה גיטין":"p9","משנה קידושין":"p4","משנה בבא קמא":"p10","משנה בבא מציעא":"p10","משנה בבא בתרא":"p10","משנה סנהדרין":"p11","משנה מכות":"p3","משנה שבועות":"p8","משנה עדיות":"p8","משנה עבודה זרה":"p5","משנה אבות":"p6","משנה הוריות":"p3","משנה זבחים":"p14","משנה מנחות":"p13","משנה חולין":"p12","משנה בכורות":"p9","משנה ערכין":"p9","משנה תמורה":"p7","משנה כריתות":"p6","משנה מעילה":"p6","משנה תמיד":"p7","משנה מדות":"p5","משנה קינים":"p3","משנה כלים":"p30","משנה אהלות":"p18","משנה נגעים":"p14","משנה פרה":"p12","משנה טהרות":"p10","משנה מקואות":"p10","משנה נדה":"p10","משנה מכשירין":"p6","משנה זבים":"p5","משנה טבול יום":"p4","משנה ידים":"p4","משנה עוקצים":"p3","ברכות":"64a","שבת":"157b","עירובין":"105a","פסחים":"121b","ראש השנה":"35a","יומא":"88a","סוכה":"56b","ביצה":"40b","תענית":"31a","מגילה":"32a","מועד קטן":"29a","חגיגה":"27a","יבמות":"122b","כתובות":"112b","נדרים":"91b","נזיר":"66b","סוטה":"49b","גיטין":"90b","קידושין":"82b","בבא קמא":"119b","בבא מציעא":"119a","בבא בתרא":"176b","סנהדרין":"113b","מכות":"24b","שבועות":"49b","עבודה זרה":"76b","הוריות":"14a","זבחים":"120b","מנחות":"110a","חולין":"142a","בכורות":"61a","ערכין":"34a","תמורה":"34a","כריתות":"28b","מעילה":"22a","תמיד":"33b","נדה":"73a"};
+const BAVLI = Object.keys(END).filter((k) => !/^משנה /.test(k));
+const MISH = Object.keys(END).filter((k) => /^משנה /.test(k)).map((k) => k.slice(5));
+// כינויים וכתיבים, אחרי הסרת גרשיים: כל אחד לשם התקני
+const ALIAS: Record<string, string> = { בק: "בבא קמא", במ: "בבא מציעא", בב: "בבא בתרא", עז: "עבודה זרה", רה: "ראש השנה", מוק: "מועד קטן",
+  "בבא קמה": "בבא קמא", "בבה קמא": "בבא קמא", "בבא מציאה": "בבא מציעא", "בבה מציעא": "בבא מציעא", "בבא בטרא": "בבא בתרא",
+  ברכת: "ברכות", עירובים: "עירובין", פסחיים: "פסחים", קדושין: "קידושין", גטין: "גיטין", סנהדרן: "סנהדרין", חלין: "חולין", "פרקי אבות": "אבות" };
+const G: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
+const num = (s: string): number => /^\d+$/.test(s) ? +s : [...s].reduce((n, c) => n + (G[c] || 0), 0);
+const ORD: Record<string, number> = { הראשונה: 1, הראשון: 1, השנייה: 2, השניה: 2, השני: 2, השלישית: 3, השלישי: 3, הרביעית: 4, הרביעי: 4, החמישית: 5, החמישי: 5,
+  השישית: 6, השישי: 6, השביעית: 7, השביעי: 7, השמינית: 8, השמיני: 8, התשיעית: 9, התשיעי: 9, העשירית: 10, העשירי: 10 };
+const ORDW = Object.keys(ORD).join("|");
+const sideKey = (k: string): number => { const m = k.match(/^(\d+)([ab])$/); return m ? +m[1] * 2 + (m[2] === "b" ? 1 : 0) : 0; };
+
+function parseRef(text: string): { book?: string; key?: string | null; beyond?: boolean; yer?: boolean } | null {
+  const t = " " + String(text).replace(/[֑-ׇ]/g, "").replace(/["״׳'`]/g, "").replace(/[,?!()]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  // the tractate: the longest name or alias, with an optional ב/ה/ו in front ("בברכות", "ובבא קמא")
+  const names: string[] = [...BAVLI, ...MISH, ...Object.keys(ALIAS)].sort((a, b) => b.length - a.length);
+  let tr = "", at = -1, len = 0;
+  for (const n of names) {
+    const m = t.match(new RegExp("\\s(?:ו?ב|ה|ו)?(" + n + ")(?=[\\s.:])"));
+    if (m) { tr = ALIAS[n] || n; at = m.index + m[0].length; len = m[0].length; break; }
+  }
+  if (!tr) return null;
+  const before = t.slice(0, at - len), after = t.slice(at);
+  const yer = /ירושלמי|(?:^|\s)ירוש(?:\s|$)/.test(t);
+  // a commentator anywhere before the tractate, with a prefix letter too ("מה רש״י אומר בב״מ", "בתוס׳ ברכות")
+  const comm = (before.match(/(?:^|\s)[ובה]?(רשי|תוספות|תוס)(?=\s|$)/) || [])[1];
+  // a daf: "דף" or a side mark (. : עא עב עמוד) after the tractate. Without one, and with "משנה", "פרק" or "X:Y", it is the Mishna
+  const dafM = after.match(/^\s*(?:דף\s+)?([א-ת]{1,3}|\d{1,3})(?:\s*([.:])|\s+(?:עמוד\s+|ע)([אב])(?=\s)|\s+([אב])(?=\s))?/);
+  const pairM = after.match(/^\s*(?:פרק\s+)?([א-ת]{1,2}|\d{1,2})\s*(?::|\s+משנה\s+|\s+מ|\s+)([א-ת]{1,2}|\d{1,2})(?=\s)/);
+  const pmM = after.match(/^\s*פ([א-ת]{1,2})\s+מ([א-ת]{1,2})(?=\s)/);                       // פ״א מ״ב
+  const ordM = t.match(new RegExp("(משנה|הפרק|פרק)\\s+(" + ORDW + ")"));
+  const colonPair = /^\s*[א-ת]{1,2}:[א-ת]{1,2}\s/.test(after);   // "א:ב" is a chapter and a mishna, never a daf
+  const isMish = colonPair || !/(?:^|\s)דף\s/.test(t) && !/\s(?:עמוד|עא|עב)\s/.test(t) && !(dafM && dafM[2]) &&
+    (/(?:^|\s)ה?ב?משנה(?:\s|$)/.test(t) || /(?:^|\s)פרק\s/.test(after.slice(0, 8)) || pmM || (pairM && /^\s*[א-ת]{1,2}:[א-ת]{1,2}\s/.test(after)) || !BAVLI.includes(tr));
+  if (yer) return { yer: true, book: "ירושלמי " + tr, key: null };
+  if (isMish) {
+    const book = "משנה " + tr, last = num(String(END[book] || "p0").slice(1));
+    let p = 0, m = 0;
+    if (pmM) { p = num(pmM[1]); m = num(pmM[2]); }
+    else if (ordM) { if (ordM[1] === "משנה") { p = 1; m = ORD[ordM[2]]; } else p = ORD[ordM[2]]; }
+    else if (pairM) { p = num(pairM[1]); m = num(pairM[2]); }
+    else { const c = after.match(/^\s*(?:פרק\s+)?([א-ת]{1,2}|\d{1,2})(?=\s)/); if (c) p = num(c[1]); }
+    if (!p && /ריש|תחילת|בתחילת/.test(t)) p = 1;
+    if (!p) return { book, key: null };
+    return { book, key: "p" + p + (m ? "m" + m : ""), ...(p > last ? { beyond: true } : {}) };
+  }
+  const book = comm ? (comm === "רשי" ? "רשי" : "תוספות") + " על " + tr : tr;
+  if (!dafM || !num(dafM[1])) return /ריש|תחילת/.test(t) ? { book, key: "2a" } : { book, key: null };
+  const n = num(dafM[1]), side = dafM[2] === ":" || dafM[3] === "ב" || dafM[4] === "ב" ? "b" : dafM[2] === "." || dafM[3] === "א" || dafM[4] === "א" ? "a" : "";
+  const key = n + side, endK = sideKey(END[tr] || "0a");
+  return { book, key, ...(sideKey(n + (side || "a")) > endK ? { beyond: true } : {}) };
+}
+
+  return { parseRef, END };
+})();
 // (גמרא 3ב 2, בודק א, 30.11.2026, live: "מגילה ז" was sent as a book) a daf or a mishna glued to the book is split off: the longest tractate
 // name at the start, then the place. A book that is not a tractate is left as it is. 12 of 12 in בדיקת-פיצול-ספר.js
 const BAVLI_TR: string[] = ["ברכות","שבת","עירובין","פסחים","ראש השנה","יומא","סוכה","ביצה","תענית","מגילה","מועד קטן","חגיגה","יבמות","כתובות","נדרים","נזיר","סוטה","גיטין","קידושין","בבא קמא","בבא מציעא","בבא בתרא","סנהדרין","מכות","שבועות","עבודה זרה","הוריות","זבחים","מנחות","חולין","בכורות","ערכין","תמורה","כריתות","מעילה","תמיד","נדה"];
