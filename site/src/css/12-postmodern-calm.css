@@ -662,3 +662,19 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 #main .filter-drawer .forum-tabs { margin: 0 !important; }
 #main .filter-drawer .tagbar { padding: 2px 0 4px; }
 @media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
+
+/* reading with no network, on this computer (Moshe 6.12.2026): three ways as the site's choices (rule 16א): quiet on a very light sky with
+   no line; the chosen one bold and blue, with a blue line, never filled. Under "מלא" a thin gold line beside the privacy note */
+.off-ways { display: block; }
+.off-ways-head { font-weight: 500; margin: 0 0 6px; }
+.off-ways .mood-pick button { border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: 999px; padding: 4px 13px; font-size: .84rem; }
+.off-ways .mood-pick button[aria-pressed="true"] { border-color: var(--accent); background: transparent; font-weight: 600; }
+.off-ways > small { display: block; margin-top: 6px; }
+.off-full-note { margin: 8px 0 0; padding: 1px 10px 1px 0; border-inline-start: 2px solid var(--gilt); font-size: .86rem; color: var(--ink); }
+.off-full-note small { display: block; color: var(--muted); margin-top: 3px; }
+/* "זה מחשב משותף?": a quiet line at the bottom of the screen, once, in a new browser; not a window */
+.shared-ask { position: fixed; inset-inline: 24px; bottom: 18px; z-index: 40; max-width: 760px; margin-inline: auto; background: var(--surface); border-top: 1px solid var(--gilt); padding: 11px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; box-shadow: 0 6px 18px rgba(35, 64, 94, .08); }
+.shared-ask b { font-weight: 600; color: var(--accent); }
+.shared-ask span { color: var(--muted); font-size: .84rem; flex: 1 1 280px; }
+.shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
+.shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

@@ -1292,7 +1292,13 @@
   // The sign-in itself stays where the database library keeps it; nothing else (no key, no token) is written here.
   var OFF_DB = "ladaat-offline", OFF_STORE = "copy", OFF_DAYS = 30, OFF_MAX_POSTS = 20000, OFF_FLAG = "ladaat-offline-off";
   var offlineNow = false, offT = null, offDirty = false, backT = null;
-  function offOn() { return storeGet(OFF_FLAG) !== "1" && typeof indexedDB !== "undefined"; }
+  // the three ways of this browser (Moshe 6.12.2026): "off" (לא לשמור כאן: nothing of the content stays here), "light" (קל: the copy and
+  // the archive of the last months, text only; the default, as before) and "full" (מלא: everything the member may read, of every time, with
+  // its files and pictures). Kept per browser (OFF_MODE); the older switch (OFF_FLAG "1") still reads as "off"
+  var OFF_MODE = "ladaat-offline-mode";
+  function offMode() { var m = storeGet(OFF_MODE); return m === "off" || m === "light" || m === "full" ? m : storeGet(OFF_FLAG) === "1" ? "off" : "light"; }
+  function offOn() { return offMode() !== "off" && typeof indexedDB !== "undefined"; }
+  function offFull() { return offMode() === "full" && typeof indexedDB !== "undefined"; }
   // opened at whatever version it is; a database that lacks its store (an interrupted first opening) is opened once more, one version up
   function offDb(up) {
     return new Promise(function (ok, no) {
@@ -1358,6 +1364,109 @@
   function offClear() {
     clearTimeout(offT); offT = null; offDirty = false;
     try { indexedDB.deleteDatabase(OFF_DB); } catch (e) {}
+    filesClear(true);
+  }
+  // ---------- the kept files of "מלא", and the bug flag's waiting pictures (6.12.2026) ----------
+  // One more IndexedDB ("ladaat-offline-files"): "f" holds the files of the messages, by their ref ("files:<path>"), "s" the pictures of
+  // bug reports not sent yet, by their place. Each is kept as bytes, sealed with the code lock's key when the lock is on (and not kept at
+  // all while the lock is closed). Only "מלא" keeps files; "קל" keeps only the waiting pictures; "לא לשמור כאן" keeps nothing.
+  var FILES_DB = "ladaat-offline-files", FILES_MAX = 1e9, keptUrls = {}, filesT = null, filesBusy = false;
+  function filesDb() {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open(FILES_DB, 1);
+      r.onupgradeneeded = function () { ["f", "s"].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }); };
+      r.onsuccess = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; r.onblocked = function () { no(new Error("blocked")); };
+    });
+  }
+  function filesDo(store, mode, fn) {
+    return filesDb().then(function (db) {
+      return new Promise(function (ok, no) {
+        var tx = db.transaction(store, mode), out = fn(tx.objectStore(store));
+        tx.oncomplete = function () { db.close(); ok(out && "result" in out ? out.result : undefined); };
+        tx.onerror = tx.onabort = function () { db.close(); no(tx.error); };
+      });
+    });
+  }
+  async function bytesSeal(blob) {
+    var buf = await blob.arrayBuffer();
+    if (!lockConf) return { t: blob.type, b: buf };
+    if (!vaultKey) return null;
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    return { t: blob.type, iv: iv, c: await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, vaultKey, buf) };
+  }
+  async function bytesOpen(rec) {
+    if (!rec) return null;
+    if (rec.b) return new Blob([rec.b], { type: rec.t || "" });
+    if (!rec.c || !vaultKey) return null;
+    return new Blob([await crypto.subtle.decrypt({ name: "AES-GCM", iv: rec.iv }, vaultKey, rec.c)], { type: rec.t || "" });
+  }
+  // "off": everything goes (the database itself); "light": the files go, the waiting pictures stay
+  function filesClear(all) {
+    Object.keys(keptUrls).forEach(function (k) { try { URL.revokeObjectURL(keptUrls[k]); } catch (e) {} }); keptUrls = {};
+    if (typeof indexedDB === "undefined") return;
+    if (all) { try { indexedDB.deleteDatabase(FILES_DB); } catch (e) {} return; }
+    filesDo("f", "readwrite", function (st) { st.clear(); }).catch(function () {});
+  }
+  // a kept file, as an address of this page (or null)
+  function keptFile(ref) {
+    if (keptUrls[ref]) return Promise.resolve(keptUrls[ref]);
+    if (!offFull()) return Promise.resolve(null);
+    return filesDo("f", "readonly", function (st) { return st.get(ref); }).then(bytesOpen).then(function (b) {
+      if (!b) return null;
+      return (keptUrls[ref] = URL.createObjectURL(b));
+    }, function () { return null; });
+  }
+  async function keepFile(ref, url) {
+    if (!offFull() || keptUrls[ref]) return;
+    try {
+      var have = await filesDo("f", "readonly", function (st) { return st.count(ref); });
+      if (have) return;
+      var r = await fetch(url); if (!r.ok) return;
+      var rec = await bytesSeal(await r.blob());
+      if (rec && offFull()) await filesDo("f", "readwrite", function (st) { st.put(rec, ref); });
+    } catch (e) { if (/quota/i.test(String(e && (e.name + e.message)))) logFail("offline files full", e); }
+  }
+  // "מלא": every file of every message the page or its archive holds is kept, one by one, at an idle moment, up to 1GB
+  function filesSoon() {
+    if (!offFull() || filesT || filesBusy) return;
+    filesT = setTimeout(function () { filesT = null; var run = function () { filesSync().catch(function () { filesBusy = false; }); }; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 30000 }); else run(); }, 20000);
+  }
+  async function filesSync() {
+    if (!offFull() || offlineNow || !raw || !meNow) return;
+    filesBusy = true;
+    var refs = {}, total = 0, add = function (p) { (p && p.files || []).forEach(function (a) { if (a && a.path) refs["files:" + a.path] = a.size || 0; }); };
+    raw.posts.forEach(add);
+    var a = await archRead(String(meNow)).catch(function () { return null; });
+    if (a && a.tables && a.tables.posts) a.tables.posts.forEach(add);
+    var have = await filesDo("f", "readonly", function (st) { return st.getAllKeys(); }).catch(function () { return []; }), had = {};
+    (have || []).forEach(function (k) { had[k] = 1; });
+    for (var ref in refs) {
+      if (!offFull() || offlineNow) break;
+      total += refs[ref]; if (total > FILES_MAX) break;
+      if (had[ref]) continue;
+      try { await keepFile(ref, await fileUrl(ref)); } catch (e) {}
+      await new Promise(function (ok) { setTimeout(ok, 300); });   // gently: one file at a time, the site itself first
+    }
+    filesBusy = false;
+  }
+  // the bug flag's picture that did not go: kept here (not in "לא לשמור כאן") until it is sent, then removed
+  async function shotKeep(place, blob) {
+    if (!offOn()) return false;
+    var rec = await bytesSeal(blob); if (!rec) return false;
+    await filesDo("s", "readwrite", function (st) { st.put(rec, place); });
+    return true;
+  }
+  function shotDrop(place) { if (typeof indexedDB === "undefined") return Promise.resolve(); return filesDo("s", "readwrite", function (st) { st.delete(place); }).catch(function () {}); }
+  async function shotsRetry() {
+    if (!offOn() || offlineNow || typeof indexedDB === "undefined") return 0;
+    var keys = await filesDo("s", "readonly", function (st) { return st.getAllKeys(); }).catch(function () { return []; }), sent = 0;
+    for (var i = 0; i < (keys || []).length; i++) {
+      var place = keys[i], b = await filesDo("s", "readonly", function (st) { return st.get(place); }).then(bytesOpen).catch(function () { return null; });
+      if (!b) continue;
+      try { await uploadBugShot(b, place); } catch (e) { if (!/exist|duplicate|409/i.test(String(e && (e.message || e.error)) + (e && e.statusCode || ""))) continue; }
+      await filesDo("s", "readwrite", function (st) { st.delete(place); }).catch(function () {}); sent++;
+    }
+    return sent;
   }
   function fromCopy(c, meId) {
     var r = {};
@@ -1429,9 +1538,22 @@
   // the personal setting: on unless turned off in this browser; turning it off deletes what was kept
   function offlineCopy(on) {
     if (on === undefined) return offOn();
-    if (on) { storeSet(OFF_FLAG, null); offSoon(500); }
-    else { storeSet(OFF_FLAG, "1"); offClear(); }
+    offlineMode(on ? (offMode() === "off" ? "light" : offMode()) : "off");
     return offOn();
+  }
+  // the way of this browser: read, or set. "off" deletes at once everything the site kept here of the content (the copy, its archive,
+  // the files, the bug flag's waiting pictures); "light" deletes the files and keeps the rest; "full" begins keeping everything
+  function offlineMode(m) {
+    if (m === undefined) return offMode();
+    if (m !== "off" && m !== "light" && m !== "full") return offMode();
+    storeSet(OFF_MODE, m); storeSet(OFF_FLAG, m === "off" ? "1" : null);
+    if (m === "off") offClear();
+    else {
+      if (m === "light") filesClear(false);
+      archLast = 0; offSoon(500); archSoon();
+      if (m === "full") filesSoon();
+    }
+    return offMode();
   }
 
   // ---------- the offline archive (13.11.2026, Moshe) ----------
@@ -1461,11 +1583,17 @@
   async function archRoom() {
     try {
       if (!archAsked && navigator.storage && navigator.storage.persist) { archAsked = true; await navigator.storage.persist(); }
-      if (navigator.storage && navigator.storage.estimate) { var e = await navigator.storage.estimate(); archDays = e.quota && e.quota - e.usage < 150e6 ? 30 : 90; }
+      if (navigator.storage && navigator.storage.estimate) {
+        var e = await navigator.storage.estimate(), room = e.quota ? e.quota - e.usage : Infinity;
+        // "מלא": every time there is (36,500 days), while 500MB are free; otherwise as "קל"
+        archDays = room < 150e6 ? 30 : offFull() && room > 500e6 ? 36500 : 90;
+        ARCH_MAX_POSTS = archDays > 90 ? 300000 : 60000;
+      }
     } catch (x) {}
   }
   async function archSync() {
     if (!meNow || offlineNow || !offOn()) return;
+    filesSoon();
     archBusy = true; archLast = Date.now();
     var who = String(meNow), a = await archRead(who).catch(function () { return null; });
     await archRoom();
@@ -2307,7 +2435,7 @@
 
   // to show a file the browser gets a signed link that works for an hour; links are asked for together
   var urls = {}, refused = {}, waiting = {}, flushT = null;
-  function fileUrlNow(ref) { var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
+  function fileUrlNow(ref) { if (keptUrls[ref]) return keptUrls[ref]; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
     return fileUrl(ref).then(function (u) { return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
   }
@@ -2321,6 +2449,11 @@
   function fileUrl(ref) {
     var now = fileUrlNow(ref);
     if (now) return Promise.resolve(now);
+    // "מלא": the kept copy first (it is there also with no network), and a file shown for the first time is kept behind
+    if (offFull() && /^files:/.test(ref)) return keptFile(ref).then(function (k) { return k || signedUrl(ref).then(function (u) { keepFile(ref, u); return u; }); });
+    return signedUrl(ref);
+  }
+  function signedUrl(ref) {
     // a refusal is remembered for a minute only: a member just added to a space can see its files without reloading the page
     if (refused[ref] && Date.now() - refused[ref] < 60000) return Promise.reject(new Error("no access"));
     if (waiting[ref]) return waiting[ref].p;
@@ -2609,7 +2742,7 @@
     vaultWaiters.splice(0).forEach(function (f) { f(); });
     try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

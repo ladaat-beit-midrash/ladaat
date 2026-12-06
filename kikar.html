@@ -4642,6 +4642,22 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 #main .filter-drawer .forum-tabs { margin: 0 !important; }
 #main .filter-drawer .tagbar { padding: 2px 0 4px; }
 @media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
+
+/* reading with no network, on this computer (Moshe 6.12.2026): three ways as the site's choices (rule 16א): quiet on a very light sky with
+   no line; the chosen one bold and blue, with a blue line, never filled. Under "מלא" a thin gold line beside the privacy note */
+.off-ways { display: block; }
+.off-ways-head { font-weight: 500; margin: 0 0 6px; }
+.off-ways .mood-pick button { border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: 999px; padding: 4px 13px; font-size: .84rem; }
+.off-ways .mood-pick button[aria-pressed="true"] { border-color: var(--accent); background: transparent; font-weight: 600; }
+.off-ways > small { display: block; margin-top: 6px; }
+.off-full-note { margin: 8px 0 0; padding: 1px 10px 1px 0; border-inline-start: 2px solid var(--gilt); font-size: .86rem; color: var(--ink); }
+.off-full-note small { display: block; color: var(--muted); margin-top: 3px; }
+/* "זה מחשב משותף?": a quiet line at the bottom of the screen, once, in a new browser; not a window */
+.shared-ask { position: fixed; inset-inline: 24px; bottom: 18px; z-index: 40; max-width: 760px; margin-inline: auto; background: var(--surface); border-top: 1px solid var(--gilt); padding: 11px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; box-shadow: 0 6px 18px rgba(35, 64, 94, .08); }
+.shared-ask b { font-weight: 600; color: var(--accent); }
+.shared-ask span { color: var(--muted); font-size: .84rem; flex: 1 1 280px; }
+.shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
+.shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -7890,6 +7906,22 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
   function calmSlot() { if (calmTaken() || quietNow() || (ui.space !== "__home" && ui.space !== "general") || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
+  // the shared computer's question: asked once per browser; a way chosen in the settings (or the older switch) counts as an answer
+  function sharedAsked() { try { return !!(localStorage.getItem("ladaat-offline-asked") || localStorage.getItem("ladaat-offline-mode") || localStorage.getItem("ladaat-offline-off")); } catch (e) { return true; } }
+  function sharedAsk() {
+    var done = function (way, msg) {
+      try { localStorage.setItem("ladaat-offline-asked", "1"); } catch (e) {}
+      window.LADAAT_DB.offlineMode(way);
+      if (state.me) { prefsOf(state.me).offlineIntro = true; save(); }
+      line.remove(); if (msg) toast(msg);
+    };
+    var line = h("div", { id: "shared-ask", class: "shared-ask", role: "region", "aria-label": "מחשב משותף" },
+      h("b", { text: "זה מחשב משותף?" }),
+      h("span", { text: "אם כן, לא נשמור כאן תוכן לקריאה בלי רשת. אפשר לשנות בכל עת בהגדרות, תחת ״החשבון״." }),
+      h("button", { type: "button", class: "btn-thin", onclick: function () { done("off", "לא נשמר כאן דבר. אפשר לשנות בהגדרות, תחת ״החשבון״."); } }, "כן, משותף"),
+      h("button", { type: "button", class: "link", onclick: function () { done("light"); } }, "לא, הוא שלי"));
+    document.body.appendChild(line);
+  }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -7971,10 +8003,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     }
     // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
     if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && calmSlot()) { var gf = giftQueue.shift(); calmTake(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
-    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
-    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && calmSlot() && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
-      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { calmTake(); pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
-    }
+    // "זה מחשב משותף?" (Moshe 6.12.2026): once in a new browser, a quiet line at the bottom and not a window, in place of the old window
+    // "חדש: מצב אופליין". It is this visit's one thing (calmSlot): when another window came first, it waits for the next visit. Not on the
+    // demo site, not while offline, not in a browser where the way was already chosen (by this line or in the settings)
+    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineMode && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
+      && !sharedAsked() && !document.getElementById("shared-ask") && calmSlot()) { calmTake(); sharedAsk(); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
@@ -12300,6 +12333,31 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     }
     state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
   }
+  // reading with no network, on this computer (Moshe 6.12.2026, "מאשר, תעלה"): three ways, as the site's choices (tags, rule 16א: quiet;
+  // the chosen one bold, blue, with a blue line; never filled). Kept per browser (site/db.js offlineMode): a shared computer is a property
+  // of the computer. "מלא" says plainly what it keeps, and that it may cost in the future; married-only content is never named
+  var OFF_WAYS = [["off", "לא לשמור כאן", "שום דבר מהפורומים ומהשיחות לא נשמר על המחשב הזה. בלי רשת אפשר רק לכתוב, ומה שנכתב יישלח כשהחיבור יחזור."],
+    ["light", "קל", "מה שקראת בחודשים האחרונים נשמר כאן, טקסט בלבד. בלי רשת אפשר לקרוא ולכתוב, והכתיבה נשלחת לבד כשהחיבור חוזר. גם צילום המסך של דיווח בדגל מחכה כאן עד שיישלח."],
+    ["full", "מלא", "כמו ״קל״, ובנוסף כל הקבצים והתמונות, וכל מה שנכתב, גם לפני חודשים רבים."]];
+  function offlineModeRow() {
+    var cur = window.LADAAT_DB.offlineMode(), way = OFF_WAYS.find(function (w) { return w[0] === cur; }) || OFF_WAYS[1];
+    var pick = function (k) {
+      if (k === cur) return;
+      window.LADAAT_DB.offlineMode(k);
+      prefsOf(state.me).offlineIntro = true; save();   // who chose by hand needs no window about it
+      try { localStorage.setItem("ladaat-offline-asked", "1"); } catch (e) {}
+      toast(k === "off" ? "לא נשמר כאן דבר, ומה שנשמר עד עכשיו נמחק מהמחשב הזה." : k === "light" ? "קל: מה שקראת בחודשים האחרונים נשמר כאן." : "מלא: התוכן נשמר כאן ברקע, לאט, כשיש חיבור.");
+      renderMain();
+    };
+    return h("div", { class: "pref off-ways" },
+      h("div", { class: "off-ways-head", text: "קריאה בלי רשת, במחשב הזה" }),
+      h("div", { class: "mood-pick", role: "group", "aria-label": "קריאה בלי רשת" }, OFF_WAYS.map(function (w) {
+        return h("button", { type: "button", "aria-pressed": w[0] === cur ? "true" : "false", onclick: function () { pick(w[0]); } }, w[1]);
+      })),
+      h("small", { text: way[2] }),
+      cur === "full" ? h("p", { class: "off-full-note" }, "כל מה שאתה רשאי לקרוא יישמר על המחשב הזה. במחשב משותף, אל תדליק.",
+        h("small", { text: "בעתיד, כשיתרבו ספסלי בית המדרש, ייתכן שהמסלול המלא יהיה כרוך בעלות." })) : null);
+  }
   function signOutPanel() {
     if (!LIVE) return null;
     var offOk = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
@@ -12312,7 +12370,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       // by the app, a quiet offer of the code lock (Moshe 24.11.2026; 43-code-lock.js), for whoever has not turned it on
       appInstalled() || INSTALL_EVT ? lockOffer() : null,
       // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
-      window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
+      window.LADAAT_DB.offlineMode ? offlineModeRow() : window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
           var on = window.LADAAT_DB.offlineCopy(e.target.checked);
           prefsOf(state.me).offlineIntro = true; save();   // who chose by hand needs no window about it
@@ -24814,22 +24872,33 @@ function renderThreadBody(s, t) {
     var up = function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b, place), 20000).catch(function (e) { if (/exist|duplicate|409/i.test(String(e && (e.message || e.error)) + (e && e.statusCode || ""))) return "bugshots:" + place; throw e; }); };
     blob.then(function (b) {
       return up(b).catch(function () { return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return up(b); }); })
-        .catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); if (state.me === me) bfUnsent(b, up); });
+        .catch(function (e) {
+          bfNote("צילום המסך לא הצליח: " + (e && e.message || e));
+          // kept on this computer until it is sent (Moshe 6.12.2026), also if the page closes: sent by itself when the connection returns,
+          // or at the next visit (bfShotsLater). Not with "לא לשמור כאן" (site/db.js shotKeep), where it lives in this page only, as before
+          var kept = window.LADAAT_DB.shotKeep ? window.LADAAT_DB.shotKeep(place, b).catch(function () { return false; }) : Promise.resolve(false);
+          kept.then(function (k) { if (state.me === me) bfUnsent(b, up, k, place); });
+        });
     }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
   }
   // the picture did not go, even after the quiet try more: said at the top, as a message that did not go (35: save-state is-unsent), with
   // a blue "לנסות שוב" that sends the picture kept here; the report itself is already in (Moshe 23.11.2026)
-  function bfUnsent(b, up) {
+  // kept: the picture waits on this computer (site/db.js shotKeep) and goes by itself when the connection returns, so the line says that
+  function bfUnsent(b, up, kept, place) {
     var old = document.getElementById("bf-unsent"); if (old) old.remove();
-    var again = h("button", { type: "button", class: "again", text: "לנסות שוב", onclick: function () {
+    var again = h("button", { type: "button", class: "again", text: kept ? "לנסות עכשיו" : "לנסות שוב", onclick: function () {
       again.disabled = true;
-      up(b).then(function () { box.remove(); toast("נשלח, תודה"); }, function () { again.disabled = false; });
+      up(b).then(function () { box.remove(); toast("נשלח, תודה"); if (kept && place && window.LADAAT_DB.shotDrop) window.LADAAT_DB.shotDrop(place); }, function () { again.disabled = false; });
     } });
     var box = h("div", { id: "bf-unsent", class: "save-state is-unsent bf-ui", role: "alert" },
-      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: "אפשר לנסות שוב, בבקשה." }), again,
-      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); } }));
+      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: kept ? "הוא שמור כאן, ויישלח לבד כשהחיבור יחזור." : "אפשר לנסות שוב, בבקשה." }), again,
+      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); if (kept && place && window.LADAAT_DB.shotDrop) window.LADAAT_DB.shotDrop(place); } }));
     document.body.appendChild(box);
   }
+  // the pictures that waited on this computer go when the connection returns, and once a little after every visit begins
+  function bfShotsLater() { if (LIVE && state.me && window.LADAAT_DB.shotsRetry) window.LADAAT_DB.shotsRetry().catch(function () {}); }
+  window.addEventListener("online", function () { setTimeout(bfShotsLater, 3000); });
+  setTimeout(bfShotsLater, 25000);
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
   function bugShotOf(c) {
     if (c.shot) return Promise.resolve(c.shot);

@@ -106,6 +106,31 @@
     }
     state.me = null; save(); var open = ui.aiOpen; ui = freshUI(); ui.aiOpen = open; render(); toTop();
   }
+  // reading with no network, on this computer (Moshe 6.12.2026, "מאשר, תעלה"): three ways, as the site's choices (tags, rule 16א: quiet;
+  // the chosen one bold, blue, with a blue line; never filled). Kept per browser (site/db.js offlineMode): a shared computer is a property
+  // of the computer. "מלא" says plainly what it keeps, and that it may cost in the future; married-only content is never named
+  var OFF_WAYS = [["off", "לא לשמור כאן", "שום דבר מהפורומים ומהשיחות לא נשמר על המחשב הזה. בלי רשת אפשר רק לכתוב, ומה שנכתב יישלח כשהחיבור יחזור."],
+    ["light", "קל", "מה שקראת בחודשים האחרונים נשמר כאן, טקסט בלבד. בלי רשת אפשר לקרוא ולכתוב, והכתיבה נשלחת לבד כשהחיבור חוזר. גם צילום המסך של דיווח בדגל מחכה כאן עד שיישלח."],
+    ["full", "מלא", "כמו ״קל״, ובנוסף כל הקבצים והתמונות, וכל מה שנכתב, גם לפני חודשים רבים."]];
+  function offlineModeRow() {
+    var cur = window.LADAAT_DB.offlineMode(), way = OFF_WAYS.find(function (w) { return w[0] === cur; }) || OFF_WAYS[1];
+    var pick = function (k) {
+      if (k === cur) return;
+      window.LADAAT_DB.offlineMode(k);
+      prefsOf(state.me).offlineIntro = true; save();   // who chose by hand needs no window about it
+      try { localStorage.setItem("ladaat-offline-asked", "1"); } catch (e) {}
+      toast(k === "off" ? "לא נשמר כאן דבר, ומה שנשמר עד עכשיו נמחק מהמחשב הזה." : k === "light" ? "קל: מה שקראת בחודשים האחרונים נשמר כאן." : "מלא: התוכן נשמר כאן ברקע, לאט, כשיש חיבור.");
+      renderMain();
+    };
+    return h("div", { class: "pref off-ways" },
+      h("div", { class: "off-ways-head", text: "קריאה בלי רשת, במחשב הזה" }),
+      h("div", { class: "mood-pick", role: "group", "aria-label": "קריאה בלי רשת" }, OFF_WAYS.map(function (w) {
+        return h("button", { type: "button", "aria-pressed": w[0] === cur ? "true" : "false", onclick: function () { pick(w[0]); } }, w[1]);
+      })),
+      h("small", { text: way[2] }),
+      cur === "full" ? h("p", { class: "off-full-note" }, "כל מה שאתה רשאי לקרוא יישמר על המחשב הזה. במחשב משותף, אל תדליק.",
+        h("small", { text: "בעתיד, כשיתרבו ספסלי בית המדרש, ייתכן שהמסלול המלא יהיה כרוך בעלות." })) : null);
+  }
   function signOutPanel() {
     if (!LIVE) return null;
     var offOk = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
@@ -118,7 +143,7 @@
       // by the app, a quiet offer of the code lock (Moshe 24.11.2026; 43-code-lock.js), for whoever has not turned it on
       appInstalled() || INSTALL_EVT ? lockOffer() : null,
       // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
-      window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
+      window.LADAAT_DB.offlineMode ? offlineModeRow() : window.LADAAT_DB.offlineCopy ? h("label", { class: "pref" },
         h("input", { type: "checkbox", checked: offOk, onchange: function (e) {
           var on = window.LADAAT_DB.offlineCopy(e.target.checked);
           prefsOf(state.me).offlineIntro = true; save();   // who chose by hand needs no window about it

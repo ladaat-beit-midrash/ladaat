@@ -13,6 +13,22 @@
   function calmTaken() { try { return sessionStorage.getItem("ladaat-calm") === String(calmVisit()); } catch (e) { return !!ui.calmTaken; } }
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
   function calmSlot() { if (calmTaken() || quietNow() || (ui.space !== "__home" && ui.space !== "general") || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
+  // the shared computer's question: asked once per browser; a way chosen in the settings (or the older switch) counts as an answer
+  function sharedAsked() { try { return !!(localStorage.getItem("ladaat-offline-asked") || localStorage.getItem("ladaat-offline-mode") || localStorage.getItem("ladaat-offline-off")); } catch (e) { return true; } }
+  function sharedAsk() {
+    var done = function (way, msg) {
+      try { localStorage.setItem("ladaat-offline-asked", "1"); } catch (e) {}
+      window.LADAAT_DB.offlineMode(way);
+      if (state.me) { prefsOf(state.me).offlineIntro = true; save(); }
+      line.remove(); if (msg) toast(msg);
+    };
+    var line = h("div", { id: "shared-ask", class: "shared-ask", role: "region", "aria-label": "מחשב משותף" },
+      h("b", { text: "זה מחשב משותף?" }),
+      h("span", { text: "אם כן, לא נשמור כאן תוכן לקריאה בלי רשת. אפשר לשנות בכל עת בהגדרות, תחת ״החשבון״." }),
+      h("button", { type: "button", class: "btn-thin", onclick: function () { done("off", "לא נשמר כאן דבר. אפשר לשנות בהגדרות, תחת ״החשבון״."); } }, "כן, משותף"),
+      h("button", { type: "button", class: "link", onclick: function () { done("light"); } }, "לא, הוא שלי"));
+    document.body.appendChild(line);
+  }
   function calmTake() { ui.calmTaken = true; try { sessionStorage.setItem("ladaat-calm", String(calmVisit())); } catch (e) {} }
   window.ladaatCalmPopped = function () { try { return calmTaken(); } catch (e) { return false; } };
   function render() {
@@ -94,10 +110,11 @@
     }
     // a credit gift from the management: one thank-you window per gift, once, marked seen as it is shown (never on Shabbat or Yom Tov)
     if (LIVE && !ui.modal && ui.tour == null && giftQueue.length && !writing && calmSlot()) { var gf = giftQueue.shift(); calmTake(); ui.modal = { kind: "gift", gift: gf }; window.LADAAT_DB.markGiftSeen(gf.id).then(function () {}, function () {}); }
-    // "חדש: מצב אופליין": once per member (prefs.offlineIntro, on the server), marked as it is shown; not on the demo site, not while offline
-    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && calmSlot() && window.LADAAT_DB.offlineCopy && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())) {
-      var pfo = prefsOf(state.me); if (!pfo.offlineIntro) { calmTake(); pfo.offlineIntro = true; save(); ui.modal = { kind: "offlineIntro" }; }
-    }
+    // "זה מחשב משותף?" (Moshe 6.12.2026): once in a new browser, a quiet line at the bottom and not a window, in place of the old window
+    // "חדש: מצב אופליין". It is this visit's one thing (calmSlot): when another window came first, it waits for the next visit. Not on the
+    // demo site, not while offline, not in a browser where the way was already chosen (by this line or in the settings)
+    if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineMode && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
+      && !sharedAsked() && !document.getElementById("shared-ask") && calmSlot()) { calmTake(); sharedAsk(); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();

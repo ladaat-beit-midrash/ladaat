@@ -364,22 +364,33 @@
     var up = function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b, place), 20000).catch(function (e) { if (/exist|duplicate|409/i.test(String(e && (e.message || e.error)) + (e && e.statusCode || ""))) return "bugshots:" + place; throw e; }); };
     blob.then(function (b) {
       return up(b).catch(function () { return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () { return up(b); }); })
-        .catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); if (state.me === me) bfUnsent(b, up); });
+        .catch(function (e) {
+          bfNote("צילום המסך לא הצליח: " + (e && e.message || e));
+          // kept on this computer until it is sent (Moshe 6.12.2026), also if the page closes: sent by itself when the connection returns,
+          // or at the next visit (bfShotsLater). Not with "לא לשמור כאן" (site/db.js shotKeep), where it lives in this page only, as before
+          var kept = window.LADAAT_DB.shotKeep ? window.LADAAT_DB.shotKeep(place, b).catch(function () { return false; }) : Promise.resolve(false);
+          kept.then(function (k) { if (state.me === me) bfUnsent(b, up, k, place); });
+        });
     }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
   }
   // the picture did not go, even after the quiet try more: said at the top, as a message that did not go (35: save-state is-unsent), with
   // a blue "לנסות שוב" that sends the picture kept here; the report itself is already in (Moshe 23.11.2026)
-  function bfUnsent(b, up) {
+  // kept: the picture waits on this computer (site/db.js shotKeep) and goes by itself when the connection returns, so the line says that
+  function bfUnsent(b, up, kept, place) {
     var old = document.getElementById("bf-unsent"); if (old) old.remove();
-    var again = h("button", { type: "button", class: "again", text: "לנסות שוב", onclick: function () {
+    var again = h("button", { type: "button", class: "again", text: kept ? "לנסות עכשיו" : "לנסות שוב", onclick: function () {
       again.disabled = true;
-      up(b).then(function () { box.remove(); toast("נשלח, תודה"); }, function () { again.disabled = false; });
+      up(b).then(function () { box.remove(); toast("נשלח, תודה"); if (kept && place && window.LADAAT_DB.shotDrop) window.LADAAT_DB.shotDrop(place); }, function () { again.disabled = false; });
     } });
     var box = h("div", { id: "bf-unsent", class: "save-state is-unsent bf-ui", role: "alert" },
-      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: "אפשר לנסות שוב, בבקשה." }), again,
-      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); } }));
+      h("b", { text: "צילום המסך של הדיווח לא נשלח." }), h("span", { text: kept ? "הוא שמור כאן, ויישלח לבד כשהחיבור יחזור." : "אפשר לנסות שוב, בבקשה." }), again,
+      h("button", { type: "button", text: "לא צריך", onclick: function () { box.remove(); if (kept && place && window.LADAAT_DB.shotDrop) window.LADAAT_DB.shotDrop(place); } }));
     document.body.appendChild(box);
   }
+  // the pictures that waited on this computer go when the connection returns, and once a little after every visit begins
+  function bfShotsLater() { if (LIVE && state.me && window.LADAAT_DB.shotsRetry) window.LADAAT_DB.shotsRetry().catch(function () {}); }
+  window.addEventListener("online", function () { setTimeout(bfShotsLater, 3000); });
+  setTimeout(bfShotsLater, 25000);
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
   function bugShotOf(c) {
     if (c.shot) return Promise.resolve(c.shot);
