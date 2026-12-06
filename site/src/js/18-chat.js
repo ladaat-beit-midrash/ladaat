@@ -354,6 +354,39 @@
     if (!atEnd) newCame(sc, sc, before);
     return atEnd;
   }
+  // a bubble pulled sideways with the mouse starts a reply with its quote, as "השב" does (Moshe 4.12.2026, "כמו בוואטסאפ"; approved 6.12).
+  // Only from the bubble's margins, never from its words, its pictures or its buttons, so selecting text to copy works as before. Up to
+  // 70px, the "השב" sign beside it growing clear; let go past 50px and the reply opens, short of it the bubble just returns
+  var DRAG_AT = 50, DRAG_MAX = 70;
+  function bubbleDrag(e, s, m) {
+    if (e.button !== 0 || m.deleted || m.pending || ui.editing === m.id) return;
+    if (e.target.closest(".body, .who, .quote, .fwd-note, button, a, input, textarea, img, video, audio, iframe, .tm, .reacts, .chat-reacts, .hov-reacts")) return;
+    var bub = e.currentTarget, x0 = e.clientX, y0 = e.clientY, dx = 0, on = false, sign = null;
+    function move(ev) {
+      dx = ev.clientX - x0;
+      if (!on) {
+        if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(ev.clientY - y0)) return;
+        on = true; bub.style.position = "relative"; bub.style.transition = "none";
+        sign = h("span", { class: "drag-reply", "aria-hidden": "true", style: "position:absolute;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;display:grid;place-items:center;" +
+          "background:color-mix(in srgb, var(--accent) 10%, transparent);color:var(--accent);opacity:0;pointer-events:none" }, replyDownIc());
+        bub.appendChild(sign);
+      }
+      ev.preventDefault();
+      var d = Math.max(-DRAG_MAX, Math.min(DRAG_MAX, dx));
+      bub.style.transform = "translateX(" + d + "px)";
+      sign.style.left = d < 0 ? "calc(100% + 8px)" : ""; sign.style.right = d < 0 ? "" : "calc(100% + 8px)";
+      sign.style.opacity = String(Math.min(1, Math.abs(d) / DRAG_AT));
+    }
+    function up() {
+      document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+      if (!on) return;
+      bub.style.transition = STILL ? "none" : "transform .18s ease"; bub.style.transform = "";
+      if (sign) sign.remove();
+      setTimeout(function () { bub.style.transition = ""; bub.style.position = ""; }, 200);
+      if (Math.abs(dx) >= DRAG_AT) startReply(s.id, m, false);
+    }
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  }
   function renderChatList(s, inDock) {
     var byId = {}; s.messages.forEach(function (m) { byId[m.id] = m; });
     // the side panel draws the last messages of a long talk only (dockStart, 09-chat-dock), more as the member scrolls up
@@ -415,7 +448,8 @@
         return [newDay ? h("div", { class: "day-line" }, h("span", { text: dayName(m.ts) })) : null,
           // the options open with a right click (or a long press on a phone), not on hover
           divider, bubbleSig(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") + (mine && LIVE && window.LADAAT_DB.sendState && window.LADAAT_DB.sendState(m.id) === "failed" ? " unsent" : "") + (ui.chatMenu && ui.chatMenu.id === m.id ? " menu-on" : "") + freshPost(m.id, m.ts), "data-post": m.id, id: "post-" + m.id,
-            oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); } },
+            oncontextmenu: function (e) { if (m.deleted || ui.editing === m.id) return; e.preventDefault(); openChatMenu(s, m, e.clientX, e.clientY); },
+            onmousedown: function (e) { bubbleDrag(e, s, m); } },
           mine ? null : cont ? h("span", { class: "av-space" }) : h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(m.author).name, onclick: function () { openProfile(m.author); } }, avatar(m.author, "sm")),
           h("div", { class: "col" },
             h("div", { class: "bx" },
