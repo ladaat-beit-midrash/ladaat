@@ -986,7 +986,9 @@ function verifyAgainst(text: string, mat: string): string {
   return text.split("\n").map((l) => {
     if (srcLine(l)) return l;
     // (א) a quote that is not in the reading: the nearest passage of the reading in its place, or else the quote leaves whole
-    l = l.replace(/״([^״\n]{8,})״/g, (m, q) => {
+    // (6.12.2026: the gershayim of "ר״ו" were taken for a quote mark, the "quote" ran to the next quote, and was replaced by a passage: "ר״ברורה
+    // רו א א״הואיל…", and before, "קפהיינו") a quote mark only where no letter touches it from outside
+    l = l.replace(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g, (m, q) => {
       if (q.split(/…|\.\.\./).map(pl).filter((p) => p.split(" ").length >= 3).every((p) => all.includes(p))) return m;
       const near = nearest(q);
       return near ? "״" + near + "״" : "";
@@ -1701,6 +1703,7 @@ Deno.serve(async (req) => {
     const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
     const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? await memberCapNow(admin, L.perMember) : 0 });
     (gate as any).t0 = T0;   // the ceiling of the whole answer counts from here (PROVIDERS.gemini)
+    sefSortOn = c.sefSort === true;   // the pagesheetrank experiment, off unless the settings turn it on
 
     // a source sheet (Moshe 23.11.2026): recognized by its words in the member's own request. It is written by the strong model, as a
     // question to the assistant: Gemini's strong model when the member has a key of his own (his, or a site key kept for him), or when he chose
@@ -1977,6 +1980,11 @@ Deno.serve(async (req) => {
           s2 && s2 !== dbgQ ? conceptRead(auth, s2).catch(() => none0) : Promise.resolve(none0)]);
         // nothing found: once more, the member's own subject (ניתוב 4)
         if (!cc.material && !cs.material && cs2.material) { cs = cs2; dbgQ += " → " + s2; }
+        // nothing by our own search: Sefaria's search by meaning, as a pointer only; the places are read by us, and the rules of what was read hold
+        if (!cc.material && !cs.material) {
+          const sr = await semanticRead(admin, askSubject(mineText) || dbgQ, 2);
+          if (sr.length) { dbgQ += " → משמעות"; cs = { material: sr.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"), links: sr.map((x) => "• [ספריא: " + x.heRef.replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n") }; }
+        }
         const cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
         if (cr.material) {
           try {
@@ -2232,6 +2240,19 @@ Deno.serve(async (req) => {
     }
     // the places in the text against the links, and only the links the text names (״מקורות וקישורים״ 2, בודק ג אישר, 30.11.2026)
     if (!json && a?.text && /\nמה שקראתי:/.test(a.text)) a = { ...a, text: fixSources(a.text, readMat, routed === "halacha" || HALACHA_ASK.test(mineText)) };
+    // every Sefaria link of the reading list, checked by Sefaria itself (validate_refs, משה אישר 6.12.2026): a place that does not exist leaves
+    // the list; their server down or slow (3 seconds): the list stays as it is
+    if (!json && a?.text && /\nמה שקראתי:/.test(a.text) && /sefaria\.org\//.test(a.text)) {
+      const urls = [...new Set([...a.text.matchAll(/\]\(https:\/\/www\.sefaria\.org\/([^)\s?#]+)\)/g)].map((m) => decodeURIComponent(m[1])))].slice(0, 50);
+      const v = urls.length ? await sefariaTool("validate_refs", { refs: urls }, 3000) : null;
+      if (Array.isArray(v)) {
+        const bad = new Set(v.filter((x: any) => x && x.is_valid === false).map((x: any) => String(x.input)));
+        if (bad.size) {
+          console.log("validate_refs: " + bad.size + " not valid: " + [...bad].join(", ").slice(0, 160));
+          a = { ...a, text: a.text.split("\n").filter((l) => { const m = l.match(/\]\(https:\/\/www\.sefaria\.org\/([^)\s?#]+)\)/); return !m || !bad.has(decodeURIComponent(m[1])); }).join("\n") };
+        }
+      }
+    }
     // a number told from a source that says another number ("באור ליד עשרה" for "אור לארבעה עשר"): never replaced; marked, so it is not shown as checked
     if (!json && a?.text && readMat) {
       try {
@@ -4192,15 +4213,51 @@ async function openQRun(admin: any, key: string, max: number): Promise<void> {
 // the cache key of a search holds a hash of the words, never the member's words themselves (אבטחה, הצעה-מפתח-מטמון-hash.md, 30.11.2026).
 // The same words after the same cleaning give the same hash, so ai and sources still share the cache
 const qk = async (x: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ladaat-q:" + x)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+// ---------- שרת הכלים של ספריא, chat.sefaria.org/mcp (משה אישר, 6.12.2026; הניסוי: משרד\עוזר-AI\כלי-ספריא-ניסוי.md) ----------
+// MCP over HTTP: one JSON-RPC POST, the answer in one SSE "data:" line; no key, no session. A short ceiling for every call, and when their
+// server fails or is slow, everything goes on without it, quietly (null). Only references and test-free search words go out, never a member's
+// name or a private place: the same as our own Sefaria search
+async function sefariaTool(name: string, args: Record<string, unknown>, ms: number): Promise<any> {
+  try {
+    const r = await fetch("https://chat.sefaria.org/mcp", { method: "POST", signal: AbortSignal.timeout(ms),
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
+    if (!r.ok) { await r.body?.cancel(); console.log("sefaria tool " + name + ": " + r.status); return null; }
+    const line = (await r.text()).split("\n").find((l) => l.startsWith("data: "));
+    const j = line ? JSON.parse(line.slice(6)) : null;
+    if (!j?.result || j.result.isError) return null;
+    return JSON.parse(String(j.result.content?.[0]?.text || "null"));
+  } catch (e) { console.log("sefaria tool " + name + ": " + String((e as Error)?.name || "error")); return null; }
+}
+// the last pointer before "not found" (semantic_search): places by meaning, read by us (sefariaPlace), never their text as it is. A short list of
+// the found places, with their Hebrew names from validate_refs; nothing found or their server down: []
+async function semanticRead(admin: any, q: string, max = 2, prefer = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const res = await sefariaTool("semantic_search", { query: q.slice(0, 200) }, 4000);
+  const list: any[] = Array.isArray(res?.results) ? res.results : [];
+  const pick = [...list.filter((x) => prefer && x?.primary_category === prefer), ...list.filter((x) => !prefer || x?.primary_category !== prefer)]
+    .filter((x) => x?.ref && x?.language === "he").slice(0, max);
+  if (!pick.length) return [];
+  const v = await sefariaTool("validate_refs", { refs: pick.map((x) => String(x.ref)) }, 3000);
+  const he: Record<string, string> = {};
+  for (const x of Array.isArray(v) ? v : []) if (x?.is_valid) he[String(x.input)] = String(x.hebrew || x.normalized || x.input);
+  const got = await Promise.all(pick.filter((x) => he[String(x.ref)]).map(async (x) => ({ ref: String(x.ref), heRef: he[String(x.ref)],
+    text: await sefariaPlace(admin, String(x.ref)).catch(() => ""), url: "https://www.sefaria.org/" + encodeURIComponent(String(x.ref).replace(/ /g, "_")).replace(/%3A/g, ":").replace(/%2C/g, ",") })));
+  console.log("semantic pointer: " + list.length + " found, " + got.filter((x) => x.text).length + " read");
+  return got.filter((x) => x.text);
+}
+// the order of Sefaria's search by the page's weight (pagesheetrank), as an experiment, on when settings ai.sefSort === true (משה אישר 6.12.2026).
+// Taken from Sivan22/mcp-sefaria-server, search_texts (MIT, Copyright 2024 Sivan Ratson). Set for each request from the settings (sefSortOn)
+let sefSortOn = false;
 async function sefariaSearch(admin: any, words: string, size: number, path = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
   const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
-  const key = "sefaria:h:" + size + (path ? ":" + path : "") + ":" + await qk(q);
+  const key = "sefaria:h:" + size + (path ? ":" + path : "") + (sefSortOn ? ":r" : "") + ":" + await qk(q);
+  const sortBy = sefSortOn ? { sort_fields: ["pagesheetrank"], sort_method: "score" } : {};   // the experiment (above, sefSortOn)
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
     headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-    body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true, ...(path ? { filters: [path], filter_fields: ["path"] } : {}) }) }).catch(() => null);
+    body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true, ...sortBy, ...(path ? { filters: [path], filter_fields: ["path"] } : {}) }) }).catch(() => null);
   if (!r?.ok) return [];
   // a page that is not JSON (Sefaria answers HTML after many quick requests, בודק ג 30.11.2026) is a failure, never "nothing found": not cached
   let j = await r.json().catch(() => null);
@@ -4208,7 +4265,7 @@ async function sefariaSearch(admin: any, words: string, size: number, path = "")
     await wait(1000);
     const r2 = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
       headers: { "Content-Type": "application/json", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-      body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true, ...(path ? { filters: [path], filter_fields: ["path"] } : {}) }) }).catch(() => null);
+      body: JSON.stringify({ query: q, type: "text", field: "naive_lemmatizer", size: size * 3, slop: 10, source_proj: true, ...sortBy, ...(path ? { filters: [path], filter_fields: ["path"] } : {}) }) }).catch(() => null);
     j = r2?.ok ? await r2.json().catch(() => null) : null;
   }
   if (!j?.hits) return [];
@@ -4330,6 +4387,9 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const rest = found.map((x) => ({ x, n: score(x) })).filter((y) => y.n >= 2).sort((a, b) => b.n - a.n).map((y) => y.x);
   const read = [...saRead, ...rest].slice(0, 6);
   console.log("DBGHAL q=" + q0.slice(0, 80) + " | sa=" + saTries.join(" / ").slice(0, 160) + " | read=" + read.map((x) => x.ref).join("; ").slice(0, 300));
+  // nothing by our own search: Sefaria's search by meaning, as a pointer only, the books of halacha first; the places are read by us, and every
+  // check below (the quote in what was read, the same case) holds as for any place
+  if (!read.length) read.push(...(await semanticRead(admin, mine, 2, "Halakhah")).map((x) => ({ ...x, hal: true })));
   if (!read.length) return none;
   const mat = read.map((x) => "<source name=\"ספריא\" place=\"" + x.heRef.replace(/"/g, "״") + "\">\n" + x.text + "\n</source>").join("\n");
   const halSys = sys + "\n\n" +
@@ -4372,7 +4432,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const flat = (s: string) => plainH(s).replace(/[^א-ת ]/g, " ").replace(/\s+/g, " ").trim();
   const all = flat(mat);
   const inMat = (q: string) => q.split(/…|\.\.\./).map(flat).filter((p) => p.split(" ").length >= 3).every((p) => all.includes(p));
-  const quotes = [...t.matchAll(/״([^״]{8,})״/g)].map((m) => m[1]);
+  const quotes = [...t.matchAll(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g)].map((m) => m[1]);   // no gershayim of "ר״ו" as a quote mark
   if (!quotes.some(inMat)) { console.log("DBGHAL no quote in the reading: " + quotes.length); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
   // the verdict must be the one of the quoted half (הלכה 15, 30.11.2026, live 177: "לא יצאת" from the other half of רו:א)
   const VERD = /(?:^|\s)(לא\s+יצא\S*|יצא\S*|אינו\s+חוזר|אינך\s+חוזר|חוזר\S*|אין\s+מחזירין|מחזירין|אינו\s+מברך|מברך)(?=[\s.,:]|$)/;
