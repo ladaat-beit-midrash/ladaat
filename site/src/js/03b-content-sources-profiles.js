@@ -796,7 +796,15 @@
   function openProfile(id) { goProfile(id); }
   function goProfile(id) { ui.profile = id; go("__profile"); }
   // a member's own choices (PERSONAL_SETTINGS), kept in their prefs so they follow them to any computer
-  function myPref(key) { if (!PERSONAL_SETTINGS || !state || !state.me) return true; var p = state.prefs && state.prefs[state.me]; return !(p && p.off && p.off[key]); }
+  // a switch off by default (Moshe 6.12.2026, פנייה d0f19209, on "זמן קריאה משוער במאמרים": "שברירת מחדל המתג יהיה כבוי"): on only for a member
+  // who turned it on himself (prefs.on). Every other switch stays on until the member turns it off (prefs.off)
+  var PREF_OFF_FIRST = { readTime: 1 };
+  function myPref(key) {
+    var p = PERSONAL_SETTINGS && state && state.me && state.prefs && state.prefs[state.me];
+    if (PREF_OFF_FIRST[key]) return !!(p && p.on && p.on[key]);
+    if (!PERSONAL_SETTINGS || !state || !state.me) return true;
+    return !(p && p.off && p.off[key]);
+  }
   function applyPersonal() {
     var p = (PERSONAL_SETTINGS && state && state.me && state.prefs && state.prefs[state.me]) || {}, f = p.font || "m", root = document.documentElement;
     ["s", "l", "xl"].forEach(function (k) { root.classList.toggle("sw-fs-" + k, f === k); });

@@ -138,7 +138,11 @@
     function change() { save(); applyPersonal(); }
     function sw(key, label, hint) {
       return h("label", { class: "pref" },
-        h("input", { type: "checkbox", checked: !pref.off[key], onchange: function (e) { if (e.target.checked) delete pref.off[key]; else pref.off[key] = true; change(); } }),
+        // a switch off by default is kept as "on" (PREF_OFF_FIRST, 03b); the others as "off"
+        h("input", { type: "checkbox", checked: PREF_OFF_FIRST[key] ? !!(pref.on && pref.on[key]) : !pref.off[key], onchange: function (e) {
+          if (PREF_OFF_FIRST[key]) { pref.on = pref.on || {}; if (e.target.checked) pref.on[key] = true; else delete pref.on[key]; delete pref.off[key]; }
+          else if (e.target.checked) delete pref.off[key]; else pref.off[key] = true;
+          change(); } }),
         h("span", null, label, hint ? h("small", { text: hint }) : null));
     }
     var sizes = [["s", "קטן"], ["m", "רגיל"], ["l", "גדול"], ["xl", "גדול מאוד"]];
