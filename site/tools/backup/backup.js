@@ -88,7 +88,20 @@ async function copyFiles(base, force) {
 }
 function filesHome() { const d = process.env.LADAAT_DRIVE_DIR || ["G:\\האחסון שלי", "G:\\My Drive"].map((p) => path.join(p, "לדעת-גיבויים")).find((p) => fs.existsSync(path.dirname(p))); return d || HOME; }
 
+// the network first: a run made up right after the computer came on (it was off for days, 30.11-6.12.2026) began before the connection
+// was up, and each call waited its 120 s; the run hung for ten minutes and saved nothing. A short knock every 15 s, up to 15 minutes; any
+// answer at all (even 401) means the network is there
+async function waitNet() {
+  for (let i = 0; i < 60; i++) {
+    const up = await fetch("https://api.supabase.com/v1/projects", { signal: AbortSignal.timeout(10000) }).then(() => true, () => false);
+    if (up) { if (i) console.log("הרשת חזרה אחרי " + Math.round(i * 15 / 60) + " דקות"); return; }
+    await new Promise((ok) => setTimeout(ok, 15000));
+  }
+  throw new Error("אין חיבור ל-api.supabase.com כבר 15 דקות");
+}
+
 (async () => {
+  await waitNet();
   if (process.argv.includes("--files")) { await copyFiles(filesHome(), true); return; }
   const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).replace(" ", "_").replace(/:/g, "-");
   const tables = await DATA();
