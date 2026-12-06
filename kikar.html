@@ -4385,6 +4385,21 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "עזר לי" / "לא עזר" once marked (Yossi 30.11.2026: the choice did not show; Moshe 6.12 chose "א"): the chosen one bold, its thumb filled,
+   and the other one faded */
+html body .ai-fb.set .act.on { font-weight: 700; }
+html body .ai-fb.set .act.on .ic { fill: currentColor; fill-opacity: .9; }
+html body .ai-fb.set .act:not(.on) { opacity: .45; }
+/* who is here now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב"): a thin gold ring, as "באתר עכשיו" on the name circles, and the number */
+#side .ct-online { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: .8rem; }
+#side .ct-online[hidden] { display: none; }
+#side .ct-online > i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.3px #b39257; }
+/* the tags of a discussion, in the list and at its head (Moshe 1.12.2026: "שאריות של עיצוב עתיק, לחדש"; chose "ב" on 6.12): a quiet light-blue
+   pill with no frame, in the site's blue; "＋ תגית" a quiet word beside them. A tag that is chosen (aria-pressed: the filters) keeps its own look */
+html body .tagbar .tag-btn:not([aria-pressed]) { background: #eef3f9 !important; border: 0 !important; box-shadow: none !important; padding: 1px 10px !important; height: auto !important; min-height: 0 !important; border-radius: 999px !important; color: var(--accent) !important; font: 400 .78rem/1.7 var(--f-body) !important; }
+html body .tagbar .tag-btn:not([aria-pressed]):hover { background: #dfe9f4 !important; }
+html body .tagbar .tag-btn.add-tag { background: transparent !important; color: color-mix(in srgb, var(--accent) 75%, var(--muted)) !important; padding: 1px 4px !important; }
+html body .tagbar .tag-btn.add-tag:hover { background: transparent !important; color: var(--accent) !important; text-decoration: underline; text-underline-offset: 3px; }
 /* "פעולות נוספות" (the ⋯ under a message) is always seen, faint, while the other quiet actions still wait for the pointer: hidden with
    them, a member could not find it at all (Israel, 2.12.2026: "פעולות נוספות שקוף, לא רואים") */
 html body :is(.post, .article) .acts .sec > button[aria-label="פעולות נוספות"] { opacity: .8 !important; visibility: visible !important; }
@@ -4426,25 +4441,23 @@ html body #dock .chat-panel > .bubbles { background: transparent !important; }
 .src-chip.pic-chip .chip-spoil { padding: 0 8px; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); font-size: .78rem; line-height: 1.6; }
 .src-chip.pic-chip .chip-x { padding: 0 4px 0 6px; font-weight: 400; color: var(--muted); }
 .src-chip.pic-chip .chip-x:hover { color: var(--accent); }
-/* the spoiler, readable as a spoiler (Moshe 29.11.2026, "ספוילר קריא, בטשטוש קל ולחיצה"): the hidden words in their place, lightly
-   blurred on a faint blue, and a click on them reveals them; a small quiet eye before them hides them again. A picture: a deeper blur.
-   Open, they read as the message itself, with no ground behind them (Yossi 28.11, "קשה מדי לקריאה"; Moshe 30.11 chose "א") */
-.spoiler .spoil-btn { height: auto; padding: 0 2px; border: 0; background: transparent !important; color: color-mix(in srgb, var(--accent) 70%, var(--muted)); vertical-align: -1px; margin-inline-end: 3px; }
-.spoiler .spoil-btn > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.spoiler .spoil-btn:hover, .spoiler.open .spoil-btn { color: var(--accent); }
-.spoiler .spoil-btn .ic { width: 1.05em; height: 1.05em; }
-.spoiler .spoil-txt, .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { display: inline; padding: 0 3px; border-radius: var(--r-s); box-decoration-break: clone; -webkit-box-decoration-break: clone;
-  background: color-mix(in srgb, var(--accent) 4%, transparent); animation: none !important; }
-.spoiler.open > .spoil-txt { padding: 0; background: transparent; }
-.spoiler:not(.open) > .spoil-txt { filter: blur(.2em); cursor: pointer; user-select: none; -webkit-user-select: none; }
-.spoiler:not(.open) > .spoil-txt * { pointer-events: none; }
-.spoiler:not(.open) > .spoil-txt:hover { filter: blur(.16em); background: color-mix(in srgb, var(--accent) 11%, transparent); }
-div.spoiler.blk > .spoil-txt, div.spoiler.blk.open > .spoil-txt { display: block; margin-top: 2px; padding: 8px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: color-mix(in srgb, var(--accent) 5%, transparent); white-space: pre-wrap; }
-div.spoiler.blk.open > .spoil-txt { padding: 4px 12px; background: transparent; }
-div.spoiler.blk > .spoil-txt.att-spoil { display: inline-block; padding: 0; border: 0; background: none; overflow: hidden; border-radius: var(--r-s); white-space: normal; filter: none; }
-.spoiler:not(.open) > .att-spoil img { filter: blur(18px); transform: scale(1.06); }
-.spoiler .att-spoil img { transition: filter var(--m-base) var(--m-out), transform var(--m-base) var(--m-out); }
-@media (prefers-reduced-motion: no-preference) { .spoiler > .spoil-txt { transition: filter var(--m-base) var(--m-out), background-color var(--m-fast) var(--m-hover); } }
+/* the spoiler, a folded line (Yossi 30.11.2026: the blur "לא טוב בכלל", a spoiler is a long aside one may pass over and open by a click;
+   Moshe 6.12 chose "ב"): in its place the word "ספוילר" with a small eye, in the site's blue; over whole lines, the word and a hairline
+   to the end of the line, as a divider in a book. A click opens the words in place, in the plain writing of the message (the block with a
+   thin line at its side), and the eye folds them again. A picture behind a spoiler is folded the same way */
+.spoiler .spoil-btn { display: inline-flex; align-items: baseline; gap: 5px; height: auto; padding: 0 1px; border: 0; background: transparent !important; color: var(--accent); font: 500 .86em var(--f-body); vertical-align: baseline; cursor: pointer; }
+.spoiler .spoil-btn > span { position: static; }
+.spoiler .spoil-btn .ic { width: 1.05em; height: 1.05em; align-self: center; }
+.spoiler .spoil-btn:hover > span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.spoiler.open > .spoil-btn > span { color: var(--muted); }
+.spoiler:not(.open) > .spoil-txt { display: none !important; }
+.spoiler .spoil-txt, .spoiler.open .spoil-txt, .spoiler.closing .spoil-txt { padding: 0; background: transparent; filter: none; cursor: auto; animation: none !important; }
+.spoiler.open:not(.blk) > .spoil-txt { display: inline; margin-inline-start: 4px; }
+div.spoiler.blk > .spoil-btn { display: flex; width: 100%; }
+div.spoiler.blk > .spoil-btn::after { content: ""; flex: 1; align-self: center; height: 1px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+div.spoiler.blk.open > .spoil-txt { display: block; margin-top: 4px; padding: 4px 12px; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 30%, var(--line)); background: transparent; white-space: pre-wrap; }
+div.spoiler.blk.open > .spoil-txt.att-spoil { display: inline-block; padding: 0; border: 0; white-space: normal; }
+@media (prefers-reduced-motion: no-preference) { .spoiler.open > .spoil-txt { animation: spoil-in var(--m-panel) var(--m-out) both !important; } }
 /* a sign out of sight does not catch the pointer, so it never stands over a like or a mark beside it (the deploy check "לייק ואז 💡") */
 .bubble .bub-ic { pointer-events: none; }
 .bubble:hover .bub-ic, .bubble.menu-on .bub-ic, .bubble .bub-ic:focus-visible { pointer-events: auto; }
@@ -7587,6 +7600,18 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function setPresence(ids) {
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pres]"), function (el) { el.classList.toggle("on", isHere(el.getAttribute("data-pres"))); });
+    onlinePaint();
+  }
+  // how many other members are on the site now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב": a thin gold ring and the number):
+  // not the member himself, not עוזר AI and not the test account; drawn in place as the presence changes, and nothing when nobody else is here
+  function onlineCount() {
+    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; }).length;
+  }
+  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", title: onlineTitle(n) }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
+  function onlineTitle(n) { return n === 1 ? "חבר אחד באתר עכשיו" : n + " חברים באתר עכשיו"; }
+  function onlinePaint() {
+    var n = onlineCount();
+    Array.prototype.forEach.call(document.querySelectorAll(".ct-online"), function (el) { el.hidden = !n; el.title = onlineTitle(n); el.lastChild.textContent = n ? String(n) : ""; });
   }
   function dmWith(id, prefill, toDock) {
     if (isBlocked(id)) { toast("חסמת את החבר הזה. אפשר לבטל את החסימה בהגדרות האישיות."); return; }
@@ -8822,7 +8847,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
-            icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), (function () {
+            icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), onlineEl(), (function () {
               var n = state.users.filter(function (u) { return u.id !== AI && !u.removed && u.joined && Date.now() - u.joined < 7 * DAY; }).length;
               return n ? h("span", { class: "ct ct-new", title: "הצטרפו בשבוע האחרון", text: n + (n === 1 ? " חדש" : " חדשים") }) : null;
             })())),

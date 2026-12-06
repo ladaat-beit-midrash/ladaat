@@ -377,7 +377,7 @@
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
-            icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), (function () {
+            icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), onlineEl(), (function () {
               var n = state.users.filter(function (u) { return u.id !== AI && !u.removed && u.joined && Date.now() - u.joined < 7 * DAY; }).length;
               return n ? h("span", { class: "ct ct-new", title: "הצטרפו בשבוע האחרון", text: n + (n === 1 ? " חדש" : " חדשים") }) : null;
             })())),

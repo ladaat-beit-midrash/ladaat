@@ -943,6 +943,18 @@
   function setPresence(ids) {
     ONLINE = {}; (ids || []).forEach(function (i) { ONLINE[i] = true; });
     Array.prototype.forEach.call(document.querySelectorAll("[data-pres]"), function (el) { el.classList.toggle("on", isHere(el.getAttribute("data-pres"))); });
+    onlinePaint();
+  }
+  // how many other members are on the site now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב": a thin gold ring and the number):
+  // not the member himself, not עוזר AI and not the test account; drawn in place as the presence changes, and nothing when nobody else is here
+  function onlineCount() {
+    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; }).length;
+  }
+  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", title: onlineTitle(n) }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
+  function onlineTitle(n) { return n === 1 ? "חבר אחד באתר עכשיו" : n + " חברים באתר עכשיו"; }
+  function onlinePaint() {
+    var n = onlineCount();
+    Array.prototype.forEach.call(document.querySelectorAll(".ct-online"), function (el) { el.hidden = !n; el.title = onlineTitle(n); el.lastChild.textContent = n ? String(n) : ""; });
   }
   function dmWith(id, prefill, toDock) {
     if (isBlocked(id)) { toast("חסמת את החבר הזה. אפשר לבטל את החסימה בהגדרות האישיות."); return; }
