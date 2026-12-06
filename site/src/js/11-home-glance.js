@@ -733,7 +733,7 @@
   // (marked "שיח פתוח", its title the first words of the thought), so it is read, answered, tagged and mailed like any other
   function quickTitle(text) {
     // the words only: a link inside the line (an otzaria:// source, 16.11.2026) gave the title its address
-    var first = plain(text.split(/\n/)[0]).trim(), m = /^(.{12,}?[.?!:])(\s|$)/.exec(first), t = m ? m[1] : first;
+    var first = plainShow(text.split(/\n/)[0]).trim(), m = /^(.{12,}?[.?!:])(\s|$)/.exec(first), t = m ? m[1] : first;
     if (t.length > 70) { var sp = t.lastIndexOf(" ", 70); t = t.slice(0, sp > 35 ? sp : 70) + "…"; }
     return t;
   }

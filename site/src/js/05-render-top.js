@@ -195,7 +195,7 @@
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plain(g.n.text);
+      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plainShow(g.n.text);
       if (g.all.length > 1) {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"

@@ -100,8 +100,9 @@ function saidHtml(t: string, href: string) {
 // No AI: counted by the database. Set as a short quote with a fine gold line at its side; the light markup is dropped.
 type Best = { t: string; title: string; p: string; text: string; author: string; n: number };
 const GOLD = "#b08d3c";
+// a spoiler is the word "ספוילר" in a mail, never its words (6.12.2026)
 function plainText(t: string) {
-  return String(t ?? "").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, "$1")
+  return String(t ?? "").replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ספוילר ").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1").replace(/\[([^\]\n]+)\]\((https?:[^\s)]+)\)/g, "$1")
     .replace(/\*\*|__|\|\|/g, "").replace(/(^|\s)\*([^*\n]+)\*/g, "$1$2").replace(/\s+/g, " ").trim();
 }
 function chiddushBlock(b: Best | null) {

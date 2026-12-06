@@ -6470,7 +6470,10 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       .replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]+\)/gi, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
       .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g, "$1$2").replace(/\*\*(\*[^*\n]+\*|[^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
   }
-  function snippet(text, n) { text = godName(plain(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
+  // a preview (a list's "הודעה אחרונה", a notification, the home page) shows a spoiler as the word "ספוילר", never its words (6.12.2026: they
+  // stood in plain sight there). plain() keeps them: search, copying and the AI's reading still have the whole text
+  function plainShow(t) { return plain(String(t == null ? "" : t).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ספוילר ")).replace(/[ \t]{2,}/g, " "); }
+  function snippet(text, n) { text = godName(plainShow(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
   // "שמירת שם ה׳" (Moshe 15.11.2026, from a member's request): what the site SHOWS of a message or a source writes the Name as people write it
   // on paper that may be thrown away. What is stored does not change (editing shows the words as written, search finds them).
   //   יהוה, with or without vowels and cantillation, and with a prefix letter (ליהוה, ויהוה)        -> ה׳ (ל־ה׳ keeps its prefix: לה׳)
@@ -8050,7 +8053,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plain(g.n.text);
+      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plainShow(g.n.text);
       if (g.all.length > 1) {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
@@ -11409,7 +11412,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // (marked "שיח פתוח", its title the first words of the thought), so it is read, answered, tagged and mailed like any other
   function quickTitle(text) {
     // the words only: a link inside the line (an otzaria:// source, 16.11.2026) gave the title its address
-    var first = plain(text.split(/\n/)[0]).trim(), m = /^(.{12,}?[.?!:])(\s|$)/.exec(first), t = m ? m[1] : first;
+    var first = plainShow(text.split(/\n/)[0]).trim(), m = /^(.{12,}?[.?!:])(\s|$)/.exec(first), t = m ? m[1] : first;
     if (t.length > 70) { var sp = t.lastIndexOf(" ", 70); t = t.slice(0, sp > 35 ? sp : 70) + "…"; }
     return t;
   }
