@@ -33,12 +33,24 @@ const until = async (fn, ms) => { const end = Date.now() + ms; for (;;) { const 
   // 3. a new browser, "זה מחשב משותף?" → "כן, משותף"
   const q = await L.pageAs("married", { keepOverlays: true });
   await L.closeOverlays(q).catch(() => {});
-  const line = await q.waitForSelector("#shared-ask", { timeout: 30000 }).then(() => true, () => false);
+  // the line is the visit's one thing (calmSlot): when another window of the test member took this visit, it comes in the next one, and a
+  // new tab is a new visit (inspMemory)
+  // and only on the opening pages (calmSlot): a member whose visit opens on "סדר היום שלי" meets it on "בית המדרש"
+  const toForum = (pg) => pg.evaluate(() => { const b = [...document.querySelectorAll("button[aria-current]")].find((x) => /^(בית המדרש|פורום)/.test(x.textContent.trim())); if (b) b.click(); });
+  await toForum(q);
+  let r = q, line = await q.waitForSelector("#shared-ask", { timeout: 20000 }).then(() => true, () => false);
+  if (!line) {
+    r = await q.context().newPage();
+    await r.goto(L.STAGING_URL, { waitUntil: "domcontentloaded" });
+    await L.closeOverlays(r).catch(() => {});
+    await toForum(r);
+    line = await r.waitForSelector("#shared-ask", { timeout: 30000 }).then(() => true, () => false);
+  }
   ok(line, "דפדפן חדש: השורה ״זה מחשב משותף?״ הופיעה");
   if (line) {
-    await q.click("#shared-ask .btn-thin");
-    await q.waitForTimeout(2500);
-    const s2 = await stored(q);
+    await r.click("#shared-ask .btn-thin");
+    await r.waitForTimeout(2500);
+    const s2 = await stored(r);
     ok(!s2.dbs.length && !s2.marks.length && s2.mode === "off", "״כן, משותף״: לא נשאר תוכן בדפדפן", JSON.stringify(s2));
   }
   await q.context().close();

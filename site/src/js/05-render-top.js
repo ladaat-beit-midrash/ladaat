@@ -14,6 +14,10 @@
   // and only on the home page (the site review 24.11.2026, item 1): a window does not come in the middle of writing, the settings or a profile
   function calmSlot() { if (calmTaken() || quietNow() || (ui.space !== "__home" && ui.space !== "general") || ui.thread) return false; return !(newMember() && calmVisit() <= 3); }
   // the shared computer's question: asked once per browser; a way chosen in the settings (or the older switch) counts as an answer
+  // the visit's one thing, on the opening pages and never on Shabbat, as calmSlot; but also in a new member's first three visits: it is a
+  // quiet line, not a window, and it guards exactly the newcomer's first visits, when the content would otherwise be kept on a shared
+  // computer before anyone asked (6.12.2026)
+  function sharedSlot() { return !calmTaken() && !quietNow() && (ui.space === "__home" || ui.space === "general") && !ui.thread; }
   function sharedAsked() { try { return !!(localStorage.getItem("ladaat-offline-asked") || localStorage.getItem("ladaat-offline-mode") || localStorage.getItem("ladaat-offline-off")); } catch (e) { return true; } }
   function sharedAsk() {
     var done = function (way, msg) {
@@ -114,7 +118,7 @@
     // "חדש: מצב אופליין". It is this visit's one thing (calmSlot): when another window came first, it waits for the next visit. Not on the
     // demo site, not while offline, not in a browser where the way was already chosen (by this line or in the settings)
     if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineMode && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
-      && !sharedAsked() && !document.getElementById("shared-ask") && calmSlot()) { calmTake(); sharedAsk(); }
+      && !sharedAsked() && !document.getElementById("shared-ask") && sharedSlot()) { calmTake(); sharedAsk(); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     renderTour();
