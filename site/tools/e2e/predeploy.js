@@ -63,9 +63,12 @@ function keepFailure(bad) {
   })() : Promise.resolve(null);
   jobs.push(gateDone);
   if (!GATE_ONLY) {
-    jobs.push(job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 }));
+    const runDone = job("הזרימות העיקריות באתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")], { mins: 6 });
+    jobs.push(runDone);
     jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
-    jobs.push(gateDone.then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 4 })));
+    // the tour after the gate AND after run.js, not beside them, and up to 6 minutes (the manager, 6.12.2026): beside run.js and its three
+    // browsers it went past its 4 minutes, and once read a step backward at 1280×559; alone it passed every time
+    jobs.push(Promise.all([gateDone, runDone]).then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 6 })));
   }
   const res = (await Promise.all(jobs)).filter(Boolean);
   if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));
