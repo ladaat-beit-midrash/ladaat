@@ -1910,7 +1910,10 @@ Deno.serve(async (req) => {
       const halBook = authorAsk ? (authorAsk[1] + " " + authorAsk[2]).match(/משנה\s+ברורה|משנ״?ב|שולחן\s+ערוך|שו״?ע|ערוך\s+השולחן|קיצור\s+שולחן\s+ערוך|ביאור\s+הלכה|מגן\s+אברהם|כף\s+החיים/) : null;
       if (halBook) { what = "halacha"; d = { ...d, halacha: { q: halBook[0] + " " + String(authorAsk![3] || "").replace(/[?!.]+$/, "") } }; authorAsk = null; }
       // a practical question of halacha: only what was read (HALACHA_ASK); a book and a place named go on to the library (otz) as before
-      if (!talkFix && !noAnswer && !authorAsk && (what !== "otz" || !String(d?.otz?.book || d?.book || "").trim()) && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
+      // (6.12.2026, 17 on staging: "עד מתי אפשר לקרוא קריאת שמע של שחרית?" was sent to the library with a book and a place the router guessed,
+      // "משנה ברורה פט") the library only when the member himself wrote a place; a book and a place of the router's own are not his
+      const ownPlace = /(?:^|\s)ב?(?:סימן|סי׳|סעיף|ס״ק|פרק|דף|הלכה)\s+[א-ת]{1,4}|[א-ת]{1,3}[.:](?=\s|[?!,]|$)|[א-ת]{1,2}:[א-ת]{1,2}/.test(mineText);
+      if (!talkFix && !noAnswer && !authorAsk && (what !== "otz" || !String(d?.otz?.book || d?.book || "").trim() || !ownPlace) && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
         && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
@@ -1980,11 +1983,6 @@ Deno.serve(async (req) => {
           s2 && s2 !== dbgQ ? conceptRead(auth, s2).catch(() => none0) : Promise.resolve(none0)]);
         // nothing found: once more, the member's own subject (ניתוב 4)
         if (!cc.material && !cs.material && cs2.material) { cs = cs2; dbgQ += " → " + s2; }
-        // nothing by our own search: Sefaria's search by meaning, as a pointer only; the places are read by us, and the rules of what was read hold
-        if (!cc.material && !cs.material) {
-          const sr = await semanticRead(admin, askSubject(mineText) || dbgQ, 2);
-          if (sr.length) { dbgQ += " → משמעות"; cs = { material: sr.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"), links: sr.map((x) => "• [ספריא: " + x.heRef.replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n") }; }
-        }
         const cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
         if (cr.material) {
           try {
@@ -2240,15 +2238,15 @@ Deno.serve(async (req) => {
     }
     // the places in the text against the links, and only the links the text names (״מקורות וקישורים״ 2, בודק ג אישר, 30.11.2026)
     if (!json && a?.text && /\nמה שקראתי:/.test(a.text)) a = { ...a, text: fixSources(a.text, readMat, routed === "halacha" || HALACHA_ASK.test(mineText)) };
-    // every Sefaria link of the reading list, checked by Sefaria itself (validate_refs, משה אישר 6.12.2026): a place that does not exist leaves
-    // the list; their server down or slow (3 seconds): the list stays as it is
+    // every Sefaria link of the reading list, checked by Sefaria's public text API (משה אישר 6.12.2026; refValid): a place that does not exist
+    // leaves the list; their site slow or down (3 seconds): the list stays as it is
     if (!json && a?.text && /\nמה שקראתי:/.test(a.text) && /sefaria\.org\//.test(a.text)) {
-      const urls = [...new Set([...a.text.matchAll(/\]\(https:\/\/www\.sefaria\.org\/([^)\s?#]+)\)/g)].map((m) => decodeURIComponent(m[1])))].slice(0, 50);
-      const v = urls.length ? await sefariaTool("validate_refs", { refs: urls }, 3000) : null;
-      if (Array.isArray(v)) {
-        const bad = new Set(v.filter((x: any) => x && x.is_valid === false).map((x: any) => String(x.input)));
+      const urls = [...new Set([...a.text.matchAll(/\]\(https:\/\/www\.sefaria\.org\/([^)\s?#]+)\)/g)].map((m) => decodeURIComponent(m[1])))].slice(0, 6);
+      const v = await Promise.all(urls.map(async (u) => ({ input: u, ok: await refValid(admin, u) })));
+      {
+        const bad = new Set(v.filter((x) => x.ok === false).map((x) => x.input));
         if (bad.size) {
-          console.log("validate_refs: " + bad.size + " not valid: " + [...bad].join(", ").slice(0, 160));
+          console.log("refValid: " + bad.size + " not valid: " + [...bad].join(", ").slice(0, 160));
           a = { ...a, text: a.text.split("\n").filter((l) => { const m = l.match(/\]\(https:\/\/www\.sefaria\.org\/([^)\s?#]+)\)/); return !m || !bad.has(decodeURIComponent(m[1])); }).join("\n") };
         }
       }
@@ -2299,11 +2297,19 @@ Deno.serve(async (req) => {
         const mineQ = pq2(mineText);   // the member's own words quoted back to him are not a source
         const quoteRead = (q: string) => q.split(/…|\.\.\./).map(pq2).filter((x) => x.split(" ").length >= 3).every((x) => (!!readQ && readQ.includes(x)) || mineQ.includes(x));
         let dropped = 0;
+        let unmarked = 0;
         const lines2 = ckText.split("\n").map((l) => srcL(l) ? l : l.split(/(?<=[.!?])\s+/).filter((sen) => {
           const qs = [...sen.matchAll(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g)].map((m) => m[1]).filter((q) => pq2(q).split(" ").length >= 3);
           if (qs.length && !qs.every(quoteRead)) { dropped++; return false; }
           return true;
+        }).map((sen) => {
+          // a sentence whose quote was found word for word in what was read is not "unchecked" (6.12.2026, 17: "(לא בדקתי)" beside the
+          // Shulchan Arukh's own words, because "סעיף א" is not written in the library's text): the quote is the check
+          const qs = [...sen.matchAll(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g)].map((m) => m[1]).filter((q) => pq2(q).split(" ").length >= 3);
+          if (qs.length && readQ && qs.every((q) => q.split(/…|\.\.\./).map(pq2).filter((x) => x.split(" ").length >= 3).every((x) => readQ.includes(x))) && /\(לא בדקתי\)/.test(sen)) { unmarked++; return sen.replace(/\s*\(לא בדקתי\)/g, ""); }
+          return sen;
         }).join(" "));
+        if (unmarked && !dropped) ckText = lines2.join("\n");
         if (dropped) {
           console.log("quote not read, dropped: " + dropped + " | " + routed);
           const bodyLeft = lines2.filter((l) => !srcL(l)).join("").replace(/[\s:.,]/g, "");
@@ -4213,37 +4219,21 @@ async function openQRun(admin: any, key: string, max: number): Promise<void> {
 // the cache key of a search holds a hash of the words, never the member's words themselves (אבטחה, הצעה-מפתח-מטמון-hash.md, 30.11.2026).
 // The same words after the same cleaning give the same hash, so ai and sources still share the cache
 const qk = async (x: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode("ladaat-q:" + x)))].map((b) => b.toString(16).padStart(2, "0")).join("");
-// ---------- שרת הכלים של ספריא, chat.sefaria.org/mcp (משה אישר, 6.12.2026; הניסוי: משרד\עוזר-AI\כלי-ספריא-ניסוי.md) ----------
-// MCP over HTTP: one JSON-RPC POST, the answer in one SSE "data:" line; no key, no session. A short ceiling for every call, and when their
-// server fails or is slow, everything goes on without it, quietly (null). Only references and test-free search words go out, never a member's
-// name or a private place: the same as our own Sefaria search
-async function sefariaTool(name: string, args: Record<string, unknown>, ms: number): Promise<any> {
+// whether a place exists, by Sefaria's public text API, the one we already read with (המנהל, 6.12.2026: the MCP server is for personal AI
+// assistants, and we wait for Sefaria's answer; no call to chat.sefaria.org). true / false; their site slow or down: null, and nothing is
+// removed. A place found is kept 30 days in source_cache, under its reference only (no member's words)
+async function refValid(admin: any, ref: string): Promise<boolean | null> {
+  const key = "sefaria-valid:" + ref;
+  const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
+  if (hit && Date.now() - new Date(hit.created_at).getTime() < 30 * 86400000) return hit.text === "1";
   try {
-    const r = await fetch("https://chat.sefaria.org/mcp", { method: "POST", signal: AbortSignal.timeout(ms),
-      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) });
-    if (!r.ok) { await r.body?.cancel(); console.log("sefaria tool " + name + ": " + r.status); return null; }
-    const line = (await r.text()).split("\n").find((l) => l.startsWith("data: "));
-    const j = line ? JSON.parse(line.slice(6)) : null;
-    if (!j?.result || j.result.isError) return null;
-    return JSON.parse(String(j.result.content?.[0]?.text || "null"));
-  } catch (e) { console.log("sefaria tool " + name + ": " + String((e as Error)?.name || "error")); return null; }
-}
-// the last pointer before "not found" (semantic_search): places by meaning, read by us (sefariaPlace), never their text as it is. A short list of
-// the found places, with their Hebrew names from validate_refs; nothing found or their server down: []
-async function semanticRead(admin: any, q: string, max = 2, prefer = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
-  const res = await sefariaTool("semantic_search", { query: q.slice(0, 200) }, 4000);
-  const list: any[] = Array.isArray(res?.results) ? res.results : [];
-  const pick = [...list.filter((x) => prefer && x?.primary_category === prefer), ...list.filter((x) => !prefer || x?.primary_category !== prefer)]
-    .filter((x) => x?.ref && x?.language === "he").slice(0, max);
-  if (!pick.length) return [];
-  const v = await sefariaTool("validate_refs", { refs: pick.map((x) => String(x.ref)) }, 3000);
-  const he: Record<string, string> = {};
-  for (const x of Array.isArray(v) ? v : []) if (x?.is_valid) he[String(x.input)] = String(x.hebrew || x.normalized || x.input);
-  const got = await Promise.all(pick.filter((x) => he[String(x.ref)]).map(async (x) => ({ ref: String(x.ref), heRef: he[String(x.ref)],
-    text: await sefariaPlace(admin, String(x.ref)).catch(() => ""), url: "https://www.sefaria.org/" + encodeURIComponent(String(x.ref).replace(/ /g, "_")).replace(/%3A/g, ":").replace(/%2C/g, ",") })));
-  console.log("semantic pointer: " + list.length + " found, " + got.filter((x) => x.text).length + " read");
-  return got.filter((x) => x.text);
+    const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref) + "?version=hebrew&return_format=text_only", { signal: AbortSignal.timeout(3000),
+      headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } });
+    const j = await r.json().catch(() => null);
+    if (r.ok && j?.ref && !j.error) { await admin.from("source_cache").upsert({ key, text: "1", created_at: new Date().toISOString() }); return true; }
+    if (r.status === 404 || (j && j.error)) return false;   // "Berakhot ends at Daf 64a", "Could not find title in reference"
+    return null;
+  } catch { return null; }
 }
 // the order of Sefaria's search by the page's weight (pagesheetrank), as an experiment, on when settings ai.sefSort === true (משה אישר 6.12.2026).
 // Taken from Sivan22/mcp-sefaria-server, search_texts (MIT, Copyright 2024 Sivan Ratson). Set for each request from the settings (sefSortOn)
@@ -4387,9 +4377,6 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const rest = found.map((x) => ({ x, n: score(x) })).filter((y) => y.n >= 2).sort((a, b) => b.n - a.n).map((y) => y.x);
   const read = [...saRead, ...rest].slice(0, 6);
   console.log("DBGHAL q=" + q0.slice(0, 80) + " | sa=" + saTries.join(" / ").slice(0, 160) + " | read=" + read.map((x) => x.ref).join("; ").slice(0, 300));
-  // nothing by our own search: Sefaria's search by meaning, as a pointer only, the books of halacha first; the places are read by us, and every
-  // check below (the quote in what was read, the same case) holds as for any place
-  if (!read.length) read.push(...(await semanticRead(admin, mine, 2, "Halakhah")).map((x) => ({ ...x, hal: true })));
   if (!read.length) return none;
   const mat = read.map((x) => "<source name=\"ספריא\" place=\"" + x.heRef.replace(/"/g, "״") + "\">\n" + x.text + "\n</source>").join("\n");
   const halSys = sys + "\n\n" +
