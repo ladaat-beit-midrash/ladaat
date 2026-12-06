@@ -48,7 +48,14 @@ const F = {
   aiForum: ID(100), aiForumT: ID(101), aiForumP: ID(102), aiForumA: ID(103),
 };
 const IDS = Object.values(F);
-const GEN = "0f19b7f3-e78b-42fd-b09a-25fb470e6bd5";
+// the general forum ("בית המדרש") of staging, found by its slug when the run starts (generalSpace): a restore from the live backup gives it
+// the live id, and the fixed one (0f19b7f3) was gone, so making the closed content failed and the run stopped on a timeout (6.12.2026)
+let GEN = null;
+async function generalSpace() {
+  const r = await sql(STAGING, "select id from spaces where slug = 'general' and deleted_at is null order by created_at limit 1");
+  if (!r.length) throw new Error("באתר הניסיון אין מרחב general");
+  return r[0].id;
+}
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const found = [];   // { who, route, what }
 const leak = (who, route, what) => { found.push({ who, route, what: String(what).slice(0, 160) }); };
@@ -566,6 +573,7 @@ async function pages() {
   const t0 = Date.now();
   // the lock says how long this run may take (with --ai over 10 minutes): until then no other test takes it over (lib.js, 24.11)
   if (!process.argv.includes("--no-lock")) await L.takeLock(15 * 60 * 1000);
+  GEN = await generalSpace();
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));

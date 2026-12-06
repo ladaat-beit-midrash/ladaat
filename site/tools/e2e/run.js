@@ -20,7 +20,8 @@ const path = require("path"), crypto = require("crypto"), { spawnSync } = requir
 const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const L = require("./lib.js");
-const GEN = "0f19b7f3-e78b-42fd-b09a-25fb470e6bd5";   // the general forum on staging ("בית המדרש")
+// the general forum on staging ("בית המדרש"), found by its slug at the start (6.12.2026: after a restore from the live backup the fixed id was gone)
+let GEN = null;
 const LIMIT_MS = 4.5 * 60 * 1000;
 const started = Date.now();
 const results = [];
@@ -295,7 +296,11 @@ async function main() {
 let guard;
 L.takeLock(LIMIT_MS).then(() => {
   guard = setTimeout(() => { console.error("\nהבדיקות לקחו יותר מ-" + LIMIT_MS / 60000 + " דקות: עצירה. ההעלאה לא תמשיך."); process.exit(1); }, LIMIT_MS);
-  return main();
+  return L.rest("admin", "spaces?slug=eq.general&deleted_at=is.null&select=id&order=created_at&limit=1").then((x) => {
+    GEN = x.body && x.body[0] && x.body[0].id;
+    if (!GEN) throw new Error("באתר הניסיון אין מרחב general");
+    return main();
+  });
 }).then(async () => {
   await L.close(); clearTimeout(guard);
   const bad = results.filter((r) => !r.pass), secs = Math.round((Date.now() - started) / 1000);
