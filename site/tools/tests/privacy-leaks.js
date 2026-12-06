@@ -254,6 +254,33 @@ async function aiFeedback() {
   return n;
 }
 
+// ---------- 1g. "תיבת הדואר של האתר" (update-260; Moshe 6.12.2026) ----------
+// The site's incoming mail is the management's alone: in one transaction that is rolled back, a mail is put in site_inbox, and then
+// the single member, the married member and a guest (anon) read it and try to mark it seen. Only the management reads it (the control:
+// otherwise the test checks nothing). Only the counts come back in the error
+async function siteInbox() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
+  const run = async (step) => {
+    const body = "do $$ declare r text; n int; u int; begin " + step + " end $$;";
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); return m ? m[1].trim() : "error: " + String(e).slice(0, 120); }
+  };
+  const put = `insert into site_inbox (msg, from_addr, subject, body) values ('<${MARK}@inbox>', 'x@example.org', '${MARK}-INBOX', 'סוד');`;
+  const as = (who) => who === "anon" ? "set local role anon;"
+    : `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const probe = (who) => put + as(who) + `
+    begin select count(*) into n from site_inbox where subject like '${MARK}%'; exception when others then n := -1; end;
+    begin update site_inbox set status = 'seen' where subject like '${MARK}%'; get diagnostics u = row_count; exception when others then u := -1; end;
+    raise exception 'RESULT=read=% marked=%', n, u;`;
+  let n = 0;
+  for (const [who, label] of [[S, "single"], [M, "married"], ["anon", "anon"]]) {
+    const r = await run(probe(who)); n++;
+    if (!/^read=(0|-1) marked=(0|-1)$/.test(r)) leak(label, "תיבת הדואר של האתר", "קרא או סימן מייל של האתר: " + r);
+  }
+  const admin = await run(probe(A)); n++;
+  if (admin !== "read=1 marked=1") leak("staging", "תיבת הדואר של האתר · ביקורת", "גם ההנהלה לא קוראת את המייל (" + admin + "): הבדיקה עיוורת");
+  return n;
+}
+
 // ---------- 1e. "במה עסקת לאחרונה" (update-258; Moshe 27.11.2026) ----------
 // my_recent() has no member parameter: each member gets only his own. In one transaction that is rolled back, the single member has written
 // and read in the closed places (as if he had been there before they closed to him: the closed forum, the married tag, the closed tag, the
@@ -590,6 +617,7 @@ async function pages() {
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
+  if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }

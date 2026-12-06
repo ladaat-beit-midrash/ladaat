@@ -8,6 +8,10 @@ union all select 'proposal', kind, to_char(created_at at time zone 'Asia/Jerusal
 union all select 'advice', kind, to_char(created_at at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), left(title||' :: '||why,300), '' from public.ai_advice where status='approved'
 union all select 'bug', status, last_seen_il, left(sample,200), members::text from public.bug_report
   where status='open' and last_seen_il >= to_char((now() - interval '3 hours') at time zone 'Asia/Jerusalem','YYYY-MM-DD HH24:MI')
+-- "תיבת הדואר של האתר" (update-260; needs it installed): every incoming mail still new, until the manager marks it seen:
+--   update public.site_inbox set status = 'seen' where id in (...);
+union all select 'inbox', coalesce(note, ''), to_char(coalesce(sent_at, got_at) at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), left(id::text || ' | ' || subject || ' | ' || body, 300), btrim(from_name || ' <' || from_addr || '>')
+  from public.site_inbox where status='new'
 -- limits and health (resilience, 11.11): a row only when something is over its line
 -- the database: the free plan holds 500MB; a warning from 350MB
 union all select 'limit', 'db', to_char(now() at time zone 'Asia/Jerusalem','MM-DD HH24:MI'), 'מסד הנתונים ' || pg_size_pretty(pg_database_size(current_database())) || ' מתוך 500MB', ''

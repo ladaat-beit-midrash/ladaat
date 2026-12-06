@@ -6,6 +6,7 @@
 // Everything in the mail is untrusted text: no HTML, no attachments, quoted history and signature cut, size limited,
 // control and direction-override characters removed. It is never handed to the AI.
 // Secrets: GMAIL_USER, GMAIL_APP_PASSWORD (the same as the "mail" function).
+// Every other incoming mail (not a reply to an update) is kept once in site_inbox for the management (update-260): plain text only.
 // Called by hand: {key, probe:true} only logs in; {key, dry:true} judges the waiting mail and changes nothing.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { ImapFlow } from "npm:imapflow@1.0.164";
@@ -179,6 +180,21 @@ function judge(raw: string, gmailUser: string): Verdict {
   if (!text) return no("הודעה ריקה");
   return { token: tk.token, from, text };
 }
+
+// "תיבת הדואר של האתר" (update-260): any other incoming mail, kept for the management only. Plain text alone (no HTML, no attachments),
+// control and direction characters removed, cut at 4000 letters; quoted history stays (it may be what the mail is about). Never to the AI.
+const INBOX_TEXT = 4000;
+function inboxText(raw: string): { body: string; note: string | null } {
+  if (!raw) return { body: "", note: "המייל גדול מדי, ולא נקרא" };
+  const p = plainText(raw);
+  const cut = raw.search(/\r?\n\r?\n/);
+  const auto = automatic(parseHeaders(cut < 0 ? raw : raw.slice(0, cut)), "\u0000");
+  const notes = [auto, p.attachments ? "צרופות: " + p.attachments + " (לא נשמרו)" : null, p.text === null ? "אין טקסט פשוט במייל" : null].filter(Boolean);
+  let t = String(p.text ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‍‪-‮⁦-⁩﻿]/g, "");
+  t = t.split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
+  if (t.length > INBOX_TEXT) t = t.slice(0, INBOX_TEXT).replace(/\s+\S*$/, "") + " …";
+  return { body: t, note: notes.length ? notes.join(" · ").slice(0, 200) : null };
+}
 // </core>
 
 const GMAIL_USER = Deno.env.get("GMAIL_USER") || "", GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
@@ -193,7 +209,9 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const st = await sb.rpc("bridge_status", { key });
   if (st.error) return new Response(st.error.message, { status: st.error.message.includes("bad key") ? 403 : 500 });
-  if (!body.probe && !dry && (st.data.quiet || !st.data.on)) return Response.json({ skipped: st.data.quiet ? "quiet" : "nobody bridged" });
+  // the box is read on every run outside the quiet time (update-260); replies are posted only when someone is bridged
+  if (!body.probe && !dry && st.data.quiet) return Response.json({ skipped: "quiet" });
+  const bridged = !!st.data.on;
 
   const imap = new ImapFlow({ host: "imap.gmail.com", port: 993, secure: true, auth: { user: GMAIL_USER, pass: GMAIL_PASS }, logger: false });
   imap.on("error", (e: unknown) => console.error("imap", String(e)));
@@ -258,9 +276,39 @@ Deno.serve(async (req) => {
       const plus = GMAIL_USER.split("@")[0].toLowerCase() + "+";
       const recent = (await imap.search({ since }, { uid: true })) || [];
       const cands: { uid: number; id: string }[] = [];
+      type Env = { messageId?: string; subject?: string; date?: Date | string; from?: { name?: string; address?: string }[] };
+      const others: { uid: number; id: string; env: Env }[] = [];
+      const me = GMAIL_USER.toLowerCase();
       if (recent.length) for await (const m of imap.fetch(recent.slice(-300), { uid: true, envelope: true }, { uid: true })) {
         const to = [...(m.envelope?.to || []), ...(m.envelope?.cc || [])];
-        if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) });
+        if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) }); }
+        else if (!(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) others.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), env: m.envelope || {} });
+      }
+      // every other mail, once, into site_inbox (update-260). Gmail's own read/unread is left as it is (the source is fetched with PEEK)
+      if (others.length) {
+        const oids = others.map((o) => o.id).filter(Boolean);
+        const known = oids.length ? await sb.from("site_inbox").select("msg").in("msg", oids) : { data: [], error: null };
+        if (known.error) report.push({ inbox: "error", error: known.error.message });
+        else {
+          const have = new Set(((known.data || []) as { msg: string }[]).map((x) => x.msg));
+          const rows: Record<string, unknown>[] = [];
+          for (const o of others.filter((x) => !x.id || !have.has(x.id)).slice(-30)) {
+            const meta = await imap.fetchOne(String(o.uid), { uid: true, size: true }, { uid: true });
+            let raw = "";
+            if (meta && (meta.size || 0) <= MAX_RAW) {
+              const one = await imap.fetchOne(String(o.uid), { source: true }, { uid: true });
+              raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+            }
+            const it = inboxText(raw), f = (o.env.from || [])[0] || {};
+            const clip = (s: unknown, n: number) => String(s || "").replace(/[\u0000-\u001F\u007F‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
+            rows.push({ msg: o.id || "none:" + await sha(o.uid + raw.slice(0, 2000)), from_addr: clip(f.address, 320), from_name: clip(f.name, 200), subject: clip(o.env.subject, 300),
+              body: it.body, note: it.note, sent_at: o.env.date ? new Date(o.env.date).toISOString() : null });
+          }
+          if (rows.length && !dry) {
+            const w = await sb.from("site_inbox").upsert(rows, { onConflict: "msg", ignoreDuplicates: true });
+            report.push(w.error ? { inbox: "error", error: w.error.message } : { inbox: rows.length });
+          } else if (rows.length) report.push({ inbox: rows.length, preview: rows.map((r) => ({ from: r.from_addr, subject: r.subject, note: r.note })) });
+        }
       }
       const ids = cands.map((c) => c.id).filter(Boolean);
       const done = ids.length ? await sb.from("bridge_seen").select("msg").in("msg", ids) : { data: [] };   // if this read fails, bridge_post still refuses a repeat

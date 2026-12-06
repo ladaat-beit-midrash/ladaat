@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -96,6 +96,15 @@ t("dangerous characters and size", () => {
   const long = m.cleanBody(("מילה ").repeat(2000));
   assert.ok(long.length <= 4003 && long.endsWith("…"));
   assert.equal(m.cleanBody("a\n\n\n\n\nb"), "a\n\nb");
+});
+t("site_inbox: plain text only, attachments and HTML counted, automatic mail named (update-260)", () => {
+  const r = m.inboxText(bin("From: a@b.org\r\nSubject: x\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nשלום‮ רב\n\n\n\nתודה\n> מה שנכתב קודם"));
+  assert.equal(r.body, "שלום רב\n\nתודה\n> מה שנכתב קודם"); assert.equal(r.note, null);
+  const html = bin("From: a@b.org\r\nContent-Type: multipart/mixed; boundary=\"B\"\r\n\r\n--B\r\nContent-Type: text/html\r\n\r\n<b>hi</b>\r\n--B\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nxx\r\n--B--");
+  const h = m.inboxText(html); assert.equal(h.body, ""); assert.match(h.note, /צרופות: 1/); assert.match(h.note, /אין טקסט פשוט/);
+  assert.equal(m.inboxText(bin("From: x@y.org\r\nAuto-Submitted: auto-replied\r\n\r\nאני בחופשה")).note, "מענה אוטומטי");
+  assert.equal(m.inboxText("").note, "המייל גדול מדי, ולא נקרא");
+  assert.ok(m.inboxText(bin("From: a@b.org\r\n\r\n" + "מילה ".repeat(1500))).body.length <= 4002);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
