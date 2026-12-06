@@ -424,6 +424,10 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "פעולות נוספות" (the ⋯ under a message) is always seen, faint, while the other quiet actions still wait for the pointer: hidden with
+   them, a member could not find it at all (Israel, 2.12.2026: "פעולות נוספות שקוף, לא רואים") */
+html body :is(.post, .article) .acts .sec > button[aria-label="פעולות נוספות"] { opacity: .8 !important; visibility: visible !important; }
+html body :is(.post, .article):is(:hover, :focus-within) .acts .sec > button[aria-label="פעולות נוספות"] { opacity: 1 !important; }
 /* "מה היה חסר?" after "לא עזר" (Moshe 30.11.2026, "לשפר עיצוב משמעותית", chose "ב"): a quiet margin note under the answer, in the
    language of "מה שקראתי": a thin blue-grey line at its side, a small italic heading, a field on a hairline, "שליחה" in blue words and
    "לא עכשיו" in grey, and "רק ההנהלה רואה את זה." inside the same line */
@@ -645,18 +649,3 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 #main .filter-drawer .forum-tabs { margin: 0 !important; }
 #main .filter-drawer .tagbar { padding: 2px 0 4px; }
 @media (prefers-reduced-motion: reduce) { #main .filter-drawer, #main .filter-drawer.open { transition: none; } }
-/* י״ט כסליו (Moshe 29.11.2026; out on 2.12.2026): a light note like a page of a book, a thin gold frame, the two lines of the day with a soft
-   glow, the site's blue for the words; a quiet ✕. After it, one quiet line under the top bar */
-#yk-veil { position: fixed; inset: 0; z-index: 9000; background: rgb(20 32 43 / .22); }
-#yk { position: fixed; z-index: 9001; top: 64px; left: 50%; transform: translateX(-50%); width: 390px; max-height: calc(100vh - 80px); overflow: auto; box-sizing: border-box; text-align: center;
-  background: #fdfcf9; color: var(--ink); border-radius: 10px; padding: 22px 32px 22px; border: 1px solid rgb(176 150 104 / .5); box-shadow: inset 0 0 0 4px #fdfcf9, inset 0 0 0 5px rgb(127 147 168 / .45), 0 14px 40px rgb(20 32 43 / .14); }   /* inside the gold, a thin quiet blue-grey line (Moshe: "מסגרת כחלחלה דקה פנימית") */   /* one thin quiet gold line (Moshe: "עדינה") */
-#yk .yk-x { all: unset; position: absolute; top: 10px; left: 12px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: #8a949b; font: 400 15px/1 var(--f-body); cursor: pointer; }
-#yk .yk-x:hover { background: #f1efe8; color: var(--ink); }
-#yk .yk-over { margin: 2px 0 12px; font: 600 1rem/1.5 var(--f-display); color: #8a6d3b; }
-#yk .yk-pic { display: block; width: 92px; height: 116px; object-fit: cover; object-position: 50% 18%; margin: 0 auto 14px; border-radius: 50% / 46%; border: 1px solid rgb(176 150 104 / .55); }   /* an oval, the same thin quiet gold line */
-#yk h2 { margin: 0; font: 700 1.75rem/1.2 var(--f-display); color: var(--accent); }
-#yk .yk-date { display: flex; flex-direction: column; margin: 8px 0 14px; font: 700 1.02rem/1.6 var(--f-display); color: var(--accent); }   /* no glow (Moshe: "תוריד את ההילה מהמילים") */
-#yk .yk-rule { width: 40px; height: 1px; background: #c9b58a; margin: 0 auto 14px; }
-#yk .yk-body { margin: 0; font: 400 1rem/1.8 var(--f-display); }
-#yk .yk-end { margin: 12px 0 0; font: 700 1.05rem/1.5 var(--f-display); color: var(--accent); }
-#yk-line { text-align: center; padding: 6px 0; font: 400 .86rem var(--f-display); color: #3b4d60; background: #fbfaf6; border-bottom: 1px solid #ebe7dd; }
