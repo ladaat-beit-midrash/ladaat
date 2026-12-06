@@ -317,6 +317,21 @@ img.av { border: 1px solid var(--line); background: var(--surface) !important; }
 .head .chav-row { display: inline-flex; align-items: center; gap: 10px; margin-inline-start: 6px; }
 .head .chav-tag { font-size: .8rem; padding: 3px 12px; }
 .head .chav-line { font-size: .78rem; color: var(--muted); }
+/* "מאז שהיית כאן" (Moshe chose proposal 3, 6.12.2026): like a title page, on the page itself; one short gilt rule over the heading */
+.back-sum { margin: 6px 0 32px; text-align: center; }
+.back-sum .bs-ttl { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 4px; }
+.back-sum .bs-ttl i { width: 54px; height: 1px; background: var(--gilt, #a3814c); }
+.back-sum h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.2rem; color: var(--accent); }
+.back-sum .bs-sub { font-size: .8rem; color: var(--muted); margin-bottom: 14px; }
+.back-sum .bs-cols { display: flex; justify-content: center; text-align: right; max-width: 860px; margin: 0 auto; }
+.back-sum .bs-col { flex: 1 1 0; max-width: 300px; padding: 0 22px; }
+.back-sum .bs-col + .bs-col { border-inline-start: 1px solid var(--line); }
+.back-sum .bs-k { font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+.back-sum .bs-link { display: block; padding: 0; background: none; border: 0; font: inherit; font-size: .92rem; line-height: 1.5; color: var(--ink); text-align: right; cursor: pointer; }
+.back-sum .bs-link:hover { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.back-sum .bs-n { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 6px; }
+.back-sum .bs-x { margin-top: 12px; padding: 0; font: inherit; font-size: .78rem; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.back-sum .bs-x:hover { color: var(--accent); }
 .head .ai-guide-hint { font-size: .78rem; color: var(--muted); }
 .head .ai-guide-hint a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
 .ai-guide h3 { margin: 22px 0 4px; font-size: 1rem; font-weight: 600; color: var(--accent); }

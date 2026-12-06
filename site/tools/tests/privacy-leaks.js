@@ -551,6 +551,16 @@ async function pages() {
   };
   const click = async (text) => { const b = p.locator("#side button, #side a, #topnav button, .top button").filter({ hasText: text }).first(); if (await b.count()) { await b.click({ timeout: 5000 }).catch(() => {}); return true; } return false; };
   await look("הבית");
+  // "מאז שהיית כאן" (6.12.2026), as after six days away: of the beit midrash, only what the single member may see. The closed forum, the
+  // married-only places and the closed tags all had messages; not a name, a title or a number of them may show
+  await p.evaluate(() => { localStorage.setItem("ladaat-backsum-force", "1"); }); await p.reload(); await p.waitForTimeout(2500);
+  if (await p.locator(".back-sum").count()) {
+    const bs = await p.locator(".back-sum").first().innerText();
+    const h = hits(bs); if (h.length) leak("single", "מאז שהיית כאן", h.join("; "));
+    seen.push("מאז שהיית כאן");
+  } else seen.push("מאז שהיית כאן (לא הופיע: אין חדש)");
+  await look("הבית, עם מאז שהיית כאן");
+  await p.evaluate(() => { localStorage.removeItem("ladaat-backsum-force"); });
   for (const name of ["הפורום", "לא נקראו", "בית המדרש במבט", "השראות", "נושאים", "חברי בית המדרש"]) if (await click(name)) await look(name);
   // the married member's profile, as the single member sees it
   if (await click("חברי בית המדרש")) {
