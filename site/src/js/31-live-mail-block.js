@@ -582,12 +582,37 @@
   // עוזר AI names the member's message in its text ("[הודעה <id>]", the ai function), so the line opens that very message, in his chat with
   // עוזר AI or in the discussion, and the page lands on it with its short highlight. A message no longer loaded: the chat, or the discussion,
   // still opens. A report sent by the flag or by "פנייה להנהלה" has no such message, and opens his list of contacts as before
+  // "הדיווח שלך טופל" opens the place the report was sent from (Moshe 6.12.2026, פנייה a27ecf9b: "שלחיצה על זה תעביר להודעה או למקום שבו
+  // דווח הבעיה, עם הדגשה לבועה או למקום"). A report from the flag (37-bug-flag) keeps its page, space, discussion and the chosen element
+  // in its technical lines: a message (data-post) opens and lights up as a quote's jump does (flash); another place is scrolled to and
+  // lit for a moment (spot-flash). A place that is gone opens its page, with no error. True when it went somewhere
+  function contactPlace(text) {
+    var pg = /^דף: (\S*) · מרחב: ([^·\n]*?)(?: · דיון: ([^\s·]+))?[ \t]*$/m.exec(text);
+    var sm = /^(?:מקום: |אזור שסומן: .* · באמצעו: )(.+)$/m.exec(text), sel = sm ? sm[1].trim() : "";
+    var pid = /\[data-post="([^"]+)"\]/.exec(sel), at = pid ? findPost(pid[1]) : null;
+    if (at && at.s && canSee(at.s)) { go(at.s.id, at.t ? at.t.id : null, pid[1]); return true; }
+    if (!pg) return false;
+    var sid = pg[2].trim(), tid = pg[3] || null, sp = space(sid);
+    var th = tid ? state.threads.find(function (t) { return t.id === tid; }) : null;
+    if (th && space(th.spaceId) && canSee(space(th.spaceId))) go(th.spaceId, th.id, null);
+    else if (sp && canSee(sp)) go(sp.id);
+    else if (/^__[a-z_]+$/i.test(sid)) go(sid);
+    else return false;
+    if (sel) (function spot(n) {
+      var el = null; try { el = document.querySelector(sel); } catch (e) { return; }
+      if (!el) { if (n < 20) setTimeout(function () { spot(n + 1); }, 100); return; }
+      el.scrollIntoView({ block: "center", behavior: document.documentElement.classList.contains("sw-still") ? "instant" : "smooth" });
+      el.classList.add("spot-flash"); setTimeout(function () { el.classList.remove("spot-flash"); }, 1400);
+    })(0);
+    return true;
+  }
   function openContactNote(ctId) {
     var c = (state.contacts || []).find(function (x) { return x.id === ctId; }), text = String(c && c.text || "");
     var pm = /\[הודעה ([0-9a-f-]{36})\]/.exec(text), tm = /#t-([0-9a-f-]{36})/.exec(text);
     var at = pm ? findPost(pm[1]) : null;
     if (at && at.s) { go(at.s.id, at.t ? at.t.id : null, pm[1]); return; }
     var th = tm ? state.threads.find(function (t) { return t.id === tm[1]; }) : null;
+    if (contactPlace(text)) return;
     if (th && space(th.spaceId)) { go(th.spaceId, th.id, null); return; }
     if (/^נמסר לעוזר AI בצ'אט/.test(text) && FEATURES.ai) { aiChatWith(); return; }
     openModal({ kind: "contact" });

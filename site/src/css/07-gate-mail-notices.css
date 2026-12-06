@@ -181,6 +181,10 @@ body.sw-demo-site .demo-note .persona, body.sw-demo-site #logout, body.sw-demo-s
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
   background: color-mix(in srgb, var(--accent) 5%, transparent); opacity: 0; animation: flash-glow 1s var(--m-out) both; }
 @keyframes flash-glow { 0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 0; } }
+/* a place that is not a message (a report's chosen element, 31: contactPlace): the same soft blue light, as a line around it */
+.spot-flash { outline: 2px solid transparent; outline-offset: 3px; border-radius: 4px; animation: spot-glow 1s var(--m-out) both; }
+@keyframes spot-glow { 0% { outline-color: transparent; } 22% { outline-color: color-mix(in srgb, var(--accent) 45%, transparent); } 100% { outline-color: transparent; } }
+html.sw-still .spot-flash { animation: none; outline-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 html.sw-still .post.flash::after, html.sw-still .bubble.flash::after, html.sw-still .article.flash::after { animation: none; opacity: 1; }
 .post .b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .meta { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
