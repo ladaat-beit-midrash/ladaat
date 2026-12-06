@@ -80,7 +80,9 @@
   function draftsTabMerge() {
     var me = state.me; state.drafts = state.drafts || {};
     var cur = state.drafts[me] = state.drafts[me] || {}, adopted = [];
-    if (draftsBase) {
+    // "לא לשמור כאן": this browser holds only part of the drafts (draftsToKeep), so what is missing there is not "deleted in another tab";
+    // reading it as such would delete the member's draft here and on the server. The tabs then do not merge each other's drafts
+    if (draftsBase && !draftsNoKeep()) {
       var other = null;
       try { var l = JSON.parse(lsGet(KEY + ":local:" + me) || "null"); other = l && l.drafts ? (l.drafts[me] || {}) : null; } catch (e) { other = null; }
       if (other) Object.keys(other).concat(Object.keys(draftsBase)).forEach(function (k) {
@@ -94,8 +96,26 @@
   }
   function saveLocal() {
     if (!state.me) return;
-    try { draftsTabMerge(); lsSet(KEY + ":local:" + state.me, JSON.stringify({ drafts: state.drafts, aiChats: state.aiChats })); } catch (e) {}
+    try { draftsTabMerge(); lsSet(KEY + ":local:" + state.me, JSON.stringify({ drafts: draftsToKeep(), aiChats: state.aiChats })); } catch (e) {}
+    if (draftsNoKeep()) try { lsSet(draftsShadowKey(), null); } catch (e) {}
     draftsSyncSoon();
+  }
+  // "לא לשמור כאן" (Moshe 6.12.2026): a draft of the member's own stays in this browser only until the server holds it, and then it is
+  // removed from here (it lives on in the page and on the server); a shared draft that others wrote in is not written here at all; and
+  // the shadow of what the server holds lives in this page only. The other ways keep everything here, as before
+  function draftsNoKeep() { return LIVE && window.LADAAT_DB && window.LADAAT_DB.offlineMode && window.LADAAT_DB.offlineMode() === "off"; }
+  function draftsToKeep() {
+    if (!draftsNoKeep()) return state.drafts;
+    var me = state.me, cur = (state.drafts || {})[me] || {}, sh = draftsShadow(), keep = {}, shared = {};
+    // the boxes of a shared draft opened for writing: its title, body and meta, by the key they share ("nt-meta-<k>" with sd)
+    Object.keys(cur).forEach(function (k) { var m = /^nt-meta-(.+)$/.exec(k); if (m) { try { if ((JSON.parse(cur[k] || "{}") || {}).sd) shared[m[1]] = 1; } catch (e) {} } });
+    Object.keys(cur).forEach(function (k) {
+      var g = /^nt-(?:title|body|meta)-(.+)$/.exec(k);
+      if (g && shared[g[1]]) return;                                   // a shared draft: never here
+      if (sh[k] && sh[k].v === cur[k]) return;                         // the server holds it: not here any more
+      keep[k] = cur[k];
+    });
+    var out = {}; out[me] = keep; return out;
   }
   function loadLocal() {
     try { var l = JSON.parse(lsGet(KEY + ":local:" + state.me) || "null"); if (l) { state.drafts = l.drafts || {}; state.aiChats = l.aiChats || {}; } } catch (e) {}
@@ -120,8 +140,9 @@
   // on entry the server's drafts come in: one newer than the shadow and not changed here meanwhile replaces this browser's; a draft changed
   // here and not sent yet stays, and goes out. A deleted draft is sent as null, so it is gone on the other computer too.
   function draftsShadowKey() { return KEY + ":drafts-sync:" + state.me; }
-  function draftsShadow() { try { return JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
-  function draftsShadowSave(sh) { try { lsSet(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
+  var draftsShadowMem = null;   // "לא לשמור כאן": the shadow in this page only
+  function draftsShadow() { if (draftsNoKeep()) return draftsShadowMem || {}; try { return JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
+  function draftsShadowSave(sh) { if (draftsNoKeep()) { draftsShadowMem = sh; return; } try { lsSet(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
   function draftsSyncSoon() {
     if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPush || !draftsMerge.done) return;
     clearTimeout(draftsSyncSoon.t);
@@ -133,6 +154,8 @@
       window.LADAAT_DB.draftsPush(rows).then(function (ok) {
         if (!ok || state.me !== me) return;
         var s2 = draftsShadow(); rows.forEach(function (x) { s2[x.key] = { v: x.value, at: x.at }; }); draftsShadowSave(s2);
+        // "לא לשמור כאן": what the server took leaves this browser at once
+        if (draftsNoKeep()) try { lsSet(KEY + ":local:" + me, JSON.stringify({ drafts: draftsToKeep(), aiChats: state.aiChats })); } catch (e) {}
       }, function () {});
     }, 2000);
   }
