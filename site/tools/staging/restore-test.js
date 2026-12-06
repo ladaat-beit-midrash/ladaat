@@ -28,6 +28,9 @@ function note(line, ok) {
   if (wipe.status) return note("ריקון סביבת הניסיון נכשל: " + (wipe.stderr || wipe.stdout).trim().slice(-160), false), process.exit(1);
   const load = run([path.join(__dirname, "restore.js"), dir, "--data-only"]);
   const out = (load.stdout || "") + (load.stderr || "");
+  // the whole output of the load, kept every time: the line in the summary keeps only its end, and an error of the database (a row it
+  // refused) lost its beginning there (6.12.2026)
+  try { fs.writeFileSync(path.join(ROOT, "משרד", "זמני", "qa", "restore-load.txt"), out); } catch (e) {}
   const counted = /כל הטבלאות זהות בספירה לגיבוי/.test(out);
   const missing = (out.split("חסרות שורות:")[1] || "").trim().split(/\r?\n/).filter(Boolean).slice(0, 4).map((x) => x.trim()).join("; ");
   // 3. integrity, on what was just restored

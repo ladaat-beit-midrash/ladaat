@@ -68,10 +68,13 @@ async function loadRows(folder) {
   finally { for (const c of notValid) await patient(`alter table ${c.t} add constraint ${q(c.n)} ${c.d}${/NOT VALID/.test(c.d) ? "" : " NOT VALID"};`); }
   if (notValid.length) console.log("כללים שהורמו בזמן הטעינה והוחזרו: " + notValid.length);
 }
+// tables not loaded back, on purpose: a member's AI key lives in the vault, which no backup holds (backup.js keeps no secret), and its row
+// without secret_id cannot even be written (6.12.2026: the restore stopped on it, "null value in column secret_id"). The member enters the key again
+const NOT_RESTORED = new Set(["public.member_ai_keys"]);
 async function loadRowsNow(folder) {
   const files = fs.readdirSync(path.join(folder, "data")).filter((f) => f.endsWith(".jsonl"));
   const order = ["auth.users.jsonl", "auth.identities.jsonl", "storage.buckets.jsonl"];
-  const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public.")));
+  const list = order.filter((f) => files.includes(f)).concat(files.filter((f) => f.startsWith("public."))).filter((f) => !NOT_RESTORED.has(f.replace(/.jsonl$/, "")));
   for (const f of list) {
     const table = f.replace(/\.jsonl$/, "").split(".").map(q).join(".");
     let batch = [], size = 0, n = 0, generated = null, blank = null, always = null;
@@ -107,7 +110,7 @@ async function loadRowsNow(folder) {
 async function compare(folder) {
   const want = JSON.parse(fs.readFileSync(path.join(folder, "manifest.json"), "utf8")).counts, bad = [], drift = [];
   for (const [t, n] of Object.entries(want)) {
-    if (t === "cron.job" || t === "storage.objects") continue;   // not restored, on purpose
+    if (t === "cron.job" || t === "storage.objects" || NOT_RESTORED.has(t)) continue;   // not restored, on purpose
     // a table the live site has and staging does not (an update run only on live): with rows it is a real loss, empty it is only a difference in structure
     const [{ e }] = await patient(`select to_regclass('${t.split(".").map(q).join(".").replace(/'/g, "''")}') is not null e`);
     if (!e) { (n ? bad : drift).push(`${t}: אין טבלה כזו בניסיון (${n} שורות בגיבוי)`); continue; }
