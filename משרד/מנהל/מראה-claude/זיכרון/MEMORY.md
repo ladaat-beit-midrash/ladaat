@@ -1,0 +1,2 @@
+- [Use py launcher](use-py-launcher.md) — python fails here, use `py tasks.py`
+- [User and wife](user-and-wife.md) — user non-technical, wife is a programmer on cloud Claude; app-only

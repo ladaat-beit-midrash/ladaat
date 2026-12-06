@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(& .\\\\site\\\\deploy-functions.ps1 -name mail)",
+      "PowerShell(& .\\\\site\\\\deploy-functions.ps1 -name mailbridge)",
+      "PowerShell(& .\\\\site\\\\deploy.ps1)",
+      "Bash(node site\\tools\\pulse.js *)",
+      "Bash(node site/tools/pulse.js *)",
+      "PowerShell(node site\\tools\\pulse.js *)",
+      "PowerShell(node site/tools/pulse.js *)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/hebrew-only.js",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
