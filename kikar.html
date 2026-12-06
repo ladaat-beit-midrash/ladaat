@@ -6265,8 +6265,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // on entry the server's drafts come in: one newer than the shadow and not changed here meanwhile replaces this browser's; a draft changed
   // here and not sent yet stays, and goes out. A deleted draft is sent as null, so it is gone on the other computer too.
   function draftsShadowKey() { return KEY + ":drafts-sync:" + state.me; }
+  // a new way of this browser (site/db.js offlineMode): the drafts are written again under it, so "לא לשמור כאן" takes them out at once
+  window.addEventListener("ladaat-offline-mode", function () { if (state.me) saveLocal(); });
   var draftsShadowMem = null;   // "לא לשמור כאן": the shadow in this page only
-  function draftsShadow() { if (draftsNoKeep()) return draftsShadowMem || {}; try { return JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
+  // (on the way to "לא לשמור כאן" the shadow still kept here is taken into the page first, so what the server already holds is known)
+  function draftsShadow() { if (draftsNoKeep()) { if (!draftsShadowMem) try { draftsShadowMem = JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { draftsShadowMem = {}; } return draftsShadowMem; } try { return JSON.parse(lsGet(draftsShadowKey()) || "{}") || {}; } catch (e) { return {}; } }
   function draftsShadowSave(sh) { if (draftsNoKeep()) { draftsShadowMem = sh; return; } try { lsSet(draftsShadowKey(), JSON.stringify(sh)); } catch (e) {} }
   function draftsSyncSoon() {
     if (!LIVE || !state.me || !window.LADAAT_DB || !window.LADAAT_DB.draftsPush || !draftsMerge.done) return;
@@ -6307,7 +6310,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         });
         draftsShadowSave(sh);
         draftsMerge.done = true;
-        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else draftsSyncSoon();
+        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else if (draftsNoKeep()) saveLocal(); else draftsSyncSoon();   // "לא לשמור כאן": what the server holds leaves this browser now
       }, function () { if (tries < 5) draftsMerge(tries + 1); });
     }, tries ? 2000 : 1200);
   }

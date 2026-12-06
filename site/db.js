@@ -1553,6 +1553,8 @@
       archLast = 0; offSoon(500); archSoon();
       if (m === "full") filesSoon();
     }
+    // the page keeps its own things too (the drafts: 03a-state draftsToKeep): it hears the new way and writes them again
+    try { window.dispatchEvent(new CustomEvent("ladaat-offline-mode", { detail: m })); } catch (e) {}
     return offMode();
   }
 
