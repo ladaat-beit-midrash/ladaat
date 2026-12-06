@@ -241,8 +241,11 @@ function nextGoogleDay(): string {
 }
 async function geminiFetch(g: Gate, model: string, payload: Record<string, unknown>, tokens: number, onChunk?: (all: string) => void): Promise<{ r: Response; j: any }> {
   const keys = geminiKeys(g.c);
+  // (משה, 6.12.2026, "נתקע על מצב חושב מדי הרבה זמן"; ״מהירות״ 4: send had no signal at all) one call never hangs: 30 seconds for a stream,
+  // 20 otherwise; past it, the honest failure
   const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + (onChunk ? ":streamGenerateContent?alt=sse" : ":generateContent"), {
-    method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload) });
+    method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(onChunk ? 30000 : 20000) })
+    .catch((e) => { if ((e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError") { console.error("gemini timeout " + model); throw new AIError("timeout", "העוזר לא ענה בזמן. נסה שוב בעוד רגע."); } throw e; });
   for (const mk of await memberKeys(g, model)) {
     let r: Response;
     try { r = await send(mk.key); } catch { continue; }
@@ -1019,6 +1022,9 @@ const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנס
 {
   const geminiOwn = PROVIDERS.gemini;
   PROVIDERS.gemini = async (turns, system, json, b) => {
+    // one ceiling for the whole answer (משה, 6.12.2026): past 45 seconds from the request, no new call starts; the member gets the honest failure
+    const gt = b?.gate as any;
+    if (gt?.t0 && Date.now() - gt.t0 > 45000) { console.error("ceiling 45s: no new call"); throw new AIError("timeout", "העוזר לא ענה בזמן. נסה שוב בעוד רגע."); }
     // the writer (29.11.2026): an answer written from what was read goes to the stronger model first (settings.ai.writerModel, or
     // gemini-3.6-flash), and back to the light one when that model's quota or rate is spent. The decision and the self check stay light
     const gw = b?.gate as Gate | undefined;
@@ -1694,6 +1700,7 @@ Deno.serve(async (req) => {
     // management; a member's browser runs them too, and must not use them to pass it
     const L = { ...LIMITS, ...(c.limits || {}) }, auto = AUTO_KINDS.includes(kind);
     const gate = gateOf(admin, me, kind, c, { auto, cap: !auto || !prof.is_admin ? await memberCapNow(admin, L.perMember) : 0 });
+    (gate as any).t0 = T0;   // the ceiling of the whole answer counts from here (PROVIDERS.gemini)
 
     // a source sheet (Moshe 23.11.2026): recognized by its words in the member's own request. It is written by the strong model, as a
     // question to the assistant: Gemini's strong model when the member has a key of his own (his, or a site key kept for him), or when he chose
@@ -1836,6 +1843,7 @@ Deno.serve(async (req) => {
           if (e.code === "member_cap") { noAnswer = (await hasOwnKey(admin, c, me)) ? AI_CAP_KEY_TEXT : AI_CAP_TEXT; break; }
           if (e.code === "free_quota") { noAnswer = AI_FAIL_TEXT; break; }
           if (e.code === "rate_limited" || e.code === "model_day") break;   // the gate has already waited and tried once: no second wait
+          if (e.code === "timeout") { noAnswer = AI_FAIL_TEXT; break; }   // past the time: the honest failure, never a second wait (משה, 6.12.2026)
         }
       }
       if (!d && !noAnswer) noAnswer = AI_FAIL_TEXT;
@@ -2259,6 +2267,28 @@ Deno.serve(async (req) => {
         const v = verifyAgainst(ckText, readMat);
         const body = v.split("\n").filter((l) => !/^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא|למעשה, כדאי לשאול רב|מידע כללי מהרשת:)/.test(l.trim())).join("");
         ckText = body.replace(/[\s:.,]/g, "") ? v : "לא מצאתי מקור לזה.";
+      }
+      // (בודק א והמנהל, קו אדום, חי 180: three invented quotes reached the member marked "(– המידע לא אומת)") a quote that is not in what was read
+      // is never shown, not even marked: its sentence leaves. Nothing read at all: every quote leaves. Nothing left of the body: the honest words,
+      // with the lines of what was read kept
+      {
+        const srcL = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא|למעשה, כדאי לשאול רב|מידע כללי מהרשת:)/.test(l.trim());
+        const pq2 = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        const readQ = pq2(readMat);
+        const mineQ = pq2(mineText);   // the member's own words quoted back to him are not a source
+        const quoteRead = (q: string) => q.split(/…|\.\.\./).map(pq2).filter((x) => x.split(" ").length >= 3).every((x) => (!!readQ && readQ.includes(x)) || mineQ.includes(x));
+        let dropped = 0;
+        const lines2 = ckText.split("\n").map((l) => srcL(l) ? l : l.split(/(?<=[.!?])\s+/).filter((sen) => {
+          const qs = [...sen.matchAll(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g)].map((m) => m[1]).filter((q) => pq2(q).split(" ").length >= 3);
+          if (qs.length && !qs.every(quoteRead)) { dropped++; return false; }
+          return true;
+        }).join(" "));
+        if (dropped) {
+          console.log("quote not read, dropped: " + dropped + " | " + routed);
+          const bodyLeft = lines2.filter((l) => !srcL(l)).join("").replace(/[\s:.,]/g, "");
+          ckText = bodyLeft ? lines2.join("\n").replace(/\n{3,}/g, "\n\n").trim()
+            : "לא מצאתי את זה בקטע שקראתי." + (lines2.some(srcL) ? "\n\n" + lines2.filter(srcL).join("\n") : "");
+        }
       }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
@@ -3298,7 +3328,11 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
   // 1. years and numbers, in code: what is not in the reading leaves the sentence, with the words that lead to it ("סביב שנת…")
   let out = lines.map((l) => keepLine(l) ? l : l.replace(YEAR_RE, (m) => {
     const core = yearCore(m).replace(/-/g, "–");
-    return core && (readFlat.includes(core) || core.split("–").every((x) => x.length < 3 || readFlat.includes(x))) ? m : lenient ? m + " (לא מאומת)" : "";
+    // a whole token, never inside a word (בודק א, חי 180, גמרא 9: "בשנת ג׳ת״ר" was "found" as "תר" inside any word): Hebrew letters with an
+    // optional thousands letter before them, digits with no digit beside them
+    const tok = (x: string) => /^\d+$/.test(x) ? new RegExp("(?:^|[^0-9])" + x + "(?:[^0-9]|$)").test(readFlat)
+      : new RegExp("(?:^|[^א-ת])[א-ה]?" + x + "(?:[^א-ת]|$)").test(readFlat);
+    return core && (tok(core) || core.split("–").every((x) => x.length < 3 || tok(x))) ? m : lenient ? m + " (לא מאומת)" : "";
   // what is left of a removed date is not left hanging: "( – ז׳ בטבת…)" and "(, 1697 –" (Wali, 27.11) lose the dash or the comma
   }).replace(/\(\s*[-–,]\s*/g, "(").replace(/\s*[-–,]\s*\)/g, ")").replace(/\s+([,.:;)])/g, "$1").replace(/\(\s*\)/g, "").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "")).join("\n");
   let tin = 0, tout = 0;
@@ -4239,7 +4273,9 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
     .map((x) => String(x).trim()).filter((x) => x.length > 2))].slice(0, 5);
   const saHits: { ref: string; heRef: string; text: string; url: string; n: number }[] = [];
   const saRes: any[][] = [];
-  for (let i = 0; i < saTries.length; i += 4) saRes.push(...await Promise.all(saTries.slice(i, i + 4).map((t) => sefariaSearch(admin, t, 4, "Halakhah/Shulchan Arukh/Shulchan Arukh, " + part).catch(() => []))));
+  // eight places for each try, not four (חי 180, 17: "זמן קריאת שמע" brought רלה:א, ע:ב and עב:ב, and נח:א was never among the four): the
+  // same requests, a longer list, and the case's own words (caseScore, below) choose among them
+  for (let i = 0; i < saTries.length; i += 4) saRes.push(...await Promise.all(saTries.slice(i, i + 4).map((t) => sefariaSearch(admin, t, 8, "Halakhah/Shulchan Arukh/Shulchan Arukh, " + part).catch(() => []))));
   saRes.forEach((rs, i) => { for (const x of rs) if (!saHits.some((y) => y.ref === x.ref)) saHits.push({ ...x, n: i < (hint.sa || []).length ? 1 : 0 }); });
   const coreS = [...new Set(core.map(spell))];
   const FAMILIES: string[][][] = [
