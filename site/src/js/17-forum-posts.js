@@ -96,14 +96,29 @@
     }
     paint(); return b;
   }
+  // a whole message quoted keeps its marks, so its links stay links (יוסי 30.11.2026); snippet() kept only the bare words. A long one is cut
+  // at 300 letters, never inside a link, a spoiler or a bold mark
+  function quoteRaw(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    if (t.length <= 320) return t;
+    var c = t.slice(0, 300), lb = c.lastIndexOf("[");
+    if (lb !== -1 && !/^\[[^\]]*\]\([^)\s]*\)/.test(c.slice(lb))) c = c.slice(0, lb);
+    ["||", "**", "__"].forEach(function (mk) { if (c.split(mk).length % 2 === 0) c = c.slice(0, c.lastIndexOf(mk)); });
+    return c.replace(/\s+\S*$/, "") + "…";
+  }
   function quoteBlock(q, jumpId, label) {
     var more = Array.isArray(q.more) ? q.more.slice(0, 6).filter(function (x) { return x && typeof x.text === "string"; }) : [];
     var one = function (x, jump) {
       var attrs = { class: "q" + (jump ? " jump" : "") };
       if (jump) { attrs.tabindex = "0"; attrs.role = "button"; attrs.title = "מעבר להודעה המקורית";
-        attrs.onclick = function () { flash(jump); };
-        attrs.onkeydown = function (e) { if (e.key === "Enter") flash(jump); }; }
-      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"" + plain(x.text) + "\"", jump && !label ? quoteLike(jump) : null);
+        // a link inside the quote opens itself, not the jump to the message
+        attrs.onclick = function (e) { if (e.target.closest && e.target.closest("a, button")) return; flash(jump); };
+        attrs.onkeydown = function (e) { if (e.key === "Enter" && !(e.target.closest && e.target.closest("a, button"))) flash(jump); }; }
+      // the quoted words keep their links (יוסי 30.11.2026: "לאיפה נעלמו הקישורים"): plain() made a link its bare words. Only the line marks
+      // (heading, quote, bullet) go; the rest is drawn as in the message itself (inlineInto, 28-editor: text nodes only, links only http/https)
+      var said = h("span", { class: "q-text" });
+      inlineInto(said, String(x.text || "").replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*>[ \t]?/gm, "").replace(/^[ \t]*[•-][ \t]+/gm, ""), 0);
+      return h("blockquote", attrs, h("b", { text: (label || "") + user(x.author).name + " " + quoteSaid(x) }), "\"", said, "\"", jump && !label ? quoteLike(jump) : null);
     };
     if (!more.length) return one(q, jumpId);
     return h("div", { class: "qs" }, one(q, jumpId), more.map(function (x) { return one(x, null); }));
@@ -443,7 +458,7 @@
   }
 
   function startReply(key, p, withQuote) {
-    var text = withQuote ? (lastSel || snippet(p.text, 280)) : null;
+    var text = withQuote ? (lastSel || quoteRaw(p.text)) : null;
     lastSel = "";
     var old = ui.reply[key], q = withQuote ? { author: p.author, text: text } : null;
     if (old && old.quote && q) {

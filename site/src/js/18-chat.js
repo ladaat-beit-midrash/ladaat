@@ -635,7 +635,7 @@
     return h("form", { class: (t ? "panel " : "") + "composer", onsubmit: send,
       oninput: t ? null : function () { keepDm(s.id); }, onpointerdown: t ? null : function (e) { if (e.target.closest && e.target.closest("button") ) keepDm(s.id); } },
       rep ? h("div", { class: "replying" },
-        h("span", { text: (rep.quote ? "מצטטים את " : "מגיבים ל") + user(rep.author).name + ": \"" + (rep.quote ? rep.quote.text : rep.preview) + "\"" }),
+        h("span", { text: (rep.quote ? "מצטטים את " : "מגיבים ל") + user(rep.author).name + ": \"" + (rep.quote ? snippet(rep.quote.text, 200) : rep.preview) + "\"" }),
         (rep.more || []).map(function (x, i) {
           return h("span", { class: "more-q" }, "וגם את " + user(x.author).name + ": \"" + snippet(x.text, 120) + "\" ",
             h("button", { type: "button", "aria-label": "הסרת הציטוט", onclick: function () { rep.more.splice(i, 1); renderMain(); } }, "✕"));
