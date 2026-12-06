@@ -947,6 +947,15 @@
   }
   // publishing has its own page; buttons elsewhere just lead here
   // a draft just put in the place's own key (a sources sheet, a shared draft, "קול משותף") is opened there, unless another tab writes in it
+  // a draft opens in its own form: the place, its slot and its kind, and the destination is chosen again from them (renderPublishNav), so
+  // a destination left from before ("הצ'אט", "נושא" without a topic, another private forum) does not hide it (ישראל טיקוצינסקי 2.12.2026:
+  // a draft in "פרסום" "לא נפתח")
+  function openDraft(slot, kind) {
+    var sp = space(pubPlace(slot)); if (!sp) return;
+    if (!kind) { try { kind = (JSON.parse((ui.drafts || {})["nt-meta-" + slot] || "{}") || {}).kind; } catch (e) { kind = null; } }
+    ui.pubSpace = sp.id; ui.newKind = kind || "thread"; ui.pubDest = null; ui.pubSub = null; (ui.pubSlots = ui.pubSlots || {})[sp.id] = slot;
+    if (ui.space === "__publish") renderMain(); else go("__publish");
+  }
   function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
   // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
   // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
@@ -1060,7 +1069,7 @@
       h("ul", { class: "act-list" }, ids.map(function (id) {
         var title = (ui.drafts["nt-title-" + id] || "").trim(), body = (ui.drafts["nt-body-" + id] || "").trim();
         var label = title || body.split(/\s+/).slice(0, 8).join(" ") || "טיוטה ללא כותרת", sp = space(pubPlace(id));
-        return h("li", null, h("button", { type: "button", "aria-current": id === curSlot ? "true" : "false", onclick: function () { ui.pubSpace = sp.id; (ui.pubSlots = ui.pubSlots || {})[sp.id] = id; renderMain(); } },
+        return h("li", null, h("button", { type: "button", "aria-current": id === curSlot ? "true" : "false", onclick: function () { openDraft(id); } },
           h("span", { class: "nm", text: label }),
           h("span", { class: "where", text: (sp.public ? "בית המדרש" : sp.name) + (body ? " · " + wordCount(body) : "") })));
       })));
@@ -1100,7 +1109,7 @@
         var sp = space(pubPlace(x.sid)), label = x.title || x.body.split(/\s+/).slice(0, 9).join(" ") || "טיוטה ללא כותרת";
         var extras = [(x.meta.kind === "article" ? "מאמר" : null), (x.meta.flavors || []).map(function (k) { return FLAVORS[k]; }).join(" · ") || null, (x.meta.tags || []).length ? (x.meta.tags || []).join(", ") : null, x.body ? wordCount(x.body) : null].filter(Boolean);
         return row(label, (sp.public ? "בית המדרש" : sp.name) + (extras.length ? " · " + extras.join(" · ") : ""),
-          function () { ui.pubSpace = sp.id; ui.newKind = x.meta.kind || "thread"; (ui.pubSlots = ui.pubSlots || {})[sp.id] = x.sid; go("__publish"); },
+          function () { openDraft(x.sid, x.meta.kind); },
           function () { discard(["nt-title-" + x.sid, "nt-body-" + x.sid, "nt-abs-" + x.sid, "nt-meta-" + x.sid]); });
       }))) : null,
       d.replies.length ? h("div", { class: "panel" }, h("h4", null, "תגובות והודעות"), h("ul", { class: "feed" }, d.replies.map(function (x) {
