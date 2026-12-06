@@ -157,6 +157,11 @@ async function waitNet() {
   // once a month, the files too (a failure here never spoils the night's database copy)
   try { await copyFiles(filesHome(), false); } catch (e) { console.error("העתקת הקבצים נכשלה, הגיבוי של מסד הנתונים קיים:", e.message); }
   beat("נשמר, " + Object.values(counts).reduce((a, b) => a + b, 0) + " שורות");
+  // then the code and the office to the private GitHub repo (Moshe 6.12.2026); its failure never spoils the database copy
+  if (!DRY && !process.argv.includes("--files")) {
+    try { require("child_process").execFileSync(process.execPath, [path.join(ROOT, "site", "tools", "code-backup.js")], { cwd: ROOT, stdio: "inherit", timeout: 600000 }); }
+    catch (e) { console.error("גיבוי הקוד לגיטהאב נכשל, גיבוי המסד קיים:", e.message); }
+  }
 })().catch((e) => { console.error("הגיבוי נכשל:", e.message); beat("נכשל: " + e.message); process.exit(1); });
 // "רצתי" in משרדסיכומיםדופק-משימות.md (site/tools/pulse.js, 27.11.2026), also on Shabbat: the backup only reads, and sends nothing.
 // Only the count and the error go there, never a row of data. pulse.js check says when the last whole backup is older than 26 hours
