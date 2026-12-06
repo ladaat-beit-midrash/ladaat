@@ -114,7 +114,14 @@
     document.body.appendChild(overlay);
     // the window grows from the button that opened it (its spring stays the shared MODAL_RISE one)
     if (!again && !STILL && Date.now() - lastPress.t < 800) setOrigin(box, lastPress.x, lastPress.y);
-    if (m.kind !== "train" && m.kind !== "credits" && m.kind !== "aitour") { var f = overlay.querySelector("input:not([type=checkbox])"); if (f) f.focus(); }
+    // the first box to write in takes the cursor; a window without one gives it to its main button, so Enter confirms it, and the box
+    // behind (a chat's, where Enter sends) no longer keeps it (יוסי 2.12.2026: "אנטר לא עובד" in "אישור ושליחה"). Not "ביטול", not a deletion
+    if (m.kind !== "train" && m.kind !== "credits" && m.kind !== "aitour") {
+      var f = overlay.querySelector("input:not([type=checkbox]):not([type=radio]), textarea");
+      if (!f) { var bs = overlay.querySelectorAll(".modal .btn:not(.quiet):not(.danger), .modal .btn-main"); f = bs[bs.length - 1]; if (f && /מחק|מחיק|הסר|ביטול/.test(f.textContent)) f = null; }
+      if (f) f.focus({ preventScroll: true });
+      else if (document.activeElement && !overlay.contains(document.activeElement) && document.activeElement.blur) document.activeElement.blur();
+    }
   }
 
   // "בקשה קטנה מהנהלת בית המדרש" (Moshe 23.11.2026, offer 1 of the mock-up): a double fine frame, blue outside and a gold hairline inside,
