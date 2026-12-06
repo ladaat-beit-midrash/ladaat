@@ -2,6 +2,25 @@
   // Ctrl+Enter is a new line in every writing box where Enter sends (Moshe 27.11.2026, פנייה 6a652016: "תגדיר שקונטרול אנטר זה הורדת
   // שורה", a standing line for the whole site). Shift+Enter already is. A rich box (28-editor) gets Shift+Enter, so its own new line
   // is made; a plain textarea gets the line put in here. True when it handled the key
+  // "Enter יורד שורה, ו-Ctrl+Enter שולח": a member's own switch, off by default (Moshe 6.12.2026: "כן, תוסיף", from אברהם ברוורמן's request).
+  // When it is on, the two keys change places in every box where Enter sends, before the box's own handler sees them: Enter makes a new
+  // line (the rich editor gets Shift+Enter, so its own new line is made), and Ctrl+Enter reaches the box as a plain Enter, so the box sends
+  // as it always does. Boxes where Enter is already a new line (a new writing, an edit in the forum) are not in the list. An open list of
+  // members to tag keeps its Enter (choosing a name)
+  var ENTER_SENDS = "form.composer:not(.new-card) [data-fk], .mn-ta, .mn-rta, [id^='ai-ask-'], [id^='aireq-'], .ofm-compose textarea, #bf-line, .edit-box:not(.full) textarea, .edit-box:not(.full) .rich-ta";
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Enter" || e.__swap || e.isComposing || e.shiftKey || e.altKey || !myPref("enterLine")) return;
+    var t = e.target, box = t && t.closest && t.closest(ENTER_SENDS);
+    if (!box || document.querySelector(".mention-pop:not([hidden]) button")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.ctrlKey || e.metaKey) {
+      var send = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true });
+      send.__swap = true; t.dispatchEvent(send); return;
+    }
+    if (typeof t.setRangeText === "function") { t.setRangeText(String.fromCharCode(10), t.selectionStart, t.selectionEnd, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); return; }
+    var nl = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true });
+    nl.__swap = true; t.dispatchEvent(nl);
+  }, true);
   function ctrlEnterLine(e, box) {
     if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey)) return false;
     var t = box || e.currentTarget || e.target;
@@ -798,7 +817,7 @@
   // a member's own choices (PERSONAL_SETTINGS), kept in their prefs so they follow them to any computer
   // a switch off by default (Moshe 6.12.2026, פנייה d0f19209, on "זמן קריאה משוער במאמרים": "שברירת מחדל המתג יהיה כבוי"): on only for a member
   // who turned it on himself (prefs.on). Every other switch stays on until the member turns it off (prefs.off)
-  var PREF_OFF_FIRST = { readTime: 1 };
+  var PREF_OFF_FIRST = { readTime: 1, enterLine: 1 };
   function myPref(key) {
     var p = PERSONAL_SETTINGS && state && state.me && state.prefs && state.prefs[state.me];
     if (PREF_OFF_FIRST[key]) return !!(p && p.on && p.on[key]);
