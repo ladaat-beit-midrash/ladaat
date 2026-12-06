@@ -15,7 +15,10 @@ const HOME = process.env.LADAAT_BACKUP_DIR || path.join(os.homedir(), "לדעת-
 // no secrets on disk: password hashes and login, recovery and bridge tokens stay out. After a restore members set a new password, and the mail bridge issues new links
 const SECRET_COLUMN = /(token|secret|password|api_?key)/i;
 const DRY = process.argv.includes("--dry");
-const key = fs.readFileSync(path.join(ROOT, "site", "secrets.txt"), "utf8").split(/\r?\n/).find((l) => /^\s*sbp_\S+\s*$/.test(l)).trim();
+// in the cloud (GitHub Actions, .github/workflows/nightly-backup.yml, Moshe 6.12.2026) the key comes from the repo's secrets, and only the
+// database copy runs: no Drive, no Storage files, no code push. The workflow encrypts the folder before it leaves the runner.
+const CLOUD = !!process.env.GITHUB_ACTIONS;
+const key = CLOUD ? String(process.env.SUPABASE_ACCESS_TOKEN || "").trim() : fs.readFileSync(path.join(ROOT, "site", "secrets.txt"), "utf8").split(/\r?\n/).find((l) => /^\s*sbp_\S+\s*$/.test(l)).trim();
 
 async function ask(sql) {
   for (let attempt = 1; ; attempt++) {
@@ -145,6 +148,7 @@ async function waitNet() {
   // a second copy in Moshe's Google Drive (Drive for desktop, drive G:), so a broken computer loses nothing. Only this folder goes there,
   // never the project. If Drive isn't running, the local copy stands and the run still succeeds.
   const DRIVE = process.env.LADAAT_DRIVE_DIR || ["G:\\האחסון שלי", "G:\\My Drive"].map((p) => path.join(p, "לדעת-גיבויים")).find((p) => fs.existsSync(path.dirname(p)));
+  if (CLOUD) { console.log("ענן: רק המסד, בלי Drive, קבצים וקוד"); return; }
   if (DRIVE) {
     try {
       fs.mkdirSync(DRIVE, { recursive: true });

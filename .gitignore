@@ -9,6 +9,8 @@
 !/AGENTS.md
 !/GEMINI.md
 !/.geminiignore
+# the cloud jobs on GitHub (nightly backup, 6.12.2026): their keys live in the repo's secrets, never in these files
+!/.github/
 
 # secrets, by name, anywhere
 secrets*

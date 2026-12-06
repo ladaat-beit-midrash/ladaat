@@ -1,0 +1,62 @@
+# לדעת · the nightly database backup in the cloud, also when Moshe's computer is off (Moshe 6.12.2026, step 2).
+# Runs site/tools/backup/backup.js on GitHub's runner, encrypts the folder with BACKUP_PASSPHRASE (AES-256, openssl) and keeps it
+# as a workflow artifact for 14 days. The plain copy never leaves the runner, and nothing is committed to the repo.
+# Repo secrets it needs: SUPABASE_ACCESS_TOKEN (the sbp_ key) and BACKUP_PASSPHRASE (Moshe keeps it; without it the copy can't be opened).
+# To open a copy: download the artifact, then
+#   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backup.tar.gz.enc -out backup.tar.gz   (asks for the passphrase)
+#   tar -xzf backup.tar.gz
+name: nightly-backup
+
+on:
+  schedule:
+    - cron: "30 0 * * *"   # 00:30 UTC = 02:30 or 03:30 in Israel; the computer's own run stays at 04:00
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check secrets
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || { echo "missing secret SUPABASE_ACCESS_TOKEN"; exit 1; }
+          [ -n "$BACKUP_PASSPHRASE" ] || { echo "missing secret BACKUP_PASSPHRASE"; exit 1; }
+
+      - name: Backup the database
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          LADAAT_BACKUP_DIR: ${{ runner.temp }}/b
+        run: |
+          mkdir -p "$LADAAT_BACKUP_DIR"
+          node site/tools/backup/backup.js
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          cd "${{ runner.temp }}/b"
+          d=$(ls -d 20*_* | grep -v partial | tail -1)
+          tar -czf "${{ runner.temp }}/backup.tar.gz" "$d"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE \
+            -in "${{ runner.temp }}/backup.tar.gz" -out "${{ runner.temp }}/backup.tar.gz.enc"
+          rm -rf "${{ runner.temp }}/b" "${{ runner.temp }}/backup.tar.gz"
+          echo "STAMP=$d" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backup-${{ env.STAMP }}
+          path: ${{ runner.temp }}/backup.tar.gz.enc
+          retention-days: 14
+          compression-level: 0
