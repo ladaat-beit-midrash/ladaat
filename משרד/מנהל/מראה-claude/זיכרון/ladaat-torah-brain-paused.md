@@ -1,14 +1,18 @@
 ---
 name: ladaat-torah-brain-paused
-description: "6.12 Moshe paused the \"torah brain\" AI development to save weekly credits; only live bugs continue"
+description: "Torah brain was paused 6.12 for credits; 13.12 Moshe opened heavy-credit work until 14.12 evening, resume only if useful or tell him a stronger model solves it"
 metadata:
   node_type: memory
   type: project
   originSessionId: 498a5270-c96a-4fb6-bcbc-2ea5570f200d
-  modified: 2026-12-06T17:42:35.076Z
+  modified: 2026-12-12T23:15:48.263Z
 ---
 
-On 6.12.2026 Moshe paused development of the "המוח התורני" project (plan: משרד\עוזר-AI\המוח-התורני.md; agaf heads: gemara=עיון, machshava, halacha, people=atlas; testers A/B/C) "to keep many credits free for the rest of the week". Only reasonable credit use continues: live bug fixes (integrator local_35208dc5: Gemini timeout, delete-unread-quote rule, year anchor), design/management member bugs.
+6.12.2026 Moshe paused "המוח התורני" (Torah-brain AI build) to save credits; only live bugs continued.
 
-**Why:** he needs credit headroom for the week.
-**How to apply:** do not restart the agafim, subagents or live AI runs until Moshe says to resume; when he does, each head resumes from its last commit. See [[ladaat-chief-30-11]], [[ladaat-credit-pacing]].
+13.12.2026 Moshe: "continue until tomorrow evening (14.12) with all the heavy-credit actions". On the smart AI chat: continue if it is useful; if a better-quality model would already solve the faults, tell him. A stronger-writer comparison (same 16 core questions as 30.11, flash passed 5/16) was started; result goes to משרד\עוזר-AI\מודלים-ומכסות\כותב-חזק-13-12.md.
+
+Night 13.12: Moshe told me to unarchive the brain team (9 sessions revived; the 6 that handed over on 30.11 stay archived, their work lives in the others), work nonstop without waiting for his approvals until 13.12 19:00 (weekly reset) or 60% weekly usage, and also clear all member bugs and scans of the week. Brief: משרד\עוזר-AI\סבב-13-12.md.
+
+**Why:** credits; he wants evidence before more building.
+**How to apply:** after 14.12 evening, return to economize mode unless Moshe extends. Decide model-vs-code from the measured comparison, and report to him in one line. See [[ladaat-credit-pacing]].
