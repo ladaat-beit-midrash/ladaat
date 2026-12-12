@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const DIR = path.join(ROOT, "משרד", "עוזר-AI", "מפת-הספרייה");
 const TS = path.join(ROOT, "site", "functions", "ai", "index.ts");
 const START = "// LIBRARY-START (נבנה בידי site/tools/library-build.js מטבלאות מאושרות; לא לערוך ביד)", END = "// LIBRARY-END";
-const lib = { files: [], books: {}, index: [] };
+const lib = { files: [], books: {}, index: [], halCases: [], gemaraFacts: { סוף: {}, משניות: {} } };
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "תבנית.json").sort()) {
   let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { continue; }
   if (!j?.meta || j.meta.approved !== true) continue;
@@ -18,7 +18,20 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "
   for (const x of j.index || []) if (Array.isArray(x.terms) && x.terms.length && lib.books[x.book] && x.place)
     lib.index.push({ terms: x.terms.map(String), book: x.book, place: String(x.place) });
 }
-const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[] } = " +
+// the cases of one sif (הלכה, 13.12.2026: חלק-נכון.json, 14 sifim and 32 cases, every clause found in the library's text)
+try {
+  const hc = JSON.parse(fs.readFileSync(path.join(ROOT, "משרד", "עוזר-AI", "הלכה", "חלק-נכון.json"), "utf8"));
+  lib.halCases = (hc.sifim || []).map((x) => ({ ref: String(x.ref), cases: (x.cases || []).map((c) => ({ id: String(c.id), when: String(c.when), clause: String(c.clause), verdict: String(c.verdict) })) }));
+  lib.files.push("הלכה/חלק-נכון.json");
+} catch { /* no cases yet */ }
+// the small facts of the Gemara (גמרא ומשנה, גמרא-עובדות.json): the end of every tractate and the mishnayot of every chapter. The headings of
+// the commentaries (דה, 3.6MB) stay out: they are for the tests only
+try {
+  const gf = JSON.parse(fs.readFileSync(path.join(DIR, "גמרא-עובדות.json"), "utf8"));
+  lib.gemaraFacts = { סוף: gf.סוף || {}, משניות: gf.משניות || {} };
+  lib.files.push("גמרא-עובדות.json (סוף, משניות)");
+} catch { /* no facts yet */ }
+const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
   JSON.stringify(lib) + ";\n" + END;
 const src = fs.readFileSync(TS, "utf8");
 const a = src.indexOf(START), b = src.indexOf(END);
