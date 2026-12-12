@@ -195,6 +195,7 @@
     // a like on a margin note (update-117.sql): the member's own, on another's note
     margin_note_likes: { key: ["note_id", "member_id", "emoji"], read: "member", optional: true, live: true, deletable: true },   // emoji: update-215
     margin_note_replies: { key: ["id"], read: "member", optional: true, live: true, deletable: true },   // replies on a margin note: update-231
+    margin_reply_likes: { key: ["reply_id", "member_id", "emoji"], read: "member", optional: true, live: true, deletable: true },   // marks on a reply: update-261
   };
   var defNames = function (test) { return Object.keys(TABLE_DEFS).filter(function (t) { return test(TABLE_DEFS[t]); }); };
   var defSet = function (test) { var o = {}; defNames(test).forEach(function (t) { o[t] = 1; }); return o; };
@@ -896,7 +897,10 @@
     var mnMarks = {}; L("margin_note_likes").forEach(function (x) { var r = mnMarks[x.note_id] = mnMarks[x.note_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
     if (L("margin_notes").some(function (n) { return "edited_at" in n; }) || L("margin_note_replies").length) st.v231 = true;   // update-231 is in
     // and the replies on them, one flat thread each, oldest first (update-231); a note written over carries when (edited)
-    var mnReplies = {}; L("margin_note_replies").forEach(function (x) { (mnReplies[x.note_id] = mnReplies[x.note_id] || []).push({ id: x.id, by: x.author, text: x.text, ts: T(x.created_at) }); });
+    // a reply edited (its writer only) and the marks on it, as on a note (update-261, Yossi 10.12.2026)
+    var rlMarks = {}; L("margin_reply_likes").forEach(function (x) { var r = rlMarks[x.reply_id] = rlMarks[x.reply_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
+    if (L("margin_note_replies").some(function (x) { return "edited_at" in x; }) || L("margin_reply_likes").length) st.v261 = true;   // update-261 is in
+    var mnReplies = {}; L("margin_note_replies").forEach(function (x) { (mnReplies[x.note_id] = mnReplies[x.note_id] || []).push({ id: x.id, by: x.author, text: x.text, ts: T(x.created_at), edited: x.edited_at ? T(x.edited_at) : undefined, reactions: rlMarks[x.id] || {} }); });
     Object.keys(mnReplies).forEach(function (k) { mnReplies[k].sort(function (a, b) { return a.ts - b.ts; }); });
     st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), edited: n.edited_at ? T(n.edited_at) : undefined, reactions: mnMarks[n.id] || {}, replies: mnReplies[n.id] || [] }; })
       .sort(function (a, b) { return a.ts - b.ts; });
@@ -1215,8 +1219,12 @@
       });
       // the replies: each member writes his own once, and may take it back; the management may remove any
       if (st.v231) (n.replies || []).forEach(function (r) {
-        if (r.by === me) add("margin_note_replies", r.id, { id: r.id, note_id: n.id, author: me, text: String(r.text || "").slice(0, 500), created_at: ISO(r.ts) }, "insertOnly");
+        if (r.by === me) add("margin_note_replies", r.id, { id: r.id, note_id: n.id, author: me, text: String(r.text || "").slice(0, 500), created_at: ISO(r.ts) }, st.v261 ? "upsert" : "insertOnly");
         else if (isAdmin) add("margin_note_replies", r.id, { id: r.id }, "skip");
+        // the member's own marks on another's reply (update-261), as on a note: one row for each kind, taken back by leaving it out
+        if (st.v261 && r.by !== me) Object.keys(r.reactions || {}).forEach(function (e) {
+          if ((r.reactions[e] || []).indexOf(me) !== -1) add("margin_reply_likes", r.id + "|" + me + "|" + e, { reply_id: r.id, member_id: me, emoji: e }, "insertOnly");
+        });
       });
     });
     if (st.v28) (st.simchas || []).forEach(function (s) {
