@@ -424,6 +424,9 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* the phone's "תפריט" / "כל המרחבים" in a page's head is for a phone only (08: max-width 760px): on a computer ".head > .back" drew it, and it
+   did nothing there, the side column being always in view (the design scan, 13.12.2026) */
+@media (min-width: 761px) { html body .head > .mobile-back { display: none !important; } }
 /* a tag to choose, without :has() (an older Firefox drops a whole rule that holds it, and showed no choice at all: Yossi 8.12.2026, "אי אפשר
    לבחור תגיות"): the same look by the class "on" the page puts on the chosen tag (14, 03b). Kept apart from the :has() rules on purpose */
 html body label.tag-btn > input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
