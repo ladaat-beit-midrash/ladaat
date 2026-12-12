@@ -571,7 +571,10 @@
       ta.value = ed.text != null ? ed.text : p.text;
       ta.addEventListener("input", function () { ed.text = ta.value; });
       var at0 = findPost(p.id) || {}, inForum = !!at0.t;
-      var endEdit = function () { ui.editing = null; ui.editDraft = null; ui.pollEd = null; };
+      // the message's files while it is edited (Yossi 8.12.2026: "בעריכת הודעה אי אפשר להעלות או למחוק קבצים"): its files are the box's own
+      // list from the start, as in a new message (ui.att), so one can be taken off (✕) or another added; "שמירה" keeps the list as it is then
+      var attKey = "edit-" + p.id; if (!ed.attInit) { ui.att[attKey] = (p.files || []).slice(); ed.attInit = true; }
+      var endEdit = function () { ui.editing = null; ui.editDraft = null; ui.pollEd = null; delete ui.att[attKey]; };
       // the opening post of a thread opens the same full form as a new thread: title, types, tags (and the summary of an article).
       // Only the thread's author or an admin may rename it (the database holds the same rule: guard_thread, update-1.sql)
       var th = at0.t, opener = !!(th && th.posts && th.posts[0] && th.posts[0].id === p.id && (th.author === state.me || isAdmin()));
@@ -600,7 +603,10 @@
         // the message and its discussion as they are now: the page may have been drawn again from new data while the form was open
         var cur = findPost(p.id), cp = cur && cur.list.find(function (q) { return q.id === p.id; });
         if (cp) { p = cp; if (cur.t) th = cur.t; }
-        var v = ta.value.trim(); if (!v && !p.poll) return;
+        var v = ta.value.trim(), nf = ui.att[attKey] || [];
+        if (attBusy(attKey)) return;
+        if (!v && !p.poll && !nf.length) return;
+        if (JSON.stringify(nf) !== JSON.stringify(p.files || [])) { if (nf.length) p.files = nf.slice(); else delete p.files; p.edited = Date.now(); }
         if (pollEd) {
           var np = pollEd.read(); if (np === false) return;
           // a vote that came while the poll was being edited keeps it as it was
@@ -640,10 +646,10 @@
       });
       if (ed.fresh) { ed.fresh = false; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
       var pv = ta.rich ? null : previewBox(ta);
-      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
+      return h("div", { class: "edit-box" + (inForum ? " full" : "") }, flavBox, titleIn, absIn, fmtBar("edit-" + p.id), h("div", { class: "ta-wrap" }, mentionFor(ta, at0.s), ta), attChips(attKey), pv ? pv.box : null, pollEd ? pollEd.el : null, pollNote, tagBox, h("div", { class: "row" },
         h("button", { class: "btn btn-main sm", type: "button", onclick: done }, "שמירה"),
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { endEdit(); renderMain(); } }, "ביטול"),
-        pv ? pv.btn : null, h("span", { class: "spacer" }),
+        attachBtn(attKey), pv ? pv.btn : null, h("span", { class: "spacer" }),
         // the keys are in "מדריך לאתר" only (Moshe 24.11.2026, the site review, item 24)
         null));
     }

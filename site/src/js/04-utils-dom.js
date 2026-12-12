@@ -99,3 +99,9 @@
     toastTimer = setTimeout(function () { t.classList.add("out"); setTimeout(function () { t.remove(); }, 320); }, 3200);
   }
 
+  // no red spelling marks under the words in a writing box (Yossi 8.12.2026, in a private chat: "שגיאה שמסמנת את הכל באדום"): a browser
+  // without a Hebrew dictionary underlines every Hebrew word. Every textarea and editable box on the site, unless it says otherwise
+  document.addEventListener("focusin", function (e) {
+    var t = e.target; if (!t || !t.getAttribute || t.hasAttribute("spellcheck")) return;
+    if (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && /^(text|search|)$/.test(t.type || "")) || t.isContentEditable) t.setAttribute("spellcheck", "false");
+  }, true);

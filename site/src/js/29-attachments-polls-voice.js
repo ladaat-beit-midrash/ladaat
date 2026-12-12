@@ -4,6 +4,7 @@
   var MAX_FILE = 20 * 1024 * 1024;
   function attSpace(key) {
     if (key.indexOf("new-") === 0) return key.slice(4);
+    if (key.indexOf("edit-") === 0) { var at = findPost(key.slice(5)); return at && at.s ? at.s.id : key; }   // a file added while a message is edited
     var t = state.threads.find(function (x) { return x.id === key; });
     return t ? t.spaceId : key;
   }

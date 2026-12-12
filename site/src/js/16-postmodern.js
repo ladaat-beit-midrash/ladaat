@@ -135,7 +135,8 @@
         } }, "מחיקה") : null;
         return h("div", { class: "mn-reply" },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
-            r.by !== state.me ? h("button", { type: "button", class: "mn-reply-ic mn-rreply", title: "השב", "aria-label": "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc()) : null,
+            // "השב" on one's own reply too (Yossi 10.12.2026: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo puts no tag of oneself
+            h("button", { type: "button", class: "mn-reply-ic mn-rreply", title: "השב", "aria-label": r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc()),
             del),
           mnText(r.text));
       }),
