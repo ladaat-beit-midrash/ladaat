@@ -1944,6 +1944,11 @@ Deno.serve(async (req) => {
         const onGemara = /(?:^|\s)[ובה]?(?:גמרא|תלמוד|ש״?ס|מסכת)(?=\s|[?.!,]|$)/.test(mineText) || (!!trN && new RegExp("(?:^|\\s)ו?ב" + trN + "(?=\\s|[?.!,:]|$)").test(mineText));
         const hit = !srcAsk && !(pr0?.key) && onGemara && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what) ? libIndexHit(mineText, pr0?.book && !/^משנה /.test(pr0.book) ? pr0.book : "") : null;
         if (hit && /^bavli-/.test(hit.book)) { console.log("library hit " + hit.book + " " + hit.place); what = "otz"; d = { ...d, otz: { book: hit.he, place: "", ref: hit.place } }; }
+        // a place the member wrote himself, found by the locator (a tractate and a daf or a mishna, "התוספות בתחילת ברכות"): the library reads
+        // exactly that, whatever route the router chose (בודק א, חי 180, גמרא 5: the router went to a search, and Tosafot נא. was shown as ב.)
+        else if (pr0?.book && pr0.key && !pr0.yer && onGemara && !srcAsk && !HALACHA_ASK.test(mineText) && ["concept", "web", "answer", "strong", "reason"].includes(what)) {
+          console.log("locator: " + pr0.book + " " + pr0.key + " instead of " + what); what = "otz"; d = { ...d, otz: { book: pr0.book, place: "" } };
+        }
       }
       // (גמרא 5.1) where in the Gemara or the Mishnah a saying or a ruling is, with no place: the Talmud's own search, then the page itself
       const SHAS_ASK = /(?:איפה|היכן|באיזה\s+(?:מקום|דף)|באיזו\s+מסכת|מקור(?:ו)?)\s.{0,30}(?:ב?גמרא|ב?ש״?ס|בתלמוד|במשנה)|(?:ב?גמרא|בש״?ס|בתלמוד).{0,20}(?:איפה|היכן)|מי\s+אמר\s+(?:בגמרא\s+)?[״"׳']/;
@@ -2277,7 +2282,9 @@ Deno.serve(async (req) => {
       // proofreading (״לשון ורוח״, ה, 30.11.2026): the acronyms in code always; a short look of the light model for broken words on an answer of
       // 15 words and more (settings.ai.proof === false turns the look off), applied only within applyProof's guards
       let proofFix: any[] = [];
-      if (c.proof !== false && ckText.split(/\s+/).length >= 15 && (!readMat || segFlags > 0)) {
+      // (בודק א, גמרא 9: "שבהכל" for "שבהיכל" stayed) in the library's path the proofreading always runs: its text is a scan, and the slips come
+      // into the answer from it; elsewhere, as before, only when the code flagged something or nothing was read
+      if (c.proof !== false && ckText.split(/\s+/).length >= 15 && (!readMat || segFlags > 0 || routed === "otz")) {
         const p0 = Date.now();
         try {
           const p = await PROVIDERS.gemini([{ role: "user", content: ckText }], PROOF_SYS, true, { ...b, gate });
@@ -3685,7 +3692,8 @@ function parseRef(text: string): { book?: string; key?: string | null; beyond?: 
     return { book, key: "p" + p + (m ? "m" + m : ""), ...(p > last ? { beyond: true } : {}) };
   }
   const book = comm ? (comm === "רשי" ? "רשי" : "תוספות") + " על " + tr : tr;
-  if (!dafM || !num(dafM[1])) return /ריש|תחילת/.test(t) ? { book, key: "2a" } : { book, key: null };
+  // "הדף הראשון", "העמוד הראשון" are the start of the tractate too (המשלב ב, 13.12)
+  if (!dafM || !num(dafM[1])) return /ריש|תחילת|דף הראשון|עמוד הראשון/.test(t) ? { book, key: "2a" } : { book, key: null };
   const n = num(dafM[1]), side = dafM[2] === ":" || dafM[3] === "ב" || dafM[4] === "ב" ? "b" : dafM[2] === "." || dafM[3] === "א" || dafM[4] === "א" ? "a" : "";
   const key = n + side, endK = sideKey(END[tr] || "0a");
   return { book, key, ...(sideKey(n + (side || "a")) > endK ? { beyond: true } : {}) };
