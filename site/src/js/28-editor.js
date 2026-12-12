@@ -66,6 +66,15 @@
       if (tg === "STRONG" || tg === "B") return mk("**", "**", k);
       if (tg === "EM" || tg === "I") return mk("*", "*", k);
       if (tg === "U") return mk("__", "__", k);
+      // bold, italic and underline written as a style (Firefox's editing, and text pasted from a site or from Word): until now they were lost on
+      // saving, and the message came out plain (Yossi 9.12.2026, in Firefox: "מדגישים ויורדים שורה ומפרסמים… הכל נהיה טקסט חלק")
+      if ((tg === "SPAN" || tg === "FONT") && n.style) {
+        var fw = n.style.fontWeight, td = n.style.textDecorationLine || n.style.textDecoration || "";
+        var inB = n.parentElement && n.parentElement.closest && n.parentElement.closest("b, strong");
+        if ((fw === "bold" || fw === "bolder" || +fw >= 600) && !inB) k = mk("**", "**", k);
+        if (n.style.fontStyle === "italic") k = mk("*", "*", k);
+        if (/underline/.test(td)) k = mk("__", "__", k);
+      }
       if (tg === "SPAN" && n.classList.contains("sz-s")) return mk("{-", "-}", k);
       if (tg === "SPAN" && n.classList.contains("sz-l")) return mk("{+", "+}", k);
       if (tg === "A") { var hr = n.getAttribute("data-href") || ""; k = k.replace(/\]/g, "").replace(/\n/g, " "); return /^(https?|otzaria):\/\/[^\s)]+$/i.test(hr) ? (k ? "[" + k + "](" + hr + ")" : "") : k; }

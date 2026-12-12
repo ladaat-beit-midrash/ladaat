@@ -593,8 +593,9 @@
         })) : null;
       // a discussion becomes married only when it is opened; later only the management may mark it (update-59.sql)
       var tagBox = opener && FEATURES.tags ? h("div", { class: "field", style: "font-weight:600" }, "תגיות", h("div", { class: "tagbar" }, shownTags().filter(function (c) { return isAdmin() || !(state.tagMarried || {})[c] || (th.tags || []).indexOf(c) !== -1; }).map(function (c) {
-        return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
-          h("input", { type: "checkbox", value: c, checked: (ed.tags || th.tags || []).indexOf(c) !== -1 }), c);
+        var on = (ed.tags || th.tags || []).indexOf(c) !== -1;   // "on" beside :has(), for a browser without it (14, Yossi 8.12.2026)
+        return h("label", { class: "tag-btn" + (on ? " on" : ""), style: "display:inline-flex;gap:4px;align-items:center" },
+          h("input", { type: "checkbox", value: c, checked: on, onchange: function (e) { e.target.parentNode.classList.toggle("on", e.target.checked); } }), c);
       }))) : null;
       if (tagBox) tagBox.addEventListener("change", function () { ed.tags = [].slice.call(tagBox.querySelectorAll("input:checked")).map(function (i) { return i.value; }); });
       var pollEd = p.poll && !pollVoted(p) ? pollEditor(p) : null;

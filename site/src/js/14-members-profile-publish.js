@@ -828,8 +828,10 @@
     var nav = navOn();   // the navigation trial: write first, then choose where it goes (a discussion, an article or an inspiration)
     var flavors = (md.flavors || []).filter(function (k) { return FLAVORS[k]; });
     var picks = h("div", { class: "tagbar" }, shownTags().map(function (c) {
-      return h("label", { class: "tag-btn", style: "display:inline-flex;gap:4px;align-items:center" },
-        h("input", { type: "checkbox", value: c, checked: (md.tags || []).indexOf(c) !== -1, onchange: function () {
+      // "on" on the tag itself, beside :has() in the CSS: a browser without :has (an older Firefox) showed no choice at all (Yossi 8.12.2026)
+      return h("label", { class: "tag-btn" + ((md.tags || []).indexOf(c) !== -1 ? " on" : ""), style: "display:inline-flex;gap:4px;align-items:center" },
+        h("input", { type: "checkbox", value: c, checked: (md.tags || []).indexOf(c) !== -1, onchange: function (e) {
+          e.target.parentNode.classList.toggle("on", e.target.checked);
           setMeta({ tags: [].slice.call(picks.querySelectorAll("input:checked")).map(function (i) { return i.value; }) });
         } }), c);
     }));

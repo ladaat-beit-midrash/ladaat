@@ -562,6 +562,9 @@
   // stood apart (a member's report, 18.11.2026). Text without them, vowelled or not, looks as before
   var NQ_RE = /[֑-ֽ֯ׄ-׆]/;
   function bodyEl(text, cls) {
+    // a run of spaces (a pasted text's double spaces, its non-breaking ones) is drawn as one: the body keeps every space (pre-wrap), and a
+    // justified line opened wide holes and seemed stuck to one side (Yossi 10.12.2026, "שבירה הטקסט נתקע בצד"). What is stored is not touched
+    text = String(text == null ? "" : text).replace(/[  ]{2,}/g, " ").replace(/ /g, " ");
     cls = (cls || "body") + (NQ_RE.test(String(text)) ? " nq" : "");
     var parts = spoilParts(text);
     if (parts.some(function (x) { return x.block; })) {

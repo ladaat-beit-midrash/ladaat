@@ -424,6 +424,11 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* a tag to choose, without :has() (an older Firefox drops a whole rule that holds it, and showed no choice at all: Yossi 8.12.2026, "אי אפשר
+   לבחור תגיות"): the same look by the class "on" the page puts on the chosen tag (14, 03b). Kept apart from the :has() rules on purpose */
+html body label.tag-btn > input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+html body label.tag-btn { position: relative; cursor: pointer; }
+html body label.tag-btn.on { color: var(--accent) !important; font-weight: 700; border-color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 9%, var(--surface)) !important; }
 /* "עזר לי" / "לא עזר" once marked (Yossi 30.11.2026: the choice did not show; Moshe 6.12 chose "א"): the chosen one bold, its thumb filled,
    and the other one faded */
 html body .ai-fb.set .act.on { font-weight: 700; }
@@ -434,9 +439,9 @@ html body .ai-fb.set .act:not(.on) { opacity: .45; }
 #side .ct-online[hidden] { display: none; }
 #side .ct-online > i { width: 7px; height: 7px; border-radius: 50%; box-shadow: 0 0 0 1.3px #b39257; }
 /* the tags of a discussion, in the list and at its head (Moshe 1.12.2026: "שאריות של עיצוב עתיק, לחדש"; chose "ב" on 6.12): a quiet light-blue
-   pill with no frame, in the site's blue; "＋ תגית" a quiet word beside them. A tag that is chosen (aria-pressed: the filters) keeps its own look */
-html body .tagbar .tag-btn:not([aria-pressed]) { background: #eef3f9 !important; border: 0 !important; box-shadow: none !important; padding: 1px 10px !important; height: auto !important; min-height: 0 !important; border-radius: 999px !important; color: var(--accent) !important; font: 400 .78rem/1.7 var(--f-body) !important; }
-html body .tagbar .tag-btn:not([aria-pressed]):hover { background: #dfe9f4 !important; }
+   pill with no frame, in the site's blue; "＋ תגית" a quiet word beside them. A tag that is chosen (aria-pressed: the filters) keeps its own look, and so does a tag to choose (a label: publishing, editing; Yossi 8.12.2026) */
+html body .tagbar button.tag-btn:not([aria-pressed]) { background: #eef3f9 !important; border: 0 !important; box-shadow: none !important; padding: 1px 10px !important; height: auto !important; min-height: 0 !important; border-radius: 999px !important; color: var(--accent) !important; font: 400 .78rem/1.7 var(--f-body) !important; }
+html body .tagbar button.tag-btn:not([aria-pressed]):hover { background: #dfe9f4 !important; }
 html body .tagbar .tag-btn.add-tag { background: transparent !important; color: color-mix(in srgb, var(--accent) 75%, var(--muted)) !important; padding: 1px 4px !important; }
 html body .tagbar .tag-btn.add-tag:hover { background: transparent !important; color: var(--accent) !important; text-decoration: underline; text-underline-offset: 3px; }
 /* "פעולות נוספות" (the ⋯ under a message) is always seen, faint, while the other quiet actions still wait for the pointer: hidden with
