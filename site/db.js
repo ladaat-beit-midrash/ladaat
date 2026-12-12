@@ -25,7 +25,37 @@
   // member is asked for the password again, often on the next day, from a link in a mail. Seen as a passing server error (503)
   // instead, the sign-in is kept and renewed on the next try. What happened is noted, and told after the next sign-in (sessionNote).
   var authOddity = null;
+  // A request that went out with a sign-in that had just expired (the computer woke from a long pause: the library's renewal timer came
+  // late, or its renewal met no network yet) is answered 401 "JWT expired". It renews the sign-in once (one renewal shared by every request
+  // that meets it at the same moment) and goes once more with the new sign-in (the bug helper, 6.12.2026: four such at one member in one
+  // second, the changes, the chat, the offline copy and a file upload). A request that is not about an expired sign-in is left as it was
+  var renewP = null;
+  function renewOnce() {
+    if (!renewP) {
+      renewP = Promise.resolve().then(function () { return sb.auth.refreshSession(); })
+        .then(function (x) { var s = x && x.data && x.data.session; return s && s.access_token || null; }, function () { return null; });
+      renewP.then(function () { setTimeout(function () { renewP = null; }, 5000); });
+    }
+    return renewP;
+  }
+  function expiredAnswer(r) {
+    if (r.status !== 401 && r.status !== 403 && r.status !== 400) return Promise.resolve(false);
+    return r.clone().text().then(function (t) { return /jwt expired|token is expired|"exp" claim|PGRST301|InvalidJWT/i.test(t || ""); }, function () { return false; });
+  }
   function guardedFetch(url, init) {
+    var u0 = String(url);
+    if (u0.indexOf("/auth/v1/") === -1 && !(init && init.__again)) {
+      return fetch(url, init).then(function (r) {
+        return expiredAnswer(r).then(function (exp) {
+          if (!exp) return r;
+          return renewOnce().then(function (tok) {
+            if (!tok) return r;
+            var h = new Headers((init && init.headers) || {}); h.set("Authorization", "Bearer " + tok);
+            return fetch(url, Object.assign({}, init, { headers: h, __again: true }));
+          });
+        });
+      });
+    }
     return fetch(url, init).then(function (r) {
       var u = String(url);
       if (u.indexOf("/auth/v1/") === -1 || r.status === 204) return r;
