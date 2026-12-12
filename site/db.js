@@ -2439,7 +2439,8 @@
   var urls = {}, refused = {}, waiting = {}, flushT = null;
   function fileUrlNow(ref) { if (keptUrls[ref]) return keptUrls[ref]; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
-    return fileUrl(ref).then(function (u) { return u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
+    // a file kept on this computer ("מלא") is its own address: "?download=" would break it, and the link's download attribute names it
+    return fileUrl(ref).then(function (u) { return /^blob:/.test(u) ? u : u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
   }
   // the saved texts of recordings in these messages (update-45: read by whoever may read the message); nothing is sent to Gemini here
   async function voiceTexts(postIds) {

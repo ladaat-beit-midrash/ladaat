@@ -21147,7 +21147,7 @@ function renderThreadBody(s, t) {
     var ref = "files:" + a.path, now = window.LADAAT_DB.fileUrlNow(ref);
     if (now) el[attr] = now;
     else window.LADAAT_DB.fileUrl(ref).then(function (u) { el[attr] = u; }, function () {
-      if (el.parentNode) el.replaceWith(attr === "href" ? "" : h("span", { class: "where", text: "הקובץ לא זמין" }));
+      if (el.parentNode) el.replaceWith(attr === "href" ? "" : h("span", { class: "where", text: fileGone(true) }));
     });
     return el;
   }
@@ -21325,7 +21325,7 @@ function renderThreadBody(s, t) {
       if (!a.path || !LIVE) return;
       btn.disabled = true;
       window.LADAAT_DB.fileDownloadUrl("files:" + a.path, a.name).then(function (u) { btn.disabled = false; var x = h("a", { href: u, download: a.name, rel: "noopener" }); document.body.appendChild(x); x.click(); x.remove(); },
-        function () { btn.disabled = false; toast("הקובץ לא זמין כרגע."); });
+        function () { btn.disabled = false; toast(fileGone()); });
     } }, icon("download"), "הורדה");
     return h("div", { class: "att-doc" },
       h("span", { class: "att-doc-ic", "aria-hidden": "true" }, mark || "W"),
@@ -21391,6 +21391,13 @@ function renderThreadBody(s, t) {
   // PDF pages are drawn by PDF.js (loaded on first use), so they show the same way on a computer and a phone.
   // The frame is kept between redraws, so it does not reload or jump back to the first page.
   var pdfLib = null, pdfFrames = {};
+  // a file that could not be had: with no network and a computer not in "מלא", say why (files are kept only there) and where to change it
+  // (Yossi 9.12.2026: a PDF offline said only "הקובץ לא זמין")
+  function fileGone(short) {
+    var DB = window.LADAAT_DB, off = (DB && DB.offline && DB.offline()) || (typeof navigator !== "undefined" && navigator.onLine === false);
+    if (off && DB && DB.offlineMode && DB.offlineMode() !== "full") return "בלי רשת, קבצים נפתחים רק במצב ״מלא״ (הגדרות אישיות, ״החשבון״).";
+    return short ? "הקובץ לא זמין" : "הקובץ לא זמין כרגע.";
+  }
   function loadPdfJs() {
     if (!pdfLib) pdfLib = new Promise(function (ok, no) {
       var base = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
@@ -21434,7 +21441,7 @@ function renderThreadBody(s, t) {
           c.pageNo = i; box.appendChild(c); seen.observe(c);
         }
       });
-    }, function () { box.style.height = "auto"; box.replaceChildren(h("span", { class: "where", text: "הקובץ לא זמין" })); delete pdfFrames[key]; });
+    }, function () { box.style.height = "auto"; box.replaceChildren(h("span", { class: "where", text: fileGone(true) })); delete pdfFrames[key]; });
     return box;
   }
   function fileModal(m) {

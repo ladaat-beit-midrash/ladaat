@@ -8,6 +8,9 @@
 var VERSION = "__LADAAT_BUILD__";
 var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-2", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo; static 2 (23.11.2026): the same for the key guide's pictures
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
+// the PDF viewer (site/src/js/29 loadPdfJs), a fixed version: kept at install and from its first use, so a PDF kept on the computer opens
+// also with no network (Yossi 9.12.2026: "הקובץ לא זמין" offline; the viewer itself was never kept)
+var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/", PDFJS_FILES = [PDFJS + "pdf.min.js", PDFJS + "pdf.worker.min.js"];
 // the site's fonts, exactly as the page asks for them (site/src/shell/head.html; the same address, or the page would not find them)
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
 // the site's style and script, in their own files named by their content (site/tools/page-split.js stamps the names here on every build)
@@ -36,7 +39,7 @@ self.addEventListener("install", function (e) {
           return Promise.all(urls.map(keep));
         });
       }).catch(function () {});
-      return Promise.all([keep(SUPA), fonts]);
+      return Promise.all([keep(SUPA), fonts].concat(PDFJS_FILES.map(keep)));
     });
   }).then(function () { return self.skipWaiting(); }));
 });
@@ -146,6 +149,6 @@ self.addEventListener("fetch", function (e) {
     return;
   }
   // the fonts, and the database library (a fixed version, so the kept copy is always right)
-  if (url.host === "fonts.googleapis.com" || url.host === "fonts.gstatic.com" || req.url === SUPA) return keptFirst(e, STATIC);
+  if (url.host === "fonts.googleapis.com" || url.host === "fonts.gstatic.com" || req.url === SUPA || req.url.indexOf(PDFJS) === 0) return keptFirst(e, STATIC);
   // everything else (the database, the live connection, files, PayPal) goes straight to the network, untouched
 });
