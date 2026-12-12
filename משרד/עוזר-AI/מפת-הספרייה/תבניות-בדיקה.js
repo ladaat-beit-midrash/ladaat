@@ -7,6 +7,7 @@ const fs = require("fs"), path = require("path");
 const J = JSON.parse(fs.readFileSync(path.join(__dirname, "תבניות.json"), "utf8"));
 const T = J.extra || J;
 const L = require(path.join(__dirname, "..", "לשון-ורוח", "שיבושים-ב.js"));
+const { holyNames } = require(path.join(__dirname, "..", "לשון-ורוח", "שמות-קודש.js"));   // 13.12, 985fedb
 const BY = Object.fromEntries(T.תבניות.map((t) => [t.כוונה, t]));
 const BAN = T.אסור_בכל_תבנית;
 const rx = (s) => new RegExp(s);
@@ -47,6 +48,8 @@ function templateCheck(answer, intent, opt = {}) {
   // a chain: three "מבואר / איתא / כתוב" in one paragraph
   // a comparison is one line per view, so "מבואר" three times there is not a chain (בודק א, תנאי 3)
   if (intent !== "השוואה") for (const par of b.split(/\n+/)) { const n = (par.match(/(?:^|\s)(?:מבואר|איתא|ומבואר|ואיתא)(?=\s)/g) || []).length; if (n >= 3) fails.push("שרשרת מקורות"); }
+  // שמות הקודש (985fedb): no name left in the body, a quote included
+  if (holyNames(b) !== b) fails.push("שם קודש בכתיבה");
   if (intent === "דין" && !notFound && !/כדאי לשאול רב\.?\s*$/.test(b)) fails.push("דין בלי ״למעשה, כדאי לשאול רב״");
   // own analysis: one sentence at most, opening with the mark; never in a ruling or a personal question
   const own = S.filter((s) => /ניתוח שלי/.test(s));
@@ -58,7 +61,9 @@ function templateCheck(answer, intent, opt = {}) {
 
 // the proofing, in code only: what the code is sure of is changed; what it only suspects sends the answer back once (retry)
 function proofInCode(answer, read, dict) {
-  let text = String(answer || "");
+  // the holy names the same way on both sides first, so a quote with ה׳ is not "fixed" back to the name as read
+  read = holyNames(String(read || "").replace(/[֑-ׇ]/g, ""));
+  let text = holyNames(String(answer || ""));
   const changed = [], flags = [];
   const lines = () => text.split("\n");
   const isLink = (l) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית)/.test(l.trim());
@@ -105,6 +110,9 @@ if (require.main === module) {
   const kab = Array.from({ length: 9 }, (_, i) => "משפט " + (i + 1) + " בהסבר של הצמצום.").join(" ");
   cases.push(["החלטה 4: קבלה, 9 משפטים בתחום קבלה", kab, "הסבר", { domain: "קבלה" }, true]);
   cases.push(["החלטה 4: אותם 9 משפטים בלי תחום", kab, "הסבר", {}, false]);
+  cases.push(["שם קודש בכתיבה", "אלהים ברא את העולם, כמו שכתוב בבראשית.", "הסבר", {}, false]);
+  cases.push(["שם קודש בציטוט פסוק", "כתוב: ״וַיֹּאמֶר יְהוָה אֶל מֹשֶׁה״ (שמות ו, א).", "מקור", {}, false]);
+  cases.push(["ה׳ ו-א-לוהים: עובר", "כתוב: ״ויאמר ה׳ אל משה״, וא-לוהים הוא אחד (שמות ו, א).", "מקור", {}, true]);
   // 7: real answers of round 1 that the checker failed, fail here too
   cases.push(["סבב 1 #1, מוקצה: משפט של 60 מילים", R1[1].answer, "הסבר", {}, false]);
   cases.push(["סבב 1 #2, קשה לקום: ציטוט בשאלה אישית", R1[2].answer, "אישי", {}, false]);
