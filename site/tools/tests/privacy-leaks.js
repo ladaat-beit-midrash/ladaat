@@ -84,6 +84,8 @@ async function fixtures() {
     `insert into margin_notes (id, post_id, author, quote, text) values (${q(F.forumNote)}, ${q(F.forumP)}, ${M}, 'message', ${q(MARK + "-MNOTE")}) on conflict (id) do nothing;`,
     // a reply on that margin note (update-231): read only by who sees the note's message and place
     `insert into margin_note_replies (id, note_id, author, text) values (${q(F.forumReply)}, ${q(F.forumNote)}, ${M}, ${q(MARK + "-MREPLY")}) on conflict (id) do nothing;`,
+    // a mark on that reply (update-261): read only by who sees the reply; its reply_id is a fixture id, so tables() finds it if it leaks
+    `insert into margin_reply_likes (reply_id, member_id, emoji) values (${q(F.forumReply)}, ${A}, '💡') on conflict do nothing;`,
     `insert into post_file_texts (post_id, path, name, body, author) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.pdf', '${MARK}-FILE.pdf', ${q(MARK + "-FILETEXT")}, ${M}) on conflict do nothing;`,
     `insert into voice_transcripts (post_id, file, text, by_member) values (${q(F.forumP)}, 'spaces/${F.forum}/${ppl.married}/privleak.webm', ${q(MARK + "-VOICE")}, ${M}) on conflict do nothing;`,
     `insert into reactions (post_id, member_id, emoji) values (${q(F.forumP)}, ${A}, '💡') on conflict do nothing;`,
@@ -157,6 +159,8 @@ async function marriedMarks() {
     note: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${who}', 'xx', 'x');`,
     reply: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${M}', 'xx', 'x'); insert into margin_note_replies (note_id, author, text) values ('${N}', '${who}', 'x');`,
     noteLike: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${M}', 'xx', 'x'); insert into margin_note_likes (note_id, member_id) values ('${N}', '${who}');`,
+    // a mark on a reply (update-261): the married member's note and reply, the trace's own mark on it
+    replyLike: `insert into margin_notes (id, post_id, author, quote, text) values ('${N}', '${P}', '${M}', 'xx', 'x'); insert into margin_note_replies (id, note_id, author, text) values ('${ID(905)}', '${N}', '${M}', 'x'); insert into margin_reply_likes (reply_id, member_id) values ('${ID(905)}', '${who}');`,
     saved: `insert into saved_items (member_id, thread_id, post_id) values ('${who}', '${T}', '${P}');`,
     later: `insert into saved_later (member_id, thread_id, post_id) values ('${who}', '${T}', '${P}');`,
     proposal: `insert into tag_proposals (thread_id, tag, by_member) values ('${T}', 'x', '${who}');`,
