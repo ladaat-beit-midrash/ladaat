@@ -2219,7 +2219,7 @@ Deno.serve(async (req) => {
         // (גמרא ומשנה, 13.12.2026) on the Talmud and the Mishna, the guard against inventions, against what was read and its book
         const readTitle = (oa.text.match(/\(מתוך ספריית אוצריא: ([^,)]+)/) || [])[1]?.trim() || "";
         if (oa.mat && readTitle && (REF.END[readTitle] || /^(?:משנה |רשי על |תוספות על )/.test(readTitle))) {
-          const g = GG.guardGemara(oa.text, [{ book: readTitle, text: oa.mat }], mineText);
+          const g = GG.guardGemara(HN.holyNames(oa.text), [{ book: readTitle, text: HN.holyNorm(oa.mat) }], mineText);
           if (g.why.length) { console.log("guardGemara: " + g.why.join(" | ").slice(0, 200)); oa = { ...oa, text: g.text }; }
         }
         a = { text: oa.text, tin: (a?.tin || 0) + oa.tin, tout: (a?.tout || 0) + oa.tout }; readMat = oa.mat || "";
@@ -2270,6 +2270,9 @@ Deno.serve(async (req) => {
       if (!a) throw err;
     }
     mark("answer");
+    // the holy names, both in the answer and in what was read, before any check compares them (לשון ורוח, 13.12.2026)
+    if (!json && a?.text) a = { ...a, text: HN.holyNames(a.text) };
+    if (readMat) readMat = HN.holyNorm(readMat);
     if (sheet && a?.text) a = { ...a, text: await verifySheet(a.text) };
     if (!json && a?.text) a = { ...a, text: dropFalseFix(dropOffer(a.text)) };
     // a digit inside a Hebrew word (the scan, 27.11.2026: "כ1ליים"): taken out
@@ -3688,6 +3691,49 @@ function libIndexHit(text: string, tractate = ""): { book: string; place: string
   }
   return best ? { book: best.e.book, place: best.e.place, he: LIBRARY.books[best.e.book]?.he || "" } : null;
 }
+// ---------- the holy names in the answer (לשון ורוח, 13.12.2026; שמות-קודש.js, 15/15; Moshe's rule in the base instructions, 985fedb) ----------
+// יהוה → ה׳, אלהים → א-לוהים, אדני → ה׳, in a quote too. Only these names: no filter of words (Moshe, 13.12). holyNorm: the same, without vowels,
+// for comparing a quote with what was read, so a quote written with ה׳ is not wrong against a verse with the Name
+const HN = (() => {
+const N = "[\\u0591-\\u05C7]*";                          // ניקוד וטעמים, בין כל שתי אותיות
+const W = (letters: string) => [...letters].map((c) => c + N).join("");
+const PRE = "(?<![א-ת\\u0591-\\u05C7])((?:[והבלמכש]" + N + "){0,3})";   // אותיות שימוש בראש המילה
+const END = "(?![א-ת\\u0591-\\u05C7])";
+// השם המפורש, בכל כתיב וניקוד (יְהוָה, יְהֹוָה, יהוה), ו״ה׳״ אחרי אות שימוש: ״וה׳״, ״לה׳״
+const YHWH = new RegExp(PRE + W("יהוה") + END, "g");
+// אלהים / אלוהים, ובסמיכות אלהי / אלוהי (״אלהי ישראל״). לא ״אלהים אחרים״ (עבודה זרה), ולא ״אלהיהם״ של העמים
+const ELOHIM = new RegExp(PRE + "(" + W("אל") + "(?:" + W("ו") + ")?" + W("ה") + "(?:" + W("ים") + "|" + W("י") + "|" + W("יך") + "|" + W("ינו") + "|" + W("יכם") + "))" + END + "(?!\\s+(?:אחרים|אחרים,|נכר|העמים|מסכה|כסף|זהב))", "g");
+// אדני רק כשם: מנוקד אֲדֹנָי (קמץ תחת הנ), או לפני השם המפורש או לפני אלהים (״אדני יהוה״). ״אדני״ בלי ניקוד הוא בדרך כלל ״אדוני״
+const ADONAI = new RegExp(PRE + "(" + "א\\u05B2?ד\\u05B9?נ\\u05B8י" + ")" + END, "g");
+const ADONAI_BEFORE = new RegExp(PRE + W("אדני") + END + "(?=\\s+(?:ה׳|" + W("יהוה") + "|" + W("אלהים") + "))", "g");
+
+const ADONAI_YHWH = new RegExp(PRE + W("אדני") + "\\s+" + W("יהוה") + END, "g");
+function replaceOutsideQuotes(text: string, fn: (s: string) => string, quotes: boolean): string {
+  if (quotes) return fn(text);
+  // ״ of an acronym (רש״י) is not a quote
+  return String(text).split(/((?<![א-ת])״[^״\n]*״(?![א-ת]))/).map((p: string) => /^״/.test(p) ? p : fn(p)).join("");
+}
+function holyNames(text: string, opt: { quotes?: boolean } = {}): string {
+  const quotes = opt.quotes !== false;
+  return String(text || "").split("\n").map((line) => {
+    // the links and the source lines keep the book's own name (״ספריא: …״)
+    if (/^(?:•\s*\[|מה שקראתי:)/.test(line.trim())) return line;
+    return replaceOutsideQuotes(line, (s) => s
+      // "אדני יהוה": the name read as Elohim (ה׳ א-לוהים), as it is written in the books
+      .replace(ADONAI_YHWH, (m: string, p: string) => p.replace(/[֑-ׇ]/g, "") + "ה׳ א-לוהים")
+      .replace(YHWH, (m: string, p: string) => p.replace(/[֑-ׇ]/g, "") + "ה׳")
+      .replace(ADONAI, (m: string, p: string) => p.replace(/[֑-ׇ]/g, "") + "ה׳")
+      .replace(ADONAI_BEFORE, (m: string, p: string) => p.replace(/[֑-ׇ]/g, "") + "ה׳")
+      .replace(ELOHIM, (m: string, p: string, w: string) => {
+        const bare = w.replace(/[֑-ׇ]/g, ""), suf = bare.replace(/^אלו?ה/, "");
+        return p.replace(/[֑-ׇ]/g, "") + "א-לוה" + suf;
+      }), quotes);
+  }).join("\n");
+}
+// for comparing a quote with what was read: both sides the same way, without vowels
+const holyNorm = (s: any): string => holyNames(String(s || "").replace(/[֑-ׇ]/g, ""));
+  return { holyNames, holyNorm };
+})();
 // ---------- the Gemara's guard against inventions (גמרא ומשנה, 13.12.2026; בדיקת-המצאות.js, 17/17, with the three inventions of 180) ----------
 // beyond the quote rule: a commentator named whose book was not read, a mishna past its chapter or a daf past the end of the tractate, an
 // unclosed quote, a number against the source: the sentence leaves. Nothing left: the honest words, with the lines of what was read
@@ -3735,6 +3781,8 @@ function guardGemara(answer: string, read: { book: string; text: string }[], min
       const tn = trName(m[2], FACTS.סוף), heads = (tn && FACTS.דה[c]?.[tn]?.[key]) || [];
       const want = flat(m[5]).split(" ").slice(0, 2).join(" ");
       if (heads.length && !heads.some((h) => flat(h).startsWith(want))) return why.push("ד״ה שאינו בדף: " + m[5].trim()), false;
+      // without the headings' table (in the function): the commentator was read, so his heading is in his own words that were read (גמרא ומשנה, 13.12)
+      if (!heads.length && want && all && books.some((b) => (c === "רשי" ? /^רש"?י על /.test(b) : /^תוספות על /.test(b))) && !all.includes(want)) return why.push("ד״ה שאינו במה שנקרא: " + m[5].trim()), false;
     }
     // 3. a number told in a quote or a "אומר" clause, where the read text, near the same words, has another number
     for (const m of sen.matchAll(/(?:עד|מ|אחר)\s*(שלש|ארבע|חמש|שש|שתי|שלוש)\s+שעות/g)) {
@@ -4542,6 +4590,8 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
     "3. כשיש במקור חילוק (נזכר לפני או אחרי, עקר רגליו או לא, ביום או בלילה, ספק או ודאי), כתוב כל צד בשורה קצרה משלו.\n" +
     "4. ״הגה״ בתוך סעיף שנקרא היא דברי הרמ״א, והיא תמיד נכנסת לתשובה כשהיא מוסיפה, מסייגת או חולקת: ״והרמ״א כתב: ״…״ (המקום)״. כשהרמ״א חולק על המחבר, כתוב את שתי הדעות, ובסוף: ״ספרדים נוהגים כמחבר, ואשכנזים כרמ״א״. כשהמשנה ברורה מוסיף, משפט אחד: ״במשנה ברורה: …״, עם המקום.\n" +
     "5. ערוך השולחן, קיצור שולחן ערוך ופניני הלכה, רק כשאין כאן שולחן ערוך שעונה על השאלה.\n" +
+    // (בודק א, 13.12.2026, מהמוח-התורני א.4; מקרים: או״ח לט:ד, נה:כ, פט:ה, תקכז)
+    "5א. כשבסעיף דין סתם, ואחריו ״ויש אומרים״, ההלכה כסתם, ולאשכנזים כהגה של הרמ״א כשהיא מכריעה. כתוב את הפסק, ואחריו בקצרה את הדעה השנייה. ״יש בזה שתי דעות״ בלי פסק, רק כשכתוב ״יש אומרים… ויש אומרים…״, או כשהמשנה ברורה כותב במפורש שלא הוכרע.\n" +
     "6. אם אף מקור כאן לא עוסק באותו מקרה, החזר רק את המילים ״לא מצאתי״.\n</rules>\n" +
     // the example was read in the Shulchan Arukh, Orach Chayim 422:1, on Sefaria (the halacha worker, 30.11.2026)
     "<example>שאלה: שכחתי יעלה ויבוא בערבית של ראש חודש.\nתשובה: אינך חוזר. ״ואם לא אמרו בערבית אין מחזירין אותו… מפני שאין מקדשין את החודש בלילה״ (שולחן ערוך, אורח חיים תכ״ב:א׳).\n" +
