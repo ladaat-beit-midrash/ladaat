@@ -136,10 +136,19 @@
     document.querySelectorAll(sel).forEach(function (b) { b.classList.remove("lx-pop"); void b.offsetWidth; b.classList.add("lx-pop"); setTimeout(function () { b.classList.remove("lx-pop"); }, 650); });
   }
   var COUNTS = {};
+  // the count circles while the page is still arriving (Moshe 14.12.2026: "קופצים בטעינה, בערך 10 פעמים ברצף, והמספר משתנה"). The messages
+  // come in stages (the kept copy, the network, the older history, the reads), and every stage drew the counts again, each time with its
+  // swell and its roll. Now, until the counts have stood still for a moment (COUNT_CALM, at most COUNT_WAIT from the start), the circles keep
+  // their place but are not shown (html.ck-wait), and they come once, with their final number; only a change after that rolls
+  var COUNT_CALM = 900, COUNT_WAIT = 8000, countsSettled = false, countCalmT = null;
+  function countsSettle() { countsSettled = true; clearTimeout(countCalmT); document.documentElement.classList.remove("ck-wait"); }
   function rollCounts() {
+    var boot = !countsSettled, moved = false;
+    if (boot && performance.now() > COUNT_WAIT) { countsSettle(); boot = false; }
     document.querySelectorAll("[data-ck]").forEach(function (el) {
       var k = el.getAttribute("data-ck"), n = parseInt(el.textContent, 10), was = COUNTS[k];
       COUNTS[k] = n;
+      if (boot) { if (n !== was) moved = true; return; }
       if (STILL || was == null || n === was || isNaN(n) || el.textContent.indexOf("+") !== -1) return;
       // going up it swells once; going down (after reading) it only rolls quietly to the smaller number
       if (n > was) { el.classList.remove("ck-bump"); void el.offsetWidth; el.classList.add("ck-bump"); }
@@ -152,7 +161,11 @@
       })(t0);
     });
     // a count that went away is forgotten, so it does not roll when it comes back
-    Object.keys(COUNTS).forEach(function (k) { if (!document.querySelector('[data-ck="' + k + '"]')) delete COUNTS[k]; });
+    Object.keys(COUNTS).forEach(function (k) { if (!document.querySelector('[data-ck="' + k + '"]')) { delete COUNTS[k]; if (boot) moved = true; } });
+    if (boot && (moved || !countCalmT) && Object.keys(COUNTS).length) {
+      document.documentElement.classList.add("ck-wait");
+      clearTimeout(countCalmT); countCalmT = setTimeout(countsSettle, Math.max(0, Math.min(COUNT_CALM, COUNT_WAIT - performance.now())));
+    }
   }
   var glideNext = null;
   function glideSoon() {

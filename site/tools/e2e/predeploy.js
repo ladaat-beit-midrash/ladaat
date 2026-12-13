@@ -2,6 +2,7 @@
 // Each is its own process; the slowest sets the time (about 2 minutes, before: about 8 one after another):
 //   run.js           the main flows in a browser on staging (staging is built again only when its site changed)
 //   tour-steps.js    the guided tour to its end in three windows, on this computer with the code of the last commit (local-head.js)
+//   chat-swipe.js, count-calm.js   after the tour, in the same way: a bubble pulled to reply with its quote, and the page settling once (14.12.2026)
 //   privacy --quick  every exposed table of staging, as the single member and as an outside visitor: no private content of others
 //   the gate         in the clean copy of the last commit (--wt <folder>): its build (build.ps1), then site\tools\gate.js
 // One lock for all of them (lib.js takeLock), held here. Each one's output is printed whole when it ends, with its time.
@@ -68,7 +69,12 @@ function keepFailure(bad) {
     jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
     // the tour after the gate AND after run.js, not beside them, and up to 6 minutes (the manager, 6.12.2026): beside run.js and its three
     // browsers it went past its 4 minutes, and once read a step backward at 1280×559; alone it passed every time
-    jobs.push(Promise.all([gateDone, runDone]).then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 6 })));
+    const tourDone = Promise.all([gateDone, runDone]).then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 6 }));
+    jobs.push(tourDone);
+    // after the tour, one after another, so no browser of theirs crowds it (the manager 14.12.2026: "לחבר לשער")
+    const swipeDone = tourDone.then(() => job("משיכה לציטוט (chat-swipe.js)", process.execPath, [path.join(__dirname, "local-head.js"), "chat-swipe.js"], { mins: 2 }));
+    jobs.push(swipeDone);
+    jobs.push(swipeDone.then(() => job("הדף נטען בשקט (count-calm.js)", process.execPath, [path.join(__dirname, "local-head.js"), "count-calm.js"], { mins: 2 })));
   }
   const res = (await Promise.all(jobs)).filter(Boolean);
   if (FULL && res.every((r) => r.ok)) res.push(await job("לפני העלאה גדולה (weekly.js --deploy)", process.execPath, [path.join(__dirname, "weekly.js"), "--deploy"], { mins: 20 }));

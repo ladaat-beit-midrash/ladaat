@@ -4412,6 +4412,8 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 #topnav .nav-ic, #topnav .nav-m { display: none; } .fmt-bar > .fmt-aa { display: none; }
 /* a chat bubble pulls sideways to reply with its quote (18-chat.js bubbleDrag); the page still scrolls up and down under the finger (Moshe 14.12.2026) */
 .chat-list .bubble, .bubble { touch-action: pan-y pinch-zoom; }
+/* the count circles come once, when the page has finished arriving (18-chat.js rollCounts, Moshe 14.12.2026); their place is kept, so nothing moves */
+html.ck-wait [data-ck] { visibility: hidden; }
 /* the bell: one line for each discussion or talk, and a small circle with how many new ones it holds (Moshe 14.12.2026; was a dot) */
 .bell-n { flex: none; align-self: center; margin-inline-start: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: .66rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
@@ -15472,10 +15474,19 @@ function renderThreadBody(s, t) {
     document.querySelectorAll(sel).forEach(function (b) { b.classList.remove("lx-pop"); void b.offsetWidth; b.classList.add("lx-pop"); setTimeout(function () { b.classList.remove("lx-pop"); }, 650); });
   }
   var COUNTS = {};
+  // the count circles while the page is still arriving (Moshe 14.12.2026: "קופצים בטעינה, בערך 10 פעמים ברצף, והמספר משתנה"). The messages
+  // come in stages (the kept copy, the network, the older history, the reads), and every stage drew the counts again, each time with its
+  // swell and its roll. Now, until the counts have stood still for a moment (COUNT_CALM, at most COUNT_WAIT from the start), the circles keep
+  // their place but are not shown (html.ck-wait), and they come once, with their final number; only a change after that rolls
+  var COUNT_CALM = 900, COUNT_WAIT = 8000, countsSettled = false, countCalmT = null;
+  function countsSettle() { countsSettled = true; clearTimeout(countCalmT); document.documentElement.classList.remove("ck-wait"); }
   function rollCounts() {
+    var boot = !countsSettled, moved = false;
+    if (boot && performance.now() > COUNT_WAIT) { countsSettle(); boot = false; }
     document.querySelectorAll("[data-ck]").forEach(function (el) {
       var k = el.getAttribute("data-ck"), n = parseInt(el.textContent, 10), was = COUNTS[k];
       COUNTS[k] = n;
+      if (boot) { if (n !== was) moved = true; return; }
       if (STILL || was == null || n === was || isNaN(n) || el.textContent.indexOf("+") !== -1) return;
       // going up it swells once; going down (after reading) it only rolls quietly to the smaller number
       if (n > was) { el.classList.remove("ck-bump"); void el.offsetWidth; el.classList.add("ck-bump"); }
@@ -15488,7 +15499,11 @@ function renderThreadBody(s, t) {
       })(t0);
     });
     // a count that went away is forgotten, so it does not roll when it comes back
-    Object.keys(COUNTS).forEach(function (k) { if (!document.querySelector('[data-ck="' + k + '"]')) delete COUNTS[k]; });
+    Object.keys(COUNTS).forEach(function (k) { if (!document.querySelector('[data-ck="' + k + '"]')) { delete COUNTS[k]; if (boot) moved = true; } });
+    if (boot && (moved || !countCalmT) && Object.keys(COUNTS).length) {
+      document.documentElement.classList.add("ck-wait");
+      clearTimeout(countCalmT); countCalmT = setTimeout(countsSettle, Math.max(0, Math.min(COUNT_CALM, COUNT_WAIT - performance.now())));
+    }
   }
   var glideNext = null;
   function glideSoon() {

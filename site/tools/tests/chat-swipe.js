@@ -8,6 +8,9 @@ const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
 const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
 const PUB = path.join(ROOT, "site/public"), U = "http://ladaat.test/demo.html";
+// KIKAR=<file>: that kikar.html's script and style instead of site/public's (the upload passes the last commit's: site/tools/e2e/local-head.js)
+const SPLIT = process.env.KIKAR ? (() => { const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js")); const k = fs.readFileSync(process.env.KIKAR, "utf8"); return splitPage(k, padFor(k)).files; })() : null;
+const appFile = (p, ext) => SPLIT ? SPLIT[Object.keys(SPLIT).find((n) => n.endsWith(ext))] : fs.readFileSync(path.join(PUB, p), "utf8");
 const results = []; const ok = (c, what, more) => { results.push(!!c); console.log((c ? "  ✓ " : "  ✗ ") + what + (c || !more ? "" : "  (" + more + ")")); };
 (async () => {
   const b = await chromium.launch({ executablePath: exe, headless: true });
@@ -15,7 +18,8 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
     const ctx = await b.newContext(mode === "touch" ? { viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, serviceWorkers: "block" } : { viewport: { width: 1280, height: 760 }, serviceWorkers: "block" });
     await ctx.route("http://ladaat.test/**", (r) => {
       const p = decodeURIComponent(new URL(r.request().url()).pathname), f = path.join(PUB, p);
-      if (/^\/app\/kikar\.[0-9a-f]+\.js$/.test(p)) return r.fulfill({ contentType: "text/javascript", body: fs.readFileSync(f, "utf8").replace("function askIdea() {}", "function askIdea() {} window.__go=go; window.__ui=function(){return ui;}; window.__st=function(){return state;};") });
+      if (/^\/app\/kikar\.[0-9a-f]+\.js$/.test(p)) return r.fulfill({ contentType: "text/javascript", body: appFile(p, ".js").replace("function askIdea() {}", "function askIdea() {} window.__go=go; window.__ui=function(){return ui;}; window.__st=function(){return state;};") });
+      if (/^\/app\/kikar\.[0-9a-f]+\.css$/.test(p)) return r.fulfill({ contentType: "text/css", body: appFile(p, ".css") });
       if (!/^\/(demo\.html|app\/)/.test(p) || !fs.existsSync(f)) return r.abort();
       r.fulfill({ contentType: p.endsWith(".html") ? "text/html; charset=utf-8" : p.endsWith(".css") ? "text/css" : "text/javascript", body: fs.readFileSync(f) });
     });
