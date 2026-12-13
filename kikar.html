@@ -4414,6 +4414,8 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .chat-list .bubble, .bubble { touch-action: pan-y pinch-zoom; }
 /* the count circles come once, when the page has finished arriving (18-chat.js rollCounts, Moshe 14.12.2026); their place is kept, so nothing moves */
 html.ck-wait [data-ck] { visibility: hidden; }
+/* the chat writing box: the quote strip (and the chips) on the first line, the microphone beside the words under it; the microphone (order -1) stood above the strip (14.12.2026) */
+.chat-panel .composer :is(.replying, .src-chips, .att-chips) { order: -2; }
 /* the bell: one line for each discussion or talk, and a small circle with how many new ones it holds (Moshe 14.12.2026; was a dot) */
 .bell-n { flex: none; align-self: center; margin-inline-start: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: .66rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
