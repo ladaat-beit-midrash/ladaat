@@ -16,7 +16,7 @@ for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "
   const books = Array.isArray(j.books) ? j.books : [];
   if (books.some((b) => !b.era)) { console.log("דילוג  " + f + ": ספר בלי era"); continue; }
   lib.files.push(f);
-  for (const b of books) lib.books[b.id] = { he: b.he, sefaria: b.sefaria || null, otzaria: b.otzaria || null, era: b.era };
+  for (const b of books) lib.books[b.id] = { he: b.he, sefaria: b.sefaria || null, otzaria: b.otzaria || null, era: b.era, ...(Array.isArray(b.aliases) && b.aliases.length ? { aliases: b.aliases.map(String) } : {}) };
   for (const x of j.index || []) if (Array.isArray(x.terms) && x.terms.length && lib.books[x.book] && x.place)
     lib.index.push({ terms: x.terms.map(String), book: x.book, place: String(x.place) });
 }
@@ -39,7 +39,7 @@ try {
   lib.gemaraFacts = { סוף: gf.סוף || {}, משניות: gf.משניות || {} };
   lib.files.push("גמרא-עובדות.json (סוף, משניות)");
 } catch { /* no facts yet */ }
-const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; halRoutes: { place: string; all: string[]; not: string[] }[]; atlas: { people: Record<string, { url: string; lines: string[] }>; alias: Record<string, string>; ambiguous: string[]; eras: { name: string; line: string; url: string }[]; files: string[] }; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
+const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string; aliases?: string[] }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; halRoutes: { place: string; all: string[]; not: string[] }[]; atlas: { people: Record<string, { url: string; lines: string[] }>; alias: Record<string, string>; ambiguous: string[]; eras: { name: string; line: string; url: string }[]; files: string[] }; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
   JSON.stringify(lib) + ";\n" + END;
 const src = fs.readFileSync(TS, "utf8");
 const a = src.indexOf(START), b = src.indexOf(END);
