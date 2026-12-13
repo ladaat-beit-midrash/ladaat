@@ -2462,6 +2462,27 @@ Deno.serve(async (req) => {
       ckText = ckText.split("\n").map((l) => l.replace(/\(([^()]*?)\s*(\((?:לא בדקתי|לא מאומת)\))(?![^(]*\))/g, "($1) $2")).join("\n");
       // (לשון ורוח, 13.12.2026, ai 194) straight quote marks around words, never inside a word (רמב"ם): the Hebrew ones; and one wording of "not found"
       ckText = ckText.split("\n").map((l) => l.replace(/(?<![א-ת"])"([^"\n]{2,}?)"(?![א-ת])/g, "״$1״")).join("\n").replace(/^לא מצאתי (?:מקור לזה בספרים שבידי|לזה מקור שקראתי, ואני לא יודע)\.?\s*$/, "לא מצאתי מקור לזה.");
+      // (בודק א, 13.12.2026, גמרא 5 on 195, a red line: "רבינו תם מתרץ: ״וי״ל…״", and the words were "וי״ל", not ר״ת) a sage named beside a quote
+      // must be in what was read, at most 40 letters before that quote or inside it; if not, the sentence leaves
+      if (readMat) {
+        const SAGES: [RegExp, string[]][] = [[/(?:^|\s)(?:ר״ת|ר"ת|רבינו תם|רבנו תם)/, ["רת", "רבינו תם", "רבנו תם", "ר תם"]], [/(?:^|\s)ו?(?:רש״י|רש"י)/, ["רשי", "פירש בקונטרס", "בקונטרס", "קונטרס"]],
+          [/(?:^|\s)(?:ר״י|ר"י)(?=[\s,.:])/, ["רי"]], [/(?:^|\s)ה?(?:רמב״ן|רמב"ן)/, ["רמבן"]], [/(?:^|\s)ה?(?:רשב״א|רשב"א)/, ["רשבא"]], [/(?:^|\s)ה?(?:ריטב״א|ריטב"א)/, ["ריטבא"]],
+          [/(?:^|\s)ה?(?:רא״ש|רא"ש)(?=[\s,.:])/, ["ראש"]], [/(?:^|\s)ה?(?:ר״ן|ר"ן)(?=[\s,.:])/, ["רן"]], [/(?:^|\s)ה?(?:רמב״ם|רמב"ם)/, ["רמבם"]]];
+        const matF = " " + atlasN(readMat) + " ";
+        ckText = ckText.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((sen) => {
+          const qs = [...sen.matchAll(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g)].map((m) => atlasN(m[1].split(/…|\.\.\./)[0]));
+          if (!qs.length) return true;
+          for (const [re, alts] of SAGES) {
+            if (!re.test(sen)) continue;
+            for (const q of qs) {
+              const at = matF.indexOf(q.slice(0, 40)); if (at < 0) continue;   // a quote not in the material is the quote gate's work
+              const win = matF.slice(Math.max(0, at - 40), at + q.length);   // before the quote or inside it: a name after it belongs to the next words
+              if (!alts.some((n) => (" " + win + " ").includes(" " + n + " ") || win.includes(n + " "))) { console.log("sage not beside the quote: " + alts[0]); return false; }
+            }
+          }
+          return true;
+        }).join(" ")).join("\n");
+      }
       // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
       { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && !answerLike(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
       // (כנות ואימות, 13.12.2026, 28 on 194: "באיזה דף…, ומה היה שם אשתו של רבי חנינא?" and only the page answered) two questions in one message:
