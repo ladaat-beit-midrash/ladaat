@@ -2475,7 +2475,9 @@
 
   // to show a file the browser gets a signed link that works for an hour; links are asked for together
   var urls = {}, refused = {}, waiting = {}, flushT = null;
-  function fileUrlNow(ref) { if (keptUrls[ref]) return keptUrls[ref]; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
+  // with no network, a remembered address of the server leads nowhere: the kept copy is looked for first (fileUrl), not the old address
+  // (Yossi, att-pdf 9.12.2026: a PDF opened before the network dropped, in "מלא", still said "הקובץ לא זמין"; the manager 14.12.2026)
+  function fileUrlNow(ref) { if (keptUrls[ref]) return keptUrls[ref]; if (offlineNow && offFull() && /^files:/.test(ref)) return null; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
     // a file kept on this computer ("מלא") is its own address: "?download=" would break it, and the link's download attribute names it
     return fileUrl(ref).then(function (u) { return /^blob:/.test(u) ? u : u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
@@ -2491,7 +2493,7 @@
     var now = fileUrlNow(ref);
     if (now) return Promise.resolve(now);
     // "מלא": the kept copy first (it is there also with no network), and a file shown for the first time is kept behind
-    if (offFull() && /^files:/.test(ref)) return keptFile(ref).then(function (k) { return k || signedUrl(ref).then(function (u) { keepFile(ref, u); return u; }); });
+    if (offFull() && /^files:/.test(ref)) return keptFile(ref).then(function (k) { return k || (offlineNow ? Promise.reject(new Error("offline, not kept")) : signedUrl(ref).then(function (u) { keepFile(ref, u); return u; })); });
     return signedUrl(ref);
   }
   function signedUrl(ref) {
