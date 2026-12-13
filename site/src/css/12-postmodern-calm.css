@@ -451,6 +451,23 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
   html body #scroller { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   html body #main .head .mobile-back { display: none !important; }
 }
+/* ===== the phone, stage 2: reading a discussion. A margin note has no margin on a phone: the notes stand under the message, behind a thin
+   gold line, each with the words it is on; the quiet actions are always in view (a phone has no pointer to hover); a tree steps 10 px */
+@media (max-width: 760px) {
+  html body .article:has(> .mn-col.on), html body .post:has(> .mn-col.on), html body #main[data-air] .posts .post:has(> .mn-col.on), html body #main[data-air] article.article:has(> .mn-col.on) { padding-left: 0 !important; }
+  html body .post:has(> .mn-col.on), html body .article:has(> .mn-col.on) { flex-wrap: wrap; }
+  html body .mn-col { order: 9; flex: 1 0 100%; grid-column: 1 / -1; position: static !important; width: auto !important; margin: 10px 0 2px; padding-inline-start: 12px; border-inline-start: 2px solid color-mix(in srgb, var(--gilt) 55%, transparent); }
+  html body .mn-group { position: static !important; top: auto !important; }
+  html body .mn-group + .mn-group { margin-top: 10px; }
+  html body .mn-group[data-q]::before { content: "על ״" attr(data-q) "״"; display: block; margin-bottom: 4px; font: italic .76rem var(--f-display); color: var(--muted); }
+  html body .mn-line, html body .mn-dot { display: none !important; }
+  html body .post .acts .sec > *, html body .article .acts .sec > * { opacity: 1 !important; visibility: visible !important; }
+  html body .post .acts button, html body .post .acts .act { min-height: 40px; }
+  html body .mn-acts button, html body .mn-reply .mn-rreply { min-height: 32px; }
+  html body .kids { margin-inline-start: 10px !important; padding-inline-start: 8px !important; }
+  html body .thread-title { font-size: 1.25rem !important; line-height: 1.35; }
+  html body .react-pop { max-width: calc(100vw - 24px); }
+}
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
