@@ -7,7 +7,9 @@ const ROOT = path.join(__dirname, "..", "..");
 const DIR = path.join(ROOT, "משרד", "עוזר-AI", "מפת-הספרייה");
 const TS = path.join(ROOT, "site", "functions", "ai", "index.ts");
 const START = "// LIBRARY-START (נבנה בידי site/tools/library-build.js מטבלאות מאושרות; לא לערוך ביד)", END = "// LIBRARY-END";
-const lib = { files: [], books: {}, index: [], halCases: [], halRoutes: [], gemaraFacts: { סוף: {}, משניות: {} } };
+const lib = { files: [], books: {}, index: [], halCases: [], halRoutes: [], atlas: { people: {}, alias: {}, ambiguous: [], eras: [], files: [] }, gemaraFacts: { סוף: {}, משניות: {} } };
+// the atlas (אנשים ורשת, בודק ב, 13.12.2026): only when its files are approved (meta.approved), packed by atlas-pack.js
+{ const at = require("./atlas-pack.js").pack(false); lib.atlas = at; lib.files.push(...at.files); }
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "תבנית.json").sort()) {
   let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { continue; }
   if (!j?.meta || j.meta.approved !== true) continue;
@@ -37,7 +39,7 @@ try {
   lib.gemaraFacts = { סוף: gf.סוף || {}, משניות: gf.משניות || {} };
   lib.files.push("גמרא-עובדות.json (סוף, משניות)");
 } catch { /* no facts yet */ }
-const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; halRoutes: { place: string; all: string[]; not: string[] }[]; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
+const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; halRoutes: { place: string; all: string[]; not: string[] }[]; atlas: { people: Record<string, { url: string; lines: string[] }>; alias: Record<string, string>; ambiguous: string[]; eras: { name: string; line: string; url: string }[]; files: string[] }; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
   JSON.stringify(lib) + ";\n" + END;
 const src = fs.readFileSync(TS, "utf8");
 const a = src.indexOf(START), b = src.indexOf(END);
