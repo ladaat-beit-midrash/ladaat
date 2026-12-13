@@ -15482,8 +15482,12 @@ function renderThreadBody(s, t) {
   // come in stages (the kept copy, the network, the older history, the reads), and every stage drew the counts again, each time with its
   // swell and its roll. Now, until the counts have stood still for a moment (COUNT_CALM, at most COUNT_WAIT from the start), the circles keep
   // their place but are not shown (html.ck-wait), and they come once, with their final number; only a change after that rolls
-  var COUNT_CALM = 900, COUNT_WAIT = 8000, countsSettled = false, countCalmT = null;
-  function countsSettle() { countsSettled = true; clearTimeout(countCalmT); document.documentElement.classList.remove("ck-wait"); }
+  var COUNT_CALM = 1500, COUNT_WAIT = 8000, countsSettled = false, countCalmT = null;
+  // still reading from the server (a slow first visit: a stage may take longer than COUNT_CALM): wait for it, up to COUNT_WAIT (14.12.2026,
+  // the deploy check: the circles came after the first stage, and the next one changed them)
+  function countsSettle() {
+    if (performance.now() < COUNT_WAIT && LIVE && window.LADAAT_DB && window.LADAAT_DB.busy && window.LADAAT_DB.busy()) { clearTimeout(countCalmT); countCalmT = setTimeout(countsSettle, 300); return; }
+    countsSettled = true; clearTimeout(countCalmT); document.documentElement.classList.remove("ck-wait"); }
   function rollCounts() {
     var boot = !countsSettled, moved = false;
     if (boot && performance.now() > COUNT_WAIT) { countsSettle(); boot = false; }
