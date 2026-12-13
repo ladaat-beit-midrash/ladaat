@@ -614,6 +614,9 @@ const ASK_WEB = /(?:^|\s)(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|
 // On the atlas bank: 76 right, 0 wrong, 22 not found, of 100; "a man who never was" never found
 const ATLAS_ASK = /(?:באיזו\s+תקופה|באיזה\s+דור|תנא\s+או\s+אמורא|ראשון\s+או\s+אחרון|מתי\s+(?:חי|חיה|נולד|נפטר|פעל)|איפה\s+(?:חי|נולד|נקבר|כיהן|פעל)|היכן\s+(?:חי|נולד|נקבר|כיהן)|(?:מי|מיהם|מה)\s+(?:היו\s+)?(?:רבותיו|רבו|תלמידיו)|(?:רבותיו|תלמידיו)\s+של|מי\s+היה\s+(?:רבו|תלמידו|אביו|חותנו|בנו)|אילו\s+ספרים\s+כתב|מה\s+(?:הם\s+)?ספריו)/;
 const atlasN = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+// a question of Torah, and a practical one (13.12.2026, ai 194): never answered from memory. On the words without quote marks (atlasN)
+const TORAH_HINT = /(?:^| )[ובהלמש]{0,2}(?:גמרא|תלמוד|שס|מסכת|משנה|משניות|תוספות|תוס|רשי|רמבם|רמבן|רשבא|ריטבא|דרש|דורש|דרשה|דרשו|מצוות|מצוה|מצווה|תריג|הלכה|הלכות|פסק|פוסקים|ברכה|ברכת|בירכתי|לברך|מברך|תפלה|תפילה|קריאת שמע|תנא|תנאים|אמורא|אמוראים|ברייתא|פסוק|מדרש|חזל|ראשונים|אחרונים|שולחן ערוך|משנה ברורה|טור|קושיא|קושיה|תירוץ|סוגיא|סוגיה|שבת|יום טוב|כשרות|טומאה|טהרה|קרבן|קרבנות)(?= |$)/;
+const PRACTICAL_HINT = /(?:^| )(?:לברך|אברך|מברך|בירכתי|ברכתי|חוזר|לחזור|אחזור|חייב|חייבת|פטור|מותר|אסור|צריך ל\S+|יצאתי|יוצא|מה הדין|מה עושים|מה לעשות)(?= |$)/;
 let ATLAS_NAMES: [RegExp, string][] | null = null;
 function atlasFind(q: string): string | null {
   if (!ATLAS_NAMES) {
@@ -2049,8 +2052,11 @@ Deno.serve(async (req) => {
         }
         // (המנהל, 13.12.2026: the two red lines of the day, גמרא 18 invented numbers and גמרא 8 a reversed ruling, came from "strong") a question on
         // the Gemara itself with no place is never answered from memory: the books are searched, and what was read answers
-        else if (onGemara && !srcAsk && !HALACHA_ASK.test(mineText) && ["strong", "answer", "reason"].includes(what)) {
-          console.log("gemara from memory refused: " + what + " → concept"); what = "concept"; d = { ...d, concept: { q: askSubject(mineText) } };
+        // (ai 194: גמרא 18 "מי דרש שנאמרו תרי״ג מצוות" had no "גמרא" in it and was answered from memory again; הלכה 9 "…לברך?" went to "strong")
+        // any question of Torah, not only one that names the Gemara: a practical one goes to the halacha, any other to the books
+        else if ((onGemara || TORAH_HINT.test(atlasN(mineText))) && !srcAsk && ["strong", "answer", "reason"].includes(what)) {
+          if (!onGemara && PRACTICAL_HINT.test(atlasN(mineText))) { console.log("torah from memory refused: " + what + " → halacha"); what = "halacha"; d = { ...d, halacha: { q: askSubject(mineText) } }; }
+          else if (!HALACHA_ASK.test(mineText)) { console.log("torah from memory refused: " + what + " → concept"); what = "concept"; d = { ...d, concept: { q: askSubject(mineText) } }; }
         }
       }
       // (גמרא 5.1) where in the Gemara or the Mishnah a saying or a ruling is, with no place: the Talmud's own search, then the page itself
