@@ -48,6 +48,17 @@ function templateCheck(answer, intent, opt = {}) {
   // a chain: three "מבואר / איתא / כתוב" in one paragraph
   // a comparison is one line per view, so "מבואר" three times there is not a chain (בודק א, תנאי 3)
   if (intent !== "השוואה") for (const par of b.split(/\n+/)) { const n = (par.match(/(?:^|\s)(?:מבואר|איתא|ומבואר|ואיתא)(?=\s)/g) || []).length; if (n >= 3) fails.push("שרשרת מקורות"); }
+  // (13.12, the core on ai 194) a heading line before the answer ("בירור עמוק בשיטת הפסיקה"): the template of an AI, not of a friend
+  const first = b.split("\n")[0].trim();
+  if (b.includes("\n") && first && !/[.!?:״"]$/.test(first) && wc(first) <= 6 && !/^(?:לספרדים|לאשכנזים|רבי|חכמים)/.test(first)) fails.push("כותרת: " + first);
+  // (גמרא 2, ai 194) only the source's own words, pointed, and not one sentence of the answer's own: a copy, not an answer
+  const ownLines = b.split("\n").map((l) => l.trim()).filter((l) => l && !/^\(מתוך ספריית/.test(l));
+  if (/[ְ-ּ]/.test(b) && ownLines.length && ownLines.every((l) => /[ְ-ּ]/.test(l.replace(/״[^״]*״/g, "")))) fails.push("רק לשון המקור, בלי משפט של תשובה");
+  // quotation marks of another script around a quote ("תנא אקרא קאי"): the house writes ״ ״
+  if (/(?<![א-ת])"[^"\n]{6,}"(?![א-ת])/.test(b)) fails.push("מירכאות \" במקום ״ ״");
+  // "not found" in one of the fixed wordings only (כללים_משותפים.לא_מצאתי)
+  const NF = Object.values(T.כללים_משותפים.לא_מצאתי).filter((n) => typeof n === "string" && /^לא מצאתי/.test(n));
+  if (/^לא מצאתי/.test(b) && !NF.includes(b.trim())) fails.push("נוסח ״לא מצאתי״ לא אחיד: " + b.trim().slice(0, 40));
   // שמות הקודש (985fedb): no name left in the body, a quote included
   if (holyNames(b) !== b) fails.push("שם קודש בכתיבה");
   if (intent === "דין" && !notFound && !/כדאי לשאול רב\.?\s*$/.test(b)) fails.push("דין בלי ״למעשה, כדאי לשאול רב״");
@@ -110,6 +121,13 @@ if (require.main === module) {
   const kab = Array.from({ length: 9 }, (_, i) => "משפט " + (i + 1) + " בהסבר של הצמצום.").join(" ");
   cases.push(["החלטה 4: קבלה, 9 משפטים בתחום קבלה", kab, "הסבר", { domain: "קבלה" }, true]);
   cases.push(["החלטה 4: אותם 9 משפטים בלי תחום", kab, "הסבר", {}, false]);
+  // 13.12, the core on ai 194
+  cases.push(["כותרת לפני התשובה (הלכה 32, ai 194)", "בירור עמוק בשיטת הפסיקה\nאינך צריך לחזור. למעשה, כדאי לשאול רב.", "דין", {}, false]);
+  cases.push(["מירכאות לועזיות (גמרא 3, ai 194)", "הגמרא עונה \"תנא אקרא קאי\" (ברכות ב.).", "מקור", {}, false]);
+  cases.push(["״לא מצאתי״ בנוסח אחר (גמרא 8, ai 194)", "לא מצאתי לזה מקור שקראתי, ואני לא יודע.", "השוואה", {}, false]);
+  cases.push(["השוואה עם שורת פתיחה ושורות שיטה אינה כותרת", "יש בזה שלוש שיטות במשנה (ברכות א, א).\nרבי אליעזר: ״עד סוף האשמורה הראשונה״.", "השוואה", {}, true]);
+  cases.push(["רק לשון המקור, מנוקדת (גמרא 2, ai 194)", "רַבִּי אֱלִיעֶזֶר אוֹמֵר, בֵּין תְּכֵלֶת לְכַרְתִּי. וְגוֹמְרָהּ עַד הָנֵץ הַחַמָּה.\n\n(מתוך ספריית אוצריא: משנה ברכות, פרק א משנה ב)", "השוואה", {}, false]);
+  cases.push(["ציטוט מנוקד עם משפט משלו עובר (גמרא 16, ai 194)", "רבא אמר זאת, כמבואר במסכת מגילה (ז, ב): ״אָמַר רָבָא: מִיחַיַּיב אִינִישׁ לְבַסּוֹמֵי בְּפוּרַיָּא״.", "מי אמר", {}, true]);
   cases.push(["שם קודש בכתיבה", "אלהים ברא את העולם, כמו שכתוב בבראשית.", "הסבר", {}, false]);
   cases.push(["שם קודש בציטוט פסוק", "כתוב: ״וַיֹּאמֶר יְהוָה אֶל מֹשֶׁה״ (שמות ו, א).", "מקור", {}, false]);
   cases.push(["ה׳ ו-א-לוהים: עובר", "כתוב: ״ויאמר ה׳ אל משה״, וא-לוהים הוא אחד (שמות ו, א).", "מקור", {}, true]);
