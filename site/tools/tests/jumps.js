@@ -96,6 +96,9 @@ function jumps(rec, fromVisible) {
     const pg = await ctx.newPage();
     await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
     for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
+    // the guided tour of a first visit holds the page on the home page (each redraw takes it back there): put away with "דילוג", as a member does,
+    // or the link never lands (the nightly run 13.12.2026: "the message was not reached", the tour had opened since the last tour change)
+    await pg.evaluate(() => { const x = [...document.querySelectorAll("#tour button")].find((y) => y.textContent.trim() === "דילוג"); if (x) x.click(); }); await wait(400);
     await pg.evaluate((id) => { window.__log = []; window.__track(() => "#post-" + id); location.hash = "#m-" + id; }, data.target);
     await wait(9000);
     const r = await pg.evaluate(() => ({ rec: window.__rec, log: window.__log, where: location.hash + " · " + ((document.querySelector("#main h2, #main h1") || {}).textContent || "") + " · posts " + document.querySelectorAll("[id^=post-]").length }));
