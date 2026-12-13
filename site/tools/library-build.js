@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const DIR = path.join(ROOT, "משרד", "עוזר-AI", "מפת-הספרייה");
 const TS = path.join(ROOT, "site", "functions", "ai", "index.ts");
 const START = "// LIBRARY-START (נבנה בידי site/tools/library-build.js מטבלאות מאושרות; לא לערוך ביד)", END = "// LIBRARY-END";
-const lib = { files: [], books: {}, index: [], halCases: [], gemaraFacts: { סוף: {}, משניות: {} } };
+const lib = { files: [], books: {}, index: [], halCases: [], halRoutes: [], gemaraFacts: { סוף: {}, משניות: {} } };
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "תבנית.json").sort()) {
   let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { continue; }
   if (!j?.meta || j.meta.approved !== true) continue;
@@ -24,6 +24,12 @@ try {
   lib.halCases = (hc.sifim || []).map((x) => ({ ref: String(x.ref), cases: (x.cases || []).map((c) => ({ id: String(c.id), when: String(c.when), clause: String(c.clause), verdict: String(c.verdict) })) }));
   lib.files.push("הלכה/חלק-נכון.json");
 } catch { /* no cases yet */ }
+// the halacha's routing rules (הלכה, 13.12.2026: הלכה-ניתוב.json, 34 rules, 59 right and 0 wrong of 205 questions): the sif of a question
+try {
+  const hr = JSON.parse(fs.readFileSync(path.join(ROOT, "משרד", "עוזר-AI", "הלכה", "הלכה-ניתוב.json"), "utf8"));
+  lib.halRoutes = (hr.rules || []).map((r) => ({ place: String(r.place), all: (r.all || []).map(String), not: (r.not || []).map(String) }));
+  lib.files.push("הלכה/הלכה-ניתוב.json");
+} catch { /* no rules yet */ }
 // the small facts of the Gemara (גמרא ומשנה, גמרא-עובדות.json): the end of every tractate and the mishnayot of every chapter. The headings of
 // the commentaries (דה, 3.6MB) stay out: they are for the tests only
 try {
@@ -31,7 +37,7 @@ try {
   lib.gemaraFacts = { סוף: gf.סוף || {}, משניות: gf.משניות || {} };
   lib.files.push("גמרא-עובדות.json (סוף, משניות)");
 } catch { /* no facts yet */ }
-const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
+const block = START + "\n// טבלאות: " + lib.files.join(", ") + "\nconst LIBRARY: { files: string[]; books: Record<string, { he: string; sefaria: string | null; otzaria: string | null; era: string }>; index: { terms: string[]; book: string; place: string }[]; halCases: { ref: string; cases: { id: string; when: string; clause: string; verdict: string }[] }[]; halRoutes: { place: string; all: string[]; not: string[] }[]; gemaraFacts: { סוף: Record<string, string>; משניות: Record<string, number[]> } } = " +
   JSON.stringify(lib) + ";\n" + END;
 const src = fs.readFileSync(TS, "utf8");
 const a = src.indexOf(START), b = src.indexOf(END);
