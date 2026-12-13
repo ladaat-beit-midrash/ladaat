@@ -65,6 +65,14 @@
         save(); renderMain(); toast(on ? "לא נעדכן אותך על דיונים בנושא ״" + g + "״" : "נעדכן אותך על כל דיון חדש בנושא ״" + g + "״");
       } }, icon("bell"), on ? "במעקב אחר הנושא" : "מעקב אחר הנושא");
   }
+  // an empty topic page does not end in nothing (the design scan 13.12.2026, item 4; Moshe approved): the three topics with the most
+  // discussions the member may see, in the site's quiet tags. "אחרים" and not "קרובים": an empty topic has no discussion to tell what is near it
+  function emptyTopicOthers(g) {
+    var n = {}; visibleThreads().forEach(function (t) { (t.tags || []).forEach(function (c) { if (c !== g) n[c] = (n[c] || 0) + 1; }); });
+    var top = shownTags().filter(function (c) { return n[c]; }).sort(function (a, b) { return n[b] - n[a]; }).slice(0, 3);
+    if (!top.length) return null;
+    return h("p", { class: "empty-others" }, "בינתיים, דיונים בנושאים אחרים: ", h("span", { class: "tagbar" }, top.map(function (c) { return h("button", { class: "tag-btn", type: "button", onclick: function () { openTopic(c); } }, c); })));
+  }
   function renderTopic() {
     var g = ui.tag;
     // "אחרונים" or "הכי מדוברים" (Moshe 15.11.2026, a member's request): the most talked about has the most messages in the last 30 days,
@@ -93,7 +101,8 @@
       h("div", { class: "panel" }, list.length ? h("ul", { class: "threads" }, list.map(function (t) { return threadRow(t); })) : null,
         loading ? skel(list.length ? 2 : 4) : null,
         list.length || loading ? null : oq ? h("div", { class: "empty", text: "כרגע אין שאלה פתוחה. דיון שכמה חברים כותבים בו והשאלה בו עוד לא הוכרעה יופיע כאן." }) : h("div", { class: "empty empty-act" }, h("p", { text: "עוד אין דיונים בנושא הזה. אפשר לפתוח את הראשון." }),
-            h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"))));
+            h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish("general", "thread"); } }, "פתיחת דיון"),
+            emptyTopicOthers(g))));
   }
 
   // Phase 2b, step 4 (config.js serverSearch): the server searches all the history, under the same reading rules, 50 at a time.

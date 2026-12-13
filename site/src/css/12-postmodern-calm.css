@@ -424,6 +424,12 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
+.empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
+/* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
+html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
+html body .fold-wrap .fold-more::before, html body .fold-wrap .fold-more::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+html body .fold-wrap .fold-more:hover { color: color-mix(in srgb, var(--accent) 80%, #000); }
 /* "כתיבה ב-Gmail" · "העתקת הכתובת" beside a member's address (03b mailWays, Moshe 13.12.2026): two quiet words, no frame */
 .mail-ways { display: inline-flex; gap: 14px; margin-inline-start: 12px; font-size: .8rem; }
 .mail-ways a, .mail-ways button { all: unset; cursor: pointer; color: var(--muted); }

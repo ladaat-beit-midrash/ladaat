@@ -962,7 +962,8 @@
       // "קול משותף" (Moshe 24.11.2026: "הרבה יותר אינטואיטיבי וברור"): one short line at the head of the page says what it is and how it goes
       kind === "thread" && s.circle === s.id && /^קול משותף/.test(String(ui.drafts[titleId] || "")) ? h("p", { class: "chorus-intro" },
         h("b", { text: "קול משותף: " }), "כותבים כאן שאלה אחת. כל חבר בקבוצה מוסיף לה משפט אחד, ובסוף נארגת מהמשפטים תשובה אחת משותפת.") : null,
-      nav ? [bodyBlock, tagAsk, choose, titleBlock, absBlock] : [titleBlock, absBlock, bodyBlock, tagAsk],
+      // the title first, then the kind, then the body, as when editing and everywhere else (the design scan 13.12.2026, item 2; Moshe approved)
+      nav ? [titleBlock, absBlock, choose, bodyBlock, tagAsk] : [titleBlock, absBlock, bodyBlock, tagAsk],
       moreBlock,
       pv ? pv.box : null,
       DRAFTS_LIST && myPref("drafts") ? h("span", { class: "wc", id: "wc-" + bodyId, text: wordCount(ui.drafts[bodyId]) }) : null,
