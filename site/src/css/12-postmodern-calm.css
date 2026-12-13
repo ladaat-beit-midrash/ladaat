@@ -424,6 +424,33 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* ===== the phone, stage 1: the bars (Moshe 13.12.2026, משרד\עיצוב\תוכנית-טלפון.md). On a computer only this first line matters:
+   the signs of the tabs and the two phone-only buttons are not there */
+#topnav .nav-ic, #topnav .nav-m { display: none; }
+@media (max-width: 760px) {
+  /* the top: a slim bar, "לדעת" in the middle, the bell and the search on one side, the member's circle on the other */
+  html body header.top .head-grid { display: flex !important; align-items: center; justify-content: space-between; height: calc(52px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 12px 0; }
+  html body header.top .brand-box { order: 2; margin: 0 auto; } html body header.top .brand { font-size: 1.55rem !important; line-height: 1; }
+  html body header.top .motto, html body header.top .motto2, html body header.top .brand-box > :not(.brand) { display: none !important; }
+  html body header.top .top-tools { order: 1; display: flex; gap: 4px; } html body header.top .top-tools .pub-btn, html body header.top #pinbtn { display: none !important; }
+  html body header.top #meslot { order: 3; } html body header.top .icon-btn { width: 40px; height: 40px; }
+  /* the bottom: the tabs, the chat and "עוד", each a thin sign and a word, at least 44 px to touch */
+  html body #topnav { position: fixed !important; inset: auto 0 0 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; z-index: 900;
+    height: calc(58px + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom) !important; display: flex !important; justify-content: space-around; align-items: stretch;
+    background: var(--head, #1d2f43) !important; box-shadow: 0 -1px 0 rgb(255 255 255 / .06) !important; opacity: 1 !important; transform: none !important; }
+  html body #topnav > button { flex: 1; min-width: 0; min-height: 44px; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0 !important;
+    color: #c9d4df !important; background: none !important; border: 0 !important; opacity: 1 !important; font-size: .7rem !important; line-height: 1.15; text-align: center; }
+  html body #topnav > button[aria-current="true"], html body #topnav > button.on { color: #fff !important; font-weight: 600; }
+  html body #topnav .nav-ic { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  html body #topnav .nav-m { display: flex !important; }
+  html body #topnav .nav-w { font: inherit !important; color: inherit !important; position: relative; }
+  html body #topnav .nav-ct { position: absolute; top: -26px; inset-inline-start: calc(50% + 4px); font-size: .62rem; }
+  html body #topnav .nav-tab, html body #topnav .glide { display: none !important; }
+  /* the floating chat button and the flag give way to the bar; the pages leave room for it */
+  html body #dock > .fab, html body .bug-flag { display: none !important; }
+  html body #scroller { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  html body #main .head .mobile-back { display: none !important; }
+}
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */

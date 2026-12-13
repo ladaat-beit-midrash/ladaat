@@ -56,7 +56,7 @@
   state.threads.forEach(function (t) { t.posts = t.posts.filter(function (p) { return !p.pending; }); });
 
   function freshUI() {
-    return { space: "general", thread: null, profile: null, mobileMain: false, drafts: {}, modal: null, reply: {}, picker: null,
+    return { space: "general", thread: null, profile: null, mobileMain: true, drafts: {}, modal: null, reply: {}, picker: null,
       aiOpen: false, aiTab: "ask", aiBusy: false, sum: { scope: "auto", days: 30, text: "", busy: false, key: "" }, learning: false,
       seen: {}, threadMode: "flow", collapsed: {}, netMode: "spaces", netSel: null,
       src: {}, srcOpen: {}, more: null, editing: null, confirmDel: null, tag: null, q: "", att: {}, poll: {}, pollOpen: {} };

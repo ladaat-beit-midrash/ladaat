@@ -167,12 +167,19 @@
     var genN = gen && canSee(gen) ? spaceNew(gen) : 0;
     var allN = unreadAll();
     var counts = { __home: allN - genN, general: genN, __events: newEventsCount() };
+    // on a phone the same tabs are the bar at the bottom, each with its sign, and two more there only: the chat and "עוד" (the side column);
+    // the floating chat button and the side column's own page give way to them (Moshe 13.12.2026, the phone plan; nothing changes on a computer)
+    var NAV_IC = { general: "msgs", __articles: "msgs", __home: "home", __events: "cal" };
     nav.replaceChildren.apply(nav, [].concat(items.map(function (x) {
       var n = counts[x[0]] || 0;
-      return h("button", { type: "button", title: navOn() && NAV_HINT[x[0]] || null, "data-hint": navOn() && NAV_HINT[x[0]] || null, "aria-current": ui.space === x[0] ? "true" : "false", onclick: function () { go(x[0]); } },
+      return h("button", { type: "button", title: navOn() && NAV_HINT[x[0]] || null, "data-hint": navOn() && NAV_HINT[x[0]] || null, "aria-current": ui.space === x[0] && ui.mobileMain ? "true" : "false", onclick: function () { go(x[0]); } },
+        icon(NAV_IC[x[0]] || "msgs", "nav-ic"),
         h("span", { class: "nav-w" }, x[1],
-          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: x[0] === "__events" ? n + " חדשים" : n + " שלא נקראו", text: n > 99 ? "99+" : String(n) }) : null));
-    })).concat([NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
+          n ? h("span", { class: "nav-ct", "data-ck": "top:" + x[0], title: n + (x[0] === "__events" ? " חדשים" : " שלא נקראו"), text: n > 99 ? "99+" : String(n) }) : null));
+    })).concat([
+      h("button", { type: "button", class: "nav-m" + (ui.dockOpen ? " on" : ""), "aria-pressed": ui.dockOpen ? "true" : "false", onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } renderTop(); } }, icon("chat", "nav-ic"), h("span", { class: "nav-w", text: "צ'אט" })),
+      h("button", { type: "button", class: "nav-m", "aria-current": !ui.mobileMain ? "true" : "false", onclick: function () { ui.mobileMain = !ui.mobileMain; render(); } }, icon("more", "nav-ic"), h("span", { class: "nav-w", text: "עוד" })),
+      NAV_TAB || (NAV_TAB = h("span", { class: "nav-tab", "aria-hidden": "true" }))]));
     placeNavTab();
     renderBell();
     var slot = document.getElementById("adminslot");
