@@ -4512,7 +4512,7 @@ async function mbOn(admin: any, saRef: string): Promise<{ ref: string; heRef: st
     if (!ref.startsWith("Mishnah Berurah " + m[1] + ":") || seen.has(ref)) continue;
     seen.add(ref); mb.push({ ref, he: String(x?.sourceHeRef || ref) });
   }
-  const got = await Promise.all(mb.slice(0, 5).map(async (x) => ({ x, text: await sefariaPlace(admin, x.ref).catch(() => "") })));
+  const got = await Promise.all(mb.slice(0, 8).map(async (x) => ({ x, text: await sefariaPlace(admin, x.ref).catch(() => "") })));
   return got.filter((g) => g.text).map((g) => ({ ref: g.x.ref, heRef: g.x.he, text: g.text, url: "https://www.sefaria.org/" + encodeURIComponent(g.x.ref.replace(/ /g, "_")).replace(/%3A/g, ":") }));
 }
 // הלכה למעשה (the quality scan, 27.11.2026; the halacha worker, 30.11.2026): the Shulchan Arukh first, in its own words from the router (halacha.sa),
@@ -4693,6 +4693,22 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const vq = flat(q0q).match(VERD)?.[1], va = flat(t.split(/[.״]/)[0]).match(VERD)?.[1];
   if (vq && va && negV(vq) !== negV(va)) { console.log("DBGHAL verdict flips the quote: " + va + " / " + vq); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
   if (sifRef) { const ca = checkAnswer(t, sifRef, mine); if (!ca.ok) { console.log("DBGHAL case: " + ca.why); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; } }
+  // (בודק א, 13.12.2026, 22 on 192) a quote from the middle of a sif whose opening names a case the member did not ask (a day, a time, a meal of
+  // the same family as his, "תשעה באב" in a question on מוצאי שבת): that sif is another case, and the answer does not stand on it
+  {
+    const wordIn = (str: string, w: string) => new RegExp("(?:^|\\s)[ובלהמש]{0,2}" + plainH(w) + "(?=\\s|$)").test(str);
+    const askedF = flat(q0 + " " + mine);
+    for (const x of read.filter((y) => /^Shulchan Arukh,/.test(y.ref))) {
+      const st = flat(x.text), qq = quotes.filter(inMat).map((q) => flat(q.split(/…|\.\.\./)[0])).find((q) => q && st.includes(q));
+      if (!qq) continue;
+      const pos = st.indexOf(qq); if (pos < 15) continue;
+      const opening = st.slice(0, Math.min(pos, 80));
+      const other = FAMILIES.flat().flat().find((w) => wordIn(opening, w) && !wordIn(askedF, w) && !wordIn(qq, w));
+      if (other) { console.log("DBGHAL quote from a sif of another case: " + x.ref + " (" + other + ")"); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
+    }
+  }
+  // a sentence that is only a book and a place ("במשנה ברורה קס״ז:מ״ז.", בודק א, 20): it leaves
+  t = t.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((sen) => !/^\s*(?:ו?ב?(?:משנה ברורה|שולחן ערוך|ביאור הלכה|רמ״א|הרמ״א)[,\s]*)(?:[א-ת]{1,4}[״׳]?[א-ת]?[:\s,]*){1,3}\.?\s*$/.test(sen)).join(" ")).join("\n");
   // (הלכה, כללי-פסיקה.md, בודק א, 13.12.2026) a sif that rules first, without a name, and brings "ויש אומרים" after it, and no הגה: an answer
   // whose quote is all from the "ויש אומרים" part rules by the second view; one more writing, told that the plain ruling is the halacha
   {
