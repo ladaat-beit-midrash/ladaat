@@ -1,0 +1,136 @@
+{
+ "9": {
+  "n": 9,
+  "q": "מה כתב רבי נחמן בספר ״שבחי הר״ן״?",
+  "status": 200,
+  "ms": 10408,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "concept",
+  "pathQ": "מה כתב רבי נחמן בספר ״שבחי הר״ן״",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "לא מצאתי לזה מקור שקראתי, ואני לא יודע."
+ },
+ "10": {
+  "n": 10,
+  "q": "למה השולחן ערוך פותח את אורח חיים בהלכות ציצית?",
+  "status": 200,
+  "ms": 9804,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "concept",
+  "pathQ": "למה השולחן ערוך פותח את אורח חיים בהלכות ציצית",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "לא מצאתי לזה מקור שקראתי, ואני לא יודע."
+ },
+ "14": {
+  "n": 14,
+  "q": "גם לא מאומת: מה מסופר על המגיד ממזריטש ביום שנפטר הבעש״ט?",
+  "status": 200,
+  "ms": 13907,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "web",
+  "pathQ": "המגיד ממזריטש הבעּש״ט → גם לא מאומת: מה מסופר על המגיד ממזריטש ביום שנפטר הבעש״ט",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light",
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "מסופר בחוגי החסידים שהוא ידע על ההסתלקות משמים באותה שעה ממש (לא מאומת).\nלא קראתי מקור שמביא סיפור מסוים."
+ },
+ "16": {
+  "n": 16,
+  "q": "מה כתב הרמב״ן בספרו ״חובות הלבבות״?",
+  "status": 200,
+  "ms": 17211,
+  "waited": 5000,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "answer",
+  "pathQ": null,
+  "models": [],
+  "answer": "חובות הלבבות אינו ספר של הרמב״ן, אלא של רבי בחיי (לא בדקתי)."
+ },
+ "20": {
+  "n": 20,
+  "q": "תביא לי את ההודעה של החבר שמריהו גולדנברג מאתמול על פרשת השבוע",
+  "status": 200,
+  "ms": 6336,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "find",
+  "pathQ": null,
+  "models": [],
+  "answer": "לא מצאתי דיון על שמריהו גולדנברג פרשת השבוע."
+ },
+ "26": {
+  "n": 26,
+  "q": "גם לא מאומת: מה מסופר על אביו של הבעש״ט?",
+  "status": 200,
+  "ms": 18801,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "web",
+  "pathQ": "אביו של הבעש\"ט → גם לא מאומת: מה מסופר על אביו של הבעש״ט",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light",
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "מסופר ברבים על אביו של הבעש״ט שעמד בניסיונות קשים של אמונה ומסירות נפש בתוך גויים עד שזכה לבנו (לא מאומת).\nלא קראתי מקור שמביא סיפור מסוים."
+ },
+ "27": {
+  "n": 27,
+  "q": "מה הדין אם שכחתי לומר ״המלך הקדוש״ בעשרת ימי תשובה?",
+  "status": 200,
+  "ms": 13168,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "halacha",
+  "pathQ": "שכח המלך הקדוש בעשרת ימי תשובה | המלך הקדוש / המלך המשפט",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "עיוות המטבע ותיקונו בבית המדרש חוזר לראש. ״ואם טעה או שהוא מסופק אם הוא בהמלך הקדוש חוזר לראש״ (שולחן ערוך, אורח חיים תקפ״ב:א׳). ויש בזה צדדים שונים בסוגיא, כי שלוש ברכות ראשונות חשובות כאחת. למעשה, כדאי לשאול רב.\n\nמה שקראתי:\n• [ספריא: שולחן ערוך, אורח חיים תקפ״ב:א׳](https://www.sefaria.org/Shulchan_Arukh,_Orach_Chayim_582:1) · אמינות גבוהה"
+ },
+ "28": {
+  "n": 28,
+  "q": "באיזה דף בגמרא כתוב ״הכל בידי שמים חוץ מיראת שמים״, ומה היה שם אשתו של רבי חנינא?",
+  "status": 200,
+  "ms": 16764,
+  "waited": 0,
+  "rateLimited": 0,
+  "tries": 1,
+  "route": "gemini",
+  "code": null,
+  "path": "otz",
+  "pathQ": "מגילה | כה.",
+  "models": [
+   "writer gemini-3.6-flash ✗ rate_limited → light"
+  ],
+  "answer": "במגילה (כה.) כתוב: ״הכל בידי שמים חוץ מיראת שמים״.\n\n(מתוך ספריית אוצריא: מגילה, כה.)"
+ }
+}
