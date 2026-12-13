@@ -693,7 +693,7 @@
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
       // with MEMBER_CARD the business card leads the personal area, with the actions and the longer background under it
       MEMBER_CARD ? h("div", { class: "profile-card" },
-        memberCard(id),
+        memberCard(id, true),
         u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
         // the card has room for one short line; a longer "על עצמי" is shown whole under it
         u.bio && u.bio.length > BIO_ON_CARD ? h("p", { class: "pbio pbio-full" }, h("b", { text: "על עצמי: " }), u.bio) : null,
@@ -710,7 +710,7 @@
         h("div", { class: "pinfo" },
           h("h2", { text: u.name }),
           u.title ? h("div", { class: "title", text: u.title }) : null,
-          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : null,
+          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", mailWays(u.email)) : null,
           u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
           u.bio ? h("p", { class: "pbio", text: u.bio }) : (mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null),
           h("div", { class: "row" },

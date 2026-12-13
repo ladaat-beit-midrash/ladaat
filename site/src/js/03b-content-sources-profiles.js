@@ -849,19 +849,21 @@
   }
   // the member's business card: fine coated card stock in the site's blue, a faint grain, the name and "לדעת" pressed into it
   var BIO_ON_CARD = 48;
-  // a member's address with two quiet words beside it (Yossi 8.12.2026; Moshe chose it 13.12): "כתיבה ב-Gmail" opens Gmail's own writing
-  // window in a new tab with the address in it (a click on the address opened the computer's mail program, and most have none), and
-  // "העתקת הכתובת" copies it. The address itself stays a mailto link for whoever has a mail program
-  function mailWays(email) {
-    return h("span", { class: "mail-ways" },
-      h("a", { href: "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email), target: "_blank", rel: "noopener noreferrer" }, "כתיבה ב-Gmail"),
-      h("button", { type: "button", onclick: function (e) { e.preventDefault(); e.stopPropagation();
-        var ok = function () { toast("הכתובת הועתקה"); };
-        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(ok, function () { toast("לא הצלחתי להעתיק. הכתובת: " + email); });
+  // a member's address (Moshe 13.12.2026): a click on it opens Gmail's own writing window in a new tab, with the address already in it (the
+  // computer's mail program, which mailto opened, most members have none), and beside it, in the profile only, a small copy mark that turns
+  // to ✓ for a moment once the address is copied. The words "כתיבה ב-Gmail" and "העתקת הכתובת" that stood here are gone
+  function gmailTo(email) { return "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email); }
+  function mailLink(email, cls) { return h("a", { class: cls || null, href: gmailTo(email), target: "_blank", rel: "noopener noreferrer", dir: "ltr", title: "כתיבה ב-Gmail", text: email }); }
+  function mailWays(email, cls) {
+    var copy = h("button", { type: "button", class: "mail-copy", title: "העתקת הכתובת", "aria-label": "העתקת הכתובת", onclick: function (e) { e.preventDefault(); e.stopPropagation();
+        var b = e.currentTarget, done = function () { b.classList.add("done"); b.setAttribute("aria-label", "הכתובת הועתקה"); b.title = "הכתובת הועתקה";
+          clearTimeout(b._t); b._t = setTimeout(function () { b.classList.remove("done"); b.setAttribute("aria-label", "העתקת הכתובת"); b.title = "העתקת הכתובת"; }, 1600); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(done, function () { toast("לא הצלחתי להעתיק. הכתובת: " + email); });
         else toast("הכתובת: " + email);
-      } }, "העתקת הכתובת"));
+      } }, icon("copy"), h("span", { class: "mail-ok", "aria-hidden": "true", text: "✓" }));
+    return h("span", { class: "mail-ways" }, mailLink(email, cls), copy);
   }
-  function memberCard(id) {
+  function memberCard(id, inProfile) {   // in the profile the address has its copy mark; on the list of members only the address
     var u = user(id);
     var face = h("div", { class: "mcard-face" },
       // the site's emblem: "לדעת" in gold foil with its ornament (two fine lines and a ❦) under it
@@ -873,7 +875,7 @@
           u.title ? h("div", { class: "mcard-title", text: u.title }) : null)),
       u.bio && u.bio.length <= BIO_ON_CARD ? h("p", { class: "mcard-bio", title: u.bio, text: u.bio }) : null,
       h("div", { class: "mcard-foot" },
-        u.email && !prefsOf(id).hideMail ? h("span", { class: "mcard-mail-row" }, h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : h("span")),
+        u.email && !prefsOf(id).hideMail ? (inProfile ? mailWays(u.email, "mcard-mail") : mailLink(u.email, "mcard-mail")) : h("span")),
       h("span", { class: "mcard-sheen", "aria-hidden": "true" }));
     var card = h("div", { class: "mcard", role: "group", "aria-label": "כרטיס הביקור של " + u.name }, face);
     // a gentle tilt toward the mouse, a few degrees at most, with a soft light where it points

@@ -426,7 +426,7 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
 /* ===== the phone, stage 1: the bars (Moshe 13.12.2026, משרד\עיצוב\תוכנית-טלפון.md). On a computer only this first line matters:
    the signs of the tabs and the two phone-only buttons are not there */
-#topnav .nav-ic, #topnav .nav-m { display: none; } .fmt-bar > .fmt-aa { display: none; }
+#topnav .nav-ic, #topnav .nav-m { display: none; }
 @media (max-width: 760px) {
   /* the top: a slim bar, "לדעת" in the middle, the bell and the search on one side, the member's circle on the other */
   html body header.top .head-grid { display: flex !important; align-items: center; justify-content: space-between; height: calc(52px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 12px 0; }
@@ -480,31 +480,20 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
   html body .dest-tile { min-width: 0; padding: 10px 4px !important; }
   html body .dest-tile .dest-sub { font-size: .7rem; }
 }
-/* the phone, stage 4: the format bar folded into "Aa", and the reply box at the foot of the screen, over the bottom bar (and the keyboard) */
-@media (max-width: 760px) {
-  html body .fmt-bar > .fmt-aa { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; border: 1px solid var(--line); background: none; border-radius: var(--r-s, 8px); color: var(--muted); font: 600 .9rem var(--f-display); }
-  html body .fmt-bar.open > .fmt-aa { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
-  html body .fmt-bar:not(.open) > :not(.fmt-aa) { display: none !important; }
-  html body .fmt-bar.open { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  html body .fmt-bar.open > * { flex: none; }
-  html body #main form.composer:not(.new-card) { position: sticky; bottom: -12px; /* the scroller keeps the bottom bar plus 12 px free at its foot, and a sticky box counts from inside that */ z-index: 30; margin-inline: -12px; padding: 8px 12px !important;
-    background: var(--bg) !important; border-radius: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; box-shadow: 0 -10px 18px -14px rgb(15 35 64 / .4) !important; }
-  /* at rest the pinned box is one line to write in; the tools and the send row come once the member writes */
-  html body #main form.composer:not(.new-card):not(:focus-within) > :not(.ta-wrap) { display: none !important; }
-  html body #main form.composer:not(.new-card):not(:focus-within) .rich-ta { min-height: 44px !important; max-height: 44px; overflow: hidden; }
-}
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
 html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
 html body .fold-wrap .fold-more::before, html body .fold-wrap .fold-more::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 html body .fold-wrap .fold-more:hover { color: color-mix(in srgb, var(--accent) 80%, #000); }
-/* "כתיבה ב-Gmail" · "העתקת הכתובת" beside a member's address (03b mailWays, Moshe 13.12.2026): two quiet words, no frame */
-.mail-ways { display: inline-flex; gap: 14px; margin-inline-start: 12px; font-size: .8rem; }
-.mail-ways a, .mail-ways button { all: unset; cursor: pointer; color: var(--muted); }
-.mail-ways a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.mail-ways a:hover, .mail-ways button:hover { color: var(--accent); }
-.mcard-mail-row { display: inline-flex; align-items: baseline; flex-wrap: wrap; }
+/* a member's address opens Gmail; in the profile a small copy mark beside it turns to ✓ once copied (03b mailWays, Moshe 13.12.2026) */
+.mail-ways { display: inline-flex; align-items: center; gap: 6px; }
+.mail-copy { all: unset; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.mail-copy > * { grid-area: 1 / 1; }
+.mail-copy .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s; }
+.mail-copy .mail-ok { opacity: 0; font-size: .9rem; color: var(--accent); transition: opacity .15s; }
+.mail-copy:hover, .mail-copy:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.mail-copy.done .ic { opacity: 0; } .mail-copy.done .mail-ok { opacity: 1; }
 /* the phone's "תפריט" / "כל המרחבים" in a page's head is for a phone only (08: max-width 760px): on a computer ".head > .back" drew it, and it
    did nothing there, the side column being always in view (the design scan, 13.12.2026) */
 @media (min-width: 761px) { html body .head > .mobile-back { display: none !important; } }
