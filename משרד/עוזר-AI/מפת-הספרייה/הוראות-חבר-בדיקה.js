@@ -174,7 +174,7 @@ const data = {
 // the tests, against the code itself: ASK_FORMS, LONG_ASK, askNote and instructionCheck, cut from index.ts
 const src = fs.readFileSync(path.join(ROOT, "site", "functions", "ai", "index.ts"), "utf8");
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error("לא נמצא: " + a); return src.slice(i, j); };
-const ts = cut("const LONG_ASK", "\n", 0) + "\n" + cut("const ASK_FORMS", "function systemFor");
+const ts = cut("const LONG_ASK", "\n", 0) + "\n" + (src.includes("const ASKR") ? cut("const ASKR", "function systemFor") : cut("const ASK_FORMS", "function systemFor"));
 const js = ts.replace(/: \[RegExp, string\]\[\]/g, "").replace(/\((\w+): string(?:, (\w+): string)?\): string \| null/, "($1, $2)")
   .replace(/\((\w+): string\): string/, "($1)").replace(/ as Record<string, number>/g, "").replace(/\]!;/g, "];");
 const m = new Function(js + "\nreturn { ASK_FORMS, LONG_ASK, askNote, instructionCheck };")();
@@ -182,8 +182,7 @@ const m = new Function(js + "\nreturn { ASK_FORMS, LONG_ASK, askNote, instructio
 const LEAD_RE = (data.instructions.find((x) => x.id === "one_sentence").re.match(/^\(\?:\^\|.*?\)\(\?:אבל\\s\+\|רק\\s\+\|ו\)\?/) || [""])[0];
 if (!LEAD_RE) throw new Error("LEAD לא נמצא");
 data.instructions.find((x) => x.id === "long").re = LEAD_RE + "(?:" + m.LONG_ASK.source + ")(?!\\s+של(?=\\s))";
-const CODE_RE = {"one_sentence":"במשפט\\s+אחד|בשורה\\s+אחת","two_sentences":"בשני\\s+משפטים","three_lines":"בשלוש\\s+שורות","short":"בקצרה|בקיצור","points":"ב(שתי|שלוש|ארבע|חמש)\\s+נקודות","list_detailed":"רשימה\\s+מפורטת","list":"רשימה(?!\\s+מפורטת)|כל\\s+אחד\\s+בשורה","table":"בטבלה","only_sources":"רק\\s+(?:את\\s+)?(?:ה)?מקורות|רק\\s+מראי?\\s+מקום","only_names":"רק\\s+(?:את\\s+)?(?:ה)?שמות","no_preface":"בלי\\s+הקדמ","yes_no":"כן\\s+או\\s+לא","child":"כאילו\\s+אני\\s+(?:בן|ילד)|לילד","beginner":"(?:רק\\s+)?מתחיל\\s+ללמוד|אני\\s+מתחיל","scholar":"בלשון\\s+הלומדים|כמו\\s+לבן\\s+תורה|כמו\\s+לתלמיד\\s+חכם"};   // ASK_FORMS as it is in index.ts today; the fix is proposed to the integrator (לשון ורוח, 13.12)
-const lineOf = Object.fromEntries(data.instructions.filter((x) => x.re && !/^[A-Z_]+$/.test(x.re)).map((x) => [x.id, new RegExp(CODE_RE[x.id] || x.re)]));
+const lineOf = Object.fromEntries(data.instructions.filter((x) => x.re && !/^[A-Z_]+$/.test(x.re)).map((x) => [x.id, new RegExp(x.re)]));
 let bad = 0;
 for (const t of data.tests) {
   const note = m.askNote(t.q);
