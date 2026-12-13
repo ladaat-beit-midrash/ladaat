@@ -574,6 +574,9 @@
     function sep() { return h("span", { class: "fmt-sep", "aria-hidden": "true" }); }
     // one toolbar in three quiet groups: the letters, the shape of a line, and marks on words. The button under the caret's format stays lit
     return h("div", { class: "fmt-bar fmt-icons", role: "toolbar", "aria-label": "עיצוב טקסט", "data-ta": taId, onmousedown: function (ev) { if (ev.target.closest && ev.target.closest("button")) ev.preventDefault(); } },
+      // on a phone the whole toolbar is folded into one quiet "Aa" (the phone plan Moshe approved, 13.12.2026); on a computer the button is not shown
+      h("button", { type: "button", class: "fmt-aa", "aria-label": "עיצוב הטקסט", "aria-expanded": "false", onclick: function (ev) { var bar = ev.currentTarget.parentElement, on = !bar.classList.contains("open");
+        bar.classList.toggle("open", on); ev.currentTarget.setAttribute("aria-expanded", on ? "true" : "false"); } }, h("span", { class: "fmt-g", "aria-hidden": "true", text: "Aa" })),
       b("bold", "מודגש", "Ctrl+B", g("g-b", "B")), b("italic", "נטוי", "Ctrl+I", g("g-i", "I")), b("underline", "קו תחתון", "Ctrl+U", g("g-u", "U")),
       b("small", "אותיות קטנות", "", g("g-sm", "א")), b("large", "אותיות גדולות", "", g("g-lg", "א")),
       sep(), b("heading", "כותרת משנה", "", icon("fmtHeading")), b("list", "רשימה", "", icon("fmtList")), b("quote", "ציטוט", "", icon("quote")),
