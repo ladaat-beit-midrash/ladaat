@@ -2445,6 +2445,8 @@ Deno.serve(async (req) => {
       }
       // a mark inside a bracket left open ("(שולחן ערוך, אורח חיים קיא (לא בדקתי)."): the bracket is closed before it (לשון ורוח, tidyMarks, 13.12.2026)
       ckText = ckText.split("\n").map((l) => l.replace(/\(([^()]*?)\s*(\((?:לא בדקתי|לא מאומת)\))(?![^(]*\))/g, "($1) $2")).join("\n");
+      // (לשון ורוח, 13.12.2026, ai 194) straight quote marks around words, never inside a word (רמב"ם): the Hebrew ones; and one wording of "not found"
+      ckText = ckText.split("\n").map((l) => l.replace(/(?<![א-ת"])"([^"\n]{2,}?)"(?![א-ת])/g, "״$1״")).join("\n").replace(/^לא מצאתי (?:מקור לזה בספרים שבידי|לזה מקור שקראתי, ואני לא יודע)\.?\s*$/, "לא מצאתי מקור לזה.");
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
       if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
@@ -4638,7 +4640,8 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
       const ref = "Shulchan Arukh, " + pt[0] + " " + si + ":" + sf;
       console.log("DBGHAL routed " + ref);
       saTop = [{ ref, heRef: "שולחן ערוך, " + pt[1] + " " + heNum(+si) + ":" + heNum(+sf), text: "", url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":").replace(/%2C/g, ","), n: 99 },
-        ...saTop.filter((x) => x.ref !== ref)].slice(0, 2);
+      ];
+      // (בודק א, 22 on 194: the search's רצד:ג came beside the routed רצד:א, and the answer stood on it) the routed sif is read alone
     }
   }
   if (saTop.length) {
@@ -4684,7 +4687,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
     "כשהמקור מביא כמה מקרים (״…יצא, אבל אם… לא יצא״), כתוב לעצמך, בשקט, את המקרה של החבר במילים שלו: מה עשה, על מה, ומתי. אחר כך בחר את החצי שבו אותם פרטים בדיוק, באותו סדר, וממנו בלבד צטט. אם החבר עשה א׳ על ב׳, החצי ׳ב׳ על א׳׳ הוא מקרה אחר.\n" +
     "2. המשפט הראשון: הדין, במילים פשוטות. מיד אחריו לשון המקור במרכאות ״…״, עד 20 מילים, מועתקת כמו שהיא, והמקום בסוגריים כפי שהוא כתוב ב-place.\n" +
     "3. כשיש במקור חילוק (נזכר לפני או אחרי, עקר רגליו או לא, ביום או בלילה, ספק או ודאי), כתוב כל צד בשורה קצרה משלו.\n" +
-    "4. ״הגה״ בתוך סעיף שנקרא היא דברי הרמ״א, והיא תמיד נכנסת לתשובה כשהיא מוסיפה, מסייגת או חולקת: ״והרמ״א כתב: ״…״ (המקום)״. כשהרמ״א חולק על המחבר, כתוב את שתי הדעות, ובסוף: ״ספרדים נוהגים כמחבר, ואשכנזים כרמ״א״. כשהמשנה ברורה מוסיף, משפט אחד: ״במשנה ברורה: …״, עם המקום.\n" +
+    "4. ״הגה״ בתוך סעיף שנקרא היא דברי הרמ״א, והיא תמיד נכנסת לתשובה כשהיא מוסיפה, מסייגת או חולקת: ״והרמ״א כתב: ״…״ (המקום)״. כשהרמ״א חולק על המחבר, כתוב את שתי הדעות, ובסוף: ״ספרדים נוהגים כמחבר, ואשכנזים כרמ״א״ (ההגה היא הפסק לאשכנזים, לעולם לא להפך; ובלי הגה שנקראה, אל תכתוב מה נוהגים אשכנזים). כשהמשנה ברורה מוסיף, משפט אחד: ״במשנה ברורה: …״, עם המקום.\n" +
     "5. ערוך השולחן, קיצור שולחן ערוך ופניני הלכה, רק כשאין כאן שולחן ערוך שעונה על השאלה.\n" +
     // (בודק א, 13.12.2026, מהמוח-התורני א.4; מקרים: או״ח לט:ד, נה:כ, פט:ה, תקכז)
     "5א. כשבסעיף דין סתם, ואחריו ״ויש אומרים״, ההלכה כסתם, ולאשכנזים כהגה של הרמ״א כשהיא מכריעה. כתוב את הפסק, ואחריו בקצרה את הדעה השנייה. ״יש בזה שתי דעות״ בלי פסק, רק כשכתוב ״יש אומרים… ויש אומרים…״, או כשהמשנה ברורה כותב במפורש שלא הוכרע.\n" +
@@ -4743,6 +4746,21 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
       if (other) { console.log("DBGHAL quote from a sif of another case: " + x.ref + " (" + other + ")"); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
     }
   }
+  // (בודק א, 13.12.2026, הלכה 32 on 194, a red line: "אשכנזים נוהגים כמחבר", reversed) a sentence on the custom of Ashkenaz or Sefarad leaves when it
+  // is reversed (Ashkenaz as the מחבר, Sefarad as the רמ״א), or when no הגה was read at all, so nothing says what Ashkenaz holds
+  {
+    const anyHaga = read.some((x) => /^Shulchan Arukh,/.test(x.ref) && /(?:^|\s)הגה(?=[\s:])/.test(plainH(x.text)));
+    t = t.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((sen) => {
+      const f = plainH(sen);
+      if (!/(?:אשכנז|ספרד)/.test(f) || !/(?:נוהג|נהג|פוסק|הולכ|מנהג)/.test(f)) return true;
+      const rev = /אשכנז\S*(?:\s+(?!ו?כ)(?![^\s]*(?:ספרד|אשכנז))\S+){0,4}\s+ו?כ(?:מחבר|שולחן ערוך|שוע|בית יוסף)/.test(f) || /ספרד\S*(?:\s+(?!ו?כ)(?![^\s]*(?:ספרד|אשכנז))\S+){0,4}\s+ו?כ(?:רמא|הרמא)/.test(f);
+      const noBase = !anyHaga && /אשכנז/.test(f);
+      if (rev || noBase) { console.log("DBGHAL custom sentence out: " + (rev ? "reversed" : "no הגה read")); return false; }
+      return true;
+    }).join(" ")).join("\n");
+  }
+  // a first line of six words at most, with no stop and no verb of an answer, before the body ("בירור עמוק בשיטת הפסיקה", בודק א ולשון ורוח, 32)
+  { const ls = t.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"]/.test(ls[0]) && ls.slice(1).join(" ").trim().length > 20) { console.log("DBGHAL heading out: " + ls[0].trim().slice(0, 40)); t = ls.slice(1).join("\n").replace(/^\s+/, ""); } }
   // a sentence that is only a book and a place ("במשנה ברורה קס״ז:מ״ז.", בודק א, 20): it leaves
   t = t.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((sen) => !/^\s*(?:ו?ב?(?:משנה ברורה|שולחן ערוך|ביאור הלכה|רמ״א|הרמ״א)[,\s]*)(?:[א-ת]{1,4}[״׳]?[א-ת]?[:\s,]*){1,3}\.?\s*$/.test(sen)).join(" ")).join("\n");
   // (הלכה, כללי-פסיקה.md, בודק א, 13.12.2026) a sif that rules first, without a name, and brings "ויש אומרים" after it, and no הגה: an answer
