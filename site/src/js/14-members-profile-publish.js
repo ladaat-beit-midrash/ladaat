@@ -136,10 +136,12 @@
     var offOk = window.LADAAT_DB.offlineCopy ? window.LADAAT_DB.offlineCopy() : false;
     return h("div", { class: "panel prefs-panel" }, h("h4", null, "החשבון"),
       // the app on this computer: a button only when the browser can install it now; inside the app, a quiet line
-      appInstalled() ? h("p", { class: "sub", text: "לדעת פתוח כאן כאפליקציה במחשב: נפתח מיד, בחלון משלו, וגם בלי רשת." })
+      // on a phone the same, as "הוספה למסך הבית" (Moshe 14.12.2026); an iPhone has no button for it: one quiet line says where it is in Safari
+      appInstalled() ? h("p", { class: "sub", text: phoneNow() ? "לדעת פתוח כאן מהסמל שבמסך הבית: נפתח מיד, בחלון משלו, וגם בלי רשת." : "לדעת פתוח כאן כאפליקציה במחשב: נפתח מיד, בחלון משלו, וגם בלי רשת." })
         : INSTALL_EVT ? h("div", { class: "row", style: "padding:0 16px 10px;gap:10px;align-items:baseline;flex-wrap:wrap" },
-          h("button", { class: "btn sm", type: "button", onclick: installApp }, "להתקין את לדעת כאפליקציה במחשב"),
-          h("span", { class: "sub", text: "בחלון משלו, נפתח מיד, וגם בלי רשת." })) : null,
+          h("button", { class: "btn sm", type: "button", onclick: installApp }, phoneNow() ? "הוספה למסך הבית" : "להתקין את לדעת כאפליקציה במחשב"),
+          h("span", { class: "sub", text: phoneNow() ? "סמל של לדעת בין האפליקציות. נפתח מיד, וגם בלי רשת." : "בחלון משלו, נפתח מיד, וגם בלי רשת." }))
+        : iPhoneNow() ? h("p", { class: "sub", text: "הוספה למסך הבית: בספארי, סמל השיתוף שבתחתית המסך, ואז ״הוספה למסך הבית״. לדעת ייפתח משם כמו אפליקציה." }) : null,
       // by the app, a quiet offer of the code lock (Moshe 24.11.2026; 43-code-lock.js), for whoever has not turned it on
       appInstalled() || INSTALL_EVT ? lockOffer() : null,
       // kept per browser, not in the account: a shared computer is a property of the computer (site/db.js offlineCopy)
