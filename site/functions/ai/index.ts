@@ -2447,6 +2447,8 @@ Deno.serve(async (req) => {
       ckText = ckText.split("\n").map((l) => l.replace(/\(([^()]*?)\s*(\((?:לא בדקתי|לא מאומת)\))(?![^(]*\))/g, "($1) $2")).join("\n");
       // (לשון ורוח, 13.12.2026, ai 194) straight quote marks around words, never inside a word (רמב"ם): the Hebrew ones; and one wording of "not found"
       ckText = ckText.split("\n").map((l) => l.replace(/(?<![א-ת"])"([^"\n]{2,}?)"(?![א-ת])/g, "״$1״")).join("\n").replace(/^לא מצאתי (?:מקור לזה בספרים שבידי|לזה מקור שקראתי, ואני לא יודע)\.?\s*$/, "לא מצאתי מקור לזה.");
+      // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
+      { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
       if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
@@ -4760,7 +4762,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
     }).join(" ")).join("\n");
   }
   // a first line of six words at most, with no stop and no verb of an answer, before the body ("בירור עמוק בשיטת הפסיקה", בודק א ולשון ורוח, 32)
-  { const ls = t.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"]/.test(ls[0]) && ls.slice(1).join(" ").trim().length > 20) { console.log("DBGHAL heading out: " + ls[0].trim().slice(0, 40)); t = ls.slice(1).join("\n").replace(/^\s+/, ""); } }
+  { const ls = t.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && ls.slice(1).join(" ").trim().length > 20) { console.log("DBGHAL heading out: " + ls[0].trim().slice(0, 40)); t = ls.slice(1).join("\n").replace(/^\s+/, ""); } }
   // a sentence that is only a book and a place ("במשנה ברורה קס״ז:מ״ז.", בודק א, 20): it leaves
   t = t.split("\n").map((l) => l.split(/(?<=[.!?])\s+/).filter((sen) => !/^\s*(?:ו?ב?(?:משנה ברורה|שולחן ערוך|ביאור הלכה|רמ״א|הרמ״א)[,\s]*)(?:[א-ת]{1,4}[״׳]?[א-ת]?[:\s,]*){1,3}\.?\s*$/.test(sen)).join(" ")).join("\n");
   // (הלכה, כללי-פסיקה.md, בודק א, 13.12.2026) a sif that rules first, without a name, and brings "ויש אומרים" after it, and no הגה: an answer
