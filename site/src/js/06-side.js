@@ -429,7 +429,7 @@
     var partner = circlePartner(s);
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
-      h("h2", { text: spaceTitle(s) }),
+      s.id === "general" && !ui.thread ? null : h("h2", { text: spaceTitle(s) }),   // the book panel above already says "בית המדרש"
       // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
       // present, not loud (Moshe 13.11.2026): quiet blue words with a small icon, and the other door's unread count when there is one
       partner && canSee(partner) ? (function (n) { return h("button", { class: "circle-door" + (n ? " has-new" : ""), type: "button", onclick: function () { go(partner.id); },
@@ -457,7 +457,6 @@
   // how: "band" = a strip above the title, "end" = a closing picture at the bottom, "veil" = a very faint picture behind the page
   var NATURE_IMAGES = true;
   var SCENES = {
-    general:     ["torah", "band", "50% 45%"],            // בית המדרש (the general forum)
     proposals:   ["cont-birds-sea", "band", "50% 70%"],   // הפורום של הפורום
     forum:       ["paint-river", "band", "50% 40%"],      // private forums
     chat:        ["nat-stream", "band", "50% 55%"],       // private chats
@@ -465,7 +464,7 @@
     __articles:  ["lib-old", "band", "50% 60%"],          // the articles page
     __events:    ["nat-waterfall", "band", "50% 35%"],    // סיומים
     __chavruta:  ["paint-lake2", "band", "50% 55%"],
-    __home:      ["paint-sunset", "veil", "50% 30%"],
+    __home:      ["torah", "band", "50% 45%"],            // הדף האישי: the Torah scroll (Moshe 14.12.2026; it stood over בית המדרש, which has the book panel now)
     __guide:     ["cont-birds-sun", "end", "50% 60%"],
     __saved:     ["paint-stream", "end", "50% 55%"],
     __unread:    ["nat-flowers", "end", "50% 70%"],
@@ -480,35 +479,35 @@
   // names which picture sits in which slot, and carries two design lines that belong together: "lib" for the reading pages (general forum, discussions, articles)
   // and "nat" for the quiet pages. A line is only a very small shift of the picture's blue veil (rgb) and the strength of a thin gold hairline under it.
   // The general forum keeps the Torah picture in every theme. Which theme the month gets: see themeNow().
-  var LIB_SLOTS = { general: 1, thread: 1, __articles: 1 };
+  var LIB_SLOTS = { __home: 1, thread: 1, __articles: 1 };
   var THEMES = {
     light: { name: "אור", months: [1, 3], re: /אור|נר|חנוכה|הארה|זריח|בוקר|גילוי|מאיר|זוהר/g, hero: "light-mist", veil: ["28 44 70", "30 52 74"], gold: [.3, .16],
-      slots: { thread: "lib-spiral", __articles: "lib-arch", proposals: "sky-sunrise", chat: "light-mist", __events: "olive-sun", __home: "nat-hills", __guide: "light-forest", __saved: "lake-mist", __unread: "nat-blossom", __glance: "nat-peaks", __chavruta: "light-forest2", forum: "nat-lake-pink" } },
+      slots: { thread: "lib-spiral", __articles: "lib-arch", proposals: "sky-sunrise", chat: "light-mist", __events: "olive-sun", __guide: "light-forest", __saved: "lake-mist", __unread: "nat-blossom", __glance: "nat-peaks", __chavruta: "light-forest2", forum: "nat-lake-pink" } },
     water: { name: "מים חיים", months: [2, 8, 5], re: /מים|נחל|מעיין|גשם|טבילה|שפע|זרם|תהום|ריבוי|פנים|מקווה|מקוה/g, hero: "nat-lake-calm", veil: ["16 36 56", "14 44 64"], gold: [.26, .12],
-      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "cont-birds-sea", chat: "nat-brook", __events: "nat-waterfall", __home: "paint-stream", __guide: "nat-stream", __saved: "nat-lake-calm", __unread: "nat-cascade", __glance: "nat-rocks", __chavruta: "paint-lake2", forum: "paint-river" } },
+      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "cont-birds-sea", chat: "nat-brook", __events: "nat-waterfall", __guide: "nat-stream", __saved: "nat-lake-calm", __unread: "nat-cascade", __glance: "nat-rocks", __chavruta: "paint-lake2", forum: "paint-river" } },
     height: { name: "גבהים", months: [10, 4], re: /הר|סיני|עלי|התעל|מעל|גבוה|גובה|מתן תורה|שבועות|קדוש/g, hero: "paint-lake", veil: ["20 32 58", "26 38 66"], gold: [.28, .14],
-      slots: { thread: "lib-grand", __articles: "lib-vault", proposals: "sky-pink", chat: "lake-dusk", __events: "nat-peaks", __home: "paint-lake", __guide: "nat-lake-pink", __saved: "nat-lake-calm", __unread: "nat-hills", __glance: "paint-sunset", __chavruta: "lake-mist", forum: "paint-river" } },
+      slots: { thread: "lib-grand", __articles: "lib-vault", proposals: "sky-pink", chat: "lake-dusk", __events: "nat-peaks", __guide: "nat-lake-pink", __saved: "nat-lake-calm", __unread: "nat-hills", __glance: "paint-sunset", __chavruta: "lake-mist", forum: "paint-river" } },
     growth: { name: "צמיחה", months: [6, 7, 9], re: /אביב|פריח|צמיח|התחדש|גאולה|שורש|פרי|עץ|זית|תשובה|קמ[יח]/g, hero: "meadow-tree", veil: ["22 38 54", "20 44 56"], gold: [.26, .14],
-      slots: { thread: "lib-shelves", __articles: "lib-old", proposals: "olive-sun", chat: "nat-brook", __events: "olive-grove", __home: "nat-hills", __guide: "meadow-tree", __saved: "olive-tree", __unread: "paint-lake", __glance: "light-forest2", __chavruta: "paint-stream", forum: "nat-lake-calm" } },
+      slots: { thread: "lib-shelves", __articles: "lib-old", proposals: "olive-sun", chat: "nat-brook", __events: "olive-grove", __guide: "meadow-tree", __saved: "olive-tree", __unread: "paint-lake", __glance: "light-forest2", __chavruta: "paint-stream", forum: "nat-lake-calm" } },
     dusk: { name: "דמדומים", months: [11, 12, 13], re: /תהילים|תפילה|געגוע|ציפור|שקיעה|צדיק ורע|ייסורים|ניסיון|דמעה|צער|אבל|כאב|נחמה|שקט|התבודדות|בכי/g, hero: "sky-sun", veil: ["24 30 54", "28 32 58"], gold: [.3, .18],
-      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "cont-birds-sea", chat: "lake-mist", __events: "desert-dusk", __home: "paint-sunset", __guide: "cont-birds-sun", __saved: "sky-sun", __unread: "cont-birds-mtn", __glance: "nat-sea", __chavruta: "sky-pink", forum: "lake-dusk" } },
+      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "cont-birds-sea", chat: "lake-mist", __events: "desert-dusk", __guide: "cont-birds-sun", __saved: "sky-sun", __unread: "cont-birds-mtn", __glance: "nat-sea", __chavruta: "sky-pink", forum: "lake-dusk" } },
     stone: { name: "אבן וירושלים", months: [12, 1], re: /ארץ ישראל|הארץ|ירושלים|כותל|אבני|מקדש|חומה|עיר|אורות הארץ/g, hero: "olive-grove", veil: ["30 36 52", "34 40 56"], gold: [.32, .2],
-      slots: { thread: "lib-vault", __articles: "book-old", proposals: "desert-dusk", chat: "nat-stream", __events: "city-wall", __home: "paint-sunset", __guide: "olive-tree", __saved: "olive-grove", __unread: "cont-birds-sun", __glance: "paint-lake", __chavruta: "paint-lake2", forum: "nat-peaks" } },
+      slots: { thread: "lib-vault", __articles: "book-old", proposals: "desert-dusk", chat: "nat-stream", __events: "city-wall", __guide: "olive-tree", __saved: "olive-grove", __unread: "cont-birds-sun", __glance: "paint-lake", __chavruta: "paint-lake2", forum: "nat-peaks" } },
     // the themes below take part in the monthly choice like the rest (Moshe 18.11.2026: all 13 stay); a theme given hold: true would be left out of it (THEME_FORCE still shows it)
     blossom: { name: "פריחה ואביב", months: [7, 8], re: /פריח|אביב|שקד|ניצן|פרח|ורד|נטיעה|התעוררות|פסח/g, hero: "orchard-bloom", veil: ["26 42 66", "28 48 70"], gold: [.26, .14],
-      slots: { thread: "lib-large", __articles: "lib-spiral", proposals: "bl-almond", chat: "nat-brook", __events: "orchard-bloom", __home: "bl-white", __guide: "bl-pink", __saved: "garden-tree", __unread: "nat-blossom", __glance: "orchard-white", __chavruta: "nat-flowers", forum: "meadow-tree" } },
+      slots: { thread: "lib-large", __articles: "lib-spiral", proposals: "bl-almond", chat: "nat-brook", __events: "orchard-bloom", __guide: "bl-pink", __saved: "garden-tree", __unread: "nat-blossom", __glance: "orchard-white", __chavruta: "nat-flowers", forum: "meadow-tree" } },
     forest: { name: "יער וצל ירוק", months: [5, 9], re: /יער|צל|עצים|אילן|ענפ|שורשי|ירוק|סוכה|סוכות|סבך|חורש/g, hero: "forest-path", veil: ["16 38 54", "18 44 56"], gold: [.24, .12],
-      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "forest-path", chat: "forest-stream", __events: "light-forest", __home: "light-mist", __guide: "light-forest2", __saved: "nat-brook", __unread: "olive-grove", __glance: "orchard-path", __chavruta: "paint-stream", forum: "nat-hills" } },
+      slots: { thread: "lib-dark", __articles: "lib-old", proposals: "forest-path", chat: "forest-stream", __events: "light-forest", __guide: "light-forest2", __saved: "nat-brook", __unread: "olive-grove", __glance: "orchard-path", __chavruta: "paint-stream", forum: "nat-hills" } },
     field: { name: "שדות וקציר", months: [9, 10], re: /קציר|שדה|שדות|חיטה|שעור|לחם|עומר|תבואה|זרע|גורן|שבועות/g, hero: "wheat-sunset", veil: ["24 40 58", "26 44 62"], gold: [.3, .18],
-      slots: { thread: "lib-shelves", __articles: "book-old", proposals: "wheat-sunset", chat: "nat-stream", __events: "hay-field", __home: "wheat-soft", __guide: "wheat-hills", __saved: "paint-stream", __unread: "vine-hills", __glance: "meadow-tree", __chavruta: "paint-sunset", forum: "nat-hills" } },
+      slots: { thread: "lib-shelves", __articles: "book-old", proposals: "wheat-sunset", chat: "nat-stream", __events: "hay-field", __guide: "wheat-hills", __saved: "paint-stream", __unread: "vine-hills", __glance: "meadow-tree", __chavruta: "paint-sunset", forum: "nat-hills" } },
     orchard: { name: "גנים ופרדסים", months: [13, 1, 5], re: /גן|פרדס|פרי|פירות|תאנ|רימון|גפן|כרם|זית|ארבעת המינים|אתרוג|ענבים|בציר/g, hero: "orchard-gold", veil: ["22 40 58", "24 46 62"], gold: [.28, .16],
-      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "orchard-gold", chat: "orchard-path", __events: "vine-mist", __home: "orchard-white", __guide: "olive-tree", __saved: "garden-tree", __unread: "olive-grove", __glance: "nat-hills", __chavruta: "olive-sun", forum: "meadow-tree" } },
+      slots: { thread: "lib-reading", __articles: "lib-hall", proposals: "orchard-gold", chat: "orchard-path", __events: "vine-mist", __guide: "olive-tree", __saved: "garden-tree", __unread: "olive-grove", __glance: "nat-hills", __chavruta: "olive-sun", forum: "meadow-tree" } },
     snow: { name: "שלג ואור חורף", months: [4, 5], re: /שלג|חורף|קור|לבן|דממה|קרח|כפור|צינה/g, hero: "snow-soft", veil: ["22 36 62", "24 42 68"], gold: [.22, .1],
-      slots: { thread: "lib-arch", __articles: "lib-grand", proposals: "winter-lake", chat: "snow-soft", __events: "snow-pines", __home: "snow-blue", __guide: "lake-mist", __saved: "sky-sunrise", __unread: "nat-peaks", __glance: "lake-dusk", __chavruta: "paint-lake2", forum: "nat-lake-pink" } },
+      slots: { thread: "lib-arch", __articles: "lib-grand", proposals: "winter-lake", chat: "snow-soft", __events: "snow-pines", __guide: "lake-mist", __saved: "sky-sunrise", __unread: "nat-peaks", __glance: "lake-dusk", __chavruta: "paint-lake2", forum: "nat-lake-pink" } },
     sea: { name: "ים וחוף", months: [11, 12, 2], re: /הים|בים|חוף|גלים|שפת הים|אניה|ספינה|מעמקים|נחשול|מפרץ/g, hero: "sea-pale", veil: ["14 36 60", "16 44 68"], gold: [.24, .12],
-      slots: { thread: "lib-vault", __articles: "lib-large", proposals: "cont-birds-sea", chat: "sea-pale", __events: "shore-pink", __home: "shore-gold", __guide: "nat-sea", __saved: "cliffs-white", __unread: "sky-pink", __glance: "cont-birds-sun", __chavruta: "lake-dusk", forum: "paint-sunset" } },
+      slots: { thread: "lib-vault", __articles: "lib-large", proposals: "cont-birds-sea", chat: "sea-pale", __events: "shore-pink", __guide: "nat-sea", __saved: "cliffs-white", __unread: "sky-pink", __glance: "cont-birds-sun", __chavruta: "lake-dusk", forum: "paint-sunset" } },
     desert: { name: "מדבר ושחר", months: [10, 3], re: /מדבר|שחר|חול|חולות|מצדה|סיני|נדודים|ציה|ערבה|צמאון/g, hero: "desert-sun", veil: ["30 38 58", "34 42 62"], gold: [.34, .22],
-      slots: { thread: "lib-dark", __articles: "book-old", proposals: "desert-sun", chat: "desert-dune", __events: "city-wall", __home: "desert-soft", __guide: "desert-dusk", __saved: "lake-mist", __unread: "sky-sunrise", __glance: "olive-tree", __chavruta: "paint-sunset", forum: "nat-peaks" } }
+      slots: { thread: "lib-dark", __articles: "book-old", proposals: "desert-sun", chat: "desert-dune", __events: "city-wall", __guide: "desert-dusk", __saved: "lake-mist", __unread: "sky-sunrise", __glance: "olive-tree", __chavruta: "paint-sunset", forum: "nat-peaks" } }
   };
   // where the best part of each picture is (object-position): found by script (the busiest band of the picture), then corrected by eye
   var FOCAL = { "torah": "50% 55%", "lib-old": "38% 65%", "lib-large": "52% 23%", "lib-grand": "46% 45%", "lib-hall": "50% 27%", "lib-spiral": "44% 62%", "lib-shelves": "50% 62%",

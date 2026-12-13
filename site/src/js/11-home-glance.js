@@ -910,6 +910,30 @@
     // the nudge to choose favourites waits for the fourth visit (the quiet entry)
     return phoneNotice() || about || (calmVisit() >= 4 ? favNudgeCard() : null) || (FEATURES.haredi ? h("div", { class: "home-dedication", text: T("site.dedication") }) : null);
   }
+  // the panel at the top of בית המדרש (Moshe 14.12.2026, it stood on the personal page): the book, the name, the greeting, "סימון הכול כנקרא"
+  function homeHero() {
+    var pref = prefsOf(state.me), total = unreadAll(), beforeOld = beforeJoinList();
+    return h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
+      h("div", null,
+        h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
+        h("p", null, "שלום " + first(state.me) + ". ",
+          total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
+        // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
+        beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
+          h("button", { type: "button", onclick: function () { go("__home"); setTimeout(function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); } }, "לעיון")) : null,
+        hanukkahLine()),
+      h("span", { class: "spacer" }),
+      total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+        var at = Date.now(), reads = (state.reads[state.me] = state.reads[state.me] || {});
+        allItems().forEach(function (x) { reads[x.key] = at; });
+        // every place the number counts (unreadAll), also those the page has not loaded, so it reaches 0 (weekly AI-team scan, 22.11.2026)
+        state.spaces.filter(canSee).forEach(function (s) {
+          if (s.kind === "chat") reads["s:" + s.id] = at;
+          else threadsOf(s.id).forEach(function (t) { reads["t:" + t.id] = at; });
+        });
+        save(); render(); toast("הכול סומן כנקרא");
+      } }, "סימון הכול כנקרא") : null);
+  }
   function renderHome() {
     // recent public discussions with the words of their latest message (public forums only; closed tags and removed items never get here:
     // visibleThreads leaves them out, and a deleted message is skipped)
@@ -933,26 +957,8 @@
     var beforeOld = beforeJoinList();
 
     return h("div", { class: "main" },
-      h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
-        h("div", null,
-          h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
-          h("p", null, "שלום " + first(state.me) + ". ",
-            total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
-          // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
-          beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
-            h("button", { type: "button", onclick: function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); } }, "לעיון")) : null,
-          hanukkahLine()),
-        h("span", { class: "spacer" }),
-        total ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-          var at = Date.now(), reads = (state.reads[state.me] = state.reads[state.me] || {});
-          allItems().forEach(function (x) { reads[x.key] = at; });
-          // every place the number counts (unreadAll), also those the page has not loaded, so it reaches 0 (weekly AI-team scan, 22.11.2026)
-          state.spaces.filter(canSee).forEach(function (s) {
-            if (s.kind === "chat") reads["s:" + s.id] = at;
-            else threadsOf(s.id).forEach(function (t) { reads["t:" + t.id] = at; });
-          });
-          save(); render(); toast("הכול סומן כנקרא");
-        } }, "סימון הכול כנקרא") : null),
+      // the panel with the book moved to the top of בית המדרש (Moshe 14.12.2026); here, under the Torah scroll, a quiet title
+      h("div", { class: "head home-title" }, h("h2", { text: "הדף האישי" })),
       homeNotice(),
       // one inspiration card a visit (Moshe 24.11.2026, the simplification scan 12.11, item 10): "שאלת השבוע", the issue on the agenda,
       // the inspirations' strip and the monthly summary take turns, one in each visit, so the page opens light; each stays on its own page
