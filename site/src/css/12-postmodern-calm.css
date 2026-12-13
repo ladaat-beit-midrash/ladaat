@@ -426,7 +426,7 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
 /* ===== the phone, stage 1: the bars (Moshe 13.12.2026, משרד\עיצוב\תוכנית-טלפון.md). On a computer only this first line matters:
    the signs of the tabs and the two phone-only buttons are not there */
-#topnav .nav-ic, #topnav .nav-m { display: none; }
+#topnav .nav-ic, #topnav .nav-m { display: none; } .fmt-bar > .fmt-aa { display: none; }
 @media (max-width: 760px) {
   /* the top: a slim bar, "לדעת" in the middle, the bell and the search on one side, the member's circle on the other */
   html body header.top .head-grid { display: flex !important; align-items: center; justify-content: space-between; height: calc(52px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 12px 0; }
@@ -479,6 +479,19 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
   html body .dest-tiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   html body .dest-tile { min-width: 0; padding: 10px 4px !important; }
   html body .dest-tile .dest-sub { font-size: .7rem; }
+}
+/* the phone, stage 4: the format bar folded into "Aa", and the reply box at the foot of the screen, over the bottom bar (and the keyboard) */
+@media (max-width: 760px) {
+  html body .fmt-bar > .fmt-aa { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 36px; border: 1px solid var(--line); background: none; border-radius: var(--r-s, 8px); color: var(--muted); font: 600 .9rem var(--f-display); }
+  html body .fmt-bar.open > .fmt-aa { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+  html body .fmt-bar:not(.open) > :not(.fmt-aa) { display: none !important; }
+  html body .fmt-bar.open { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  html body .fmt-bar.open > * { flex: none; }
+  html body #main form.composer:not(.new-card) { position: sticky; bottom: -12px; /* the scroller keeps the bottom bar plus 12 px free at its foot, and a sticky box counts from inside that */ z-index: 30; margin-inline: -12px; padding: 8px 12px !important;
+    background: var(--bg) !important; border-radius: 0 !important; border: 0 !important; border-top: 1px solid var(--line) !important; box-shadow: 0 -10px 18px -14px rgb(15 35 64 / .4) !important; }
+  /* at rest the pinned box is one line to write in; the tools and the send row come once the member writes */
+  html body #main form.composer:not(.new-card):not(:focus-within) > :not(.ta-wrap) { display: none !important; }
+  html body #main form.composer:not(.new-card):not(:focus-within) .rich-ta { min-height: 44px !important; max-height: 44px; overflow: hidden; }
 }
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
