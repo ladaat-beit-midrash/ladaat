@@ -9,7 +9,7 @@ const TS = path.join(ROOT, "site", "functions", "ai", "index.ts");
 const START = "// LIBRARY-START (נבנה בידי site/tools/library-build.js מטבלאות מאושרות; לא לערוך ביד)", END = "// LIBRARY-END";
 const lib = { files: [], books: {}, index: [], halCases: [], halRoutes: [], atlas: { people: {}, alias: {}, ambiguous: [], eras: [], files: [] }, gemaraFacts: { סוף: {}, משניות: {} } };
 // the atlas (אנשים ורשת, בודק ב, 13.12.2026): only when its files are approved (meta.approved), packed by atlas-pack.js
-{ const at = require("./atlas-pack.js").pack(false); lib.atlas = at; lib.files.push(...at.files); }
+{ const at = require("./atlas-pack.js").pack(false); lib.atlas = at; }
 for (const f of fs.readdirSync(DIR).filter((x) => x.endsWith(".json") && x !== "תבנית.json").sort()) {
   let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), "utf8")); } catch { continue; }
   if (!j?.meta || j.meta.approved !== true) continue;

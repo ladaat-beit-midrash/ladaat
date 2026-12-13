@@ -14,7 +14,7 @@ function pack(force = false) {
       const lines = [];
       for (const [k, label] of FIELDS) {
         const v = p[k]; if (!v) continue;
-        if (Array.isArray(v)) { const xs = v.filter((x) => x && x.שם); if (xs.length) lines.push(label + ": " + xs.map((x) => x.שם + (x.קשר ? " (" + x.קשר + ")" : "") + (x.לשון ? " — ״" + cut(x.לשון, 160) + "״" : "")).join("; ")); }
+        if (Array.isArray(v)) { const xs = v.filter((x) => x && x.שם); if (xs.length) lines.push(label + ": " + xs.map((x) => x.שם + (x.קשר ? " (" + x.קשר + ")" : "") + (x.קבוצה ? " (קבוצה)" : "") + (x.לשון ? " — ״" + cut(x.לשון, 160) + "״" : "")).join("; ")); }
         else if (typeof v === "object" && v.ערך) lines.push(label + ": " + v.ערך + (v.לשון ? " — ״" + cut(v.לשון, 200) + "״" : ""));
       }
       const url = (String(p.מקור || "").match(/https?:\/\/\S+?(?=\)|,|\s|$)/) || [""])[0];
