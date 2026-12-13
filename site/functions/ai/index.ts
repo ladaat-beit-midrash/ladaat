@@ -618,6 +618,18 @@ const atlasN = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/[
 const TORAH_HINT = /(?:^| )[ובהלמש]{0,2}(?:גמרא|תלמוד|שס|מסכת|משנה|משניות|תוספות|תוס|רשי|רמבם|רמבן|רשבא|ריטבא|דרש|דורש|דרשה|דרשו|מצוות|מצוה|מצווה|תריג|הלכה|הלכות|פסק|פוסקים|ברכה|ברכת|בירכתי|לברך|מברך|תפלה|תפילה|קריאת שמע|תנא|תנאים|אמורא|אמוראים|ברייתא|פסוק|מדרש|חזל|ראשונים|אחרונים|שולחן ערוך|משנה ברורה|טור|קושיא|קושיה|תירוץ|סוגיא|סוגיה|שבת|יום טוב|כשרות|טומאה|טהרה|קרבן|קרבנות)(?= |$)/;
 const PRACTICAL_HINT = /(?:^| )(?:לברך|אברך|מברך|בירכתי|ברכתי|חוזר|לחזור|אחזור|חייב|חייבת|פטור|מותר|אסור|צריך ל\S+|יצאתי|יוצא|מה הדין|מה עושים|מה לעשות)(?= |$)/;
 let ATLAS_NAMES: [RegExp, string][] | null = null;
+// (בודק א, 13.12.2026) a short first line that may be the answer itself ("רבא", "רבי יהושע", "תנא אקרא קאי"): a sage of the atlas, a book of
+// the library, a word of Torah, a place or a number. Such a line is never taken for a heading
+let BOOK_NAMES: Set<string> | null = null;
+function answerLike(line: string): boolean {
+  const f = atlasN(line);
+  if (!f || /\d/.test(line) || /(?:^| )(?:דף|עמוד|פרק|סימן|סעיף|משנה|ע״?[אב])(?= |$)/.test(f)) return true;
+  if (TORAH_HINT.test(f) || atlasFind(line)) return true;
+  if (!BOOK_NAMES) BOOK_NAMES = new Set(Object.values(LIBRARY.books).map((b) => atlasN(b.he)).filter((x) => x.length >= 2));
+  const w = f.split(" ");
+  for (let i = 0; i < w.length; i++) for (let j = i + 1; j <= Math.min(w.length, i + 4); j++) if (BOOK_NAMES.has(w.slice(i, j).join(" ")) || BOOK_NAMES.has(w.slice(i, j).join(" ").replace(/^[ובהלמש]/, ""))) return true;
+  return /(?:^| )(?:רבי|רב|רבא|רבה|אביי|רבן|ר|תנא|אמר|אמרו|קאי)(?= |$)/.test(f);
+}
 function atlasFind(q: string): string | null {
   if (!ATLAS_NAMES) {
     const amb = new Set(LIBRARY.atlas.ambiguous.map(atlasN));
@@ -2448,7 +2460,7 @@ Deno.serve(async (req) => {
       // (לשון ורוח, 13.12.2026, ai 194) straight quote marks around words, never inside a word (רמב"ם): the Hebrew ones; and one wording of "not found"
       ckText = ckText.split("\n").map((l) => l.replace(/(?<![א-ת"])"([^"\n]{2,}?)"(?![א-ת])/g, "״$1״")).join("\n").replace(/^לא מצאתי (?:מקור לזה בספרים שבידי|לזה מקור שקראתי, ואני לא יודע)\.?\s*$/, "לא מצאתי מקור לזה.");
       // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
-      { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
+      { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && !answerLike(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
       if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
