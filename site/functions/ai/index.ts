@@ -244,7 +244,7 @@ async function geminiFetch(g: Gate, model: string, payload: Record<string, unkno
   // (משה, 6.12.2026, "נתקע על מצב חושב מדי הרבה זמן"; ״מהירות״ 4: send had no signal at all) one call never hangs: 30 seconds for a stream,
   // 20 otherwise; past it, the honest failure
   // (המנהל, 13.12.2026: 20 seconds cut the real writer, 5 of 16) a writer model, not the light one, gets 30 seconds (בודק א, the binding score), inside the answer's 45, room left for the checks
-  const ms = /lite/.test(model) || model === GEMINI_DEFAULT ? (onChunk ? 30000 : 20000) : 30000;
+  const ms = /lite/.test(model) || model === GEMINI_DEFAULT ? (onChunk ? 30000 : 20000) : ((g as any).writerMs || 30000);
   const send = (key: string) => fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + (onChunk ? ":streamGenerateContent?alt=sse" : ":generateContent"), {
     method: "POST", headers: { "x-goog-api-key": key, "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(ms) })
     .catch((e) => { if ((e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError") { console.error("gemini timeout " + model); throw new AIError("timeout", "העוזר לא ענה בזמן. נסה שוב בעוד רגע."); } throw e; });
@@ -1113,9 +1113,12 @@ const AI_FALLBACK_FAIL = "לא הצלחתי לענות כרגע. אפשר לנס
       const wm = /^[a-z0-9.\-]+$/.test(gw?.c?.writerModel || "") ? gw!.c.writerModel : "gemini-3.6-flash";
       // (״מהירות״ 5א, 30.11.2026): the writer never waits 6 seconds at the gate; busy, straight back to the light model
       (gw as any).noWait = true;
-      try { return await PROVIDERS.gemini(turns, system, json, { ...b, writer: false, geminiModel: wm }); }
-      catch (e) { if (!(e instanceof AIError) || !["rate_limited", "model_day", "free_quota"].includes(e.code)) throw e; console.log("writer back to light: " + e.code); }
-      finally { delete (gw as any).noWait; }
+      // (בודק א, 13.12.2026, ai 193: 6, 9, 13, 17 and 20 "not found" after 29-48 seconds) the writer gets only the time that leaves the light
+      // model and the checks 14 seconds of the 45; past it, the light model writes, never "not found"
+      (gw as any).writerMs = Math.max(6000, Math.min(30000, 45000 - (gw?.t0 ? Date.now() - gw.t0 : 0) - 14000));
+      try { const wr = await PROVIDERS.gemini(turns, system, json, { ...b, writer: false, geminiModel: wm }); console.log("writer " + wm); if (gw) ((gw as any).models ||= []).push("writer " + wm); return wr; }
+      catch (e) { if (!(e instanceof AIError) || !["rate_limited", "model_day", "free_quota", "timeout"].includes(e.code)) throw e; console.log("writer back to light: " + e.code); if (gw) ((gw as any).models ||= []).push("writer " + wm + " ✗ " + e.code + " → light"); }
+      finally { delete (gw as any).noWait; delete (gw as any).writerMs; }
       b = { ...b, writer: false };
     }
     // settings.ai.fallbackForce === true (the staging site's tests only, privacy-leaks.js): straight to the other model, as if Gemini were spent
@@ -2492,7 +2495,8 @@ Deno.serve(async (req) => {
     const staging = /qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "");
     const out: Record<string, unknown> = { ...(staging || prof.is_admin ? { timing: T } : {}), text: kind === "post" ? a.text.replace(/\s*\[(לא ברור|\?)\]/g, "") : a.text, data, provider: via, credits, usd, balance, route: routed || undefined, routeQ: dbgQ || undefined,
       // what was read, on the staging site only (the workers check the answers against it, 30.11.2026)
-      ...(/qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "") && readMat ? { routeMat: readMat.slice(0, 6000) } : {}), ...((gate as any).fellBack ? { fellBack: (gate as any).fellBack } : {}) };
+      ...(/qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "") && readMat ? { routeMat: readMat.slice(0, 6000) } : {}), ...((gate as any).fellBack ? { fellBack: (gate as any).fellBack } : {}),
+      ...(/qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "") ? { models: (gate as any).models || [] } : {}) };
 
     // a post in the AI's name, written here with the member who asked for it
     if ((kind === "post" || kind === "chorus") && body.post && isId(body.post.id) && isId(body.post.space)) {
