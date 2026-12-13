@@ -2505,6 +2505,12 @@
     clearTimeout(flushT); flushT = setTimeout(flush, 30);
     return w.p;
   }
+  // the file itself comes through the site's own address (site/worker.js passes the signed link on to the storage, unchanged): NetFree
+  // blocked the storage's address, or held its files for a scan (Moshe 14.12.2026). The link is still signed here, with the member's own
+  // sign-in, so who may see a file is as before. Not on this computer's test server (no worker there), nor with cfg.filesDirect
+  var STORE = cfg.supabaseUrl + "/storage/v1/object/sign/";
+  var VIA_SITE = !cfg.filesDirect && location.protocol === "https:" && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+  function viaSite(u) { return VIA_SITE && u.indexOf(STORE) === 0 ? location.origin + "/storage/v1/object/sign/" + u.slice(STORE.length) : u; }
   async function flush() {
     var batch = waiting, byBucket = {};
     waiting = {};
@@ -2515,7 +2521,8 @@
       paths.forEach(function (p, i) {
         var ref = b + ":" + p, x = r.data && (r.data.find(function (d) { return d.path === p; }) || r.data[i]);
         if (x && x.signedUrl && !x.error) {
-          urls[ref] = { url: x.signedUrl, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(x.signedUrl);
+          var su = viaSite(x.signedUrl);
+          urls[ref] = { url: su, until: Date.now() + 50 * 60 * 1000 }; batch[ref].ok(su);
         }
         else { if (!r.error) refused[ref] = Date.now(); batch[ref].no(r.error || new Error("no access")); }
       });

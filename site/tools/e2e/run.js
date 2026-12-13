@@ -46,7 +46,7 @@ function deployStaging() {
 
 // staging already serves the same site (27.11.2026): the commit it was built from is named in its page (ladaat-build), and nothing staging is
 // built of changed between it and HEAD (an earlier run, a commit of documents or tests only). Then it is not built and sent again (20-70 s)
-const STAGING_PARTS = ["kikar.html", "site/db.js", "media", "site/pwa", "site/_headers", "site/tools/page-split.js", "site/tools/staging", "site/wrangler.staging.jsonc"];
+const STAGING_PARTS = ["kikar.html", "site/db.js", "media", "site/pwa", "site/_headers", "site/tools/page-split.js", "site/tools/staging", "site/wrangler.staging.jsonc", "site/worker.js"];
 async function stagingCurrent() {
   if (process.argv.includes("--force-staging")) return null;
   try {

@@ -136,6 +136,8 @@ self.addEventListener("fetch", function (e) {
     var page = url.pathname.replace(/\/index\.html$/, "/");
     return networkFirst(e, new URL(page, location.origin).href, page === "/" ? null : new URL("./", location.origin).href);
   }
+  // a member's file through the site's address (worker.js, 14.12.2026): never kept here, its link holds a sign-in that runs out
+  if (url.origin === location.origin && url.pathname.indexOf("/storage/") === 0) return;
   if (url.origin === location.origin) {
     var name = url.pathname.split("/").pop();
     if (name === "db.js" || name === "config.js" || name === "manifest.webmanifest") return networkFirst(e, url.origin + url.pathname);
