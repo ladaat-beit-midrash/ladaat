@@ -333,9 +333,11 @@
     var card = document.createElement("div"); card.className = "lx-peek"; card.hidden = true; card.setAttribute("role", "tooltip");
     document.body.appendChild(card);
     var showT = 0, hideT = 0, cur = null, peekMem = {};
+    // above the source, the card sits right on it by its own height (Yossi 13.12.2026: "אי אפשר לעבור בריחוף מזה לחלונית שצפה"): it was put
+    // 198 px up whatever its height, and a short card left a gap the pointer could not cross before it closed. Placed again when its text comes
     function place(el) {
-      var r = el.getBoundingClientRect(), top = r.bottom + 8;
-      if (top + 190 > window.innerHeight) top = Math.max(8, r.top - 198);
+      var r = el.getBoundingClientRect(), top = r.bottom + 8, ch = card.offsetHeight || 190;
+      if (top + ch > window.innerHeight) top = Math.max(8, r.top - ch - 8);
       card.style.top = top + "px"; card.style.left = Math.max(12, Math.min(window.innerWidth - 372, r.left + r.width / 2 - 180)) + "px";
     }
     // the mock-up Moshe saw (20.11.2026): the place, a quiet line when it was found from the discussion, the text, and ״פתיחה באוצריא״
@@ -344,6 +346,7 @@
       card.replaceChildren.apply(card, [h("b", { text: ref }), ctx ? h("span", { class: "peek-credit", text: "זוהה מההקשר של הדיון" }) : null,
         h("p", { class: err ? "peek-err" : null, text: text })].concat(err ? [] : [h("span", { class: "peek-credit", text: LIB_CREDIT })])
         .concat(cur && cur.classList.contains("auto-ref") && typeof otzButton === "function" ? [h("div", { class: "row end" }, otzButton(ref, null, function () { return card; }))] : []).filter(Boolean));
+      if (cur && !card.hidden) place(cur);
     }
     // the card stays while the pointer is on it, so its button can be pressed
     card.addEventListener("mouseenter", function () { clearTimeout(hideT); });
@@ -361,7 +364,7 @@
         peekMem[ref] = t || "המקור ריק."; if (cur === el) fill(ref, peekMem[ref]);
       }).catch(function (e) { if (cur === el) fill(ref, e && e.none ? "המקור הזה לא נמצא בספרייה." : "הספרייה לא זמינה כרגע.", true); });
     }
-    function hide() { clearTimeout(showT); hideT = setTimeout(function () { card.hidden = true; cur = null; }, 120); }
+    function hide() { clearTimeout(showT); hideT = setTimeout(function () { card.hidden = true; cur = null; }, 300); }   // time to reach the card
     document.addEventListener("mouseover", function (e) {
       var el = e.target.closest && e.target.closest(".auto-ref, .src .ref-link");
       if (!el || !myPref("srcPeek")) return;
