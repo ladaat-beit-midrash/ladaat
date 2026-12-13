@@ -165,7 +165,8 @@ function criticInput(task) {
     "=== ההצעה לבדיקה ===\n" + task.trim() + "\n\n" + docs + "\n\nOUTPUT: " + MODES.critic;
 }
 // the order a call moves on in when its model is busy (Moshe's structure review, recommendation 2, the manager approved 27.11.2026)
-const FALLBACK = ["gemini:flash", "gemini:flash-lite", "groq:gpt-oss", "cerebras:gpt-oss", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
+// Cerebras out of the fallback (13.12.2026, Moshe): it answered 402, and nothing may be charged until he checks the account
+const FALLBACK = ["gemini:flash", "gemini:flash-lite", "groq:gpt-oss", "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
