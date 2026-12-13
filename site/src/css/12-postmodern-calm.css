@@ -427,6 +427,8 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 /* ===== the phone, stage 1: the bars (Moshe 13.12.2026, משרד\עיצוב\תוכנית-טלפון.md). On a computer only this first line matters:
    the signs of the tabs and the two phone-only buttons are not there */
 #topnav .nav-ic, #topnav .nav-m { display: none; } .fmt-bar > .fmt-aa { display: none; }
+/* a chat bubble pulls sideways to reply with its quote (18-chat.js bubbleDrag); the page still scrolls up and down under the finger (Moshe 14.12.2026) */
+.chat-list .bubble, .bubble { touch-action: pan-y pinch-zoom; }
 @media (max-width: 760px) {
   /* the top: a slim bar, "לדעת" in the middle, the bell and the search on one side, the member's circle on the other */
   html body header.top .head-grid { display: flex !important; align-items: center; justify-content: space-between; height: calc(52px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 12px 0; }
