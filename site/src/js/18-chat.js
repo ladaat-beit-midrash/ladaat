@@ -597,9 +597,10 @@
       var m = before.match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
-      popItems = favFirst(members(s).filter(function (uid2) { return uid2 !== state.me; }), function (x) { return x; }).map(user).filter(function (u) {
+      // oneself too, last (Yossi 10.12.2026; Moshe 13.12), as in mentionFor (28); the notice never goes to oneself (mentionedIds)
+      popItems = favFirst(members(s), function (x) { return x; }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
-      }).slice(0, 6);
+      }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!popItems.length) { hidePop(); return; }
       popAt = pos - q.length - 1; popActive = 0; pop.hidden = false; paintPop();
     }

@@ -849,6 +849,18 @@
   }
   // the member's business card: fine coated card stock in the site's blue, a faint grain, the name and "לדעת" pressed into it
   var BIO_ON_CARD = 48;
+  // a member's address with two quiet words beside it (Yossi 8.12.2026; Moshe chose it 13.12): "כתיבה ב-Gmail" opens Gmail's own writing
+  // window in a new tab with the address in it (a click on the address opened the computer's mail program, and most have none), and
+  // "העתקת הכתובת" copies it. The address itself stays a mailto link for whoever has a mail program
+  function mailWays(email) {
+    return h("span", { class: "mail-ways" },
+      h("a", { href: "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email), target: "_blank", rel: "noopener noreferrer" }, "כתיבה ב-Gmail"),
+      h("button", { type: "button", onclick: function (e) { e.preventDefault(); e.stopPropagation();
+        var ok = function () { toast("הכתובת הועתקה"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(ok, function () { toast("לא הצלחתי להעתיק. הכתובת: " + email); });
+        else toast("הכתובת: " + email);
+      } }, "העתקת הכתובת"));
+  }
   function memberCard(id) {
     var u = user(id);
     var face = h("div", { class: "mcard-face" },
@@ -861,7 +873,7 @@
           u.title ? h("div", { class: "mcard-title", text: u.title }) : null)),
       u.bio && u.bio.length <= BIO_ON_CARD ? h("p", { class: "mcard-bio", title: u.bio, text: u.bio }) : null,
       h("div", { class: "mcard-foot" },
-        u.email && !prefsOf(id).hideMail ? h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }) : h("span")),
+        u.email && !prefsOf(id).hideMail ? h("span", { class: "mcard-mail-row" }, h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : h("span")),
       h("span", { class: "mcard-sheen", "aria-hidden": "true" }));
     var card = h("div", { class: "mcard", role: "group", "aria-label": "כרטיס הביקור של " + u.name }, face);
     // a gentle tilt toward the mouse, a few degrees at most, with a soft light where it points

@@ -1,7 +1,7 @@
   // ----- margin notes: a short word beside one sentence, like Rashi and Tosafot around the Gemara (Moshe 12.11.2026; update-98.sql) -----
   // An article, or a message of 500 letters or more: select a sentence, "הערה בשוליים", and a note of up to 280 letters stands beside it,
   // joined to the sentence by a hairline. Several voices on one page, none of them "winning".
-  var MN_MIN = 120, MN_MAX = 280;   // a margin note on any message of a few lines (Moshe 13.11.2026; was 500)
+  var MN_MIN = 2, MN_MAX = 280;   // a margin note on any message, a short reply too (Moshe 13.12.2026; was 120, and 500 before 13.11)
   function mnOk(t, p) {
     if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
     // a "פן" in a "שבעים פנים" discussion is a narrow card beside the others, with no margin of its own (facesEl), so the offer would lead nowhere
@@ -165,14 +165,15 @@
         // a reply is edited by its writer, and marked by the others, as a note is (update-261, Yossi 10.12.2026)
         var editingR = ui.mnEditR === r.id, on261 = mnReplyMarksOn();
         var rmarks = on261 ? mnMarks(r, function (x, e) { mnToggleR(n, r.id, e); }) : null;
-        var racts = editingR ? null : on261 && (r.by === state.me || rmarks) ? h("div", { class: "mn-acts mn-racts" },
-          r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
-          rmarks) : null;
+        // "השב" at the end of the reply, a small sign and a quiet word, in the row of "עריכה" and the marks (Yossi 10.12.2026, "למה זה פה ולא
+        // למטה?"; Moshe chose it 13.12). On one's own reply too (Yossi 10.12: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo tags nobody of oneself
+        var rrep = h("button", { type: "button", class: "mn-rreply", title: r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc(), "השב");
+        var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
+          on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
+          rmarks);
         return h("div", { class: "mn-reply" },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
             r.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(r.edited), text: "· נערך" }) : null,
-            // "השב" on one's own reply too (Yossi 10.12.2026: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo puts no tag of oneself
-            h("button", { type: "button", class: "mn-reply-ic mn-rreply", title: "השב", "aria-label": r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc()),
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),

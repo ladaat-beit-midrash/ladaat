@@ -4311,9 +4311,9 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-acts .mn-marks { margin-top: 0; }
 html body .mn-note .mn-acts .mn-quick { position: static; margin-inline-start: auto; top: auto; left: auto; border: 0; background: none; box-shadow: none; padding: 0; }
 /* "השב" on a reply: the same small sign, shown with the reply's other quiet actions */
-.mn-reply .mn-rreply { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; opacity: 0; transition: opacity .2s; }
+.mn-reply .mn-rreply { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; opacity: 1; transition: opacity .2s; }
 .mn-reply .mn-rreply .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.mn-reply:hover .mn-rreply, .mn-reply .mn-rreply:focus-visible { opacity: 1; }
+/* "השב" at the end of a reply is always in view, quiet, as "השב" under a message (Moshe 13.12.2026) */
 .mn-reply .mn-rreply:hover { color: var(--accent); }
 /* the purchase buttons on one line (the site review 24.11.2026, item 15): one height for all four, each at its column's foot, so the row is
    straight whatever is written above it */
@@ -4404,6 +4404,12 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "כתיבה ב-Gmail" · "העתקת הכתובת" beside a member's address (03b mailWays, Moshe 13.12.2026): two quiet words, no frame */
+.mail-ways { display: inline-flex; gap: 14px; margin-inline-start: 12px; font-size: .8rem; }
+.mail-ways a, .mail-ways button { all: unset; cursor: pointer; color: var(--muted); }
+.mail-ways a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.mail-ways a:hover, .mail-ways button:hover { color: var(--accent); }
+.mcard-mail-row { display: inline-flex; align-items: baseline; flex-wrap: wrap; }
 /* the phone's "תפריט" / "כל המרחבים" in a page's head is for a phone only (08: max-width 760px): on a computer ".head > .back" drew it, and it
    did nothing there, the side column being always in view (the design scan, 13.12.2026) */
 @media (min-width: 761px) { html body .head > .mobile-back { display: none !important; } }
@@ -7581,6 +7587,18 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   }
   // the member's business card: fine coated card stock in the site's blue, a faint grain, the name and "לדעת" pressed into it
   var BIO_ON_CARD = 48;
+  // a member's address with two quiet words beside it (Yossi 8.12.2026; Moshe chose it 13.12): "כתיבה ב-Gmail" opens Gmail's own writing
+  // window in a new tab with the address in it (a click on the address opened the computer's mail program, and most have none), and
+  // "העתקת הכתובת" copies it. The address itself stays a mailto link for whoever has a mail program
+  function mailWays(email) {
+    return h("span", { class: "mail-ways" },
+      h("a", { href: "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(email), target: "_blank", rel: "noopener noreferrer" }, "כתיבה ב-Gmail"),
+      h("button", { type: "button", onclick: function (e) { e.preventDefault(); e.stopPropagation();
+        var ok = function () { toast("הכתובת הועתקה"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(email).then(ok, function () { toast("לא הצלחתי להעתיק. הכתובת: " + email); });
+        else toast("הכתובת: " + email);
+      } }, "העתקת הכתובת"));
+  }
   function memberCard(id) {
     var u = user(id);
     var face = h("div", { class: "mcard-face" },
@@ -7593,7 +7611,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           u.title ? h("div", { class: "mcard-title", text: u.title }) : null)),
       u.bio && u.bio.length <= BIO_ON_CARD ? h("p", { class: "mcard-bio", title: u.bio, text: u.bio }) : null,
       h("div", { class: "mcard-foot" },
-        u.email && !prefsOf(id).hideMail ? h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }) : h("span")),
+        u.email && !prefsOf(id).hideMail ? h("span", { class: "mcard-mail-row" }, h("a", { class: "mcard-mail", href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : h("span")),
       h("span", { class: "mcard-sheen", "aria-hidden": "true" }));
     var card = h("div", { class: "mcard", role: "group", "aria-label": "כרטיס הביקור של " + u.name }, face);
     // a gentle tilt toward the mouse, a few degrees at most, with a soft light where it points
@@ -12991,7 +13009,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("div", { class: "pinfo" },
           h("h2", { text: u.name }),
           u.title ? h("div", { class: "title", text: u.title }) : null,
-          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email })) : null,
+          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : null,
           u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
           u.bio ? h("p", { class: "pbio", text: u.bio }) : (mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null),
           h("div", { class: "row" },
@@ -13917,7 +13935,7 @@ function renderThreadBody(s, t) {
   // ----- margin notes: a short word beside one sentence, like Rashi and Tosafot around the Gemara (Moshe 12.11.2026; update-98.sql) -----
   // An article, or a message of 500 letters or more: select a sentence, "הערה בשוליים", and a note of up to 280 letters stands beside it,
   // joined to the sentence by a hairline. Several voices on one page, none of them "winning".
-  var MN_MIN = 120, MN_MAX = 280;   // a margin note on any message of a few lines (Moshe 13.11.2026; was 500)
+  var MN_MIN = 2, MN_MAX = 280;   // a margin note on any message, a short reply too (Moshe 13.12.2026; was 120, and 500 before 13.11)
   function mnOk(t, p) {
     if (!t || !p || p.deleted || p.pending || p.author === AI || ui.editing === p.id) return false;
     // a "פן" in a "שבעים פנים" discussion is a narrow card beside the others, with no margin of its own (facesEl), so the offer would lead nowhere
@@ -14081,14 +14099,15 @@ function renderThreadBody(s, t) {
         // a reply is edited by its writer, and marked by the others, as a note is (update-261, Yossi 10.12.2026)
         var editingR = ui.mnEditR === r.id, on261 = mnReplyMarksOn();
         var rmarks = on261 ? mnMarks(r, function (x, e) { mnToggleR(n, r.id, e); }) : null;
-        var racts = editingR ? null : on261 && (r.by === state.me || rmarks) ? h("div", { class: "mn-acts mn-racts" },
-          r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
-          rmarks) : null;
+        // "השב" at the end of the reply, a small sign and a quiet word, in the row of "עריכה" and the marks (Yossi 10.12.2026, "למה זה פה ולא
+        // למטה?"; Moshe chose it 13.12). On one's own reply too (Yossi 10.12: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo tags nobody of oneself
+        var rrep = h("button", { type: "button", class: "mn-rreply", title: r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc(), "השב");
+        var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
+          on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
+          rmarks);
         return h("div", { class: "mn-reply" },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
             r.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(r.edited), text: "· נערך" }) : null,
-            // "השב" on one's own reply too (Yossi 10.12.2026: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo puts no tag of oneself
-            h("button", { type: "button", class: "mn-reply-ic mn-rreply", title: "השב", "aria-label": r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc()),
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),
@@ -15803,9 +15822,10 @@ function renderThreadBody(s, t) {
       var m = before.match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
-      popItems = favFirst(members(s).filter(function (uid2) { return uid2 !== state.me; }), function (x) { return x; }).map(user).filter(function (u) {
+      // oneself too, last (Yossi 10.12.2026; Moshe 13.12), as in mentionFor (28); the notice never goes to oneself (mentionedIds)
+      popItems = favFirst(members(s), function (x) { return x; }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
-      }).slice(0, 6);
+      }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!popItems.length) { hidePop(); return; }
       popAt = pos - q.length - 1; popActive = 0; pop.hidden = false; paintPop();
     }
@@ -20938,9 +20958,11 @@ function renderThreadBody(s, t) {
       var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
-      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me && mentionable(id, s); }).map(user).filter(function (u) {
+      // the member may tag himself too, and a name already tagged may be tagged again (Yossi 10.12.2026; Moshe 13.12): he comes last, so he never
+      // pushes another out of the six; the notice still goes once to each, and never to himself (mentionedIds)
+      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return mentionable(id, s); }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
-      }).slice(0, 6);
+      }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!items.length) { hide(); return; }
       at = pos - q.length - 1; act = 0; pop.hidden = false; paint();
     }

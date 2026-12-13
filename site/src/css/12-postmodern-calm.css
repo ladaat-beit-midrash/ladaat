@@ -331,9 +331,9 @@ html body .modal .btn { border-radius: var(--r-s); }
 .mn-acts .mn-marks { margin-top: 0; }
 html body .mn-note .mn-acts .mn-quick { position: static; margin-inline-start: auto; top: auto; left: auto; border: 0; background: none; box-shadow: none; padding: 0; }
 /* "השב" on a reply: the same small sign, shown with the reply's other quiet actions */
-.mn-reply .mn-rreply { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; opacity: 0; transition: opacity .2s; }
+.mn-reply .mn-rreply { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; opacity: 1; transition: opacity .2s; }
 .mn-reply .mn-rreply .ic { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.mn-reply:hover .mn-rreply, .mn-reply .mn-rreply:focus-visible { opacity: 1; }
+/* "השב" at the end of a reply is always in view, quiet, as "השב" under a message (Moshe 13.12.2026) */
 .mn-reply .mn-rreply:hover { color: var(--accent); }
 /* the purchase buttons on one line (the site review 24.11.2026, item 15): one height for all four, each at its column's foot, so the row is
    straight whatever is written above it */
@@ -424,6 +424,12 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
    Only the frame widens: a message, an article and a row's title keep their own reading width, so a line never runs long */
 .wrap { max-width: none; }
 .bubbles.no-ticks .send-mark .sent, .bubbles.no-ticks .seen-mark { display: none !important; }
+/* "כתיבה ב-Gmail" · "העתקת הכתובת" beside a member's address (03b mailWays, Moshe 13.12.2026): two quiet words, no frame */
+.mail-ways { display: inline-flex; gap: 14px; margin-inline-start: 12px; font-size: .8rem; }
+.mail-ways a, .mail-ways button { all: unset; cursor: pointer; color: var(--muted); }
+.mail-ways a { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.mail-ways a:hover, .mail-ways button:hover { color: var(--accent); }
+.mcard-mail-row { display: inline-flex; align-items: baseline; flex-wrap: wrap; }
 /* the phone's "תפריט" / "כל המרחבים" in a page's head is for a phone only (08: max-width 760px): on a computer ".head > .back" drew it, and it
    did nothing there, the side column being always in view (the design scan, 13.12.2026) */
 @media (min-width: 761px) { html body .head > .mobile-back { display: none !important; } }

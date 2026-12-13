@@ -710,7 +710,7 @@
         h("div", { class: "pinfo" },
           h("h2", { text: u.name }),
           u.title ? h("div", { class: "title", text: u.title }) : null,
-          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email })) : null,
+          u.email && !prefsOf(u.id).hideMail ? h("div", { class: "since" }, "מייל: ", h("a", { href: "mailto:" + u.email, dir: "ltr", text: u.email }), mailWays(u.email)) : null,
           u.background ? h("p", { class: "pbg" }, h("b", { text: "רקע: " }), u.background) : null,
           u.bio ? h("p", { class: "pbio", text: u.bio }) : (mine ? h("p", { class: "pbio muted", text: "עוד לא כתבת כמה מילים על עצמך." }) : null),
           h("div", { class: "row" },

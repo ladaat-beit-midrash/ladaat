@@ -613,9 +613,11 @@
       var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
-      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return id !== state.me && mentionable(id, s); }).map(user).filter(function (u) {
+      // the member may tag himself too, and a name already tagged may be tagged again (Yossi 10.12.2026; Moshe 13.12): he comes last, so he never
+      // pushes another out of the six; the notice still goes once to each, and never to himself (mentionedIds)
+      items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return mentionable(id, s); }).map(user).filter(function (u) {
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
-      }).slice(0, 6);
+      }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!items.length) { hide(); return; }
       at = pos - q.length - 1; act = 0; pop.hidden = false; paint();
     }
