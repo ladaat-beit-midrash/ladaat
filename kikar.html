@@ -1942,6 +1942,8 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .presence .pr-name { font-weight: 600; color: var(--ink); padding-inline-end: 10px; white-space: nowrap; }
 .presence .pr-info { font-size: .82rem; color: var(--muted); padding-inline-start: 12px; white-space: nowrap; }
 .presence .pr-cell, .pr-legend .pr-cell { display: block; height: 24px; border-radius: 3px; }
+/* a day restored from the backups (update-262): its shade stays, with a thin dotted line around it, quiet (the manager 14.12.2026) */
+.presence .pr-cell.pr-est, .pr-legend .pr-cell.pr-est { outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: -3px; }
 .pr-0 { background: #eef2f6; } .pr-1 { background: #c4d5e6; } .pr-2 { background: #86a8c8; } .pr-3 { background: #4d7aa6; } .pr-4 { background: #23405e; }
 .presence .pr-legend { display: flex; gap: 18px; font-size: .82rem; color: var(--muted); }
 .presence .pr-legend span { display: inline-flex; align-items: center; gap: 6px; } .presence .pr-legend .pr-cell { width: 18px; height: 18px; }
@@ -16329,7 +16331,8 @@ function renderThreadBody(s, t) {
     var dayHead = days.map(function (d) { var x = new Date(d + "T12:00:00"); return h("div", { class: "pr-day", title: d }, h("span", { text: x.getDate() + "." + (x.getMonth() + 1) }), h("span", { class: "pr-dow", text: HEB[x.getDay()] })); });
     var rows = presenceData.map(function (m) {
       var act = 0;
-      var cells = days.map(function (d) { var n = (m.days || {})[d] || 0; if (n) act++; return h("div", { class: "pr-cell " + shade(n), title: m.name + " · " + d + (n ? " · " + n + " פעולות" : " · לא נכנס") }); });
+      // a day restored from the backups (update-262, 15-24.11) is an estimate: a quiet mark and " · משוער" in its title (m.est, the days of this member)
+      var cells = days.map(function (d) { var n = (m.days || {})[d] || 0, est = (m.est || []).indexOf(d) !== -1; if (n) act++; return h("div", { class: "pr-cell " + shade(n) + (est ? " pr-est" : ""), title: m.name + " · " + d + (n ? " · " + n + " פעולות" : " · לא נכנס") + (est ? " · משוער" : "") }); });
       return [h("div", { class: "pr-name", text: m.name })].concat(cells, [h("div", { class: "pr-info", text: ago(m.last) + " · " + act + " ימים מתוך " + DAYS + " · " + (m.posts || 0) + " הודעות" })]);
     });
     return h("div", { class: "main presence" }, head,
@@ -16337,7 +16340,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "pr-grid", style: "grid-template-columns:" + cols },
         [h("div")].concat(dayHead, [h("div")]),
         [].concat.apply([], rows)),
-      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס", "0"], ["pr-1", "מעט", "1 עד 4"], ["pr-2", "בינוני", "5 עד 19"], ["pr-3", "הרבה", "20 עד 59"], ["pr-4", "מאוד", "60 ומעלה"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1], h("small", { class: "pr-n", text: x[2] })); })));
+      h("div", { class: "pr-legend" }, [["pr-0", "לא נכנס", "0"], ["pr-1", "מעט", "1 עד 4"], ["pr-2", "בינוני", "5 עד 19"], ["pr-3", "הרבה", "20 עד 59"], ["pr-4", "מאוד", "60 ומעלה"], ["pr-2 pr-est", "משוער", "שוחזר מגיבויים"]].map(function (x) { return h("span", null, h("i", { class: "pr-cell " + x[0] }), x[1], h("small", { class: "pr-n", text: x[2] })); })));
   }
   // ---------- AI: shared prompt pieces ----------
   function guidesFor(sid) {
