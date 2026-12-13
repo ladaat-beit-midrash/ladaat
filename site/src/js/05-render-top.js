@@ -218,13 +218,16 @@
   function noteGroups(list) {
     var out = [], byPost = {};
     list.forEach(function (n) {
-      var k = n.kind === "like" && n.target && n.target.p ? n.target.p : null;
+      // one notice for each discussion or talk, not one for each reply (Yossi, Moshe approved 14.12.2026): replies, tags and followed
+      // discussions in one place join the newest one, and the circle beside it says how many new ones are inside; marks still join by message
+      var k = n.kind === "like" && n.target && n.target.p ? n.target.p
+        : /^(reply|tag|follow)$/.test(n.kind) && n.target ? (n.target.t ? "t:" + n.target.t : n.target.s && space(n.target.s) && space(n.target.s).kind === "chat" ? "s:" + n.target.s : null) : null;
       if (k && byPost[k]) { byPost[k].all.push(n); return; }
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plainShow(g.n.text);
-      if (g.all.length > 1) {
+      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0; g.text = plainShow(g.n.text);
+      if (g.all.length > 1 && g.n.kind === "like") {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
         var whoOf = function (x) { return x.from ? user(x.from).name : String(x.text).split(" סימן ")[0]; };
@@ -249,7 +252,8 @@
     } },
       h("span", { class: "bell-ic" }, icon(NOTE_ICON[g.n.kind] || "msgs")),
       h("span", { class: "bell-t" }, h("span", { text: g.text }), h("small", { text: ago(g.n.ts) })),
-      g.unread ? h("span", { class: "bell-dot", "aria-label": "לא נקרא" }) : null));
+      // the circle: how many new ones this place holds (one discussion or talk is one line, 14.12.2026)
+      g.unread ? h("span", { class: "bell-n", "aria-label": g.fresh === 1 ? "חדשה אחת" : g.fresh + " חדשות", text: g.fresh > 99 ? "99+" : String(g.fresh) }) : null));
   }
   function renderBell() {
     var slot = document.getElementById("bellslot");

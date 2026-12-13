@@ -4407,6 +4407,8 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 #topnav .nav-ic, #topnav .nav-m { display: none; } .fmt-bar > .fmt-aa { display: none; }
 /* a chat bubble pulls sideways to reply with its quote (18-chat.js bubbleDrag); the page still scrolls up and down under the finger (Moshe 14.12.2026) */
 .chat-list .bubble, .bubble { touch-action: pan-y pinch-zoom; }
+/* the bell: one line for each discussion or talk, and a small circle with how many new ones it holds (Moshe 14.12.2026; was a dot) */
+.bell-n { flex: none; align-self: center; margin-inline-start: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--accent); color: #fff; font-size: .66rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
   /* the top: a slim bar, "לדעת" in the middle, the bell and the search on one side, the member's circle on the other */
   html body header.top .head-grid { display: flex !important; align-items: center; justify-content: space-between; height: calc(52px + env(safe-area-inset-top)); min-height: 0; padding: env(safe-area-inset-top) 12px 0; }
@@ -8261,13 +8263,16 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function noteGroups(list) {
     var out = [], byPost = {};
     list.forEach(function (n) {
-      var k = n.kind === "like" && n.target && n.target.p ? n.target.p : null;
+      // one notice for each discussion or talk, not one for each reply (Yossi, Moshe approved 14.12.2026): replies, tags and followed
+      // discussions in one place join the newest one, and the circle beside it says how many new ones are inside; marks still join by message
+      var k = n.kind === "like" && n.target && n.target.p ? n.target.p
+        : /^(reply|tag|follow)$/.test(n.kind) && n.target ? (n.target.t ? "t:" + n.target.t : n.target.s && space(n.target.s) && space(n.target.s).kind === "chat" ? "s:" + n.target.s : null) : null;
       if (k && byPost[k]) { byPost[k].all.push(n); return; }
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.unread = g.all.some(noteUnread); g.text = plainShow(g.n.text);
-      if (g.all.length > 1) {
+      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0; g.text = plainShow(g.n.text);
+      if (g.all.length > 1 && g.n.kind === "like") {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
         var whoOf = function (x) { return x.from ? user(x.from).name : String(x.text).split(" סימן ")[0]; };
@@ -8292,7 +8297,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     } },
       h("span", { class: "bell-ic" }, icon(NOTE_ICON[g.n.kind] || "msgs")),
       h("span", { class: "bell-t" }, h("span", { text: g.text }), h("small", { text: ago(g.n.ts) })),
-      g.unread ? h("span", { class: "bell-dot", "aria-label": "לא נקרא" }) : null));
+      // the circle: how many new ones this place holds (one discussion or talk is one line, 14.12.2026)
+      g.unread ? h("span", { class: "bell-n", "aria-label": g.fresh === 1 ? "חדשה אחת" : g.fresh + " חדשות", text: g.fresh > 99 ? "99+" : String(g.fresh) }) : null));
   }
   function renderBell() {
     var slot = document.getElementById("bellslot");
