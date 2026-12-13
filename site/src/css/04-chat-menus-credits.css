@@ -143,6 +143,15 @@ ol.wk-list li::before { counter-increment: wk; content: counter(wk); color: var(
 .docx-body img { max-width: 100%; height: auto; }
 .docx-body a { color: var(--accent); }
 .docx-body > :first-child { margin-top: 0; }
+/* a Word file laid out as A4 pages for its PDF (29, docxToPdf, 14.12.2026): out of sight, black on white whatever the site's look, and the
+   list marks drawn on the right (html2canvas puts the browser's own marks of a right-to-left list on the left) */
+.docx-print { font-family: var(--f-body, serif); font-size: 16px; line-height: 1.75; color: #1a1a1a; }
+.docx-print h1, .docx-print h2, .docx-print h3, .docx-print h4 { color: #23405e; }
+.docx-print a { color: #23405e; }
+.docx-print td, .docx-print th { border-color: #b9b9b9; }
+.docx-print ul, .docx-print ol { list-style: none; } .docx-print ol { counter-reset: dp; } .docx-print li { position: relative; }
+.docx-print ul > li::before { content: "\2022"; position: absolute; right: -1.1em; }
+.docx-print ol > li { counter-increment: dp; } .docx-print ol > li::before { content: counter(dp) "."; position: absolute; right: -1.6em; }
 /* a Word file in a message: a card as wide as a PDF, a small blue "W", the name and size, and "הורדה" */
 /* a PDF or Word file (Moshe 18.11.2026, in the paper-note language of the site): a small card of the site's paper, a fine page with a folded
    corner and a hairline in the site's accent, "PDF" or "W" small inside, the name in the display font, the size quieter, and "הורדה" as a

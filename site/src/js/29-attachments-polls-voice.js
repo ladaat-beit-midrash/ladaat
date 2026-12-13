@@ -42,7 +42,7 @@
       a.type = blob.type || a.type; a.size = blob.size; sent = blob;
       if (blob.w && blob.h) { a.w = blob.w; a.h = blob.h; }
       return window.LADAAT_DB.uploadFile(attSpace(key), blob, a.type);
-    }).then(function (path) { a.path = path; delete a.uploading; renderMain(); fileTextPrime(path, sent, a.type); }, function (e) {
+    }).then(function (path) { a.path = path; fileTextPrime(path, sent, a.type); if (a.type === DOCX) return docxPdfAtt(key, a, sent); delete a.uploading; renderMain(); }, function (e) {
       var i = list.indexOf(a); if (i !== -1) list.splice(i, 1);
       renderMain();
       toast(e && e.big ? "הקובץ גדול מדי (עד 20MB)." : e && e.unreadable ? "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG." : "העלאת הקובץ לא הצליחה. נסה שוב.");
@@ -215,7 +215,7 @@
       var pic = /^image\//.test(a.type) && !a.voice, src = pic && (a.thumb || a.data);
       return h("span", { class: "src-chip" + (pic ? " pic-chip" : "") }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : ""))
         : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))
-        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.uploading ? " (עולה…)" : ""),
+        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.making ? " (נעשה PDF…)" : a.uploading ? " (עולה…)" : ""),
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
           onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "מוסתרת" : "הסתרה") : null,
@@ -240,6 +240,7 @@
       if (a.voice && /^audio\//.test(a.type)) return voiceEl(a, p);
       if (a.video || /^video\//.test(a.type || "")) return videoEl(a);
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
+      if (a.type === DOCX && a.pdf && LIVE) return docxAsPdf(a, p.id);
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
       // a PDF is shown inside the post, in a frame of its own that scrolls
       if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
@@ -250,7 +251,7 @@
   }
   // a Word file: a quiet card as wide as a PDF, with its name, its size and "הורדה"; it is only downloaded (Content-Disposition: attachment), never opened here
   function fileSize(n) { return !n ? "" : n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1024 / 1024).toFixed(1) + " MB"; }
-  function docxCard(a, mark, kindName) {
+  function docxCard(a, mark, kindName, extra) {
     var btn = h("button", { class: "btn quiet sm", type: "button", onclick: function () {
       if (a.data && !LIVE) { var x = h("a", { href: dataToBlobUrl(a.data), download: a.name }); document.body.appendChild(x); x.click(); x.remove(); return; }
       if (!a.path || !LIVE) return;
@@ -261,7 +262,7 @@
     return h("div", { class: "att-doc" },
       h("span", { class: "att-doc-ic", "aria-hidden": "true" }, mark || "W"),
       h("span", { class: "att-doc-t" }, h("b", { text: a.name }), h("span", { class: "where", text: [kindName || "מסמך Word", fileSize(a.size)].filter(Boolean).join(" · ") })),
-      btn);
+      extra || null, btn);
   }
   // A Word file is read inside the message as well: mammoth.js (kept on this site, mammoth.browser.min.js, loaded only when a Word file is
   // on the page; no outside viewer, which would send the file away and which the members' filters block) turns it into plain HTML, which
@@ -317,6 +318,100 @@
       if (!body.textContent.trim() && !body.querySelector("img")) { box.replaceChildren(h("span", { class: "where", text: "המסמך ריק, או שאי אפשר להציג אותו כאן. אפשר להוריד אותו." })); return; }
       box.replaceChildren(body);
     }, function () { box.classList.add("att-docx-off"); box.replaceChildren(h("span", { class: "where", text: "לא הצלחנו להציג את המסמך כאן. אפשר להוריד אותו." })); delete docxFrames[key]; });
+    return box;
+  }
+  // A Word file becomes a PDF in this browser too, when it is attached (Moshe 14.12.2026: NetFree blocks Word files, or holds them for a scan).
+  // mammoth reads it (as docxView), the cleaned HTML is laid out on A4 pages out of sight, right to left, html2canvas photographs it and
+  // jsPDF puts the pictures into pages. The PDF is a picture of the text (Moshe agreed: it is for reading); the Word file stays beside it,
+  // and the post shows the PDF, with "צפייה כ-Word" for the Word file's own view. Both libraries from cdnjs (as PDF.js), on first use only.
+  var pdfMakeLib = null;
+  function loadScript(src, sri) {
+    return new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = src; s.integrity = sri; s.crossOrigin = "anonymous";
+      s.onload = ok; s.onerror = no; document.head.appendChild(s);
+    });
+  }
+  function loadPdfMake() {
+    if (!pdfMakeLib) pdfMakeLib = Promise.all([
+      loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js", "sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"),
+      loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", "sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk")
+    ]).then(function () { if (!window.html2canvas || !window.jspdf) throw new Error("pdf libraries"); }, function (e) { pdfMakeLib = null; throw e; });
+    return pdfMakeLib;
+  }
+  // A4 at 96 dots an inch: 794 x 1123, with margins of 2 cm (76); drawn twice as fine. A page breaks only between lines of blocks, never
+  // through a line, unless a single block is taller than a page. At most 60 pages: a longer file stays a Word file only
+  var A4W = 794, A4H = 1123, A4M = 76, PDF_PAGES = 60;
+  function docxToPdf(buf) {
+    return Promise.all([loadMammoth(), loadPdfMake()]).then(function (r) { return r[0].convertToHtml({ arrayBuffer: buf }); }).then(function (res) {
+      var body = docxClean(res.value || "");
+      if (!body.textContent.trim() && !body.querySelector("img")) throw new Error("empty");
+      body.className = "docx-body docx-print"; body.setAttribute("dir", "rtl");
+      var sheet = h("div", { "aria-hidden": "true", style: "position:absolute;top:0;left:-10000px;width:" + A4W + "px;padding:" + A4M + "px;box-sizing:border-box;background:#fff;color:#1a1a1a;direction:rtl;text-align:right" }, body);
+      document.body.appendChild(sheet);
+      var imgs = [].slice.call(sheet.querySelectorAll("img"));
+      return Promise.all(imgs.map(function (im) { return im.decode ? im.decode().catch(function () {}) : null; })).then(function () {
+        var top0 = sheet.getBoundingClientRect().top, inner = A4H - 2 * A4M, total = sheet.scrollHeight - 2 * A4M;
+        // the bottom of every line of text and every block that does not break: a page may end there
+        var ends = [];
+        // (not under a heading: a heading goes to the next page with what it heads)
+        [].slice.call(body.querySelectorAll("p, li, tr, img, blockquote")).forEach(function (el) {
+          var rects = el.tagName === "TR" || el.tagName === "IMG" ? [el.getBoundingClientRect()] : el.getClientRects();
+          [].slice.call(rects).forEach(function (rc) { ends.push(Math.round(rc.bottom - top0 - A4M)); });
+        });
+        ends = ends.filter(function (y) { return y > 0; }).sort(function (x, y) { return x - y; });
+        var cuts = [0];
+        while (total - cuts[cuts.length - 1] > inner && cuts.length <= PDF_PAGES) {
+          var from = cuts[cuts.length - 1], best = from;
+          ends.forEach(function (y) { if (y > from && y <= from + inner) best = y; });
+          cuts.push(best > from + inner / 3 ? best : from + inner);
+        }
+        if (cuts.length > PDF_PAGES) throw new Error("long");
+        cuts.push(total);
+        // a page at a time, each through a window of its own height onto a copy of the sheet: one picture of a long file would pass the
+        // largest canvas a browser draws
+        var k = 2, pdf = new window.jspdf.jsPDF({ unit: "px", format: [A4W, A4H], orientation: "portrait", hotfixes: ["px_scaling"], compress: true });
+        function page(i) {
+          if (i + 1 >= cuts.length) return pdf.output("blob");
+          var y0 = cuts[i], hh = Math.max(1, cuts[i + 1] - y0), copy = sheet.cloneNode(true);
+          copy.style.cssText = "position:relative;top:" + (-(A4M + y0)) + "px;left:0;width:" + A4W + "px;padding:" + A4M + "px;box-sizing:border-box;background:#fff;color:#1a1a1a;direction:rtl;text-align:right";
+          var win = h("div", { style: "position:absolute;top:0;left:-10000px;width:" + A4W + "px;height:" + hh + "px;overflow:hidden;background:#fff" }, copy);
+          document.body.appendChild(win);
+          return window.html2canvas(win, { scale: k, backgroundColor: "#ffffff", logging: false }).then(function (part) {
+            win.remove();
+            var c = document.createElement("canvas"); c.width = A4W * k; c.height = A4H * k;
+            var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(part, 0, A4M * k);
+            if (i) pdf.addPage([A4W, A4H], "portrait");
+            pdf.addImage(c.toDataURL("image/jpeg", 0.86), "JPEG", 0, 0, A4W, A4H, undefined, "FAST");
+            return page(i + 1);
+          }, function (e) { win.remove(); throw e; });
+        }
+        return page(0);
+      }).then(function (blob) { sheet.remove(); return blob; }, function (e) { sheet.remove(); throw e; });
+    });
+  }
+  // the Word file's PDF, uploaded beside it (a.pdf: its path, in the same space, read by the same rule); a Word file whose PDF could not be
+  // made stays a Word file only, as before. It never stops the message: the Word file is already up
+  function docxPdfAtt(key, a, blob) {
+    a.making = true; renderMain();
+    return blob.arrayBuffer().then(docxToPdf).then(function (pdf) {
+      if (pdf.size > MAX_FILE) throw new Error("big");
+      return window.LADAAT_DB.uploadFile(attSpace(key), pdf, "application/pdf").then(function (path) { a.pdf = path; a.pdfSize = pdf.size; });
+    }).catch(function () {}).then(function () { delete a.making; delete a.uploading; renderMain(); });
+  }
+  // the post shows the PDF; "צפייה כ-Word" turns the same place to the Word file's own view (docxView), and back. The choice is kept
+  // between redraws; "הורדה" is the Word file itself
+  var docxAsWord = {};
+  function docxAsPdf(a, postId) {
+    var key = a.path || postId + "|" + a.name, pa = { name: String(a.name || "").replace(/\.docx$/i, "") + ".pdf", type: "application/pdf", path: a.pdf, size: a.pdfSize };
+    var box = h("div", { class: "att-pdf att-docx", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" });
+    function draw() {
+      var word = !!docxAsWord[key];
+      var turn = h("button", { class: "btn quiet sm", type: "button", "aria-pressed": word ? "true" : "false", onclick: function () { if (word) delete docxAsWord[key]; else docxAsWord[key] = true; draw(); } },
+        icon("textlines"), word ? "צפייה כ-PDF" : "צפייה כ-Word");
+      box.replaceChildren(docxCard(a, "W", "מסמך Word", turn), word ? docxView(a, postId) : pdfView(pa, postId));
+    }
+    draw();
     return box;
   }
   // PDF pages are drawn by PDF.js (loaded on first use), so they show the same way on a computer and a phone.
