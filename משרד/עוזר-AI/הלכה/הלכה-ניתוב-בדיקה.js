@@ -2,7 +2,8 @@
 // node משרד\עוזר-AI\הלכה\הלכה-ניתוב-בדיקה.js   (יוצא בקוד 1 כשיש ניתוב שגוי: ״אין ניתוב״ מותר, ״שגוי״ אסור)
 const fs = require("fs"), path = require("path");
 const T = JSON.parse(fs.readFileSync(path.join(__dirname, "הלכה-ניתוב.json"), "utf8"));
-const P = (s) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/\s+/g, " ").trim();
+// without nikkud, gershayim and punctuation, so "רצה," is the word רצה (13.12, a free question missed on the comma)
+const P = (s) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 // ---- the code proposed for halachaAnswer, before the Shulchan Arukh search ----
 function routeHalacha(q) {
   const t = P(q); let best = null, tie = false;
