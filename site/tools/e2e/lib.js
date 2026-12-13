@@ -84,7 +84,16 @@ async function pageAs(role, opts = {}) {
   page.failed = [];
   page.on("response", (r) => { if (r.status() >= 400) page.failed.push(r.status() + " " + r.request().method() + " " + r.url().replace(/^https:\/\/[^/]+/, "").split("?")[0]); });
   await page.goto(STAGING_URL + (opts.hash || ""), { waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: +process.env.E2E_LOAD_MS || 60000 });
+  // signed in = the side bar has its lists. Once in a few deploys the page stood for the whole minute and passed on a second try (the manager,
+  // 14.12.2026): the wait is now 40 s, then one reload and 40 s more, and a page that still did not open says which screen it stood on
+  const ready = () => page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: +process.env.E2E_LOAD_MS || 40000 });
+  try { await ready(); } catch (e1) {
+    await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {});
+    try { await ready(); } catch (e2) {
+      const seen = await page.evaluate(() => (document.body ? document.body.innerText : "").replace(/\s+/g, " ").trim().slice(0, 120)).catch(() => "");
+      throw new Error("the page did not open after a reload either; it showed: " + (seen || "an empty page"));
+    }
+  }
   if (!opts.keepOverlays) page.closed = await closeOverlays(page);
   return page;
 }
