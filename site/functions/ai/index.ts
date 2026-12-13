@@ -615,7 +615,7 @@ const ASK_WEB = /(?:^|\s)(?:תחפש|חפש|תבדוק|בדוק|תמצא|מצא|
 const ATLAS_ASK = /(?:באיזו\s+תקופה|באיזה\s+דור|תנא\s+או\s+אמורא|ראשון\s+או\s+אחרון|מתי\s+(?:חי|חיה|נולד|נפטר|פעל)|איפה\s+(?:חי|נולד|נקבר|כיהן|פעל)|היכן\s+(?:חי|נולד|נקבר|כיהן)|(?:מי|מיהם|מה)\s+(?:היו\s+)?(?:רבותיו|רבו|תלמידיו)|(?:רבותיו|תלמידיו)\s+של|מי\s+היה\s+(?:רבו|תלמידו|אביו|חותנו|בנו)|אילו\s+ספרים\s+כתב|מה\s+(?:הם\s+)?ספריו)/;
 const atlasN = (s: string) => String(s || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 // a question of Torah, and a practical one (13.12.2026, ai 194): never answered from memory. On the words without quote marks (atlasN)
-const TORAH_HINT = /(?:^| )[ובהלמש]{0,2}(?:גמרא|תלמוד|שס|מסכת|משנה|משניות|תוספות|תוס|רשי|רמבם|רמבן|רשבא|ריטבא|דרש|דורש|דרשה|דרשו|מצוות|מצוה|מצווה|תריג|הלכה|הלכות|פסק|פוסקים|ברכה|ברכת|בירכתי|לברך|מברך|תפלה|תפילה|קריאת שמע|תנא|תנאים|אמורא|אמוראים|ברייתא|פסוק|מדרש|חזל|ראשונים|אחרונים|שולחן ערוך|משנה ברורה|טור|קושיא|קושיה|תירוץ|סוגיא|סוגיה|שבת|יום טוב|כשרות|טומאה|טהרה|קרבן|קרבנות)(?= |$)/;
+const TORAH_HINT = /(?:^| )[ובהלמש]{0,2}(?:גמרא|תלמוד|שס|מסכת|משנה|משניות|תוספות|תוס|רשי|רמבם|רמבן|רשבא|ריטבא|דרש|דורש|דרשה|דרשו|מצוות|מצוה|מצווה|תריג|הלכה|הלכות|פסק|פוסקים|ברכה|ברכת|בירכתי|לברך|מברך|תפלה|תפילה|קריאת שמע|תנא|תנאים|אמורא|אמוראים|ברייתא|פסוק|מדרש|חזל|ראשונים|אחרונים|שולחן ערוך|משנה ברורה|טור|קושיא|קושיה|תירוץ|סוגיא|סוגיה|שבת|יום טוב|כשרות|טומאה|טהרה|קרבן|קרבנות|צמצום|קבלה|מקובלים|ספירות|חסידות|תניא|זוהר|גרא|בעל שם טוב|בעשט|נפש החיים|מוסר|אגדה|פרשה|פרשת)(?= |$)/;
 const PRACTICAL_HINT = /(?:^| )(?:לברך|אברך|מברך|בירכתי|ברכתי|חוזר|לחזור|אחזור|חייב|חייבת|פטור|מותר|אסור|צריך ל\S+|יצאתי|יוצא|מה הדין|מה עושים|מה לעשות)(?= |$)/;
 let ATLAS_NAMES: [RegExp, string][] | null = null;
 // (בודק א, 13.12.2026) a short first line that may be the answer itself ("רבא", "רבי יהושע", "תנא אקרא קאי"): a sage of the atlas, a book of
@@ -2133,7 +2133,10 @@ Deno.serve(async (req) => {
         const bare = own.split(/(?<=[.!?])\s+|\n+/).filter((x) => x.trim() && !CITE_RE.test(x)).join(" ").trim();
         if (!readMat && !quoteAsk && RULING_RE.test(bare)) a = { ...(a || { tin: 0, tout: 0 }), text: HALACHA_NONE };
         else if (!readMat && quoteAsk) a = { ...(a || { tin: 0, tout: 0 }), text: "לא מצאתי את המשפט הזה כלשונו במקורות שבידי." };
-        else if (!readMat) a = { ...(a || { tin: 0, tout: 0 }), text: bare ? "לא מצאתי לזה מקור שקראתי. בקצרה, ובלי מקור:\n" + bare : "לא מצאתי לזה מקור שקראתי, ואני לא יודע." };
+        // (בודק א, 13.12.2026, הכרעה 8 מ-30.11; שני הקווים האדומים של העיון והמחשבה על 194, הרשב״א ״כסדר הפרשה״ והגר״א ״כפשוטו״, יצאו מכאן) a
+        // question of Torah, or one that went to the books, never gets "in short, without a source": only the honest words
+        else if (!readMat && (["concept", "otz", "halacha"].includes(what) || TORAH_HINT.test(atlasN(mineText)))) a = { ...(a || { tin: 0, tout: 0 }), text: "לא מצאתי מקור לזה." };
+        else if (!readMat) a = { ...(a || { tin: 0, tout: 0 }), text: bare ? "לא מצאתי לזה מקור שקראתי. בקצרה, ובלי מקור:\n" + bare : "לא מצאתי מקור לזה." };
       }
       // a short message is never "strong" (a greeting, a word, a question of a line): the light model's own answer, or an honest word
       else if (what === "strong" && (mineLen < 80 || withVideo)) {   // a video is seen by Gemini only: never the paid model
@@ -2554,6 +2557,7 @@ Deno.serve(async (req) => {
     mark("total"); T.wait = (gate as any).waited || 0;
     console.log("timing " + (routed || kind) + " " + JSON.stringify(T));
     const staging = /qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "");
+    if (!json && a && !String(a.text || "").trim()) { console.log("empty answer → fail text"); a = { ...a, text: AI_FAIL_TEXT }; }
     const out: Record<string, unknown> = { ...(staging || prof.is_admin ? { timing: T } : {}), text: kind === "post" ? a.text.replace(/\s*\[(לא ברור|\?)\]/g, "") : a.text, data, provider: via, credits, usd, balance, route: routed || undefined, routeQ: dbgQ || undefined,
       // what was read, on the staging site only (the workers check the answers against it, 30.11.2026)
       ...(/qhyjtqyjidvyjxcjhcnx/.test(Deno.env.get("SUPABASE_URL") || "") && readMat ? { routeMat: readMat.slice(0, 6000) } : {}), ...((gate as any).fellBack ? { fellBack: (gate as any).fellBack } : {}),
