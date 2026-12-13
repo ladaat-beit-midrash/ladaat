@@ -468,6 +468,18 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
   html body .thread-title { font-size: 1.25rem !important; line-height: 1.35; }
   html body .react-pop { max-width: calc(100vw - 24px); }
 }
+/* ===== the phone, stage 3: writing and the chat. The chat opens as a whole screen between the two bars; every box to write in has 16 px text
+   (an iPhone zooms the whole page into a box with smaller text); the six tiles of "לאן" stay tiles (Moshe 24.11), in two rows of three */
+@media (max-width: 760px) {
+  html body #dock .dock-panel { position: fixed !important; top: calc(52px + env(safe-area-inset-top)) !important; bottom: calc(58px + env(safe-area-inset-bottom)) !important;
+    left: 0 !important; right: 0 !important; width: auto !important; height: auto !important; max-height: none !important; max-width: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 850; }
+  html body #dock .dock-panel .bubbles { max-height: none !important; }
+  html body .chat-panel .bubble { max-width: 85%; }
+  html body textarea, html body input[type="text"], html body input[type="search"], html body input[type="email"], html body .rich-ta { font-size: 16px !important; }
+  html body .dest-tiles { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  html body .dest-tile { min-width: 0; padding: 10px 4px !important; }
+  html body .dest-tile .dest-sub { font-size: .7rem; }
+}
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
