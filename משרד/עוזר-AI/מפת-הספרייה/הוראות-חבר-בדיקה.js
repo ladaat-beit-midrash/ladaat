@@ -175,7 +175,7 @@ const data = {
 const src = fs.readFileSync(path.join(ROOT, "site", "functions", "ai", "index.ts"), "utf8");
 const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error("לא נמצא: " + a); return src.slice(i, j); };
 const ts = cut("const LONG_ASK", "\n", 0) + "\n" + (src.includes("const ASKR") ? cut("const ASKR", "function systemFor") : cut("const ASK_FORMS", "function systemFor"));
-const js = ts.replace(/: \[RegExp, string\]\[\]/g, "").replace(/\((\w+): string(?:, (\w+): string)?\): string \| null/, "($1, $2)")
+const js = ts.replace(/: \[RegExp, string\]\[\]/g, "").replace(/: Record<string, RegExp>/g, "").replace(/\((\w+): string(?:, (\w+): string)?\): string \| null/, "($1, $2)")
   .replace(/\((\w+): string\): string/, "($1)").replace(/ as Record<string, number>/g, "").replace(/\]!;/g, "];");
 const m = new Function(js + "\nreturn { ASK_FORMS, LONG_ASK, askNote, instructionCheck };")();
 // long in the file: the code's LONG_ASK, with the rule of the rest (בודק א, 13.12): at the head, after a mark or a verb of answering, never before ״של״
