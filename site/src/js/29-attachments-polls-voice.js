@@ -9,8 +9,9 @@
     return t ? t.spaceId : key;
   }
   function attBusy(key) {
-    if (!(ui.att[key] || []).some(function (a) { return a.uploading; })) return false;
-    toast("רגע, הקובץ עוד עולה…");
+    var l = ui.att[key] || [];
+    if (!l.some(function (a) { return a.uploading; })) return false;
+    toast(l.some(function (a) { return a.waitNet; }) ? "הקובץ יעלה כשהחיבור יחזור, ואז אפשר לשלוח." : "רגע, הקובץ עוד עולה…");
     return true;
   }
   // a GIF goes up as it is (its frames would be lost), with its size known like every other picture (b.w, b.h: picBox holds its place)
@@ -57,6 +58,28 @@
       toast(e && e.big ? "הקובץ גדול מדי (עד 20MB)." : e && e.unreadable ? "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG." : "העלאת הקובץ לא הצליחה. נסה שוב.");
     });
   }
+  // a file chosen with no connection: a chip "(יעלה כשהחיבור יחזור)" beside the box (sending waits for it, attBusy), and the file itself
+  // kept in this page only (not saved: a page closed meanwhile drops the chip). attFlush uploads them all when the connection returns
+  function attWait(key, file, hide) {
+    var list = ui.att[key] = ui.att[key] || [];
+    var a = { name: file.name, type: file.type, size: file.size, uploading: true, waitNet: true };
+    try { Object.defineProperty(a, "file", { value: file }); Object.defineProperty(a, "hide", { value: !!hide }); } catch (e) {}
+    if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
+    list.push(a); renderMain();
+    toast("אין חיבור כרגע. הקובץ יעלה לבד כשהחיבור יחזור.");
+  }
+  function attFlush() {
+    if (offlineNow()) return;
+    Object.keys(ui.att || {}).forEach(function (key) {
+      var list = ui.att[key] || [];
+      list.filter(function (a) { return a.waitNet; }).forEach(function (a) {
+        list.splice(list.indexOf(a), 1);
+        if (a.file) uploadAtt(key, a.file, a.hide);
+      });
+    });
+    renderMain();
+  }
+  window.addEventListener("online", function () { setTimeout(attFlush, 2500); });
   // where a file is opened from: inside the post (prototype), or a signed link to Storage (the real site)
   // A picture that the top of the screen cuts through, changing its size as it arrives (its box before it loads is not its size), keeps
   // its bottom where it was: what the member reads is under it. The browser's own anchoring holds the top of what is on the screen, so
@@ -146,9 +169,9 @@
   }, true);
   // the page shows what was kept in this browser, with no connection (site/db.js "offline copy"); what needs the network hides while it lasts
   function offlineNow() { return LIVE && !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
-  // without a connection a file cannot be uploaded: the button is not there at all, and comes back with the network (offlineNow, 35-top-bar-boot)
+  // without a connection the button stays: a file chosen then waits beside the box and goes up by itself when the connection returns
+  // (Yossi 14.12.2026; before, the button was hidden while offline)
   function attachBtn(key) {
-    if (offlineNow()) return null;
     var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
@@ -179,10 +202,10 @@
   function addFile(key, file, spoil) {
     var hide = (spoil == null ? caretInSpoil(key) : !!spoil) && /^image\//.test(file && file.type || "");
     if (hide) toast("התמונה תוסתר כספוילר, כמו המילים סביבה. העין על התמונה מבטלת.");
-    if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
     // a screen recording pasted (Ctrl+V, a file copied in the explorer) or dragged into the box (Moshe 23.11.2026): the same way as the
     // "סרטון" button, with its checks (20 seconds, 8MB, MP4/WebM/MOV), and only in the member's own chat with עוזר AI
     if (/^video\//.test(file && file.type || "") || /\.(mp4|webm|mov|m4v)$/i.test(file && file.name || "")) {
+      if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף סרטון כשהחיבור יחזור."); return; }
       var vs = space(key);
       if (!vs || !isAiChat(vs)) { toast("סרטון אפשר לצרף רק בצ'אט שלך עם עוזר AI."); return; }
       if (!/^video\//.test(file.type || "")) { try { file = new File([file], file.name, { type: /\.webm$/i.test(file.name) ? "video/webm" : /\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4" }); } catch (e) {} }
@@ -192,6 +215,7 @@
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
+    if (offlineNow()) { attWait(key, file, hide); return; }
     if (LIVE) { uploadAtt(key, file, hide); return; }
     var list = ui.att[key] = ui.att[key] || [];
     if (/^image\//.test(file.type)) {
@@ -223,8 +247,8 @@
       // a picture shows itself, small, with the word "תמונה": its file name ("unnamed.jpg") said nothing (Moshe 29.11.2026)
       var pic = /^image\//.test(a.type) && !a.voice, src = pic && (a.thumb || a.data);
       return h("span", { class: "src-chip" + (pic ? " pic-chip" : "") }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : ""))
-        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))
-        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.making ? " (נעשה PDF…)" : a.uploading ? " (עולה…)" : ""),
+        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.waitNet ? " (יעלה כשהחיבור יחזור)" : a.uploading ? " (עולה…)" : ""))
+        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.waitNet ? " (יעלה כשהחיבור יחזור)" : a.making ? " (נעשה PDF…)" : a.uploading ? " (עולה…)" : ""),
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
           onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "מוסתרת" : "הסתרה") : null,
@@ -388,7 +412,10 @@
           copy.style.cssText = "position:relative;top:" + (-(A4M + y0)) + "px;left:0;width:" + A4W + "px;padding:" + A4M + "px;box-sizing:border-box;background:#fff;color:#1a1a1a;direction:rtl;text-align:right";
           var win = h("div", { style: "position:absolute;top:0;left:-10000px;width:" + A4W + "px;height:" + hh + "px;overflow:hidden;background:#fff" }, copy);
           document.body.appendChild(win);
-          return window.html2canvas(win, { scale: k, backgroundColor: "#ffffff", logging: false }).then(function (part) {
+          // only the page's window and the styles are copied for the picture: html2canvas copies the whole document for every page, and
+          // the site's page made a short Word file take more than a minute, the message waiting all along (Yossi 14.12.2026)
+          var keep = function (el) { return el === document.head || document.head.contains(el) || el.contains(win) || win.contains(el); };
+          return window.html2canvas(win, { scale: k, backgroundColor: "#ffffff", logging: false, ignoreElements: function (el) { return !keep(el); } }).then(function (part) {
             win.remove();
             var c = document.createElement("canvas"); c.width = A4W * k; c.height = A4H * k;
             var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
@@ -406,7 +433,9 @@
   // made stays a Word file only, as before. It never stops the message: the Word file is already up
   function docxPdfAtt(key, a, blob) {
     a.making = true; renderMain();
-    return blob.arrayBuffer().then(docxToPdf).then(function (pdf) {
+    // two minutes at most: after that the Word file goes alone, as a Word file only, and the message is not held any longer
+    var late = new Promise(function (ok, no) { setTimeout(function () { no(new Error("slow")); }, 120000); });
+    return Promise.race([blob.arrayBuffer().then(docxToPdf), late]).then(function (pdf) {
       if (pdf.size > MAX_FILE) throw new Error("big");
       return window.LADAAT_DB.uploadFile(attSpace(key), pdf, "application/pdf").then(function (path) { a.pdf = path; a.pdfSize = pdf.size; });
     }).catch(function () {}).then(function () { delete a.making; delete a.uploading; renderMain(); });

@@ -130,6 +130,7 @@
       paintOffline();
       paintSendMarks();
       if (!on && state.me) toast("החיבור חזר, והאתר עודכן.");
+      if (!on && typeof attFlush === "function") attFlush();   // files chosen without a connection go up now (29)
     };
     // the member's words that could not go where they were written (the message was edited meanwhile elsewhere, or the discussion or
     // place is gone): back to the drafts, never lost. A discussion that still exists keeps them in its reply box; otherwise they become

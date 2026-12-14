@@ -124,11 +124,18 @@
   // area is drawn as the pointer goes, and letting go chooses it (the click that follows a drag is not a choice of a place)
   ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
     window.addEventListener(type, function (e) {
+      // the release of a drag that marked an area is still the marking: its mouseup and click never reach the page under it, which took the
+      // cursor from the box (Yossi 14.12.2026: "סימון קטע לא נותן לכתוב מה לא עובד")
+      if (bf.eat && (type === "mouseup" || type === "click" || type === "dblclick")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (type === "click") { bf.eat = false; bfInput.focus({ preventScroll: true }); }
+        return;
+      }
       // (the guided tour's own buttons, "הבא", "הקודם", "דילוג", always work: the tour is never stuck behind the marking; Moshe 25.11.2026)
       if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui, #tour .tour-card button"))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (type === "pointerdown" && e.button === 0) { bf.drag = { x: e.clientX, y: e.clientY }; bf.dragged = false; }
-      if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) bfChooseArea(a); else if (bf.dragged) { bfArea.hidden = true; } }
+      if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) { bf.eat = true; setTimeout(function () { bf.eat = false; }, 600); bfChooseArea(a); } else if (bf.dragged) { bfArea.hidden = true; } }
       if (type === "click") { if (bf.dragged) { bf.dragged = false; return; } var el = bfTarget(e.target); if (el) bfChoose(el); }
     }, true);
   });
@@ -369,7 +376,9 @@
           // kept on this computer until it is sent (Moshe 6.12.2026), also if the page closes: sent by itself when the connection returns,
           // or at the next visit (bfShotsLater). Not with "לא לשמור כאן" (site/db.js shotKeep), where it lives in this page only, as before
           var kept = window.LADAAT_DB.shotKeep ? window.LADAAT_DB.shotKeep(place, b).catch(function () { return false; }) : Promise.resolve(false);
-          kept.then(function (k) { if (state.me === me) bfUnsent(b, up, k, place); });
+          // kept here: no alarm. It goes by itself (bfShotsLater), the report itself is already in (Yossi 14.12.2026: "הדיווח לא נשלח"
+          // came back again and again). Only a picture that could not be kept asks for "לנסות שוב"
+          kept.then(function (k) { if (state.me !== me) return; if (k) bfShotsSoon(); else bfUnsent(b, up, k, place); });
         });
     }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
   }
@@ -389,6 +398,18 @@
   }
   // the pictures that waited on this computer go when the connection returns, and once a little after every visit begins
   function bfShotsLater() { if (LIVE && state.me && window.LADAAT_DB.shotsRetry) window.LADAAT_DB.shotsRetry().catch(function () {}); }
+  // a picture kept here is tried again every two minutes while the page is open, up to an hour: the browser can say it is online
+  // while the upload still fails, so the "online" event alone is not enough
+  var bfSoon = null;
+  function bfShotsSoon() {
+    if (bfSoon) return;
+    var n = 0;
+    bfSoon = setInterval(function () {
+      if (++n > 30) { clearInterval(bfSoon); bfSoon = null; return; }
+      if (!LIVE || !state.me || !window.LADAAT_DB.shotsRetry) return;
+      window.LADAAT_DB.shotsRetry().catch(function () {});
+    }, 120000);
+  }
   window.addEventListener("online", function () { setTimeout(bfShotsLater, 3000); });
   setTimeout(bfShotsLater, 25000);
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved

@@ -357,8 +357,8 @@
       ]],
       ["התמצאות ונוחות", [
         // the writing keys live here only (Moshe 24.11.2026, the site review, item 24): the writing boxes no longer carry a line of them
-        ["כתיבה ושליחה", "msgs", ["בתגובה בדיון ובצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה (בתגובה בדיון גם ", kb("Ctrl+Enter"), "). בכתיבה חדשה ", kb("Ctrl+Enter"), " מפרסם. ",
-          kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון."], null, ""],
+        ["כתיבה ושליחה", "msgs", ["בצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה. בתגובה בדיון ", kb("Enter"), " יורד שורה ו-", kb("Ctrl+Enter"), " שולח. בכתיבה חדשה ", kb("Ctrl+Enter"), " מפרסם. ",
+          kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון, ", kb("Ctrl+K"), " קישור על המילים שסימנת, גם בצ'אט."], null, ""],
         ["חיפוש" + (KEY_SHORTCUTS ? " וקיצורי מקלדת" : ""), "search", KEY_SHORTCUTS
           ? ["החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים. מהמקלדת: ", kb("Ctrl+K"), " או ", kb("/"), " פותחים את החיפוש, ", kb("Alt+→"), " חוזר אחורה, ו-", kb("Alt+←"), " מתקדם שוב."]
           : "החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים.", function () { openModal({ kind: "search" }); }, "לחיפוש"],

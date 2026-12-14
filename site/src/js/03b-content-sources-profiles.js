@@ -7,7 +7,7 @@
   // line (the rich editor gets Shift+Enter, so its own new line is made), and Ctrl+Enter reaches the box as a plain Enter, so the box sends
   // as it always does. Boxes where Enter is already a new line (a new writing, an edit in the forum) are not in the list. An open list of
   // members to tag keeps its Enter (choosing a name)
-  var ENTER_SENDS = "form.composer:not(.new-card) [data-fk], .mn-ta, .mn-rta, [id^='ai-ask-'], [id^='aireq-'], .ofm-compose textarea, #bf-line, .edit-box:not(.full) textarea, .edit-box:not(.full) .rich-ta";
+  var ENTER_SENDS = "form.composer:not(.new-card) [data-fk]:not([data-ctrl-send]), .mn-ta, .mn-rta, [id^='ai-ask-'], [id^='aireq-'], .ofm-compose textarea, #bf-line, .edit-box:not(.full) textarea, .edit-box:not(.full) .rich-ta";
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" || e.__swap || e.isComposing || e.shiftKey || e.altKey || !myPref("enterLine")) return;
     var t = e.target, box = t && t.closest && t.closest(ENTER_SENDS);

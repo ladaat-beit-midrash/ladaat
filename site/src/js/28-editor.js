@@ -557,12 +557,45 @@
     ta.setRangeText(md, s, ta.selectionEnd, "end");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  // the small line that asks a chat's plain box for a link's address: the selected words (or the address itself) are written as [words](address),
+  // which every message already shows as a link
+  function plainLinkAsk(ta) {
+    var s0 = ta.selectionStart, e0 = ta.selectionEnd, words = ta.value.slice(s0, e0).replace(/[\[\]\n]/g, " ").trim();
+    var old = ta.parentNode.querySelector(".rich-ask.plain-link"); if (old) old.remove();
+    var inp = h("input", { type: "text", dir: "ltr", "aria-label": "כתובת הקישור" }); inp.value = "https://";
+    var bar;
+    function end() { bar.remove(); ta.focus(); ta.setSelectionRange(s0, e0); }
+    function go() {
+      var v = inp.value.trim();
+      if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^(https?|otzaria):\/\//i.test(v)) { toast("הכתובת צריכה להתחיל ב-http, ב-https או ב-otzaria."); inp.focus(); return; }
+      if (!/^(https?|otzaria):\/\//i.test(v)) v = "https://" + v;
+      v = v.replace(/\)/g, "%29");
+      if (!URL_OK.test(v) || /^(https?|otzaria):\/\/$/i.test(v)) { toast("הכתובת אינה תקינה."); inp.focus(); return; }
+      bar.remove(); ta.focus();
+      ta.setRangeText(words ? "[" + words + "](" + v + ")" : v, s0, e0, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); }
+    });
+    bar = h("div", { class: "rich-ask plain-link" }, h("label", null, "קישור", inp),
+      h("button", { class: "btn btn-main sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
+    var at = ta.closest(".ta-wrap") || ta; at.parentNode.insertBefore(bar, at); inp.focus(); inp.select();
+  }
   var FMT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", KeyK: "link" };
   document.addEventListener("keydown", function (e) {
     var ta = e.target;
     if (ta && ta.closest && !ta.rich && ta.closest(".rich-ta")) ta = ta.closest(".rich-ta");
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !ta || !(ta.tagName === "TEXTAREA" || ta.rich) || !FMT_KEYS[e.code]) return;
-    if (!ta.closest || !ta.closest(".composer, .edit-box, .new-card, .qshare") || ta.closest(".dock-panel")) return;
+    // a margin note and its replies take bold only (Yossi, 14.12.2026)
+    if (ta.tagName === "TEXTAREA" && ta.matches && ta.matches(".mn-ta, .mn-rta")) { if (e.code === "KeyB") { e.preventDefault(); e.stopImmediatePropagation(); fmtApply(ta, "bold"); } return; }
+    if (!ta.closest || !ta.closest(".composer, .edit-box, .new-card, .qshare")) return;
+    // a chat's plain box (the page and the side panel): Ctrl+K asks for the address in a small line above the box, and the selected words become
+    // the link (Yossi, 14.12.2026: "קישור מוטמע בטקסט בצ'אט"). The side panel takes no other format keys
+    var chatBox = ta.tagName === "TEXTAREA" && (ta.closest(".dock-panel") || ta.closest("form.composer:not(.panel)"));
+    if (chatBox && e.code === "KeyK") { e.preventDefault(); e.stopImmediatePropagation(); plainLinkAsk(ta); return; }
+    if (ta.closest(".dock-panel")) return;
     e.preventDefault(); e.stopImmediatePropagation(); fmtApply(ta, FMT_KEYS[e.code]);   // inside a writing box Ctrl+K makes a link; elsewhere it still opens the search
   }, true);
   function fmtBar(taId) {

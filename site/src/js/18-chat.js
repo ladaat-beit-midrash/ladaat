@@ -323,7 +323,7 @@
   // ----- chat -----
   // quick reactions on hover: a small row on the edge of another member's message (never on one's own: the database holds the same rule).
   // The right-click menu keeps its own, longer row.
-  var HOVER_EMOJI = ["👍", "💪", "🤝", "😊", "😮"];
+  var HOVER_EMOJI = ["👍", "💪", "🤝", "😊", "😮", "😢"];
   function hoverReacts(m) {
     if (m.author === state.me || m.deleted || m.pending || ui.editing === m.id) return null;
     return h("div", { class: "hov-reacts", role: "group", "aria-label": "סימון מהיר" }, HOVER_EMOJI.map(function (e) {
@@ -642,7 +642,7 @@
       ui.drafts[id] = ta.value; hidePop();
     }
     var ta = draftInput("textarea", id, t ? "כתוב תגובה… (@ כדי לתייג)" : "כתוב הודעה… (@ כדי לתייג)", {
-      rows: t ? 3 : 2, rich: !!t, "data-fk": key,
+      rows: t ? 3 : 2, rich: !!t, "data-fk": key, "data-ctrl-send": t ? "1" : null,
       onkeydown: function (e) {
         if (!pop.hidden && popItems.length) {
           if (e.key === "ArrowDown") { e.preventDefault(); popActive = (popActive + 1) % popItems.length; paintPop(); return; }
@@ -650,18 +650,19 @@
           if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(popItems[popActive]); return; }
           if (e.key === "Escape") { e.stopPropagation(); hidePop(); return; }
         }
-        // Enter sends, in a discussion's reply as in a chat; Shift+Enter is a new line. In a discussion's reply Ctrl+Enter is a new line too
-        // (Moshe 25.11.2026: "תגדיר את Ctrl+Enter בתגובה כירידת שורה"): it is passed on as Shift+Enter, so the editor's own new line (with its
-        // hidden passages) makes it. A key held down sends once
-        if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
-          e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
+        // in a discussion's reply Enter is a new line and Ctrl+Enter sends (Moshe 14.12.2026, replacing 25.11 and 74cceda); only a chat
+        // sends on Enter. The rich box gets Shift+Enter, so the editor's own new line (with its hidden passages) makes it. A key held down sends once
+        if (t && e.key === "Enter" && !e.isComposing && !e.altKey) {
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!e.repeat) send(); return; }
+          if (!e.shiftKey && ta.rich) { e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); }
+          return;
         }
-        // in a chat too, Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
+        // in a chat Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
         // a standing line for every chat). The chat's box is a plain textarea, so the new line is put in here
-        if (e.key === "Enter" && !e.isComposing && !t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        if (e.key === "Enter" && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
           e.preventDefault(); ta.setRangeText("\n", ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); return;
         }
-        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
+        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
     ta.addEventListener("input", updatePop);

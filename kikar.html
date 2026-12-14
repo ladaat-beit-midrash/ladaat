@@ -6850,7 +6850,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // line (the rich editor gets Shift+Enter, so its own new line is made), and Ctrl+Enter reaches the box as a plain Enter, so the box sends
   // as it always does. Boxes where Enter is already a new line (a new writing, an edit in the forum) are not in the list. An open list of
   // members to tag keeps its Enter (choosing a name)
-  var ENTER_SENDS = "form.composer:not(.new-card) [data-fk], .mn-ta, .mn-rta, [id^='ai-ask-'], [id^='aireq-'], .ofm-compose textarea, #bf-line, .edit-box:not(.full) textarea, .edit-box:not(.full) .rich-ta";
+  var ENTER_SENDS = "form.composer:not(.new-card) [data-fk]:not([data-ctrl-send]), .mn-ta, .mn-rta, [id^='ai-ask-'], [id^='aireq-'], .ofm-compose textarea, #bf-line, .edit-box:not(.full) textarea, .edit-box:not(.full) .rich-ta";
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Enter" || e.__swap || e.isComposing || e.shiftKey || e.altKey || !myPref("enterLine")) return;
     var t = e.target, box = t && t.closest && t.closest(ENTER_SENDS);
@@ -9037,8 +9037,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
-      // ועדת רוח האתר (update-99): its members, who are not the management, reach the queue from here
-      (guardCheck(), !!GUARD && GUARD.me === true && !isAdmin()) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
+      // ועדת רוח האתר (update-99): its members and the management reach the queue from here (Moshe 14.12.2026: the management too, from the
+      // side bar and no longer from the admin settings)
+      (guardCheck(), !!GUARD && GUARD.me === true) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var light = tagLightList();
@@ -10761,8 +10762,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       ]],
       ["התמצאות ונוחות", [
         // the writing keys live here only (Moshe 24.11.2026, the site review, item 24): the writing boxes no longer carry a line of them
-        ["כתיבה ושליחה", "msgs", ["בתגובה בדיון ובצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה (בתגובה בדיון גם ", kb("Ctrl+Enter"), "). בכתיבה חדשה ", kb("Ctrl+Enter"), " מפרסם. ",
-          kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון."], null, ""],
+        ["כתיבה ושליחה", "msgs", ["בצ'אט ", kb("Enter"), " שולח, ו-", kb("Shift+Enter"), " יורד שורה. בתגובה בדיון ", kb("Enter"), " יורד שורה ו-", kb("Ctrl+Enter"), " שולח. בכתיבה חדשה ", kb("Ctrl+Enter"), " מפרסם. ",
+          kb("@"), " ושם מתייגים חבר. בכתיבה: ", kb("Ctrl+B"), " מודגש, ", kb("Ctrl+I"), " נטוי, ", kb("Ctrl+U"), " קו תחתון, ", kb("Ctrl+K"), " קישור על המילים שסימנת, גם בצ'אט."], null, ""],
         ["חיפוש" + (KEY_SHORTCUTS ? " וקיצורי מקלדת" : ""), "search", KEY_SHORTCUTS
           ? ["החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים. מהמקלדת: ", kb("Ctrl+K"), " או ", kb("/"), " פותחים את החיפוש, ", kb("Alt+→"), " חוזר אחורה, ו-", kb("Alt+←"), " מתקדם שוב."]
           : "החיפוש שבסרגל העליון מוצא דיונים, הודעות ומאמרים.", function () { openModal({ kind: "search" }); }, "לחיפוש"],
@@ -12624,7 +12625,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       h("div", { class: "panel prefs-panel" }, h("h4", null, "כתיבה"),
         FLOAT_QUOTE ? sw("floatQuote", "כפתור ״ציטוט״ ליד טקסט שסימנתי בהודעה") : null,
         DRAFTS_LIST ? sw("drafts", "רשימת הטיוטות שלי ומונה מילים בדף הפרסום") : null,
-        sw("enterLine", "Enter יורד שורה, ו-Ctrl+Enter שולח", "בצ'אט, בתגובה לדיון ובכל תיבה שבה Enter שולח"),
+        sw("enterLine", "Enter יורד שורה, ו-Ctrl+Enter שולח", "בצ'אט ובכל תיבה שבה Enter שולח"),
         KEY_SHORTCUTS ? sw("keys", "קיצורי מקלדת", "הקיצורים עצמם מפורטים ב״מדריך לאתר״") : null),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "תצוגה ותנועה"),
         h("label", { class: "pref" },
@@ -14207,7 +14208,7 @@ function renderThreadBody(s, t) {
     }
     mnKeys(ta, send, close);
     return h("div", { class: "mn-edit" }, h("div", { class: "ta-wrap" }, tags, ta),
-      h("div", { class: "mn-row" }, mnHideBtn(ta), h("span", { class: "spacer" }),
+      h("div", { class: "mn-row" }, mnBoldBtn(ta), mnHideBtn(ta), h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: close }, "ביטול"),
         h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שמירה")));
   }
@@ -14242,6 +14243,11 @@ function renderThreadBody(s, t) {
       open ? mnReplyBox(n) : null);
   }
   // "הסתרה" beside a note and its short reply (Moshe 30.11.2026): the chosen words, or a sample to type over, between "||" as a spoiler
+  // bold in a margin note (Yossi, 14.12.2026, the discussion 8184d5ab): "**…**" as in a message, by this button or Ctrl+B (28-editor)
+  function mnBoldBtn(ta) {
+    return h("button", { class: "act mn-hide mn-bold", type: "button", title: "מודגש · Ctrl+B", "aria-label": "מודגש", onmousedown: function (e) { e.preventDefault(); },
+      onclick: function () { fmtApply(ta, "bold"); } }, h("b", { text: "B" }));
+  }
   function mnHideBtn(ta) {
     return h("button", { class: "act mn-hide", type: "button", title: "הסתרה: טקסט שנחשף בלחיצה", "aria-label": "הסתרה", onmousedown: function (e) { e.preventDefault(); },
       onclick: function () {
@@ -14267,16 +14273,26 @@ function renderThreadBody(s, t) {
     return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), mnHideBtn(ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
   }
   // a note's words as they were written, with a tagged member drawn as a tag, and hidden words "||…||" as the spoiler of a message
-  // (Moshe 30.11.2026: the spoiler in the margin notes too); no other marks
+  // (Moshe 30.11.2026: the spoiler in the margin notes too), and bold "**…**" (Yossi 14.12.2026); no other marks
   function mnText(text) {
     var box = h("div", { class: "mn-text" }), s = String(text || ""), sp = /\|\|((?:(?!\|\|)[^\n])+)\|\|/g, at = 0, m;
     while ((m = sp.exec(s))) {
-      if (m.index > at) mnTags(box, s.slice(at, m.index));
-      box.appendChild(spoilerEl(mnTags(h("span", { class: "spoil-txt" }), m[1]), false));
+      if (m.index > at) mnBold(box, s.slice(at, m.index));
+      box.appendChild(spoilerEl(mnBold(h("span", { class: "spoil-txt" }), m[1]), false));
       at = sp.lastIndex;
     }
-    if (at < s.length) mnTags(box, s.slice(at));
+    if (at < s.length) mnBold(box, s.slice(at));
     return box;
+  }
+  function mnBold(el, s) {
+    var re = /\*\*([^*\n]+)\*\*/g, at = 0, m;
+    while ((m = re.exec(s))) {
+      if (m.index > at) mnTags(el, s.slice(at, m.index));
+      el.appendChild(mnTags(h("b"), m[1]));
+      at = re.lastIndex;
+    }
+    if (at < s.length) mnTags(el, s.slice(at));
+    return el;
   }
   function mnTags(el, s) {
     var at = 0, m;
@@ -14327,7 +14343,7 @@ function renderThreadBody(s, t) {
     [30, 160, 420].forEach(function (ms) { setTimeout(grab, ms); }); setTimeout(function () { d.focused = true; }, 450);
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
-      h("div", { class: "mn-row" }, mnHideBtn(ta), cnt, h("span", { class: "spacer" }),
+      h("div", { class: "mn-row" }, mnBoldBtn(ta), mnHideBtn(ta), cnt, h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn btn-main sm mn-add", type: "button", onclick: add }, "הוספה")));
   }
@@ -15676,7 +15692,7 @@ function renderThreadBody(s, t) {
   // ----- chat -----
   // quick reactions on hover: a small row on the edge of another member's message (never on one's own: the database holds the same rule).
   // The right-click menu keeps its own, longer row.
-  var HOVER_EMOJI = ["👍", "💪", "🤝", "😊", "😮"];
+  var HOVER_EMOJI = ["👍", "💪", "🤝", "😊", "😮", "😢"];
   function hoverReacts(m) {
     if (m.author === state.me || m.deleted || m.pending || ui.editing === m.id) return null;
     return h("div", { class: "hov-reacts", role: "group", "aria-label": "סימון מהיר" }, HOVER_EMOJI.map(function (e) {
@@ -15995,7 +16011,7 @@ function renderThreadBody(s, t) {
       ui.drafts[id] = ta.value; hidePop();
     }
     var ta = draftInput("textarea", id, t ? "כתוב תגובה… (@ כדי לתייג)" : "כתוב הודעה… (@ כדי לתייג)", {
-      rows: t ? 3 : 2, rich: !!t, "data-fk": key,
+      rows: t ? 3 : 2, rich: !!t, "data-fk": key, "data-ctrl-send": t ? "1" : null,
       onkeydown: function (e) {
         if (!pop.hidden && popItems.length) {
           if (e.key === "ArrowDown") { e.preventDefault(); popActive = (popActive + 1) % popItems.length; paintPop(); return; }
@@ -16003,18 +16019,19 @@ function renderThreadBody(s, t) {
           if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); pick(popItems[popActive]); return; }
           if (e.key === "Escape") { e.stopPropagation(); hidePop(); return; }
         }
-        // Enter sends, in a discussion's reply as in a chat; Shift+Enter is a new line. In a discussion's reply Ctrl+Enter is a new line too
-        // (Moshe 25.11.2026: "תגדיר את Ctrl+Enter בתגובה כירידת שורה"): it is passed on as Shift+Enter, so the editor's own new line (with its
-        // hidden passages) makes it. A key held down sends once
-        if (e.key === "Enter" && !e.isComposing && t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
-          e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return;
+        // in a discussion's reply Enter is a new line and Ctrl+Enter sends (Moshe 14.12.2026, replacing 25.11 and 74cceda); only a chat
+        // sends on Enter. The rich box gets Shift+Enter, so the editor's own new line (with its hidden passages) makes it. A key held down sends once
+        if (t && e.key === "Enter" && !e.isComposing && !e.altKey) {
+          if (e.ctrlKey || e.metaKey) { e.preventDefault(); if (!e.repeat) send(); return; }
+          if (!e.shiftKey && ta.rich) { e.preventDefault(); ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); }
+          return;
         }
-        // in a chat too, Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
+        // in a chat Ctrl+Enter is a new line and only Enter sends (Moshe 27.11.2026: "תגדיר שאנטר ישלח את ההודעה, וקונטרול אנטר יוריד שורה",
         // a standing line for every chat). The chat's box is a plain textarea, so the new line is put in here
-        if (e.key === "Enter" && !e.isComposing && !t && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
+        if (e.key === "Enter" && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.shiftKey) {
           e.preventDefault(); ta.setRangeText("\n", ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); return;
         }
-        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey && (!t || !(e.ctrlKey || e.metaKey))) { e.preventDefault(); if (!e.repeat) send(); }
+        if (e.key === "Enter" && !e.isComposing && !e.shiftKey && !e.altKey) { e.preventDefault(); if (!e.repeat) send(); }
       }
     });
     ta.addEventListener("input", updatePop);
@@ -19174,8 +19191,7 @@ function renderThreadBody(s, t) {
           no: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); toast("ההצעה נדחתה"); } });
       });
     }
-    if (GUARD && GUARD.count) out.push({ key: "guard", kind: gName("committee"), title: GUARD.count === 1 ? "דבר אחד לבדיקה" : GUARD.count + " דברים לבדיקה",
-      why: "הודעות ש" + gName("tool") + " או חברי הוועדה סימנו, והצעות ל״" + gName("quote") + "״", open: function () { guardOpen("open"); } });
+    // ועדת רוח האתר is in the side bar, with its count (Moshe 14.12.2026), not here
     return out;
   }
   function decisionsEl(list) {
@@ -19307,9 +19323,6 @@ function renderThreadBody(s, t) {
           K("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, 0, !!STUDY_ON),
           K("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, 0, SLOW_READING),
           K("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, 0, MONTH_LINE)])]),
-      F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
-        K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
-        K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),
       F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
@@ -19886,7 +19899,7 @@ function renderThreadBody(s, t) {
     var rows = [["Ctrl+K", "חיפוש וקפיצה לכל מקום"], ["/", "גם הוא פותח את החיפוש"], ["Alt+→", "חזרה לעמוד הקודם"], ["Alt+←", "קדימה"],
       ["j / k", "ההודעה הבאה / הקודמת, בדיון ובצ'אט"], ["n", "ההודעה הבאה שלא קראת, בתוך דיון"], ["r", "תגובה להודעה המסומנת, או לדיון"],
       ["c", "דיון חדש"], ["g h", "בית המדרש (קודם g, ואחריו h)"], ["g u", "לא נקראו (קודם g, ואחריו u)"], ["g s", "שמורים (קודם g, ואחריו s)"],
-      ["Enter", "שליחה, בתגובה בדיון ובצ'אט"], ["Shift+Enter", "שורה חדשה (בתגובה בדיון גם Ctrl+Enter)"], ["Ctrl+Enter", "פרסום, בכתיבה חדשה"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
+      ["Enter", "שליחה בצ'אט. בתגובה בדיון: שורה חדשה"], ["Shift+Enter", "שורה חדשה"], ["Ctrl+Enter", "שליחה בתגובה בדיון, ופרסום בכתיבה חדשה"], ["Esc", "סגירת חלון או תפריט"], ["?", "החלון הזה"]];
     return h("div", { class: "modal keys-modal", role: "dialog", "aria-modal": "true", "aria-label": "קיצורי מקלדת" },
       h("h3", { text: "קיצורי מקלדת" }),
       h("dl", { class: "keys-list" }, rows.map(function (r) { return [h("dt", null, h("kbd", { text: r[0] })), h("dd", { text: r[1] })]; })),
@@ -21069,12 +21082,45 @@ function renderThreadBody(s, t) {
     ta.setRangeText(md, s, ta.selectionEnd, "end");
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  // the small line that asks a chat's plain box for a link's address: the selected words (or the address itself) are written as [words](address),
+  // which every message already shows as a link
+  function plainLinkAsk(ta) {
+    var s0 = ta.selectionStart, e0 = ta.selectionEnd, words = ta.value.slice(s0, e0).replace(/[\[\]\n]/g, " ").trim();
+    var old = ta.parentNode.querySelector(".rich-ask.plain-link"); if (old) old.remove();
+    var inp = h("input", { type: "text", dir: "ltr", "aria-label": "כתובת הקישור" }); inp.value = "https://";
+    var bar;
+    function end() { bar.remove(); ta.focus(); ta.setSelectionRange(s0, e0); }
+    function go() {
+      var v = inp.value.trim();
+      if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^(https?|otzaria):\/\//i.test(v)) { toast("הכתובת צריכה להתחיל ב-http, ב-https או ב-otzaria."); inp.focus(); return; }
+      if (!/^(https?|otzaria):\/\//i.test(v)) v = "https://" + v;
+      v = v.replace(/\)/g, "%29");
+      if (!URL_OK.test(v) || /^(https?|otzaria):\/\/$/i.test(v)) { toast("הכתובת אינה תקינה."); inp.focus(); return; }
+      bar.remove(); ta.focus();
+      ta.setRangeText(words ? "[" + words + "](" + v + ")" : v, s0, e0, "end");
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    inp.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); go(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); }
+    });
+    bar = h("div", { class: "rich-ask plain-link" }, h("label", null, "קישור", inp),
+      h("button", { class: "btn btn-main sm", type: "button", onclick: go }, "אישור"), h("button", { class: "btn quiet sm", type: "button", onclick: end }, "ביטול"));
+    var at = ta.closest(".ta-wrap") || ta; at.parentNode.insertBefore(bar, at); inp.focus(); inp.select();
+  }
   var FMT_KEYS = { KeyB: "bold", KeyI: "italic", KeyU: "underline", KeyK: "link" };
   document.addEventListener("keydown", function (e) {
     var ta = e.target;
     if (ta && ta.closest && !ta.rich && ta.closest(".rich-ta")) ta = ta.closest(".rich-ta");
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || !ta || !(ta.tagName === "TEXTAREA" || ta.rich) || !FMT_KEYS[e.code]) return;
-    if (!ta.closest || !ta.closest(".composer, .edit-box, .new-card, .qshare") || ta.closest(".dock-panel")) return;
+    // a margin note and its replies take bold only (Yossi, 14.12.2026)
+    if (ta.tagName === "TEXTAREA" && ta.matches && ta.matches(".mn-ta, .mn-rta")) { if (e.code === "KeyB") { e.preventDefault(); e.stopImmediatePropagation(); fmtApply(ta, "bold"); } return; }
+    if (!ta.closest || !ta.closest(".composer, .edit-box, .new-card, .qshare")) return;
+    // a chat's plain box (the page and the side panel): Ctrl+K asks for the address in a small line above the box, and the selected words become
+    // the link (Yossi, 14.12.2026: "קישור מוטמע בטקסט בצ'אט"). The side panel takes no other format keys
+    var chatBox = ta.tagName === "TEXTAREA" && (ta.closest(".dock-panel") || ta.closest("form.composer:not(.panel)"));
+    if (chatBox && e.code === "KeyK") { e.preventDefault(); e.stopImmediatePropagation(); plainLinkAsk(ta); return; }
+    if (ta.closest(".dock-panel")) return;
     e.preventDefault(); e.stopImmediatePropagation(); fmtApply(ta, FMT_KEYS[e.code]);   // inside a writing box Ctrl+K makes a link; elsewhere it still opens the search
   }, true);
   function fmtBar(taId) {
@@ -21309,8 +21355,9 @@ function renderThreadBody(s, t) {
     return t ? t.spaceId : key;
   }
   function attBusy(key) {
-    if (!(ui.att[key] || []).some(function (a) { return a.uploading; })) return false;
-    toast("רגע, הקובץ עוד עולה…");
+    var l = ui.att[key] || [];
+    if (!l.some(function (a) { return a.uploading; })) return false;
+    toast(l.some(function (a) { return a.waitNet; }) ? "הקובץ יעלה כשהחיבור יחזור, ואז אפשר לשלוח." : "רגע, הקובץ עוד עולה…");
     return true;
   }
   // a GIF goes up as it is (its frames would be lost), with its size known like every other picture (b.w, b.h: picBox holds its place)
@@ -21357,6 +21404,28 @@ function renderThreadBody(s, t) {
       toast(e && e.big ? "הקובץ גדול מדי (עד 20MB)." : e && e.unreadable ? "לא הצלחתי לקרוא את התמונה. נסה קובץ JPG או PNG." : "העלאת הקובץ לא הצליחה. נסה שוב.");
     });
   }
+  // a file chosen with no connection: a chip "(יעלה כשהחיבור יחזור)" beside the box (sending waits for it, attBusy), and the file itself
+  // kept in this page only (not saved: a page closed meanwhile drops the chip). attFlush uploads them all when the connection returns
+  function attWait(key, file, hide) {
+    var list = ui.att[key] = ui.att[key] || [];
+    var a = { name: file.name, type: file.type, size: file.size, uploading: true, waitNet: true };
+    try { Object.defineProperty(a, "file", { value: file }); Object.defineProperty(a, "hide", { value: !!hide }); } catch (e) {}
+    if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
+    list.push(a); renderMain();
+    toast("אין חיבור כרגע. הקובץ יעלה לבד כשהחיבור יחזור.");
+  }
+  function attFlush() {
+    if (offlineNow()) return;
+    Object.keys(ui.att || {}).forEach(function (key) {
+      var list = ui.att[key] || [];
+      list.filter(function (a) { return a.waitNet; }).forEach(function (a) {
+        list.splice(list.indexOf(a), 1);
+        if (a.file) uploadAtt(key, a.file, a.hide);
+      });
+    });
+    renderMain();
+  }
+  window.addEventListener("online", function () { setTimeout(attFlush, 2500); });
   // where a file is opened from: inside the post (prototype), or a signed link to Storage (the real site)
   // A picture that the top of the screen cuts through, changing its size as it arrives (its box before it loads is not its size), keeps
   // its bottom where it was: what the member reads is under it. The browser's own anchoring holds the top of what is on the screen, so
@@ -21446,9 +21515,9 @@ function renderThreadBody(s, t) {
   }, true);
   // the page shows what was kept in this browser, with no connection (site/db.js "offline copy"); what needs the network hides while it lasts
   function offlineNow() { return LIVE && !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
-  // without a connection a file cannot be uploaded: the button is not there at all, and comes back with the network (offlineNow, 35-top-bar-boot)
+  // without a connection the button stays: a file chosen then waits beside the box and goes up by itself when the connection returns
+  // (Yossi 14.12.2026; before, the button was hidden while offline)
   function attachBtn(key) {
-    if (offlineNow()) return null;
     var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
@@ -21479,10 +21548,10 @@ function renderThreadBody(s, t) {
   function addFile(key, file, spoil) {
     var hide = (spoil == null ? caretInSpoil(key) : !!spoil) && /^image\//.test(file && file.type || "");
     if (hide) toast("התמונה תוסתר כספוילר, כמו המילים סביבה. העין על התמונה מבטלת.");
-    if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף קבצים כשהחיבור יחזור."); return; }
     // a screen recording pasted (Ctrl+V, a file copied in the explorer) or dragged into the box (Moshe 23.11.2026): the same way as the
     // "סרטון" button, with its checks (20 seconds, 8MB, MP4/WebM/MOV), and only in the member's own chat with עוזר AI
     if (/^video\//.test(file && file.type || "") || /\.(mp4|webm|mov|m4v)$/i.test(file && file.name || "")) {
+      if (offlineNow()) { toast("אין חיבור כרגע. אפשר יהיה לצרף סרטון כשהחיבור יחזור."); return; }
       var vs = space(key);
       if (!vs || !isAiChat(vs)) { toast("סרטון אפשר לצרף רק בצ'אט שלך עם עוזר AI."); return; }
       if (!/^video\//.test(file.type || "")) { try { file = new File([file], file.name, { type: /\.webm$/i.test(file.name) ? "video/webm" : /\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4" }); } catch (e) {} }
@@ -21492,6 +21561,7 @@ function renderThreadBody(s, t) {
     var ft = attType(file);
     if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
+    if (offlineNow()) { attWait(key, file, hide); return; }
     if (LIVE) { uploadAtt(key, file, hide); return; }
     var list = ui.att[key] = ui.att[key] || [];
     if (/^image\//.test(file.type)) {
@@ -21523,8 +21593,8 @@ function renderThreadBody(s, t) {
       // a picture shows itself, small, with the word "תמונה": its file name ("unnamed.jpg") said nothing (Moshe 29.11.2026)
       var pic = /^image\//.test(a.type) && !a.voice, src = pic && (a.thumb || a.data);
       return h("span", { class: "src-chip" + (pic ? " pic-chip" : "") }, a.voice ? h("span", { class: "chip-voice" }, icon("mic"), fmtDur(a.dur) + (a.uploading ? " (עולה…)" : ""))
-        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))
-        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.making ? " (נעשה PDF…)" : a.uploading ? " (עולה…)" : ""),
+        : pic ? h("span", { class: "chip-pic" }, src ? h("img", { src: src, alt: "" }) : null, "תמונה" + (a.waitNet ? " (יעלה כשהחיבור יחזור)" : a.uploading ? " (עולה…)" : ""))
+        : (/pdf/.test(a.type) ? "PDF: " : "קובץ: ") + a.name + (a.waitNet ? " (יעלה כשהחיבור יחזור)" : a.making ? " (נעשה PDF…)" : a.uploading ? " (עולה…)" : ""),
         // a picture can go behind a spoiler too, like hidden words (Yossi 13.11.2026): it shows only to whoever opens it
         /^image\//.test(a.type) && !a.voice ? h("button", { type: "button", class: "chip-spoil", "aria-label": "הסתרת התמונה כספוילר", "aria-pressed": a.spoil ? "true" : "false", title: a.spoil ? "התמונה מוסתרת כספוילר. לחיצה מבטלת" : "הסתרת התמונה כספוילר",
           onclick: function () { if (a.spoil) delete a.spoil; else a.spoil = true; renderMain(); } }, icon(a.spoil ? "eyeOff" : "eye"), a.spoil ? "מוסתרת" : "הסתרה") : null,
@@ -21688,7 +21758,10 @@ function renderThreadBody(s, t) {
           copy.style.cssText = "position:relative;top:" + (-(A4M + y0)) + "px;left:0;width:" + A4W + "px;padding:" + A4M + "px;box-sizing:border-box;background:#fff;color:#1a1a1a;direction:rtl;text-align:right";
           var win = h("div", { style: "position:absolute;top:0;left:-10000px;width:" + A4W + "px;height:" + hh + "px;overflow:hidden;background:#fff" }, copy);
           document.body.appendChild(win);
-          return window.html2canvas(win, { scale: k, backgroundColor: "#ffffff", logging: false }).then(function (part) {
+          // only the page's window and the styles are copied for the picture: html2canvas copies the whole document for every page, and
+          // the site's page made a short Word file take more than a minute, the message waiting all along (Yossi 14.12.2026)
+          var keep = function (el) { return el === document.head || document.head.contains(el) || el.contains(win) || win.contains(el); };
+          return window.html2canvas(win, { scale: k, backgroundColor: "#ffffff", logging: false, ignoreElements: function (el) { return !keep(el); } }).then(function (part) {
             win.remove();
             var c = document.createElement("canvas"); c.width = A4W * k; c.height = A4H * k;
             var ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
@@ -21706,7 +21779,9 @@ function renderThreadBody(s, t) {
   // made stays a Word file only, as before. It never stops the message: the Word file is already up
   function docxPdfAtt(key, a, blob) {
     a.making = true; renderMain();
-    return blob.arrayBuffer().then(docxToPdf).then(function (pdf) {
+    // two minutes at most: after that the Word file goes alone, as a Word file only, and the message is not held any longer
+    var late = new Promise(function (ok, no) { setTimeout(function () { no(new Error("slow")); }, 120000); });
+    return Promise.race([blob.arrayBuffer().then(docxToPdf), late]).then(function (pdf) {
       if (pdf.size > MAX_FILE) throw new Error("big");
       return window.LADAAT_DB.uploadFile(attSpace(key), pdf, "application/pdf").then(function (path) { a.pdf = path; a.pdfSize = pdf.size; });
     }).catch(function () {}).then(function () { delete a.making; delete a.uploading; renderMain(); });
@@ -24025,6 +24100,7 @@ function renderThreadBody(s, t) {
       // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
       [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
       [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
+      [function (b) { return b.type === "submit" && b.closest("form.composer.panel"); }, "שליחה", "Ctrl+Enter"],
       [function (b) { return b.type === "submit" && b.closest("form.composer") && !b.closest(".new-card"); }, "שליחה", "Enter"],
       [function (b) { return b.type === "submit" && b.closest(".new-card"); }, "פרסום", "Ctrl+Enter"],
       [function (b) { return b.id === "searchbtn"; }, "חיפוש", "Ctrl+K"],
@@ -24089,7 +24165,7 @@ function renderThreadBody(s, t) {
     if (!GUARD || !LIVE || !state.me || GUARD.me !== undefined || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
     GUARD.me = false;
     // a committee member's side bar is drawn at once: guardCount draws only when the count changes, and with nothing waiting it stays 0 (QA 12.11.2026)
-    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) { if (!isAdmin()) renderSide(); guardCount(); } }, function () {});
+    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) { renderSide(); guardCount(); } }, function () {});
   }
   function guardCount() { guardRpc("guard_open_count").then(function (n) { var was = GUARD.count; GUARD.count = n || 0; if (was !== GUARD.count) render(); }, function () {}); }
   function guardLoad() {
@@ -25041,11 +25117,18 @@ function renderThreadBody(s, t) {
   // area is drawn as the pointer goes, and letting go chooses it (the click that follows a drag is not a choice of a place)
   ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
     window.addEventListener(type, function (e) {
+      // the release of a drag that marked an area is still the marking: its mouseup and click never reach the page under it, which took the
+      // cursor from the box (Yossi 14.12.2026: "סימון קטע לא נותן לכתוב מה לא עובד")
+      if (bf.eat && (type === "mouseup" || type === "click" || type === "dblclick")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (type === "click") { bf.eat = false; bfInput.focus({ preventScroll: true }); }
+        return;
+      }
       // (the guided tour's own buttons, "הבא", "הקודם", "דילוג", always work: the tour is never stuck behind the marking; Moshe 25.11.2026)
       if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui, #tour .tour-card button"))) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (type === "pointerdown" && e.button === 0) { bf.drag = { x: e.clientX, y: e.clientY }; bf.dragged = false; }
-      if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) bfChooseArea(a); else if (bf.dragged) { bfArea.hidden = true; } }
+      if (type === "pointerup" && bf.drag) { var a = bf.dragged ? bfRect(bf.drag, e) : null; bf.drag = null; if (a && a.w >= 12 && a.h >= 12) { bf.eat = true; setTimeout(function () { bf.eat = false; }, 600); bfChooseArea(a); } else if (bf.dragged) { bfArea.hidden = true; } }
       if (type === "click") { if (bf.dragged) { bf.dragged = false; return; } var el = bfTarget(e.target); if (el) bfChoose(el); }
     }, true);
   });
@@ -25286,7 +25369,9 @@ function renderThreadBody(s, t) {
           // kept on this computer until it is sent (Moshe 6.12.2026), also if the page closes: sent by itself when the connection returns,
           // or at the next visit (bfShotsLater). Not with "לא לשמור כאן" (site/db.js shotKeep), where it lives in this page only, as before
           var kept = window.LADAAT_DB.shotKeep ? window.LADAAT_DB.shotKeep(place, b).catch(function () { return false; }) : Promise.resolve(false);
-          kept.then(function (k) { if (state.me === me) bfUnsent(b, up, k, place); });
+          // kept here: no alarm. It goes by itself (bfShotsLater), the report itself is already in (Yossi 14.12.2026: "הדיווח לא נשלח"
+          // came back again and again). Only a picture that could not be kept asks for "לנסות שוב"
+          kept.then(function (k) { if (state.me !== me) return; if (k) bfShotsSoon(); else bfUnsent(b, up, k, place); });
         });
     }, function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); });
   }
@@ -25306,6 +25391,18 @@ function renderThreadBody(s, t) {
   }
   // the pictures that waited on this computer go when the connection returns, and once a little after every visit begins
   function bfShotsLater() { if (LIVE && state.me && window.LADAAT_DB.shotsRetry) window.LADAAT_DB.shotsRetry().catch(function () {}); }
+  // a picture kept here is tried again every two minutes while the page is open, up to an hour: the browser can say it is online
+  // while the upload still fails, so the "online" event alone is not enough
+  var bfSoon = null;
+  function bfShotsSoon() {
+    if (bfSoon) return;
+    var n = 0;
+    bfSoon = setInterval(function () {
+      if (++n > 30) { clearInterval(bfSoon); bfSoon = null; return; }
+      if (!LIVE || !state.me || !window.LADAAT_DB.shotsRetry) return;
+      window.LADAAT_DB.shotsRetry().catch(function () {});
+    }, 120000);
+  }
   window.addEventListener("online", function () { setTimeout(bfShotsLater, 3000); });
   setTimeout(bfShotsLater, 25000);
   // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
@@ -26513,6 +26610,7 @@ function renderThreadBody(s, t) {
       paintOffline();
       paintSendMarks();
       if (!on && state.me) toast("החיבור חזר, והאתר עודכן.");
+      if (!on && typeof attFlush === "function") attFlush();   // files chosen without a connection go up now (29)
     };
     // the member's words that could not go where they were written (the message was edited meanwhile elsewhere, or the discussion or
     // place is gone): back to the drafts, never lost. A discussion that still exists keeps them in its reply box; otherwise they become

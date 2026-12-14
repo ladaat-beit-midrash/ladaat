@@ -248,6 +248,7 @@
       // the format bar: its buttons already carry their key in the title ("מודגש · Ctrl+B")
       [function (b) { return b.closest(".fmt-bar") && /(Ctrl|Alt)\+\S+/.test(b.getAttribute("title") || ""); }, function (b) { return b.getAttribute("aria-label"); }, function (b) { return (b.getAttribute("title") || "").match(/(Ctrl|Alt)\+\S+/)[0]; }],
       [function (b) { return b.type === "submit" && b.closest(".chat-panel form.composer, .dock-panel form.composer"); }, "שליחה", "Enter"],
+      [function (b) { return b.type === "submit" && b.closest("form.composer.panel"); }, "שליחה", "Ctrl+Enter"],
       [function (b) { return b.type === "submit" && b.closest("form.composer") && !b.closest(".new-card"); }, "שליחה", "Enter"],
       [function (b) { return b.type === "submit" && b.closest(".new-card"); }, "פרסום", "Ctrl+Enter"],
       [function (b) { return b.id === "searchbtn"; }, "חיפוש", "Ctrl+K"],
