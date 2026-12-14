@@ -16,3 +16,7 @@ Night 13.12: Moshe told me to unarchive the brain team (9 sessions revived; the 
 
 **Why:** credits; he wants evidence before more building.
 **How to apply:** after 14.12 evening, return to economize mode unless Moshe extends. Decide model-vs-code from the measured comparison, and report to him in one line. See [[ladaat-credit-pacing]].
+
+13.12.2026 19:10: the night/day mandate ended (week reset). Moshe: "כעת אל תתפרע על הייצור של הסוכן החכם. תחסוך עליו בקרדיטים ממש!" - the Torah brain is back to economy: only the integrator, code-only, no staging runs, no subagents; other AI depts rest until Moshe says otherwise. Live is ai 132 (d3f4cd8). Staging and live share one Gemini key/quota, so test runs eat members' writer quota until Moshe gives a separate staging key.
+
+Night 14.12.2026 (Moshe asleep): normal pace, stop all at 15% weekly. Design (c433f15e) fixes count-calm first-visit (16 changes blocked deploy c), then Word->PDF in browser (option א) + files via the worker + NetFree request text. Deploy without waiting only what Moshe already approved (badges, mic, notifications grouped with count, swipe-to-quote, home screen, PDF offline, presence "משוער"); anything new waits for morning with a screenshot. AI brain rests.

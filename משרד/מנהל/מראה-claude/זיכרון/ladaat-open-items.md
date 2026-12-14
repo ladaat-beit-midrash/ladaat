@@ -79,3 +79,5 @@ Decided 15.11: keep the taskbar badge number. Graduated permissions for new memb
 Related: [[manager-only-channel]], [[ladaat-zero-cost-model]].
 
 - 6.12 (סריקת צוות המודלים): בעתיד, לפני 500 חברים, להחליף את האזנת realtime של כל חבר לכל הטבלאות בלי מסנן (site/db.js:2149) בשידור לפי מקום או במסנן לפי חבר. זה עומס RLS כבד. לא דחוף ב-26 חברים.
+
+14.12.2026 - Moshe asked to be reminded later (not now): (a) GitHub two-factor authentication before entering the backup keys; (b) check the Cerebras account billing tab (402, balance used up; our code has no auto-charge). He said he'd enter the GitHub backup keys "tomorrow" (14-15.12).
