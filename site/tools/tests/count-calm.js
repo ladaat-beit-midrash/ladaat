@@ -24,27 +24,37 @@ const results = []; const ok = (c, what, more) => { results.push(!!c); console.l
       await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[Object.keys(files).find((n) => n.endsWith(".css"))] }));
     }
     await ctx.addInitScript(() => {
-      window.__ck = []; window.__ls = [];
+      window.__ck = []; window.__ckAt = []; window.__ls = []; window.__rel = 0;
+      // when the circles were let go (html.ck-wait removed); when each pushed message reached the page is read from its socket (below)
+      let held = false; new MutationObserver(() => { const w = !!document.documentElement && document.documentElement.classList.contains("ck-wait"); if (w) held = true; else if (held && !window.__rel) window.__rel = Date.now(); }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"] });
       const seen = () => document.documentElement.classList.contains("ck-wait") ? "" : [...document.querySelectorAll("[data-ck]")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden").map((e) => e.getAttribute("data-ck") + "=" + e.textContent.trim()).join(" ");
       // a value counts when it stood for 200 ms: a number rolling to its new value passes its steps in 420 ms, and those are one change
-      let st = null; const rec = () => { const v = seen(), l = window.__ck[window.__ck.length - 1]; if (l === undefined ? v !== "" : l !== v) window.__ck.push(v); };
-      const snap = () => { clearTimeout(st); st = setTimeout(rec, 200); };
+      let st = null, first = 0; const rec = () => { const v = seen(), l = window.__ck[window.__ck.length - 1], at = first; st = null; first = 0; if (l === undefined ? v !== "" : l !== v) { window.__ck.push(v); window.__ckAt.push(at); } };
+      const snap = () => { if (!st) first = Date.now(); clearTimeout(st); st = setTimeout(rec, 200); };
       new MutationObserver(snap).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["class", "style"] });
       try { new PerformanceObserver((l) => l.getEntries().forEach((e) => { if (!e.hadRecentInput && e.value > 0.05) window.__ls.push(Math.round(e.value * 1000) / 1000); })).observe({ type: "layout-shift", buffered: true }); } catch (e) {}
     });
     for (const visit of ["first visit", "a return"]) {
-      const pg = await ctx.newPage(); await pg.goto(U + "/", { waitUntil: "load" });
+      // a message pushed while the circles were held may still reach the page after they were let go, when the machine is busy (the deploy
+      // check runs many at once): that one is a real live change, and rolls
+      const pg = await ctx.newPage(), arr = {};
+      pg.on("websocket", (ws) => ws.on("framereceived", (fr) => { const m = typeof fr.payload === "string" && fr.payload.match(/ck-push-\d+/); if (m && !arr[m[0]]) arr[m[0]] = Date.now(); }));
+      await pg.goto(U + "/", { waitUntil: "load" });
       // while the page is still arriving, new messages come in, one after another (as the stages of a real load change the numbers)
       await pg.waitForFunction(() => document.querySelector("[data-ck]"), null, { timeout: 15000 }).catch(() => {});
       // only while the circles are still held (html.ck-wait): a message that comes after they appeared is a real live change, and rolls
       let pushed = 0, held = false;
-      for (let i = 0; i < 4; i++) { if (!(await pg.evaluate(() => document.documentElement.classList.contains("ck-wait")))) break; held = true; await fetch(U + "/debug/push").catch(() => {}); pushed++; await wait(120); }
+      for (let i = 0; i < 4; i++) { if (!(await pg.evaluate(() => document.documentElement.classList.contains("ck-wait")))) break; held = true; await fetch(U + "/debug/push?text=" + encodeURIComponent("הודעה חיה ck-push-" + i)).catch(() => {}); pushed++; await wait(120); }
       await wait(8000);
       // a number rolling to its value shows its steps: only the values it rested on count
-      const r = await pg.evaluate(() => ({ ck: window.__ck, ls: window.__ls }));
+      const r = await pg.evaluate(() => ({ ck: window.__ck, ckAt: window.__ckAt, ls: window.__ls, rel: window.__rel }));
       ok(held || r.ck.length <= 1, visit + ": the circles are held while the page arrives (html.ck-wait; " + pushed + " messages pushed meanwhile)");
-      const changes = r.ck.filter((v, i) => v !== "" || i > 0).length;
-      ok(changes <= 1, visit + ": the count circles appear once and stay (" + changes + " changes)", r.ck.slice(0, 6).join(" | "));
+      // a pushed message that reached the page only after the circles were let go: what changed from then on is that live change, and may
+      // be one more (its roll); before it, still once. No such late message: once, as always
+      const late = r.rel ? Object.values(arr).filter((t) => t >= r.rel).sort((a, b) => a - b)[0] : 0;
+      const counted = r.ck.map((v, i) => ({ v, i, at: r.ckAt[i] })).filter((c) => c.v !== "" || c.i > 0);
+      const changes = late ? counted.filter((c) => c.at < late).length : counted.length, liveAfter = late ? counted.filter((c) => c.at >= late).length : 0;
+      ok(changes <= 1 && liveAfter <= 1, visit + ": the count circles appear once and stay (" + changes + " changes" + (late ? ", and " + liveAfter + " from a message that came after they appeared" : "") + ")", r.ck.slice(0, 6).join(" | "));
       ok(r.ls.length <= 1, visit + ": the page does not jump while it arrives (" + r.ls.length + " big shifts)", r.ls.join(", "));
       await pg.close();
     }
