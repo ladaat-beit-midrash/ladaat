@@ -295,7 +295,9 @@
     if (el.classList.contains("bubble")) return er.top + er.height / 2 - (sr.top + sc.clientHeight / 2);
     var nav = sc.querySelector(".thread-nav"), top = sr.top + (nav && nav.offsetParent ? nav.offsetHeight : 0) + 12;
     // and the discussion's floating title (#lx-bar, 01-core-switches), so the message is not hidden under it (the site review 24.11.2026, item 3)
-    var ttl = document.querySelector("#lx-bar.on .lx-ttl"); if (ttl) top += ttl.offsetHeight;
+    // Counted when the discussion has its title (as #lx-bar turns "on"), not by "on" itself: the strip is turned on only after the page is
+    // drawn, so the landing inside the animated page change (preLand) left it out and the hold then moved the message 41 px (jumps.js A)
+    var ttl = sc.querySelector(".thread-title h2") && document.querySelector("#lx-bar .lx-ttl"); if (ttl) top += ttl.offsetHeight;
     return er.top - top;
   }
   function flash(id, instant, tries) {

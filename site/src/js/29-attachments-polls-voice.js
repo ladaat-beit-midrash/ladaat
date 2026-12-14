@@ -13,6 +13,15 @@
     toast("רגע, הקובץ עוד עולה…");
     return true;
   }
+  // a GIF goes up as it is (its frames would be lost), with its size known like every other picture (b.w, b.h: picBox holds its place)
+  function gifSize(file) {
+    return new Promise(function (ok) {
+      var img = new Image(), src = URL.createObjectURL(file);
+      img.onload = function () { URL.revokeObjectURL(src); if (img.naturalWidth && img.naturalHeight) { file.w = img.naturalWidth; file.h = img.naturalHeight; } ok(file); };
+      img.onerror = function () { URL.revokeObjectURL(src); ok(file); };
+      img.src = src;
+    });
+  }
   function shrinkImage(file, max) {
     return new Promise(function (ok, no) {
       var img = new Image(), src = URL.createObjectURL(file);
@@ -36,7 +45,7 @@
     if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
     if (hide && /^image\//.test(file.type)) a.spoil = true;
     list.push(a); renderMain();
-    var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : Promise.resolve(file), sent = null;
+    var ready = /^image\//.test(file.type) && !/gif/.test(file.type) ? shrinkImage(file, 2000) : /gif/.test(file.type) ? gifSize(file) : Promise.resolve(file), sent = null;
     ready.then(function (blob) {
       if (blob.size > MAX_FILE) throw { big: true };
       a.type = blob.type || a.type; a.size = blob.size; sent = blob;
@@ -233,7 +242,10 @@
     if (!p.files || !p.files.length) return null;
     return h("div", { class: "atts" }, p.files.map(function (a) {
       if (/^image\//.test(a.type)) {
-        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: picBox(a) }), a));
+        // a picture with no size kept (a GIF before 14.12.2026) holds its name's line until it has loaded: when its address came, the line
+        // fell to 2 px and every message under it moved up, then down again as it loaded (jumps.js D: 8 such pictures, 211 px for a frame)
+        var box = picBox(a), keepLine = box ? null : function (e) { e.target.style.minHeight = ""; };
+        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: keepLine, onerror: keepLine }), a));
         if (picSize) picSize.observe(im.firstChild);
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }

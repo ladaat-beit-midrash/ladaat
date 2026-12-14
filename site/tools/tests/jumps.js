@@ -80,14 +80,19 @@ function jumps(rec, fromVisible) {
     route.fulfill({ contentType: "image/jpeg", body: IMG, headers: { etag: '"x"' } });
   };
   await ctx.route(/\/storage\/v1\/object\/sign\//, imgRoute);
-  // OLD=1: the site's script and style as they are in HEAD (before this fix), for the same measurement
+  // OLD=1: the site's script and style as they are in HEAD (before this fix), for the same measurement. In every context of the test:
+  // C and D open contexts of their own, and until 14.12.2026 they measured whatever build lay in site/public instead (jumps D failed on it)
+  let useCode = async () => {};
   if (process.env.OLD || process.env.KIKAR) {
     const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js"));
     const k = process.env.KIKAR ? fs.readFileSync(process.env.KIKAR, "utf8") : require("child_process").execFileSync("git", ["show", "HEAD:kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 });
     const files = splitPage(k, padFor(k)).files, js = Object.keys(files).find((n) => n.endsWith(".js")), css = Object.keys(files).find((n) => n.endsWith(".css"));
-    await ctx.route(/\/app\/kikar\.[0-9a-f]+\.js$/, (r) => r.fulfill({ contentType: "text/javascript", body: files[js] }));
-    await ctx.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[css] }));
+    useCode = async (c) => {
+      await c.route(/\/app\/kikar\.[0-9a-f]+\.js$/, (r) => r.fulfill({ contentType: "text/javascript", body: files[js] }));
+      await c.route(/\/app\/kikar\.[0-9a-f]+\.css$/, (r) => r.fulfill({ contentType: "text/css", body: files[css] }));
+    };
   }
+  await useCode(ctx);
   await ctx.addInitScript(PROBE);
   ctx.on("page", async (p) => { try { const c = await ctx.newCDPSession(p); await c.send("Emulation.setFocusEmulationEnabled", { enabled: true }); } catch (e) {} });
   const out = {};
@@ -110,7 +115,7 @@ function jumps(rec, fromVisible) {
   if (WHICH === "c" || WHICH === "all") {
     // C. a cold arrival: the site opened straight on the link (from the mail, or the bell in another tab), fonts and data still on their way
     const ctx2 = await b.newContext({ viewport: { width: 1440, height: 860 }, serviceWorkers: "block" });
-    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute);
+    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute); await useCode(ctx2);
     await ctx2.addInitScript(PROBE);
     const pg = await ctx2.newPage();
     await pg.goto(U + "/#m-" + data.target, { waitUntil: "commit" }); await wait(10000);
@@ -122,7 +127,7 @@ function jumps(rec, fromVisible) {
   if (WHICH === "d" || WHICH === "all") {
     // D. a returning member: the offline copy opens first, the server answers 0.4-1.5 s late; then the link: the site opened straight on the link (from the mail, or the bell in another tab), fonts and data still on their way
     const ctx2 = await b.newContext({ viewport: { width: 1440, height: 860 }, serviceWorkers: "block" });
-    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute);
+    await ctx2.route(/\/storage\/v1\/object\/sign\//, imgRoute); await useCode(ctx2);
     await ctx2.addInitScript(PROBE);
     const warm = await ctx2.newPage(); await warm.goto(U + "/", { waitUntil: "load" }); await wait(6000); await warm.close();
     await ctx2.route(/\/rest\/v1\//, async (route) => { await wait(400 + Math.random() * 1100); route.continue(); });
