@@ -34,7 +34,7 @@ function step(name, file, args, env, mins) {
 const tests = (f) => path.join(ROOT, "site", "tools", "tests", f);
 
 // a build, so site\public holds the page's files (the jumps and scrolling tests swap in the script and style of the last commit)
-step("בנייה", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "site", "build.ps1")]);
+step("בנייה", process.platform === "win32" ? "powershell.exe" : "pwsh", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "site", "build.ps1")]);
 if (!DEPLOY) step("בדיקות בדפדפן מול אתר הבדיקה (run.js)", process.execPath, [path.join(__dirname, "run.js")]);
 step("בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)", process.execPath, [tests("jumps.js"), "all"], { OLD: "1" });
 // fast scrolling (the loading and search department, 23.11.2026): the chat panel, a discussion, the forum list and the home page, with the

@@ -22,10 +22,10 @@ if (-not $env:CLOUDFLARE_API_TOKEN -and (Test-Path -LiteralPath $cfTok)) {
   # the account the site lives in (not a secret: it is in every dashboard address), so wrangler need not list the token's accounts
   if (-not $env:CLOUDFLARE_ACCOUNT_ID) { $env:CLOUDFLARE_ACCOUNT_ID = "60a15d969dd089122a04f16a4b7ee280" }
 }
-$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
+if ($env:OS -eq "Windows_NT") { $env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User") }
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path -Parent $PSScriptRoot
-$temp = Join-Path $root "משרד\זמני"
+$temp = Join-Path $root "משרד/זמני"
 # every stop of a deploy is kept in one file (the manager, 27.11.2026: two deploys stopped, the retry passed, and nothing was left to read).
 # predeploy.js writes there the whole output of each check that failed; here, a line for any other stop (the gate, the upload, the check
 # after it). Set once by the outer run, so the clean copy's inner run (its own folder, removed afterwards) writes to the same file
@@ -53,7 +53,7 @@ function Tidy {
 }
 
 function SpaceCheck {
-  $free = (Get-PSDrive -Name C).Free
+  $free = (Get-PSDrive -Name $(if ($env:OS -eq "Windows_NT") { "C" } else { "/" })).Free
   $mb = [math]::Round($free / 1MB)
   if ($free -lt 500MB) { throw "אין מספיק מקום פנוי בכונן C: נשארו רק $mb MB. כדי להעלות את האתר צריך לפחות 500 MB. כדאי לרוקן את סל המחזור ולמחוק קבצים גדולים שאינם נחוצים, ואז לנסות שוב." }
   if ($free -lt 1.5GB) { Write-Warning "נשאר מעט מקום בכונן C: $mb MB. ההעלאה ממשיכה, אבל כדאי לפנות מקום בקרוב." }
@@ -69,10 +69,10 @@ function E2E {
     Write-Warning "הבדיקות בדפדפן דולגו (-SkipE2E). זה רק לחירום: האתר עולה בלי שנבדק שהזרימות העיקריות עובדות. אחר כך הרץ: node site\tools\e2e\run.js --no-staging"
     return
   }
-  $e2e = Join-Path $root "site\tools\e2e"
-  if (-not (Test-Path -LiteralPath (Join-Path $e2e "node_modules\playwright-core"))) {
+  $e2e = Join-Path $root "site/tools/e2e"
+  if (-not (Test-Path -LiteralPath (Join-Path $e2e "node_modules/playwright-core"))) {
     Push-Location $e2e
-    try { & "C:\Program Files\nodejs\npm.cmd" install --no-audit --no-fund 2>&1 | Out-Null } finally { Pop-Location }
+    try { & $(if ($env:OS -eq "Windows_NT") { "C:\Program Files\nodejs\npm.cmd" } else { "npm" }) install --no-audit --no-fund 2>&1 | Out-Null } finally { Pop-Location }
   }
   # the flows, the tour and quick privacy side by side; with -FromHead also the build and the gate of the clean copy ($wt), in the same run
   $a = @()
@@ -92,12 +92,12 @@ if ($FromHead) {
     if ($LASTEXITCODE -ne 0) { throw "the clean copy of the last commit could not be made" }
     if ($SkipE2E) {
       Write-Warning "הבדיקות בדפדפן דולגו (-SkipE2E). זה רק לחירום: האתר עולה בלי שנבדק שהזרימות העיקריות עובדות. השער כן רץ."
-      & node (Join-Path $root "site\tools\e2e\predeploy.js") --wt $wt --gate-only
+      & node (Join-Path $root "site/tools/e2e/predeploy.js") --wt $wt --gate-only
       if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
     } else { E2E }
-    & (Join-Path $wt "site\deploy.ps1") -E2EDone -GateDone
+    & (Join-Path $wt "site/deploy.ps1") -E2EDone -GateDone
     if ($LASTEXITCODE -ne 0) { throw "ההעלאה לאתר החי נכשלה (ראה למעלה)" }
-    & node (Join-Path $root "site\tools\e2e\live-check.js") $wt
+    & node (Join-Path $root "site/tools/e2e/live-check.js") $wt
     if ($LASTEXITCODE -ne 0) { throw "האתר עלה, אבל הבדיקה שאחרי ההעלאה לא עברה (ראה למעלה). כדאי לבדוק את האתר החי עכשיו." }
   }
   finally {
@@ -113,9 +113,9 @@ E2E
 # build first: the checker reads site\public. -GateDone: the clean copy was already built and checked (predeploy.js --wt), only the upload is left
 if (-not $GateDone) {
   & (Join-Path $PSScriptRoot "build.ps1") | Out-Null
-  & node (Join-Path $PSScriptRoot "tools\gate.js")
+  & node (Join-Path $PSScriptRoot "tools/gate.js")
   if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
 }
 Push-Location $PSScriptRoot
-try { & "C:\Program Files\nodejs\npx.cmd" --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line } }
+try { & $(if ($env:OS -eq "Windows_NT") { "C:\Program Files\nodejs\npx.cmd" } else { "npx" }) --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line } }
 finally { Pop-Location }

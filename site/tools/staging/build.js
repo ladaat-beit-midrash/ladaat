@@ -5,7 +5,7 @@
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const { STAGING, PRODUCTION, api, ROOT } = require("./api");
 const SITE = path.join(ROOT, "site"), OUT = path.join(SITE, "public-staging");
-const GIT = "C:\\Program Files\\Git\\cmd\\git.exe";
+const GIT = process.platform === "win32" ? "C:\\Program Files\\Git\\cmd\\git.exe" : "git";
 
 (async () => {
   const keys = await api(STAGING, "/api-keys?reveal=false");

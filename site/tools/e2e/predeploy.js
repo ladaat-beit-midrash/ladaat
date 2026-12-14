@@ -58,7 +58,7 @@ function keepFailure(bad) {
   // fast, so a busy processor fails them: the tour (three browsers here) starts only after the gate (27.11.2026: two deploys stopped on it).
   // run.js and privacy wait mostly on staging over the network, and run beside the gate from the start
   const gateDone = WT ? (async () => {
-    const b = await job("בנייה של העותק הנקי", "powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(WT, "site", "build.ps1")], { cwd: WT, mins: 3 });
+    const b = await job("בנייה של העותק הנקי", process.platform === "win32" ? "powershell.exe" : "pwsh", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(WT, "site", "build.ps1")], { cwd: WT, mins: 3 });
     if (!b.ok) return b;
     return job("השער (gate.js)", process.execPath, [path.join(WT, "site", "tools", "gate.js")], { cwd: WT, mins: 4 });
   })() : Promise.resolve(null);

@@ -39,8 +39,8 @@ if (!failed.length && check.status) problems.push("הבודק לא רץ: " + (ch
 if (fresh.length) problems.push("הבודק מצא כשל חדש:\n  " + fresh.join("\n  "));
 if (process.argv.includes("--list")) { console.log(failed.join("\n")); process.exit(0); }
 
-const git = "C:\\Program Files\\Git\\cmd\\git.exe";
-if (fs.existsSync(git)) {
+const git = process.platform === "win32" ? "C:\\Program Files\\Git\\cmd\\git.exe" : "git";
+if (process.platform !== "win32" || fs.existsSync(git)) {
   const keys = run(git, ["grep", "--cached", "-I", "-l", "-E", "sbp_[a-z0-9]{20,}|eyJ[A-Za-z0-9_-]{20,}\\.eyJ|sk-ant-[A-Za-z0-9_-]{20,}|AIza[A-Za-z0-9_-]{30,}"]);
   const hit = (keys.stdout || "").split("\n").filter(Boolean);
   if (hit.length) problems.push("נראה שיש מפתח בקבצים שב-git:\n  " + hit.join("\n  "));

@@ -35,7 +35,7 @@ const SQL = `select json_build_object(
 ) j;`;
 
 function ps(args) {
-  const r = spawnSync("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 180000 });
+  const r = spawnSync(process.platform === "win32" ? "powershell" : "pwsh", ["-NoProfile", "-ExecutionPolicy", "Bypass", ...args], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 180000 });
   return (r.stdout || "").trim();
 }
 

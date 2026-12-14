@@ -17,7 +17,8 @@
 // Target time: under 3 minutes (a staging deploy is about 40 seconds, the tests 1-2 minutes).
 const path = require("path"), crypto = require("crypto"), { spawnSync } = require("child_process");
 // npx itself, run by node with no shell in between (npx.cmd through a shell broke on the space in "Program Files")
-const NPX_CLI = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+// on Linux npm sits in <prefix>/lib/node_modules, beside bin/node
+const NPX_CLI = ((d) => [path.join(d, "node_modules", "npm", "bin", "npx-cli.js"), path.join(d, "..", "lib", "node_modules", "npm", "bin", "npx-cli.js")].find((f) => require("fs").existsSync(f)) || path.join(d, "node_modules", "npm", "bin", "npx-cli.js"))(path.dirname(process.execPath));
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const L = require("./lib.js");
 // the general forum on staging ("בית המדרש"), found by its slug at the start (6.12.2026: after a restore from the live backup the fixed id was gone)

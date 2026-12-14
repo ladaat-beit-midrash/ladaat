@@ -2,7 +2,7 @@
 # the same page, with the database connection added. Run it again after every change in site\src.
 $root = Split-Path -Parent $PSScriptRoot
 # kikar.html is a generated file: the parts are edited in site\src and stitched here first (site\src\assemble.mjs)
-& node (Join-Path $PSScriptRoot "src\assemble.mjs")
+& node (Join-Path $PSScriptRoot "src/assemble.mjs")
 if ($LASTEXITCODE -ne 0) { throw "assembling kikar.html from site\src failed" }
 $src = [IO.File]::ReadAllText((Join-Path $root "kikar.html"))
 $out = Join-Path $PSScriptRoot "public"
@@ -35,15 +35,15 @@ Copy-Item (Join-Path $PSScriptRoot "config.js"), (Join-Path $PSScriptRoot "db.js
 $mediaOut = Join-Path $out "media"
 New-Item -ItemType Directory -Force $mediaOut | Out-Null
 if (Test-Path (Join-Path $mediaOut "media")) { Remove-Item (Join-Path $mediaOut "media") -Recurse -Force }
-Copy-Item (Join-Path $root "media\*") $mediaOut -Recurse -Force
+Copy-Item (Join-Path $root "media/*") $mediaOut -Recurse -Force
 # the app files: the icon, the manifest that lets the browser install the site as an app, and its minimal service worker (it stores nothing)
-if (Test-Path (Join-Path $PSScriptRoot "pwa")) { Copy-Item (Join-Path $PSScriptRoot "pwa\*") $out -Force }
+if (Test-Path (Join-Path $PSScriptRoot "pwa")) { Copy-Item (Join-Path $PSScriptRoot "pwa/*") $out -Force }
 # the service worker keeps the app's shell for use without a connection (site\pwa\sw.js); its version is a fingerprint of the page and
 # its scripts, so every upload that changes them is a new version that replaces the kept copy, and a build that changes nothing keeps it
 $swPath = Join-Path $out "sw.js"
 if (Test-Path $swPath) {
   $sha = [Security.Cryptography.SHA256]::Create()
-  $bytes = [Text.Encoding]::UTF8.GetBytes($page + [IO.File]::ReadAllText((Join-Path $out "db.js")) + [IO.File]::ReadAllText((Join-Path $out "config.js")) + [IO.File]::ReadAllText((Join-Path $PSScriptRoot "pwa\sw.js")))
+  $bytes = [Text.Encoding]::UTF8.GetBytes($page + [IO.File]::ReadAllText((Join-Path $out "db.js")) + [IO.File]::ReadAllText((Join-Path $out "config.js")) + [IO.File]::ReadAllText((Join-Path $PSScriptRoot "pwa/sw.js")))
   $ver = (($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString("x2") }) -join "").Substring(0, 12)
   $sw = [IO.File]::ReadAllText($swPath).Replace("__LADAAT_BUILD__", $ver)
   [IO.File]::WriteAllText($swPath, $sw, (New-Object Text.UTF8Encoding $false))
@@ -52,6 +52,6 @@ if (Test-Path $swPath) {
 if (Test-Path (Join-Path $PSScriptRoot "_headers")) { Copy-Item (Join-Path $PSScriptRoot "_headers") $out -Force }
 # a faster opening (18.11.2026): the style and the script move to their own files, public\app\kikar.<fingerprint>.css/.js, without comment
 # lines; the pages keep only their HTML, and the service worker is told the two names (site\tools\page-split.js)
-& node (Join-Path $PSScriptRoot "tools\page-split.js") $out (Join-Path $root "kikar.html")
+& node (Join-Path $PSScriptRoot "tools/page-split.js") $out (Join-Path $root "kikar.html")
 if ($LASTEXITCODE -ne 0) { throw "splitting the page into its files failed" }
 "built: " + (Join-Path $out "index.html")

@@ -7,10 +7,14 @@
 #   & .\site\set-gemini.ps1 -Staging   the live site and the staging project too
 # At the end the functions that use Gemini (ai, related) are deployed again on the live site, so they take the new key at once.
 param([switch]$Staging, [switch]$NoDeploy)
-Add-Type -AssemblyName System.Windows.Forms
+# Windows: message boxes. Elsewhere (the cloud, Linux) the messages are printed, and the key may come from LADAAT_NEW_GEMINI_KEY
+$onWin = $env:OS -eq "Windows_NT"
+if ($onWin) { Add-Type -AssemblyName System.Windows.Forms }
+else { Add-Type -TypeDefinition "namespace Windows.Forms { public enum MessageBoxIcon { Error, Warning, Information } }" }
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Say($text, $icon) {
+  if (-not $onWin) { Write-Host ("[" + $icon + "] " + $text); return }
   $opts = [Windows.Forms.MessageBoxOptions]::RightAlign -bor [Windows.Forms.MessageBoxOptions]::RtlReading
   [void][Windows.Forms.MessageBox]::Show($text, "לדעת · מפתח Gemini", [Windows.Forms.MessageBoxButtons]::OK, $icon, [Windows.Forms.MessageBoxDefaultButton]::Button1, $opts)
 }
@@ -25,11 +29,13 @@ if ($Staging) { $targets += @{ ref = "qhyjtqyjidvyjxcjhcnx"; name = "סביבת 
 foreach ($t in $targets) { if (-not $t.token) { Say ("לא נמצא במחשב מפתח הגישה של " + $t.name + ". שום דבר לא השתנה.") ([Windows.Forms.MessageBoxIcon]::Error); exit 1 } }
 
 # the key, typed hidden
+if ($env:LADAAT_NEW_GEMINI_KEY) { $key = $env:LADAAT_NEW_GEMINI_KEY.Trim() } else {
 Write-Host ""
 Write-Host "Paste the Gemini API key (it stays hidden), then press Enter:"
 $secure = Read-Host -AsSecureString
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try { $key = ([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
 if (-not $key) { Say "לא הודבק כלום. שום דבר לא השתנה." ([Windows.Forms.MessageBoxIcon]::Warning); exit 1 }
 
 # Google first: a key that does not work is never saved
