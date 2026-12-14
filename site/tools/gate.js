@@ -15,9 +15,15 @@ const runA = (cmd, args) => new Promise((res) => {
 });
 const T = (f) => runA(process.execPath, [path.join(here, "tests", f)]);
 (async () => {
-const [tests, recent, inPlace, mailLink, rules, smartRefs, aiClean, registry, sqlPrivacy, check] = await Promise.all([
-  T("save-queue.js"), T("recent-mode.js"), T("in-place.js"), T("mail-link.js"), T("save-rules.js"), T("smart-refs.js"), T("ai-clean.js"), T("ai-book-place.js"), T("ai-parse-ref.js"), T("ai-fix-sources.js"), T("ai-library.js"), T("library-refs.js"), T("ai-verify-against.js"), T("ai-hal-cases.js"), T("ai-quote-gate.js"), T("ai-guard-gemara.js"), T("ai-holy-names.js"), T("ai-ask-forms.js"), T("ai-hal-route.js"), T("ai-atlas.js"), T("library-schema.js"), T("table-registry.js"), T("sql-privacy.js"),
-  runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
+// every test gets its own result, by name (14.12.2026: the names were fewer than the tests, so registry, sqlPrivacy and check read the
+// results of other tests, and the tests from ai-book-place.js on were never looked at)
+const GATE_TESTS = ["save-queue.js", "recent-mode.js", "in-place.js", "mail-link.js", "save-rules.js", "smart-refs.js", "ai-clean.js", "ai-book-place.js", "ai-parse-ref.js", "ai-fix-sources.js", "ai-library.js", "library-refs.js", "ai-verify-against.js", "ai-hal-cases.js", "ai-quote-gate.js", "ai-guard-gemara.js", "ai-holy-names.js", "ai-ask-forms.js", "ai-hal-route.js", "ai-atlas.js", "library-schema.js", "table-registry.js", "sql-privacy.js"];
+const results = await Promise.all([...GATE_TESTS.map(T), runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
+const R = Object.fromEntries(GATE_TESTS.map((f, k) => [f, results[k]])), check = results[results.length - 1];
+const tests = R["save-queue.js"], recent = R["recent-mode.js"], inPlace = R["in-place.js"], mailLink = R["mail-link.js"], rules = R["save-rules.js"],
+  smartRefs = R["smart-refs.js"], aiClean = R["ai-clean.js"], registry = R["table-registry.js"], sqlPrivacy = R["sql-privacy.js"];
+// the tests with no message of their own above: a failure is named by its file, with its failing lines (or the end of its output)
+const OWN = ["save-queue.js", "recent-mode.js", "in-place.js", "mail-link.js", "save-rules.js", "smart-refs.js", "ai-clean.js", "table-registry.js", "sql-privacy.js"];
 
 if (tests.status !== 0) problems.push("בדיקות השמירה נכשלו:\n" + tests.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
 if (recent.status !== 0) problems.push("בדיקות הקריאה החלקית נכשלו:\n" + recent.stdout.split("\n").filter((l) => /^נכשל|^ {7}/.test(l)).join("\n"));
@@ -30,6 +36,11 @@ if (aiClean.status !== 0) problems.push("ניקוי האותיות בתשובו�
 (sqlPrivacy.stdout || "").split("\n").filter((l) => l.startsWith("שימו לב: ")).forEach((l) => console.log(l));
 if (sqlPrivacy.status !== 0) problems.push("שער הפרטיות של קובצי ה-SQL:\n" + (sqlPrivacy.stdout || sqlPrivacy.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
+for (const f of GATE_TESTS.filter((x) => !OWN.includes(x))) {
+  const r = R[f]; if (r.status === 0) continue;
+  const out = (r.stdout || "") + (r.stderr || ""), lines = out.split("\n").filter((l) => /^נכשל/.test(l));
+  problems.push("הבדיקה " + f + " נכשלה:\n" + (lines.length ? lines.slice(0, 10) : out.trim().split("\n").slice(-6)).join("\n"));
+}
 // פענוח.js keeps the Hebrew on Windows and in the cloud (14.12.2026: in the cloud it printed '?')
 const decode = await T("decode-hebrew.js");
 if (decode.status !== 0) problems.push("הפענוח של פלט המסד מאבד את העברית:\n" + (decode.stdout || decode.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));

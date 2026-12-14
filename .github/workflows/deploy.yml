@@ -1,0 +1,58 @@
+# לדעת · the live upload from GitHub, without Moshe's computer (14.12.2026, the move to the cloud). Started by hand only
+# (Actions › deploy › Run workflow), on main. It runs exactly what the computer runs: site/deploy.ps1 -FromHead -Full, that is
+# a clean copy of the last commit, its build and its gate, then predeploy.js --full (the flows on staging, the tour, privacy, jumps),
+# and the upload to Cloudflare only if all of that passed, then live-check.js. A failed check stops it before the upload.
+# The rules stay: a change that shows on the site goes up only after Moshe approved it.
+# Repo secrets it needs (the base64 of the file on Moshe's computer, as in משרד/מנהל/מעבר-לענן.md):
+#   LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64    site/secrets-cloudflare-token.txt   the upload (wrangler), live and staging
+#   LADAAT_SECRETS_STAGING_B64             site/secrets-staging.txt            the staging project (tests, cleanup)
+#   LADAAT_SECRETS_STAGING_ACCOUNTS_B64    site/secrets-staging-accounts.json  the test members on staging
+name: deploy
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Check secrets
+        env:
+          A: ${{ secrets.LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64 }}
+          B: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
+          C: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
+        run: |
+          [ -n "$A" ] || { echo "missing secret LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64"; exit 1; }
+          [ -n "$B" ] || { echo "missing secret LADAAT_SECRETS_STAGING_B64"; exit 1; }
+          [ -n "$C" ] || { echo "missing secret LADAAT_SECRETS_STAGING_ACCOUNTS_B64"; exit 1; }
+
+      - name: Setup (pwsh, e2e dependencies, chromium, the secrets files)
+        env:
+          LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64: ${{ secrets.LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64 }}
+          LADAAT_SECRETS_STAGING_B64: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
+          LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
+        run: bash site/cloud-setup.sh
+
+      - name: Build, gate, predeploy --full, upload, live check
+        run: pwsh -NoProfile -File site/deploy.ps1 -FromHead -Full
+
+      - name: Remove the secrets files
+        if: always()
+        run: rm -f site/secrets*
