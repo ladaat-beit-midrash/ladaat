@@ -7,7 +7,8 @@
 // Run: node site\tools\staging\restore-test.js      (a scheduled task runs it on the 1st of every month)
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
 const { STAGING, sql, ROOT } = require("./api");
-const BACKUPS = path.join(process.env.USERPROFILE || "C:\\Users\\שמח", "לדעת-גיבויים");
+// LADAAT_BACKUPS: another folder of backups (the cloud task, 14.12.2026: the copy from GitHub, opened into משרד/זמני)
+const BACKUPS = process.env.LADAAT_BACKUPS || path.join(process.env.USERPROFILE || "C:\\Users\\שמח", "לדעת-גיבויים");
 const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-שחזור.md");
 const run = (args) => spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
 const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });

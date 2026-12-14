@@ -1,6 +1,8 @@
 # לדעת · the nightly database backup in the cloud, also when Moshe's computer is off (Moshe 6.12.2026, step 2).
 # Runs site/tools/backup/backup.js on GitHub's runner, encrypts the folder with BACKUP_PASSPHRASE (AES-256, openssl) and keeps it
 # as a workflow artifact for 14 days. The plain copy never leaves the runner, and nothing is committed to the repo.
+# The files members uploaded (Storage: attachments, photos, recordings) too, once a week (Sunday) and on a manual run, with the same
+# passphrase, as a second artifact (files-<date>); node site/tools/backup/backup.js --files. The Drive copy on Moshe's computer stays as it is.
 # Repo secrets it needs: SUPABASE_ACCESS_TOKEN (the sbp_ key) and BACKUP_PASSPHRASE (Moshe keeps it; without it the copy can't be opened).
 # To open a copy: download the artifact, then
 #   openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backup.tar.gz.enc -out backup.tar.gz   (asks for the passphrase)
@@ -58,5 +60,29 @@ jobs:
         with:
           name: backup-${{ env.STAMP }}
           path: ${{ runner.temp }}/backup.tar.gz.enc
+          retention-days: 14
+          compression-level: 0
+
+      - name: Backup the files (Sundays, and on a manual run)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          LADAAT_BACKUP_DIR: ${{ runner.temp }}/f
+        run: |
+          if [ "$(date -u +%u)" != "7" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then echo "not Sunday: no files copy tonight"; exit 0; fi
+          mkdir -p "$LADAAT_BACKUP_DIR"
+          node site/tools/backup/backup.js --files
+          cd "$LADAAT_BACKUP_DIR"
+          tar -czf "${{ runner.temp }}/files.tar.gz" .
+          openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE \
+            -in "${{ runner.temp }}/files.tar.gz" -out "${{ runner.temp }}/files.tar.gz.enc"
+          rm -rf "$LADAAT_BACKUP_DIR" "${{ runner.temp }}/files.tar.gz"
+          echo "FILES_STAMP=$(TZ=Asia/Jerusalem date +%Y-%m-%d)" >> "$GITHUB_ENV"
+
+      - if: env.FILES_STAMP != 
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: files-${{ env.FILES_STAMP }}
+          path: ${{ runner.temp }}/files.tar.gz.enc
           retention-days: 14
           compression-level: 0

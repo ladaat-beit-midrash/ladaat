@@ -30,6 +30,9 @@ if (aiClean.status !== 0) problems.push("ניקוי האותיות בתשובו�
 (sqlPrivacy.stdout || "").split("\n").filter((l) => l.startsWith("שימו לב: ")).forEach((l) => console.log(l));
 if (sqlPrivacy.status !== 0) problems.push("שער הפרטיות של קובצי ה-SQL:\n" + (sqlPrivacy.stdout || sqlPrivacy.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 if (registry.status !== 0) problems.push("רשימת הטבלאות לא תואמת:\n" + (registry.stderr || "").split("\n").slice(0, 8).join("\n"));
+// פענוח.js keeps the Hebrew on Windows and in the cloud (14.12.2026: in the cloud it printed '?')
+const decode = await T("decode-hebrew.js");
+if (decode.status !== 0) problems.push("הפענוח של פלט המסד מאבד את העברית:\n" + (decode.stdout || decode.stderr || "").split("\n").filter((l) => /^נכשל/.test(l)).join("\n"));
 
 const failed = (check.stdout || "").split("\n").filter((l) => l.startsWith("נכשל: ")).map((l) => l.slice(6).trim());
 const knownFile = path.join(here, "gate-known.txt");
