@@ -12,7 +12,7 @@ const fail = (m) => { bad++; console.log("נכשל: " + m); };
 (async () => {
   // a real short video, drawn and recorded in the browser
   const { chromium } = require(path.join(__dirname, "..", "e2e", "node_modules", "playwright-core"));
-  const br = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe" });
+  const br = await chromium.launch({ executablePath: require("../browser-path.js")() });
   const pg = await br.newPage();
   const b64 = await pg.evaluate(async () => {
     const c = document.createElement("canvas"); c.width = 480; c.height = 270; const g = c.getContext("2d");

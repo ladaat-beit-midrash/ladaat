@@ -20,6 +20,8 @@ const path = require("path"), crypto = require("crypto"), { spawnSync } = requir
 // on Linux npm sits in <prefix>/lib/node_modules, beside bin/node
 const NPX_CLI = ((d) => [path.join(d, "node_modules", "npm", "bin", "npx-cli.js"), path.join(d, "..", "lib", "node_modules", "npm", "bin", "npx-cli.js")].find((f) => require("fs").existsSync(f)) || path.join(d, "node_modules", "npm", "bin", "npx-cli.js"))(path.dirname(process.execPath));
 const ROOT = path.resolve(__dirname, "..", "..", "..");
+// the fixed Cloudflare key, as site/deploy.ps1 reads it (the cloud has no wrangler login, 14.12.2026): into this process only, never printed
+{ const f = path.join(ROOT, "site", "secrets-cloudflare-token.txt"); if (process.platform !== "win32" && !process.env.CLOUDFLARE_API_TOKEN && require("fs").existsSync(f)) { process.env.CLOUDFLARE_API_TOKEN = require("fs").readFileSync(f, "utf8").trim(); process.env.CLOUDFLARE_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "60a15d969dd089122a04f16a4b7ee280"; } }
 const L = require("./lib.js");
 // the general forum on staging ("בית המדרש"), found by its slug at the start (6.12.2026: after a restore from the live backup the fixed id was gone)
 let GEN = null;

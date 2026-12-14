@@ -4,7 +4,7 @@
 // a recording played after its signed address expired: one press plays it (before: a refusal, then a second press needed)
 const path=require("path"),fs=require("fs"),crypto=require("crypto"),{spawn}=require("child_process");
 const ROOT=path.resolve(__dirname,"..","..","..");const {chromium}=require(path.join(ROOT,"site/tools/e2e/node_modules/playwright-core"));
-const exe="C:/Program Files/Google/Chrome/Application/chrome.exe";const PORT=8100+(process.pid%97),U="http://127.0.0.1:"+PORT,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const exe = require("../browser-path.js")();const PORT=8100+(process.pid%97),U="http://127.0.0.1:"+PORT,wait=ms=>new Promise(r=>setTimeout(r,ms));
 const CH="00000000-0000-4000-8000-0000000000ab",ME="00000000-0000-4000-8000-000000000001",OTHER="00000000-0000-4000-8000-000000000002";
 const rest=(t,b)=>fetch(U+"/rest/v1/"+t,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
 // a WAV of one second, a quiet tone, made here (8 kHz, 8 bit)

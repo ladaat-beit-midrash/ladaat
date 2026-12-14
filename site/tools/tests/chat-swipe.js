@@ -6,7 +6,7 @@
 const path = require("path"), fs = require("fs");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
-const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
+const exe = require("../browser-path.js")();
 const PUB = path.join(ROOT, "site/public"), U = "http://ladaat.test/demo.html";
 // KIKAR=<file>: that kikar.html's script and style instead of site/public's (the upload passes the last commit's: site/tools/e2e/local-head.js)
 const SPLIT = process.env.KIKAR ? (() => { const { splitPage, padFor } = require(path.join(ROOT, "site/tools/page-split.js")); const k = fs.readFileSync(process.env.KIKAR, "utf8"); return splitPage(k, padFor(k)).files; })() : null;

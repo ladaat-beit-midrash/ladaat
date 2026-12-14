@@ -387,7 +387,7 @@ const pageCount = (buf) => (buf.toString("latin1").match(/\/Type\s*\/Page(?![s\w
   if (motto) { const b = verify([{ who: motto.by.split(",")[0].trim(), text: motto.text.replace(/\n/g, " ") }], rows); if (b.length) throw new Error("המוטו לא נמצא כלשונו: " + b[0]); }
   const issue = +arg("issue", 1);
 
-  const exe = [process.env.E2E_BROWSER, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe"].find((x) => x && fs.existsSync(x));
+  const exe = require("../browser-path.js")();
   const browser = await chromium.launch({ executablePath: exe, headless: true });
   const page = await browser.newPage();
   const pdfOf = async (doc) => { await page.setContent(doc, { waitUntil: "load" }); await page.evaluate(() => document.fonts.ready); return page.pdf({ preferCSSPageSize: true, printBackground: true }); };

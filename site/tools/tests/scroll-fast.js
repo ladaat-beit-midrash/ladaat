@@ -18,7 +18,7 @@
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn, execFileSync } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
-const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
+const exe = require("../browser-path.js")();
 const SLOW = +process.env.SLOW || 0;   // SLOW=4: a computer four times slower (the jumps that come only on a busy machine)
 const WHICH = (process.argv[2] || "").toLowerCase().split(","), PORT = +process.env.PORT || 8800 + (process.pid % 97),   // a port of its own: two runs at once (the weekly round and a department) shared one server and its messages
   U = "http://127.0.0.1:" + PORT;

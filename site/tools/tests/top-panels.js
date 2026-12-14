@@ -7,7 +7,7 @@
 const path = require("path"), fs = require("fs"), { spawn } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
-const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
+const exe = require("../browser-path.js")();
 const PORT = +process.env.PORT || 8600 + (process.pid % 97), U = "http://127.0.0.1:" + PORT, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const H = +process.env.H || 700, WIDTHS = []; for (let w = 500; w <= 1600; w += 50) WIDTHS.push(w);
 if (process.env.ONLY) WIDTHS.splice(0, WIDTHS.length, ...process.env.ONLY.split(",").map(Number));   // ONLY=529,800: just those widths

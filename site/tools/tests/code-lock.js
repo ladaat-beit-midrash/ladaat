@@ -10,7 +10,7 @@
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
-const exe = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find((f) => fs.existsSync(f));
+const exe = require("../browser-path.js")();
 const PORT = +process.env.PORT || 8500 + (process.pid % 97), U = "http://127.0.0.1:" + PORT, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const SP = "00000000-0000-4000-8000-0000000000aa", OTHER = "00000000-0000-4000-8000-000000000002", ME = "00000000-0000-4000-8000-000000000001";
 const IMG = fs.readFileSync(path.join(ROOT, "media", "gevilim.jpg"));

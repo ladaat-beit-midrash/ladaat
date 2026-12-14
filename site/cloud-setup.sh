@@ -48,6 +48,14 @@ if [ ! -d "$SITE/tools/e2e/node_modules/playwright-core" ]; then
   say "e2e: npm install"
   (cd "$SITE/tools/e2e" && npm install --no-audit --no-fund --silent)
 fi
+# the browser for the tests (site/tools/browser-path.js finds it in ~/.cache/ms-playwright): the chromium that matches
+# playwright-core, with the system libraries it needs. A failure here stops only the browser tests, not the rest
+if [ -z "${E2E_BROWSER:-}" ] && [ -z "$(node -e 'process.stdout.write(require(process.argv[1])() || "")' "$SITE/tools/browser-path.js")" ]; then
+  say "chromium: installing"
+  deps="--with-deps"; [ "$(id -u)" -ne 0 ] && [ -z "$SUDO" ] && deps=""
+  (cd "$SITE/tools/e2e" && npx --yes playwright-core install $deps chromium >/dev/null) || say "chromium: install failed, browser tests will not run"
+fi
+say "chromium: $(node -e 'process.stdout.write(require(process.argv[1])() || "none")' "$SITE/tools/browser-path.js")"
 
 # 4. the secrets files, from the variables. Written only when the variable is set; readable by this user only; never printed
 umask 077

@@ -59,8 +59,7 @@ async function rest(role, p, init = {}) {
 }
 
 function exe() {
-  const list = [process.env.E2E_BROWSER, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"];
-  const f = list.find((x) => x && fs.existsSync(x));
+  const f = require("../browser-path.js")();
   if (!f) throw new Error("לא נמצא Chrome או Edge במחשב (E2E_BROWSER=<נתיב>)");
   return f;
 }

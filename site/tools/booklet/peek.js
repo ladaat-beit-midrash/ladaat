@@ -6,7 +6,7 @@ const { chromium } = require(path.join(ROOT, "site", "tools", "e2e", "node_modul
 const [file, spec = "1-2", outDir = path.dirname(path.resolve(process.argv[2] || "."))] = process.argv.slice(2);
 const pages = spec.split(",").flatMap((r) => { const [a, b] = r.split("-").map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => a + i); });
 (async () => {
-  const exe = ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"].find((x) => fs.existsSync(x));
+  const exe = require("../browser-path.js")();
   const b = await chromium.launch({ executablePath: exe });
   const p = await b.newPage({ viewport: { width: 1200, height: 860 } });
   await p.setContent(`<body style="margin:0;background:#888;display:flex;gap:14px;padding:14px;flex-direction:row-reverse;justify-content:center"></body>
