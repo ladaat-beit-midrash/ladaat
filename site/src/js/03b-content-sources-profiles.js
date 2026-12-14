@@ -987,14 +987,31 @@
   }
   // how many other members are on the site now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב": a thin gold ring and the number):
   // not the member himself, not עוזר AI and not the test account; drawn in place as the presence changes, and nothing when nobody else is here
-  function onlineCount() {
-    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; }).length;
+  function onlineList() {
+    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; });
   }
-  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", title: onlineTitle(n) }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
+  function onlineCount() { return onlineList().length; }
+  // the pointer on the number opens a small quiet panel with their names (Moshe 14.12.2026); the same members the number counts, so the
+  // same privacy: only members this member already sees, never the test account
+  var onlinePop = null;
+  function onlinePopOff() { if (onlinePop) { onlinePop.remove(); onlinePop = null; } }
+  setInterval(function () { if (onlinePop && !document.querySelector(".ct-online:hover")) onlinePopOff(); }, 1000);   // the side bar drawn anew under the pointer
+  function onlinePopOn(e) {
+    onlinePopOff();
+    var list = onlineList(); if (!list.length) return;
+    var r = e.currentTarget.getBoundingClientRect();
+    onlinePop = h("div", { class: "online-pop", role: "tooltip" }, h("b", { text: "באתר עכשיו" }),
+      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); })));
+    document.body.appendChild(onlinePop);
+    var w = onlinePop.offsetWidth;
+    onlinePop.style.top = Math.round(r.bottom + 6) + "px";
+    onlinePop.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.right - w))) + "px";
+  }
+  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", "aria-label": onlineTitle(n), onmouseenter: onlinePopOn, onmouseleave: onlinePopOff }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
   function onlineTitle(n) { return n === 1 ? "חבר אחד באתר עכשיו" : n + " חברים באתר עכשיו"; }
   function onlinePaint() {
     var n = onlineCount();
-    Array.prototype.forEach.call(document.querySelectorAll(".ct-online"), function (el) { el.hidden = !n; el.title = onlineTitle(n); el.lastChild.textContent = n ? String(n) : ""; });
+    Array.prototype.forEach.call(document.querySelectorAll(".ct-online"), function (el) { el.hidden = !n; el.setAttribute("aria-label", onlineTitle(n)); el.lastChild.textContent = n ? String(n) : ""; });
   }
   function dmWith(id, prefill, toDock) {
     if (isBlocked(id)) { toast("חסמת את החבר הזה. אפשר לבטל את החסימה בהגדרות האישיות."); return; }

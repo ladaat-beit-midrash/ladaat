@@ -77,7 +77,9 @@
     function bad(why) {
       try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[hero] " + why + " · " + src + " · try " + tries, "home"); } catch (x) {}
       if (tries) return;
-      bookPhoto = BOOK_PHOTOS[0] + "?r=" + Date.now();
+      // the photo that came white is not fetched again: a filter (אתרוג, Moshe 14.12.2026) whitens this photo, every time. The Torah scroll,
+      // which the same filter lets through (it stood over בית המדרש until 14.12), takes its place
+      bookPhoto = pageUrl("media/torah.jpg");
       var el = document.querySelector(".home-hero"); if (el) el.style.setProperty("--hero-img", "url('" + bookPhoto + "')");
       heroCheck(1);
     }
