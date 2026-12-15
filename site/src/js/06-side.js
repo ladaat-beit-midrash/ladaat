@@ -438,7 +438,11 @@
     var partner = circlePartner(s);
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
-      s.id === "general" && !ui.thread ? null : h("h2", { text: spaceTitle(s) }),   // the book panel above already says "בית המדרש"
+      s.id === "general" && !ui.thread ? null   // the book panel above already says "בית המדרש"
+        // an inspiration opens under "השראות", a link to that page, and not under "בית המדרש" (Moshe 15.12.2026, contact 869330d1)
+        : INSP_PAGE && ui.thread && (thread(ui.thread) || {}).kind === "inspiration" ? h("h2", null, h("button", { type: "button", class: "head-link",
+          style: "background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer", title: "לכל ההשראות", onclick: function () { go("__insp"); } }, "השראות"))
+        : h("h2", { text: spaceTitle(s) }),
       // a circle's forum and chat are two doors of one place: the other door stands right beside the name, as a main button (Moshe 13.11.2026)
       // present, not loud (Moshe 13.11.2026): quiet blue words with a small icon, and the other door's unread count when there is one
       partner && canSee(partner) ? (function (n) { return h("button", { class: "circle-door" + (n ? " has-new" : ""), type: "button", onclick: function () { go(partner.id); },

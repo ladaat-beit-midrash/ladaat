@@ -221,7 +221,8 @@
     var s = space(ui.space);
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
-    if (ui.thread) return "thread";
+    // an inspiration belongs to the page "השראות", not to בית המדרש: no library picture over it (Moshe 15.12.2026, contact 869330d1)
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? null : "thread"; }
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
