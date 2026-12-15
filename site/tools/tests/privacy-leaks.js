@@ -285,6 +285,37 @@ async function siteInbox() {
   return n;
 }
 
+// ---------- 1h. "נוכחות החברים" for the management (update-262; ביצועים 15.12.2026) ----------
+// admin_member_activity() counts each member's activity only where the management member who asks sees for himself (member_sees_space and
+// thread_open_to). In one transaction that is rolled back (the test members are left out of the list by their .invalid address, so there
+// the single member gets an ordinary one), the single member writes, reads and reacts in a forum made here that the
+// management is not in: his "posts" must not move, and his "last seen" must not become now. The control: a message in an open discussion
+// moves both, otherwise the test is blind. member_days (update-247) counts the day's openings without their place, so the day's number may
+// move; it names nothing. Only the numbers come back in the error
+async function adminActivity() {
+  const S = (await L.session("single")).id, A = (await L.session("admin")).id;
+  const look = () => `(select r->>'posts' || '/' || (coalesce(r->>'last', '') = to_jsonb(now())->>0)::int from jsonb_array_elements(public.admin_member_activity(7)) r where r->>'id' = '${S}')`;
+  const as = `perform set_config('request.jwt.claims', json_build_object('sub', '${A}', 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const back = "reset role; perform set_config('request.jwt.claims', '', true);";
+  const body = `do $$ declare b text; c text; o text; begin update profiles set email = 'privleak-activity@example.org' where id = '${S}'; ${as} b := ${look()}; ${back}
+    insert into spaces (id, kind, name, is_public) values ('${ID(980)}', 'forum', 'סגור 980', false);
+    insert into space_members (space_id, member_id) values ('${ID(980)}', '${S}');
+    insert into threads (id, space_id, kind, title, author, tags) values ('${ID(981)}', '${ID(980)}', 'thread', 'סגור 981', '${S}', '{}');
+    insert into posts (id, space_id, thread_id, author, text) values ('${ID(982)}', '${ID(980)}', '${ID(981)}', '${S}', 'x');
+    insert into reactions (post_id, member_id, emoji) values ('${ID(982)}', '${S}', '👍');
+    insert into reads (member_id, key, read_at) values ('${S}', 't:${ID(981)}', now()) on conflict (member_id, key) do update set read_at = now();
+    ${as} c := ${look()}; ${back}
+    insert into threads (id, space_id, kind, title, author, tags) values ('${ID(983)}', '${GEN}', 'thread', 'פתוח 983', '${S}', '{}');
+    insert into posts (id, space_id, thread_id, author, text) values ('${ID(984)}', '${GEN}', '${ID(983)}', '${S}', 'x');
+    ${as} o := ${look()}; raise exception 'RESULT=% % %', coalesce(b, '-'), coalesce(c, '-'), coalesce(o, '-'); end $$;`;
+  let r; try { await sql(STAGING, body); r = "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); r = m ? m[1].trim() : "error: " + String(e).slice(0, 160); }
+  const [b, c, o] = r.split(" ").map((x) => x.split("/").map(Number));
+  if (!o || [b, c, o].some((x) => x.length !== 2 || x.some(isNaN))) { leak("staging", "נוכחות החברים · ביקורת", "לא התקבלו מספרים: " + r); return 1; }
+  if (c[0] !== b[0] || c[1] !== 0) leak("admin", "נוכחות החברים", "פעילות של חבר בפורום שההנהלה לא בו נספרה: " + r);
+  if (o[0] !== b[0] + 1 || o[1] !== 1) leak("staging", "נוכחות החברים · ביקורת", "גם הודעה בדיון פתוח לא נספרה (" + r + "): הבדיקה עיוורת");
+  return 2;
+}
+
 // ---------- 1e. "במה עסקת לאחרונה" (update-258; Moshe 27.11.2026) ----------
 // my_recent() has no member parameter: each member gets only his own. In one transaction that is rolled back, the single member has written
 // and read in the closed places (as if he had been there before they closed to him: the closed forum, the married tag, the closed tag, the
@@ -621,6 +652,8 @@ async function pages() {
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
+  if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
+  if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
