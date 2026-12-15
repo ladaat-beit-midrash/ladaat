@@ -28,6 +28,8 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
   const who = await db.auth.getUser();
   if (!who.data || !who.data.user) return reply({ error: "signin" }, 401);
+  const prof = await db.from("profiles").select("id").eq("id", who.data.user.id).maybeSingle();   // a member of the site, as the database sees them
+  if (prof.error || !prof.data) return reply({ error: "member" }, 403);
   let path = "";
   try { path = String((await req.json()).path || ""); } catch { return reply({ error: "body" }, 400); }
   if (!/^spaces\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(path)) return reply({ error: "path" }, 400);
