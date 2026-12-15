@@ -30,9 +30,11 @@ process.stdin.on("end", () => {
       .replace(/\b[0-9a-f]{7,40}\b/g, " ");
     const m = clean.match(/\b[A-Za-z][A-Za-z'’-]*(?:[\s,.;:!?()"-]+[A-Za-z][A-Za-z'’-]*){3,}/);
     if (!m) return;
-    process.stdout.write(JSON.stringify({
-      decision: "block",
-      reason: "ההודעה האחרונה שלך כוללת אנגלית (\"" + m[0].slice(0, 80) + "\"). משה קורא עברית בלבד. כתוב את כל ההודעה מחדש, בעברית בלבד. מילה באנגלית רק בתוך `קוד`."
-    }));
+    // Mostly Hebrew already: the message has reached Moshe, so a full rewrite shows him the same text twice.
+    const heb = (clean.match(/[\u0590-\u05FF]/g) || []).length, lat = (clean.match(/[A-Za-z]/g) || []).length;
+    const reason = heb > lat * 3
+      ? "בהודעה האחרונה שלך יש קטע באנגלית (\"" + m[0].slice(0, 80) + "\"). ההודעה כבר הגיעה למשה, אז אל תכתוב אותה שוב. כתוב רק את הקטע הזה בעברית, במשפט אחד. מילה באנגלית רק בתוך `קוד`."
+      : "ההודעה האחרונה שלך כוללת אנגלית (\"" + m[0].slice(0, 80) + "\"). משה קורא עברית בלבד. כתוב את כל ההודעה מחדש, בעברית בלבד. מילה באנגלית רק בתוך `קוד`.";
+    process.stdout.write(JSON.stringify({ decision: "block", reason }));
   } catch (e) { /* never break the session */ }
 });
