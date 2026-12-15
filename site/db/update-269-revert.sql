@@ -1,4 +1,4 @@
--- ביטול update-268: ההצעה להעביר שאלה מהצ'אט הפרטי לבית המדרש. נמחקות הטבלאות, הפונקציות ומשימת השבוע (ההחלטות שנשמרו הולכות איתן)
+-- ביטול update-269: ההצעה להעביר שאלה מהצ'אט הפרטי לבית המדרש. נמחקות הטבלאות, הפונקציות ומשימת השבוע (ההחלטות שנשמרו הולכות איתן)
 begin;
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then perform cron.unschedule(jobname) from cron.job where jobname = 'ladaat-share-tuning'; end if;

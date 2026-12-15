@@ -318,7 +318,7 @@ async function adminActivity() {
   return 2;
 }
 
-// ---------- 1i. ״להעביר את השאלה לבית המדרש?״ (update-268; בית המדרש יד 15.12.2026) ----------
+// ---------- 1i. ״להעביר את השאלה לבית המדרש?״ (update-269; בית המדרש יד 15.12.2026) ----------
 // share_offers keeps numbers and codes only, and a member reads it only through share_offer_mine(): the asker his own; the other side an offer only
 // after the asker agreed, and never the asker's choice before. In one transaction that is rolled back, the married member and the management
 // member talk in a private chat made here, the married member writes a question and opens an offer. The single member (not in the chat) must see
@@ -691,7 +691,7 @@ async function pages() {
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
   if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }
-  if (!QUICK) console.log("  העברת שאלה לבית המדרש (update-268), רק למי שצריך לראות: " + (await shareOffers()) + " מקרים");
+  if (!QUICK) console.log("  העברת שאלה לבית המדרש (update-269), רק למי שצריך לראות: " + (await shareOffers()) + " מקרים");
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");

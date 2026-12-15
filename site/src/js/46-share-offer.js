@@ -1,4 +1,4 @@
-  // ---------- ״להעביר את השאלה לבית המדרש?״ בצ'אט הפרטי, וציון למי שתרם (משה 15.12.2026; בית המדרש יד; update-268) ----------
+  // ---------- ״להעביר את השאלה לבית המדרש?״ בצ'אט הפרטי, וציון למי שתרם (משה 15.12.2026; בית המדרש יד; update-269) ----------
   // Stage 0 runs here, in the browser: rules on the member's OWN last question (nothing leaves the device). Only a question in the grey zone of the
   // score, and only its words, goes to the small model (the "sharefit" function; 5 a day per member), unless the member turned it off.
   // The server keeps numbers and codes only (share_offers): no words, no names. The move happens only if both sides agree, and only the
@@ -263,7 +263,7 @@
     return h("div", { class: "main adm" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "הצעה להעביר שאלה לבית המדרש" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      d.loading ? h("p", { class: "legend", text: "רגע…" }) : d.err ? h("p", { class: "err", text: "הנתונים לא נטענו (" + d.err + "). אולי עדכון 268 עוד לא הותקן." }) : [
+      d.loading ? h("p", { class: "legend", text: "רגע…" }) : d.err ? h("p", { class: "err", text: "הנתונים לא נטענו (" + d.err + "). אולי עדכון 269 עוד לא הותקן." }) : [
         h("p", { class: "legend", text: "מספרים בלבד: אין כאן שאלות, שמות או ציטוטים. הסף זז לכיוון הסכמה של כ-60% בין ההצעות שהוצגו, עד חצי נקודה בשבוע, ולא לפני 100 הצעות." }),
         t.halted ? h("p", { class: "err", text: "ההצעות נעצרו: ב-50 ההצעות האחרונות יותר מ-70% נדחו. בדוק, ואז שחרר." }) : null,
         h("div", { class: "panel" },

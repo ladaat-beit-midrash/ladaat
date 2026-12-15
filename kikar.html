@@ -10427,7 +10427,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
-    if (ui.space === "__share" && isAdmin()) { main.replaceChildren(renderShareAdmin()); return; }   // ״להעביר לבית המדרש״: שיעורים, סף, הקפאה (46, update-268)
+    if (ui.space === "__share" && isAdmin()) { main.replaceChildren(renderShareAdmin()); return; }   // ״להעביר לבית המדרש״: שיעורים, סף, הקפאה (46, update-269)
     if (ui.space === "__aikeys" && isAdmin()) { main.replaceChildren(renderAiKeys()); return; }   // the members' own Gemini keys (26a, update-224)
     if (ui.space === "__week" && isAdmin()) { main.replaceChildren(renderWeek()); return; }
     if (ui.space === "__office" && isAdmin()) { main.replaceChildren(renderOffice()); return; }   // "המשרד" (45, update-252)
@@ -12765,7 +12765,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
           h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" }))),
-        // update-268 (Moshe 15.12.2026): the offer to move a question from the private chat to the beit midrash; off here, it is never made again
+        // update-269 (Moshe 15.12.2026): the offer to move a question from the private chat to the beit midrash; off here, it is never made again
         LIVE ? h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!pref.noShare, onchange: function (e) { pref.noShare = e.target.checked; save(); toast(e.target.checked ? "לא נציע לך להעביר שאלות לבית המדרש" : "נציע שוב, לפעמים"); } }),
           h("span", null, "לא להציע לי להעביר שאלות לבית המדרש", h("small", { text: "כדי להחליט אם להציע, נבדק נוסח השאלה האחרונה שכתבת בשיחה פרטית, ורק שלה. הוא לא נשמר. מועבר רק אם שניכם מסכימים." }))) : null) : null,
@@ -26498,7 +26498,7 @@ function renderThreadBody(s, t) {
     setTimeout(officeBadges, 0);
     return page;
   }
-  // ---------- ״להעביר את השאלה לבית המדרש?״ בצ'אט הפרטי, וציון למי שתרם (משה 15.12.2026; בית המדרש יד; update-268) ----------
+  // ---------- ״להעביר את השאלה לבית המדרש?״ בצ'אט הפרטי, וציון למי שתרם (משה 15.12.2026; בית המדרש יד; update-269) ----------
   // Stage 0 runs here, in the browser: rules on the member's OWN last question (nothing leaves the device). Only a question in the grey zone of the
   // score, and only its words, goes to the small model (the "sharefit" function; 5 a day per member), unless the member turned it off.
   // The server keeps numbers and codes only (share_offers): no words, no names. The move happens only if both sides agree, and only the
@@ -26763,7 +26763,7 @@ function renderThreadBody(s, t) {
     return h("div", { class: "main adm" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
         h("h2", { text: "הצעה להעביר שאלה לבית המדרש" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" })),
-      d.loading ? h("p", { class: "legend", text: "רגע…" }) : d.err ? h("p", { class: "err", text: "הנתונים לא נטענו (" + d.err + "). אולי עדכון 268 עוד לא הותקן." }) : [
+      d.loading ? h("p", { class: "legend", text: "רגע…" }) : d.err ? h("p", { class: "err", text: "הנתונים לא נטענו (" + d.err + "). אולי עדכון 269 עוד לא הותקן." }) : [
         h("p", { class: "legend", text: "מספרים בלבד: אין כאן שאלות, שמות או ציטוטים. הסף זז לכיוון הסכמה של כ-60% בין ההצעות שהוצגו, עד חצי נקודה בשבוע, ולא לפני 100 הצעות." }),
         t.halted ? h("p", { class: "err", text: "ההצעות נעצרו: ב-50 ההצעות האחרונות יותר מ-70% נדחו. בדוק, ואז שחרר." }) : null,
         h("div", { class: "panel" },
