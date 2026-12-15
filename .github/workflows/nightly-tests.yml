@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Setup (dependencies, Hebrew fonts, the secrets files)
+      - name: Setup (dependencies and the secrets files)
         env:
           LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64: ${{ secrets.LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64 }}
           LADAAT_SECRETS_STAGING_B64: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
