@@ -17,7 +17,7 @@ const T = (f) => runA(process.execPath, [path.join(here, "tests", f)]);
 (async () => {
 // every test gets its own result, by name (14.12.2026: the names were fewer than the tests, so registry, sqlPrivacy and check read the
 // results of other tests, and the tests from ai-book-place.js on were never looked at)
-const GATE_TESTS = ["save-queue.js", "recent-mode.js", "in-place.js", "mail-link.js", "save-rules.js", "smart-refs.js", "ai-clean.js", "ai-daf-cache.js", "ai-book-place.js", "ai-parse-ref.js", "ai-fix-sources.js", "ai-library.js", "library-refs.js", "ai-verify-against.js", "ai-hal-cases.js", "ai-quote-gate.js", "ai-guard-gemara.js", "ai-holy-names.js", "ai-ask-forms.js", "ai-hal-route.js", "ai-atlas.js", "library-schema.js", "table-registry.js", "sql-privacy.js"];
+const GATE_TESTS = ["save-queue.js", "recent-mode.js", "in-place.js", "mail-link.js", "save-rules.js", "smart-refs.js", "ai-clean.js", "ai-daf-cache.js", "ai-book-place.js", "ai-parse-ref.js", "myday-tag-line.js", "ai-fix-sources.js", "ai-library.js", "library-refs.js", "ai-verify-against.js", "ai-hal-cases.js", "ai-quote-gate.js", "ai-guard-gemara.js", "ai-holy-names.js", "ai-ask-forms.js", "ai-hal-route.js", "ai-atlas.js", "library-schema.js", "table-registry.js", "sql-privacy.js"];
 const results = await Promise.all([...GATE_TESTS.map(T), runA(process.execPath, [path.join(here, "check", "check.js"), "--static", "--no-report"])]);
 const R = Object.fromEntries(GATE_TESTS.map((f, k) => [f, results[k]])), check = results[results.length - 1];
 const tests = R["save-queue.js"], recent = R["recent-mode.js"], inPlace = R["in-place.js"], mailLink = R["mail-link.js"], rules = R["save-rules.js"],

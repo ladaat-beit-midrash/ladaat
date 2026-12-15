@@ -24996,6 +24996,12 @@ function renderThreadBody(s, t) {
     var first = (me().name || "").split(" ")[0];
     var items = allItems(), waiting = awaitingList(items).slice(0, 4), week = Date.now() - 7 * DAY;
     var kindOf = function (x) { return mentionsMe(x.p) ? "תייג אותך" : "השיב לך"; };
+    // a tag deep in a long message: the line shows the words around it, not the opening (Yossi 14.12.2026: ״איפה בדיוק הוא תייג אותי?״)
+    var lineOf = function (x) {
+      var t = plain(x.p.text || "").replace(/\s+/g, " ").trim(), at = mentionsMe(x.p) ? t.indexOf("@" + me().name) : -1;
+      if (at > 30) { var from = t.lastIndexOf(" ", at - 20); t = "…" + t.slice(from > 0 ? from + 1 : at); }
+      return snippet(t, 90);
+    };
     // one discussion worth a look: in an open forum, not the member's own, the most written in this week by others, still unread
     var worth = visibleThreads().filter(function (t) {
       var sp = space(t.spaceId); return sp && sp.public && sp.kind === "forum" && t.author !== state.me && t.kind !== "inspiration";
@@ -25018,7 +25024,7 @@ function renderThreadBody(s, t) {
               avatar(x.p.author, "sm"),
               h("span", { class: "myday-t" },
                 h("span", { class: "myday-kind", text: kindOf(x) }),
-                h("span", null, h("b", { text: user(x.p.author).name }), " · ", h("span", { class: "muted", text: "״" + snippet(plain(x.p.text || ""), 90) + "״" })),
+                h("span", null, h("b", { text: user(x.p.author).name }), " · ", h("span", { class: "muted", text: "״" + lineOf(x) + "״" })),
                 h("span", { class: "where", text: (x.t ? x.t.title + " · " : "") + ago(x.p.ts) }))));
           })) : h("p", { class: "muted myday-quiet", text: "אין כרגע מי שממתין לתשובתך." })),
         h("div", { class: "myday-side" },
