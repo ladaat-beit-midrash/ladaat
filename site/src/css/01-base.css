@@ -106,8 +106,14 @@ img.av { object-fit: cover; }
 /* "באתר עכשיו" (Moshe, 8.11.2026): one mark only, a status dot in the site's blue set on the top-right edge of the member's picture circle,
    parted from it by a thin light ring. The gold halo around the circle and the gold line under the name were taken away: beside the dot
    they added nothing and crowded it. The business card's corner point and the network maps use the same blue */
-:root { --pres: var(--accent); }
-.pdot { display: none; width: 7px; height: 7px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres); }
+/* (Moshe 15.12.2026, the member's small card: the dot looked black, like a list bullet) a clearer middle blue of the site, the blue of its focus
+   ring, so the point reads as "here" and not as ink; the same colour on the circle and beside the words, and a faint halo of itself round the
+   free-standing one, so it is not a bullet */
+:root { --pres: #3d6a99; }
+:root[data-theme="dark"] { --pres: #8fb2de; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pres: #8fb2de; } }
+.pdot { display: none; width: 6px; height: 6px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pres) 15%, transparent); }
 .pdot.on { display: inline-block; }
 /* the dot on a circle: its centre on the circle's edge at the top-right (about 15% in from each side), sized to the circle */
 /* small and soft at every size (Moshe, 10.11.2026): 7-8px even on the large profile circle, a thin white ring, a touch of transparency */
@@ -173,14 +179,17 @@ img.av { object-fit: cover; }
 .qshare textarea { width: 100%; min-height: 52px; resize: vertical; padding: 8px 2px; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font: inherit; font-family: var(--f-display); font-size: 1.05rem; line-height: 1.7; color: var(--ink); }
 .qshare textarea:focus { outline: none; border-bottom-color: var(--accent); } .qshare { padding: 10px 14px; margin-bottom: 14px; } .qshare textarea { min-height: 44px; font-size: .95rem; line-height: 1.55; } .qshare .where { display: none; }
 /* the small card on a member's name */
-.hovercard { position: fixed; z-index: 400; width: 280px; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; direction: rtl; background: var(--surface); color: var(--ink);
-  border: 1px solid var(--line); border-inline-start: 3px solid var(--gilt); border-radius: var(--r-m); box-shadow: var(--sh-2); }
-.hovercard .hc-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.hovercard .hc-id b { font-family: var(--f-display); font-size: 1.05rem; }
+/* (Moshe 15.12.2026) the gold bar on its side is gone: one fine line all round, as the site's other floating cards. Inside, four steps:
+   the name, what the member is, a short line of "באתר עכשיו" in blue with its point, and the words about them a little apart and quieter */
+.hovercard { position: fixed; z-index: 400; width: 280px; display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; direction: rtl; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--sh-2); }
+.hovercard .hc-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hovercard .hc-id b { font-family: var(--f-display); font-size: 1.08rem; line-height: 1.3; }
 .hovercard .hc-title { font-size: .84rem; color: var(--muted); }
-.hovercard .hc-learn, .hovercard .hc-bio { font-size: .84rem; line-height: 1.5; }
-.hovercard .hc-bio { color: var(--muted); }
-.hovercard .hc-on { font-size: .8rem; color: var(--gilt); display: flex; align-items: center; }
+.hovercard .hc-learn, .hovercard .hc-bio { font-size: .84rem; line-height: 1.55; }
+.hovercard .hc-bio { color: var(--muted); margin-top: 8px; }
+.hovercard .hc-on { font-size: .78rem; color: var(--pres); display: inline-flex; align-items: center; gap: 8px; margin-top: 5px; }
+.hovercard .hc-on .pdot { margin: 0; }
 .members { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .member-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .member-card:hover { border-color: var(--accent); }
