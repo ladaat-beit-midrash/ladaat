@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -105,6 +105,29 @@ t("site_inbox: plain text only, attachments and HTML counted, automatic mail nam
   assert.equal(m.inboxText(bin("From: x@y.org\r\nAuto-Submitted: auto-replied\r\n\r\nאני בחופשה")).note, "מענה אוטומטי");
   assert.equal(m.inboxText("").note, "המייל גדול מדי, ולא נקרא");
   assert.ok(m.inboxText(bin("From: a@b.org\r\n\r\n" + "מילה ".repeat(1500))).body.length <= 4002);
+});
+t("a new discussion by mail (update-267)", () => {
+  const NT = "b".repeat(64), to = `site.ladaat+new${NT}@gmail.com`;
+  const subj = "=?UTF-8?B?" + Buffer.from("שאלה בסוגיית", "utf8").toString("base64") + "?= =?UTF-8?B?" + Buffer.from(" מיגו", "utf8").toString("base64") + "?=";
+  const topic = (o = {}) => mail({ to, ...o }).replace("Subject: Re: x", "Subject: " + (o.subject ?? subj));
+  const v = m.judgeTopic(topic(), ME);
+  assert.equal(v.skip, undefined); assert.equal(v.token, NT); assert.equal(v.title, "שאלה בסוגיית מיגו"); assert.equal(v.text, "שלום וברכה\nתודה");
+  // a reply address is not a topic address, and a topic address is not a reply address
+  assert.equal(m.judge(topic(), ME).skip, "אין כתובת אישית");
+  assert.equal(m.judgeTopic(mail(), ME).skip, "אין כתובת אישית");
+  // both in one mail, another mailbox, a forged sender, no subject, an automatic answer
+  assert.ok(m.judgeTopic(topic({ to: to + ", " + `site.ladaat+${TOK}@gmail.com` }), ME).skip);
+  assert.equal(m.judgeTopic(topic({ to: `other+new${NT}@gmail.com` }), ME).skip, "אין כתובת אישית");
+  assert.equal(m.judgeTopic(topic({ auth: "Authentication-Results: mx.google.com; dkim=fail; spf=fail smtp.mailfrom=moshe@gmail.com\r\n" }), ME).skip, "האימות נכשל");
+  assert.equal(m.judgeTopic(topic({ auth: "" }), ME).skip, "אין תוצאות אימות");
+  assert.equal(m.judgeTopic(topic({ from: "a@b.org, c@d.org" }), ME).skip, "כתובת השולח לא תקינה");
+  assert.equal(m.judgeTopic(topic({ subject: "Fwd: Re:  " }), ME).skip, "אין נושא למייל");
+  assert.equal(m.judgeTopic(topic({ extra: "Auto-Submitted: auto-replied\r\n" }), ME).skip, "מענה אוטומטי");
+  assert.equal(m.judgeTopic(topic({ body: "> רק ציטוט" }), ME).skip, "הודעה ריקה");
+  // titles: Q encoding, windows-1255, direction characters, length
+  assert.equal(m.decodeHeader("=?windows-1255?Q?=F9=EC=E5=ED_=F8=E1?="), "שלום רב");
+  assert.equal(m.topicTitle("RE: Fwd:  שאלה\u202E חשובה\n"), "שאלה חשובה");
+  assert.ok(m.topicTitle("מילה ".repeat(100)).length <= 201);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });

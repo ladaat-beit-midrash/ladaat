@@ -6,6 +6,9 @@
 // Everything in the mail is untrusted text: no HTML, no attachments, quoted history and signature cut, size limited,
 // control and direction-override characters removed. It is never handed to the AI.
 // Secrets: GMAIL_USER, GMAIL_APP_PASSWORD (the same as the "mail" function).
+// A new discussion by mail (update-267): mail to <mailbox>+new<token>@ (the member's own address, from the site's settings) opens a discussion
+// in the open forum through topic_post() only, with the same checks (token, exact From, DKIM/SPF, verified address, limits), and sends a
+// confirmation mail (mail, mode 'topic'). This part runs whether or not anyone is bridged.
 // Every other incoming mail (not a reply to an update) is kept once in site_inbox for the management (update-260): plain text only.
 // Called by hand: {key, probe:true} only logs in; {key, dry:true} judges the waiting mail and changes nothing.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -181,6 +184,64 @@ function judge(raw: string, gmailUser: string): Verdict {
   return { token: tk.token, from, text };
 }
 
+// ---- a new discussion by mail (update-267): <site mailbox>+new<64 hex>@<domain>, the member's own address for opening a discussion ----
+const TOPIC_TITLE = 200;
+// the token of a "new discussion" address, exactly one, with the site mailbox's own local part
+function findTopicToken(h: Headers, gmailUser: string): { token: string | null; why?: string } {
+  const [local, domain] = gmailUser.toLowerCase().split("@");
+  const found = new Set<string>();
+  for (const k of ["to", "cc", "delivered-to", "x-original-to"]) for (const v of h.get(k) || []) {
+    for (const m of v.toLowerCase().matchAll(/([a-z0-9._-]+)\+new([0-9a-f]{64})@([a-z0-9.-]+)/g)) {
+      if (m[1] === local && m[3] === domain) found.add(m[2]);
+    }
+  }
+  if (found.size === 0) return { token: null, why: "אין כתובת אישית" };
+  if (found.size > 1) return { token: null, why: "כמה כתובות אישיות במייל אחד" };
+  return { token: [...found][0] };
+}
+// an encoded header (RFC 2047: =?UTF-8?B?...?= or =?windows-1255?Q?...?=) as plain text; the raw header is a binary (latin1) string
+function decodeHeader(v: string): string {
+  const words = /=\?([^?\s]+)\?([BbQq])\?([^?\s]*)\?=/g;
+  const plainPart = (s: string) => decodeBytes(latin1(s), "utf-8");   // a raw 8-bit header is most likely UTF-8
+  let out = "", last = 0, prevWord = false;
+  for (const m of v.matchAll(words)) {
+    const between = v.slice(last, m.index);
+    if (!(prevWord && /^\s*$/.test(between))) out += plainPart(between);   // the space between two encoded words is dropped
+    const bytes = m[2].toUpperCase() === "B" ? decodeTransfer(m[3], "base64")
+      : latin1(m[3].replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, (_, x) => String.fromCharCode(parseInt(x, 16))));
+    out += decodeBytes(bytes, m[1].split("*")[0]);
+    last = m.index! + m[0].length; prevWord = true;
+  }
+  return out + plainPart(v.slice(last));
+}
+// the discussion's title: the subject without "Re:"/"Fwd:", control and direction characters removed, one line, size limited
+function topicTitle(subject: string): string {
+  let t = subject.replace(/[\u0000-\u001F\u007F​-‍‪-‮⁦-⁩﻿]/g, " ").replace(/\s+/g, " ").trim();
+  for (let i = 0; i < 4; i++) t = t.replace(/^(re|fw|fwd|aw|השב|תשובה|הועבר)\s*:\s*/i, "").trim();
+  if (t.length > TOPIC_TITLE) { const sp = t.lastIndexOf(" ", TOPIC_TITLE); t = t.slice(0, sp > 100 ? sp : TOPIC_TITLE) + "…"; }
+  return t;
+}
+type TopicVerdict = { skip: string; token: string | null; from: string | null } | { skip?: undefined; token: string; from: string; title: string; text: string };
+function judgeTopic(raw: string, gmailUser: string): TopicVerdict {
+  const cut = raw.search(/\r?\n\r?\n/);
+  const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+  const tk = findTopicToken(h, gmailUser);
+  const from = singleAddress(h.get("from"));
+  const no = (skip: string): TopicVerdict => ({ skip, token: tk.token, from });
+  if (!tk.token) return no(tk.why!);
+  if (findToken(h, gmailUser).token) return no("גם תשובה וגם דיון חדש במייל אחד");
+  const auto = automatic(h, gmailUser); if (auto) return no(auto);
+  if (!from) return no("כתובת השולח לא תקינה");
+  const bad = authFailure(h, from); if (bad) return no(bad);
+  const title = topicTitle(decodeHeader((h.get("subject") || [""])[0]));
+  if (!title) return no("אין נושא למייל");
+  const p = plainText(raw);
+  if (p.text === null) return no("אין טקסט פשוט במייל");
+  const text = cleanBody(p.text);
+  if (!text) return no("הודעה ריקה");
+  return { token: tk.token, from, title, text };
+}
+
 // "תיבת הדואר של האתר" (update-260): any other incoming mail, kept for the management only. Plain text alone (no HTML, no attachments),
 // control and direction characters removed, cut at 4000 letters; quoted history stays (it may be what the mail is about). Never to the AI.
 const INBOX_TEXT = 4000;
@@ -275,13 +336,17 @@ Deno.serve(async (req) => {
       // read or unread makes no difference (someone may have opened it in Gmail): what was handled is known from bridge_seen.
       const plus = GMAIL_USER.split("@")[0].toLowerCase() + "+";
       const recent = (await imap.search({ since }, { uid: true })) || [];
-      const cands: { uid: number; id: string }[] = [];
+      const cands: { uid: number; id: string }[] = [], topics: { uid: number; id: string }[] = [];
+      const topicPlus = new RegExp("^" + plus.replace(/[.+]/g, "\\$&") + "new[0-9a-f]{64}@");
+      // the mailbox's own address, for the members' "new discussion" addresses (update-267; quietly skipped before it is installed)
+      if (!dry) { const ti = await sb.rpc("topic_inbox", { key, addr: GMAIL_USER }); if (ti.error && !/topic_inbox/.test(ti.error.message)) console.error("topic_inbox", ti.error.message); }
       type Env = { messageId?: string; subject?: string; date?: Date | string; from?: { name?: string; address?: string }[] };
       const others: { uid: number; id: string; env: Env }[] = [];
       const me = GMAIL_USER.toLowerCase();
       if (recent.length) for await (const m of imap.fetch(recent.slice(-300), { uid: true, envelope: true }, { uid: true })) {
         const to = [...(m.envelope?.to || []), ...(m.envelope?.cc || [])];
-        if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) }); }
+        if (to.some((a) => topicPlus.test((a.address || "").toLowerCase()))) topics.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) });
+        else if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) }); }
         else if (!(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) others.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), env: m.envelope || {} });
       }
       // every other mail, once, into site_inbox (update-260). Gmail's own read/unread is left as it is (the source is fetched with PEEK)
@@ -350,6 +415,52 @@ Deno.serve(async (req) => {
         }
         if (outcome.ok === false && !report.some((x) => (x as { uid: number }).uid === m.uid)) report.push({ uid: m.uid, ok: false, reason: outcome.reason });
         if (!dry) await imap.messageFlagsAdd(String(m.uid), ["\\Seen"], { uid: true });
+      }
+      // a new discussion by mail (update-267): judged like a reply, opened through topic_post only, then checked and confirmed
+      if (topics.length) {
+        const tids = topics.map((c) => c.id).filter(Boolean);
+        const tdone = tids.length ? await sb.from("bridge_seen").select("msg").in("msg", tids) : { data: [] };
+        const thandled = new Set(((tdone.data || []) as { msg: string }[]).map((x) => x.msg));
+        const tuids = topics.filter((c) => !thandled.has(c.id)).slice(0, 10).map((c) => c.uid);
+        const tmetas: { uid: number; size: number }[] = [];
+        if (tuids.length) for await (const m of imap.fetch(tuids, { uid: true, size: true }, { uid: true })) tmetas.push({ uid: m.uid, size: m.size || 0 });
+        const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", base = Deno.env.get("SUPABASE_URL") || "";
+        const call = (fn: string, payload: unknown) => fetch(base + "/functions/v1/" + fn, { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
+          body: JSON.stringify(payload), signal: AbortSignal.timeout(90000) }).then((x) => x.text()).catch((e) => { console.error(fn, String(e)); return ""; });
+        for (const m of tmetas) {
+          let raw = "";
+          if (m.size <= MAX_RAW) {
+            const one = await imap.fetchOne(String(m.uid), { source: true }, { uid: true });
+            raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+          }
+          const cut = raw.search(/\r?\n\r?\n/);
+          const hh = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+          const msgId = ((hh.get("message-id") || [""])[0] || "").slice(0, 200) || "none:" + await sha(m.uid + raw.slice(0, 2000));
+          if (!raw) {
+            if (!dry) await sb.rpc("topic_log", { key, tok: null, msg: msgId, reason: "המייל גדול מדי", who: "" });
+            report.push({ topic: m.uid, ok: false, reason: "המייל גדול מדי" });
+          } else {
+            const v = judgeTopic(raw, GMAIL_USER);
+            if (v.skip !== undefined) {
+              // a mail from any address that is not the member's own never comes in, and is never answered (no back-scatter)
+              if (!dry) await sb.rpc("topic_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
+              report.push({ topic: m.uid, ok: false, reason: v.skip });
+            } else {
+              const r = await sb.rpc("topic_post", { key, tok: v.token, from_addr: v.from, msg: msgId, title: v.title, body: v.text, dry });
+              if (r.error) { report.push({ topic: m.uid, error: r.error.message }); continue; }   // not marked: the next run tries again
+              const out = r.data as { ok: boolean; reason?: string; thread?: string; post?: string; ai?: boolean };
+              report.push({ topic: m.uid, from: v.from, ...out, ...(dry ? { title: v.title, preview: v.text.slice(0, 200) } : {}) });
+              if (!dry && out.ok && out.post && out.thread) {
+                // the check is the site's own: ״עוזר AI: קוד אתי״ (guard_source, update-96/99) reads every post in the open forum, this one too, and
+                // brings what it marks to ועדת רוח האתר. (aiCheckPost's old "flag" question is off on the site since 12.11.) A tag of the representative:
+                if (out.ai) await call("ai", { kind: "bridge_ai", post: out.post });
+                // the member's confirmation, with a link to the discussion, as an answer to his own mail
+                await call("mail", { mode: "topic", key, thread: out.thread, ref: /^<[^<>\s]{3,200}>$/.test(msgId) ? msgId : "" });
+              }
+            }
+          }
+          if (!dry) await imap.messageFlagsAdd(String(m.uid), ["\\Seen"], { uid: true });
+        }
       }
     } finally { lock.release(); }
   } catch (e) {
