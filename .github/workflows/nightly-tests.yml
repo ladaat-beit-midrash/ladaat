@@ -1,0 +1,62 @@
+# לדעת · the heavy tests every night, on GitHub and not on Moshe's computer (15.12.2026): they run also when it is off.
+# site/tools/e2e/nightly.js runs each part only when what it tests changed since it last passed (and once a week anyway), and holds
+# back when the month's free minutes run short, so the database backup keeps running. site/tools/ci-run.js skips Shabbat and Yom Tov
+# and writes office_tasks only on a failure. Staging is locked while a test drives it (site/tools/e2e/lib.js), against predeploy.
+# Repo secrets: SUPABASE_ACCESS_TOKEN (quiet_windows, the report), LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64, LADAAT_SECRETS_STAGING_B64,
+# LADAAT_SECRETS_STAGING_ACCOUNTS_B64 (the same three as deploy.yml).
+name: nightly-tests
+
+on:
+  schedule:
+    - cron: "0 23 * * *"   # 01:00 in Israel in the winter (02:00 in the summer)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nightly-tests
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: Setup (dependencies, Hebrew fonts, the secrets files)
+        env:
+          LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64: ${{ secrets.LADAAT_SECRETS_CLOUDFLARE_TOKEN_B64 }}
+          LADAAT_SECRETS_STAGING_B64: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
+          LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
+        run: bash site/cloud-setup.sh
+
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/state
+          key: nightly-${{ github.run_id }}
+          restore-keys: nightly-
+
+      - name: The tests
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NIGHTLY_STATE: ${{ runner.temp }}/state/nightly.json
+        run: node site/tools/ci-run.js --task Ladaat-Nightly-Tests --title "בדיקות הלילה" --health nightly -- site/tools/e2e/nightly.js --force
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/state
+          key: nightly-${{ github.run_id }}
+
+      - if: always()
+        run: rm -f site/secrets*

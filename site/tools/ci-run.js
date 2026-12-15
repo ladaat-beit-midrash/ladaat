@@ -45,7 +45,7 @@ function run() {
   // the lines that say what failed; without any, the end of the output
   const bad = lines.filter((l) => /^(✗|נכשל|ERR|- .*\*\*נכשל)/.test(l));
   const url = process.env.GITHUB_RUN_ID ? "\nהפלט המלא: https://github.com/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + process.env.GITHUB_RUN_ID : "";
-  await db.officeTask(title + " נכשלה (קוד " + r.code + ", " + mins + " דק׳):\n" + (bad.length ? bad : lines.slice(-10)).slice(0, 12).map((l) => l.slice(0, 250)).join("\n") + url);
+  await db.officeTask(title + " נכשלה (קוד " + r.code + ", " + mins + " דק׳):\n" + (lines.length <= 12 ? lines : bad.length ? bad : lines.slice(-10)).slice(0, 12).map((l) => l.slice(0, 250)).join("\n") + url);
   process.exitCode = 1;
 })().catch(async (e) => {
   console.log("נכשל: " + e.message.slice(0, 200));
