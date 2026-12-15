@@ -6,7 +6,8 @@
 // --recent=90: the page reads in recent mode (config recentDays), and the forum and a chat get an old history to ask for
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
 const SITE = path.join(__dirname, "..", ".."), PUBLIC = path.join(SITE, "public");
-const LIB = process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(SITE, "..", "משרד", "זמני", "lib", "supabase.js");
+// the library: a path given, else the copy in משרד/זמני/lib (gitignored, only on Moshe's computer), else the one the site itself serves (site/vendor), so a clean checkout (the cloud, Actions) works too
+const LIB = process.argv.slice(2).find((a) => !a.startsWith("--")) || [path.join(SITE, "..", "משרד", "זמני", "lib", "supabase.js")].concat((fs.existsSync(path.join(SITE, "vendor")) ? fs.readdirSync(path.join(SITE, "vendor")).filter((f) => /^supabase-js-.*\.js$/.test(f)).sort().reverse().map((f) => path.join(SITE, "vendor", f)) : [])).find((f) => fs.existsSync(f));
 const { fakeRest } = require("./fake-rest");
 const RECENT = +((process.argv.find((a) => a.startsWith("--recent=")) || "=0").split("=")[1]);
 const DIRECT = process.argv.includes("--direct");   // --direct: phase 2b step 1, the common actions write their own rows (config directWrites)

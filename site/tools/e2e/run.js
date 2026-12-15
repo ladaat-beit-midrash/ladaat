@@ -299,6 +299,13 @@ async function main() {
   }
 }
 
+// a clean checkout (the cloud, Actions) has no site/public-staging, and every call below reads staging's public key from its config.js (lib.js anonKey).
+// It is built here (only built, not sent) before the first call, when it is missing; deployStaging builds it again if staging has to be updated
+if (!require("fs").existsSync(path.join(ROOT, "site", "public-staging", "config.js"))) {
+  const b = spawnSync(process.execPath, [path.join(ROOT, "site", "tools", "staging", "build.js")], { cwd: ROOT, encoding: "utf8", timeout: 180000 });
+  if (b.status !== 0) console.error("בניית site/public-staging נכשלה: " + String((b.stderr || "") + (b.stdout || "")).trim().split(/\r?\n/).slice(-3).join(" | "));
+}
+
 // one run at a time on this computer (lib.js: takeLock), shared with every other script that drives staging
 let guard;
 L.takeLock(LIMIT_MS).then(() => {
