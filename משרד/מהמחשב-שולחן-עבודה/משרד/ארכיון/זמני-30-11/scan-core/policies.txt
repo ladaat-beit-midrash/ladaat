@@ -1,0 +1,131 @@
+access_changes | SELECT | {authenticated} | ((member_id = ( SELECT auth.uid() AS uid)) OR (member_id IS NULL)) | 
+admin_log | INSERT | {public} |  | (is_admin() AND (by_member = ( SELECT auth.uid() AS uid)))
+admin_log | SELECT | {public} | is_admin() | 
+ai_advice | ALL | {public} | is_admin() | is_admin()
+ai_cache | SELECT | {public} | is_member() | 
+ai_guides | ALL | {public} | is_admin() | is_admin()
+ai_ideas | ALL | {public} | is_admin() | is_admin()
+ai_proposals | ALL | {public} | is_admin() | is_admin()
+ai_usage | SELECT | {public} | ((member_id = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+app_recommenders | INSERT | {public} |  | ((status = 'pending'::text) AND (is_admin() OR ((( SELECT auth.uid() AS uid) IS NULL) AND app_is_fresh(app_id))))
+app_recommenders | SELECT | {public} | ((member_id = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+app_recommenders | UPDATE | {public} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+application_marital | INSERT | {anon,authenticated} |  | app_marital_open(app_id)
+application_marital | SELECT | {authenticated} | is_admin() | 
+applications | INSERT | {public} |  | (status = 'pending'::text)
+applications | SELECT | {public} | (is_admin() OR (EXISTS ( SELECT 1 FROM app_recommenders r WHERE ((r.app_id = applications.id) AND (r.member_id = ( SELECT auth.uid() AS uid)))))) | 
+applications | UPDATE | {public} | is_admin() | 
+bug_marks | SELECT | {public} | is_admin() | 
+bug_marks | UPDATE | {public} | is_admin() | is_admin()
+categories | ALL | {public} | is_admin() | is_admin()
+categories | SELECT | {public} | (is_member() AND private.sees_tags(ARRAY[name])) | 
+chavruta | ALL | {public} | (created_by = ( SELECT auth.uid() AS uid)) | (created_by = ( SELECT auth.uid() AS uid))
+chavruta | SELECT | {public} | is_member() | 
+client_errors | INSERT | {public} |  | ((member_id = ( SELECT auth.uid() AS uid)) AND is_member())
+client_errors | SELECT | {public} | is_admin() | 
+contacts | INSERT | {public} |  | (created_by = ( SELECT auth.uid() AS uid))
+contacts | SELECT | {public} | ((created_by = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+contacts | UPDATE | {public} | is_admin() | 
+credit_balances | SELECT | {public} | ((member_id = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+credit_gifts | SELECT | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | 
+credit_gifts | UPDATE | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+credit_pool | SELECT | {public} | is_admin() | 
+deleted_rows | SELECT | {authenticated} | ((to_member = ( SELECT auth.uid() AS uid)) OR delta.sees_deleted(tbl, space_id, tags, ref)) | 
+event_answers | ALL | {public} | (member_id = ( SELECT auth.uid() AS uid)) | ((member_id = ( SELECT auth.uid() AS uid)) AND can_see_event(event_id))
+event_answers | SELECT | {public} | can_see_event(event_id) | 
+events | DELETE | {public} | ((created_by = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+events | INSERT | {public} |  | (created_by = ( SELECT auth.uid() AS uid))
+events | SELECT | {public} | (is_member() AND ((invited IS NULL) OR (created_by = ( SELECT auth.uid() AS uid)) OR (( SELECT auth.uid() AS uid) = ANY (invited)))) | 
+follows | ALL | {public} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+forum_digests | SELECT | {authenticated} | can_see_space(space_id) | 
+inactive_notes | SELECT | {authenticated} | is_admin() | 
+inspire_lines | DELETE | {authenticated} | (is_admin() OR (created_by = ( SELECT auth.uid() AS uid))) | 
+inspire_lines | INSERT | {authenticated} |  | (is_member() AND (created_by = ( SELECT auth.uid() AS uid)) AND (status = 'approved'::text) AND (decided_by IS NULL))
+inspire_lines | SELECT | {authenticated} | (is_member() AND ((status = 'approved'::text) OR (created_by = ( SELECT auth.uid() AS uid)) OR is_admin())) | 
+inspire_lines | UPDATE | {authenticated} | is_admin() | is_admin()
+invitations | ALL | {public} | is_admin() | is_admin()
+margin_note_likes | DELETE | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | 
+margin_note_likes | INSERT | {authenticated} |  | ((member_id = ( SELECT auth.uid() AS uid)) AND is_member() AND (EXISTS ( SELECT 1 FROM margin_notes n WHERE ((n.id = margin_note_likes.note_id) AND (n.author <> ( SELECT auth.uid() AS uid))))))
+margin_note_likes | SELECT | {authenticated} | (is_member() AND (EXISTS ( SELECT 1 FROM margin_notes n WHERE (n.id = margin_note_likes.note_id)))) | 
+margin_notes | DELETE | {authenticated} | ((author = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+margin_notes | INSERT | {authenticated} |  | (is_member() AND (author = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM posts p WHERE ((p.id = margin_notes.post_id) AND (NOT p.deleted) AND (p.thread_id IS NOT NULL)))))
+margin_notes | SELECT | {authenticated} | (is_member() AND (EXISTS ( SELECT 1 FROM posts p WHERE ((p.id = margin_notes.post_id) AND (NOT p.deleted))))) | 
+member_blocks | ALL | {authenticated} | (blocker_id = ( SELECT auth.uid() AS uid)) | (blocker_id = ( SELECT auth.uid() AS uid))
+member_drafts | ALL | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+member_favorites | ALL | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+moderation_queue | SELECT | {authenticated} | guard_sees(post_id, thread_id) | 
+monthly_digests | SELECT | {authenticated} | ((NOT hidden) OR COALESCE(( SELECT p.is_admin FROM profiles p WHERE (p.id = ( SELECT auth.uid() AS uid))), false)) | 
+notifications | INSERT | {public} |  | is_admin()
+notifications | SELECT | {public} | ((COALESCE((target ->> 's'::text), ''::text) !~ '^[0-9a-f-]{36}$'::text) OR can_see_space(((target ->> 's'::text))::uuid)) | 
+notifications | SELECT | {public} | (NOT note_hidden(target)) | 
+notifications | SELECT | {public} | ((COALESCE((target ->> 't'::text), ''::text) !~ '^[0-9a-f-]{36}$'::text) OR private.sees_thread(((target ->> 't'::text))::uuid)) | 
+notifications | SELECT | {public} | (to_member = ( SELECT auth.uid() AS uid)) | 
+notifications | UPDATE | {public} | (to_member = ( SELECT auth.uid() AS uid)) | 
+poll_votes | ALL | {public} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+poll_votes | SELECT | {public} | (member_id = ( SELECT auth.uid() AS uid)) | 
+posts | INSERT | {authenticated} |  | profile_ok(( SELECT auth.uid() AS uid))
+posts | INSERT | {public} |  | ((thread_id IS NULL) OR private.sees_thread(thread_id))
+posts | INSERT | {public} |  | (can_see_space(space_id) AND (author = ( SELECT auth.uid() AS uid)) AND (NOT by_ai))
+posts | SELECT | {public} | ((thread_id IS NULL) OR (NOT thread_hidden(thread_id))) | 
+posts | SELECT | {public} | can_see_space(space_id) | 
+posts | SELECT | {public} | (hidden_at IS NULL) | 
+posts | SELECT | {public} | ((thread_id IS NULL) OR private.sees_thread(thread_id)) | 
+posts | UPDATE | {public} | (can_see_space(space_id) AND (author = ( SELECT auth.uid() AS uid)) AND (NOT by_ai)) | 
+posts | UPDATE | {public} | (is_admin() AND can_see_space(space_id)) | 
+profiles | SELECT | {public} | is_member() | 
+profiles | UPDATE | {public} | (id = ( SELECT auth.uid() AS uid)) | (id = ( SELECT auth.uid() AS uid))
+profiles | UPDATE | {public} | is_admin() | 
+purchases | SELECT | {public} | ((member_id = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+reactions | DELETE | {public} | (member_id = ( SELECT auth.uid() AS uid)) | 
+reactions | INSERT | {public} |  | (NOT (EXISTS ( SELECT 1 FROM posts p WHERE ((p.id = reactions.post_id) AND (p.author = reactions.member_id)))))
+reactions | INSERT | {public} |  | ((member_id = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM posts p WHERE ((p.id = reactions.post_id) AND can_see_space(p.space_id)))))
+reactions | SELECT | {public} | (EXISTS ( SELECT 1 FROM posts p WHERE ((p.id = reactions.post_id) AND can_see_space(p.space_id)))) | 
+reads | ALL | {public} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+reads | SELECT | {public} | ((key ~~ 's:%'::text) AND (EXISTS ( SELECT 1 FROM ((spaces sp JOIN space_members mine ON (((mine.space_id = sp.id) AND (mine.member_id = ( SELECT auth.uid() AS uid))))) JOIN space_members theirs ON (((theirs.space_id = sp.id) AND (theirs.member_id = reads.member_id)))) WHERE (((sp.id)::text = substr(reads.key, 3)) AND (sp.kind = 'chat'::text) AND (NOT sp.is_public) AND (sp.deleted_at IS NULL))))) | 
+reads | SELECT | {public} | ((key !~~ 's:%'::text) OR (substr(key, 3) !~ '^[0-9a-f-]{36}$'::text) OR can_see_space((substr(key, 3))::uuid)) | 
+reports | DELETE | {public} | is_admin() | 
+reports | INSERT | {public} |  | (member_id = ( SELECT auth.uid() AS uid))
+reports | SELECT | {public} | is_admin() | 
+saved_items | ALL | {authenticated} | (member_id = ( SELECT auth.uid() AS uid)) | (member_id = ( SELECT auth.uid() AS uid))
+settings | ALL | {public} | is_admin() | is_admin()
+settings | SELECT | {public} | is_member() | 
+shared_draft_notes | DELETE | {authenticated} | (author = ( SELECT auth.uid() AS uid)) | 
+shared_draft_notes | INSERT | {authenticated} |  | ((author = ( SELECT auth.uid() AS uid)) AND draft_member(draft_id))
+shared_draft_notes | SELECT | {authenticated} | draft_member(draft_id) | 
+shared_drafts | DELETE | {authenticated} | (owner = ( SELECT auth.uid() AS uid)) | 
+shared_drafts | INSERT | {authenticated} |  | (is_member() AND (owner = ( SELECT auth.uid() AS uid)) AND (NOT (( SELECT auth.uid() AS uid) = ANY (share_with))))
+shared_drafts | SELECT | {authenticated} | (is_member() AND ((owner = ( SELECT auth.uid() AS uid)) OR (( SELECT auth.uid() AS uid) = ANY (share_with)))) | 
+shared_drafts | UPDATE | {authenticated} | (owner = ( SELECT auth.uid() AS uid)) | ((owner = ( SELECT auth.uid() AS uid)) AND (NOT (( SELECT auth.uid() AS uid) = ANY (share_with))))
+simcha_wishes | DELETE | {public} | (member_id = ( SELECT auth.uid() AS uid)) | 
+simcha_wishes | INSERT | {public} |  | (is_member() AND (member_id = ( SELECT auth.uid() AS uid)))
+simcha_wishes | SELECT | {public} | is_member() | 
+simchas | DELETE | {public} | ((created_by = ( SELECT auth.uid() AS uid)) OR is_admin()) | 
+simchas | INSERT | {public} |  | (is_member() AND (created_by = ( SELECT auth.uid() AS uid)) AND (EXISTS ( SELECT 1 FROM profiles p WHERE (p.id = simchas.member_id))))
+simchas | SELECT | {public} | is_member() | 
+site_texts | ALL | {public} | is_admin() | is_admin()
+site_texts | SELECT | {public} | true | 
+source_cache | SELECT | {public} | is_member() | 
+space_members | DELETE | {public} | (EXISTS ( SELECT 1 FROM spaces s WHERE ((s.id = space_members.space_id) AND (s.owner = ( SELECT auth.uid() AS uid)) AND (s.circle IS NOT NULL) AND (s.deleted_at IS NULL)))) | 
+space_members | INSERT | {public} |  | (EXISTS ( SELECT 1 FROM spaces s WHERE ((s.id = space_members.space_id) AND (s.owner = ( SELECT auth.uid() AS uid)))))
+space_members | SELECT | {public} | can_see_space(space_id) | 
+spaces | INSERT | {public} |  | (is_member() AND (owner = ( SELECT auth.uid() AS uid)) AND (NOT is_public) AND (NOT fixed))
+spaces | SELECT | {public} | (can_see_space(id) OR ((owner = ( SELECT auth.uid() AS uid)) AND (deleted_at IS NULL) AND private.marks_ok(married_only))) | 
+spaces | UPDATE | {public} | (owner = ( SELECT auth.uid() AS uid)) | 
+study_tracks | DELETE | {authenticated} | (can_see_space(space_id) AND ((created_by = ( SELECT auth.uid() AS uid)) OR is_admin())) | 
+study_tracks | INSERT | {authenticated} |  | ((created_by = ( SELECT auth.uid() AS uid)) AND can_see_space(space_id))
+study_tracks | SELECT | {authenticated} | can_see_space(space_id) | 
+study_tracks | UPDATE | {authenticated} | can_see_space(space_id) | can_see_space(space_id)
+tag_access | DELETE | {public} | is_admin() | 
+tag_access | INSERT | {public} |  | is_admin()
+tag_access | SELECT | {public} | (is_admin() OR (member_id = ( SELECT auth.uid() AS uid))) | 
+thread_links | SELECT | {authenticated} | (is_member() AND (EXISTS ( SELECT 1 FROM threads t WHERE ((t.id = thread_links.a) AND (t.deleted_at IS NULL)))) AND (EXISTS ( SELECT 1 FROM threads t WHERE ((t.id = thread_links.b) AND (t.deleted_at IS NULL))))) | 
+threads | INSERT | {public} |  | ((author = ( SELECT auth.uid() AS uid)) AND can_see_space(space_id))
+threads | INSERT | {authenticated} |  | profile_ok(( SELECT auth.uid() AS uid))
+threads | INSERT | {public} |  | private.sees_tags(tags)
+threads | SELECT | {public} | can_see_space(space_id) | 
+threads | SELECT | {public} | (deleted_at IS NULL) | 
+threads | SELECT | {public} | private.sees_tags(tags) | 
+threads | UPDATE | {public} | can_see_space(space_id) | 
+threads | UPDATE | {public} | private.sees_tags(tags) | private.sees_tags(tags)
+voice_transcripts | SELECT | {authenticated} | (EXISTS ( SELECT 1 FROM posts p WHERE (p.id = voice_transcripts.post_id))) | 
+weekly_digests | SELECT | {authenticated} | ((NOT hidden) OR COALESCE(( SELECT p.is_admin FROM profiles p WHERE (p.id = ( SELECT auth.uid() AS uid))), false)) | 

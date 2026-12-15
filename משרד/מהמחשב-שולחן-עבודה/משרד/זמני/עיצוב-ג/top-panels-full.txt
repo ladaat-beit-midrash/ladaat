@@ -1,0 +1,2 @@
+✓ every panel of the top bar in its place, 23 widths × 3 (whole, whole with the pin, slim)
+exit=0

@@ -1,0 +1,10 @@
+  // a whole message quoted keeps its marks, so its links stay links (יוסי 30.11.2026); snippet() kept only the bare words. A long one is cut
+  // at 300 letters, never inside a link, a spoiler or a bold mark
+  function quoteRaw(t) {
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    if (t.length <= 320) return t;
+    var c = t.slice(0, 300), lb = c.lastIndexOf("[");
+    if (lb !== -1 && !/^\[[^\]]*\]\([^)\s]*\)/.test(c.slice(lb))) c = c.slice(0, lb);
+    ["||", "**", "__"].forEach(function (mk) { if (c.split(mk).length % 2 === 0) c = c.slice(0, c.lastIndexOf(mk)); });
+    return c.replace(/\s+\S*$/, "") + "…";
+  }

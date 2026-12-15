@@ -1,0 +1,11 @@
+שים לב: התשובה נקטעה באמצע (--max גבוה יותר)
+מזהה: 261213180902-cfb7
+נשמר: משרד\זמני\ai-team\261213180902-cfb7-gemini_flash.md
+
+).sort((a, b) => b.length - a.length).join("|");
+```
+WAIT!
+Look at line:
+`const TRS = Object.keys(FACTS.סוף).sort((a, b) => b.length - a.length).join("|");`
+Wait! Is `FACTS` defined inside `guardGemara` parameters?
+YES! `guardGemara(answer: string, read: ..., FACTS:

@@ -1,0 +1,7 @@
+שים לב: התשובה נקטעה באמצע (--max גבוה יותר)
+מזהה: 261213180902-dec4
+נשמר: משרד\זמני\ai-team\261213180902-dec4-gemini_flash.md
+
+if (n.style.fontStyle === "italic") k = mk("*", "*", k);` -> `k` becomes `"* **" + innerText + "** *"`.
+Third: `if (/underline/.test(td)) k = mk("__", "__", k);` -> `k` becomes `"__* **" + innerText + "** *__"`.
+Wait! Is `+fw` in `+fw >= 600` safe?

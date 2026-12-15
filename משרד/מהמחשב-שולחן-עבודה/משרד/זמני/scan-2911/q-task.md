@@ -1,0 +1,2 @@
+# Weekly bug hunt, rotating quarter: one whole file of the site "ladaat" (Hebrew RTL forum, plain browser JS, Supabase). Functions and globals come from other files: do not report them as undefined.
+Find REAL bugs only: wrong logic, null access, broken async, XSS (user text into innerHTML without escaping), privacy (married-only/private content shown to others), listeners never removed, Hebrew spelling mistakes, plural addressing (אתם) instead of singular. No style. At most 6, most certain first, each with the line text. 'none' if none.

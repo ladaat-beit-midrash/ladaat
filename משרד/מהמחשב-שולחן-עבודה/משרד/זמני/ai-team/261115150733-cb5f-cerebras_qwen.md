@@ -1,0 +1,1 @@
+src/js/10-tour-guide.js:94 | תרצה סיור באתר? | תרצה סיור באתר? | agreement

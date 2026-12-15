@@ -1,0 +1,1 @@
+Below are user-facing Hebrew strings added this week to the site (the + lines of the diffs). Find spelling, grammar, gender/number agreement and wrong-word mistakes only (the site speaks to one member, masculine singular "אתה"). Note: "אוצריא" is the correct product name. Answer in Hebrew, numbered: the wrong text, the fix. Say "none" if none.

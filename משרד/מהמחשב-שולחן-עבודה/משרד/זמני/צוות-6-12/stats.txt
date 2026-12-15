@@ -1,0 +1,20 @@
+צוות המודלים, 7 הימים האחרונים (חלקית נספרת כחצי):
+
+| מודל · סוג | קריאות | נכשלו | נבדקו | כן / חלקית / לא | אחוז קבלה |
+|---|---|---|---|---|---|
+| cerebras:qwen · scan | 45 | 22 | 0 | 0 / 0 / 0 | — |
+| groq:qwen · scan | 22 | 6 | 3 | 1 / 1 / 1 | 50% |
+| gemini:flash · scan | 18 | 11 | 0 | 0 / 0 / 0 | — |
+| gemini:flash · critic | 13 | 5 | 0 | 0 / 0 / 0 | — |
+| openrouter:nvidia/nemotron-3-ultra-550b-a55b:free · text | 10 | 0 | 2 | 0 / 2 / 0 | 50% |
+| groq:gpt-oss · text | 10 | 1 | 1 | 0 / 1 / 0 | 50% |
+| groq:qwen · text | 9 | 1 | 0 | 0 / 0 / 0 | — |
+| gemini:flash · text | 7 | 6 | 1 | 0 / 1 / 0 | 50% |
+| gemini:flash-lite · scan | 5 | 0 | 4 | 1 / 0 / 3 | 25% |
+| openrouter:nvidia/nemotron-3-ultra-550b-a55b:free · scan | 5 | 0 | 5 | 0 / 1 / 4 | 10% |
+| gemini:flash-lite · text | 3 | 0 | 3 | 0 / 1 / 2 | 17% |
+| cerebras:gpt-oss · text | 2 | 2 | 0 | 0 / 0 / 0 | — |
+| cerebras:gpt-oss · scan | 2 | 2 | 0 | 0 / 0 / 0 | — |
+| groq:gpt-oss · review | 1 | 0 | 1 | 0 / 1 / 0 | 50% |
+| gemini:flash-lite · critic | 1 | 0 | 0 | 0 / 0 / 0 | — |
+| openrouter:nvidia/nemotron-3-ultra-550b-a55b:free · review | 1 | 0 | 1 | 0 / 1 / 0 | 50% |

@@ -1,0 +1,41 @@
+A where:  · צ'אט · posts 120 | toasts: undefined
+{
+ "A": {
+  "landedAt": 2387,
+  "jumps": 0,
+  "moves": [],
+  "settledAt": 2387,
+  "maxOff": 0,
+  "scenes": [
+   "9ms y=0 top=צ'אט (2)",
+   "1961ms y=27908 top=44557ff1 (5)",
+   "3691ms y=27592 top=44557ff1 (307)"
+  ],
+  "vtCaptured": [
+   44
+  ],
+  "finalTop": 86,
+  "vt": true,
+  "scrolls": 5,
+  "byWhom": [
+   [
+    "scrollTo · toTop",
+    2
+   ],
+   [
+    "scrollTo · preLand",
+    1
+   ],
+   [
+    "scrollTo · flash",
+    1
+   ],
+   [
+    "scrollTo · keep",
+    1
+   ]
+  ]
+ }
+}
+  ✗ A: 0 visible jumps, at most 0 px off, the animated change captured it at 44 px
+✗ jumps: A

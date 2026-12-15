@@ -1,0 +1,284 @@
+Below is the diff of the last 7 days for site/src/js/23-ai-aside.js (part of one big SPA script; names used here may be defined in other parts — do NOT report undefined names). Find REAL bugs introduced by these changes only: wrong logic, crashes on null, races, wrong conditions, broken HTML/CSS, privacy leaks (married-only or private content shown to others), and TYPOS or wrong words in Hebrew user-facing strings (Hebrew must address one member in singular אתה). Only report what you are confident about (confidence>=3 of 5). Format each: file:approx-line | severity 1-5 | confidence 1-5 | what | fix.
+
+diff --git a/site/src/js/23-ai-aside.js b/site/src/js/23-ai-aside.js
+index b189da9..35c079d 100644
+--- a/site/src/js/23-ai-aside.js
++++ b/site/src/js/23-ai-aside.js
+@@ -2,12 +2,78 @@
+   function aiContext() {
+     var s = space(ui.space);
+     if (!s || !canSee(s) || !aiOn(s)) return null;
+     var t = ui.thread ? thread(ui.thread) : null;
+     return { s: s, t: t, key: t ? "t:" + t.id : "s:" + s.id, label: t ? "השרשור \"" + t.title + "\"" : spaceTitle(s) };
+   }
++  // the messages of a space by time (itemsOfSpace follows the threads' order: pinned first, then each member's own ranking)
++  function byTime(xs) { return xs.slice().sort(function (a, b) { return a.ts - b.ts; }); }
++  // the member's private chat with the representative: the one he has (also one the management opened, "עוזר AI"), or a new one
++  function aiChatOpen() {
++    var s = state.spaces.find(isAiChat);
++    if (!s) { s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save(); renderSide(); }
++    ui.modal = null; renderModal(); go(s.id);
++    return s;
++  }
++  // ״מה פספסתי?״ מעצמו (משה 19.11.2026): חבר שחזר אחרי 4 ימים ומעלה, או חבר חדש (עד 10 ימים מההצטרפות) אחרי יום, רואה פתק קטן:
++  // ״היית רחוק כמה ימים. רוצה לשמוע מה פספסת?״. ״כן, ספר לי״ פותח את השיחה הפרטית שלו עם הנציג ושואל שם ״מה פספסתי?״.
++  // רק כשנכתב באמת משהו חדש בדיונים שלו (נבדק כאן, בלי מודל), פעם אחת בכל חזרה, לא בשבת ובחג, ולא כשפתוח חלון אחר
++  var missedFrom = null;
++  function missedTick() {
++    if (!LIVE || !state.me || !FEATURES.ai || !aiCfg().enabled || aiCfg().answerTag !== true || quietNow() || document.hidden) return;
++    if (ui.modal || ui.tour != null || document.querySelector(".quote-pop, .missed-pop") || (window.LADAAT_QPOP || {}).shown) return;
++    // the last visit: the newest read mark from before this visit (the marks of the last ten minutes are this visit's own)
++    if (missedFrom === null) {
++      var now = Date.now(), marks = state.reads[state.me] || {};
++      missedFrom = Object.keys(marks).reduce(function (m, k) { var v = marks[k] || 0; return v < now - 600000 && v > m ? v : m; }, 0);
++    }
++    if (!missedFrom) return;
++    var gap = Date.now() - missedFrom, me = user(state.me), fresh = me && me.joined && Date.now() - me.joined < 10 * DAY;
++    if (gap < (fresh ? DAY : 4 * DAY)) return;
++    var mark = "ladaat-missed|" + state.me, done = "";
++    try { done = localStorage.getItem(mark) || ""; } catch (e) {}
++    if (done === String(missedFrom)) return;
++    // something new by others in his discussions (he wrote in them or follows them), that he can see
++    var fol = (state.follows || {})[state.me] || [];
++    var news = state.threads.some(function (t) {
++      var s = space(t.spaceId); if (!s || !canSee(s)) return false;
++      if (fol.indexOf(t.id) === -1 && !t.posts.some(function (p) { return p.author === state.me; })) return false;
++      var seen = readTs(keyOf(s, t));
++      return t.posts.some(function (p) { return p.author !== state.me && !p.deleted && !p.pending && p.ts > seen; });
++    });
++    if (!news) return;
++    try { localStorage.setItem(mark, String(missedFrom)); } catch (e) {}
++    missedCard();
++  }
++  function missedCard() {
++    var card;
++    function close() { card.classList.remove("in"); card.classList.add("out"); setTimeout(function () { card.remove(); }, 450); }
++    card = h("aside", { class: "quote-pop missed-pop", role: "status", "aria-live": "polite", "aria-label": "מה פספסת" },
++      h("div", { class: "qp-head" },
++        h("span", { class: "qp-mark", "aria-hidden": "true", text: "✦" }),
++        h("span", { class: "qp-kicker", text: aiCfg().name }),
++        h("button", { class: "qp-x", type: "button", "aria-label": "סגירה", title: "סגירה", onclick: close }, "✕")),
++      h("p", { class: "qp-text", text: "היית רחוק כמה ימים. רוצה לשמוע מה פספסת?" }),
++      h("div", { class: "qp-foot" },
++        h("button", { class: "btn quiet sm", type: "button", onclick: function () { close(); missedAsk(); } }, "כן, ספר לי"),
++        h("button", { class: "btn quiet sm", type: "button", onclick: close }, "לא עכשיו")));
++    document.body.appendChild(card);
++    requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add("in"); }); });
++  }
++  // the question goes from the member, in his own chat with the representative, as if he wrote it there
++  function missedAsk() {
++    var s = aiChatOpen();
++    var msg = { id: uid("p"), author: state.me, text: "מה פספסתי?", ts: Date.now(), reactions: {} };
++    s.messages.push(msg);
++    saveDirect(function () { return [window.LADAAT_DB.rows.post(msg, s.id, null)]; });
++    render();
++    aiCheckPost(s, null, msg);
++  }
++  if (LIVE) setInterval(missedTick, 8000);
++  // for a mock-up in the demonstration (kikar.html without login): window.ladaatMissedDemo() shows the note
++  else window.ladaatMissedDemo = missedCard;
+   function chatLog(key) {
+     var all = state.aiChats[state.me] = state.aiChats[state.me] || {};
+     return all[key] = all[key] || [];
+   }
+ 
+   function renderAside() {
+@@ -60,13 +126,13 @@
+       askHelper(ctx, q);
+     }
+     var foot = h("div", { class: "aside-foot" }, ta, engineSeg(),
+       h("div", { class: "row" },
+         log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
+         h("span", { class: "spacer" }),
+-        h("button", { class: "btn ai sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
++        h("button", { class: "btn quiet sm", type: "button", disabled: ui.aiBusy, onclick: submit }, ui.aiBusy ? "חושב…" : "שאלה")));
+     return [body, foot];
+   }
+ 
+   // the assistant speaks only when spoken to; in a private forum or chat (such as the community committee)
+   // it answers exactly what was asked and may offer, in one line, to say more
+   function privateRule(s) {
+@@ -106,13 +172,13 @@
+   }
+   function askHelper(ctx, question, ok) {
+     if (ui.aiBusy || !needSample()) return;
+     if (!ok) return aiGate("ask", [ctx.s], function (c) { askHelper(ctx, question, { consent: c }); });
+     if (!charge("ask")) return;
+     var log = chatLog(ctx.key);
+-    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : itemsOfSpace(ctx.s).slice(-60);
++    var items = ctx.t ? ctx.t.posts : ctx.s.kind === "chat" ? ctx.s.messages : byTime(itemsOfSpace(ctx.s)).slice(-60);
+     aiBegin();
+     var rules =
+       // the voice and the ground rules come from the server (PROMPTS.base and .ask in ai/index.ts); here only the task (15.11.2026)
+       aiName(state.me) + " פונה אליך באופן פרטי, בחלונית צד; התשובה שלך לא מתפרסמת בפורום.\n" +
+       privateRule(ctx.s) + "\n" +
+       "כשאתה מפנה להודעה, ציין את מספרה כמו בתוכן (#12). כשאתה מזכיר דיון, כתוב את כותרתו המדויקת. כך הם יהפכו אצל החבר לקישורים.\n" +
+@@ -148,13 +214,15 @@
+     if (ctx.t) scopes.push(["thread", "השרשור הזה"]);
+     scopes.push(["space", ctx.s.kind === "chat" ? "השיחה הזו" : "הפורום הזה"]);
+     scopes.push(["all", "כל המרחבים שלי"]);
+     if (sum.scope === "auto" || !scopes.some(function (x) { return x[0] === sum.scope; })) sum.scope = scopes[0][0];
+     if (!sum.kind) sum.kind = "full";
+     var key = sum.scope + "|" + ctx.key + "|" + sum.days + "|" + (sum.scope === "thread" ? sum.kind : "");
+-    if (sum.key !== key && !sum.busy) { sum.text = ""; sum.ai = false; sum.key = key; }
++    // a summary made for this place and period is kept for the visit (the member paid for it), also when it finished while they were elsewhere;
++    // kept per member, so another member signing in on this computer never sees it
++    if (sum.key !== key && !sum.busy) { var kept = (ui.sumDone || {})[state.me + "|" + key]; sum.text = kept || ""; sum.ai = !!kept; sum.key = key; }
+     var out = h("div", { class: "sum-out" + (sum.text ? (sum.ai ? " ai-made" : "") : " idle"), id: "sum-out", "aria-live": "polite",
+       text: sum.text || (sum.scope !== "thread" ? "הסיכום יפרט את הנושאים, ההחלטות, המחשבות והכיוונים בתקופה שבחרת."
+         : sum.kind === "map" ? "מפת העמדות: סיכום קצר של הדיון לפי העמדות, המקורות שהובאו לכל עמדה, והשאלות שנשארו פתוחות."
+         : "הסיכום יפרט מי טען מה, איפה המחלוקת, מה הוסכם ומה נשאר פתוח.") });
+     var body = h("div", { class: "aside-body" },
+       h("span", { class: "lbl", text: "מה לסכם" }),
+@@ -178,26 +246,26 @@
+     );
+     var foot = h("div", { class: "aside-foot" }, engineSeg(), h("div", { class: "row" },
+       sum.text && !sum.busy ? h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+         try { navigator.clipboard.writeText(sum.text).then(function () { toast("הסיכום הועתק"); }, selectOut); } catch (e) { selectOut(); }
+       } }, "העתקה") : null,
+       h("span", { class: "spacer" }),
+-      h("button", { class: "btn ai sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
++      h("button", { class: "btn quiet sm", type: "button", disabled: sum.busy, onclick: function () { runSummary(ctx); } }, sum.busy ? "מסכם…" : sum.text ? "סיכום מחדש" : "יצירת סיכום")));
+     return [body, foot];
+   }
+   function selectOut() {
+     var el = document.getElementById("sum-out"); if (!el) return;
+     var r = document.createRange(); r.selectNodeContents(el);
+     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+     toast("הטקסט מסומן. לחץ Ctrl+C כדי להעתיק");
+   }
+ 
+   function summaryMaterial(ctx, scope, days) {
+     var since = Date.now() - days * DAY;
+     if (scope === "thread") return "המקום: " + whereText(ctx.s) + "\nנושא השרשור: " + ctx.t.title + "\n\n" + transcript(ctx.t.posts, 200);
+-    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(canSee);
++    var spaces = scope === "space" ? [ctx.s] : state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); });
+     var parts = [];
+     spaces.forEach(function (s) {
+       if (s.kind === "chat") {
+         var msgs = s.messages.filter(function (p) { return p.ts >= since; });
+         if (msgs.length) parts.push("=== " + whereText(s) + " ===\n" + transcript(msgs, 150));
+       } else {
+@@ -212,13 +280,13 @@
+   }
+ 
+   function runSummary(ctx, ok) {
+     var sum = ui.sum;
+     if (sum.busy || !needSample()) return;
+     var scope = sum.scope, days = sum.days, key = sum.key;
+-    var from = scope === "all" ? state.spaces.filter(canSee) : [ctx.s];
++    var from = scope === "all" ? state.spaces.filter(function (s) { return canSee(s) && aiOn(s) && !isAiChat(s); }) : [ctx.s];
+     if (!ok) return aiGate("summary", from, function (c) { runSummary(ctx, { consent: c }); });
+     aiBegin();
+     var material = summaryMaterial(ctx, scope, days);
+     if (!material.trim()) { aiMask = null; sum.ai = false; sum.text = "לא היו הודעות בתקופה הזו."; renderAside(); return; }
+     if (!charge("summary")) { aiMask = null; return; }
+     var ask = scope === "thread" && sum.kind === "map"
+@@ -235,34 +303,42 @@
+     sum.busy = true; sum.ai = false; sum.text = "מסכם…"; renderAside();
+     aiSend(from, ok.consent);
+     sample(prompt, { cache: false, onText: function (u) {
+       if (sum.key !== key) return;
+       sum.text = u.text; sum.ai = true; var el = document.getElementById("sum-out"); if (el) { el.textContent = u.text; el.className = "sum-out ai-made"; }
+     } })
+-      .then(function (res) { if (sum.key === key) { sum.text = res.text; sum.ai = true; } })
+-      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } })
+-      .then(function () { sum.busy = false; renderAside(); });
++      .then(function (res) { (ui.sumDone = ui.sumDone || {})[state.me + "|" + key] = res.text; if (sum.key === key) { sum.text = res.text; sum.ai = true; } return true; })
++      .catch(function (e) { refund("summary"); if (sum.key === key) { sum.ai = false; sum.text = aiError(e); } return false; })
++      .then(function (done) {
++        sum.busy = false; renderAside();
++        // the member went on elsewhere while it was written: a quiet word where it waits
++        var here = ui.aiOpen && ui.aiTab === "sum" ? aiContext() : null;
++        if (done && (sum.key !== key || !here || here.key !== ctx.key)) toast("הסיכום של " + ctx.label + " מוכן. הוא מחכה בחלונית העוזר כשתחזור לשם.");
++      });
+   }
+ 
+   // ---------- AI self-learning (admin approves) ----------
+   // the management's task, by hand or once a week by itself; it reads only the open spaces
+   function runLearning(quiet) {
+     if (ui.learning || !needSample() || !aiFeat("learn") || !charge("learn")) return;
+     var since = Date.now() - 60 * DAY;
+     var open = state.spaces.filter(function (s) { return s.public; });
+     aiBegin();
+     var blocks = open.map(function (s) {
+-      var items = itemsOfSpace(s).filter(function (p) { return p.ts >= since; });
++      var items = byTime(itemsOfSpace(s).filter(function (p) { return p.ts >= since; }));
+       if (!items.length) return "";
+       var titles = s.kind === "forum" ? threadsOf(s.id).map(function (t) { return t.title; }).join(" | ") : "";
+       var text = transcript(items, 80);
+       if (text.length > 6000) text = text.slice(-6000);
+       return "### מזהה: " + s.id + " · " + whereText(s) + (titles ? "\nשרשורים: " + titles : "") + "\n" + text;
+     }).filter(Boolean).join("\n\n");
+     var current = state.guides.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
+-    var pending = state.proposals.map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
++    var pending = (state.proposals || []).concat(state.proposalsPending || []).map(function (g) { return "• [" + g.scope + "] " + g.text; }).join("\n") || "(אין)";
++    // what the management rejected (update-155), the newest 40: never suggested again
++    var rejected = (state.proposalsRejected || []).slice().sort(function (a, b) { return (b.rejected || b.ts) - (a.rejected || a.ts); }).slice(0, 40);
++    var rejText = rejected.map(function (g) { return "• " + g.text; }).join("\n") || "(אין)";
+     var prompt =
+       "אתה לומד את בית המדרש כדי להתאים את עצמך אליו.\n" +
+       "קרא את הפעילות האחרונה בכל מרחב, ולמד את השפה, הסגנון, הכיוון ודרך הדיון: של בית המדרש כולו, ושל כל פורום בנפרד.\n" +
+       "נסח לעצמך הנחיות חדשות או משופרות, שהנהלת בית המדרש תאשר או תדחה. כל הנחיה היא משפט או שניים, בגוף שני (\"דבר...\", \"הימנע...\"), מעשית וברורה.\n" +
+       "כללים:\n" +
+       "• הנחיה אחת או שתיים לרשת כולה (scope: \"all\"), והנחיה אחת לכל היותר לכל מרחב שיש בו מספיק חומר (scope: מזהה המרחב).\n" +
+@@ -270,34 +346,54 @@
+       "• אל תחזור על הנחיות קיימות או ממתינות. אם הנחיה קיימת צריכה שיפור, הצע נוסח חדש וכתוב זאת בנימוק.\n" +
+       "• הנימוק (reason) הוא משפט קצר: מה ראית בקהילה שהוביל להנחיה.\n" +
+       "• כל הנחיה מתאימה לרוח בית המדרש: גובה העיניים, ״איני יודע״, ריבוי קולות, שאלה עדיפה על מסקנה, בלי מליצה. אל תציע להגדיל פעילות בכוח.\n" +
+       "בנוסף, הצע עד שלושה רעיונות לשיפור ולייעול של האופן שבו אתה משרת את הקהילה (ideas), למשל סוג סיכום שכדאי להציע, פורום שבו כדאי להפעיל או לכבות אותך, או שינוי בפרופיל שלך. ההנהלה תאשר או תדחה.\n\n" +
+       "הפרופיל הנוכחי שלך: " + (aiCfg().profile || "(אין)") + "\nהסגנון הנוכחי: " + (aiCfg().style || "(אין)") + "\n\n" +
+       "הנחיות מאושרות קיימות:\n" + current + "\n\nהנחיות שממתינות לאישור:\n" + pending + "\n\n" +
++      "הצעות שההנהלה דחתה. אל תציע אותן שוב, ולא הצעות דומות להן:\n" + rejText + "\n\n" +
++      "כבר קיים באתר, ואין להציע שוב: סיכום שבועי וחודשי, התגית ״שאלות פתוחות״, מקורות רק לפי בקשה, תשובות קצרות וחברותיות בצ'אט, טון לפי ההקשר, תשובה לתיוג ולתגובה, העברת תקלות להנהלה.\n\n" +
++      "רעיונות שכבר אושרו:\n" + ((state.aiIdeas || []).map(function (i) { return "• " + i.text; }).join("\n") || "(אין)") + "\n\n" +
+       "החזר JSON בלבד בצורה הזו:\n{\"proposals\":[{\"scope\":\"all\",\"text\":\"...\",\"reason\":\"...\"}],\"ideas\":[{\"text\":\"...\",\"reason\":\"...\"}]}\n\n" +
+       "הפעילות:\n" + blocks;
++    // a new suggestion that is almost the same text as one rejected, waiting, approved, or an idea (done or not) is dropped
++    function norm(x) { return String(x || "").replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EAA-Za-z0-9]+/g, " ").trim().toLowerCase(); }
++    var known = {};
++    [state.proposals, state.proposalsPending, state.proposalsRejected, state.guides, state.aiIdeas].forEach(function (xs) { (xs || []).forEach(function (x) { var k = norm(x.text); if (k) known[k] = 1; }); });
++    function words(k) { return k.split(" ").filter(function (w) { return w.length > 1; }); }
++    function seen(text) {
++      var k = norm(text); if (!k) return true;
++      if (known[k]) return true;
++      // a repeat: most of its words are in a known one (a rewording of a guideline or an idea), or it is about something the site already has
++      var a = words(k);
++      if (/סיכום שבועי|סיכום חודשי|שאלות פתוחות|בצ'אט.*(קצר|קליל|חבר)|(קצר|קליל).*בצ'אט|מקורות? (רק )?(לפי|כש)/.test(String(text))) return true;
++      return Object.keys(known).some(function (o) { var b = words(o), n = 0; if (!a.length || !b.length) return false;
++        a.forEach(function (w) { if (b.indexOf(w) !== -1) n++; }); return n / Math.min(a.length, b.length) >= 0.7; });
++    }
++    aiCfg().lastLearn = Date.now();
+     ui.learning = true; if (!quiet) renderModal();
+     aiSend(open, false);
+     sample.json(prompt, { cache: false })
+       .then(function (res) {
+         var list = res && Array.isArray(res.proposals) ? res.proposals : [];
+         var ideas = res && Array.isArray(res.ideas) ? res.ideas : [];
+         var added = 0;
+         list.forEach(function (p) {
+           var sc = String(p && p.scope || "");
+           var text = String(p && p.text || "").trim();
+-          if (!text || (sc !== "all" && !space(sc))) return;
+-          state.proposals.push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
++          if (!text || (sc !== "all" && !space(sc)) || seen(text)) return;
++          known[norm(text)] = 1;
++          (state.proposalsPending = state.proposalsPending || []).push({ id: uid("pr"), kind: "guide", scope: sc, text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+           added++;
+         });
+         ideas.slice(0, 3).forEach(function (p) {
+-          var text = String(p && p.text || "").trim(); if (!text) return;
+-          state.proposals.push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
++          var text = String(p && p.text || "").trim(); if (!text || seen(text)) return;
++          known[norm(text)] = 1;
++          (state.proposalsPending = state.proposalsPending || []).push({ id: uid("pr"), kind: "idea", scope: "all", text: text, reason: String(p.reason || "").trim(), ts: Date.now() });
+           added++;
+         });
+         save();
+-        if (!quiet || added) toast(added ? "נציג ה-AI הגיש " + added + " הצעות לאישורך" : "לא נמצאו הצעות חדשות");
++        if (!quiet) toast(added ? "נציג ה-AI הגיש " + added + " הצעות. הן עוברות קודם למנהל" : "לא נמצאו הצעות חדשות");
+       })
+       .catch(function (e) { refund("learn"); if (!quiet) toast(aiError(e)); })
+       .then(function () { ui.learning = false; render(); });
+   }
+ 

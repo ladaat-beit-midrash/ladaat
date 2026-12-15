@@ -1,0 +1,13 @@
+1. **site/src/js/13-events.js:31** | **Logic bug** | **4** | `seenEvents()` builds the storage key with `state.me`. If `state.me` is undefined (e.g., before the user profile loads), the key becomes `"ladaat.seenEvents.undefined"` and all users share the same “seen” list. This leaks privacy and corrupts per‑user state. **Fix**: Guard against missing `state.me` – return `[]` early or delay the call until the user is known.  
+
+2. **site/src/js/13-events.js:57** | **Stale‑state race** | **3** | In `answer()` the event object `e` is mutated, then `save(); render();` are called synchronously. If the user clicks multiple RSVP buttons quickly, earlier calls may overwrite later ones because each call re‑reads the same `e` reference. **Fix**: Debounce the button or queue the updates, and after `save()` re‑fetch the latest `state.events` before rendering.  
+
+3. **site/src/js/13-events.js:115** | **Performance issue** | **3** | `visibleEvents()` is invoked three times inside `renderEvents()` (for `list`, `up`, and `past`). Each call filters the full `state.events` array, causing O(n) work repeated. With 500+ members and many events this adds noticeable latency. **Fix**: Call `visibleEvents()` once, store the result in a local variable, and reuse it.  
+
+4. **site/src/js/13-events.js:197** | **Logic bug / privacy leak** | **4** | In `sheetModal()` the `libPicker` callback appends a source to `m.srcs` even when `m.failed` is true, but it only clears `m.text`. If the user adds a source after a failed AI generation, the source is attached to the sheet that may later be sent to other members without their consent. **Fix**: Reset `m.failed` to `false` only after the user explicitly confirms the sheet, or prevent adding sources while `m.failed` is true.  
+
+5. **site/src/js/13-events.js:232** | **Null‑crash** | **3** | The copy‑to‑clipboard button uses `navigator.clipboard.writeText(m.text)` without checking for the API’s existence. In browsers where the Clipboard API is unavailable (e.g., some mobile browsers), this throws and the UI shows “לא הצלחתי להעתיק”. **Fix**: Guard with `if (navigator.clipboard && navigator.clipboard.writeText) … else fallback`.  
+
+6. **site/src/js/13-events.js:258** | **Logic bug** | **3** | In `eventModal()` the check `if (ts < Date.now() && m.pastOk !== ts)` stores the raw timestamp in `m.pastOk`. If the user edits the date to another past value, the previous timestamp remains, allowing the same past date to be saved after a single extra click. This can bypass the intended “confirm once” guard. **Fix**: Store a boolean flag like `m.pastConfirmed` instead of the timestamp.  
+
+*If any of the above issues are addressed, the SPA will be more robust, privacy‑respecting, and performant for large user bases.*

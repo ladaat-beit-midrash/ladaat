@@ -1,0 +1,98 @@
+{
+ "D": {
+  "landedAt": 2661,
+  "jumps": 2,
+  "moves": [
+   [
+    2919,
+    -211
+   ],
+   [
+    2952,
+    211
+   ]
+  ],
+  "settledAt": 2952,
+  "maxOff": 211,
+  "hch": [
+   "2931 /2:DIV.main 25824->25534 ; 2:DIV.main/3:DIV.posts 25372->25082 ; 3:DIV.posts/5:post-028aa73d-d6bc-440a-95f3-5958b60cea9a 219->192 ; 5:post-028aa73d-d6bc-440a-95f3-5958b60cea9a/1:DIV.b 172->145 ; 1:DIV.b/2:DIV.atts 28->2 ; 3:DIV.posts/13:post-b2925c55-7231-45d5-865c-b92354f86571 219->192 ; 13:post-b2925c55-7231-45d5-865c-b92354f86571/1:DIV.b 172->145 ; 1:DIV.b/2:DIV.atts 28->2 ; 3:DIV.posts/21:post-3fa0f65b-6840-4b10-8e1c-82fe653f39ca 410->383 ; 21:post-3fa0f65b-6840-4b10-8e1c-82fe653f39ca/1:DIV.b 363->336 ; 1:DIV.b/2:DIV.atts 28->2 ; 3:DIV.posts/29:post-aac389ef-823d-4004-9f97-e449aba6e8a7 378->351",
+   "2959 new 2:DIV.main/2:DIV.thread-nav 32 ; new 2:DIV.thread-nav/0:BUTTON.tn-btn 26 ; new 2:DIV.thread-nav/2:BUTTON.tn-btn 26",
+   "5648 /2:DIV.main 25534->25867 ; 2:DIV.main/3:DIV.posts 25082->25415"
+  ],
+  "dims": [
+   "1 736|0|lx-bar:0,demo-note:0,histrow:10,app:104|",
+   "972 762|0|lx-bar:0,demo-note:0,app:762|home-hero:330,head:36,main:267",
+   "1733 26142|19720|lx-bar:0,demo-note:0,app:26142|sw-scene:128,head:36,main:25824",
+   "2921 25852|19720|lx-bar:0,demo-note:0,app:25852|sw-scene:128,head:36,main:25534",
+   "2953 25852|19509|lx-bar:0,demo-note:0,app:25852|sw-scene:128,head:36,main:25534",
+   "5643 26185|19509|lx-bar:0,demo-note:0,app:26185|sw-scene:128,head:36,main:25867",
+   "7683 1778|1042|lx-bar:0,demo-note:0,app:1778|sw-scene:128,head:36,main:1460"
+  ],
+  "end": " · צ'אט",
+  "timeline": [
+   "1357 scrollTo scroller toTop < enterAs < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:22900:60",
+   "1357 scrollTo gate toTop < enterAs < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:22900:60",
+   "1550 scrollTo scroller toTop < place < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:8689:83",
+   "1772 scrollTo gate toTop < place < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:8689:83",
+   "1774 scrollTo scroller preLand < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:8689:92 < <anonymous>:9:176",
+   "2048 scrollTo scroller flash < land < http://127.0.0.1:8885/app/kikar.b5f8ab402f.js:8715:52",
+   "3398 scrollTo scroller keep < ResizeObserver.fix"
+  ],
+  "recAround": [
+   [
+    2919,
+    -125,
+    1
+   ],
+   [
+    2952,
+    86,
+    1
+   ],
+   [
+    1,
+    null,
+    0
+   ],
+   [
+    62,
+    null,
+    0
+   ],
+   [
+    87,
+    null,
+    0
+   ]
+  ],
+  "scenes": [
+   "1ms y=0 top=- (46)",
+   "1733ms y=19720 top=49505422 (6)",
+   "2953ms y=19509 top=49505422 (242)",
+   "7683ms y=1042 top=82f94f0f (102)"
+  ],
+  "imgs": "",
+  "where": " · posts 3",
+  "scrolls": 7,
+  "byWhom": [
+   [
+    "scrollTo · toTop",
+    4
+   ],
+   [
+    "scrollTo · preLand",
+    1
+   ],
+   [
+    "scrollTo · flash",
+    1
+   ],
+   [
+    "scrollTo · keep",
+    1
+   ]
+  ]
+ }
+}
+  ✗ D: 2 visible jumps, at most 211 px off
+✗ jumps: D

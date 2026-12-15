@@ -1,0 +1,1 @@
+**None** – after a careful review of the logic, conditions, null‑checks, and asynchronous flows in `site/src/js/33-guard.js`, I found no real bugs (e.g., missing null checks that could cause crashes, race conditions, incorrect logic, or security/privacy leaks). All code paths appear safely guarded.

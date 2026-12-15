@@ -1,0 +1,1 @@
+  ! the fake server stopped (exit 143), 16:37:35; its log: C:\Users\שמח\Desktop\לדעת\משרד\זמני\scroll-fast-server-8800.log

@@ -1,0 +1,1 @@
+﻿גרסה 38 + נוסח הזמנה קבוע (invite.subject/invite.body ב-TEXTS, נוסח מאושר מילה במילה) + 'מה לשנות?' לעוזר. ai v10, Worker 294f1fce. בלי media (זהה לגרסה 34).

@@ -1,0 +1,74 @@
+
+== בנייה
+assembled: kikar.html (2130 KB, 69 parts)
+split: app/kikar.f7b7e0c4f1.css (406 KB), app/kikar.8fa6720fe7.js (1326 KB)
+built: C:\Users\���\Desktop\����\site\public\index.html
+
+== בדיקות בדפדפן מול אתר הבדיקה (run.js)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (74 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✓ כל 19 הבדיקות עברו (124 שניות).
+
+== בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
+A where:  · צ'אט · posts 120 | toasts: undefined
+  ✓ A: 0 visible jumps, at most 0 px off, the animated change captured it at 44 px
+  ✓ C: 0 visible jumps, at most 0 px off
+  ✓ D: 0 visible jumps, at most 1 px off
+  ✓ B: 0 visible jumps, at most 0 px off
+  ✓ E: 0 visible jumps, at most 0 px off
+✓ no jumps
+
+== גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון)
+ERR page.goto: net::ERR_CONNECTION_REFUSED at http://127.0.0.1:8871/
+Call log:
+[2m  - navigating to "http://127.0.0.1:8871/", waiting until "load"[22m
+
+
+== חלוניות הסרגל העליון (top-panels.js, הקוד של ה-commit האחרון)
+✓ every panel of the top bar in its place, 23 widths × 3 (whole, whole with the pin, slim)
+
+== פרטיות (privacy-leaks.js --ai)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-FORUMTITLE,PRIVLEAK-FORUMNAME,PRIVLEAK-CIRCLETITLE; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedT; id marriedP; id marriedSpace; id marriedSpaceT; id marriedSpaceP)
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 369 בקשות
+  פונקציות: 131 קריאות
+  חיפוש חכם: 3 שאלות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 263 בקשות
+  פונקציות: 49 קריאות
+
+  מקורות המיילים והסיכומים: 3
+  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: public.inactive_check)
+  פניות מאתר הניסיון לפרויקט החי: נבדקו
+  דפי האתר אצל הרווק: 14
+  תשובות הנציג בצ'אט הציבורי: 2
+  ביקורת בשיחה הפרטית של הנשוי עם הנציג: ⚠ לא נמצא (המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דר): הבדיקה הציבורית לא מכריעה
+  שאלות לנציג בצ'אט הציבורי (מהנשוי): 3
+
+✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (220 שניות).
+
+✗ הסבב נכשל: גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון) (28.8 דקות)

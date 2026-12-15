@@ -1,0 +1,32 @@
+מזהה: 261213181335-1b24
+נשמר: משרד\זמני\ai-team\261213181335-1b24-groq_gpt-oss.md
+
+1. **Live Torah Debate Broadcast** – Stream real‑time moderated debates between members to a public YouTube channel.  
+   *Bold because it exposes private scholarly discourse to a mass audience, risking loss of intimacy and reverence.*
+
+2. **Gamified Leaderboard for Source Citations** – Rank users by the number of correctly cited sources in posts.  
+   *Bold as it introduces competition, potentially shifting focus from learning to scoring.*
+
+3. **Anonymous “Ask the Rabbi” Hotline** – Allow users to submit questions anonymously via phone, answered by a resident rabbi.  
+   *Bold because anonymity may encourage frivolous or disrespectful queries, undermining the site's dignified tone.*
+
+4. **Crowdfunded Torah Publication Fund** – Collect donations to publish members’ original commentaries as printed books.  
+   *Bold since commercializing communal scholarship could clash with the non‑profit, modest ethos.*
+
+5. **Integrated Social Media Sharing Buttons** – Enable one‑click posting of excerpts to Facebook, Twitter, and Instagram.  
+   *Bold as it risks diluting the scholarly environment with secular social media noise.*
+
+6. **Virtual Reality Beit Midrash** – Create a 3D VR space where avatars gather for study sessions.  
+   *Bold because the high‑tech immersion may distract from textual focus and alienate less tech‑savvy members.*
+
+7. **Daily “Meme of the Day” Torah Edition** – Feature a humorous, meme‑style image related to the day’s learning.  
+   *Bold since humor can be perceived as irreverent, potentially offending the dignified tone.*
+
+8. **Member‑Owned Cryptocurrency for Tip‑Jar** – Issue a site‑specific token that members can tip each other for insightful posts.  
+   *Bold as introducing monetary incentives may corrupt the altruistic spirit of study.*
+
+9. **Open‑Source Code Contributions from Users** – Allow members to submit pull requests to the site’s front‑end repository.  
+   *Bold because uncontrolled code changes could jeopardize security and the unified design philosophy.*
+
+10. **Public “Fail‑Fast” Learning Logs** – Publish a weekly list of members’ mistaken interpretations and corrections.  
+    *Bold since publicly displaying errors may discourage participation and create embarrassment.*

@@ -1,0 +1,13 @@
+  ✗ 500 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-247…133 of 500)
+  ✗ 500 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-219…61 of 500)
+  ✗ 550 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-247…133 of 550)
+  ✗ 550 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-219…61 of 550)
+  ✗ 600 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-247…133 of 600)
+  ✗ 600 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-219…61 of 600)
+  ✗ 650 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-217…163 of 650)
+  ✗ 650 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-217…63 of 650)
+  ✗ 700 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-217…163 of 700)
+  ✗ 700 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-217…63 of 700)
+  ✗ 750 slim #bellslot button → .bell-panel.sf-in: out of the window sideways (-217…163 of 750)
+  ✗ 750 slim #mebtn → .bell-panel.me-panel: out of the window sideways (-217…63 of 750)
+✗ 12 panels out of place

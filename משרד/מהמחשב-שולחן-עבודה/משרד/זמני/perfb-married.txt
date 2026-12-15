@@ -1,0 +1,2 @@
+Error: update-62.sql: operator class "extensions.gin_trgm_ops" does not exist for access method "gin"
+    at C:\Users\שמח\Desktop\לדעת\site\tools\tests\married-sql.js:62:23

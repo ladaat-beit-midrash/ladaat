@@ -1,0 +1,29 @@
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  תיוג בתגובה על הערה בשוליים (update-241): לא נוצר: SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"margin_notes\" violates foreign
+  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: 4 מקרים
+  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: 0 מקרים
+  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: 2 מקרים
+  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: 2 מקרים
+  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): 25 מקרים
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-AIFORUMAI,PRIVLEAK-AIFORUM,PRIVLEAK-MARRIEDSPACE; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedSpace; id marriedSpaceT; id marriedSpaceP; id aiForum; id aiForumT; id aiForumP; id aiForumA)
+  מטמון המקורות (update-259), רווק ומבקר מבחוץ: 2 מקרים
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 390 בקשות
+  פונקציות: 138 קריאות
+  חיפוש חכם: 3 שאלות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 260 בקשות
+  פונקציות: 49 קריאות
+
+  העדפות של חבר אחר והחבורה הפנימית (update-248): 5 בקשות
+  מקורות המיילים והסיכומים: 3
+  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: public.inactive_check)
+  פניות מאתר הניסיון לפרויקט החי: נבדקו
+✗ הבדיקה לא רצה עד הסוף: page.waitForFunction: Timeout 60000ms exceeded.
+EXIT=1

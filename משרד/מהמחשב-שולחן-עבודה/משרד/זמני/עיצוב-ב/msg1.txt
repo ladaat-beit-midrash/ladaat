@@ -1,0 +1,8 @@
+Word ל-PDF בדפדפן: קובץ Word שמצרפים נעשה גם PDF (mammoth, html2canvas, jsPDF), שנשמר לידו. הפוסט מציג את ה-PDF, עם ״צפייה כ-Word״
+
+- 29: docxToPdf פורס את ה-HTML הנקי על דפי A4 מימין לשמאל, מצלם עמוד אחרי עמוד, ולא שובר שורה או מתחת לכותרת. עד 60 עמודים.
+  docxPdfAtt מעלה את ה-PDF לאותו מקום (a.pdf, a.pdfSize). אם ההמרה נכשלת, הקובץ נשאר Word בלבד, כמו קודם.
+  docxAsPdf: כרטיס ה-Word עם ״צפייה כ-Word״ / ״צפייה כ-PDF״ ליד ״הורדה״ (btn quiet sm, כמו השכן). הספריות מ-cdnjs עם integrity.
+- 04: .docx-print, שחור על לבן, ותבליטים מימין (html2canvas שם את סימני הרשימה משמאל).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

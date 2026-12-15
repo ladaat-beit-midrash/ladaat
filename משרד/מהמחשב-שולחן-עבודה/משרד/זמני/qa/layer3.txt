@@ -1,0 +1,7 @@
+﻿
+=== bg-check
+
+== בנייה של העותק הנקי · עבר · 5 שניות
+assembled: kikar.html (2246 KB, 72 parts)
+split: app/kikar.611cbd366d.css (434 KB), app/kikar.368eefee59.js (1377 KB)
+built: C:\Users\���\Desktop\����\����\����\bgcheck-1795742119736\site\public\index.html

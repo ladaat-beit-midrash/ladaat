@@ -1,0 +1,14 @@
+מזהה: 261206174733-6885
+נשמר: משרד\זמני\ai-team\261206174733-6885-groq_qwen.md
+
+1. site/src/js/29-attachments-polls-voice.js:25 — `Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) })` creates an object URL that is never revoked. Every image upload leaks a blob URL for the lifetime of the SPA (the chip is re-rendered on every `renderMain()` and the URL is never released when the chip is removed or the upload finishes). Matters: unbounded memory/URL leak.
+
+2. site/src/js/29-attachments-polls-voice.js:212 — `src ? h("img", { src: src, alt: "" }) : null` uses `a.thumb` (a `blob:` URL) as the `src` of an `<img>` rendered into the DOM. `blob:` URLs are only valid in the origin that created them; if the chip is ever rendered in a different browsing context (or the URL was revoked/invalid), the image silently fails, and more importantly a `blob:` URL is not a safe/serializable source for an `<img>` in a shared SPA render path. Matters: broken thumbnail / inconsistent rendering.
+
+3. site/src/js/29-attachments-polls-voice.js:213 — `pic ? h("span", { class: "chip-pic" }, src ? h("img", ...) : null, "תמונה" + (a.uploading ? " (עולה…)" : ""))` — when `src` is falsy (e.g. a non-image type that still matched `/^image\//` after a type rewrite, or `a.thumb`/`a.data` both undefined), the chip renders only the text "תמונה" with no name and no way to identify the file. Matters: user cannot tell which image is which; the previous code at least showed `a.name`.
+
+4. site/src/js/29-attachments-polls-voice.js:215 — `a.spoil ? "מוסתרת" : "הסתרה"` — the button label for the non-spoiled state is "הסתרה" (a noun, "hiding"), but the action is to *hide* the image. The previous label was empty string, which was clearer. "הסתרה" reads as a state, not an action, and is inconsistent with the `aria-label` "הסתרת התמונה כספוילר". Matters: confusing UI copy.
+
+5. site/src/js/29-attachments-polls-voice.js:217 — `title: pic ? "הסרת התמונה" : "הסרה"` — the `title` attribute is set on the remove button, but the button's visible content is "✕" and the `aria-label` already conveys the meaning. The `title` is redundant and, for the non-pic case, duplicates the old behavior. Not a crash, but the `title` on a "✕" button is a minor a11y smell. (Low severity.)
+
+6. site/src/js/29-attachments-polls-voice.js:25 — `try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}` — the `catch` swallows all errors silently. If `URL.createObjectURL` throws (e.g. in a non-secure context or an unusual browser), the chip will render without a thumbnail and the user gets no feedback. Matters: silent failure path.

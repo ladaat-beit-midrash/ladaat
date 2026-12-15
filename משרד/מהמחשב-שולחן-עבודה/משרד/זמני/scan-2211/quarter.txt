@@ -1,0 +1,159 @@
+
+
+##### 12-monthly.js
+מזהה: 261122174622-7898
+נשמר: משרד\זמני\ai-team\261122174622-7898-cerebras_gpt-oss.md
+
+1. **site/src/js/12-monthly.js:31** | **Severity:** medium | **Confidence:** 4 | **What:** `monthlyName` creates a `Date` from the string `period + "-01T12:00:00Z"` without validating the format. If `period` is malformed (e.g., `"2023‑13"`), `new Date()` returns *Invalid Date* → `getTime()` yields `NaN`, which later breaks date formatting and can cause a runtime error. | **Fix:** Validate `period` before using it, and fallback to a safe placeholder when the date is invalid.
+
+2. **site/src/js/12-monthly.js:31** | **Severity:** low | **Confidence:** 3 | **What:** The same `monthlyName` function calls `hebFmt(...).format(b)` where `b` may be `NaN` (from the invalid date above). This throws a `RangeError: Invalid time value`. | **Fix:** After creating the dates, check `isNaN(a) || isNaN(b)` and return a simple string like `period` if invalid.
+
+3. **site/src/js/12-monthly.js:84** | **Severity:** low | **Confidence:** 3 | **What:** In `monthlyForums`, the button title uses `spaceTitleNeutral(sp) || d.forum`. If `d.forum` contains user‑generated text, it is inserted as a plain string (via the `title` attribute) which is safe, but the button’s inner text is also `spaceTitleNeutral(sp) || d.forum`. If `d.forum` contains HTML‑like characters they will be rendered as text, not HTML, so no XSS, but the code relies on `h(..., {text: …})` to escape. Ensure the `h` helper always escapes `text` values. | **Fix:** Verify that the `h` utility treats the `text` property as escaped text; if not, replace with `innerText` handling or explicit escaping.
+
+4. **site/src/js/12-monthly.js:166** | **Severity:** low | **Confidence:** 3 | **What:** `dismissCard` checks `if (!card || STILL) { done(); return; }`. If the global `STILL` flag is undefined, this throws a ReferenceError, breaking the dismissal flow. | **Fix:** Initialize `STILL` to `false` at the top of the script or guard the check: `if (!card || (typeof STILL !== 'undefined' && STILL)) …`.
+
+5. **site/src/js/12-monthly.js:215** | **Severity:** low | **Confidence:** 3 | **What:** In `monthlyCard`, the close handler sets `prefsOf(state.me).monthSeen = list[0].period; (state.monthSeen = state.monthSeen || {})[state.me] = list[0].period;`. If `list` is empty (should be guarded earlier, but a race could clear it), `list[0]` is `undefined` → assigning `undefined` to `monthSeen` may hide the card incorrectly. | **Fix:** Add a guard: `if (list.length) { … }` before accessing `list[0]`.
+
+
+##### 13-events.js
+מזהה: 261122174639-1bde
+נשמר: משרד\זמני\ai-team\261122174639-1bde-cerebras_gpt-oss.md
+
+1. **site/src/js/13-events.js:31** | **Logic bug** | **4** | `seenEvents()` builds the storage key with `state.me`. If `state.me` is undefined (e.g., before the user profile loads), the key becomes `"ladaat.seenEvents.undefined"` and all users share the same “seen” list. This leaks privacy and corrupts per‑user state. **Fix**: Guard against missing `state.me` – return `[]` early or delay the call until the user is known.  
+
+2. **site/src/js/13-events.js:57** | **Stale‑state race** | **3** | In `answer()` the event object `e` is mutated, then `save(); render();` are called synchronously. If the user clicks multiple RSVP buttons quickly, earlier calls may overwrite later ones because each call re‑reads the same `e` reference. **Fix**: Debounce the button or queue the updates, and after `save()` re‑fetch the latest `state.events` before rendering.  
+
+3. **site/src/js/13-events.js:115** | **Performance issue** | **3** | `visibleEvents()` is invoked three times inside `renderEvents()` (for `list`, `up`, and `past`). Each call filters the full `state.events` array, causing O(n) work repeated. With 500+ members and many events this adds noticeable latency. **Fix**: Call `visibleEvents()` once, store the result in a local variable, and reuse it.  
+
+4. **site/src/js/13-events.js:197** | **Logic bug / privacy leak** | **4** | In `sheetModal()` the `libPicker` callback appends a source to `m.srcs` even when `m.failed` is true, but it only clears `m.text`. If the user adds a source after a failed AI generation, the source is attached to the sheet that may later be sent to other members without their consent. **Fix**: Reset `m.failed` to `false` only after the user explicitly confirms the sheet, or prevent adding sources while `m.failed` is true.  
+
+5. **site/src/js/13-events.js:232** | **Null‑crash** | **3** | The copy‑to‑clipboard button uses `navigator.clipboard.writeText(m.text)` without checking for the API’s existence. In browsers where the Clipboard API is unavailable (e.g., some mobile browsers), this throws and the UI shows “לא הצלחתי להעתיק”. **Fix**: Guard with `if (navigator.clipboard && navigator.clipboard.writeText) … else fallback`.  
+
+6. **site/src/js/13-events.js:258** | **Logic bug** | **3** | In `eventModal()` the check `if (ts < Date.now() && m.pastOk !== ts)` stores the raw timestamp in `m.pastOk`. If the user edits the date to another past value, the previous timestamp remains, allowing the same past date to be saved after a single extra click. This can bypass the intended “confirm once” guard. **Fix**: Store a boolean flag like `m.pastConfirmed` instead of the timestamp.  
+
+*If any of the above issues are addressed, the SPA will be more robust, privacy‑respecting, and performant for large user bases.*
+
+
+##### 14-members-profile-publish.js
+מזהה: 261122174655-b095
+נשמר: משרד\זמני\ai-team\261122174655-b095-cerebras_gpt-oss.md
+
+1. **site/src/js/14-members-profile-publish.js:57 | Medium | 4 | `likesReceived()` is called inside `renderMembers()` and recomputes the full reaction count for **every** visible thread, space message and post on each render. With 500+ members and thousands of posts this is O(N × M) work on every UI update, causing noticeable lag. | Cache the likes map or update it incrementally when reactions change instead of rebuilding it on every render.  
+
+2. **site/src/js/14-members-profile-publish.js:215 | Low | 3 | `keyVisit()` stores the “last visit” timestamp in `localStorage` on every page load, but the `setInterval` that updates `"ladaat-key-at"` runs every 5 min even when the tab is hidden. This can cause unnecessary writes and may race with the `keyVisit()` check that skips a visit if the tab was hidden for <30 min. | Guard the interval with `document.hidden` (or clear it when hidden) to avoid needless storage writes and to keep the “last‑visit” logic consistent.  
+
+3. **site/src/js/14-members-profile-publish.js:442 | Low | 3 | In `keyNoteTick()` the flag `keyNoteTick.busy` is set to `true` before the async `window.LADAAT_DB.ai` call, but the flag is cleared only in the `.then`/`.catch` handlers. If the promise is rejected **after** the component is unmounted (e.g., during a navigation), the flag may stay `true` and block future key‑note checks. | Add a `finally` clause (or clear the flag in a `catch` that re‑throws) and ensure the flag is reset on component teardown.  
+
+4. **site/src/js/14-members-profile-publish.js:665 | Low | 3 | `draftEntries()` iterates over **all** keys in `ui.drafts` and calls `space(m[1])` for each. When many drafts exist (e.g., after a long offline session) this can be a costly linear scan on every render of the drafts panel. | Limit the scan to keys matching the expected pattern early (e.g., `if (!k.startsWith('nt-')) return;`) and cache `space()` results if possible.  
+
+5. **site/src/js/14-members-profile-publish.js:1155 | Low | 3 | `recentPosts()` builds an array of **all** posts from all threads (`xs`) and then sorts it, even though only the first 40 items are needed. With large forums this creates a large temporary array and sorting overhead. | Use a min‑heap or early‑stop selection to keep only the top‑N recent posts without sorting the entire list.  
+
+*No direct security or XSS issues were found; all DOM creation uses the safe `h()` helper.*
+
+
+##### 15-forum-thread.js
+מזהה: 261122174711-3e80
+נשמר: משרד\זמני\ai-team\261122174711-3e80-cerebras_gpt-oss.md
+
+1. **site/src/js/15-forum-thread.js:112** | **Severity: Medium** | **Confidence: 4** | **Bug:** `toggle.title = … + first(p.author)` inserts the author’s raw name into a DOM attribute without escaping. If a member’s name contains quotes or HTML‑special characters it can break the attribute or enable XSS. | **Fix:** Escape the author name before concatenation, e.g. `toggle.title = … + escapeAttr(first(p.author))`.
+
+2. **site/src/js/15-forum-thread.js:165** | **Severity: High** | **Confidence: 3** | **Bug:** `descendants(id)` is a naïve recursive function that walks the whole subtree for every node. With deep threads (hundreds of replies) this can cause a call‑stack overflow and severe UI lag. | **Fix:** Memo‑ise the descendant counts or compute them iteratively (e.g. bottom‑up traversal) and store the result in a map.
+
+3. **site/src/js/15-forum-thread.js:210‑215** | **Severity: Medium** | **Confidence: 3** | **Bug:** In the “flow” mode the code builds `list` by calling `threadWindow` and then `threadEarlier`. If the user switches `ui.threadMode` while an earlier async `sample` request (e.g., from `facesOffer`) is still pending, the later `renderMain()` may overwrite the newer UI state with stale data. | **Fix:** Pass a request‑id/token to the async call and, in the `.then` handler, verify that the UI is still displaying the same thread before calling `renderMain()`.
+
+4. **site/src/js/15-forum-thread.js:258‑262** | **Severity: Medium** | **Confidence: 3** | **Bug:** `facesOffer` stores the AI result in `V[t.id] = { text: r.text }` without sanitising `r.text`. If the AI model ever returns markup (or a malicious user‑controlled prompt is echoed back), it will be injected via `bodyEl(fv.text, "mq-views-t")`. | **Fix:** Sanitize the AI response before assigning it, e.g. `V[t.id] = { text: sanitizeHTML(r.text) }`.
+
+5. **site/src/js/15-forum-thread.js:332‑340** | **Severity: Low** | **Confidence: 3** | **Bug:** The chorus panel directly mutates `t.posts` (`t.posts.push({ … })`) and then calls `save(); renderMain();`. If two members add their sentence simultaneously, the second push may overwrite the first because both UI instances work on stale copies of `t.posts`. | **Fix:** Perform the addition via a server‑side API (edge function) that returns the updated thread, or at least merge the local changes with the latest thread data before saving.
+
+6. **site/src/js/15-forum-thread.js:382‑387** | **Severity: Medium** | **Confidence: 3** | **Bug:** In `chorusWeave`, the AI request is started (`sample(prompt…)`) while the UI already shows a pending post (`post.pending = true`). If the request fails, the code removes the pending post (`t.posts = t.posts.filter…`) but does not check whether another weave operation has been started in the meantime, potentially deleting a newer pending post. | **Fix:** Tag the pending post with a unique request identifier and only remove it if the identifier matches the failed request.
+
+7. **site/src/js/15-forum-thread.js:447‑452** | **Severity: Low** | **Confidence: 3** | **Bug:** `ui.drafts["nt-title-" + s.id] = "קול משותף: "` writes directly into a global object without escaping. If `s.id` were ever derived from user input (unlikely but possible), it could lead to prototype‑pollution or XSS. | **Fix:** Validate/escape `s.id` before using it as an object key, or store drafts in a Map keyed by a safe identifier.
+
+
+##### 16-postmodern.js
+נכשל 429: {"error":"provider 429","detail":"{\"message\":\"Tokens per minute limit exceeded - too many tokens processed.\",\"type\":\"too_many_tokens_error\",\"param\":\"quota\",\"code\":\"token_quota_exceeded\"}","model":{"provider":"cerebras","id":"gpt-oss-120b"}}
+
+
+##### 17-forum-posts.js
+מזהה: 261122174742-8d62
+נשמר: משרד\זמני\ai-team\261122174742-8d62-cerebras_gpt-oss.md
+
+1. **site/src/js/17-forum-posts.js:71** | **Severity:** medium | **Confidence:** 4 | **What:** `tagEditor` adds a proposal to `tagProps[t.id]` with only `{ tag: v, mine: true }` (no `id`). Later `propEls` expects `p.id` (e.g., `x.id !== p.id`). Missing `id` can cause `undefined` comparisons and stale UI updates. **Fix:** Include the proposal id returned from the RPC, e.g. `tagProps[t.id].push({ id: r.data.id, tag: v, mine: true });`.
+
+2. **site/src/js/17-forum-posts.js:124** | **Severity:** medium | **Confidence:** 3 | **What:** `quoteBlock` builds a blockquote with raw string concatenation: `"<b>" + ... + "</b>"` and then `"\""+plain(x.text)+"\""` inside `h("blockquote", …)`. If `plain` does not escape HTML, user‑supplied text could be injected as HTML. **Fix:** Use the `text` property (or a safe text node) for all user‑generated content instead of string concatenation, e.g. `h("b", { text: (label||"") + user(x.author).name + " " + quoteSaid(x) })` and `h("span", { text: plain(x.text) })`.
+
+3. **site/src/js/17-forum-posts.js:219** | **Severity:** low | **Confidence:** 3 | **What:** `threadNav` registers a scroll listener on `sc` but never removes it when the scroller is destroyed (e.g., navigating away). This can leak listeners and cause unnecessary work on pages without a thread. **Fix:** Store the listener reference and detach it in a cleanup step (e.g., when `ui.thread` changes or on component unmount).
+
+4. **site/src/js/17-forum-posts.js:306** | **Severity:** medium | **Confidence:** 3 | **What:** `flash` uses a global `flash.stop` to cancel previous jumps, but the `quit` handler attached to many events (`wheel`, `keydown`, etc.) is not removed when the flash finishes early (e.g., on instant jump). This can leave dangling listeners that keep `stop` true for later flashes. **Fix:** Ensure `quit` is removed in `done()` for all code paths, and clear `flash.stop` after the flash resolves.
+
+5. **site/src/js/17-forum-posts.js:447** | **Severity:** low | **Confidence:** 3 | **What:** `rxTick` stores a value in `RX_SEEN[p.id] = 1;` on every render, overwriting any previous “seen” count. This defeats the purpose of tracking the previous count for the tick animation. **Fix:** Remove the unconditional assignment or store the actual count (`RX_SEEN[p.id] = r[e].length;`).
+
+
+##### 18-chat.js
+נכשל 429: {"error":"provider 429","detail":"{\"message\":\"Tokens per minute limit exceeded - too many tokens processed.\",\"type\":\"too_many_tokens_error\",\"param\":\"quota\",\"code\":\"token_quota_exceeded\"}","model":{"provider":"cerebras","id":"gpt-oss-120b"}}
+
+
+##### 19-network-admin.js
+מזהה: 261122174813-a35f
+נשמר: משרד\זמני\ai-team\261122174813-a35f-cerebras_gpt-oss.md
+
+1. **site/src/js/19-network-admin.js:112** | **Performance** | **4** | Inside the loop that processes every post, the code runs `state.users.forEach` to look for “@name” mentions. This makes the algorithm O ( posts × users ). With 500 + members and threads containing up to 1 000 posts this can easily reach hundreds of thousands of string‑search operations on each render, causing noticeable UI lag. | Replace the per‑post user scan with a pre‑built map of usernames → ids (e.g., a `Map` built once per render) and use a single regular‑expression or index‑of search per post, or store mentions when the post is created. This reduces the complexity to O (posts + users).
+
+
+##### 20-ai-privacy.js
+מזהה: 261122174829-47b2
+נשמר: משרד\זמני\ai-team\261122174829-47b2-cerebras_gpt-oss.md
+
+1. **site/src/js/20-ai-privacy.js:31** | **Severity: Medium** | **Confidence: 4** | `memberCapLoad()` calls `renderMain()` directly inside the RPC .then handler. If multiple calls to `memberCapLoad()` happen before the first RPC resolves, each resolution will re‑render the whole UI, causing unnecessary work and possible UI flicker under load. **Fix:** Resolve the promise first, then schedule a single UI update (e.g., debounce `renderMain()` or call it only once after the promise resolves).  
+
+2. **site/src/js/20-ai-privacy.js:57** | **Severity: High** | **Confidence: 4** | `quietNow()` accesses `quietWins` entries assuming they have `starts`/`ends` strings. If the server returns malformed data (e.g., missing `starts`), `Date.parse(undefined)` returns NaN, making the `some` test always false and silently disabling the quiet‑mode guard. **Fix:** Validate each window object before parsing, e.g.:  
+   ```js
+   return quietWins.some(function (w) {
+     return w && w.starts && w.ends &&
+            t >= Date.parse(w.starts) && t < Date.parse(w.ends);
+   });
+   ```
+
+3. **site/src/js/20-ai-privacy.js:84** | **Severity: Medium** | **Confidence: 3** | `quietNow()` falls back to `quietFallback()` only when `LIVE && !quietKnown`. When `LIVE` is true but the RPC fails (network error), `quietKnown` stays false, causing the fallback to run on every call, which is cheap but unnecessary. **Fix:** Set `quietKnown = true` in the error handler as well, or cache the fallback result.
+
+4. **site/src/js/20-ai-privacy.js:112** | **Severity: High** | **Confidence: 4** | `aiMask` is created as an empty object when masking is enabled, but `aiName()` checks `if (!aiMask || id === AI)`. If `aiMask` is `{}` (truthy) the function will still try to mask the AI’s own ID, which may leak the real name. **Fix:** Change the condition to `if (aiMask === null || id === AI) return user(id).name;`.
+
+5. **site/src/js/20-ai-privacy.js:119** | **Severity: Medium** | **Confidence: 3** | `aiText()` iterates over `state.users.slice()`. If `state.users` is ever `null` or not an array (e.g., still loading), calling `.slice()` throws. **Fix:** Guard the call: `Array.isArray(state.users) && state.users.slice()...`.
+
+6. **site/src/js/20-ai-privacy.js:144** | **Severity: Medium** | **Confidence: 3** | `aiGate()` references `AI_AUTO`, which is not defined in this file. If the global is missing, a `ReferenceError` aborts the consent flow, breaking AI features. **Fix:** Import or define `AI_AUTO` (e.g., `const AI_AUTO = aiCfg().features.autoKinds || [];`) or guard the check: `if (typeof AI_AUTO !== 'undefined' && AI_AUTO.indexOf(kind) !== -1) return;`.
+
+7. **site/src/js/20-ai-privacy.js:158** | **Severity: Low** | **Confidence: 3** | `unmaskText()` assumes `names` is an object; if `aiSend()` was called with `maskNames === false`, `names` is `null`, leading to a runtime error when `Object.keys(names)` is evaluated. **Fix:** Add a guard: `if (!names) return String(text);`.
+
+8. **site/src/js/20-ai-privacy.js:165** | **Severity: Low** | **Confidence: 3** | In `aiGate()`, the line `var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s); });` assumes every element of `spaces` is an object. If the caller passes `null` or a primitive, `s.public` throws. **Fix:** Ensure the filter checks the type first: `s && typeof s === 'object' && !s.public && !isAiChat(s);`.
+
+
+##### 21-otzaria.js
+מזהה: 261122174845-90d4
+נשמר: משרד\זמני\ai-team\261122174845-90d4-cerebras_gpt-oss.md
+
+1. **site/src/js/21-otzaria.js:112** | **severity: medium** | **confidence: 4** | **what:** `libParse` regex for Rambam uses `"רמבם"` (missing the ״ character) so strings like “רמב״ם הלכות …” are not recognized. | **fix:** Change the pattern to `/^(?:רמב״ם|משנה תורה) …/` (add the missing ״).
+
+2. **site/src/js/21-otzaria.js:215** | **severity: medium** | **confidence: 3** | **what:** `libDeep` calls `otzNorm(ref)` which is not defined in this file; if `libDeep` is invoked before the global helper is loaded it will throw a ReferenceError. | **fix:** Import or define `otzNorm` (e.g., `var otzNorm = window.otzNorm || function(r){return r;};`) before using it.
+
+3. **site/src/js/21-otzaria.js:84** | **severity: low** | **confidence: 3** | **what:** In `lib` the cache key for a list is `"list:" + body.cat` while the key for a piece is `body.path + "#" + body.ref`. If a file path happens to start with `"list:"` it could clash with a list cache entry, causing stale data. | **fix:** Prefix piece keys with a distinct namespace, e.g., `"piece:" + body.path + "#" + body.ref`.
+
+4. **site/src/js/21-otzaria.js:173** | **severity: low** | **confidence: 3** | **what:** `libPicker` creates the `sub` element differently for Bavli (a `<select>`) and for other cats (an `<input>`). Later `fetchIt` always reads `sub.value`, which is fine, but the variable `sub` is also used in the `onchange` handler of the select (`st.sub = sub.value;`). When `sub` is the input element, `sub.value` works, but the handler is attached to the wrong element type (`onchange` on an `<input>` fires only on blur). This can cause the side value not to be captured promptly. | **fix:** Use `oninput` for the input case or unify handling: `sub.addEventListener(st.cat==="bavli"?"change":"input", …)`.
+
+5. **site/src/js/21-otzaria.js:260** | **severity: low** | **confidence: 3** | **what:** `loadChazara` builds a cache key `"chazara:" + learn.key + ":" + learn.from`. If `learn.key` (a date string) contains characters like `:` it could break the key format, leading to cache collisions. | **fix:** Encode the key parts, e.g., `btoa(learn.key)` or replace `:` with another delimiter.
+
+
+##### 22-advisor-tracks.js
+מזהה: 261122174901-ec57
+נשמר: משרד\זמני\ai-team\261122174901-ec57-cerebras_gpt-oss.md
+
+1. **site/src/js/22-advisor-tracks.js: 274 | Medium | 4 | `adviceAction` builds a string with `x.members.map(first).join(", ")` without checking that each member ID actually exists. If a member was removed, `first(id)` returns `undefined`, producing “undefined” in the UI and potentially breaking string handling. Fix: filter out falsy results – e.g. `x.members.map(first).filter(Boolean).join(", ")`.  
+
+2. **site/src/js/22-advisor-tracks.js: 447 | Medium | 3 | `trkDue` creates a date with `new Date(new Date().toLocaleDateString("en-CA") + "T12:00:00")`. The intermediate string depends on the browser’s locale and can produce an invalid date in some environments, causing `d` to be `NaN` and the function to return a wrong due unit. Fix: construct the date using UTC methods, e.g. `new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0))`.  
+
+3. **site/src/js/22-advisor-tracks.js: 617 | Low | 3 | In `trackModal`, the variable `unit` may be `null` when `f.kind === "bavli"`, yet later the code uses `f.unit` (which is undefined for bavli) when building the row object (`unit_word: u`). This can store `undefined` in the DB and later break `trkU` logic. Fix: set `f.unit = "דף"` when `kind === "bavli"` or ensure `unit_word` is always defined.  
+
+4. **site/src/js/22-advisor-tracks.js: 692 | Medium | 3 | `trackSide` builds a list of tracks for every visible space but does not debounce or memoize the `trkAll()` call. With many spaces and tracks (500 + members, 1000 posts), this can cause repeated full scans and UI lag. Fix: cache the result of `trkAll()` for the duration of the render pass or limit the number of rendered items.  
+
+5. **site/src/js/22-advisor-tracks.js: 825 | Low | 3 | When creating a new track (`trackModal` → `submit`), the code directly mutates `f.turns` (an array from the modal state) and then passes it to the DB. If the user cancels the modal, the mutated `f.turns` remains in memory and may leak member IDs that were temporarily selected. Fix: clone the array before sending (`turns: [...f.turns]`).  
+
+*If none of the above apply, answer “none”.*

@@ -1,0 +1,15 @@
+﻿-- Fri 04.12 15:54 | Sat 05.12 17:14 | shabbat
+-- Fri 11.12 15:55 | Sat 12.12 17:16 | shabbat
+-- ladaat-bridge-in | */3 * * * * | true | dup=1
+-- ladaat-bridge-out | */2 * * * * | true | dup=1
+-- ladaat-guard-week | */10 21-22 * * 6 | true | dup=1
+-- ladaat-inactive | 0 8 * * 0-4 | true | dup=1
+-- ladaat-mail-day | 0 20,21 * * 0-4,6 | true | dup=1
+-- ladaat-mail-invites | 5-55/10 * * * * | true | dup=1
+-- ladaat-mail-sweep | */10 * * * * | true | dup=1
+-- ladaat-mail-week | 0 10,11 * * 5 | true | dup=1
+-- ladaat-mail-week-late | 0 10,11 * * 0 | true | dup=1
+-- ladaat-quiet-fetch | 0 2 * * * | true | dup=1
+-- ladaat-quiet-parse | */10 * * * * | true | dup=1
+-- ladaat-serious-scan | 7-59/15 * * * * | true | dup=1
+-- ladaat-week-prep | */2 7-21 * * 3,4,5 | true | dup=1

@@ -1,0 +1,23 @@
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (34 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✗ פורום: ציטוט  (locator.hover: Timeout 8000ms exceeded. · [2m - <div role="dialog" aria-modal="true" class="modal key-note" aria-label="עוזר AI, כמעט בלי מגבלה">…</div> from <div id="key-note" class="overlay">…</div)
+  ✗ פורום: עריכה  (locator.hover: Timeout 8000ms exceeded. · [2m - <div id="key-note" class="overlay">…</div> intercepts pointer events[22m · בדף: כל המרחבים בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-11-24 17:02 נפתח ב)
+  ✗ פורום: העתקת הודעה  (locator.hover: Timeout 8000ms exceeded. · [2m - <div role="dialog" aria-modal="true" class="modal key-note" aria-label="עוזר AI, כמעט בלי מגבלה">…</div> from <div id="key-note" class="overlay">…</div)
+  ✗ פורום: העתקת הדיון  (locator.click: Timeout 10000ms exceeded. · בדף: כל המרחבים בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-11-24 17:02 נפתח בידי מנהל בדיקה י״ד בכסלו תשפ״ז תגובה אחת במעקב שמירה העתקת הדיון )
+  ✗ פורום: מחיקה  (Cannot read properties of null (reading 'id') · בדף: כל המרחבים בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-11-24 17:02 נפתח בידי מנהל בדיקה י״ד בכסלו תשפ״ז תגובה אחת במעקב שמירה העתקת הדיון )
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✗ סימונים: לייק ואז 💡 משאיר את שניהם  (locator.hover: Timeout 8000ms exceeded. · [2m - <div id="key-note" class="overlay">…</div> intercepts pointer events[22m · בדף: כל המרחבים בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-11-24 17:02 נפתח ב)
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 6 מתוך 18 בדיקות נכשלו (208 שניות). ההעלאה לאתר החי נעצרת.

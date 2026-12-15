@@ -1,0 +1,37 @@
+A where:  · צ'אט · posts 120 | toasts: undefined
+{
+ "A": {
+  "landedAt": 2460,
+  "jumps": 0,
+  "moves": [],
+  "settledAt": 2460,
+  "maxOff": 1,
+  "scenes": [
+   "1ms y=0 top=הדף האישי (2)",
+   "1946ms y=27907 top=715bad78 (2)",
+   "2840ms y=27591 top=715bad78 (337)"
+  ],
+  "vtCaptured": [
+   44
+  ],
+  "finalTop": 85,
+  "vt": true,
+  "scrolls": 4,
+  "byWhom": [
+   [
+    "scrollTo · toTop",
+    2
+   ],
+   [
+    "scrollTo · preLand",
+    1
+   ],
+   [
+    "scrollTo · flash",
+    1
+   ]
+  ]
+ }
+}
+  ✗ A: 0 visible jumps, at most 1 px off, the animated change captured it at 44 px
+✗ jumps: A

@@ -1,0 +1,7 @@
+  ✓ F (forum list) wheel down: 0 jumps in 319 frames, messages drawn 150 → 153
+  ✓ F (forum list) wheel up: 0 jumps in 352 frames, messages drawn 150 → 150
+  ✓ F (forum list) keys down: 0 jumps in 177 frames, messages drawn 150 → 153
+  ✓ F (forum list) drag down: 0 jumps in 252 frames, messages drawn 150 → 153
+  ✓ F (forum list) live down: 0 jumps in 222 frames, messages drawn 150 → 153
+  ✓ F (forum list) far down: 0 jumps in 1090 frames, messages drawn 151 → 153
+✓ no jumps while scrolling fast

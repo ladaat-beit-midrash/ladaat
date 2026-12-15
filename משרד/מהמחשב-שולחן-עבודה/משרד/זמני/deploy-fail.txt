@@ -1,0 +1,655 @@
+
+=== 2026-11-27 07:59:55 · 2c8597c · predeploy.js · נכשל: פרטיות מהירה (privacy-leaks.js --quick)
+--- פרטיות מהירה (privacy-leaks.js --quick) (4 שניות)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+✗ הבדיקה לא רצה עד הסוף: ENOENT: no such file or directory, open 'C:\Users\שמח\Desktop\לדעת\site\public-staging\config.js'
+
+=== 2026-11-27 08:00:01 · 2c8597c · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-27 08:07:50 · bcf63d8 · predeploy.js · נכשל: השער (gate.js)
+--- השער (gate.js) (28 שניות)
+ההעלאה נעצרה.
+
+בדיקות הקריאה החלקית נכשלו:
+נכשל  החיבור החי מלא (מכסת 200 של התוכנית): קריאה בקצב מיד, בלי ארבעה ניסיונות, וניסיון חיבור רק כל כמה דקות
+       קורא בקצב: 2
+
+=== 2026-11-27 08:07:52 · bcf63d8 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-27 10:47:33 · 7d4f7ac · predeploy.js · נכשל: השער (gate.js)
+--- השער (gate.js) (31 שניות)
+שימו לב: update-255.sql: לפני החי, סקירה של ״אבטחה ופרטיות״ (פונקציה שמחזירה תוכן). אחריה: -- privacy-review: <מי, תאריך>
+שימו לב: update-256.sql: לפני החי, סקירה של ״אבטחה ופרטיות״ (פונקציה שמחזירה תוכן). אחריה: -- privacy-review: <מי, תאריך>
+ההעלאה נעצרה.
+
+בדיקות השמירה נכשלו:
+נכשל  סירוב של השרת: לא נזנח, ניסיון שקט אחד ועוד, מסומן קבוע, ושאר השורות ממשיכות
+       הסירוב הראשון לא מוצג: ניסיון שקט נוסף (משה, 23.11)
+
+=== 2026-11-27 10:47:37 · 7d4f7ac · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-27 10:55:40 · 26d8d65 · predeploy.js · נכשל: השער (gate.js)
+--- השער (gate.js) (26 שניות)
+שימו לב: update-255.sql: לפני החי, סקירה של ״אבטחה ופרטיות״ (פונקציה שמחזירה תוכן). אחריה: -- privacy-review: <מי, תאריך>
+שימו לב: update-256.sql: לפני החי, סקירה של ״אבטחה ופרטיות״ (פונקציה שמחזירה תוכן). אחריה: -- privacy-review: <מי, תאריך>
+ההעלאה נעצרה.
+
+בדיקות הקריאה החלקית נכשלו:
+נכשל  רשת שחוסמת את החיבור החי: אחרי ארבעה כשלים קריאה בקצב קבוע, ניסיון חיבור רק כל כמה דקות, ושורה אחת ביומן
+       קורא בקצב קבוע: 8
+
+=== 2026-11-27 10:55:42 · 26d8d65 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-27 12:33:26 · 5112cc2 · predeploy.js · נכשל: השער (gate.js)
+--- השער (gate.js) (22 שניות)
+ההעלאה נעצרה.
+
+בדיקות הקריאה החלקית נכשלו:
+נכשל  רשת שחוסמת את החיבור החי: אחרי ארבעה כשלים קריאה בקצב קבוע, ניסיון חיבור רק כל כמה דקות, ושורה אחת ביומן
+       הקצב נעצר כשהחיבור חזר
+
+=== 2026-11-27 12:33:26 · 5112cc2 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-27 13:46:23 · e396b3a · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (231 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (38 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✗ פורום: עריכה  (locator.waitFor: Timeout 4000ms exceeded. · בדף: כל המרחבים בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-11-27 11:43 נפתח בידי מנהל בדיקה י״ז בכסלו תשפ״ז 2 תגובות במעקב שמירה העתקת הדיון מ)
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 19 בדיקות נכשלו (230 שניות). ההעלאה לאתר החי נעצרת.
+
+=== 2026-11-27 13:46:25 · e396b3a · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-29 04:34:42 · 1c756c6 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js)
+--- הסיור עד הסוף (tour-steps.js) (96 שניות)
+✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+ERR page.fill: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for locator('#bf-line')[22m
+[2m    - locator resolved to <textarea rows="1" id="bf-line" maxlength="200" autocomplete="off" placeholder="שורה אחת מספיקה"></textarea>[22m
+[2m    - fill("הסיור נתקע")[22m
+[2m  - attempting fill action[22m
+[2m    2 × waiting for element to be visible, enabled and editable[22m
+[2m      - element is not visible[22m
+[2m    - retrying fill action[22m
+[2m    - waiting 20ms[22m
+[2m    2 × waiting for element to be visible, enabled and editable[22m
+[2m      - element is not visible[22m
+[2m    - retrying fill action[22m
+[2m      - waiting 100ms[22m
+[2m    58 × waiting for element to be visible, enabled and editable[22m
+[2m       - element is not visible[22m
+[2m     - retrying fill action[22m
+[2m       - waiting 500ms[22m
+
+=== 2026-11-29 04:34:43 · 1c756c6 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-11-30 00:07:47 · 5a81d50 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js)
+--- הסיור עד הסוף (tour-steps.js) (65 שניות)
+✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✗ 1280×559: step by step forward, to the last of 23 (none passed over: 0)  (last 23 of 23)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✗ 1 failed
+
+=== 2026-11-30 00:07:48 · 5a81d50 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-06 20:16:11 · c28023e · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (273 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (104 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✗ כניסה: מנהל  (page.waitForFunction: Timeout 60000ms exceeded.)
+  ✗ כניסה: נשוי  (page.waitForFunction: Timeout 60000ms exceeded.)
+
+הבדיקות לקחו יותר מ-4.5 דקות: עצירה. ההעלאה לא תמשיך.
+
+=== 2026-12-06 20:16:11 · 00d53bb · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-06 20:20:12 · 00d53bb · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js), הסיור עד הסוף (tour-steps.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (126 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (26 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✗ כניסה: מנהל  (page.waitForFunction: Timeout 60000ms exceeded.)
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 17 בדיקות נכשלו (124 שניות). ההעלאה לאתר החי נעצרת.
+--- הסיור עד הסוף (tour-steps.js) (50 שניות)
+✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✗ 1024×700: step by step forward, to the last of 23 (none passed over: 0)  (last 23 of 23)
+  ✓ 1024×700: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✗ 1 failed
+
+=== 2026-12-06 20:20:13 · 00d53bb · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-06 20:56:46 · 5c93197 · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (190 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+
+✗ הבדיקות לא רצו עד הסוף: העלאת אתר הבדיקה (wrangler) נכשל (ETIMEDOUT): + /index.html | + /app/kikar.af4942d78f.js | + /sw.js | + /app/kikar.e42d56dde9.css
+ההעלאה לאתר החי נעצרת.
+
+=== 2026-12-06 20:56:48 · 5c93197 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-06 21:12:56 · 5c93197 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js)
+--- הסיור עד הסוף (tour-steps.js) (241 שניות)
+✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+
+(נעצר: עבר את הזמן המרבי, 4 דקות)
+
+=== 2026-12-06 21:13:42 · 1e38989 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-06 22:40:58 · 9edca93 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js)
+--- הסיור עד הסוף (tour-steps.js) (62 שניות)
+✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✗ 1280×559: step by step forward, to the last of 23 (none passed over: 0)  (last 23 of 23)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✗ 1 failed
+
+=== 2026-12-13 14:16:28 · 972880d · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (143 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (39 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✗ כניסה: מנהל  (page.waitForFunction: Timeout 60000ms exceeded.)
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 17 בדיקות נכשלו (141 שניות). ההעלאה לאתר החי נעצרת.
+
+=== 2026-12-13 14:16:30 · 972880d · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-13 20:50:35 · a4d4551 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js)
+--- הסיור עד הסוף (tour-steps.js) (50 שניות)
+✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✗ 1024×700: step by step forward, to the last of 23 (none passed over: 0)  (last 23 of 23)
+  ✓ 1024×700: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✗ 1 failed
+
+=== 2026-12-13 20:50:35 · a4d4551 · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-14 00:05:20 · aaf1c0a · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (119 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (33 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✗ כניסה: נשוי  (page.waitForFunction: Timeout 60000ms exceeded.)
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 8 בדיקות נכשלו (117 שניות). ההעלאה לאתר החי נעצרת.
+
+=== 2026-12-14 00:05:21 · 23459ca · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-14 00:46:01 · a260356 · predeploy.js · נכשל: הדף נטען בשקט (count-calm.js)
+--- הדף נטען בשקט (count-calm.js) (29 שניות)
+✗ first visit: the count circles appear once and stay (16 changes)  (top:__home=99+ nav:__unread=261 | top:general=3 top:__home=99+ nav:__unread=261 | top:general=3 top:__home=99+ nav:__unread=260 | top:general=4 top:__home=99+ nav:__unread=260 | top:general=5 top:__home=99+ nav:__unread=260 | top:general=6 top:__home=99+ nav:__unread=260)
+  ✓ first visit: the page does not jump while it arrives (0 big shifts)
+  ✓ a return: the count circles appear once and stay (1 changes)
+  ✓ a return: the page does not jump while it arrives (0 big shifts)
+1 נכשלו
+
+=== 2026-12-14 00:46:02 · a3c02be · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-14 01:24:08 · 0ee04cd · predeploy.js · נכשל: לפני העלאה גדולה (weekly.js --deploy)
+--- לפני העלאה גדולה (weekly.js --deploy) (212 שניות)
+== בנייה
+assembled: kikar.html (2436 KB, 74 parts)
+split: app/kikar.34c9609fbd.css (471 KB), app/kikar.8224c718b7.js (1472 KB)
+built: C:\Users\���\Desktop\����\site\public\index.html
+
+== בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
+A where:  · צ'אט · posts 120 | toasts: undefined
+  ✗ A: 0 visible jumps, at most 0 px off, the animated change captured it at 44 px
+  ✗ C: 2 visible jumps, at most 185 px off
+  ✗ D: 2 visible jumps, at most 185 px off
+  ✓ B: 0 visible jumps, at most 0 px off
+  ✓ E: 0 visible jumps, at most 0 px off
+✗ jumps: A, C, D
+
+== פרטיות (privacy-leaks.js)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  תיוג בתגובה על הערה בשוליים (update-241): לרווק: 0 התראות (צריך 0); למנהל שבפורום: 1 (צריך 1)
+  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: 4 מקרים
+  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: 7 מקרים
+  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: 2 מקרים
+  תיבת הדואר של האתר (update-260), רק להנהלה: 4 מקרים
+  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: 2 מקרים
+  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): 28 מקרים
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-MARRIEDTAG,PRIVLEAK-AIFORUMAI,PRIVLEAK-AIFORUM; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedT; id marriedP; id marriedSpace; id marriedSpaceT; id marriedSpaceP; id aiForum; id aiForumT; id aiForumP; id aiForumA)
+  מטמון המקורות (update-259), רווק ומבקר מבחוץ: 2 מקרים
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 403 בקשות
+  פונקציות: 138 קריאות
+  חיפוש חכם: 3 שאלות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 260 בקשות
+  פונקציות: 49 קריאות
+
+  העדפות של חבר אחר והחבורה הפנימית (update-248): 5 בקשות
+  מקורות המיילים והסיכומים: 3
+  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: public.inactive_check)
+  פניות מאתר הניסיון לפרויקט החי: נבדקו
+  דפי האתר אצל הרווק: 15
+
+✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (122 שניות).
+
+✗ הסבב נכשל: בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון) (3.5 דקות)
+
+=== 2026-12-14 01:31:39 · 4536512 · predeploy.js · נכשל: לפני העלאה גדולה (weekly.js --deploy)
+--- לפני העלאה גדולה (weekly.js --deploy) (212 שניות)
+== בנייה
+assembled: kikar.html (2444 KB, 74 parts)
+split: app/kikar.ff536a3a8e.css (472 KB), app/kikar.a515da68db.js (1477 KB)
+built: C:\Users\���\Desktop\����\site\public\index.html
+
+== בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
+A where:  · צ'אט · posts 120 | toasts: undefined
+  ✗ A: 0 visible jumps, at most 0 px off, the animated change captured it at 44 px
+  ✓ C: 0 visible jumps, at most 0 px off
+  ✗ D: 2 visible jumps, at most 185 px off
+  ✓ B: 0 visible jumps, at most 0 px off
+  ✓ E: 0 visible jumps, at most 0 px off
+✗ jumps: A, D
+
+== פרטיות (privacy-leaks.js)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  תיוג בתגובה על הערה בשוליים (update-241): לרווק: 0 התראות (צריך 0); למנהל שבפורום: 1 (צריך 1)
+  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: 4 מקרים
+  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: 7 מקרים
+  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: 2 מקרים
+  תיבת הדואר של האתר (update-260), רק להנהלה: 4 מקרים
+  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: 2 מקרים
+  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): 28 מקרים
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-MARRIEDTAG,PRIVLEAK-AIFORUMAI,PRIVLEAK-AIFORUM; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedT; id marriedP; id marriedSpace; id marriedSpaceT; id marriedSpaceP; id aiForum; id aiForumT; id aiForumP; id aiForumA)
+  מטמון המקורות (update-259), רווק ומבקר מבחוץ: 2 מקרים
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 403 בקשות
+  פונקציות: 138 קריאות
+  חיפוש חכם: 3 שאלות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 260 בקשות
+  פונקציות: 49 קריאות
+
+  העדפות של חבר אחר והחבורה הפנימית (update-248): 5 בקשות
+  מקורות המיילים והסיכומים: 3
+  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: public.inactive_check)
+  פניות מאתר הניסיון לפרויקט החי: נבדקו
+  דפי האתר אצל הרווק: 15
+
+✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (122 שניות).
+
+✗ הסבב נכשל: בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון) (3.5 דקות)
+
+=== 2026-12-14 10:28:46 · b34c26b · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (109 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (30 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✗ מנהל: בלי שגיאות בקונסול  (Failed to load resource: the server responded with a status of 404 (Not Found) | Refused to execute script from 'https://ladaat-staging.ml364412435.workers.dev/app/kikar.6d83ca8502.js' because its MIM)
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 19 בדיקות נכשלו (108 שניות). ההעלאה לאתר החי נעצרת.
+
+=== 2026-12-14 14:11:30 · 39889b0 · predeploy.js · נכשל: הסיור עד הסוף (tour-steps.js), משיכה לציטוט (chat-swipe.js)
+--- הסיור עד הסוף (tour-steps.js) (61 שניות)
+✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✗ 1280×559: step by step forward, to the last of 23 (none passed over: 0)  (last 23 of 23)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✗ 1 failed
+--- משיכה לציטוט (chat-swipe.js) (16 שניות)
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✓ phone: a finger from the words, past 50px, opens the reply with the quote
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✗ computer: a pull from the bubble's margin opens the reply with the quote  (no reply strip)
+1 נכשלו
+
+=== 2026-12-14 14:35:00 · bee7c1e · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (134 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (45 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✗ מנהל: בלי שגיאות בקונסול  (Refused to apply style from 'https://ladaat-staging.ml364412435.workers.dev/app/kikar.ff536a3a8e.css' because its MIME type ('') is not a supported stylesheet MIME type, and strict MIME checking is en)
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 1 מתוך 19 בדיקות נכשלו (133 שניות). ההעלאה לאתר החי נעצרת.
+
+=== 2026-12-14 14:38:34 · aaba92f · predeploy.js · נכשל: משיכה לציטוט (chat-swipe.js)
+--- משיכה לציטוט (chat-swipe.js) (19 שניות)
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✓ phone: a finger from the words, past 50px, opens the reply with the quote
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✗ computer: a pull from the bubble's margin opens the reply with the quote  (no reply strip)
+1 נכשלו
+
+=== 2026-12-14 14:44:06 · aaba92f · predeploy.js · נכשל: משיכה לציטוט (chat-swipe.js)
+--- משיכה לציטוט (chat-swipe.js) (18 שניות)
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✗ phone: a finger from the words, past 50px, opens the reply with the quote  (no reply strip)
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✓ computer: a pull from the bubble's margin opens the reply with the quote
+1 נכשלו
+
+=== 2026-12-14 14:44:08 · aaba92f · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-14 14:48:36 · aaba92f · predeploy.js · נכשל: משיכה לציטוט (chat-swipe.js), הדף נטען בשקט (count-calm.js)
+--- משיכה לציטוט (chat-swipe.js) (61 שניות)
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✓ phone: a finger from the words, past 50px, opens the reply with the quote
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✗ computer: a pull from the bubble's margin opens the reply with the quote  (no reply strip)
+1 נכשלו
+--- הדף נטען בשקט (count-calm.js) (72 שניות)
+✓ first visit: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ first visit: the count circles appear once and stay (1 changes)
+  ✓ first visit: the page does not jump while it arrives (0 big shifts)
+  ✓ a return: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✗ a return: the count circles appear once and stay (2 changes)  (top:general=8 top:__home=99+ nav:__unread=269 | top:general=8 top:__home=99+ nav:__unread=270)
+  ✓ a return: the page does not jump while it arrives (0 big shifts)
+1 נכשלו
+
+=== 2026-12-14 14:48:39 · aaba92f · deploy.ps1 · ההעלאה נעצרה: בדיקה לא עברה (השם שלה בשורה האחרונה למעלה, והסיבה בפלט שלה, שנשמר גם ב-משרד\זמני\deploy-fail.txt). בחירום בלבד: -SkipE2E
+
+=== 2026-12-15 02:53:17 · 7bb3c01 · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js), פרטיות מהירה (privacy-leaks.js --quick)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (7 שניות)
+✗ הבדיקות לא רצו עד הסוף: באתר הניסיון אין מרחב general
+ההעלאה לאתר החי נעצרת.
+--- פרטיות מהירה (privacy-leaks.js --quick) (26 שניות)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, files) value… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into margin_notes (id, post_id, author, quote, text) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into margin_note_replies (id, note_id, author, text) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into margin_reply_likes (reply_id, member_id, emoji) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into post_file_texts (post_id, path, name, body, author) values… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into voice_transcripts (post_id, file, text, by_member) values … SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"v)
+  (לא נוצר: insert into reactions (post_id, member_id, emoji) values ('7e570000-00… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"r)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, by_ai) value… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, circle) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, circle) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, married_only) va… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, ai_enabled) valu… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, by_ai) value… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into member_drafts (member_id, key, value) values ('347a18c6-8f… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into shared_drafts (id, owner, title, body, share_with) values … SQL 400: {"message":"Failed to run sql query: ERROR:  22023: not a member\nCONTEXT:  PL/pg)
+  (לא נוצר: insert into notifications (id, to_member, kind, text, target, from_mem… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"n)
+✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה
+
+=== 2026-12-15 03:06:24 · 8c04dbf · predeploy.js · נכשל: הדף נטען בשקט (count-calm.js)
+--- הדף נטען בשקט (count-calm.js) (27 שניות)
+✓ first visit: the circles are held while the page arrives (html.ck-wait; 1 messages pushed meanwhile)
+  ✗ first visit: the count circles appear once and stay (0 changes, and 2 from a message that came after they appeared)  (top:general=3 top:__home=99+ nav:__unread=261 | top:general=3 top:__home=99+ nav:__unread=264)
+  ✓ first visit: the page does not jump while it arrives (0 big shifts)
+  ✓ a return: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ a return: the count circles appear once and stay (1 changes)
+  ✓ a return: the page does not jump while it arrives (0 big shifts)
+1 נכשלו
+
+=== 2026-12-15 03:17:41 · 31587ca · predeploy.js · נכשל: הזרימות העיקריות באתר הבדיקה (run.js)
+--- הזרימות העיקריות באתר הבדיקה (run.js) (99 שניות)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (32 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✗ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✗ פורום: העתקה ומקורות לא בשורה הגלויה  (במעקב|שמירה|העתקת הדיון|מקורות של הדיון)
+  ✗ פורום: העתקת הדיון  (locator.click: Timeout 10000ms exceeded. · בדף: בית המדרש נדודים ✦ עוזר AI חזרה E2E 2026-12-15 01:14 נפתח בידי מנהל בדיקה ה׳ בטבת תשפ״ז 2 תגובות במעקב שמירה העתקת הדיון מקורות של הדיו)
+     אבחון: באמצע: div.row.th-meta «נפתח בידי מנהל בדיקה ה׳ בטבת ת» · פוקוס: button.act «חיפוש בשרשור» ·  · משרד\זמני\qa\e2e-fail\2026-12-15T01-15-32-586Z פורום העתקת הדיון.png
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✗ 3 מתוך 20 בדיקות נכשלו (97 שניות). ההעלאה לאתר החי נעצרת.

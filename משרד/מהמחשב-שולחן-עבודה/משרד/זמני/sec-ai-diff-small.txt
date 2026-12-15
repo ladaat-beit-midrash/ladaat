@@ -1,0 +1,168 @@
+diff --git a/site/functions/sources/index.ts b/site/functions/sources/index.ts
+index c7b883d..052e48f 100644
+--- a/site/functions/sources/index.ts
++++ b/site/functions/sources/index.ts
+@@ -137,11 +137,16 @@ async function sefBooks(admin: any, q: string): Promise<{ paths: string[]; rest:
+ // hundred (the quality scan 27.11, 10). Only a topic whose Hebrew name is the subject itself; only sources in the author's books; at most six
+ async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+   const books = [...new Set(paths.map((p) => p.split("/").pop() || "").filter((b) => b.length > 2))];
+-  if (!books.length || subject.length < 2) return [];
+-  const flat = (s: string) => String(s || "").replace(/["״'׳]/g, "").trim();
+-  const nm = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(subject) + "?limit=10&type=Topic", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
+-    .then((r) => r.json()).catch(() => ({}));
+-  const tp = (nm?.completion_objects || []).find((c: any) => c?.type === "Topic" && flat(c.title) === flat(subject));
++  if (subject.length < 2) return [];   // no books: the whole library (a question on a subject, 29.11)
++  // the same name in either spelling ("נטילת ידים" is "נטילת ידיים", 29.11)
++  const flat = (s: string) => String(s || "").replace(/["״'׳]/g, "").replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו").replace(/s+/g, " ").trim();
++  let tp: any = null;
++  for (const name of [...new Set([subject, flat(subject)])]) {
++    const nm = await fetch("https://www.sefaria.org/api/name/" + encodeURIComponent(name) + "?limit=10&type=Topic", { headers: SEF_UA, signal: AbortSignal.timeout(8000) })
++      .then((r) => r.json()).catch(() => ({}));
++    tp = (nm?.completion_objects || []).find((c: any) => c?.type === "Topic" && flat(c.title) === flat(subject));
++    if (tp) break;
++  }
+   const slug = String(tp?.key || "");
+   if (!slug) return [];
+   const tj = await fetch("https://www.sefaria.org/api/v2/topics/" + encodeURIComponent(slug) + "?with_refs=1", { headers: SEF_UA, signal: AbortSignal.timeout(10000) })
+@@ -151,7 +156,7 @@ async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string
+   const walk = (o: any, d = 0) => { if (!o || d > 4) return; if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1));
+     if (typeof o === "object") { if (typeof o.ref === "string" && !o.is_sheet) all.push(o); else Object.values(o).forEach((x) => walk(x, d + 1)); } };
+   walk(tj?.refs);
+-  const mine = all.filter((x) => books.some((b) => x.ref.startsWith(b + ",") || x.ref.startsWith(b + " ")))
++  const mine = all.filter((x) => !books.length || books.some((b) => x.ref.startsWith(b + ",") || x.ref.startsWith(b + " ")))
+     .sort((a, b) => (+(b?.order?.pr || 0)) - (+(a?.order?.pr || 0)) || (+(b?.order?.tfidf || 0)) - (+(a?.order?.tfidf || 0)));
+   const seen = new Set<string>(), pick = mine.filter((x) => !seen.has(x.ref) && seen.add(x.ref)).slice(0, 6);
+   console.log("sefTopic " + slug + ": " + all.length + " refs, " + pick.length + " in " + books.join("|"));
+@@ -161,7 +166,7 @@ async function sefTopic(subject: string, paths: string[]): Promise<{ ref: string
+     const v = t?.versions?.[0]?.text;
+     const text = (Array.isArray(v) ? v.flat(3).join(" ") : String(v || "")).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 400);
+     const ref = String(t?.ref || x.ref);
+-    return text ? { ref, heRef: String(t?.heRef || ref), text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":") } : null;
++    return text ? { ref, heRef: String(t?.heRef || ref), text, url: "https://www.sefaria.org/" + encodeURIComponent(ref.replace(/ /g, "_")).replace(/%3A/g, ":"), topic: true } : null;
+   }));
+   return out.filter(Boolean) as any[];
+ }
+@@ -220,7 +225,7 @@ Deno.serve(async (req) => {
+       // phrase: the subject's words as one phrase, and the places where they stand most are first (the quality scan 27.11, 10: "איפה הרמב״ם כותב
+       // על ארץ ישראל" brought five places that mention it in passing, נזירות and גירושין, and not מלכים ה or אישות יג)
+       const phrase = body.phrase === true;
+-      const key = "sefaria:" + size + (phrase ? ":p6" : "") + ":" + q;
++      const key = "sefaria:" + size + (phrase ? ":p11" : "") + ":" + q;
+       const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
+       if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) return reply({ results: JSON.parse(hit.text), credit: "מתוך ספריא" });
+       // an author or a book at the start ("רמבם ארץ ישראל", "משנה ברורה מוקצה"): the search runs in his books only (Moshe 27.11.2026, "תשפר!":
+@@ -254,8 +259,12 @@ Deno.serve(async (req) => {
+         if (!(j0?.hits?.hits || []).length) { r = await send(q, []); inBy = false; }   // nothing in his books: the whole library, as before
+       }
+       if (!r.ok) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
+-      const j = await r.json().catch(() => ({}));
+-      const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string }[] = [];
++      // a page that is not JSON (Sefaria answers HTML with 200 after many quick requests; ״מהירות״ and בודק ג, 30.11.2026) is a failure: one
++      // more try after a second, and never cached as "nothing found" (it stayed so for a week)
++      let j = await r.json().catch(() => null);
++      if (!j?.hits) { await new Promise((res) => setTimeout(res, 1000)); const r2 = await send(q, []).catch(() => null); j = r2?.ok ? await r2.json().catch(() => null) : null; inBy = false; }
++      if (!j?.hits) return reply({ error: "החיפוש של ספריא לא זמין כרגע. נסה שוב בעוד רגע.", code: "busy" }, 502);
++      const seen = new Set<string>(), results: { ref: string; heRef: string; text: string; url: string; topic?: boolean }[] = [];
+       let hits: any[] = j?.hits?.hits || [];
+       if (phrase) {
+         // how many times the phrase itself stands in the place (without vowels and quote marks), most first; the search's order breaks a tie
+@@ -266,8 +275,17 @@ Deno.serve(async (req) => {
+         // two places at most from one part ("הלכות קידוש החודש" filled the whole list, and "הלכות מלכים" was left out)
+         const per: Record<string, number> = {};
+         hits = hits.filter((x) => { const k = String(x?._source?.heRef || x?._source?.ref || "").replace(/\s+\S+$/, ""); per[k] = (per[k] || 0) + 1; return per[k] <= 2; });
+-        // in an author's books, the subject's main places by its topic page come first
+-        if (inBy) for (const t of await sefTopic(by!.rest, by!.paths).catch((e) => { console.log("sefTopic " + (e as Error)?.message); return []; })) {
++        // a subject's main places by its topic page: in the author's books, or in the whole library for a question on a subject ("המקור
++        // לנטילת ידיים של שחרית" read three places that only mention it, 29.11); the topic's name is the subject, or its first two words
++        const subj = inBy ? by!.rest : q, subj2 = subj.split(" ").slice(0, 2).join(" ");
++        // the subject, then its first two words, each also without a prefix letter on its first word ("לנטילת ידיים", from "המקור לנטילת ידיים")
++        const strip1 = (x: string) => x.replace(/^[לבמהו](?=[א-ת]{3,})/, "");
++        let topics: any[] = [];
++        for (const name of [...new Set([subj, strip1(subj), subj2, strip1(subj2)])]) {
++          topics = await sefTopic(name, inBy ? by!.paths : []).catch(() => [] as any[]);
++          if (topics.length) break;
++        }
++        for (const t of topics) {
+           if (seen.has(t.ref) || results.length >= size) continue;
+           seen.add(t.ref); results.push(t);
+         }
+diff --git a/site/src/js/23-ai-aside.js b/site/src/js/23-ai-aside.js
+index a3cbe45..8c13650 100644
+--- a/site/src/js/23-ai-aside.js
++++ b/site/src/js/23-ai-aside.js
+@@ -34,6 +34,65 @@
+       if (keep && AI_STARTS.indexOf(keep) === -1) setTimeout(function () { var t2 = document.querySelector("#main form.composer textarea"); if (t2 && !t2.value) { t2.value = keep; ui.drafts[k] = keep; } }, 60);
+     }, 30);
+   }
++  // "חברותא" (Moshe approved mockup 3, part ג, 29.11.2026): one quiet tag at the head of the member's own chat with עוזר AI (rule 16א).
++  // While it is on, עוזר AI brings the source and asks what the member understands before it says its own view (askPublic, 29); an
++  // explicit request ("תגיד לי כבר") wins. Kept for this chat, in the member's own prefs
++  function chavOn(s) { return !!(s && state.me && (prefsOf(state.me).chav || {})[s.id]); }
++  function chavTag(s) {
++    if (!FEATURES.ai || !isAiChat(s)) return null;
++    var on = chavOn(s);
++    return h("span", { class: "chav-row" },
++      h("button", { class: "tag-btn chav-tag", type: "button", "aria-pressed": on ? "true" : "false", title: "עוזר AI לומד איתך כמו חברותא: שואל ומקשה, ולא נותן מיד את התשובה",
++        onclick: function () { var p = prefsOf(state.me), c = p.chav = p.chav || {}; if (on) delete c[s.id]; else c[s.id] = 1; save(); renderMain(); } }, "חברותא"),
++      on ? h("span", { class: "chav-line", text: "עוזר AI שואל ומקשה איתך, ולא נותן מיד את התשובה. לחיצה נוספת מחזירה לרגיל." }) : aiGuideHint(s));
++  }
++  // "איך עובדים איתי? כאן" (Moshe 29.11.2026): one grey line at the head of the member's own chat with עוזר AI, the first time only. It is
++  // marked seen as soon as it is drawn, so it never comes back
++  function aiGuideHint(s) {
++    if (!FEATURES.ai || !isAiChat(s) || !state.me) return null;
++    var p = prefsOf(state.me);
++    if (p.aiGuideSeen && p.aiGuideSeen !== ui.aiGuideNow) return null;
++    if (!p.aiGuideSeen) { p.aiGuideSeen = ui.aiGuideNow = Date.now(); setTimeout(save, 0); }
++    return h("span", { class: "ai-guide-hint" }, "איך עובדים איתי? ", h("a", { href: "#", onclick: function (e) { e.preventDefault(); ui.aiGuideNow = null; go("__aiguide"); } }, "כאן"));
++  }
++  // the page "איך עובדים עם עוזר AI" (Moshe approved the guide, 29.11.2026; the text of משרד\זמני\מדריך-עוזר-AI.md): short, in the
++  // singular, the site's own quiet page, with a quiet word back to the page of עוזר AI
++  function renderAiGuide() {
++    var b = function (t, rest) { return h("li", null, h("b", { text: t }), " " + rest); };
++    var part = function (title, items) { return [h("h3", { text: title }), h("ul", { class: "ai-guide-list" }, items)]; };
++    var sign = avatar(AI); sign.classList.add("chat-sign", "ai-hub-sign");
++    return h("div", { class: "main ai-hub ai-guide" },
++      h("div", { class: "head" }, sign, h("h2", { text: "איך עובדים עם עוזר AI" }), h("span", { class: "spacer" }),
++        h("button", { class: "act", type: "button", onclick: function () { go("__ai"); } }, "לעמוד עוזר AI")),
++      h("p", { class: "ai-hub-lead", text: "עוזר AI הוא עוד יד בבית המדרש. הוא מחפש, קורא, מסכם ושואל, ואתה מחליט מה לעשות עם זה. הוא רואה רק את מה שמותר לך לראות." }),
++      part("איך מדברים איתו", [
++        b("בשיחה הפרטית שלך:", "״עוזר AI״ בסרגל. כותבים כמו לחבר. השיחה שלך בלבד."),
++        b("בדיון או בצ'אט:", "מתייגים ״@עוזר AI״, או בקיצור ״@שן״, והוא עונה שם, לעיני כולם."),
++        b("ליד דיון ארוך:", "הכפתור ״עוזר AI״ בראש הדיון פותח חלונית בצד. אפשר לבקש סיכום, הסבר, או ״מה פספסתי״.")]),
++      part("מה הוא יודע לעשות", [
++        b("לענות ממקורות:", "מאוצריא, מספריא ומהרשת. מתחת לתשובה כתוב מאיפה היא באה, ולצד כל מקור רמת האמינות שלו. מה שלא נבדק מסומן ״(– המידע לא אומת)״."),
++        b("דף מקורות או סוגיה:", "כותבים נושא, ומקבלים מקורות מסודרים."),
++        b("למצוא דיונים:", "״איפה דיברו על…״, גם כשהמילים אחרות."),
++        b("שאלה על צילום:", "מדביקים צילום של דף ושואלים. התשובה רק ממה שבצילום, ומה שלא נקרא, הוא אומר."),
++        b("הקלטה או סרטון קצר:", "לפעמים קל יותר לומר או להראות."),
++        b("ללמוד בחברותא:", "בראש השיחה, ״חברותא״. במצב הזה הוא שואל ומקשה, ולא נותן מיד את התשובה. ״תגיד לי כבר״ עובד תמיד."),
++        b("להעביר לפורום:", "תשובה ארוכה מתאימה לדיון. ״העברה לפורום״ פותח דיון בפורום הפרטי שלך עם עוזר AI.")]),
++      part("מה כדאי לדעת", [
++        b("הוא זוכר את השיחה:", "את מה שנאמר בה, עד כ-30 הודעות אחורה. ״מה שאלתי קודם?״ עובד. משיחה לשיחה הוא לא זוכר."),
++        b("קצר או ארוך, לפי מה שתבקש.", "בצ'אט הוא קצר כברירת מחדל."),
++        b("הוא לא ממציא:", "כשאין מקור, הוא אומר ״לא מצאתי״. בשאלה מעשית בהלכה הוא מביא את הלשון, ומפנה לרב."),
++        b("״עזר לי״ או ״לא עזר״", "מתחת לתשובה. ״לא עזר״ שואל מה היה חסר, ורק ההנהלה רואה."),
++        b("מחיקה:", "תשובה שביקשת אפשר למחוק, בשקט ולצמיתות."),
++        b("משהו לא עובד?", "כתוב לו. זה מגיע ישר להנהלה, בלי עלות.")]),
++      part("כמה זה עולה", [
++        h("li", null, "כל יום יש מכסה חינמית. מפתח אישי, ״המפתח האישי שלי״ בעמוד עוזר AI, נותן כמעט בלי מגבלה. החיבור לוקח כמה לחיצות, ויש הדרכה עם צילומים.")]),
++      h("div", { class: "ai-hub-acts", style: "margin-top:22px" }, h("button", { class: "btn btn-main", type: "button", onclick: function () { aiChatWith(); } }, "השיחה שלי עם עוזר AI")));
++  }
++  var CHAV_NOTE = "מצב חברותא (החבר בחר בו): למד איתו כמו חברותא. הבא את המקור, ולפני שאתה אומר מה אתה חושב, שאל אותו שאלה אחת או שתיים: מה הוא מבין, " +
++    "או קושיה שתעזור לו לחשוב. אל תיתן מיד את כל התשובה. אם הוא מבקש במפורש שתגיד כבר, אמור. קצר, חם, ובגובה העיניים.";
++  // a question on a photo (mockup 3, part ב): in his own chat, when the message he asks about carries a picture
++  var PHOTO_NOTE = "החבר צירף צילום. אם יש בצילום טקסט (דף, ספר, מכתב), ענה מתוך מה שכתוב בצילום בלבד, ואל תשלים מהזיכרון. מה שלא נקרא בבירור, " +
++    "אמור בפשטות שלא הצלחת לקרוא אותו. אם ענית מתוך הצילום, הוסף בסוף, בשורה נפרדת, בדיוק: (מתוך הצילום)";
+   // a quiet "העתקה" under an answer of עוזר AI in a panel (Yossi 25.11.2026: "כפתור העתק חסר"): the answer's words, without the AI line
+   function aiCopy(id) {
+     return h("button", { class: "act ai-copy", type: "button", title: "העתקת התשובה", onclick: function () {
+@@ -87,7 +146,8 @@
+         row("מה פספסתי", "מה התחדש בדיונים שלך מאז שהיית כאן.", function () { aiChatWith("מה פספסתי?", true); }),
+         row("הקלטה או סרטון קצר", "לפעמים קל יותר לומר או להראות: הקלטה, או סרטון קצר בהדבקה.", function () { aiChatWith(); }),
+         row("המפתח האישי שלי", keyLine, function () { go("__aikey"); }),
+-        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); })),
++        row("פנייה להנהלה", "משהו לא עובד, או רעיון טוב? זה מגיע ישר להנהלה.", function () { openModal({ kind: "contact" }); }),
++        row("איך עובדים עם עוזר AI", "מדריך קצר: איך מדברים איתו, מה הוא יודע לעשות, ומה כדאי לדעת.", function () { go("__aiguide"); })),
+       isAdmin() && LIVE ? aiFbWeekEl() : null);
+   }
+   // the management's weekly summary of "עזר לי" / "לא עזר" (update-256, ai_feedback_week; Moshe approved the tool with a weekly summary,

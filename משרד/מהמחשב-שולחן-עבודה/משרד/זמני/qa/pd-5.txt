@@ -1,0 +1,127 @@
+DBGP [["teleport",134,14054,13814]]
+11797 SET 0->2677 h=2677 @at HTMLDivElement.set [as scrollTop] (<anonymous>:7:303)
+12358 TO 2333->2183 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+12637 F 2183 h=2677 n=17 first=da0b last=0000
+13059 TO 2183->2057 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+13181 F 2057 h=2677 n=17 first=da0b last=0000
+13359 TO 2057->1953 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+13890 TO 1953->1866 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+14163 TO 1866->1793 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+15341 F 1793 h=2677 n=17 first=da0b last=0000
+15397 TO 1793->2319 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+16272 F 2319 h=2677 n=17 first=da0b last=0000
+17158 SET 2319->2677 h=2677 @at HTMLDivElement.set [as scrollTop] (<anonymous>:7:303)
+17591 F 2337 h=2677 n=17 first=da0b last=0000
+17630 TO 2337->2319 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+17648 SET 2319->2677 h=2677 @at HTMLDivElement.set [as scrollTop] (<anonymous>:7:303)
+17756 TO 2337->2319 h=2677 @at Element.<computed> [as scrollTo] (<anonymous>:5:321)
+17772 F 2319 h=2677 n=17 first=da0b last=0000
+18136 F 2079 h=2677 n=17 first=da0b last=0000
+18228 F 1839 h=2677 n=17 first=da0b last=0000
+20010 F 1599 h=2819 n=18 first=da0b last=1d3a
+20824 F 1359 h=2811 n=18 first=da0b last=1d3a
+20980 F 1119 h=2811 n=18 first=da0b last=1d3a
+23091 F 879 h=3276 n=26 first=da0b last=f3a5
+24004 F 639 h=3268 n=26 first=da0b last=f3a5
+24103 F 399 h=3268 n=26 first=da0b last=f3a5
+24197 F 159 h=3268 n=26 first=da0b last=f3a5
+26544 F 159 h=3789 n=35 first=da0b last=da63
+26885 F 0 h=3789 n=35 first=da0b last=da63
+27539 F 0 h=3781 n=35 first=da0b last=da63
+32764 SET 0->29854 h=34271 @at HTMLDivElement.set [as scrollTop] (<anonymous>:7:303)
+41751 F 29854 h=34271 n=246 first=9220 last=426c
+45511 F 29854 h=34263 n=246 first=9220 last=426c
+45786 F 29614 h=34263 n=246 first=9220 last=426c
+46147 F 29374 h=34263 n=246 first=9220 last=426c
+46580 F 29134 h=34263 n=246 first=9220 last=426c
+58959 F 29134 h=37182 n=297 first=9220 last=8ffc
+61106 F 28894 h=37182 n=297 first=9220 last=8ffc
+63313 F 28894 h=37174 n=297 first=9220 last=8ffc
+63777 F 28654 h=37174 n=297 first=9220 last=8ffc
+65972 F 28414 h=37174 n=297 first=9220 last=8ffc
+66562 F 28174 h=37174 n=297 first=9220 last=8ffc
+67233 F 27934 h=37174 n=297 first=9220 last=8ffc
+67806 F 27694 h=37174 n=297 first=9220 last=8ffc
+68536 F 27454 h=37174 n=297 first=9220 last=8ffc
+69720 F 27214 h=37174 n=297 first=9220 last=8ffc
+86586 F 27214 h=40778 n=360 first=9220 last=39a7
+90161 F 26974 h=40778 n=360 first=9220 last=39a7
+95034 F 26974 h=40770 n=360 first=9220 last=39a7
+95763 F 26734 h=40770 n=360 first=9220 last=39a7
+97053 F 26494 h=40770 n=360 first=9220 last=39a7
+98073 F 26254 h=40770 n=360 first=9220 last=39a7
+99581 F 26014 h=40770 n=360 first=9220 last=39a7
+100745 F 25774 h=40770 n=360 first=9220 last=39a7
+101719 F 25534 h=40770 n=360 first=9220 last=39a7
+102827 F 25294 h=40770 n=360 first=9220 last=39a7
+103862 F 25054 h=40770 n=360 first=9220 last=39a7
+104747 F 24814 h=40770 n=360 first=9220 last=39a7
+105767 F 24574 h=40770 n=360 first=9220 last=39a7
+106576 F 24334 h=40770 n=360 first=9220 last=39a7
+107488 F 24094 h=40770 n=360 first=9220 last=39a7
+108507 F 23854 h=40770 n=360 first=9220 last=39a7
+109735 F 23614 h=40770 n=360 first=9220 last=39a7
+110589 F 23374 h=40770 n=360 first=9220 last=39a7
+111277 F 23414 h=40809 n=360 first=9220 last=39a7
+111958 F 23174 h=40809 n=360 first=9220 last=39a7
+112864 F 22934 h=40809 n=360 first=9220 last=39a7
+113724 F 22694 h=40809 n=360 first=9220 last=39a7
+114636 F 22454 h=40809 n=360 first=9220 last=39a7
+115480 F 22214 h=40809 n=360 first=9220 last=39a7
+116416 F 21974 h=40809 n=360 first=9220 last=39a7
+117545 F 21734 h=40809 n=360 first=9220 last=39a7
+118507 F 21494 h=40809 n=360 first=9220 last=39a7
+119352 F 21254 h=40809 n=360 first=9220 last=39a7
+120243 F 21014 h=40809 n=360 first=9220 last=39a7
+121230 F 20774 h=40809 n=360 first=9220 last=39a7
+122128 F 20534 h=40809 n=360 first=9220 last=39a7
+123225 F 20294 h=40809 n=360 first=9220 last=39a7
+124142 F 20054 h=40809 n=360 first=9220 last=39a7
+125027 F 19814 h=40809 n=360 first=9220 last=39a7
+125905 F 19574 h=40809 n=360 first=9220 last=39a7
+126508 F 19334 h=40809 n=360 first=9220 last=39a7
+127400 F 19094 h=40809 n=360 first=9220 last=39a7
+128241 F 18854 h=40809 n=360 first=9220 last=39a7
+129028 F 18614 h=40809 n=360 first=9220 last=39a7
+129876 F 18374 h=40809 n=360 first=9220 last=39a7
+130701 F 18134 h=40809 n=360 first=9220 last=39a7
+131521 F 17894 h=40809 n=360 first=9220 last=39a7
+181143 F 17654 h=50806 n=535 first=9220 last=f949
+194690 F 17414 h=50798 n=535 first=9220 last=f949
+196415 F 17174 h=50798 n=535 first=9220 last=f949
+197708 F 16934 h=50798 n=535 first=9220 last=f949
+198854 F 16694 h=50798 n=535 first=9220 last=f949
+200097 F 16454 h=50798 n=535 first=9220 last=f949
+201391 F 16214 h=50798 n=535 first=9220 last=f949
+202463 F 15974 h=50798 n=535 first=9220 last=f949
+203596 F 15734 h=50798 n=535 first=9220 last=f949
+204638 F 15494 h=50798 n=535 first=9220 last=f949
+205923 F 15254 h=50798 n=535 first=9220 last=f949
+206931 F 15014 h=50798 n=535 first=9220 last=f949
+208034 F 14774 h=50798 n=535 first=9220 last=f949
+209163 F 14534 h=50798 n=535 first=9220 last=f949
+210265 F 14294 h=50798 n=535 first=9220 last=f949
+211221 F 14054 h=50798 n=535 first=9220 last=f949
+256088 F 13814 h=33071 n=548 first=da0b last=3c00
+272257 F 13574 h=33063 n=548 first=da0b last=3c00
+274396 F 13334 h=33063 n=548 first=da0b last=3c00
+276842 F 13094 h=33063 n=548 first=da0b last=3c00
+278720 F 12854 h=33063 n=548 first=da0b last=3c00
+280952 F 12614 h=33063 n=548 first=da0b last=3c00
+282777 F 12374 h=33063 n=548 first=da0b last=3c00
+284639 F 12134 h=33063 n=548 first=da0b last=3c00
+286563 F 11894 h=33063 n=548 first=da0b last=3c00
+288365 F 11654 h=33063 n=548 first=da0b last=3c00
+290119 F 11414 h=33063 n=548 first=da0b last=3c00
+291933 F 11174 h=33063 n=548 first=da0b last=3c00
+293779 F 10934 h=33063 n=548 first=da0b last=3c00
+296359 F 10694 h=33063 n=548 first=da0b last=3c00
+298173 F 10454 h=33063 n=548 first=da0b last=3c00
+299823 F 10214 h=33063 n=548 first=da0b last=3c00
+301490 F 9974 h=33063 n=548 first=da0b last=3c00
+303205 F 9734 h=33063 n=548 first=da0b last=3c00
+304791 F 9494 h=33063 n=548 first=da0b last=3c00
+366031 F 9494 h=42317 n=710 first=da0b last=b77e
+385593 F 9494 h=42309 n=710 first=da0b last=b77e
+  ✗ P (chat panel) live up: 1 jumps in 143 frames, messages drawn 17 → 710
+✗ jumps while scrolling fast

@@ -1,0 +1,3 @@
+## site/functions/teamtmp/index.ts · cerebras:gpt-oss
+FAILED נכשל: ENOENT: no such file or directory, open 'C:\Users\שמח\Desktop\לדעת\site\functions\teamtmp\index.ts'
+

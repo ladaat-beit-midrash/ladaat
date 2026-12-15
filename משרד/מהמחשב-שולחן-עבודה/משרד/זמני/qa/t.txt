@@ -1,0 +1,21 @@
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✓ the tour reaches its end

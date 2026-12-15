@@ -1,0 +1,25 @@
+שלום רב,
+
+שמי משה לודמיר, ואני מנהל את ״לדעת״, בית מדרש מקוון קטן ללומדי תורה, כעשרים וחמישה חברים. האתר אינו למטרות רווח: אין בו פרסומות, ואין בו מכירה של שום דבר.
+
+באתר יש עוזר שעונה ללומדים על שאלות, רק מתוך מקורות שהוא קורא בפועל, ועם קישור למקור. היינו שמחים להשתמש בשרת הכלים הציבורי שלכם (chat.sefaria.org/mcp), בעיקר ב-validate_refs וב-semantic_search, במידה צנועה: כמה עשרות קריאות ביום. כל מקור מוצג בשם ספריא ועם קישור אליכם.
+
+לא מצאנו מסמך של תנאי שימוש או מכסות לשרת הזה. אשמח לדעת אם השימוש הזה מתאים לכם, ואם יש תנאים או מגבלות שעלינו לכבד.
+
+תודה רבה על העבודה הנפלאה שלכם,
+משה לודמיר
+בית המדרש ״לדעת״
+
+---
+
+Hello,
+
+My name is Moshe Ludmir, and I run "Ladaat", a small online beit midrash for Torah learners (about 25 members). The site is non-profit: no ads, and nothing is sold.
+
+The site has an assistant that answers learners' questions only from sources it actually reads, always with a link to the source. We would be glad to use your public tools server (chat.sefaria.org/mcp), mainly validate_refs and semantic_search, at a modest volume of a few dozen calls a day. Every source is shown under Sefaria's name, with a link back to you.
+
+We could not find terms of use or rate limits for this server. Could you let us know whether this use is acceptable to you, and whether there are any terms or limits we should respect?
+
+Thank you very much for your wonderful work,
+Moshe Ludmir
+Beit Midrash "Ladaat"

@@ -1,0 +1,3 @@
+## site/db.js · cerebras:gpt-oss
+FAILED נכשל 429: {"error":"provider 429","detail":"{\"message\":\"Tokens per minute limit exceeded - too many tokens processed.\",\"type\":\"too_many_tokens_error\",\"param\":\"quota\",\"code\":\"token_quota_exceeded\"}","model":{"provider":"cerebras","id":"gpt-oss-120b"}}
+

@@ -1,0 +1,14 @@
+PASS married opens thread
+PASS poll draft survives refresh · QA באיזו שעה נוח?|בערב
+PASS poll sent · {"q":"QA באיזו שעה נוח?","opts":["בבוקר","בערב"]}
+PASS poll draft cleared after sending
+PASS AI tag: member's message saved
+PASS AI tag: no broken AI message · []
+PASS AI tag: calm, Hebrew toasts only · ["ברוך הבא, נשוי"]
+PASS married console clean
+PASS single opens thread
+PASS vote shows names · רווק בדיקה
+PASS bug report saved
+PASS bug report has screenshot · צילום מסך: bugshots:ef20be15-d7ef-4faa-bbd0-148b63f9fff0/201b6d8a-b36c-4452-b12f-2a7f98196906.jpg
+PASS screenshot: admin may open, another member may not · admin 200, married 400, single(own) 400
+PASS single console clean

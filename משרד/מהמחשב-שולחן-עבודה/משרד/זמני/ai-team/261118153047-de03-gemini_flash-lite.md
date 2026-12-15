@@ -1,0 +1,1 @@
+Good morning everyone, when is the shiur today?

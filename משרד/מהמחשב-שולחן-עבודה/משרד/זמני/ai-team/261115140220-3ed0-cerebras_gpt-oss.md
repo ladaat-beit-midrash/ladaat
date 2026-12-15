@@ -1,0 +1,1 @@
+2|3|site/functions/sources/index.ts:68|SECURITY|Path validation only checks for literal \"..\" allowing encoded traversal (e.g., \"%2e%2e\") to bypass the check.|Normalize and decode the path before validation or reject any \"%2e\" sequences to ensure safe path handling.

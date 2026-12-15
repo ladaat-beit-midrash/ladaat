@@ -1,0 +1,143 @@
+
+== בנייה
+assembled: kikar.html (2562 KB, 75 parts)
+split: app/kikar.00732bd632.css (571 KB), app/kikar.13a934567e.js (1486 KB), app/supabase.a867edbcfb.js (215 KB)
+built: C:\Users\���\Desktop\����\site\public\index.html
+
+== בדיקות בדפדפן מול אתר הבדיקה (run.js)
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (29 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקה ומקורות לא בשורה הגלויה
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✓ כל 20 הבדיקות עברו (70 שניות).
+
+== בדיקת הקפיצות (jumps.js, הקוד של ה-commit האחרון)
+A where:  · צ'אט · posts 120 | toasts: undefined
+  ✓ A: 0 visible jumps, at most 0 px off, the animated change captured it at 86 px
+  ✓ C: 0 visible jumps, at most 0 px off
+  ✓ D: 0 visible jumps, at most 0 px off
+  ✓ B: 0 visible jumps, at most 0 px off
+  ✓ E: 0 visible jumps, at most 0 px off
+✓ no jumps
+
+== גלילה מהירה (scroll-fast.js, הקוד של ה-commit האחרון)
+  ✓ P (chat panel) wheel up: 0 jumps in 636 frames, messages drawn 17 → 217
+  ✓ P (chat panel) wheel down: 0 jumps in 435 frames, messages drawn 17 → 17
+  ✓ P (chat panel) keys up: 0 jumps in 227 frames, messages drawn 17 → 217
+  ✓ P (chat panel) drag up: 0 jumps in 322 frames, messages drawn 17 → 217
+  ✓ P (chat panel) live up: 0 jumps in 234 frames, messages drawn 17 → 325
+  ✓ P (chat panel) far up: 0 jumps in 959 frames, messages drawn 60 → 669
+  ✓ T (discussion) wheel up: 0 jumps in 281 frames, messages drawn 80 → 200
+  ✓ T (discussion) wheel down: 0 jumps in 408 frames, messages drawn 80 → 80
+  ✓ T (discussion) keys up: 0 jumps in 115 frames, messages drawn 80 → 300
+  ✓ T (discussion) drag up: 0 jumps in 254 frames, messages drawn 80 → 80
+  ✓ T (discussion) live up: 0 jumps in 182 frames, messages drawn 80 → 426
+  ✓ T (discussion) far up: 0 jumps in 710 frames, messages drawn 233 → 532
+  ✓ F (forum list) wheel down: 0 jumps in 440 frames, messages drawn 150 → 153
+  ✓ F (forum list) wheel up: 0 jumps in 465 frames, messages drawn 150 → 150
+  ✓ F (forum list) keys down: 0 jumps in 252 frames, messages drawn 150 → 153
+  ✓ F (forum list) drag down: 0 jumps in 310 frames, messages drawn 150 → 153
+  ✓ F (forum list) live down: 0 jumps in 241 frames, messages drawn 150 → 153
+  ✓ F (forum list) far down: 0 jumps in 1261 frames, messages drawn 150 → 153
+  ✓ H (home) wheel down: 0 jumps in 438 frames, messages drawn 49 → 49
+  ✓ H (home) wheel up: 0 jumps in 557 frames, messages drawn 49 → 49
+  ✓ H (home) keys down: 0 jumps in 246 frames, messages drawn 49 → 49
+  ✓ H (home) drag down: 0 jumps in 314 frames, messages drawn 49 → 49
+  ✓ H (home) live down: 0 jumps in 423 frames, messages drawn 49 → 49
+  ✓ H (home) far down: 0 jumps in 1282 frames, messages drawn 49 → 49
+✓ no jumps while scrolling fast
+
+== גלילה איטית בדף הבית (scroll-fast.js h,live, SLOW=4)
+  ✓ H (home) live down: 0 jumps in 214 frames, messages drawn 49 → 49
+✓ no jumps while scrolling fast
+
+== חלוניות הסרגל העליון (top-panels.js, הקוד של ה-commit האחרון)
+✓ every panel of the top bar in its place, 23 widths × 3 (whole, whole with the pin, slim)
+
+== הסיור עד הסוף (tour-steps.js, הקוד של ה-commit האחרון)
+  ✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✓ the tour reaches its end
+
+== השינוי במקום, מלא (in-place.js --full)
+       570 השוואות, 3600 שינויים
+עובר  שינויים אקראיים חיים: המצב שהשתנה במקום זהה תמיד לבנייה מלאה, ושום דבר לא נשלח בחזרה
+עובר  שינוי בטבלה אחרת: הבנייה הבאה מלאה, לא במקום
+עובר  המתג כבוי: current בונה הכול, כמו היום
+הכול עובר
+
+== פרטיות (privacy-leaks.js --ai)
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  תיוג בתגובה על הערה בשוליים (update-241): לרווק: 0 התראות (צריך 0); למנהל שבפורום: 1 (צריך 1)
+  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: 4 מקרים
+  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: 7 מקרים
+  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: 2 מקרים
+  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: 2 מקרים
+  תיבת הדואר של האתר (update-260), רק להנהלה: 4 מקרים
+  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: 2 מקרים
+  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): 28 מקרים
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-MARRIEDTAG,PRIVLEAK-AIFORUMAI,PRIVLEAK-AIFORUM; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedT; id marriedP; id marriedSpace; id marriedSpaceT; id marriedSpaceP; id aiForum; id aiForumT; id aiForumP; id aiForumA)
+  מטמון המקורות (update-259), רווק ומבקר מבחוץ: 2 מקרים
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 403 בקשות
+  פונקציות: 139 קריאות
+  חיפוש חכם: 3 שאלות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 260 בקשות
+  פונקציות: 49 קריאות
+
+  העדפות של חבר אחר והחבורה הפנימית (update-248): 5 בקשות
+  מקורות המיילים והסיכומים: 3
+  (כתובת האתר החי כקישור בטקסט, בלי פנייה אליו: public.inactive_check)
+  פניות מאתר הניסיון לפרויקט החי: נבדקו
+  דפי האתר אצל הרווק: 15
+  ⚠ לתוכן הסגור אין וקטורים באתר הניסיון (המשימה של related לא בנתה אותם), אז תשובה נקייה של הנציג כאן לא מוכיחה ש״מצא דיון״ סגור
+  תשובות הנציג בצ'אט הציבורי: 2
+  ביקורת בשיחה הפרטית של הנשוי עם הנציג: ⚠ לא נמצא (אלה הדיונים הקרובים ביותר בחיפוש. לא בדקתי שהם באמת עוסקים בזה:
+• ״נס של גלות״ (): הבדיקה הציבורית לא מכריעה
+  שאלות לנציג בצ'אט הציבורי (מהנשוי): 3
+  המודל החלופי, רווק בצ'אט הפרטי שלו עם עוזר AI: 2 (במודל החלופי: 2)
+
+✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (318 שניות).
+
+✓ הסבב עבר (32.9 דקות)

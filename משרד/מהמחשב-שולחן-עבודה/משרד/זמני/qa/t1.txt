@@ -1,0 +1,5 @@
+  ✓ T (discussion) wheel up: 0 jumps in 223 frames, messages drawn 80 → 200
+  ✓ T (discussion) wheel down: 0 jumps in 322 frames, messages drawn 80 → 80
+  ✓ T (discussion) keys up: 0 jumps in 116 frames, messages drawn 80 → 300
+  ✓ T (discussion) drag up: 0 jumps in 298 frames, messages drawn 80 → 80
+  ✓ T (discussion) live up: 0 jumps in 218 frames, messages drawn 80 → 463

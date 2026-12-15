@@ -1,0 +1,41 @@
+## typo-chunk-06 · cerebras:qwen
+src/js/14-members-profile-publish.js:317 | סימונים שקיבל | סימונים שקיבלת | agreement
+src/js/14-members-profile-publish.js:396 | אחרי הפרסום חברי בית המדרש יוכלו לדון בו. | אחרי הפרסום, חברי בית המדרש יוכלו לדון בו. | punctuation
+src/js/14-members-profile-publish.js:618 | מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת. | מה שהתחלת לכתוב ולא פורסם. הטיוטות נשמרות לבד, ורק בדפדפן הזה. לחיצה על טיוטה פותחת אותה במקום שבו כתבת. | spelling
+src/js/14-members-profile-publish.js:631 | יש טיוטה אחת ששיתפת או ששיתפו איתך. | יש טיוטה אחת ששיתפת או ששיתפו איתך. | spelling
+src/js/14-members-profile-publish.js:631 | טיוטות ששיתפת או ששיתפו איתך. | טיוטות ששיתפת או ששיתפו איתך. | spelling
+src/js/14-members-profile-publish.js:631 | טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום. | טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום. | spelling
+src/js/14-members-profile-publish.js:633 | אין טיוטות. כל מה שתתחיל לכתוב ולא תשלח יישמר כאן. | אין טיוטות. כל מה שתתחיל לכתוב ולא תשלח יישמר כאן. | spelling
+src/js/14-members-profile-publish.js:662 | סמן כמה חברים כמועדפים, כדי שתראה קודם את מה שהם כותבים. הכוכב נמצא בפרופיל של כל חבר, ואפשר גם לבקש התראה כשהם כותבים, בהגדרות האישיות. | סמן כמה חברים כמועדפים, כדי שתראה קודם את מה שהם כותבים. הכוכב נמצא בפרופיל של כל חבר, ואפשר גם לבקש התראה כשהם כותבים, בהגדרות האישיות. | spelling
+src/js/14-members-profile-publish.js:667 | עוד אין השראות. משפט קצר שנגע בך, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״. | עוד אין השראות. משפט קצר שנגע בך, עם מקורו, יכול לעלות כאן בכפתור ״כתיבה חדשה״. | spelling
+src/js/16-postmodern.js:171 | עוד לא גמור אצלי | עוד לא גמור אצלי | spelling
+src/js/16-postmodern.js:171 | אני לא בטוח | אני לא בטוח | spelling
+src/js/16-postmodern.js:174 | מחשבה בתהליך (לא חובה) | מחשבה בתהליך (לא חובה) | spelling
+src/js/16-postmodern.js:191 | ״אני לא בטוח״ | ״אני לא בטוח״ | spelling
+src/js/16-postmodern.js:191 | בלי סימון, המחשבה התיישבה | בלי סימון, המחשבה התיישבה | spelling
+src/js/16-postmodern.js:198 | הכותב עוד חושב על זה · | הכותב עוד חושב על זה · | spelling
+src/js/16-postmodern.js:199 | לחשוב יחד | לחשוב יחד | spelling
+src/js/16-postmodern.js:207 | שורה אחת: איך זה נוגע בך… | שורה אחת: איך זה נוגע בך… | spelling
+src/js/16-postmodern.js:216 | רשות, לא חובה · עד 240 תווים | רשות, לא חובה · עד 240 תווים | spelling
+src/js/16-postmodern.js:224 | ＋ איך זה נוגע בי | ＋ איך זה נוגע בי | spelling
+src/js/16-postmodern.js:232 | ＋ איך זה נוגע בי (שורה אישית אחת, לא חובה) | ＋ איך זה נוגע בי (שורה אישית אחת, לא חובה) | spelling
+src/js/16-postmodern.js:258 | עוד אין מי שמצטרף | עוד אין מי שמצטרף | spelling
+src/js/16-postmodern.js:258 | חבר אחד חושב כך | חבר אחד חושב כך | spelling
+src/js/16-postmodern.js:258 | חברים חושבים כך | חברים חושבים כך | spelling
+src/js/16-postmodern.js:260 | הצטרפת לפן הזה | הצטרפת לפן הזה | spelling
+src/js/16-postmodern.js:260 | גם אני חושב כך | גם אני חושב כך | spelling
+src/js/16-postmodern.js:267 | שבעים פנים · | שבעים פנים · | spelling
+src/js/16-postmodern.js:267 | עוד אין פנים | עוד אין פנים | spelling
+src/js/16-postmodern.js:267 | פן אחד עד עכשיו | פן אחד עד עכשיו | spelling
+src/js/16-postmodern.js:267 | פנים עד עכשיו | פנים עד עכשיו | spelling
+src/js/16-postmodern.js:267 | · אין כאן תשובה נבחרת | · אין כאן תשובה נבחרת | spelling
+src/js/16-postmodern.js:273 | ＋ פן נוסף | ＋ פן נוסף | spelling
+src/js/16-postmodern.js:274 | כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״. | כל תשובה היא פן אחד. אפשר להצטרף לפן, ואי אפשר לבחור ״תשובה נכונה״. | spelling
+src/js/16-postmodern.js:275 | השיחה על הפנים | השיחה על הפנים | spelling
+src/js/16-postmodern.js:285 | מה נשאר פתוח | מה נשאר פתוח | spelling
+src/js/16-postmodern.js:285 | מה נשאר פתוח? שורה אחת (לא חובה) | מה נשאר פתוח? שורה אחת (לא חובה) | spelling
+src/js/16-postmodern.js:286 | הדיון נחתם בתיקו | הדיון נחתם בתיקו | spelling
+src/js/16-postmodern.js:291 | חתימה בתיקו | חתימה בתיקו | spelling
+src/js/16-postmodern.js:295 | תיקו: השאלה נשארת פתוחה | תיקו: השאלה נשארת פתוחה | spelling
+src/js/16-postmodern.js:297 | השאלה נשארת פתוחה: | השאלה נשארת פתוחה: | spelling
+src/js/16-postmodern.js:297 | השאלה נשארת פתוחה. | השאלה נשארת פתוחה. | spelling

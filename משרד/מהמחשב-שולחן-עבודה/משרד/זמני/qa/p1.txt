@@ -1,0 +1,2 @@
+  ✓ P (chat panel) far up: 0 jumps in 594 frames, messages drawn 17 → 417
+✓ no jumps while scrolling fast

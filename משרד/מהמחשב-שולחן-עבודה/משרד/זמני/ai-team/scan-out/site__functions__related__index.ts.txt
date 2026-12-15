@@ -1,0 +1,2 @@
+## site/functions/related/index.ts · cerebras:gpt-oss
+2|3|site/functions/related/index.ts:150|PERF|The pairwise similarity calculation uses a double‑nested loop over all vectors (O(n²)), which can be huge (up to thousands of threads) and cause high CPU and memory usage.|Limit the number of threads processed per run or use an approximate nearest‑neighbor library (e.g., Annoy, Faiss) to compute similarities more efficiently.

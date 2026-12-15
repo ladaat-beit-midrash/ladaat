@@ -1,0 +1,38 @@
+{
+ "D": {
+  "landedAt": 3265,
+  "jumps": 0,
+  "moves": [],
+  "settledAt": 3265,
+  "maxOff": 0,
+  "scenes": [
+   "1ms y=0 top=- (50)",
+   "2119ms y=19720 top=8afdcd84 (5)",
+   "3674ms y=19509 top=8afdcd84 (146)",
+   "7011ms y=1042 top=a652d6e9 (155)"
+  ],
+  "imgs": "",
+  "where": " · posts 3",
+  "scrolls": 7,
+  "byWhom": [
+   [
+    "scrollTo · toTop",
+    4
+   ],
+   [
+    "scrollTo · preLand",
+    1
+   ],
+   [
+    "scrollTo · flash",
+    1
+   ],
+   [
+    "scrollTo · keep",
+    1
+   ]
+  ]
+ }
+}
+  ✓ D: 0 visible jumps, at most 0 px off
+✓ no jumps

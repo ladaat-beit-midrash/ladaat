@@ -1,0 +1,11 @@
+  ✓ P (chat panel) wheel up: 0 jumps in 272 frames, messages drawn 17 → 217
+  ✓ P (chat panel) wheel down: 0 jumps in 407 frames, messages drawn 17 → 17
+  ✓ P (chat panel) keys up: 0 jumps in 16 frames, messages drawn 17 → 217
+  ✓ P (chat panel) drag up: 0 jumps in 163 frames, messages drawn 60 → 217
+  ✗ P (chat panel) live up: 1 jumps in 151 frames, messages drawn 17 → 929
+  ✗ P (chat panel) far up: 1 jumps in 611 frames, messages drawn 60 → 1083
+  ✓ T (discussion) wheel up: 0 jumps in 203 frames, messages drawn 80 → 200
+  ✓ T (discussion) wheel down: 0 jumps in 385 frames, messages drawn 80 → 80
+  ✓ T (discussion) keys up: 0 jumps in 77 frames, messages drawn 80 → 300
+  ✓ T (discussion) drag up: 0 jumps in 290 frames, messages drawn 10 → 80
+  ! the fake server stopped (exit 143), 15:44:20; its log: C:\Users\שמח\Desktop\לדעת\משרד\זמני\scroll-fast-server-8833.log

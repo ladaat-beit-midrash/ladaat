@@ -1,0 +1,40 @@
+  ✗ P (chat panel) live up: 1 jumps in 102 frames, messages drawn 17 → 580
+{
+ "P (chat panel) live up": {
+  "frames": 102,
+  "drawnBefore": 17,
+  "drawnAfter": 580,
+  "jumps": 1,
+  "first": [
+   [
+    "teleport",
+    77,
+    21974,
+    21734
+   ]
+  ],
+  "near": [
+   {
+    "frames": [
+     "22214 [[\"post-f9c1bd3a-646d-4b3d-8364-8600b77b76ba\",-20],[\"post-dea7a65e-d555-4c7e-ae95-824a83441ea3\",89],[\"post-a6ec8895-d7a2-48c5-abdb-3a48265f6fc7\",265]] ‖ f9c1 h97 bubble mine [] | prev bubble theirs h98 | next bubble theirs @89 ‖ dea7 h164 bubble theirs [av-btn,who] | prev bubble mine h97 | next bubble mine @265 ‖ a6ec h193 bubble mine [IMG:132@300cs] | prev bubble theirs h164 | next bubble theirs @471",
+     "21974 [[\"post-4515bbf6-e3ea-4fd0-b732-6754ccbc6851\",-44],[\"post-d07fdc86-4f4e-4f14-9245-d427e0a19ff1\",110],[\"post-f9c1bd3a-646d-4b3d-8364-8600b77b76ba\",220]] ‖ 4515 h141 bubble mine [] | prev bubble theirs h142 | next bubble theirs @110 ‖ d07f h98 bubble theirs [av-btn,who] | prev bubble mine h141 | next bubble mine @220 ‖ f9c1 h97 bubble mine [] | prev bubble theirs h98 | next bubble theirs @329",
+     "21734 [[\"post-d6503ddb-2f0f-49c4-9e34-87bb775b7153\",-42],[\"post-bdacf46e-2b81-44e2-8852-f7e33b992ce5\",15],[\"post-55fa135b-115d-4807-bcbb-ba7591490b7c\",72]] ‖ d650 h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @15 ‖ bdac h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @72 ‖ 55fa h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @130",
+     "21014 [[\"post-ca5b6a78-fafa-45eb-9209-0f64849b3f76\",-15],[\"post-e665a86e-5664-4cd4-b3f9-3d0d88a2f1ed\",42],[\"post-2f759da4-f697-43f0-b027-9f18c7f7bc81\",99]] ‖ ca5b h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @42 ‖ e665 h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @99 ‖ 2f75 h53 bubble theirs cont fresh [av-space] | prev bubble theirs cont fresh h53 | next bubble theirs cont fresh @157"
+    ],
+    "writes": []
+   }
+  ],
+  "scrolls": [
+   [
+    "scrollTo · keep < hold",
+    1
+   ],
+   [
+    "scrollTop= · keepPlace < dockSync",
+    1
+   ]
+  ],
+  "errors": []
+ }
+}
+✗ jumps while scrolling fast

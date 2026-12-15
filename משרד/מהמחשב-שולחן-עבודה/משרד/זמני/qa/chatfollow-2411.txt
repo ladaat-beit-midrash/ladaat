@@ -1,0 +1,10 @@
+  ✓ 1. at the end, hands off: it follows the new message (gap 0)
+  ✓ 2. 60 px above the end: the place does not move
+  ✓ 2. the label says "הודעה חדשה"
+  ✓ 2. a second one: "2 הודעות חדשות", and still no move
+  ✓ 2. no arrow in the label
+  ✓ 3. the label takes the reader to the end, and is gone
+  ✓ 4. at the end, scrolled a moment ago: it does not move
+  ✓ 5. a message the member sends takes them to the end
+  ✓ no page errors
+✓ the chat keeps the reader's place

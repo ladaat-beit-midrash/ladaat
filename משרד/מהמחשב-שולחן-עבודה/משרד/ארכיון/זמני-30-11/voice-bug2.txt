@@ -1,0 +1,13 @@
+﻿-- d00f0855-9bb5-4473-9d7c-e62b832fe3fd | 11-20 08:11:21 | false | true | false | chat | false | 1 |  | false | [] | 0 | null
+-- 3b44f2a8-f240-4bf1-b09c-fc54e1f96c10 | 11-20 08:11:24 | true | false | false | chat | false | 1 | d00f0855-9bb5-4473-9d7c-e62b832fe3fd | false | [] | 0 | null
+-- 01fac690-a293-4cdc-9fcf-0087274c2fc2 | 11-20 08:11:59 | false | true | false | chat | false | 1 |  | false | [] | 0 | null
+-- 68a2629d-ee34-4ae5-baa7-8af4b2a00409 | 11-20 08:12:02 | true | false | false | chat | false | 1 | 01fac690-a293-4cdc-9fcf-0087274c2fc2 | false | [] | 0 | null
+-- 7244f998-b902-4ca4-a0a6-f65c76c885a6 | 11-20 08:12:12 | false | true | false | chat | false | 1 |  | true | [true] | 1 | 11-20 08:12:15
+-- 7e3c4047-b78d-4c0e-9643-9259b5bb5ac0 | 11-20 08:12:17 | true | false | false | chat | false | 1 | 7244f998-b902-4ca4-a0a6-f65c76c885a6 | false | [] | 0 | null
+-- b47ff74d-cc0b-4c00-b9af-5ee9adb252a2 | 11-22 01:53:50 | false | true | false | chat | false | 1 |  | false | [] | 0 | null
+-- 8b235204-11e0-4139-9834-a4b524493952 | 11-22 01:54:00 | true | false | false | chat | false | 1 | b47ff74d-cc0b-4c00-b9af-5ee9adb252a2 | false | [] | 0 | null
+-- 799713b2-1de6-4d14-a2e4-f243b49f409c | 11-22 01:54:23 | false | true | false | chat | false | 1 |  | false | [] | 0 | null
+-- aaca2ad1-fdb6-494a-929c-bd12b69ca86d | 11-22 01:54:32 | true | false | false | chat | false | 1 | 799713b2-1de6-4d14-a2e4-f243b49f409c | false | [] | 0 | null
+-- 59a4529d-d18e-4ce6-ab08-4a03daa6fbf8 | 11-22 01:54:47 | false | true | false | chat | false | 1 |  | true | [true] | 1 | 11-22 01:54:49
+-- 8cb8b41f-2e1c-4ea6-aea7-b435f654f545 | 11-22 01:54:55 | true | false | false | chat | false | 1 | 59a4529d-d18e-4ce6-ab08-4a03daa6fbf8 | false | [] | 0 | null
+-- 12d0e41b-4971-4442-8a6b-86daf53467a4 | 11-22 01:55:43 | false | true | false | chat | false | 1 |  | false | [] | 0 | null

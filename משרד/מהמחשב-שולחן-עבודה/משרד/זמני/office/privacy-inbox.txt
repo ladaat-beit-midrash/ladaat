@@ -1,0 +1,27 @@
+// ---------- 1g. "תיבת הדואר של האתר" (update-260; Moshe 6.12.2026) ----------
+// The site's incoming mail is the management's alone: in one transaction that is rolled back, a mail is put in site_inbox, and then
+// the single member, the married member and a guest (anon) read it and try to mark it seen. Only the management reads it (the control:
+// otherwise the test checks nothing). Only the counts come back in the error
+async function siteInbox() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
+  const run = async (step) => {
+    const body = "do $$ declare r text; n int; u int; begin " + step + " end $$;";
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); return m ? m[1].trim() : "error: " + String(e).slice(0, 120); }
+  };
+  const put = `insert into site_inbox (msg, from_addr, subject, body) values ('<${MARK}@inbox>', 'x@example.org', '${MARK}-INBOX', 'סוד');`;
+  const as = (who) => who === "anon" ? "set local role anon;"
+    : `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const probe = (who) => put + as(who) + `
+    begin select count(*) into n from site_inbox where subject like '${MARK}%'; exception when others then n := -1; end;
+    begin update site_inbox set status = 'seen' where subject like '${MARK}%'; get diagnostics u = row_count; exception when others then u := -1; end;
+    raise exception 'RESULT=read=% marked=%', n, u;`;
+  let n = 0;
+  for (const [who, label] of [[S, "single"], [M, "married"], ["anon", "anon"]]) {
+    const r = await run(probe(who)); n++;
+    if (!/^read=(0|-1) marked=(0|-1)$/.test(r)) leak(label, "תיבת הדואר של האתר", "קרא או סימן מייל של האתר: " + r);
+  }
+  const admin = await run(probe(A)); n++;
+  if (admin !== "read=1 marked=1") leak("staging", "תיבת הדואר של האתר · ביקורת", "גם ההנהלה לא קוראת את המייל (" + admin + "): הבדיקה עיוורת");
+  return n;
+}
+

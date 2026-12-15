@@ -1,0 +1,292 @@
+Below is the diff of the last 7 days for site/src/js/37-bug-flag.js (part of one big SPA script; names used here may be defined in other parts — do NOT report undefined names). Find REAL bugs introduced by these changes only: wrong logic, crashes on null, races, wrong conditions, broken HTML/CSS, privacy leaks (married-only or private content shown to others), and TYPOS or wrong words in Hebrew user-facing strings (Hebrew must address one member in singular אתה). Only report what you are confident about (confidence>=3 of 5). Format each: file:approx-line | severity 1-5 | confidence 1-5 | what | fix.
+
+diff --git a/site/src/js/37-bug-flag.js b/site/src/js/37-bug-flag.js
+new file mode 100644
+index 0000000..f84a4b3
+--- /dev/null
++++ b/site/src/js/37-bug-flag.js
+@@ -0,0 +1,284 @@
++  // ---------- "דיווח על תקלה": the flag every member has (Moshe approved the mockup, 18.11.2026) ----------
++  // A thin blue tab at the left edge, almost transparent. A click asks for the place ("לחץ על המקום שבו משהו לא עובד"), the element under
++  // the pointer gets a fine gold outline, and a click on it opens a small box for one line. Sending writes a contact of type "bug" with the
++  // line and a technical block (the page, the place, the screen size, the browser, the last errors), and a screenshot of the visible page
++  // (update-170: bugshots:<member>/<random>.jpg, read by the management only). The private talks on the screen are covered in the picture:
++  // a talk that is not the reported place is covered whole; in the reported talk only the reporter's own messages stay. A screenshot that
++  // fails never holds the report back. Not on the entry page; no limit on how many (Moshe).
++
++  // the last errors of this visit, for the report: a small ring, anything that looks like a key, a token or an email is taken out
++  var bfErrors = [];
++  function bfClean(s) {
++    return String(s == null ? "" : s)
++      .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[מייל]")
++      .replace(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, "[אסימון]")
++      .replace(/((?:access_|refresh_)?token|apikey|api_key|key|secret|password|authorization)(["'=:\s]+)[^\s"'&,;]+/gi, "$1$2[הוסר]")
++      .replace(/\b(sbp|sk|pk|rk)_[A-Za-z0-9_-]{8,}/g, "[מפתח]")
++      .replace(/[A-Za-z0-9_\-+/]{40,}={0,2}/g, "[…]")
++      .replace(/\s+/g, " ").trim().slice(0, 300);
++  }
++  function bfNote(msg) { msg = bfClean(msg); if (!msg) return; bfErrors.push(new Date().toISOString().slice(11, 19) + " " + msg); if (bfErrors.length > 10) bfErrors.shift(); }
++  (function () {
++    var orig = console.error;
++    console.error = function () {
++      try { bfNote([].map.call(arguments, function (a) { return a && a.message ? a.message : typeof a === "object" ? (function () { try { return JSON.stringify(a); } catch (e) { return String(a); } })() : String(a); }).join(" ")); } catch (e) {}
++      return orig.apply(console, arguments);
++    };
++    window.addEventListener("error", function (e) { bfNote((e.message || (e.target && e.target.src ? "לא נטען: " + e.target.src : "error")) + (e.filename ? " @" + String(e.filename).split("/").pop() + ":" + e.lineno : "")); }, true);
++    window.addEventListener("unhandledrejection", function (e) { var r = e.reason; bfNote("promise: " + (r && (r.message || r.error_description) || r)); });
++  })();
++
++  // html2canvas, fetched only the first time a member uses the flag (the same way as loadPdfJs)
++  var bfLib = null;
++  function loadHtml2Canvas() {
++    if (!bfLib) bfLib = new Promise(function (ok, no) {
++      if (window.html2canvas) return ok(window.html2canvas);
++      var s = document.createElement("script");
++      s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
++      s.onload = function () { window.html2canvas ? ok(window.html2canvas) : (bfLib = null, no()); };
++      s.onerror = function () { bfLib = null; no(); };
++      document.head.appendChild(s);
++    });
++    return bfLib;
++  }
++
++  var bf = { step: null, hover: null, chosen: null, sending: false };
++  var bfFlag = h("button", { class: "bug-flag bf-ui", type: "button", "aria-label": "דיווח על תקלה", hidden: true,
++    onclick: function (e) { e.stopPropagation(); if (bf.step) bfReset(); else bfPick(); } },
++    icon("flag"), h("span", { class: "bf-tip", text: "דיווח על תקלה" }));
++  var bfBar = h("div", { class: "bf-bar bf-ui", role: "status" }, "לחץ על המקום שבו משהו לא עובד · ", h("b", { text: "Esc" }), " לביטול");
++  var bfInput = h("input", { id: "bf-line", type: "text", maxlength: "200", placeholder: "שורה אחת מספיקה", autocomplete: "off",
++    onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); bfSend(); } } });
++  var bfBox = h("div", { class: "bf-box bf-ui", role: "dialog", "aria-label": "דיווח על תקלה", hidden: true },
++    h("label", { for: "bf-line", text: "מה לא עובד כאן?" }), bfInput,
++    h("small", { text: "יחד עם הדיווח נשלחים הדף, המקום שסימנת, צילום של המסך ופרטי הדפדפן. בצ'אט פרטי מוסתרות בצילום ההודעות של אחרים, ומהמקום לא נשלח הטקסט." }),
++    h("div", { class: "bf-row" },
++      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { bfSend(); } }, "שליחה"),
++      h("button", { class: "btn quiet sm", type: "button", onclick: function () { bfReset(); } }, "ביטול")));
++  document.body.appendChild(bfFlag); document.body.appendChild(bfBar); document.body.appendChild(bfBox);
++
++  // the flag is for a member inside the site: not on the entry page
++  function bfShow() {
++    var gate = document.getElementById("gate"), on = !!(state.me && (!gate || gate.hidden));
++    bfFlag.hidden = !on;
++    if (!on && bf.step) bfReset();
++  }
++  (function () { var gate = document.getElementById("gate"); if (gate && window.MutationObserver) new MutationObserver(bfShow).observe(gate, { attributes: true, attributeFilter: ["hidden"] }); setTimeout(bfShow, 0); })();
++
++  function bfReset() {
++    document.documentElement.classList.remove("bf-picking");
++    if (bf.hover) bf.hover.classList.remove("bf-hover");
++    if (bf.chosen) bf.chosen.classList.remove("bf-chosen");
++    var held = bf.step && document.querySelector(".toast");
++    bf.step = bf.hover = bf.chosen = null;
++    bfBox.hidden = true; bfInput.value = "";
++    // a pop-up message held while choosing (bfPick) goes away as usual once the report is sent or put away
++    if (held) { clearTimeout(toastTimer); toastTimer = setTimeout(function () { held.classList.add("out"); setTimeout(function () { held.remove(); }, 320); }, 3200); }
++  }
++  function bfPick() {
++    bfReset(); bfShow(); if (bfFlag.hidden) return;
++    bf.step = "pick"; document.documentElement.classList.add("bf-picking");
++    // a pop-up message on the screen stays while choosing, so it can be the place reported (Yossi 20.11.2026: it was gone after 3 seconds)
++    var t = document.querySelector(".toast"); if (t) { clearTimeout(toastTimer); t.classList.remove("out"); }
++    loadHtml2Canvas().catch(function () {});   // ready by the time of sending
++  }
++  // the place a click means: the button or link it is on, else the element itself (never a piece of an icon)
++  function bfTarget(t) {
++    if (!t || t.nodeType !== 1 || t.closest(".bf-ui")) return null;
++    if (t.ownerSVGElement || t.tagName.toLowerCase() === "svg") t = (t.ownerSVGElement || t).parentElement || t;
++    var c = t.closest("button, a, [role=button], input, textarea, select, label");
++    return c || (t === document.documentElement || t === document.body ? null : t);
++  }
++  // while choosing, the page underneath does nothing: the press is the choice
++  ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach(function (type) {
++    window.addEventListener(type, function (e) {
++      if (bf.step !== "pick" || (e.target && e.target.closest && e.target.closest(".bf-ui"))) return;
++      e.preventDefault(); e.stopImmediatePropagation();
++      if (type === "click") { var el = bfTarget(e.target); if (el) bfChoose(el); }
++    }, true);
++  });
++  window.addEventListener("mouseover", function (e) {
++    if (bf.step !== "pick") return;
++    var el = bfTarget(e.target);
++    if (el === bf.hover) return;
++    if (bf.hover) bf.hover.classList.remove("bf-hover");
++    bf.hover = el; if (el) el.classList.add("bf-hover");
++  }, true);
++  window.addEventListener("keydown", function (e) {
++    if (e.key !== "Escape" || !bf.step) return;
++    e.preventDefault(); e.stopImmediatePropagation(); bfReset();
++  }, true);
++  function bfChoose(el) {
++    document.documentElement.classList.remove("bf-picking");
++    if (bf.hover) bf.hover.classList.remove("bf-hover");
++    bf.hover = null; bf.chosen = el; bf.step = "write"; el.classList.add("bf-chosen");
++    bfBox.hidden = false;
++    var r = el.getBoundingClientRect(), bw = bfBox.offsetWidth, bh = bfBox.offsetHeight, vw = innerWidth, vh = innerHeight;
++    var top = r.bottom + 12 + bh <= vh - 8 ? r.bottom + 12 : r.top - 12 - bh >= 8 ? r.top - 12 - bh : Math.max(8, Math.min(vh - bh - 8, r.top + 12));
++    bfBox.style.top = Math.round(top) + "px";
++    bfBox.style.left = Math.round(Math.max(8, Math.min(vw - bw - 8, r.left))) + "px";
++    bfInput.focus({ preventScroll: true });
++  }
++
++  // ----- what the report says about the place -----
++  // the talk a chat element belongs to, and whether it is private (a bubble keeps its talk, 18-chat bubbleSig)
++  function bfTalk(panel) {
++    var b = panel.querySelector(".bubble"), s = b && b.__s;
++    if (!s) { var d = panel.closest("[data-s]"); s = space(d ? d.getAttribute("data-s") : ui.space); }
++    return s || null;
++  }
++  function bfPrivatePanel(el) {
++    var p = el && el.closest && el.closest(".chat-panel"), s = p && bfTalk(p);
++    return p && s && s.public === false ? p : null;
++  }
++  function bfSelector(el) {
++    var out = [], n = el;
++    for (var i = 0; n && n.nodeType === 1 && n !== document.body && i < 5; i++, n = n.parentElement) {
++      var tag = n.tagName.toLowerCase();
++      if (n.id && !/^\d/.test(n.id)) { out.unshift(tag + "#" + n.id); break; }
++      var cls = [].filter.call(n.classList, function (c) { return !/^(bf-|on$|cur$|open$|fresh|menu-on|new$|active|is-)/.test(c); }).slice(0, 2);
++      var part = tag + (cls.length ? "." + cls.join(".") : "");
++      var p = n.parentElement;
++      if (p) { var same = [].filter.call(p.children, function (c) { return c.tagName === n.tagName; }); if (same.length > 1) part += ":nth-of-type(" + (same.indexOf(n) + 1) + ")"; }
++      ["data-post", "data-s", "data-t"].forEach(function (a) { if (n.getAttribute(a)) part += "[" + a + "=\"" + n.getAttribute(a).slice(0, 40) + "\"]"; });
++      out.unshift(part);
++    }
++    return out.join(" > ").slice(0, 400);
++  }
++  function bfLabel(el) {
++    if (bfPrivatePanel(el)) return "(בתוך צ'אט פרטי, בלי הטקסט)";
++    var t = el.tagName.toLowerCase() === "input" || el.tagName.toLowerCase() === "textarea" ? (el.getAttribute("placeholder") || el.getAttribute("aria-label") || "")
++      : (el.innerText || el.getAttribute("aria-label") || el.getAttribute("title") || "");
++    t = String(t).replace(/\s+/g, " ").trim();
++    return t.length > 80 ? t.slice(0, 80) + "…" : t;
++  }
++
++  // ----- the screenshot -----
++  // the places to cover, in screen coordinates, taken at the moment of the picture
++  function bfCovers(chosen) {
++    var mine = bfPrivatePanel(chosen), rects = [];
++    function clip(r, c) { var x1 = Math.max(r.left, c.left), y1 = Math.max(r.top, c.top), x2 = Math.min(r.right, c.right), y2 = Math.min(r.bottom, c.bottom); if (x2 > x1 && y2 > y1) rects.push([x1, y1, x2 - x1, y2 - y1]); }
++    var view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
++    [].forEach.call(document.querySelectorAll(".chat-panel"), function (p) {
++      var s = bfTalk(p); if (!s || s.public !== false) return;
++      var pr = p.getBoundingClientRect(), box = { left: Math.max(0, pr.left), top: Math.max(0, pr.top), right: Math.min(innerWidth, pr.right), bottom: Math.min(innerHeight, pr.bottom) };
++      if (p !== mine) { clip(pr, view); return; }
++      // the reported talk: only the reporter's own words stay; what they quote of others is covered too
++      var list = p.querySelector(".bubbles"), lr = list ? list.getBoundingClientRect() : pr;
++      var inner = { left: Math.max(box.left, lr.left), top: Math.max(box.top, lr.top), right: Math.min(box.right, lr.right), bottom: Math.min(box.bottom, lr.bottom) };
++      [].forEach.call(p.querySelectorAll(".bubble:not(.mine)"), function (b) { clip(b.getBoundingClientRect(), inner); });
++      [].forEach.call(p.querySelectorAll(".bubble.mine .q"), function (q) { clip(q.getBoundingClientRect(), inner); });
++      [].forEach.call(p.querySelectorAll(".q"), function (q) { if (!q.closest(".bubble")) clip(q.getBoundingClientRect(), box); });
++    });
++    // the list of private talks shows the last words of each
++    [].forEach.call(document.querySelectorAll(".sp-tile .sp-snip"), function (x) { clip(x.getBoundingClientRect(), view); });
++    return rects;
++  }
++  function bfShot(chosen) {
++    return loadHtml2Canvas().then(function (h2c) {
++      var covers = bfCovers(chosen), cr = chosen.getBoundingClientRect(), W = innerWidth, H = innerHeight;
++      var bg = getComputedStyle(document.body).backgroundColor || "#f3f6f5";
++      return h2c(document.documentElement, {
++        scale: 1, useCORS: true, logging: false, backgroundColor: bg,
++        x: window.scrollX, y: window.scrollY, width: W, height: H, windowWidth: W, windowHeight: H,
++        // bf-secret: a box that holds a secret (the member's Gemini key, 14-members-profile-publish.js) is never in the picture
++        ignoreElements: function (n) { return n.classList && (n.classList.contains("bf-ui") || n.classList.contains("toast") || n.classList.contains("bf-secret")); },
++        onclone: function (doc) {
++          doc.documentElement.classList.remove("bf-picking");
++          [].forEach.call(doc.querySelectorAll(".bf-chosen, .bf-hover"), function (n) { n.classList.remove("bf-chosen", "bf-hover"); });
++          bfPlainColors(doc);
++        }
++      }).then(function (c) {
++        var ctx = c.getContext("2d"), k = c.width / W;
++        ctx.fillStyle = "#5b6977";
++        covers.forEach(function (r) { ctx.fillRect(r[0] * k, r[1] * k, r[2] * k, r[3] * k); });
++        ctx.strokeStyle = "#a07c42"; ctx.lineWidth = 3 * k;
++        ctx.strokeRect((cr.left - 4) * k, (cr.top - 4) * k, (cr.width + 8) * k, (cr.height + 8) * k);
++        if (c.width <= 1600) return c;
++        var out = document.createElement("canvas"), f = 1600 / c.width;
++        out.width = 1600; out.height = Math.round(c.height * f);
++        out.getContext("2d").drawImage(c, 0, 0, out.width, out.height);
++        return out;
++      });
++    });
++  }
++  // html2canvas 1.4.1 cannot read the newer color forms the browser gives for color-mix() ("color(srgb …)", oklch …) and stops the whole
++  // picture. In its copy of the page, every such color is written out again as plain rgba, on the elements and on their ::before/::after
++  var BF_PROPS = ["color", "background-color", "background-image", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
++    "outline-color", "text-decoration-color", "box-shadow", "text-shadow", "fill", "stroke", "-webkit-text-stroke-color", "caret-color", "column-rule-color"];
++  var BF_NEW = /\b(color|oklch|oklab|lab|lch|hwb)\([^()]*\)/g, bfRgb = {}, bfCtx = null;
++  function bfToRgb(c) {
++    if (bfRgb[c]) return bfRgb[c];
++    if (!bfCtx) { var cv = document.createElement("canvas"); cv.width = cv.height = 1; bfCtx = cv.getContext("2d", { willReadFrequently: true }); }
++    bfCtx.clearRect(0, 0, 1, 1); bfCtx.fillStyle = "#000"; bfCtx.fillStyle = c; bfCtx.fillRect(0, 0, 1, 1);
++    var d = bfCtx.getImageData(0, 0, 1, 1).data;
++    return (bfRgb[c] = "rgba(" + d[0] + ", " + d[1] + ", " + d[2] + ", " + Math.round(d[3] / 255 * 1000) / 1000 + ")");
++  }
++  function bfPlainColors(doc) {
++    var win = doc.defaultView, rules = [], n = 0;
++    function fix(cs) {
++      var out = null;
++      for (var i = 0; i < BF_PROPS.length; i++) {
++        var v = cs.getPropertyValue(BF_PROPS[i]);
++        if (v && BF_NEW.test(v)) { BF_NEW.lastIndex = 0; (out = out || []).push([BF_PROPS[i], v.replace(BF_NEW, bfToRgb)]); }
++        BF_NEW.lastIndex = 0;
++      }
++      return out;
++    }
++    [].forEach.call(doc.querySelectorAll("*"), function (el) {
++      var own = fix(win.getComputedStyle(el));
++      if (own) own.forEach(function (p) { el.style.setProperty(p[0], p[1], "important"); });
++      ["::before", "::after"].forEach(function (ps) {
++        var cs = win.getComputedStyle(el, ps);
++        if (!cs || cs.content === "none" || cs.content === "normal") return;
++        var f = fix(cs); if (!f) return;
++        if (!el.hasAttribute("data-bfp")) el.setAttribute("data-bfp", String(++n));
++        rules.push("[data-bfp=\"" + el.getAttribute("data-bfp") + "\"]" + ps + "{" + f.map(function (p) { return p[0] + ":" + p[1] + " !important"; }).join(";") + "}");
++      });
++    });
++    if (rules.length) { var st = doc.createElement("style"); st.textContent = rules.join("\n"); doc.head.appendChild(st); }
++  }
++  function bfTimeout(p, ms) { return Promise.race([p, new Promise(function (ok, no) { setTimeout(function () { no(new Error("timeout")); }, ms); })]); }
++
++  // ----- sending -----
++  function bfSend() {
++    if (bf.step !== "write" || bf.sending) return;
++    var line = cleanPaste(bfInput.value).replace(/\s+/g, " ").trim();
++    if (!line) { bfInput.focus(); return; }
++    var el = bf.chosen, me = state.me;
++    var info = [
++      "דף: " + (location.hash || "#") + " · מרחב: " + (ui.space || "") + (ui.thread ? " · דיון: " + ui.thread : ""),
++      "מקום: " + bfSelector(el),
++      "תווית: " + (bfLabel(el) || "(בלי טקסט)"),
++      "חלון: " + innerWidth + "×" + innerHeight,
++      "דפדפן: " + String(navigator.userAgent || "").slice(0, 300),
++      "זמן: " + new Date().toISOString()
++    ];
++    var errs = bfErrors.slice();
++    // the box and the outline leave the screen before the picture is taken; the chosen element is marked on the picture itself
++    bfBox.hidden = true; el.classList.remove("bf-chosen"); bf.sending = true;
++    var shot = bfTimeout(bfShot(el), 12000).then(function (c) {
++      if (!LIVE) return { demo: c.toDataURL("image/jpeg", 0.7) };
++      return new Promise(function (ok, no) { c.toBlob(function (b) { b ? ok(b) : no(new Error("no image")); }, "image/jpeg", 0.7); })
++        .then(function (b) { return bfTimeout(window.LADAAT_DB.uploadBugShot(b), 20000); })
++        .then(function (ref) { return { ref: ref }; });
++    }).catch(function (e) { bfNote("צילום המסך לא הצליח: " + (e && e.message || e)); return {}; });
++    shot.then(function (s) {
++      bf.sending = false; bfReset();
++      if (state.me !== me) return;
++      var text = line + "\n\n— פרטים טכניים —\n" + info.join("\n") +
++        "\nשגיאות אחרונות:" + (errs.length ? "\n" + errs.join("\n") : " אין") +
++        "\nצילום מסך: " + (s.ref || (s.demo ? "נשמר בהדגמה" : "לא נשמר"));
++      var c = { id: uid("ct"), by: me, type: "bug", subject: line.slice(0, 120), text: text.slice(0, 9900), ts: Date.now(), status: "new" };
++      if (s.demo) c.shot = s.demo;
++      (state.contacts = state.contacts || []).push(c);
++      save(); toast("הדיווח התקבל. תודה");
++    });
++  }
++  // for the management's list of contacts (26a-admin): the screenshot of a bug report, if one was saved
++  function bugShotOf(c) {
++    if (c.shot) return Promise.resolve(c.shot);
++    var m = /^צילום מסך: (bugshots:\S+)$/m.exec(c.text || "");
++    if (!m || !LIVE) return null;
++    return window.LADAAT_DB.fileUrl(m[1]);
++  }

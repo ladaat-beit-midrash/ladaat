@@ -1,0 +1,7 @@
+﻿-- [live connection] reading every 30s instead | never live | close 1006 | 39 | 3 | 2026-11-13 | 2026-11-19
+-- [live connection] CHANNEL_ERROR | never live | close 1006 | 33 | 3 | 2026-11-13 | 2026-11-19
+-- [live connection] CHANNEL_ERROR | offline | close 1006 | 4 | 2 | 2026-11-13 | 2026-11-19
+-- [live connection] TIMED_OUT | never live | close 1006 | 2 | 1 | 2026-11-17 | 2026-11-19
+-- [live connection] CLOSED | never live | close 1006 | 1 | 1 | 2026-11-13 | 2026-11-13
+-- [live connection] CHANNEL_ERROR | other | close 1006 | 1 | 1 | 2026-11-19 | 2026-11-19
+-- [live connection] reading every 30s instead | dropped | close 1006 | 1 | 1 | 2026-11-15 | 2026-11-15

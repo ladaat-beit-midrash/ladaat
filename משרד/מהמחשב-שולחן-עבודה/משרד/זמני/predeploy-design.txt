@@ -1,0 +1,85 @@
+
+== פרטיות מהירה (privacy-leaks.js --quick) · עבר · 21 שניות
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (PRIVLEAK-MARRIEDTAG,PRIVLEAK-AIFORUMAI,PRIVLEAK-AIFORUM; id forum; id forumT; id forumP; id dm; id dmP; id aichat; id aichatP; id circle; id circleChat; id circleT; id circleP; id circleChatP; id group; id groupP; id marriedT; id marriedP; id marriedSpace; id marriedSpaceT; id marriedSpaceP; id aiForum; id aiForumT; id aiForumP; id aiForumA)
+
+חבר רווק, שלא שייך לאף מקום סגור:
+  טבלאות: 403 בקשות
+
+מבקר מבחוץ (המפתח הציבורי):
+  טבלאות: 260 בקשות
+  מטמון המקורות (update-259), רווק ומבקר מבחוץ: 2 מקרים
+
+✓ אין דליפה: אף סימון ואף מזהה של תוכן סגור לא הגיע לרווק או למבקר מבחוץ (19 שניות).
+
+== הזרימות העיקריות באתר הבדיקה (run.js) · עבר · 70 שניות
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (27 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✓ כל 19 הבדיקות עברו (68 שניות).
+
+== הסיור עד הסוף (tour-steps.js) · עבר · 43 שניות
+✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✓ the tour reaches its end
+
+== משיכה לציטוט (chat-swipe.js) · עבר · 12 שניות
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✓ phone: a finger from the words, past 50px, opens the reply with the quote
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✓ computer: a pull from the bubble's margin opens the reply with the quote
+המשיכה לציטוט עובדת (6)
+
+== הדף נטען בשקט (count-calm.js) · עבר · 23 שניות
+✓ first visit: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ first visit: the count circles appear once and stay (1 changes)
+  ✓ first visit: the page does not jump while it arrives (0 big shifts)
+  ✓ a return: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ a return: the count circles appear once and stay (1 changes)
+  ✓ a return: the page does not jump while it arrives (0 big shifts)
+הדף נטען בשקט (6)
+
+== ניקוי המקומות הפתוחים באתר הבדיקה · עבר · 2 שניות
+הוסרו מהמקומות הפתוחים באתר הבדיקה: 6 דיונים ו-9 הודעות של חשבונות הבדיקה
+
+✓ הכול עבר (149 שניות, במקביל)

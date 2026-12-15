@@ -1,0 +1,2 @@
+"לדעת" is a small (about 20 members, aiming at 500+) Hebrew online beit midrash for desktop: threads (forum) of Torah learning, private chats, circles, a monthly booklet, an AI helper that answers from sources, events, saved items. Tone: dignified, scholarly, eye-level, hesitant, never marketing.
+Give 10 BOLD ideas, including some that go against the site's current spirit (say which). For each, in Hebrew, one line: the idea, then after a dash why it could matter for 500 members. Numbered. No emoji, no arrows, no marketing words.

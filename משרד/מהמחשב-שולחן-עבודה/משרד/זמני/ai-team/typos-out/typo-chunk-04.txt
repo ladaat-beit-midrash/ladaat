@@ -1,0 +1,2 @@
+## typo-chunk-04 · groq:qwen
+FAILED נכשל 429: {"error":"provider 429","detail":"{\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org_01kp8fn233fwt95sz74g6df559` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 1022. The request's expected output tokens exceed the enforced limit; reduce max_tokens (or the request's expected output) and try again. Need more tok

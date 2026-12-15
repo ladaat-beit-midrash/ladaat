@@ -1,0 +1,2 @@
+## typo-chunk-08 · groq:qwen
+FAILED נכשל 502: {"error":"provider 413","detail":"{\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org_01kp8fn233fwt95sz74g6df559` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Requested 7269, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\"

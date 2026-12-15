@@ -1,0 +1,10 @@
+1 | נכון | הקוד ב־`renderHome` (שורה `style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null`) מזריק את `bookPhoto` ישירות למחרוזת style בלי escape; אם הערך מכיל גרש/סוגריים/נקודה־פסיק אפשר לשבור את ה־CSS או להזריק תוכן זדוני.  
+2 | נכון | הפונקציה `netMap` מריצה לולאה של 260 איטרציות ובכל אחת `list.forEach` מקונן (O(N²)) על ה־main thread סנכרונית בזמן רינדור; עבור 50 צמתים זה מאות אלפי פעולות וגורם jank מורגש.  
+3 | נכון | ה־`requestAnimationFrame` loop ב־`netMap` בודק `svg.isConnected` רק אחרי `t > 2000` ואין `cancelAnimationFrame`; רינדור חוזר (`renderMain`) משאיר loop ישן רץ על SVG מנותק ויוצר loops כפולים.  
+4 | חלקי | `aiText` מחליף רק שמות מלאים (מכילים רווח) ולא מטפל בכינויים כמו "ר׳ יוסף" או "הרב יוסף"; אבל `aiMask` כן נבנה מחדש בכל קריאה ל־`aiBegin` (הטענה שהוא נבנה פעם אחת שגויה).  
+5 | נכון | ב־`glCard.build` לחיצה על כפתור תקופה קוראת `el.replaceWith(build())` – בונה את כל ה־card מחדש ומאבדת פוקוס/מצב UI פנימי; נכון לעדכן רק את ה־body.  
+6 | שגוי | הממצא עצמו מציין "אין בעיה" ומוחק את ההערה; זו לא תקלה בקוד.  
+7 | נכון | ב־CSS (`.mo-card::before` בגרסה האחרונה) יש `background: linear-gradient(...)` עם `clip-path: ellipse(...)` – גרדיאנט כחול מורכב בניגוד להנחיות עיצוב (כחול מלא `#23405e` / זהב עדין `#a3814c` בלי אפקטים).  
+8 | נכון | `renderUnread` קורא ל־`allItems()` פעמיים (ב־`forEach` הראשון וב־`places.forEach` דרך `countNew`/`threadNew`); `allItems()` בונה רשימה בכל קריאה – יש לשמור במשתנה מקומי.  
+9 | חלקי | `quickShare.send` לוקח `ta.value`; אם `rich: true` האלמנט הוא `contenteditable` ו־`value` אינו מוגדר (צריך `textContent` או `innerText`), אבל הקוד לא מבדיל – עם זאת יש `cleanPaste` בפרויקט והבעיה חלקית בלבד.  
+10 | חלקי | העמוד אכן מציג 9+ כרטיסים בבת אחת (`renderGlance`); זה עומס ויזואלי, אבל ההצעה ל־tabs/accordion היא עניין עיצובי ולא באג בקוד הקיים.

@@ -1,0 +1,5 @@
+You advise on UX for "לדעת", a dignified Hebrew (RTL) beit-midrash community website (~20 members, desktop only). Calm, scholarly, premium, deep blue (#23405e) with a light gold touch; never playful or noisy; the site speaks to one member in the singular.
+
+We want a small "report a bug" control available to EVERY member on every page: a quiet flag at the side of the screen. Idea so far: click the flag, then click the place on the page where the problem is (it gets highlighted), write one line, send. The report reaches the management with the exact page, the element marked, the browser, and recent console errors, and lands in the management's contacts as a bug.
+
+Give your best concrete design, in Hebrew, as a numbered list of at most 10 short points: where the flag sits and how it looks at rest, the exact Hebrew wording of every label/button/toast, the steps (with an escape at every step), what is captured automatically, how to keep it from being noise for members, privacy (never capture private chat text or other members' details unless the member chooses to), and one thing most designs get wrong here.

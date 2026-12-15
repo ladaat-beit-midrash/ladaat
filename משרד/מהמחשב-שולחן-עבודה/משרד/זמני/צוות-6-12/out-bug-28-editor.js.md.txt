@@ -1,0 +1,5 @@
+groq:qwen: 429, מנסה שוב בעוד 60 שניות
+מזהה: 261206174839-a01a
+נשמר: משרד\זמני\ai-team\261206174839-a01a-groq_qwen.md
+
+1. site/src/js/28-editor.js:690 — `otzLinkText` uses the string "אוצריא" (missing the final aleph). The correct spelling is "אוצריה". This user-facing text appears whenever a bare Otzaria link is rendered, so every member sees the misspelling.

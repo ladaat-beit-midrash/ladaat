@@ -1,0 +1,2 @@
+## b-client-nemotron · openrouter:nvidia/nemotron-3-ultra-550b-a55b:free
+FAILED נכשל 546: {"code":"WORKER_RESOURCE_LIMIT","message":"Function failed due to not having enough compute resources (please check logs)"}

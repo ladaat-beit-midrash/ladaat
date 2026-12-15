@@ -1,0 +1,11 @@
+  // Ctrl+Enter is a new line in every writing box where Enter sends (Moshe 27.11.2026, פנייה 6a652016: "תגדיר שקונטרול אנטר זה הורדת
+  // שורה", a standing line for the whole site). Shift+Enter already is. A rich box (28-editor) gets Shift+Enter, so its own new line
+  // is made; a plain textarea gets the line put in here. True when it handled the key
+  function ctrlEnterLine(e, box) {
+    if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.altKey || !(e.ctrlKey || e.metaKey)) return false;
+    var t = box || e.currentTarget || e.target;
+    e.preventDefault();
+    if (t.rich || typeof t.setRangeText !== "function") { t.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", shiftKey: true, bubbles: true, cancelable: true })); return true; }
+    t.setRangeText(String.fromCharCode(10), t.selectionStart, t.selectionEnd, "end"); t.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }

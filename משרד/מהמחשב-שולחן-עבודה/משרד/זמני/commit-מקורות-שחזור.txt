@@ -1,0 +1,3 @@
+שחזור: commit-own.js ו-15 שורות בלוח, שה-commit של מקורות (73e24d4) החזיר לאחור במרוץ עם commit אחר (נעילת git הייתה תפוסה, והסקריפט המשיך). התוכן כמו ב-6f61000
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

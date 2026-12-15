@@ -1,0 +1,1 @@
+2|2|site/src/js/35-top-bar-boot.js:1|BUG|`sample = serverAI()` is assigned without `var/let/const`, creating a global that leaks outside the wrapping function and can be overwritten by other parts.|Prefix with `var` (or `let`) to keep `sample` local to the wrapping function.

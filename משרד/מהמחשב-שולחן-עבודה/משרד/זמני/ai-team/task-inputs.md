@@ -1,0 +1,5 @@
+מקרי קלט לבדיקת תיבות טקסט באתר עברי.
+Write test input strings for an automated sweep that types into every text box of a Hebrew (RTL) web forum/chat site (textareas, a rich contenteditable editor, search boxes, single-line inputs like names and titles).
+Output ONLY a JSON array (no prose, no code fence) of 24 objects {"id": short_snake_case, "text": the exact string, "why": few words}.
+Cover: plain Hebrew sentence; very long Hebrew paragraph (~1500 chars, may be repeated words); mixed Hebrew+English+numbers (bidi); Hebrew with niqqud and cantillation; emoji incl. ZWJ sequences and flags; RTL/LTR override chars (U+202E, U+2066); zero-width chars; only spaces; only newlines; leading/trailing whitespace; HTML-like text "<b>x</b>" and "<img src=x onerror=alert(1)>"; markdown-ish (**bold**, > quote, - list); a URL and a Sefaria-like link; @mention-like text; quotes ״ ׳ " ' and backslashes; SQL-like text; very long single word with no spaces (300 chars); Aramaic; a 10-line list; Arabic; text with tab characters; a lone surrogate-safe rare CJK char.
+Strings must be valid JSON strings (escape properly). Keep the total under 6000 characters.

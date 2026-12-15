@@ -1,0 +1,64 @@
+﻿
+== פרטיות מהירה (privacy-leaks.js --quick) · נכשל · 4 שניות
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+✗ הבדיקה לא רצה עד הסוף: ENOENT: no such file or directory, open 'C:\Users\שמח\Desktop\לדעת\site\public-staging\config.js'
+
+== בנייה של העותק הנקי · עבר · 8 שניות
+assembled: kikar.html (2303 KB, 74 parts)
+split: app/kikar.3b3c33c86f.css (444 KB), app/kikar.7930423b02.js (1410 KB)
+built: C:\Users\���\Desktop\����\����\����\deploy-20261127-075656\site\public\index.html
+
+== השער (gate.js) · עבר · 17 שניות
+השער עבר (4 כשלים ידועים).
+
+== הסיור עד הסוף (tour-steps.js) · עבר · 149 שניות
+✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✓ the tour reaches its end
+
+== הזרימות העיקריות באתר הבדיקה (run.js) · עבר · 174 שניות
+אתר הבדיקה מתעדכן מה-commit האחרון…
+  אתר הבדיקה עודכן (86 שניות)
+בדיקות בדפדפן מול אתר הבדיקה:
+  ✓ נשואים: הדיון המסומן לא נראה לרווק
+  ✓ נשואים: הנשוי כן רואה אותו
+  ✓ כניסה: מנהל, הסרגל מלא
+  ✓ עיצוב: גיליון הסגנון נקרא כולו
+  ✓ מנהל: בלי שגיאות בקונסול
+  ✓ פורום: קישור לדיון פותח אותו
+  ✓ פורום: תגובה נשמרה במסד
+  ✓ פורום: הניקוד והטעמים נשמרו
+  ✓ פורום: התגובה על המסך, עם הניקוד
+  ✓ פורום: ציטוט נשמר, עם ההודעה שעליה הוא עונה
+  ✓ פורום: עריכה נשמרה, והניקוד נשאר
+  ✓ פורום: העתקת הודעה (טקסט, כותב וקישור)
+  ✓ פורום: העתקת הדיון (הכותרת וכל ההודעות)
+  ✓ פורום: מחיקת הודעה של עצמי
+  ✓ נשוי: בלי שגיאות בקונסול
+  ✓ סימונים: לייק ואז 💡 משאיר את שניהם, כל אחד פעם אחת
+  ✓ סימונים: לחיצה שנייה על 👍 מסירה רק אותו
+  ✓ נשואים: לא על המסך של הרווק
+  ✓ רווק: בלי שגיאות בקונסול
+
+✓ כל 19 הבדיקות עברו (172 שניות).
+מה שנכשל נשמר ב-C:\Users\שמח\Desktop\לדעת\משרד\זמני\deploy-fail.txt
+
+✗ נכשל: פרטיות מהירה (privacy-leaks.js --quick) (174 שניות, במקביל)

@@ -1,0 +1,47 @@
+{
+ "D": {
+  "landedAt": 2775,
+  "jumps": 2,
+  "moves": [
+   [
+    3065,
+    -211
+   ],
+   [
+    3110,
+    211
+   ]
+  ],
+  "settledAt": 3110,
+  "maxOff": 211,
+  "scenes": [
+   "1ms y=0 top=- (13)",
+   "1750ms y=19720 top=16c1626a (6)",
+   "3111ms y=19509 top=16c1626a (112)",
+   "5780ms y=1042 top=0c41b55e (129)"
+  ],
+  "imgs": "",
+  "where": " · posts 3",
+  "scrolls": 7,
+  "byWhom": [
+   [
+    "scrollTo · toTop",
+    4
+   ],
+   [
+    "scrollTo · preLand",
+    1
+   ],
+   [
+    "scrollTo · flash",
+    1
+   ],
+   [
+    "scrollTo · keep",
+    1
+   ]
+  ]
+ }
+}
+  ✗ D: 2 visible jumps, at most 211 px off
+✗ jumps: D

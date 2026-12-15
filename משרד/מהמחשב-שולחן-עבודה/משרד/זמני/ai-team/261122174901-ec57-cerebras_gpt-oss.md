@@ -1,0 +1,11 @@
+1. **site/src/js/22-advisor-tracks.js: 274 | Medium | 4 | `adviceAction` builds a string with `x.members.map(first).join(", ")` without checking that each member ID actually exists. If a member was removed, `first(id)` returns `undefined`, producing “undefined” in the UI and potentially breaking string handling. Fix: filter out falsy results – e.g. `x.members.map(first).filter(Boolean).join(", ")`.  
+
+2. **site/src/js/22-advisor-tracks.js: 447 | Medium | 3 | `trkDue` creates a date with `new Date(new Date().toLocaleDateString("en-CA") + "T12:00:00")`. The intermediate string depends on the browser’s locale and can produce an invalid date in some environments, causing `d` to be `NaN` and the function to return a wrong due unit. Fix: construct the date using UTC methods, e.g. `new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0))`.  
+
+3. **site/src/js/22-advisor-tracks.js: 617 | Low | 3 | In `trackModal`, the variable `unit` may be `null` when `f.kind === "bavli"`, yet later the code uses `f.unit` (which is undefined for bavli) when building the row object (`unit_word: u`). This can store `undefined` in the DB and later break `trkU` logic. Fix: set `f.unit = "דף"` when `kind === "bavli"` or ensure `unit_word` is always defined.  
+
+4. **site/src/js/22-advisor-tracks.js: 692 | Medium | 3 | `trackSide` builds a list of tracks for every visible space but does not debounce or memoize the `trkAll()` call. With many spaces and tracks (500 + members, 1000 posts), this can cause repeated full scans and UI lag. Fix: cache the result of `trkAll()` for the duration of the render pass or limit the number of rendered items.  
+
+5. **site/src/js/22-advisor-tracks.js: 825 | Low | 3 | When creating a new track (`trackModal` → `submit`), the code directly mutates `f.turns` (an array from the modal state) and then passes it to the DB. If the user cancels the modal, the mutated `f.turns` remains in memory and may leak member IDs that were temporarily selected. Fix: clone the array before sending (`turns: [...f.turns]`).  
+
+*If none of the above apply, answer “none”.*

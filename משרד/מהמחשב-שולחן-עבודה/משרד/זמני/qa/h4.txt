@@ -1,0 +1,7 @@
+  ✓ H (home) wheel down: 0 jumps in 398 frames, messages drawn 49 → 49
+  ✓ H (home) wheel up: 0 jumps in 384 frames, messages drawn 49 → 49
+  ✓ H (home) keys down: 0 jumps in 308 frames, messages drawn 49 → 49
+  ✓ H (home) drag down: 0 jumps in 350 frames, messages drawn 49 → 49
+  ✓ H (home) live down: 0 jumps in 260 frames, messages drawn 49 → 49
+  ✓ H (home) far down: 0 jumps in 782 frames, messages drawn 49 → 49
+✓ no jumps while scrolling fast

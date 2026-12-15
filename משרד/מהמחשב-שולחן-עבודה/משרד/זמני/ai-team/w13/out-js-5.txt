@@ -1,0 +1,94 @@
+מזהה: 261213180902-5b29
+נשמר: משרד\זמני\ai-team\261213180902-5b29-groq_gpt-oss.md
+
+**1. `site/src/js/31-live-mail-block.js: line ≈ 595** – invalid `scrollIntoView` option  
+```js
+el.scrollIntoView({ block: "center",
+                    behavior: document.documentElement.classList.contains("sw-still") ? "instant" : "smooth" });
+```  
+`behavior` may be `"instant"` which is **not a valid value** (`"auto"` or `"smooth"` are the only allowed strings). When the code runs on a page where the class `sw‑still` is present, the browser throws a `TypeError` and the whole “jump‑to‑place” feature aborts, leaving the user on the wrong page.  
+
+**Fix** – use a valid value, e.g.:  
+```js
+el.scrollIntoView({
+  block: "center",
+  behavior: document.documentElement.classList.contains("sw-still") ? "auto" : "smooth"
+});
+```
+
+---
+
+**2. `site/src/js/37-bug-flag.js: line ≈ 382** – `bfUnsent` may receive an *undefined* `place` argument  
+```js
+function bfUnsent(b, up, kept, place) { … }
+…
+kept.then(function (k) { if (state.me === me) bfUnsent(b, up, k, place); });
+```  
+If the outer scope does **not** define `place` (e.g., the bug‑report was created from a context where no “place” is known), `place` is `undefined`. Inside the “try again” handler the code later does:  
+
+```js
+if (kept && place && window.LADAAT_DB.shotDrop) window.LADAAT_DB.shotDrop(place);
+```  
+
+Because `place` is `undefined`, the condition fails and the stored screenshot is never removed, causing the same picture to be offered repeatedly.  
+
+**Fix** – guard the call with a proper check or ensure `place` is always a string (e.g., pass `null` and test `place != null`).  
+
+---
+
+**3. `site/src/js/37-bug-flag.js: line ≈ 389** – incorrect button text when the screenshot is *not* kept  
+```js
+var again = h("button", { …,
+  text: kept ? "לנסות עכשיו" : "לנסות שוב", … });
+```  
+When `kept` is `false` the button says “לנסות שוב” (try again), which is correct, but the accompanying explanatory span (added a few lines later) also uses `kept` to decide its text. The span text for the *kept* case is:  
+
+```js
+h("span", { text: kept ? "הוא שמור כאן, ויישלח לבד כשהחיבור יחזור." : "אפשר לנסות שוב, בבקשה." })
+```  
+
+If `kept` is `false` the span says “אפשר לנסות שוב, בבקשה.” – fine.  
+If `kept` is **true** the span says the picture is stored locally, but the button now reads “לנסות עכשיו”. The UI is inconsistent: the user sees a “try now” button *and* a message that the picture will be sent automatically, which is confusing and may lead to duplicate uploads.  
+
+**Fix** – make the span text match the button intent, e.g.:  
+
+```js
+var spanText = kept
+  ? "הוא שמור כאן, ויישלח אוטומטית כשחיבור יחזור."
+  : "אפשר לנסות שוב, בבקשה.";
+```  
+
+---
+
+**4. `site/src/js/31-live-mail-block.js: line ≈ 603** – possible infinite retry loop in `spot`  
+```js
+if (!el) { if (n < 20) setTimeout(function () { spot(n + 1); }, 100); return; }
+```  
+If the selector never matches (e.g., malformed `sel`), the function will schedule 20 retries (2 seconds total) and then stop. While not a crash, it creates unnecessary network‑idle timers and may delay other UI work.  
+
+**Fix** – abort earlier when the selector is clearly invalid (e.g., contains characters that make `querySelector` throw) or limit retries to a smaller number.  
+
+---
+
+**5. `site/src/js/37-bug-flag.js: line ≈ 408** – race condition on “online” event  
+```js
+window.addEventListener("online", function () { setTimeout(bfShotsLater, 3000); });
+setTimeout(bfShotsLater, 25000);
+```  
+If the user goes offline and then quickly back online, `bfShotsLater` may run **twice** (once from the timeout, once from the event), causing duplicate calls to `shotsRetry`. This can lead to the same screenshot being uploaded twice.  
+
+**Fix** – debounce the call, e.g.:  
+
+```js
+var retryTimer;
+function scheduleRetry() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(bfShotsLater, 3000);
+}
+window.addEventListener("online", scheduleRetry);
+setTimeout(bfShotsLater, 25000);
+```  
+
+---
+
+If you need further investigation of any of the points, let me know.

@@ -1,0 +1,10 @@
+cerebras:qwen: 429, מנסה שוב בעוד 60 שניות
+cerebras:qwen עמוס, עובר למודל הבא
+gemini:flash: 502, מנסה שוב בעוד 10 שניות
+gemini:flash עמוס, עובר למודל הבא
+שים לב: cerebras:qwen היה עמוס, וענה gemini:flash-lite
+מזהה: 261206174853-e615
+נשמר: משרד\זמני\ai-team\261206174853-e615-gemini_flash-lite.md
+
+1. `site/src/css/12-postmodern-calm.css:533`, `left: 50%` and `left: 12px` used instead of logical properties (`inset-inline-start`) in an RTL layout.
+2. `site/src/css/12-postmodern-calm.css:533`, `translateX(-50%)` will move in the wrong direction in RTL (should be `translateX(50%)` or use logical positioning).

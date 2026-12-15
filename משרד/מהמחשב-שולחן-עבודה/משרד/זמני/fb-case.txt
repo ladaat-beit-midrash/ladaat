@@ -1,0 +1,33 @@
+// ---------- 1d. "עזר לי" / "לא עזר" (update-256; Moshe 27.11.2026) ----------
+// A mark is the member's own: the single member may not mark an answer of עוזר AI he cannot read (the married member's own talk with it),
+// may not read the married member's mark, and may not read the management's weekly summary. Controls: the married member marks that
+// answer, and reads his own mark. Each step in a transaction that is rolled back
+async function aiFeedback() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id;
+  const as = (id) => `select set_config('request.jwt.claims', json_build_object('sub', '${id}', 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const run = async (step) => {
+    const body = "do $$ declare r text; n int; begin " + step + " end $$;";
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); return m ? m[1].trim() : "error: " + String(e).slice(0, 120); }
+  };
+  const mark = (who) => `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated;
+    begin insert into ai_feedback (post_id, helped, missing) values ('${F.aichatP}', false, '${MARK}-FEEDBACK'); r := 'allowed'; exception when others then r := 'refused'; end;
+    raise exception 'RESULT=%', r;`;
+  let n = 0;
+  const single = await run(mark(S)); n++;
+  if (single !== "refused") leak("single", "עזר לי / לא עזר", "הרווק סימן תשובה שאינו רואה: " + single);
+  const married = await run(mark(M)); n++;
+  if (married !== "allowed") leak("staging", "עזר לי / לא עזר · ביקורת", "גם הנשוי לא סימן את התשובה שלו (" + married + "): הבדיקה עיוורת");
+  // the married member's mark, then the single member reads the table and the weekly summary
+  const read = await run(`insert into ai_feedback (post_id, member_id, helped, missing) values ('${F.aichatP}', '${M}', false, '${MARK}-FEEDBACK');
+    perform set_config('request.jwt.claims', json_build_object('sub', '${S}', 'role', 'authenticated')::text, true); set local role authenticated;
+    select count(*) into n from ai_feedback where missing like '${MARK}%';
+    begin perform public.ai_feedback_week(); r := 'week-allowed'; exception when others then r := 'week-refused'; end;
+    raise exception 'RESULT=% rows=%', r, n;`); n++;
+  if (!/^week-refused rows=0$/.test(read)) leak("single", "עזר לי / לא עזר", "הרווק קרא סימון של אחר או את הסיכום השבועי: " + read);
+  const own = await run(`insert into ai_feedback (post_id, member_id, helped, missing) values ('${F.aichatP}', '${M}', false, '${MARK}-FEEDBACK');
+    perform set_config('request.jwt.claims', json_build_object('sub', '${M}', 'role', 'authenticated')::text, true); set local role authenticated;
+    select count(*) into n from ai_feedback where missing like '${MARK}%'; raise exception 'RESULT=rows=%', n;`); n++;
+  if (own !== "rows=1") leak("staging", "עזר לי / לא עזר · ביקורת", "הנשוי לא קורא את הסימון של עצמו (" + own + "): הבדיקה עיוורת");
+  return n;
+}
+

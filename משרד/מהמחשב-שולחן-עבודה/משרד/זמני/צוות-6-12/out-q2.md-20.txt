@@ -1,0 +1,9 @@
+cerebras:qwen: 429, מנסה שוב בעוד 60 שניות
+cerebras:qwen עמוס, עובר למודל הבא
+gemini:flash: 502, מנסה שוב בעוד 10 שניות
+gemini:flash עמוס, עובר למודל הבא
+שים לב: cerebras:qwen היה עמוס, וענה gemini:flash-lite
+מזהה: 261206175407-0cb3
+נשמר: משרד\זמני\ai-team\261206175407-0cb3-gemini_flash-lite.md
+
+none

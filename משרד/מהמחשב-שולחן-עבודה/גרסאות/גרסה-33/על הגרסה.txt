@@ -1,0 +1,1 @@
+﻿גרסה 32 + PayPal חי (config.js עם Client ID חי). נשמר מתוך משרד\זמני\deploy-paypal. Worker 3a61c6ca. מסד נתונים: update-21.

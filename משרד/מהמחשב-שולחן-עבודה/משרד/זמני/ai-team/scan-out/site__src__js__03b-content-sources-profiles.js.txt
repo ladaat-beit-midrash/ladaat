@@ -1,0 +1,2 @@
+## site/src/js/03b-content-sources-profiles.js · cerebras:qwen
+2|2|site/src/js/03b-content-sources-profiles.js:1|PERF|`setInterval` for hovercard cleanup runs forever (1500ms) and is never cleared, leaking a timer for the app's lifetime|clear the interval when the SPA unloads or gate it behind an active flag.

@@ -1,0 +1,7 @@
+שים לב: התשובה נקטעה באמצע (--max גבוה יותר)
+מזהה: 261213180902-74c5
+נשמר: משרד\זמני\ai-team\261213180902-74c5-gemini_flash.md
+
+1. **`site/db.js:38-51`**
+   **What breaks:** Bypasses all `guardedFetch` response processing (error checking, auth oddity handling, status handling, etc.) for all non-auth requests.
+   **Concrete scenario:** `guardedFetch` was wrapped around `fetch` to process response status codes and handle session oddities. With the new `if (u0.indexOf("/auth/v1/")

@@ -1,0 +1,6 @@
+שימו לב: 144 קבצים עוד לא נשמרו ב-git, ואי אפשר יהיה לחזור בדיוק לגרסה הזו.
+שימו לב: נעילה ישנה מ-6 שעות:
+  functions~ai~index.ts · עוזר AI: המשלב ב (local_35208dc5) · לפני 37 שעות
+  functions~sources~index.ts · עוזר AI: המשלב ב (local_35208dc5) · לפני 37 שעות
+  (node site\tools\lock.js list. בודקים שבעליה לא עובד, ורק אז release --stale)
+השער עבר (4 כשלים ידועים).

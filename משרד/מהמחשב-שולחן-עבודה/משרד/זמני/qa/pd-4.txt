@@ -1,0 +1,2 @@
+  ✓ P (chat panel) live up: 0 jumps in 88 frames, messages drawn 17 → 1463
+✓ no jumps while scrolling fast

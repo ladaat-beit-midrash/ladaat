@@ -1,0 +1,9 @@
+שים לב: התשובה נקטעה באמצע (--max גבוה יותר)
+מזהה: 261213180902-8fe4
+נשמר: משרד\זמני\ai-team\261213180902-8fe4-gemini_flash.md
+
+רי בית המדרש" }), (function () {
++ icon("people"), h("span", { class: "nm", text: "חברי בית המדרש" }), onlineEl(), (function () {
+               var n = state.users.filter(function (u) { return u.id !== AI && !u.removed && u.joined && Date.now() - u.joined < 7 * DAY; }).length;
+```
+Wait

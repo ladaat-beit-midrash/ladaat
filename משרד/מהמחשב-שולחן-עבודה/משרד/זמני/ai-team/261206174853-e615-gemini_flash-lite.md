@@ -1,0 +1,2 @@
+1. `site/src/css/12-postmodern-calm.css:533`, `left: 50%` and `left: 12px` used instead of logical properties (`inset-inline-start`) in an RTL layout.
+2. `site/src/css/12-postmodern-calm.css:533`, `translateX(-50%)` will move in the wrong direction in RTL (should be `translateX(50%)` or use logical positioning).

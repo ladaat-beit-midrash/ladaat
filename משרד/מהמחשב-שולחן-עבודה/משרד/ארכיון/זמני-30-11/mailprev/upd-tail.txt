@@ -1,0 +1,12 @@
+SAID = new Map([["p1", "שאלה יפה. לדעתי הרמב״ם שם מדבר דווקא על מי שכבר התחיל, ולא על מי שעומד לפני ההחלטה. " + "ועוד הרבה מילים כדי לבדוק את החיתוך. ".repeat(20)], ["p2", "אני מסכים איתך, @לדעת"]]);
+const notes = [
+  { id: "n1", kind: "reply", text: "יוסי כהן הגיב להודעה שלך בדיון \"כיסוי ראש בנשים.\"", p: "p1" },
+  { id: "n2", kind: "like", text: "משה לודמיר סימן ״לייק״ על ההודעה שלך בצ'אט: «היופי הכי גדול שתוקן הבאג…»", p: "q1" },
+  { id: "n3", kind: "like", text: "אליהו כץ סימן ״חידוש״ על ההודעה שלך בצ'אט: «היופי הכי גדול שתוקן הבאג…»", p: "q1" },
+  { id: "n4", kind: "tag", text: "אליהו כץ תייג אותך בדיון \"יש סיכוי לשלמות?\"", p: "p2" },
+  { id: "n5", kind: "like", text: "יוסי כהן סימן ״לייק״ על ההודעה שלך בדיון \"יש סיכוי לשלמות?\"", p: "q2" },
+  { id: "n6", kind: "follow", text: "הודעה חדשה בדיון שנמחקה בו ההודעה", p: "gone" },
+];
+const m = { member_id: "x", email: "a@b", name: "משה", title: "", kind: "updates", prev: null, notes, hot: null };
+const L = letter(m, [m]);
+fs.writeFileSync(DIR + "/upd.html", L.html); fs.writeFileSync(DIR + "/upd.txt", L.subject + "\n\n" + L.text);

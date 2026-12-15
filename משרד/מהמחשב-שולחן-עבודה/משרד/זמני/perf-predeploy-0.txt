@@ -1,0 +1,101 @@
+
+== הזרימות העיקריות באתר הבדיקה (run.js) · נכשל · 7 שניות
+✗ הבדיקות לא רצו עד הסוף: באתר הניסיון אין מרחב general
+ההעלאה לאתר החי נעצרת.
+
+== פרטיות מהירה (privacy-leaks.js --quick) · נכשל · 26 שניות
+תוכן סגור באתר הניסיון (נוצר פעם אחת)…
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, files) value… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into margin_notes (id, post_id, author, quote, text) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into margin_note_replies (id, note_id, author, text) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into margin_reply_likes (reply_id, member_id, emoji) values ('7… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into post_file_texts (post_id, path, name, body, author) values… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into voice_transcripts (post_id, file, text, by_member) values … SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"v)
+  (לא נוצר: insert into reactions (post_id, member_id, emoji) values ('7e570000-00… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"r)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, by_ai) value… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, circle) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, circle) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner) values ('7e57000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"p)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, married_only) va… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into spaces (id, kind, is_public, name, owner, ai_enabled) valu… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into space_members (space_id, member_id) values ('7e570000-0000… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"s)
+  (לא נוצר: insert into threads (id, space_id, kind, title, author, tags) values (… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"t)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text) values ('7e5… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into posts (id, space_id, thread_id, author, text, by_ai) value… SQL 400: {"message":"Failed to run sql query: ERROR:  P0001: הדיון לא שייך למרחב הזה\nCONT)
+  (לא נוצר: insert into member_drafts (member_id, key, value) values ('347a18c6-8f… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"m)
+  (לא נוצר: insert into shared_drafts (id, owner, title, body, share_with) values … SQL 400: {"message":"Failed to run sql query: ERROR:  22023: not a member\nCONTEXT:  PL/pg)
+  (לא נוצר: insert into notifications (id, to_member, kind, text, target, from_mem… SQL 400: {"message":"Failed to run sql query: ERROR:  23503: insert or update on table \"n)
+✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה
+
+== הסיור עד הסוף (tour-steps.js) · עבר · 60 שניות
+✓ 1024×700: "הבא" leads to the end of the tour
+  ✓ 1024×700: the card is always inside the window
+  ✓ 1024×700: a step tells about the flag, and only points at it
+  ✓ 1024×700: nothing stands over "הבא" at any step
+  ✓ 1024×700: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1024×700: no page errors
+  ✓ 1440×900: "הבא" leads to the end of the tour
+  ✓ 1440×900: the card is always inside the window
+  ✓ 1440×900: a step tells about the flag, and only points at it
+  ✓ 1440×900: nothing stands over "הבא" at any step
+  ✓ 1440×900: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1440×900: no page errors
+  ✓ 1280×559: "הבא" leads to the end of the tour
+  ✓ 1280×559: the card is always inside the window
+  ✓ 1280×559: a step tells about the flag, and only points at it
+  ✓ 1280×559: nothing stands over "הבא" at any step
+  ✓ 1280×559: step by step forward, to the last of 23 (none passed over: 0)
+  ✓ 1280×559: with the flag's marking open, "הבא" goes on and puts the marking away
+  ✓ 1280×559: the flag opened in the middle, sent and put away, and the tour went on
+  ✓ 1280×559: no page errors
+✓ the tour reaches its end
+
+== משיכה לציטוט (chat-swipe.js) · עבר · 16 שניות
+✓ phone: the bubble lets the page scroll up and down (touch-action pan-y pinch-zoom)
+  ✓ phone: an up-and-down move opens no reply
+  ✓ phone: a short pull (30px) returns and opens nothing
+  ✓ phone: a finger from the words, past 50px, opens the reply with the quote
+  ✓ computer: a pull from the words opens nothing (selecting text works as before)
+  ✓ computer: a pull from the bubble's margin opens the reply with the quote
+המשיכה לציטוט עובדת (6)
+
+== הדף נטען בשקט (count-calm.js) · עבר · 26 שניות
+✓ first visit: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ first visit: the count circles appear once and stay (1 changes)
+  ✓ first visit: the page does not jump while it arrives (0 big shifts)
+  ✓ a return: the circles are held while the page arrives (html.ck-wait; 4 messages pushed meanwhile)
+  ✓ a return: the count circles appear once and stay (1 changes)
+  ✓ a return: the page does not jump while it arrives (0 big shifts)
+הדף נטען בשקט (6)
+מה שנכשל נשמר ב-C:\Users\שמח\Desktop\לדעת\משרד\זמני\deploy-fail.txt
+
+✗ נכשל: הזרימות העיקריות באתר הבדיקה (run.js), פרטיות מהירה (privacy-leaks.js --quick) (109 שניות, במקביל)

@@ -1,0 +1,25 @@
+  ✓ P (chat panel) wheel up: 0 jumps in 401 frames, messages drawn 17 → 217
+  ✓ P (chat panel) wheel down: 0 jumps in 427 frames, messages drawn 17 → 17
+  ✓ P (chat panel) keys up: 0 jumps in 143 frames, messages drawn 17 → 417
+  ✓ P (chat panel) drag up: 0 jumps in 203 frames, messages drawn 17 → 417
+  ✓ P (chat panel) live up: 0 jumps in 401 frames, messages drawn 17 → 280
+  ✓ P (chat panel) far up: 0 jumps in 1007 frames, messages drawn 60 → 655
+  ✓ T (discussion) wheel up: 0 jumps in 282 frames, messages drawn 80 → 200
+  ✓ T (discussion) wheel down: 0 jumps in 372 frames, messages drawn 80 → 80
+  ✓ T (discussion) keys up: 0 jumps in 78 frames, messages drawn 80 → 300
+  ✓ T (discussion) drag up: 0 jumps in 141 frames, messages drawn 80 → 80
+  ✓ T (discussion) live up: 0 jumps in 191 frames, messages drawn 80 → 257
+  ✓ T (discussion) far up: 0 jumps in 549 frames, messages drawn 137 → 436
+  ✓ F (forum list) wheel down: 0 jumps in 186 frames, messages drawn 200 → 200
+  ✓ F (forum list) wheel up: 0 jumps in 261 frames, messages drawn 108 → 108
+  ✓ F (forum list) keys down: 0 jumps in 49 frames, messages drawn 108 → 304
+  ✓ F (forum list) drag down: 0 jumps in 108 frames, messages drawn 200 → 300
+  ✓ F (forum list) live down: 0 jumps in 290 frames, messages drawn 108 → 108
+  ✓ F (forum list) far down: 0 jumps in 680 frames, messages drawn 142 → 304
+  ✓ H (home) wheel down: 0 jumps in 430 frames, messages drawn 49 → 49
+  ✓ H (home) wheel up: 0 jumps in 425 frames, messages drawn 49 → 49
+  ✓ H (home) keys down: 0 jumps in 286 frames, messages drawn 49 → 49
+  ✓ H (home) drag down: 0 jumps in 302 frames, messages drawn 49 → 49
+  ✗ H (home) live down: 1 jumps in 290 frames, messages drawn 49 → 49
+  ✓ H (home) far down: 0 jumps in 1136 frames, messages drawn 49 → 49
+✗ jumps while scrolling fast

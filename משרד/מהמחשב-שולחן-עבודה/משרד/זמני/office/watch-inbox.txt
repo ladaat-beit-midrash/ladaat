@@ -1,0 +1,8 @@
+    # a new mail in the site's own mailbox (update-260, site_inbox), every one still new until the chief marks it seen. A query of its own,
+    # so that before update-260 is installed (no table yet) only this part fails and the contacts above are still watched
+    & (Join-Path $root 'site\db\run.ps1') -file $iq 2>$null | Out-File -Encoding utf8 $iout
+    $iraw = Get-Content -LiteralPath $iout -Raw -ErrorAction SilentlyContinue
+    if ($iraw -and $iraw.TrimStart([char]0xFEFF).Trim().StartsWith('[')) {
+      $itxt = (node (Join-Path $root 'משרד\זמני\dec.js') $iout) 2>$null
+      if ($itxt -and ($itxt | Out-String).Trim()) { "מייל חדש בתיבה של האתר:"; $itxt; exit 0 }
+    }

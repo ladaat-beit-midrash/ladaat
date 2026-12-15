@@ -1,0 +1,76 @@
+{
+ "visit1": {
+  "openMs": 3910,
+  "beatStartsAfterReadyMs": 18146
+ },
+ "visit2": {
+  "openMs": 1270,
+  "beatStartsAfterReadyMs": 39959
+ },
+ "rounds": [
+  {
+   "i": 1,
+   "writeMs": 180,
+   "arriveMs": 1311
+  },
+  {
+   "i": 2,
+   "writeMs": 252,
+   "arriveMs": 953
+  },
+  {
+   "i": 3,
+   "writeMs": 215,
+   "arriveMs": 3591
+  },
+  {
+   "i": 4,
+   "writeMs": 288,
+   "arriveMs": 4283
+  }
+ ],
+ "quiet": {
+  "seconds": 30,
+  "requests": 39,
+  "kinds": [
+   "rpc/changes_since",
+   "rpc/unread_counts",
+   "access_changes",
+   "posts",
+   "threads",
+   "reactions",
+   "notifications",
+   "deleted_rows",
+   "rpc/member_emails",
+   "spaces",
+   "space_members",
+   "poll_votes",
+   "categories",
+   "events",
+   "event_answers",
+   "chavruta",
+   "reads",
+   "follows",
+   "credit_balances",
+   "site_texts",
+   "settings",
+   "contacts",
+   "purchases",
+   "ai_usage",
+   "applications",
+   "app_recommenders",
+   "simchas",
+   "simcha_wishes",
+   "tag_access",
+   "saved_items",
+   "margin_notes",
+   "margin_note_likes",
+   "margin_note_replies",
+   "margin_reply_likes",
+   "rpc/profile_private",
+   "profiles"
+  ]
+ },
+ "errors": 0
+}
+הגעה (ms): 1311, 953, 3591, 4283

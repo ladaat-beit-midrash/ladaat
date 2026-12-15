@@ -1,0 +1,2 @@
+## site/functions/ai/index.ts · cerebras:gpt-oss
+1|2|site/functions/ai/index.ts:1025|DUP|Repeated logic for detecting and stripping foreign Unicode characters appears in weeklyDigest, weeklyPersonal, and monthlyDigest functions|Extract this check into a shared helper function and reuse it.

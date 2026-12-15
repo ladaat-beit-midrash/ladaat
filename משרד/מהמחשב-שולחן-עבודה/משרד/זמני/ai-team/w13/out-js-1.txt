@@ -1,0 +1,10 @@
+שים לב: התשובה נקטעה באמצע (--max גבוה יותר)
+מזהה: 261213180902-818a
+נשמר: משרד\זמני\ai-team\261213180902-818a-gemini_flash.md
+
+()` on next save?
+`sh` is `{}`! So `sh[k]` is undefined!
+Wait! Even worse: Why did `saveLocal` wipe `draftsShadowKey()` from localStorage?
+Wait, the comment says:
+`// (on the way to "לא לשמור כאן" the shadow still kept here is taken into the page first, so what the server already holds is known)`
+Wait! If `draftsShadowKey()`

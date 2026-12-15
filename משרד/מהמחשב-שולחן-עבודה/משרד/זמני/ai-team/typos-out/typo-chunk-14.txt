@@ -1,0 +1,3 @@
+## typo-chunk-14 · cerebras:qwen
+src/js/31-live-mail-block.js:552 | את תדירות המיילים | את תדירות המיילים | spelling
+src/js/34-bridge-circles-dev.js:181 | מי שתוציאו | מי שתוציא | plural

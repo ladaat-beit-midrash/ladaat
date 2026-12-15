@@ -1,0 +1,11 @@
+## typo-chunk-05 · openrouter:nvidia/nemotron-3-ultra-550b-a55b:free
+src/js/11-home-glance.js:722 | חידושים ומאמרים אחרונים | חידושים ומאמרים אחרונים | spelling
+src/js/12-monthly.js:164 | לכתוב את סיכום | לכתוב את הסיכום | spelling
+src/js/12-monthly.js:215 | כשהיא כבויה אין לה זכר באתר. כשהיא פועלת, הסוגיה מופיעה כרטיס בראש דף הבית, וסוגיות שהוחלפו נשמרות תחת ״סוגיות קודמות״. | כשהיא כבויה אין לה זכר באתר. כשהיא פועלת, הסוגיה מופיעה ככרטיס בראש דף הבית, וסוגיות שהוחלפו נשמרות תחת ״סוגיות קודמות״. | spelling
+src/js/13-events.js:69 | הדף הוסר מה | הדף הוסר מ־ | punctuation
+src/js/13-events.js:178 | הדף נשלח ל- | הדף נשלח ל־ | punctuation
+src/js/13-events.js:229 | הזמין אותך לסיום \" | הזמין אותך לסיום | punctuation
+src/js/14-members-profile-publish.js:84 | . ללחוץ שוב על היציאה כדי לצאת בכל זאת. | ללחוץ שוב על היציאה כדי לצאת בכל זאת. | punctuation
+src/js/14-members-profile-publish.js:143 | Ctrl+K לחיפוש · j ו-k הודעה הבאה וקודמת · r תגובה · c דיון חדש · Alt+חצים אחורה וקדימה · ? כל הקיצורים | Ctrl+K לחיפוש · j ו-k להודעה הבאה והקודמת · r תגובה · c דיון חדש · Alt+חצים אחורה וקדימה · ? כל הקיצורים | spelling
+src/js/14-members-profile-publish.js:228 | הוא לא יודע שחסמת אותו. | הוא לא יידע שחסמת אותו. | spelling
+src/js/14-members-profile-publish.js:298 | ההגדרות בהגדרות האישיות. | ההגדרות באזור האישי. | spelling

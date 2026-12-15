@@ -1,0 +1,7 @@
+A where:  · צ'אט · posts 120 | toasts: undefined
+  ✓ A: 0 visible jumps, at most 0 px off, the animated change captured it at 44 px
+  ✓ C: 0 visible jumps, at most 0 px off
+  ✓ D: 0 visible jumps, at most 0 px off
+  ✓ B: 0 visible jumps, at most 0 px off
+  ✗ E: 2 visible jumps, at most 112 px off
+✗ jumps: E

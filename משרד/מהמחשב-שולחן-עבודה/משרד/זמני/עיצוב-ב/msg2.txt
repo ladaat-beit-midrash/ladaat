@@ -1,0 +1,9 @@
+קבצים דרך כתובת האתר: worker.js מעביר קישור חתום אל האחסון, בלי מפתח שלנו, ו-db.js מחליף רק את הכתובת. ההרשאות כמו היום. ונוסח לנטפרי
+
+- worker.js: רק /storage/v1/object/sign/ עם token, רק GET/HEAD. FILES_FROM לכל אתר (wrangler.jsonc, wrangler.staging.jsonc).
+  קובץ שאינו תמונה, שמע, וידאו או PDF יורד בלבד. CSP sandbox, nosniff, private.
+- db.js: viaSite() ב-flush, רק ב-https ולא ב-localhost; cfg.filesDirect מחזיר את הכתובת הישירה.
+- _headers: frame-src 'self'. sw.js: לא שומר את /storage/. run.js: worker.js בין חלקי אתר הבדיקה.
+- משרד/עיצוב/נטפרי-בקשה.md: הנוסח שמשה יגיש.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

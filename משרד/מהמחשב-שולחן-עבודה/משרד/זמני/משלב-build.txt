@@ -1,0 +1,3 @@
+assembled: kikar.html (2378 KB, 74 parts)
+split: app/kikar.3cab84b73f.css (458 KB), app/kikar.0114de6483.js (1448 KB)
+built: C:\Users\™Ž‡\Desktop\Œƒ’š\site\public\index.html

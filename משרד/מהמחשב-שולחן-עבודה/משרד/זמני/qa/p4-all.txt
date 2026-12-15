@@ -1,0 +1,5 @@
+  ✓ P (chat panel) wheel up: 0 jumps in 205 frames, messages drawn 17 → 217
+  ✓ P (chat panel) wheel down: 0 jumps in 235 frames, messages drawn 60 → 60
+  ✓ P (chat panel) keys up: 0 jumps in 3 frames, messages drawn 60 → 240
+  ✓ P (chat panel) drag up: 0 jumps in 106 frames, messages drawn 60 → 240
+  ✓ P (chat panel) live up: 0 jumps in 74 frames, messages drawn 60 → 2044

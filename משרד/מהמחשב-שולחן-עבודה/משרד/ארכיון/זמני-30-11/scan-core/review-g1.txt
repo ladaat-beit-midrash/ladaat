@@ -1,0 +1,1 @@
+נכשל: רק קבצים מ-site/src, ‏site/functions, ‏site/db.js ו-site/worker.js: משרד/זמני/scan-core/db-part1.js

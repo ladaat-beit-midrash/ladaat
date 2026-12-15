@@ -1,0 +1,9 @@
+## typo-chunk-00 · groq:qwen
+src/js/01-core-switches.js:509 | יישר כח | יישר כוח | spelling
+src/js/03b-content-sources-profiles.js:95 | לא נמצאה תוכנת אוצריא במחשב | לא נמצאה תוכנת אוצריה במחשב | spelling
+src/js/03b-content-sources-profiles.js:96 | אוצריא היא ספרייה תורנית חינמית שמותקנת במחשב. אחרי שתתקין אותה, הכפתור הזה יפתח את המקור ישר במקומו. | אוצריה היא ספרייה תורנית חינמית שמותקנת במחשב. אחרי שתתקין אותה, הכפתור הזה יפתח את המקור ישר במקומו. | spelling
+src/js/03b-content-sources-profiles.js:97 | להורדת אוצריא מהאתר הרשמי | להורדת אוצריה מהאתר הרשמי | spelling
+src/js/03b-content-sources-profiles.js:118 | נפתח באוצריא, אם התוכנה מותקנת במחשב | נפתח באוצריה, אם התוכנה מותקנת במחשב | spelling
+src/js/03b-content-sources-profiles.js:118 | פתיחה באוצריא במחשב | פתיחה באוצריה במחשב | spelling
+src/js/03b-content-sources-profiles.js:129 | נפתח רק אם התוכנה אוצריא מותקנת במחשב | נפתח רק אם התוכנה אוצריה מותקנת במחשב | spelling
+src/js/03b-content-sources-profiles.js:129 | פתיחה באוצריא שבמחשב | פתיחה באוצריה שבמחשב | spelling

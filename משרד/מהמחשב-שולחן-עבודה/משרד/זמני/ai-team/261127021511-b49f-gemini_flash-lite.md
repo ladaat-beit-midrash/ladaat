@@ -1,0 +1,1 @@
+תשובה מ-gemini:flash-lite

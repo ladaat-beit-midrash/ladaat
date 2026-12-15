@@ -1,0 +1,5 @@
+﻿גרסה 1 של אתר "לדעת"
+נשמרה: 25/10/2026 01:47
+מה בה: כל קבצי האתר (kikar.html, תיקיית site כולל public המוכנה להעלאה, התמונות וקובצי מסד הנתונים).
+המצב: האתר האמיתי, מחובר ל-Supabase, באוויר ב-https://divine-sunset-7d29.ml364412435.workers.dev
+עדכוני מסד נתונים שהותקנו עד כאן: schema.sql, first-admin.sql, update-1.sql, update-2.sql

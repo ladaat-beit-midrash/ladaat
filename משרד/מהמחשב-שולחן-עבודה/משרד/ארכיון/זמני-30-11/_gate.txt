@@ -1,0 +1,15 @@
+שימו לב: 37 קבצים עוד לא נשמרו ב-git, ואי אפשר יהיה לחזור בדיוק לגרסה הזו.
+ההעלאה נעצרה.
+
+רשימת הטבלאות לא תואמת:
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+
+הבודק מצא כשל חדש:
+  `kikar.html` תואם ל-`site/src`

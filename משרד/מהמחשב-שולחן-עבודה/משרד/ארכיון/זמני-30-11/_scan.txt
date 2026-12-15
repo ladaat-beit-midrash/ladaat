@@ -1,0 +1,44 @@
+03b-content-sources-profiles:472	[btn sm]	שמירה
+03b-content-sources-profiles:568	[act]	פתיחה כנושא חדש
+06-side:49	[btn quiet sm]	שמירה
+07-inspirations:270	[btn quiet sm]	＋ פרק חדש
+08-shared-drafts-main:120	[btn sm]	הוספת הערה
+08-shared-drafts-main:158	[btn]	הוספה לסבב
+11-home-glance:87	[btn sm]	שמירה
+11-home-glance:406	[btn sm]	שליחה
+11-home-glance:462	[btn]	פרסום הבשורה
+11-home-glance:560	[btn sm]	שמירה
+13-events:73	[act ai-ask]	✦ הכנת דף מקורות חדש
+13-events:84	[btn sm]	＋ סיום חדש
+13-events:204	[btn quiet sm]	שליחה לחברים הנבחרים
+14-members-profile-publish:295	[act]	הוספת מפתח נוסף
+14-members-profile-publish:723	[]	שמירה
+14-members-profile-publish:897	[act]	פורום חדש
+14-members-profile-publish:901	[act]	שיחה חדשה
+16-postmodern:117	[act mn-add]	הוספה
+16-postmodern:303	[act]	שמירה
+20-ai-privacy:123	[btn]	אישור ושליחה
+21-otzaria:292	[btn]	שמירה
+22-advisor-tracks:357	[btn]	שמירה
+22-advisor-tracks:383	[btn sm]	פתיחת הדפים
+25-search-topics:96	[btn quiet sm]	פתיחת דיון
+26a-admin:214	[btn]	שליחה להנהלה
+26a-admin:372	[act]	לעריכת הנוסח לפני אישור
+26b-admin-mail-ledger:186	[btn quiet sm]	הוספת תגית
+26b-admin-mail-ledger:308	[btn quiet sm]	הוספה למכסה
+26b-admin-mail-ledger:354	[btn quiet]	שמירה
+27-saved-print-reading:226	[btn]	פתיחת הנושא
+27-saved-print-reading:254	[btn]	שמירה
+28-editor:339	[btn sm]	אישור
+29-attachments-polls-voice:535	[btn quiet sm]	שליחה לנציג
+29-attachments-polls-voice:806	[vrec-btn vrec-ok]	סיום והוספה
+29-attachments-polls-voice:947	[act tool-src]	＋ הוספת מקור
+30-join-invites-gate:9	[btn quiet sm]	מצא לי חברותא
+30-join-invites-gate:199	[btn sm]	אישור
+31-live-mail-block:317	[btn quiet sm]	שליחה חוזרת של מייל האישור
+31-live-mail-block:348	[btn quiet]	שליחה חוזרת של מייל האישור
+31-live-mail-block:405	[btn]	שליחת בקשת הצטרפות
+31-live-mail-block:435	[btn quiet wide]	הצטרפות לבית המדרש
+32-modals-hidden:56	[btn]	שמירה והמשך
+33-guard:107	[btn quiet sm]	הוספה
+34-bridge-circles-dev:431	[btn quiet sm]	שמירה
