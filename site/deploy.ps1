@@ -12,7 +12,11 @@
 #   .\site\deploy.ps1 -FromHead -SkipE2E   : emergency only. Deploys without the tests (the gate still runs), and says so in a warning.
 #   .\site\deploy.ps1 -FromHead -Full      : before a big deploy: then also the jumps test (site\tools\tests\jumps.js) and privacy by every
 #                                            route (privacy-leaks.js), about 6 more minutes. Weekly, with more: site\tools\e2e\weekly.js
-param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full, [switch]$GateDone)
+#   .\site\deploy.ps1 -FromHead -Full -NoUpload : the dress rehearsal (16.12.2026): everything above, in a clean copy, but it stops before the upload and
+#                                            the live check. Weekly on GitHub (.github/workflows/rehearsal.yml, site\tools\e2e\rehearsal.js), so what breaks in a
+#                                            clean checkout shows before a real deploy. Never uploads.
+param([switch]$FromHead, [switch]$SkipE2E, [switch]$E2EDone, [switch]$Full, [switch]$GateDone, [switch]$NoUpload)
+if ($NoUpload -and -not $FromHead) { throw "-NoUpload works only with -FromHead (a rehearsal in a clean copy)" }
 # a fixed Cloudflare key, if Moshe made one (26.11.2026: the wrangler login ran out and deploys stopped): site\secrets-cloudflare-token.txt,
 # which git ignores. Read into this process only, never printed; wrangler (here and in the browser tests' staging upload) uses it.
 # With no file, the wrangler login works as before
@@ -95,6 +99,7 @@ if ($FromHead) {
       & node (Join-Path $root "site/tools/e2e/predeploy.js") --wt $wt --gate-only
       if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
     } else { E2E }
+    if ($NoUpload) { Write-Host "חזרה גנרלית (-NoUpload): הבדיקות עברו. ההעלאה והבדיקה שאחריה לא רצות."; return }
     & (Join-Path $wt "site/deploy.ps1") -E2EDone -GateDone
     if ($LASTEXITCODE -ne 0) { throw "ההעלאה לאתר החי נכשלה (ראה למעלה)" }
     & node (Join-Path $root "site/tools/e2e/live-check.js") $wt

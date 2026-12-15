@@ -120,7 +120,8 @@ for (const block of out.split(/\n== /).slice(1)) {
 }
 // after the tests, not before: on a night the computer was off (Shabbat) both run late, side by side, and the backup that ran meanwhile
 // counted as missing (28.11.2026: "נכשל, גם הגיבוי", the backup saved at 19:04, the tests began at 19:01)
-const backup = CI ? { ok: true, text: "" } : backupCheck();
+// the backup folder is Moshe's computer's (Windows). On GitHub and in a cloud session (Linux) there is no such folder, and site-check.js reads the backup from GitHub
+const backup = CI || process.platform !== "win32" ? { ok: true, text: "" } : backupCheck();
 // what passed tonight is not run again until it changes (or a week passes)
 if (CI && STATE) try {
   const sha = git(["rev-parse", "HEAD"]).stdout.trim();

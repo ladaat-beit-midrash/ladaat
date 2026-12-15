@@ -57,6 +57,10 @@ if [ -z "${E2E_BROWSER:-}" ] && [ -z "$(node -e 'process.stdout.write(require(pr
 fi
 say "chromium: $(node -e 'process.stdout.write(require(process.argv[1])() || "none")' "$SITE/tools/browser-path.js")"
 
+# the scratch folder: git ignores it, so a fresh clone has none, and the tools and the cloud tasks (redirects such as > משרד/זמני/x.json,
+# the e2e lock, the reports) write into it without making it first (16.12.2026, the dress rehearsal)
+mkdir -p "$ROOT/משרד/זמני/qa"
+
 # 4. the secrets files, from the variables. Written only when the variable is set; readable by this user only; never printed
 umask 077
 write_secret() { # <variable> <file under site/>
