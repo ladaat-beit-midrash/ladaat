@@ -120,8 +120,12 @@ function renderThreadBody(s, t) {
     }
     var canPin = isAdmin();
     var mineT = t.author === state.me;
+    // an inspiration is read under "השראות": its head is the page's own picture with the changing line, and "חזרה" goes back to where the member came from (the page before; the inspirations page when there is none)
+    // (Moshe 15.12.2026, ef2ac7a0: "למה נעלם סבב הציטוטים", bb35b382: "שיפתח בעמוד האמיתי של השראות")
+    var inspPage = INSP_PAGE && t.kind === "inspiration" && typeof inspHero === "function";
     return h("div", { class: "main" },
-      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } , title: "לכל השרשורים ב" + s.name }, "חזרה"),
+      inspPage ? inspHero() : null,
+      h("button", { class: "back", type: "button", onclick: function () { if (inspPage && hist.back.length) { goBack(); return; } go.dir = "back"; go(inspPage ? "__insp" : s.id); } , title: inspPage ? "חזרה למקום שממנו הגעת" : "לכל השרשורים ב" + s.name }, "חזרה"),
       // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
       // with the thread's tools at its far (left) end
       wanderBar(s, t),
@@ -141,7 +145,7 @@ function renderThreadBody(s, t) {
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
           // ״העתקת הדיון״ and ״מקורות הדיון״ wait under ⋯ too (Moshe 15.12.2026: ״להוריד מהשורה הגלויה״); ״מקורות הדיון״ was there twice
-          followBtn(t), saveBtn(t, null),
+          followBtn(t), typeof wpButton === "function" ? wpButton(t) : null, saveBtn(t, null),
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,

@@ -322,7 +322,9 @@
     // drew the whole page again when it came. A read that failed brings the line back (forumListCame), so the press can try again
     var reading = ui.listRead && ui.listRead[s.id] === "reading";
     // "מאז שהיית כאן" (23: backSumEl; Moshe chose proposal 3, 6.12.2026): on the beit midrash, under the picture and above its head
-    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof shareHelpLine === "function" ? shareHelpLine() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    // "נדודים" and "✦ עוזר AI" stand on the row of "כתיבה חדשה", and the empty head line under the picture is gone (Moshe 15.12.2026, 001c4472: proposal ג)
+    if (!t && s.id === "general") { var hd = main.querySelector(":scope > .head"), tl = hd && hd.querySelector(".tools"), rw = main.querySelector(":scope > .main > .row"); if (tl && rw) { var sp = rw.querySelector(".spacer"); rw.insertBefore(tl, sp ? sp.nextSibling : rw.firstChild); if (!hd.querySelector("h2, .back:not(.mobile-back), .chip")) hd.style.display = "none"; } }
   }
   // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
   // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a

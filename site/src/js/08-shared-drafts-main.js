@@ -223,7 +223,7 @@
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
     // an inspiration belongs to the page "השראות", not to בית המדרש: the picture of that page, not the library (Moshe 15.12.2026, contact 869330d1)
-    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? "insp" : "thread"; }
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? (INSP_PAGE && typeof inspHero === "function" ? null : "insp") : "thread"; }   // with the page's own head (15-forum-thread) no second band
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
@@ -236,10 +236,26 @@
     if (!c) return;
     if (MONTHLY_IMAGES) themeNow();   // first, so a theme that changed (the summary arrived) clears the old pictures before they are reused
     var box = sceneBoxes[key];
+    if (box === false) return;   // came white: no band on this page, no empty space
     if (!box) {
       var file = pickScene(key, c[0]);
       var img = h("img", { src: mediaUrl(file, 1), alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
-      img.onload = function () { img.classList.add("on"); };
+      img.onload = function () {
+        // a filter that whitens picture files (אתרוג, Moshe 15.12.2026, 83b83068 and f2b4213b): a band that arrived white or grey leaves with its
+        // empty space, and says so in the error log once
+        try {
+          var cv = document.createElement("canvas"); cv.width = cv.height = 8; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 8, 8);
+          var dd = cx.getImageData(0, 0, 8, 8).data, sm = 0, mx = 0, mn = 765; for (var i = 0; i < dd.length; i += 4) { var v = dd[i] + dd[i + 1] + dd[i + 2]; sm += v; if (v > mx) mx = v; if (v < mn) mn = v; }
+          if (sm / 192 > 240 || (mx - mn < 24 && sm / 192 > 150)) {
+            var emb = key === "__home" && !img.dataset.emb ? /url\(\s*["']?([^"')]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue("--scene-torah") || "") : null;
+            if (emb) { img.dataset.emb = "1"; img.src = emb[1]; return; }   // the personal page: the embedded small Torah scroll takes the white file's place
+            box.remove(); sceneBoxes[key] = false;
+            if (!natureScene.said) { natureScene.said = 1; try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[scene] white band · " + file, ui.space); } catch (x) {} }
+            return;
+          }
+        } catch (e) { }
+        img.classList.add("on");
+      };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
     }

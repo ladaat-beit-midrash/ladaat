@@ -480,6 +480,9 @@
     // the AI representative never waits for an answer, and nothing in the member's own private AI chat does (Moshe 18.11.2026): every list
     // built on this (ממתין לתשובתך, its count, the chip, the weekly summary, my day) leaves them out
     if (x.p.author === AI || (typeof isAiChat === "function" && isAiChat(x.s))) return false;
+    // a mark of the member on the message itself (לייק, יישר כח, חידוש, מסכים) is an answer too (Yossi 15.12.2026, 8f44a985); only "צריך עיון" still waits
+    var rx = x.p.reactions || {};
+    if (Object.keys(rx).some(function (e) { return e !== "😮" && (rx[e] || []).indexOf(state.me) !== -1; })) return false;
     return !x.list.some(function (q) { return q.author === state.me && q.ts > x.p.ts; });
   }
   function homeBadge() {
