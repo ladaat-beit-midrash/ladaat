@@ -311,8 +311,8 @@
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
-      // ועדת רוח האתר (update-99) is not in the side bar (Moshe 15.12.2026, contacts 95f5610a, 841b71e0): its members reach it from "הגדרות
-      // אישיות" (14, guardPanel), the management also from the admin page (26a). guardCheck still runs here, once, to learn who is a member
+      // ועדת רוח האתר (update-99) is not in the side bar (Moshe 15.12.2026, contacts 95f5610a, 841b71e0): its members reach it from the
+      // account panel (05, renderMe), the management also from the admin page (26a). guardCheck still runs here, once, to learn who is a member
       (guardCheck(), null),
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));

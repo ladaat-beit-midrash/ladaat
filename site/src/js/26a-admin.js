@@ -520,7 +520,7 @@
           K("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, 0, !!STUDY_ON),
           K("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, 0, SLOW_READING),
           K("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, 0, MONTH_LINE)])]),
-      // ועדת רוח האתר (Moshe 15.12.2026): the management reaches it here; its members from "הגדרות אישיות"; not in the side bar
+      // ועדת רוח האתר (Moshe 15.12.2026): the management reaches it here; its members from the account panel (05); not in the side bar
       F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
         K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
         K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),

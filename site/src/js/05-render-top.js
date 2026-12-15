@@ -331,6 +331,8 @@
         row("bookmark", "שמורים", function () { go("__saved"); }),
         row("edit", "טיוטות", function () { go("__drafts"); }, nd),
         row("gear", "הגדרות אישיות", function () { if (PERSONAL_SETTINGS) go("__settings"); else goProfile(state.me); }),
+        // ועדת רוח האתר, only for its members (Moshe 15.12.2026: "בחלונית של האיזור האישי למעלה משמאל ולא בהגדרות"), with what waits
+        GUARD && GUARD.me === true ? row("eye", gName("committee"), function () { guardOpen("open"); }, GUARD.count) : null,
         // the size of the letters lives only in "הגדרות אישיות", at the head of the page (Moshe 25.11.2026: "שלא יופיע בחלונית בצד")
         h("span", { class: "me-sep", "aria-hidden": "true" }),
         row("lock", "יציאה מהחשבון", signOutNow)));
