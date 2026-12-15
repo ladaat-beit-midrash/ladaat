@@ -121,6 +121,8 @@
       && !sharedAsked() && !document.getElementById("shared-ask") && sharedSlot()) { calmTake(); sharedAsk(); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    // a one-time offer to bring back a mail the member switched off (prefs.mailAsk, see 11-home-glance); the visit's one window, never over writing
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var mk = mailAskNext(); if (mk) { calmTake(); ui.modal = { kind: "mailAsk", key: mk }; } }
     renderTour();
     setTimeout(renderTip, 120);
     // "בקשה קטנה" stays as it is while it is on the screen: the page is drawn again many times at entry (the data comes in parts, live
