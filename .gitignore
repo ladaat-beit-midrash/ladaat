@@ -16,6 +16,7 @@
 /.claude/*
 !/.claude/settings.json
 !/.claude/hooks/
+!/.claude/launch.json
 
 # secrets, by name, anywhere
 secrets*

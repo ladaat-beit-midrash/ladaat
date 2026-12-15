@@ -1,0 +1,222 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ladaat-site",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "site/serve.ps1"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "paypal-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/paytest/serve.js"
+      ],
+      "port": 8790
+    },
+    {
+      "name": "ledger-test",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "משרד/זמני/ledger-test/serve.ps1",
+        "-port",
+        "8792"
+      ],
+      "port": 8792
+    },
+    {
+      "name": "ai-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/ai-tests/uitest/serve.js"
+      ],
+      "port": 8791
+    },
+    {
+      "name": "fake-sim",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "site/tools/tests/fake-server.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8794
+    },
+    {
+      "name": "qa2",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/qa2/serve.js"
+      ],
+      "port": 8795
+    },
+    {
+      "name": "qa2dry",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/qa2/serve-dry.js"
+      ],
+      "port": 8796
+    },
+    {
+      "name": "fake2",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/qa2/fake2.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search"
+      ],
+      "port": 8797
+    },
+    {
+      "name": "fake-smoke",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "site/tools/tests/fake-server.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8795,
+      "env": {
+        "PORT": "8795"
+      }
+    },
+    {
+      "name": "offline-test",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/offline-test/serve.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8798,
+      "env": {
+        "PORT": "8798"
+      }
+    },
+    {
+      "name": "design-site",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "site/serve.ps1",
+        "-port",
+        "8799"
+      ],
+      "port": 8799
+    },
+    {
+      "name": "offline-expired",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/offline-test/serve.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8798,
+      "env": {
+        "PORT": "8798",
+        "EXPIRED": "1"
+      }
+    },
+    {
+      "name": "staging-single",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/offline-test/staging-proxy.js"
+      ],
+      "port": 8799,
+      "env": {
+        "PORT": "8799",
+        "MEMBER": "single"
+      }
+    },
+    {
+      "name": "staging-admin",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/offline-test/staging-proxy.js"
+      ],
+      "port": 8799,
+      "env": {
+        "PORT": "8799",
+        "MEMBER": "admin"
+      }
+    },
+    {
+      "name": "chat-dock",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/chat-dock/serve.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8801,
+      "env": {
+        "PORT": "8801"
+      }
+    },
+    {
+      "name": "admin-home",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/admin-home/serve.js"
+      ],
+      "port": 8805
+    },
+    {
+      "name": "design-d",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "משרד/זמני/עיצוב-ד/fake.js",
+        "--recent=90",
+        "--direct",
+        "--inplace",
+        "--partial",
+        "--search",
+        "--small"
+      ],
+      "port": 8806,
+      "env": {
+        "PORT": "8806"
+      }
+    }
+  ]
+}
