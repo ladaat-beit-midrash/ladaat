@@ -24,8 +24,9 @@ async function open(role, name, blocked) {
   await L.closeOverlays(page);
   return page;
 }
-async function openChat(page, name) {
-  await page.locator("#side").getByText(name, { exact: false }).first().click();
+async function openChat(page, seed) {
+  await page.locator("#side .chats-link").first().click();
+  await page.locator(".sp-tile", { hasText: seed }).first().click();
   await page.waitForSelector("form.composer textarea", { timeout: 15000 });
 }
 (async () => {
@@ -36,8 +37,10 @@ async function openChat(page, name) {
   try {
     await sql(STAGING, `insert into spaces (id, kind, is_public, name) values ('${space}', 'chat', false, 'מדידת מהירות');
       insert into space_members (space_id, member_id) values ('${space}', '${a.id}'), ('${space}', '${b.id}');`);
+    const seed = "פתיחת-מדידה-" + Math.random().toString(36).slice(2, 7);
+    await sql(STAGING, `insert into posts (id, space_id, author, text) values ('${crypto.randomUUID()}', '${space}', '${a.id}', '${seed}')`);
     const pa = await open("married", a.name, false), pb = await open("admin", b.name, true);
-    await openChat(pa, "מדידת מהירות").catch(async () => openChat(pa, b.name)); await openChat(pb, "מדידת מהירות").catch(async () => openChat(pb, a.name));
+    await openChat(pa, seed); await openChat(pb, seed);
     console.log("המקבל נטען עם חיבור חסום, הצ'אט פתוח מולו. מחכה 25 שניות שייכנס לקריאה לפי פעימה...");
     await pb.waitForTimeout(25000);
     for (let i = 0; i < N; i++) {
