@@ -151,6 +151,7 @@
         readBtn(),
         THREAD_SOURCES ? h("button", { class: "act", type: "button", title: "כל המקורות שהוזכרו בשרשור, וליד כל אחד ההודעות שציטטו אותו",
           onclick: function () { ui.thMore = null; renderMain(); openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות הדיון") : null,
+        h("button", { class: "act", type: "button", title: "העתקת כל הדיון כטקסט נקי, עם הכותבים, ״איך זה נוגע בי״, ההערות בשוליים והקישור", onclick: function () { ui.thMore = null; renderMain(); copyThread(s, t); } }, icon("copy"), "העתקת הדיון"),
         h("button", { class: "act", type: "button", title: "הדפסה או שמירה כ-PDF", onclick: function () { ui.thMore = null; renderMain(); printThread(); } }, icon("print"), "הדפסה / PDF"),
         h("button", { class: "act", type: "button", title: "שמירת השרשור כקובץ HTML (Ctrl+S)", onclick: function () { ui.thMore = null; renderMain(); exportThread(s, t); } }, icon("download"), "ייצוא ל-HTML"),
         (t.author === state.me || isAdmin()) && t.kind !== "inspiration" && t.kind !== "article" ? h("button", { class: "act", type: "button", title: "התשובות יוצגו זו לצד זו, בלי תשובה נבחרת",
@@ -383,10 +384,6 @@
     var all = parts.join("\n\n");
     var fail = function () { toast("לא הצלחתי להעתיק"); };
     try { navigator.clipboard.writeText(all).then(function () { toast("הדיון הועתק"); }, fail); } catch (e) { fail(); }
-  }
-  function copyThreadBtn(s, t) {
-    return h("button", { class: "act copy-thread", type: "button", title: "העתקת כל הדיון כטקסט נקי, עם הכותבים, ״איך זה נוגע בי״, ההערות בשוליים והקישור",
-      onclick: function () { copyThread(s, t); } }, icon("copy"), "העתקת הדיון");
   }
   document.addEventListener("keydown", function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== "KeyS" || !state || !state.me || !ui.thread || ui.modal) return;

@@ -244,7 +244,11 @@ async function main() {
       ok("פורום: העתקת הודעה (טקסט, כותב וקישור)", /פתיחת דיון הבדיקה/.test(c) && /מנהל בדיקה/.test(c) && /#m-/.test(c), c.slice(0, 120));
     }, pm);
     await step("פורום: העתקת הדיון", async () => {
-      await pm.locator('button:has-text("העתקת הדיון")').first().click({ timeout: 10000 });
+      // under ⋯ since 15.12.2026 (Moshe: ״להוריד מהשורה הגלויה״), with ״מקורות הדיון״; the visible line has neither
+      const row = await pm.evaluate(() => { const r = document.querySelector(".th-meta"); return r ? [...r.querySelectorAll(":scope > button")].map((b) => b.textContent.trim()).join("|") : ""; });
+      ok("פורום: העתקה ומקורות לא בשורה הגלויה", !/העתקת הדיון|מקורות/.test(row), row);
+      await pm.locator(".th-more-btn").first().click({ timeout: 10000 });
+      await pm.locator('.th-menu button:has-text("העתקת הדיון")').first().click({ timeout: 10000 });
       const c = await pm.evaluate(() => navigator.clipboard.readText());
       ok("פורום: העתקת הדיון (הכותרת וכל ההודעות)", c.includes(title) && c.includes("פתיחת דיון הבדיקה") && c.includes("E2E ציטוט"), c.slice(0, 120));
     }, pm);

@@ -140,9 +140,8 @@ function renderThreadBody(s, t) {
           h("span", { class: "spacer" }),
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
-          followBtn(t), saveBtn(t, null), copyThreadBtn(s, t),
-          // ״מקורות של הדיון״ (משה 19.11.2026): המקורות שהובאו בדיון, ומקורות שכדאי להכיר
-          THREAD_SOURCES && s.kind === "forum" && t.kind !== "inspiration" ? h("button", { class: "act thread-sources", type: "button", onclick: function () { openModal({ kind: "threadSources", t: t.id }); } }, icon("book"), "מקורות של הדיון") : null,
+          // ״העתקת הדיון״ and ״מקורות הדיון״ wait under ⋯ too (Moshe 15.12.2026: ״להוריד מהשורה הגלויה״); ״מקורות הדיון״ was there twice
+          followBtn(t), saveBtn(t, null),
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
