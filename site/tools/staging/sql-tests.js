@@ -38,7 +38,7 @@ const T58 = {
   },
   "מחיקת הודעה נרשמת (חבר מוחק דרך השרת, ולכן נבדק כשרת)": async () => {
     const r = await as(null, `delete from posts where id = (select id from posts where author = '${A}' and thread_id is null order by created_at limit 1)`,
-      `select count(*)::int n, bool_and(h ~ '^[0-9a-f]{64}$') shape from deleted_rows where tbl = 'posts'`);
+      `select count(*)::int n, bool_and(h ~ '^[0-9a-f]{64}$') shape from deleted_rows where tbl = 'posts' and at = now()`);
     return (one(r).n === 1 && one(r).shape === true) || r.error || JSON.stringify(one(r));
   },
   "רווק לא רואה מחיקה של הודעה בדיון לנשואים; נשוי ומנהל רואים": async () => {
@@ -49,11 +49,11 @@ const T58 = {
         insert into posts (id, space_id, thread_id, author, text) values ('00000000-0000-4000-8000-00000000f059', '${FORUM}', '00000000-0000-4000-8000-00000000f058', '${A}', 'x');
         delete from posts where id = '00000000-0000-4000-8000-00000000f059';
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
-        create temp table single on commit drop as select count(*)::int n from deleted_rows; reset role;
+        create temp table single on commit drop as select count(*)::int n from deleted_rows where at = now(); reset role;
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
-        create temp table married on commit drop as select count(*)::int n from deleted_rows; reset role;
+        create temp table married on commit drop as select count(*)::int n from deleted_rows where at = now(); reset role;
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
-        create temp table admin on commit drop as select count(*)::int n from deleted_rows`,
+        create temp table admin on commit drop as select count(*)::int n from deleted_rows where at = now()`,
       `select (select n from single) single, (select n from married) married, (select n from admin) admin`);
     const o = one(r); return (o.single === 0 && o.married === 1 && o.admin === 1) || r.error || JSON.stringify(o);
   },
@@ -63,9 +63,9 @@ const T58 = {
         insert into threads (id, space_id, kind, title, author) values ('00000000-0000-4000-8000-00000000f060', '00000000-0000-4000-8000-00000000e058', 'thread', 'פרטי', '${B}');
         delete from threads where id = '00000000-0000-4000-8000-00000000f060';
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
-        create temp table outsider on commit drop as select count(*)::int n from deleted_rows; reset role;
+        create temp table outsider on commit drop as select count(*)::int n from deleted_rows where at = now(); reset role;
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
-        create temp table member on commit drop as select count(*)::int n from deleted_rows`,
+        create temp table member on commit drop as select count(*)::int n from deleted_rows where at = now()`,
       `select (select n from outsider) outsider, (select n from member) member`);
     const o = one(r); return (o.outsider === 0 && o.member === 1) || r.error || JSON.stringify(o);
   },
@@ -73,9 +73,9 @@ const T58 = {
     const r = await as(null, `insert into notifications (id, to_member, kind, text) values ('00000000-0000-4000-8000-00000000f061', '${B}', 'reply', 'x');
         delete from notifications where id = '00000000-0000-4000-8000-00000000f061';
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
-        create temp table other on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications'; reset role;
+        create temp table other on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications' and at = now(); reset role;
         set local role authenticated; set local "request.jwt.claims" = '{"sub":"${B}","role":"authenticated"}';
-        create temp table mine on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications'`,
+        create temp table mine on commit drop as select count(*)::int n from deleted_rows where tbl = 'notifications' and at = now()`,
       `select (select n from other) other, (select n from mine) mine`);
     const o = one(r); return (o.other === 0 && o.mine === 1) || r.error || JSON.stringify(o);
   },
@@ -108,11 +108,17 @@ const T58 = {
     const o = one(r); return (o.t === 1 && o.p === o.want) || r.error || JSON.stringify(o);
   },
   "threads_active_since: דיונים פעילים, חדשים ונעוצים בלבד": async () => {
-    // both counted as the same member: beside a copy of the real site there are private places that member does not see
-    const r = await as(A, `create temp table x on commit drop as select * from threads_active_since(now() - interval '90 days');
+    // both counted as the same member: beside a copy of the real site there are private places that member does not see.
+    // The old bound "fewer than 40 threads" assumed a small demo site; staging is a copy of the real one now, so the filter is proved
+    // directly: a 200-day-old thread nobody answered is out, an equally old pinned one is in
+    const OLD = "00000000-0000-4000-8000-00000000f062", OLDPIN = "00000000-0000-4000-8000-00000000f063";
+    const r = await as(null, `insert into threads (id, space_id, kind, title, author, created_at, pinned) values
+          ('${OLD}', '${FORUM}', 'thread', 'ישן-בדיקה', '${A}', now() - interval '200 days', false), ('${OLDPIN}', '${FORUM}', 'thread', 'ישן ונעוץ-בדיקה', '${A}', now() - interval '200 days', true);
+        set local role authenticated; set local "request.jwt.claims" = '{"sub":"${A}","role":"authenticated"}';
+        create temp table x on commit drop as select * from threads_active_since(now() - interval '90 days');
         create temp table y on commit drop as select count(*)::int n from threads t where t.created_at >= now() - interval '90 days' or t.pinned or exists (select 1 from posts p where p.thread_id = t.id and p.created_at >= now() - interval '90 days')`,
-      `select count(*)::int got, (select n from y) want from x`);
-    const o = one(r); return (o.got === o.want && o.got > 0 && o.got < 40) || r.error || JSON.stringify(o);
+      `select (select count(*)::int from x) got, (select n from y) want, (select count(*)::int from x where id = '${OLD}') old_in, (select count(*)::int from x where id = '${OLDPIN}') pinned_in`);
+    const o = one(r); return (o.got === o.want && o.got > 0 && o.old_in === 0 && o.pinned_in === 1) || r.error || JSON.stringify(o);
   },
   "reactions_since מחזירה רק סימונים של הודעות אחרונות": async () => {
     // both counted as the same member: beside a copy of the real site there are private places that member does not see
@@ -169,20 +175,26 @@ const T58 = {
 
 const D4 = "00000000-0000-4000-8000-00000000d004";
 // silences arranged inside the transaction: C wrote 70 days ago, D 40 days ago; the test account is silent too. Nothing stays (rollback),
-// so no mail leaves staging either: pg_net's queue is part of the same transaction
+// so no mail leaves staging either: pg_net's queue is part of the same transaction. A new account needs an approved application for its
+// address (on_new_account refuses otherwise, since the sign-up gate), so the test account gets one first, inside the same transaction
 const SILENCE = `update posts set created_at = now() - interval '70 days' where author = '${C}';
   update posts set created_at = now() - interval '40 days' where author = '${D4}';
   update profiles set joined_at = now() - interval '400 days' where id in ('${C}', '${D4}');
+  insert into applications (id, name, email, bio, background, status, decided_at) values ('00000000-0000-4000-8000-00000000f0aa', 'לדעת את השם', 'test-name@ladaat.invalid', 'בדיקה', 'בדיקה', 'approved', now()) on conflict (id) do nothing;
   insert into auth.users (id, instance_id, aud, role, email, created_at, updated_at) values ('00000000-0000-4000-8000-00000000d0aa', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'test-name@ladaat.invalid', now(), now()) on conflict (id) do nothing;
   insert into profiles (id, name, email, joined_at) values ('00000000-0000-4000-8000-00000000d0aa', 'לדעת את השם', 'test-name@ladaat.invalid', now() - interval '400 days') on conflict (id) do update set joined_at = excluded.joined_at`;
 const T66 = {
-  "40 יום: מכתב בלבד; 70 יום: מכתב והתראה להנהלה; חשבון הבדיקה לא נספר; ריצה שנייה לא חוזרת": async () => {
-    const r = await as(null, SILENCE + `; create temp table first on commit drop as select public.inactive_check() x; create temp table second on commit drop as select public.inactive_check() x`,
+  "40 יום: עוד כלום; 70 יום: מכתב ״התגעגענו״ והתראה להנהלה; חשבון הבדיקה לא נספר; ריצה שנייה לא חוזרת": async () => {
+    // the thresholds moved with update-129/191/194/266: the letter ("missed") goes out after `miss` days away (60), the management's
+    // notice ("alert") after `alert` days without writing (60), and a second letter ("digest") only `later` days after the first. So 40 days
+    // is quiet now, and 70 days gives "alert" and "missed". The settings row is pinned inside the transaction so a changed staging setting
+    // cannot move the line
+    const r = await as(null, SILENCE + `; insert into settings (key, value) values ('inactive', '{"miss":60,"later":30,"alert":60}') on conflict (key) do update set value = excluded.value; create temp table first on commit drop as select public.inactive_check() x; create temp table second on commit drop as select public.inactive_check() x`,
       `select (select string_agg(kind, ',' order by kind) from inactive_notes where member_id = '${C}') c, (select string_agg(kind, ',') from inactive_notes where member_id = '${D4}') d,
         (select count(*)::int from inactive_notes where member_id = '00000000-0000-4000-8000-00000000d0aa') test_account,
         (select count(*)::int from notifications n join profiles a on a.id = n.to_member and a.is_admin where n.kind = 'admin' and n.text like '%גדליה%') admin_notes,
         (select (x->>'mails')::int + (x->>'notices')::int from second) second_run`);
-    const o = one(r); return (o.c === "alert,warn" && o.d === "warn" && o.test_account === 0 && o.admin_notes >= 1 && o.second_run === 0) || r.error || JSON.stringify(o);
+    const o = one(r); return (o.c === "alert,missed" && o.d === null && o.test_account === 0 && o.admin_notes >= 1 && o.second_run === 0) || r.error || JSON.stringify(o);
   },
   "הסרה בלחיצה: החבר כבר לא חבר ולא רואה הודעות; השארה מחזירה אותו; כל ההודעות שלו נשארות": async () => {
     const r = await as(null, SILENCE + `; select public.inactive_check();
@@ -256,7 +268,8 @@ const T54 = {
   "סימון ״וואו״ בצ'אט": async () => {
     const r = await as(B, `insert into reactions (post_id, member_id, emoji) select id, '${B}', '😮' from posts where author = '${A}' and space_id = '${LOBBY}' order by created_at desc limit 1`,
       `select text from notifications where to_member = '${A}' and kind = 'like' order by created_at desc limit 1`);
-    return one(r).text === "ברוך הדגמה סימן ״וואו״ על ההודעה שלך" || r.error || JSON.stringify(one(r));
+    // since update-122 the text also says where the message is ("בצ'אט" or 'בקבוצה "שם"') and quotes a few words of it («...»)
+    return /^ברוך הדגמה סימן ״וואו״ על ההודעה שלך (בצ'אט|בקבוצה ".+")(: «.+»)?$/.test(one(r).text || "") || r.error || JSON.stringify(one(r));
   },
   "צפייה: עדכון ישיר לא משנה, הפונקציה מוסיפה אחת": async () => {
     const r = await as(B, `create temp table v on commit drop as select id, views from threads where author = '${A}' limit 1; update threads set views = 999 where id = (select id from v); select thread_viewed((select id from v))`,
@@ -307,9 +320,15 @@ const T57 = {
     const r = [await scen(C, SEEN), await scen(D, SEEN), await scen(B, SEEN)].map((x) => x.error || one(x).n);
     return JSON.stringify(r) === "[0,0,3]" || JSON.stringify(r);
   },
-  "אורח שלא נכנס: אפס שורות, בלי שגיאה": async () => {
-    const r = await scen("anon", `select ((select count(*) from threads) + (select count(*) from categories) + (select count(*) from posts) + (select count(*) from spaces))::int n`);
-    return one(r).n === 0 || r.error || JSON.stringify(one(r));
+  "אורח שלא נכנס: לא רואה שורה אחת (או שהגישה נדחית)": async () => {
+    // since update-185 the helper lists (private.visible_spaces, closed_tags, closed_threads) are not executable by anon, so a guest reading
+    // threads, posts or spaces is refused outright ("permission denied") instead of getting zero rows. Both are fine, a row is not
+    const bad = [];
+    for (const t of ["threads", "categories", "posts", "spaces"]) {
+      const r = await scen("anon", `select count(*)::int n from ${t}`);
+      if (!(r.error ? /permission denied/.test(r.error) : one(r).n === 0)) bad.push(t + ": " + (r.error || one(r).n));
+    }
+    return bad.length === 0 || bad.join(" | ");
   },
   "שום פונקציה ב-public לא עונה לחבר על הסימון שלו": async () => {
     const r = await scen(C, `select public.marks_ok(true)`);
@@ -334,8 +353,11 @@ const T57 = {
     return /אי אפשר להעביר/.test(r.error || "") || JSON.stringify(r);
   },
   "בית המדרש במבט רץ, ולא סופר את הודעת הסוד": async () => {
+    // glance_stats keeps one answer for everybody for 15 minutes (private.glance_cache), so inside the transaction the cache is emptied first,
+    // otherwise both reads below would return the same stale number. The rollback brings the cache back
     const q = `select (glance_stats()->'all'->'totals'->>'posts')::int n`;
-    const withSecret = await scen(C, q), base = await sql(STAGING, `begin; ${FULL_PROFILE} set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; ${q}; rollback;`);
+    const read = (setup) => sql(STAGING, `begin; ${FULL_PROFILE} ${setup}; delete from private.glance_cache; set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; ${q}; rollback;`);
+    const withSecret = await read(M_SETUP).then((x) => ({ rows: x }), (e) => ({ error: e.message.slice(0, 200) })), base = await read("");
     // the setup adds one open post (the single's reply) and one married post: only the open one may count
     return (!withSecret.error && one(withSecret).n === base[0].n + 1) || withSecret.error || JSON.stringify([one(withSecret), base[0]]);
   },
