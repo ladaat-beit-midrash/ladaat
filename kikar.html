@@ -836,6 +836,15 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 .top .admin-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: var(--r-pill); border: 1px solid rgb(234 217 176 / .45); background: rgb(234 217 176 / .1); color: #f1e4c4; padding: 6px 14px; font-weight: 600; }
 .top .admin-btn .ic { stroke: #f1e4c4; fill: none; width: 17px; height: 17px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform: none; }
 .top .admin-btn .badge { background: #e9d6a8; color: #1d2f43; border-radius: var(--r-pill); font-size: .72rem; font-weight: 700; padding: 0 7px; }
+
+/* ״שזה יהיה קישורים״ (משה 15.12.2026, 5219dec5): the topic titles in "מה למדנו החודש" are links, quiet until hover */
+.mo-title-link { all: unset; box-sizing: border-box; cursor: pointer; display: inline; color: inherit; font: inherit; line-height: inherit; text-decoration: underline transparent; text-decoration-thickness: 1px; text-underline-offset: 5px; transition: text-decoration-color .18s, color .18s; }
+.mo-title-link:hover { color: var(--accent); text-decoration-color: var(--pres-gold); }
+.mo-title-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+/* ״לשפר עיצוב ליותר עדין ואלגנטי״ (משה 15.12.2026, 64c154c4): ״סיכומים קודמים״ without the boxed control: quiet muted words, a small chevron, a fine gold line on hover */
+.mo-arch { appearance: none; -webkit-appearance: none; border: none; border-bottom: 1px solid transparent; border-radius: 0; background: transparent; padding: 2px 2px 3px 18px; padding-inline: 2px 18px; cursor: pointer; font-size: .86rem; letter-spacing: .01em; color: var(--muted);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6' fill='none' stroke='%238a8a8a' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: left 3px center; transition: color .18s, border-color .18s; }
+.mo-arch:hover, .mo-arch:focus-visible { color: var(--ink); border-bottom-color: var(--pres-gold); outline: none; }
 /* compact chat: smaller panel, one-line composer with send on the left, pops out of the button */
 .dock-panel { width: min(360px, calc(100vw - 32px)) !important; height: min(500px, calc(100vh - 140px)) !important; font-size: .93rem; transform-origin: bottom left; }
 @media (prefers-reduced-motion: no-preference) { .dock-panel { animation: popout var(--m-fast) var(--m-out) !important; } }
@@ -12074,7 +12083,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       return h("li", null,
         h("span", { class: "mo-num", "aria-hidden": "true", text: String(i + 1) }),   // Moshe 11.11.2026 (later the same day): back to digits 1 2 3, in the gold display numerals
         h("div", { class: "mo-body" },
-          h("h5", { class: "mo-title", text: x.title }),
+          // ״שזה יהיה קישורים״ (משה 15.12.2026, פנייה 5219dec5): the topic is a link: to its discussion, and if it has none, it opens the summary
+          h("h5", { class: "mo-title" }, (ts.length || !MONTHLY.open) ? h("button", { class: "mo-title-link", type: "button", title: ts.length ? "לדיון: " + ts[0].title : "לסיכום המלא",
+            onclick: function () { if (ts.length) go(ts[0].spaceId, ts[0].id); else { MONTHLY.open = true; MONTHLY.edit = false; renderMain(); } } }, x.title) : x.title),
           MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
           // a summary saved before "people" existed, or edited by hand, may lack it: nothing is shown rather than the card breaking
           MONTHLY.open && ((x.people || []).length || ts.length) ? h("div", { class: "mo-meta" },

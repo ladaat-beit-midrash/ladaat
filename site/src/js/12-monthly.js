@@ -64,7 +64,9 @@
       return h("li", null,
         h("span", { class: "mo-num", "aria-hidden": "true", text: String(i + 1) }),   // Moshe 11.11.2026 (later the same day): back to digits 1 2 3, in the gold display numerals
         h("div", { class: "mo-body" },
-          h("h5", { class: "mo-title", text: x.title }),
+          // ״שזה יהיה קישורים״ (משה 15.12.2026, פנייה 5219dec5): the topic is a link: to its discussion, and if it has none, it opens the summary
+          h("h5", { class: "mo-title" }, (ts.length || !MONTHLY.open) ? h("button", { class: "mo-title-link", type: "button", title: ts.length ? "לדיון: " + ts[0].title : "לסיכום המלא",
+            onclick: function () { if (ts.length) go(ts[0].spaceId, ts[0].id); else { MONTHLY.open = true; MONTHLY.edit = false; renderMain(); } } }, x.title) : x.title),
           MONTHLY.open ? h("p", { class: "mo-sum", text: x.summary }) : null,
           // a summary saved before "people" existed, or edited by hand, may lack it: nothing is shown rather than the card breaking
           MONTHLY.open && ((x.people || []).length || ts.length) ? h("div", { class: "mo-meta" },
