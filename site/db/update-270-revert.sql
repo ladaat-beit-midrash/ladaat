@@ -5,6 +5,7 @@ do $$ begin
     alter publication supabase_realtime drop table public.greetings;
   end if;
 end $$;
+drop function if exists public.greeting_send(uuid, text, text);
 drop function if exists public.greeting_send(uuid, text);
 drop function if exists public.greeting_inbox();
 drop table if exists public.greetings;

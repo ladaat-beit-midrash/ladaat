@@ -351,36 +351,38 @@ async function shareOffers() {
 }
 
 // ---------- 1j. ברכה לחבר שנמצא באתר (update-270; עיצוב ז 15.12.2026) ----------
-// greetings is read only by the receiver, and written only by greeting_send. In one transaction that is rolled back, the married member and the
-// management member are "on the site" (presence_beats) and the married member greets the management member: the first goes through, the second
-// within 3 hours stops (limit). The single member, a third party, must read nothing of it by any route (the table, greeting_inbox), must not
-// greet with a wording that is not on the list (bad), not in a Shabbat window made here (quiet), and the married member must not greet a
-// member who is not on the site (gone). The receiver sees the one greeting (the control, otherwise the test is blind), and the sender does not
-// read it back. Only the marks come back in the error
+// greetings is read only by the receiver, and written only by greeting_send (its answers: the opening greeting, a fixed reply, a symbol, or one
+// line of the member's own words, "txt"). In one transaction that is rolled back, the married member and the management member are "on the site"
+// (presence_beats). The married member greets the management member: the first goes through, a second opening within 3 hours stops (limit), a reply
+// with no greeting that came before it is refused (gone). The management member answers with a line (carrying a marker) and a symbol. The single
+// member, a third party, must read nothing of it by any route (the table, the line's marker, greeting_inbox), must not send a wording that is not on
+// the list, a "txt" with no line, or a line with a symbol-code (bad), must not greet in a Shabbat window made here (quiet), and the married member
+// must not greet a member who is not on the site (gone). The receivers see what is theirs (the control, otherwise the test is blind), and a
+// sender does not read back what he sent. Only the marks come back in the error
 async function greetings() {
   const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
   const as = (who) => `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated;`;
   const back = "reset role; perform set_config('request.jwt.claims', '', true);";
-  const body = `do $$ declare r1 text; r2 text; ta int; ia int; ts int; is_ int; rbad text; rquiet text; rgone text; tm int; begin
+  const body = `do $$ declare r1 text; r2 text; rgone text; rre text; rtxt text; rem text; ta int; ia int; ts int; is_ int; tl int; tm int; rbad text; rbad2 text; rbad3 text; rquiet text; begin
     insert into presence_beats (member_id, at) values ('${M}', now()), ('${A}', now()) on conflict (member_id) do update set at = now();
     delete from presence_beats where member_id = '${S}';
     delete from greetings where from_member in ('${M}', '${A}', '${S}');
-    ${as(M)} r1 := public.greeting_send('${A}', 'evening'); r2 := public.greeting_send('${A}', 'hi'); rgone := public.greeting_send('${S}', 'hi'); select count(*) into tm from public.greetings; ${back}
-    ${as(A)} select count(*) into ta from public.greetings; select count(*) into ia from public.greeting_inbox(); ${back}
-    ${as(S)} select count(*) into ts from public.greetings; select count(*) into is_ from public.greeting_inbox(); rbad := public.greeting_send('${A}', 'free text'); ${back}
+    ${as(M)} r1 := public.greeting_send('${A}', 'hi_evening'); r2 := public.greeting_send('${A}', 'hi'); rgone := public.greeting_send('${S}', 'hi'); rre := public.greeting_send('${A}', 're'); select count(*) into tm from public.greetings; ${back}
+    ${as(A)} rtxt := public.greeting_send('${M}', 'txt', 'PRIVLEAK-GREET'); rem := public.greeting_send('${M}', 'em_smile'); select count(*) into ta from public.greetings; select count(*) into ia from public.greeting_inbox(); ${back}
+    ${as(S)} select count(*) into ts from public.greetings; select count(*) into tl from public.greetings where body like '%PRIVLEAK%'; select count(*) into is_ from public.greeting_inbox(); rbad := public.greeting_send('${A}', 'free text'); rbad2 := public.greeting_send('${A}', 'txt'); rbad3 := public.greeting_send('${A}', 'em_smile', 'PRIVLEAK-GREET'); ${back}
     insert into quiet_windows (starts, ends, kind) values (now() - interval '1 hour', now() + interval '1 hour', 'shabbat');
     ${as(S)} rquiet := public.greeting_send('${A}', 'hi'); ${back}
-    raise exception 'RESULT=% % % % % % % % % %', r1, r2, rgone, ta, ia, ts, is_, rbad, rquiet, tm; end $$;`;
+    raise exception 'RESULT=% % % % % % % % % % % % % % %', r1, r2, rgone, rre, rtxt, rem, ta, ia, ts, tl, is_, tm, rbad, rbad2 || rbad3, rquiet; end $$;`;
   let r; try { await sql(STAGING, body); r = "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); r = m ? m[1].trim() : "error: " + String(e).slice(0, 160); }
-  const [r1, r2, rgone, ta, ia, ts, is_, rbad, rquiet, tm] = r.split(" ");
-  if (r1 !== "ok" || ta !== "1" || ia !== "1") leak("staging", "ברכות · ביקורת", "הבדיקה עיוורת, הברכה לא הגיעה למי שצריך לקבל אותה (" + r + ")");
-  if (ts !== "0" || is_ !== "0") leak("single", "ברכות", "חבר שלישי ראה ברכה של אחרים (" + r + ")");
-  if (tm !== "0") leak("married", "ברכות", "השולח קורא בחזרה את הברכה (" + r + ")");
-  if (r2 !== "limit") leak("married", "ברכות", "ברכה שנייה תוך 3 שעות לא נעצרה (" + r + ")");
-  if (rbad !== "bad") leak("single", "ברכות", "נוסח שאינו ברשימה התקבל (" + r + ")");
+  const [r1, r2, rgone, rre, rtxt, rem, ta, ia, ts, tl, is_, tm, rbad, rbad2, rquiet] = r.split(" ");
+  if (r1 !== "ok" || rtxt !== "ok" || rem !== "ok" || ta !== "1" || ia !== "1" || tm !== "2") leak("staging", "ברכות · ביקורת", "הבדיקה עיוורת, הברכה או התגובה לא הגיעו למי שצריך לקבל אותן (" + r + ")");
+  if (ts !== "0" || tl !== "0" || is_ !== "0") leak("single", "ברכות", "חבר שלישי ראה ברכה או שורה של אחרים (" + r + ")");
+  if (r2 !== "limit") leak("married", "ברכות", "ברכה פותחת שנייה תוך 3 שעות לא נעצרה (" + r + ")");
+  if (rre !== "gone") leak("married", "ברכות", "תגובה בלי ברכה שהגיעה לא נעצרה (" + r + ")");
+  if (rbad !== "bad" || rbad2 !== "badbad") leak("single", "ברכות", "נוסח או שורה לא תקינים התקבלו (" + r + ")");
   if (rquiet !== "quiet") leak("single", "ברכות", "ברכה בשבת או בחג לא נעצרה (" + r + ")");
   if (rgone !== "gone") leak("married", "ברכות", "ברכה לחבר שלא באתר לא נעצרה (" + r + ")");
-  return 3;
+  return 5;
 }
 
 // ---------- 1e. "במה עסקת לאחרונה" (update-258; Moshe 27.11.2026) ----------
