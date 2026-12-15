@@ -1,6 +1,6 @@
 // Builds the staging site into site\public-staging, from the last commit (not from files someone is in the middle of editing).
 // The page is the same as the real one; only its config points at the staging project, and a quiet mark says it is staging.
-//   node site\tools\staging\build.js              then deploy with: npx wrangler@4 deploy --config wrangler.staging.jsonc   (from the site folder)
+//   node site\tools\staging\build.js              to put it on staging use site\tools\staging\deploy-staging.js (it holds the staging lock; never run wrangler on staging directly)
 // The staging key for the browser is the project's PUBLISHABLE key: public by design, read here through api.js.
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const { STAGING, PRODUCTION, api, ROOT } = require("./api");
