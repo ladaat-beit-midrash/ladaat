@@ -247,6 +247,7 @@
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
+    if (ui.space === "__share" && isAdmin()) { main.replaceChildren(renderShareAdmin()); return; }   // ״להעביר לבית המדרש״: שיעורים, סף, הקפאה (46, update-268)
     if (ui.space === "__aikeys" && isAdmin()) { main.replaceChildren(renderAiKeys()); return; }   // the members' own Gemini keys (26a, update-224)
     if (ui.space === "__week" && isAdmin()) { main.replaceChildren(renderWeek()); return; }
     if (ui.space === "__office" && isAdmin()) { main.replaceChildren(renderOffice()); return; }   // "המשרד" (45, update-252)

@@ -218,7 +218,11 @@
       GLANCE ? h("div", { class: "panel prefs-panel" }, h("h4", null, "פרטיות"),
         h("label", { class: "pref" },
           h("input", { type: "checkbox", checked: !!me().noRank, onchange: function (e) { me().noRank = e.target.checked; save(); toast(e.target.checked ? "שמך לא יופיע בדירוגים" : "שמך יופיע שוב בדירוגים"); } }),
-          h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" })))) : null,
+          h("span", null, "לא להופיע בדירוגים", h("small", { text: "שמך לא יופיע בעמוד ״בית המדרש במבט״ ולא במפת הקשרים" }))),
+        // update-268 (Moshe 15.12.2026): the offer to move a question from the private chat to the beit midrash; off here, it is never made again
+        LIVE ? h("label", { class: "pref" },
+          h("input", { type: "checkbox", checked: !!pref.noShare, onchange: function (e) { pref.noShare = e.target.checked; save(); toast(e.target.checked ? "לא נציע לך להעביר שאלות לבית המדרש" : "נציע שוב, לפעמים"); } }),
+          h("span", null, "לא להציע לי להעביר שאלות לבית המדרש", h("small", { text: "כדי להחליט אם להציע, נבדק נוסח השאלה האחרונה שכתבת בשיחה פרטית, ורק שלה. הוא לא נשמר. מועבר רק אם שניכם מסכימים." }))) : null) : null,
       sigAllowed() ? sigPanel() : null,
       favoritesPanel(),
       blockedPanel(),

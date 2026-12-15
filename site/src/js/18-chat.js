@@ -514,6 +514,7 @@
             hoverReacts(m)
           )), m, s)];
       }) : h("div", { class: "empty", text: "עוד אין הודעות. כתוב משהו כדי להתחיל." })),
+      typeof shareSlot === "function" ? shareSlot(s) : null,
       typingFill(h("div", { class: "typing-note", "data-space": s.id, "aria-live": "polite" }), s),
       barSig(h("div", { style: "border-top:1px solid var(--line)" }, composer(s, null, inDock)))
     );
