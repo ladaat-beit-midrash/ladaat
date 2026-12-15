@@ -785,11 +785,6 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
 .shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* a link to a message: one quiet line on the pointer (528c31fc); the marks that open from the like on a quote (6ae8577b) */
+/* a link to a message: one quiet line on the pointer (528c31fc). */
 .link-peek { position: fixed; z-index: 60; max-width: min(420px, calc(100vw - 16px)); padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .12); font-size: .84rem; line-height: 1.5; color: var(--ink); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .link-peek b { font-weight: 600; color: var(--muted); }
-.q-marks { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .14); }
-.q-marks button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 3px 7px; border-radius: 8px; font: inherit; font-size: .7rem; color: var(--muted); cursor: pointer; }
-.q-marks button .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.q-marks button:hover, .q-marks button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
-.q-marks button.on { color: var(--accent); font-weight: 600; }

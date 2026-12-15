@@ -266,11 +266,10 @@
       if (!best || x.n > best.n) best = { t: t, n: x.n };
     });
     if (!best) return null;
-    return h("section", { class: "wq-strip", "aria-label": "נדון השבוע" },
-      h("span", { class: "wq-kicker", text: "נדון השבוע" }),
-      h("button", { class: "wq-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
-      h("span", { class: "wq-by", text: best.n + " חברים הציעו" }),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, "לדיון"));
+    return h("section", { class: "wd-strip", "aria-label": "נדון השבוע" },
+      h("span", { class: "wd-kicker", text: "נדון השבוע" }),
+      h("button", { class: "wd-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
+      h("span", { class: "wd-by", text: best.n + " חברים הציעו" }));
   }
   function weekQuestionStrip() {
     var list = weekQuestions();

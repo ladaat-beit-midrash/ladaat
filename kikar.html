@@ -3383,6 +3383,12 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
   --gold-foil: linear-gradient(180deg, #e6cf94 0%, #b88d43 48%, #8d6729 100%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 0 0 1px rgb(35 64 94 / .14), 0 2px 6px rgb(29 47 67 / .14), 0 22px 44px -20px rgb(29 47 67 / .4);
   transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .5s var(--m-out); }
+/* "נדון השבוע" on the personal page (Moshe 15.12.2026): a quiet line, no box and no gold, in the manner of the quiet "סיכומים קודמים" */
+.wd-strip { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; padding: 2px 2px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.wd-kicker { font-size: .78rem; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.wd-q { appearance: none; -webkit-appearance: none; border: 0; background: none; padding: 0; cursor: pointer; font-family: var(--f-display); font-size: 1.05rem; font-weight: 500; color: var(--ink); text-align: start; text-decoration: underline transparent; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.wd-q:hover, .wd-q:focus-visible { text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); outline: none; }
+.wd-by { font-size: .8rem; color: var(--muted); white-space: nowrap; margin-inline-start: auto; }
 /* the paper: a cotton grain only (Moshe asked to remove the laid grid lines) */
 .mcard-face::before { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .33 0 0 0 0 .38 0 0 0 1.1 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"); }
@@ -4811,14 +4817,9 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
 .shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 
-/* a link to a message: one quiet line on the pointer (528c31fc); the marks that open from the like on a quote (6ae8577b) */
+/* a link to a message: one quiet line on the pointer (528c31fc). */
 .link-peek { position: fixed; z-index: 60; max-width: min(420px, calc(100vw - 16px)); padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .12); font-size: .84rem; line-height: 1.5; color: var(--ink); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .link-peek b { font-weight: 600; color: var(--muted); }
-.q-marks { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .14); }
-.q-marks button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 3px 7px; border-radius: 8px; font: inherit; font-size: .7rem; color: var(--muted); cursor: pointer; }
-.q-marks button .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
-.q-marks button:hover, .q-marks button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
-.q-marks button.on { color: var(--accent); font-weight: 600; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -9701,11 +9702,10 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       if (!best || x.n > best.n) best = { t: t, n: x.n };
     });
     if (!best) return null;
-    return h("section", { class: "wq-strip", "aria-label": "נדון השבוע" },
-      h("span", { class: "wq-kicker", text: "נדון השבוע" }),
-      h("button", { class: "wq-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
-      h("span", { class: "wq-by", text: best.n + " חברים הציעו" }),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, "לדיון"));
+    return h("section", { class: "wd-strip", "aria-label": "נדון השבוע" },
+      h("span", { class: "wd-kicker", text: "נדון השבוע" }),
+      h("button", { class: "wd-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
+      h("span", { class: "wd-by", text: best.n + " חברים הציעו" }));
   }
   function weekQuestionStrip() {
     var list = weekQuestions();
@@ -15142,30 +15142,15 @@ function renderThreadBody(s, t) {
   // a like on a quote (Moshe 24.11.2026, from Yossi: option 2, "זה"): a plain like, counted for the writer of the quoted words. It is the 👍 on the
   // quoted message itself (toggleReact: the same rule, the same notice, the same count in the rankings), so nothing new is kept. Only on a real
   // quote whose message is still here, and not on one's own words or the AI helper's
-  // the like on a quote stays as it was; a press opens the other marks too (Yossi 15.12.2026, 6ae8577b, proposal ב): the same marks as under a message
-  var qMarks = null;
-  function qMarksOff() { if (qMarks) { qMarks.remove(); qMarks = null; document.removeEventListener("click", qMarksOff, true); } }
-  function quoteMarks(btn, p, done) {
-    if (qMarks) { qMarksOff(); return; }
-    var mine = function (k) { return ((postNow(p).reactions || {})[k] || []).indexOf(state.me) !== -1; };
-    qMarks = h("div", { class: "q-marks", role: "menu" }, Object.keys(REACT).filter(function (k) { return k !== "💪"; }).map(function (k) {
-      return h("button", { type: "button", role: "menuitem", class: mine(k) ? "on" : null, title: REACT[k].label, onclick: function (e) { e.stopPropagation(); qMarksOff(); toggleReact(p, k); done(); } }, icon(REACT[k].icon), h("span", { text: REACT[k].label }));
-    }));
-    document.body.appendChild(qMarks);
-    var r = btn.getBoundingClientRect(), w = qMarks.offsetWidth;
-    qMarks.style.top = Math.round(r.top - qMarks.offsetHeight - 6) + "px";
-    qMarks.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left))) + "px";
-    setTimeout(function () { document.addEventListener("click", qMarksOff, true); }, 0);
-  }
   function quoteLike(id) {
     var p = postNow({ id: id });
     if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
     var cnt = h("span", { class: "ql-n" });
     var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
-      onclick: function (e) { e.stopPropagation(); quoteMarks(b, p, function () { p = postNow(p); paint(); }); },
+      onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
       onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
     function paint() {
-      var who = ((p.reactions || {})["👍"] || []), on = Object.keys(p.reactions || {}).some(function (k) { return (p.reactions[k] || []).indexOf(state.me) !== -1; });
+      var who = ((p.reactions || {})["👍"] || []), on = who.indexOf(state.me) !== -1;
       cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
     }

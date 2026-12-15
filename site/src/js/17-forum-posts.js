@@ -82,30 +82,15 @@
   // a like on a quote (Moshe 24.11.2026, from Yossi: option 2, "זה"): a plain like, counted for the writer of the quoted words. It is the 👍 on the
   // quoted message itself (toggleReact: the same rule, the same notice, the same count in the rankings), so nothing new is kept. Only on a real
   // quote whose message is still here, and not on one's own words or the AI helper's
-  // the like on a quote stays as it was; a press opens the other marks too (Yossi 15.12.2026, 6ae8577b, proposal ב): the same marks as under a message
-  var qMarks = null;
-  function qMarksOff() { if (qMarks) { qMarks.remove(); qMarks = null; document.removeEventListener("click", qMarksOff, true); } }
-  function quoteMarks(btn, p, done) {
-    if (qMarks) { qMarksOff(); return; }
-    var mine = function (k) { return ((postNow(p).reactions || {})[k] || []).indexOf(state.me) !== -1; };
-    qMarks = h("div", { class: "q-marks", role: "menu" }, Object.keys(REACT).filter(function (k) { return k !== "💪"; }).map(function (k) {
-      return h("button", { type: "button", role: "menuitem", class: mine(k) ? "on" : null, title: REACT[k].label, onclick: function (e) { e.stopPropagation(); qMarksOff(); toggleReact(p, k); done(); } }, icon(REACT[k].icon), h("span", { text: REACT[k].label }));
-    }));
-    document.body.appendChild(qMarks);
-    var r = btn.getBoundingClientRect(), w = qMarks.offsetWidth;
-    qMarks.style.top = Math.round(r.top - qMarks.offsetHeight - 6) + "px";
-    qMarks.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left))) + "px";
-    setTimeout(function () { document.addEventListener("click", qMarksOff, true); }, 0);
-  }
   function quoteLike(id) {
     var p = postNow({ id: id });
     if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
     var cnt = h("span", { class: "ql-n" });
     var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
-      onclick: function (e) { e.stopPropagation(); quoteMarks(b, p, function () { p = postNow(p); paint(); }); },
+      onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
       onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
     function paint() {
-      var who = ((p.reactions || {})["👍"] || []), on = Object.keys(p.reactions || {}).some(function (k) { return (p.reactions[k] || []).indexOf(state.me) !== -1; });
+      var who = ((p.reactions || {})["👍"] || []), on = who.indexOf(state.me) !== -1;
       cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
     }
