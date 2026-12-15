@@ -43,7 +43,15 @@ function deployStaging() {
     }
   };
   run("בניית אתר הבדיקה (site\\tools\\staging\\build.js)", process.execPath, [path.join(ROOT, "site", "tools", "staging", "build.js")], ROOT);
-  run("העלאת אתר הבדיקה (wrangler)", process.execPath, [NPX_CLI, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], path.join(ROOT, "site"));
+  // 15.12.2026: Cloudflare sometimes fails the activation step (10013) and a later try passes: up to 3 tries, a minute apart
+  for (let i = 1; ; i++) {
+    try { run("העלאת אתר הבדיקה (wrangler)", process.execPath, [NPX_CLI, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], path.join(ROOT, "site")); break; }
+    catch (e) { if (i >= 3) throw e; console.log("  " + e.message.slice(0, 160) + ". ניסיון נוסף בעוד דקה"); spawnSync(process.execPath, ["-e", "setTimeout(()=>{},60000)"]); }
+  }
+  // 15.12.2026: right after the upload the page can already name the new style sheet while the sheet itself still answers 404 for a moment,
+  // and a test then reads a broken sheet (SecurityError on cssRules). Wait, up to 90 seconds, until the sheet the page names is served as CSS
+  const wait = spawnSync(process.execPath, ["-e", `(async()=>{const u=process.argv[1];for(let t=0;t<90;t+=3){try{const h=await (await fetch(u+"/?w="+Date.now())).text();const m=h.match(/app\/kikar\.[0-9a-f]+\.css/);if(m){const r=await fetch(u+"/"+m[0]);if(r.ok&&/css/.test(r.headers.get("content-type")||"")){process.exit(0)}}}catch(e){}await new Promise(r=>setTimeout(r,3000))}process.exit(1)})()`, L.STAGING_URL.replace(/\/+$/, "")], { encoding: "utf8", timeout: 120000 });
+  if (wait.status !== 0) throw new Error("אתר הבדיקה הועלה, אבל גיליון הסגנון שלו לא הוגש כ-CSS גם אחרי 90 שניות");
   console.log("  אתר הבדיקה עודכן (" + Math.round((Date.now() - started) / 1000) + " שניות)");
 }
 
