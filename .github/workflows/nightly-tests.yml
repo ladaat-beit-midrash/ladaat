@@ -39,6 +39,9 @@ jobs:
           LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
         run: bash site/cloud-setup.sh
 
+      - name: Build the staging site (site/public-staging/config.js, which the browser tests read the staging key from)
+        run: node site/tools/staging/build.js
+
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ runner.temp }}/state

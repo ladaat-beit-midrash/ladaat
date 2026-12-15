@@ -50,6 +50,9 @@ jobs:
           LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
         run: bash site/cloud-setup.sh
 
+      - name: Build the staging site (site/public-staging/config.js, which the browser tests read the staging key from)
+        run: node site/tools/staging/build.js
+
       - name: Build, gate, predeploy --full, upload, live check
         run: pwsh -NoProfile -File site/deploy.ps1 -FromHead -Full
 
