@@ -24233,6 +24233,7 @@ function renderThreadBody(s, t) {
   function closeModal() {
     if (ui.modal && ui.modal.kind === "profileNeeded") return;   // it closes only by saving (profileNeededModal)
     if (ui.modal && ui.modal.kind === "hush" && !prefsOf(state.me).hushOk) return;   // it closes only with "הבנתי" (hushModal)
+    if (ui.modal && ui.modal.kind === "mailAsk") mailAskSettle(prefsOf(state.me), ui.modal.key, false);   // the X, Esc or a click outside is a quiet "no": it is asked once
     // luxury layer: the window fades away instead of vanishing
     var ov = document.getElementById("overlay");
     if (FEATURES.luxe && !STILL && ov) { ov.removeAttribute("id"); ov.classList.add("lx-out"); setTimeout(function () { ov.remove(); }, 300); }
