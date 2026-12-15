@@ -142,7 +142,7 @@ async function restoreFiles(mirror) {
   // A recording kept as .bin (audio/x-m4a on the site) was refused as application/octet-stream in the drill of 18.11.2026.
   const meta = {};
   try {
-    const home = path.join(process.env.USERPROFILE || "", "לדעת-גיבויים"), last = fs.readdirSync(home).filter((d) => fs.existsSync(path.join(home, d, "data", "storage.objects.jsonl"))).sort().pop();
+    const home = process.env.LADAAT_BACKUPS || path.join(process.env.USERPROFILE || require("os").homedir(), "לדעת-גיבויים"), last = fs.readdirSync(home).filter((d) => fs.existsSync(path.join(home, d, "data", "storage.objects.jsonl"))).sort().pop();
     if (last) for (const line of fs.readFileSync(path.join(home, last, "data", "storage.objects.jsonl"), "utf8").split(/\r?\n/)) {
       if (!line.trim()) continue; const o = JSON.parse(line); if (o.metadata && o.metadata.mimetype) meta[o.bucket_id + "/" + o.name] = o.metadata.mimetype;
     }
