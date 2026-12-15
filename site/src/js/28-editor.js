@@ -323,6 +323,7 @@
     }
     el.addEventListener("beforeinput", function (e) {
       if (/^insertFrom(Paste|Drop|Yank)/.test(e.inputType || "")) e.preventDefault();
+      else if (sampleType(e)) e.preventDefault();
       else if (e.inputType === "insertParagraph" && closestIn(".spoil")) { e.preventDefault(); spoilBreak(); }
       else if (e.inputType === "insertParagraph" && spoilOut()) e.preventDefault();
     });
@@ -387,7 +388,7 @@
     // wraps the selected words in a link, a hover note or a spoiler (over several lines: wrapLines); a collapsed caret gets a sample word to replace
     function wrapSel(kind, val, label) {
       var s = sel0(); if (!s) return;
-      var r = s.getRangeAt(0);
+      var r = s.getRangeAt(0), sample = r.collapsed && !label;
       if (r.collapsed) {
         var dflt = label || (kind === "spoil" ? "טקסט מוסתר" : kind === "note" ? "מילה" : "טקסט");
         exec("insertText", dflt); s = getSelection();
@@ -403,10 +404,21 @@
       else if (kind === "note") { n.className = "note-m"; n.setAttribute("data-note", val); n.setAttribute("aria-label", val); }
       else n.className = kind === "small" ? "sz-s" : kind === "large" ? "sz-l" : "spoil";
       if (label && !r.collapsed && kind === "link") n.appendChild(document.createTextNode(label)); else n.appendChild(frag);
+      // a sample word (״טקסט מוסתר״) goes away at the first letter typed inside it, also after a click put the caret in it (אבא חייא, 11.12.2026)
+      if (sample) n.setAttribute("data-sample", n.textContent);
       // the zero-width space after it (richSer drops it) keeps Chrome from rewriting a mark at the end of a line, and gives the caret a place outside the mark
       n.setAttribute("data-new", "1");
       exec("insertHTML", n.outerHTML + String.fromCharCode(0x200B));
       reselectNew();
+    }
+    // the first letter typed in a sample word takes its place; any other change to the words makes them the member's own
+    function sampleType(e) {
+      var sp = closestIn("[data-sample]"); if (!sp) return false;
+      if (sp.textContent !== sp.getAttribute("data-sample")) { sp.removeAttribute("data-sample"); return false; }
+      if (e.inputType !== "insertText" || !e.data) return false;
+      sp.removeAttribute("data-sample"); sp.textContent = e.data;
+      var s = getSelection(), r = document.createRange(); r.setStart(sp.firstChild, e.data.length); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+      fire(); return true;
     }
     function linkCheck(v) {
       // an address copied in Otzaria (Yossi 23.11.2026) opens the member's own Otzaria program: otzaria:// only, no other scheme (javascript:, data:, file:…)
