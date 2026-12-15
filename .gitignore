@@ -11,6 +11,11 @@
 !/.geminiignore
 # the cloud jobs on GitHub (nightly backup, 6.12.2026): their keys live in the repo's secrets, never in these files
 !/.github/
+# shared Claude settings for every session here and in the cloud: Hebrew answers and the Hebrew-only Stop hook. settings.local.json stays out
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
 
 # secrets, by name, anywhere
 secrets*

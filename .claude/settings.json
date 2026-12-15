@@ -1,0 +1,16 @@
+{
+  "language": "hebrew",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/hebrew-only.js",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
