@@ -31,9 +31,14 @@ async function api(ref, p, init = {}) {
   let body; try { body = JSON.parse(text); } catch { body = text; }
   return { ok: r.ok, status: r.status, body };
 }
+// 15.12.2026: the management API sometimes answers 502/503/504 (a gateway page, the query did not reach the database) or 429.
+// Those are retried, up to 3 more times, so a passing moment at the provider does not fail a whole deploy. Any other error is thrown at once.
 async function sql(ref, query) {
-  const r = await api(ref, "/database/query", { method: "POST", body: JSON.stringify({ query }) });
-  if (!r.ok) throw new Error("SQL " + r.status + ": " + JSON.stringify(r.body).slice(0, 400));
-  return r.body;
+  for (let i = 0; ; i++) {
+    const r = await api(ref, "/database/query", { method: "POST", body: JSON.stringify({ query }) });
+    if (r.ok) return r.body;
+    if (i < 3 && [429, 502, 503, 504].includes(r.status)) { await new Promise((ok) => setTimeout(ok, [3000, 8000, 20000][i])); continue; }
+    throw new Error("SQL " + r.status + ": " + JSON.stringify(r.body).slice(0, 400));
+  }
 }
 module.exports = { STAGING, PRODUCTION, api, sql, guard, ROOT };

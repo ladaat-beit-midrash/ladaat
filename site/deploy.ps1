@@ -122,5 +122,16 @@ if (-not $GateDone) {
   if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
 }
 Push-Location $PSScriptRoot
-try { & $(if ($env:OS -eq "Windows_NT") { "C:\Program Files\nodejs\npx.cmd" } else { "npx" }) --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line } }
+# 15.12.2026: Cloudflare sometimes answers the activation step with an unknown error (10013), and a later try passes.
+# Up to 3 tries, 1 and then 3 minutes apart. The files already uploaded are not sent again.
+try {
+  $npx = $(if ($env:OS -eq "Windows_NT") { "C:\Program Files\nodejs\npx.cmd" } else { "npx" })
+  foreach ($try in 1..3) {
+    & $npx --yes wrangler@4 deploy 2>&1 | Select-String -Pattern "Uploaded|Deployed|https://|ERROR|Version ID" | ForEach-Object { $_.Line }
+    if ($LASTEXITCODE -eq 0 -or $try -eq 3) { break }
+    $wait = @(60, 180)[$try - 1]
+    Write-Host ("ההעלאה ל-Cloudflare נכשלה בניסיון " + $try + ". ניסיון נוסף בעוד " + $wait + " שניות.")
+    Start-Sleep -Seconds $wait
+  }
+}
 finally { Pop-Location }
