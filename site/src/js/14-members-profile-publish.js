@@ -37,6 +37,33 @@
       grid);
   }
 
+  // a new discussion by mail (update-267; Yossi's request, 15.12.2026): the member's own address, shown on request; the subject is the title
+  // and the text is the first message, in the open forum. Only from the member's own (verified) address. "כתובת חדשה" stops the old one
+  var topicMail = null;
+  function topicMailPart() {
+    if (!LIVE || !window.LADAAT_DB.topicAddress) return null;
+    function ask(renew) {
+      topicMail = { busy: true }; renderMain();
+      window.LADAAT_DB.topicAddress(renew).then(function (d) { topicMail = d; renderMain(); if (renew && d.on) toast("נוצרה כתובת חדשה. הקודמת כבר לא פותחת דיון."); },
+        function () { topicMail = { failed: true }; renderMain(); });
+    }
+    var tm = topicMail, me1 = me();
+    return h("div", { class: "field topic-mail", style: "padding:0 16px 12px" }, "פתיחת דיון במייל",
+      h("small", { class: "pref-hint", text: "מייל ששולחים לכתובת האישית שלך, מ-" + (me1.email || "כתובת המייל שלך") + " בלבד, נפתח כדיון חדש" +
+        (tm && tm.space ? " ב" + tm.space : " בפורום הפתוח") + ". נושא המייל הוא הכותרת, והטקסט הוא ההודעה. תקבל מייל אישור עם קישור לדיון." }),
+      !tm ? h("button", { class: "btn quiet sm", type: "button", style: "margin-top:6px", onclick: function () { ask(false); } }, "הצגת הכתובת שלי")
+      : tm.busy ? h("small", { class: "pref-hint", text: "רגע…" })
+      : tm.failed ? h("small", { class: "pref-hint", text: "לא הצלחתי להביא את הכתובת. אפשר לנסות שוב מאוחר יותר." })
+      : !tm.on ? h("small", { class: "pref-hint", text: tm.why || "האפשרות הזו כבויה כרגע." })
+      : h("div", { class: "row", style: "gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px" },
+          h("code", { dir: "ltr", class: "topic-addr", style: "user-select:all;word-break:break-all;font-size:.8rem", text: tm.address }),
+          h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+            try { navigator.clipboard.writeText(tm.address).then(function () { toast("הכתובת הועתקה"); }, function () { toast("לא הצלחתי להעתיק"); }); } catch (e) { toast("לא הצלחתי להעתיק"); }
+          } }, "העתקה"),
+          h("button", { class: "act", type: "button", title: "הכתובת הנוכחית תפסיק לעבוד", onclick: function () {
+            if (confirm("ליצור כתובת חדשה? הכתובת הנוכחית תפסיק לפתוח דיונים.")) ask(true);
+          } }, "כתובת חדשה")));
+  }
   function emailPrefsPanel() {
     var foldCount = function () {};
     if (offlineNow()) return null;   // mail is not there without a connection
@@ -59,6 +86,7 @@
                 h("option", { value: "digest", selected: pref.newThreads !== "now" }, "רק בסיכום היומי או השבועי"),
                 h("option", { value: "now", selected: pref.newThreads === "now" }, "מיד, עם מייל העדכונים")),
               h("small", { class: "pref-hint", text: "דיון בנושא שאתה עוקב אחריו מגיע תמיד מיד." })),
+            topicMailPart(),
             h("label", { class: "pref", for: "pref-followall" },
               h("input", { type: "checkbox", id: "pref-followall", checked: !!pref.followAll, onchange: function (e) { pref.followAll = e.target.checked; save(); } }),
               h("span", null, "לעקוב אחרי כל הדיונים: התראה על כל הודעה חדשה, בכל דיון שאני רואה")),

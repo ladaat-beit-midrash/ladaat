@@ -2615,6 +2615,12 @@
     if (last) delete last["space_members|" + id + "|" + member];   // so adding them again is written again
   }
   // who may be invited to a married place: for a married member the married members, for anyone else nobody
+  // the member's own address for opening a discussion by mail (update-267); renew = true replaces it, and the old one stops working
+  async function topicAddress(renew) {
+    var r = await sb.rpc("topic_mail_address", { renew: !!renew });
+    if (r.error) throw r.error;
+    return r.data || { on: false };
+  }
   async function marriedPeers() {
     var r = await sb.rpc("space_peers");
     if (r.error) throw r.error;
@@ -2846,5 +2852,5 @@
       if (sr.married_only) return;
       try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: id } }); } catch (e) {}
     },
-    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, topicAddress: topicAddress, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
 })();

@@ -356,6 +356,15 @@ function noticeLetter(to: string, subject: string, text: string, link = "") {
   return { from: FROM, to: [to], subject, html: page(body + (link ? button(link, "לצפייה") : ""), "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״."),
     text: String(text) + (link ? "\n\n" + link : "") };
 }
+// the confirmation of a discussion opened by mail (update-267): the title, and a link to it, as an answer to the member's own mail
+function topicLetter(to: string, name: string, title: string, thread: string, ref: string) {
+  const link = SITE + "#t-" + thread;
+  const head = (name ? "שלום " + name + ",\n" : "") + "הדיון שפתחת במייל נפתח בבית המדרש:";
+  const tail = "הוא נמצא בפורום כמו כל דיון, ותגובות עליו יגיעו אליך כרגיל. אם לא אתה שלחת את המייל הזה, כדאי להחליף את הכתובת לפתיחת דיון בהגדרות המייל שבאתר.";
+  const body = para(esc(head).replace(/\n/g, "<br>"), C.ink, "right") + para("<b>" + esc(title) + "</b>", C.accent, "right") + button(link, "לדיון") + para(esc(tail), C.muted, "right");
+  return { from: FROM, to: [to], subject: "נפתח דיון: " + title.slice(0, 120), html: page(body, "המייל נשלח מבית המדרש ״לדעת״, כי פתחת דיון במייל."),
+    text: head + "\n" + title + "\n" + link + "\n\n" + tail, ...(ref ? { inReplyTo: ref, references: ref } : {}) };
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 // ---------- the personal link in every mail (Moshe, 10.11.2026) ----------
@@ -472,7 +481,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic"].includes(mode)) return new Response("bad mode", { status: 400 });
   // "direct" is refused without the vault key before anything else is said
   if (mode === "direct") {
     const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
@@ -613,6 +622,20 @@ Deno.serve(async (req) => {
     if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
     await sb.from("admin_log").insert({ by_member: ad.id, text: (bad.length ? "מייל ישיר נכשל" : "נשלח מייל ישיר") + " ל-" + to + ": ״" + subject.slice(0, 120) + "״" });
     return reply(bad.length ? { error: "השליחה נכשלה", sent: 0 } : { ok: true, sent: 1, remaining: r.room });
+  }
+
+  // the confirmation of a discussion opened by mail (update-267), asked by mailbridge with the vault key. topic_confirm checks that the discussion
+  // came by mail in the last hour, finds its author's address, and takes one place out of the day's mails (none past 90); a failure gives it back
+  if (mode === "topic") {
+    const b = body as { thread?: unknown; ref?: unknown };
+    const { data: r, error: re } = await sb.rpc("topic_confirm", { key: body.key || "", thread: String(b.thread || "") });
+    if (re) return new Response(re.message, { status: re.message.includes("bad key") ? 403 : 500 });
+    if (!r?.ok) return Response.json({ sent: 0, why: r?.why || "" });
+    const ref = String(b.ref || ""), to = String(r.email || "").trim().toLowerCase();
+    if (!EMAIL.test(to)) return Response.json({ sent: 0, why: "address" });
+    const bad = await deliver([await personal(topicLetter(to, String(r.name || ""), String(r.title || ""), String(r.thread), /^<[^<>\s]{3,200}>$/.test(ref) ? ref : ""), String(r.member))]);
+    if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
+    return Response.json({ sent: bad.length ? 0 : 1 });
   }
 
   if (mode === "bridge") {
