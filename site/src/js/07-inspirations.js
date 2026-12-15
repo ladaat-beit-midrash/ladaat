@@ -244,7 +244,7 @@
   }
   function wpButton(t) {
     var sp = space(t.spaceId);
-    if (!LIVE || !state.me || t.kind || !sp || !sp.public || sp.kind !== "forum" || t.deleted) return null;
+    if (!LIVE || !state.me || t.kind === "inspiration" || !sp || !sp.public || sp.kind !== "forum" || t.deleted) return null;
     wpLoad(false);
     var x = (WP.map || {})[t.id] || { n: 0, mine: false };
     return h("button", { class: "act week-btn", type: "button", "aria-pressed": x.mine ? "true" : "false",
