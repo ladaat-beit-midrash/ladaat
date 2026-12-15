@@ -109,7 +109,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     pm = await lib.pageAs("married", { hash: "#" }); await pm.waitForSelector(".help-line", { timeout: 30000 }).catch(() => {});
     const hl = await pm.locator(".help-line").first().innerText().catch(() => "");
     if (/עזרה לשני חברים/.test(hl)) ok("הציון אצל הכותב: " + hl.replace(/\s+/g, " ")); else fail("אין שורת ציון: " + hl + " | שגיאות: " + pm.errors.slice(0, 3).join(" ; "));
-    const el = await pm.locator(".home-hero").first(); if (await el.count()) await el.screenshot({ path: path.join(OUT, "ב-ציון-בברכה.png") });
+    // השורה נפרדת: מתחת לתמונה שבראש בית המדרש, לא בתוכה
+    if (await pm.locator(".home-hero .help-line").count()) fail("שורת הציון בתוך התמונה שבראש בית המדרש"); else ok("שורת הציון לא בתוך התמונה");
+    const hb = await pm.locator(".home-hero").first().boundingBox().catch(() => null), lb = await pm.locator(".help-line").first().boundingBox().catch(() => null);
+    if (hb && lb && lb.y >= hb.y + hb.height - 1) ok("השורה מתחת לתמונה"); else fail("השורה לא מתחת לתמונה: " + JSON.stringify([hb, lb]));
+    if (hb && lb) await pm.screenshot({ path: path.join(OUT, "ב-ציון-בברכה.png"), clip: { x: Math.max(0, hb.x - 8), y: Math.max(0, hb.y - 8), width: hb.width + 16, height: lb.y + lb.height - hb.y + 16 } });
     pa = await lib.pageAs("admin", { hash: "#" }); await pa.waitForTimeout(3000);
     if (await pa.locator(".help-line").count()) fail("שורת הציון נראית לחבר אחר"); else ok("חבר אחר לא רואה את הציון");
     console.log("שגיאות בדף השואל: " + (pm.errors.length ? pm.errors.slice(0, 4).join(" ; ") : "אין") + " | נכשלו בקשות: " + (pm.failed.length ? pm.failed.slice(0, 4).join(" ; ") : "אין"));
