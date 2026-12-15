@@ -2051,7 +2051,7 @@
   // a new confirmation email, for a member who did not get or did not click the first one
   async function resendConfirm(email) { return authHe(await sb.auth.resend({ type: "signup", email: email, options: { emailRedirectTo: location.origin + location.pathname } })); }
   // signing out leaves nothing of this member in the browser: the offline copy, and the queue of what was not sent (the page asks first)
-  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); offClear(); lockForget(); setOffline(false); if (meNow) storeSet(queueName(), null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; if (channel) { sb.removeChannel(channel); channel = null; }
+  async function signOut() { byHand = true; setTimeout(function () { byHand = false; }, 3000); storeSet(LOST, null); offClear(); lockForget(); setOffline(false); if (meNow) storeSet(queueName(), null); raw = null; meNow = null; last = null; needFull = true; syncPoint = null; memQueue = null; clearTimeout(retryT); retryT = null; greetStop(); if (channel) { sb.removeChannel(channel); channel = null; }
     // with no connection the server cannot be told, and the library would keep the sign-in: it is removed from this browser alone
     var out = navigator.onLine === false ? { error: true } : await sb.auth.signOut().catch(function (e) { return { error: e }; });
     return out && out.error ? sb.auth.signOut({ scope: "local" }) : out;
@@ -2298,6 +2298,7 @@
     beatT = setTimeout(beat, BEAT_MS * (0.9 + Math.random() * 0.2));
     if (document.hidden) return;
     beatAt = Date.now();
+    if (liveDown) greetInbox(false);
     sb.rpc("presence_beat").then(function (r) {
       if (r.error) { if (/presence_beat|PGRST202|42883|schema cache/i.test(String(r.error.code) + " " + r.error.message)) { beatOff = true; clearTimeout(beatT); } return; }
       beatIds = (r.data || []).map(function (x) { return String(x && typeof x === "object" ? x.presence_beat || x.member_id : x); });
@@ -2328,9 +2329,30 @@
   // the socket's own reason, and how many times it fell; if a future library moves this hook, the row just says less
   var socketHooks = sb.realtime && sb.realtime.socketAdapter;
   if (socketHooks && socketHooks.onClose) socketHooks.onClose(function (e) { if (outage) { outage.tries++; if (e && e.code) outage.code = e.code; } });
+  // greetings (update-270): "הי, ערב טוב" from a member on the site. A channel of its own, for the rows addressed to this member only (the rule on
+  // greetings lets only the receiver read them, and the filter keeps the server from checking every member for every greeting). It opens only after
+  // greeting_inbox answered, so a site where update-270 has not run yet never listens to a missing table (that would fail a connection).
+  // While the live connection is down, the beat asks greeting_inbox instead.
+  var greetCh = null, greetOff = false;
+  function greetOut(g) { try { if (g && g.from_member && window.LADAAT_DB.onGreeting) window.LADAAT_DB.onGreeting(g); } catch (e) {} }
+  function greetStop() { if (greetCh) { try { sb.removeChannel(greetCh); } catch (e) {} greetCh = null; } }
+  function greetInbox(open) {
+    if (greetOff || !meNow) return;
+    var me = meNow;
+    sb.rpc("greeting_inbox").then(function (r) {
+      if (me !== meNow) return;
+      if (r.error) { if (/greeting_inbox|PGRST202|42883|schema cache/i.test(String(r.error.code) + " " + r.error.message)) greetOff = true; return; }
+      (r.data || []).forEach(greetOut);
+      if (!open || greetCh) return;
+      greetCh = sb.channel("greet-" + me);
+      greetCh.on("postgres_changes", { event: "INSERT", schema: "public", table: "greetings", filter: "to_member=eq." + me }, function (m) { greetOut(m && m.new); });
+      greetCh.subscribe();
+    }, function () {});
+  }
   function live(onChange) {
     if (channel) sb.removeChannel(channel);
     onLive = onChange; parked = false;
+    greetStop(); greetInbox(true);
     var t, full = false;
     // a short pause gathers a burst of rows into one redraw, but a message in a chat is shown almost at once
     // inPlace: the change was listed for current() (phase 2b step 2); any other change makes the next state a whole build
@@ -2842,7 +2864,7 @@
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
     lockOn: function () { return !!lockConf; }, lockOpen: vaultOpen, lockTry: lockTry, lockSet: lockSet, lockOff: lockOff, lockIdle: lockIdle, lockIdleMin: lockIdleMin,
     lockWipe: lockWipe, lockWho: function () { return lockConf && lockConf.who || null; }, lockLeft: function () { return lockConf ? { left: Math.max(0, 10 - (lockConf.fails || 0)), wait: Math.max(0, (lockConf.waitUntil || 0) - Date.now()) } : null }, vGet: vGet, vSet: vSet,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null, onGreeting: null,
     // a private chat's note goes only on that chat's own channel (update-162); the shared channel reaches every member online, so from it
     // "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) {

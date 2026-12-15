@@ -1,0 +1,23 @@
+/* ברכה לחבר שנמצא באתר (משה 15.12.2026; עיצוב ז). אצל המקבל: כרטיס קטן בשליש העליון משמאל, קו זהב דק, בלי צבע מילוי ובלי סמלים.
+   אצל השולח: מילה אחת שקטה ליד השם בחלונית של "באתר עכשיו", ותגיות לבחירת הנוסח (כמו שאר התגיות באתר: שקטות, ומודגשות עם מסגרת כשנבחרות). */
+.greet-card { position: fixed; z-index: 410; top: 18vh; left: 20px; width: 210px; padding: 12px 16px 10px; direction: rtl; text-align: start; cursor: pointer;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--gilt); border-radius: var(--r-m); box-shadow: var(--sh-2);
+  animation: gr-in .22s ease-out both; transition: opacity .25s ease, transform .25s ease; }
+.greet-card.out { opacity: 0; transform: translateX(-6px); }
+.greet-card .gr-name { font-size: .78rem; color: var(--muted); margin-bottom: 2px; }
+.greet-card .gr-text { font-size: 1rem; font-weight: 500; color: var(--accent); }
+.greet-card .gr-act { margin-top: 8px; }
+.greet-card .gr-back { font: inherit; font-size: .8rem; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--accent); cursor: pointer; }
+.greet-card .gr-back:hover { border-color: var(--accent); }
+.greet-card .gr-back:disabled { opacity: .55; cursor: default; }
+@keyframes gr-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.online-pop { pointer-events: auto; }
+.online-pop li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.online-pop .gr-slot { display: inline-flex; align-items: center; flex: none; }
+.online-pop .gr-open { border: 0; background: none; padding: 0 2px; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
+.online-pop .gr-open:hover, .online-pop .gr-open:focus-visible { color: var(--accent); }
+.online-pop .gr-done { font-size: .74rem; color: var(--muted); }
+.online-pop .gr-choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.online-pop .gr-tag { font: inherit; font-size: .74rem; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); cursor: pointer; }
+.online-pop .gr-tag:hover, .online-pop .gr-tag:focus-visible { color: var(--accent); font-weight: 700; border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .greet-card { animation: none; transition: none; } }

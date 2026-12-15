@@ -995,19 +995,19 @@
   // same privacy: only members this member already sees, never the test account
   var onlinePop = null;
   function onlinePopOff() { if (onlinePop) { onlinePop.remove(); onlinePop = null; } }
-  setInterval(function () { if (onlinePop && !document.querySelector(".ct-online:hover")) onlinePopOff(); }, 1000);   // the side bar drawn anew under the pointer
+  setInterval(function () { if (onlinePop && !document.querySelector(".ct-online:hover, .online-pop:hover")) onlinePopOff(); }, 1000);   // the side bar drawn anew under the pointer
   function onlinePopOn(e) {
     onlinePopOff();
     var list = onlineList(); if (!list.length) return;
     var r = e.currentTarget.getBoundingClientRect();
     onlinePop = h("div", { class: "online-pop", role: "tooltip" }, h("b", { text: "באתר עכשיו" }),
-      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); })));
+      h("ul", null, list.map(function (u) { return h("li", null, h("span", { text: u.name }), typeof greetItem === "function" ? greetItem(u) : null); })));
     document.body.appendChild(onlinePop);
     var w = onlinePop.offsetWidth;
     onlinePop.style.top = Math.round(r.bottom + 6) + "px";
     onlinePop.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.right - w))) + "px";
   }
-  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", "aria-label": onlineTitle(n), onmouseenter: onlinePopOn, onmouseleave: onlinePopOff }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
+  function onlineEl() { var n = onlineCount(); return h("span", { class: "ct ct-online", hidden: n ? null : "hidden", "aria-label": onlineTitle(n), onmouseenter: onlinePopOn, onmouseleave: function () { setTimeout(function () { if (onlinePop && !onlinePop.matches(":hover") && !document.querySelector(".ct-online:hover")) onlinePopOff(); }, 250); } }, h("i", { "aria-hidden": "true" }), h("span", { text: n ? String(n) : "" })); }
   function onlineTitle(n) { return n === 1 ? "חבר אחד באתר עכשיו" : n + " חברים באתר עכשיו"; }
   function onlinePaint() {
     var n = onlineCount();
