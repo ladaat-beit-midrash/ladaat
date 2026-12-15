@@ -189,6 +189,7 @@
       h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות"),
         sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
       LIVE && deskSupported() ? deskPanel() : null,
+      guardPanel(),
       h("details", { class: "prefs-adv", open: !!ui.prefsAdv, ontoggle: function (e) { ui.prefsAdv = e.target.open; } }, h("summary", null, "מתקדם", h("small", { text: "קריאה, כתיבה, תצוגה, פרטיות והחשבון" })),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "קריאה"),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
@@ -534,6 +535,16 @@
         else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
       });
     } catch (e) {}
+  }
+  // ועדת רוח האתר, only for its members (Moshe 15.12.2026: not in the side bar, only in the settings of the committee's members; the
+  // management also has it on the admin page). The appointment is not shown to other members, so nobody else sees this panel
+  function guardPanel() {
+    if (!GUARD || GUARD.me !== true) return null;
+    var n = GUARD.count || 0;
+    return h("div", { class: "panel prefs-panel", id: "guard-panel" }, h("h4", null, gName("committee")),
+      h("p", { class: "pref-hint", style: "padding:0 16px", text: n ? (n === 1 ? "דבר אחד מחכה לבדיקה של הוועדה." : n + " דברים מחכים לבדיקה של הוועדה.") : "אין כרגע דבר שמחכה לבדיקה." }),
+      h("div", { class: "row", style: "padding:0 16px 14px" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { guardOpen("open"); } }, "לתור של הוועדה")));
   }
   function deskPanel() {
     var pref = prefsOf(state.me), note = h("small", { class: "pref-hint" });

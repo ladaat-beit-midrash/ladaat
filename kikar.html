@@ -9107,9 +9107,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
-      // ועדת רוח האתר (update-99): its members and the management reach the queue from here (Moshe 14.12.2026: the management too, from the
-      // side bar and no longer from the admin settings)
-      (guardCheck(), !!GUARD && GUARD.me === true) ? item("__guard", icon("eye"), gName("committee"), GUARD.count || null, function () { guardOpen("open"); }) : null,
+      // ועדת רוח האתר (update-99) is not in the side bar (Moshe 15.12.2026, contacts 95f5610a, 841b71e0): its members reach it from "הגדרות
+      // אישיות" (14, guardPanel), the management also from the admin page (26a). guardCheck still runs here, once, to learn who is a member
+      (guardCheck(), null),
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var light = tagLightList();
@@ -12683,6 +12683,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       h("div", { class: "panel prefs-panel" }, h("h4", null, "התראות"),
         sw("sound", "צליל עדין בהודעה חדשה ובתיוג", "פעמון רך וקצר. לא כשאתה כבר בתוך אותו דיון או צ'אט")),
       LIVE && deskSupported() ? deskPanel() : null,
+      guardPanel(),
       h("details", { class: "prefs-adv", open: !!ui.prefsAdv, ontoggle: function (e) { ui.prefsAdv = e.target.open; } }, h("summary", null, "מתקדם", h("small", { text: "קריאה, כתיבה, תצוגה, פרטיות והחשבון" })),
       h("div", { class: "panel prefs-panel" }, h("h4", null, "קריאה"),
         JUMP_UNREAD ? sw("jumpUnread", "פתיחת דיון במקום שבו עצרתי, או בהודעה הראשונה שעוד לא קראתי") : null,
@@ -13028,6 +13029,16 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
       });
     } catch (e) {}
+  }
+  // ועדת רוח האתר, only for its members (Moshe 15.12.2026: not in the side bar, only in the settings of the committee's members; the
+  // management also has it on the admin page). The appointment is not shown to other members, so nobody else sees this panel
+  function guardPanel() {
+    if (!GUARD || GUARD.me !== true) return null;
+    var n = GUARD.count || 0;
+    return h("div", { class: "panel prefs-panel", id: "guard-panel" }, h("h4", null, gName("committee")),
+      h("p", { class: "pref-hint", style: "padding:0 16px", text: n ? (n === 1 ? "דבר אחד מחכה לבדיקה של הוועדה." : n + " דברים מחכים לבדיקה של הוועדה.") : "אין כרגע דבר שמחכה לבדיקה." }),
+      h("div", { class: "row", style: "padding:0 16px 14px" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { guardOpen("open"); } }, "לתור של הוועדה")));
   }
   function deskPanel() {
     var pref = prefsOf(state.me), note = h("small", { class: "pref-hint" });
@@ -19266,7 +19277,9 @@ function renderThreadBody(s, t) {
           no: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); toast("ההצעה נדחתה"); } });
       });
     }
-    // ועדת רוח האתר is in the side bar, with its count (Moshe 14.12.2026), not here
+    // ועדת רוח האתר: back here and on the admin page, no longer in the side bar (Moshe 15.12.2026)
+    if (GUARD && GUARD.count) out.push({ key: "guard", kind: gName("committee"), title: GUARD.count === 1 ? "דבר אחד לבדיקה" : GUARD.count + " דברים לבדיקה",
+      why: "הודעות ש" + gName("tool") + " או חברי הוועדה סימנו, והצעות ל״" + gName("quote") + "״", open: function () { guardOpen("open"); } });
     return out;
   }
   function decisionsEl(list) {
@@ -19398,6 +19411,10 @@ function renderThreadBody(s, t) {
           K("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, 0, !!STUDY_ON),
           K("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, 0, SLOW_READING),
           K("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, 0, MONTH_LINE)])]),
+      // ועדת רוח האתר (Moshe 15.12.2026): the management reaches it here; its members from "הגדרות אישיות"; not in the side bar
+      F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
+        K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
+        K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),
       F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),

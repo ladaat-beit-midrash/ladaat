@@ -386,7 +386,9 @@
           no: function () { a.status = "dismissed"; a.by = state.me; a.decided = Date.now(); adminLog("דחה את הצעת היועץ: " + a.title); save(); render(); toast("ההצעה נדחתה"); } });
       });
     }
-    // ועדת רוח האתר is in the side bar, with its count (Moshe 14.12.2026), not here
+    // ועדת רוח האתר: back here and on the admin page, no longer in the side bar (Moshe 15.12.2026)
+    if (GUARD && GUARD.count) out.push({ key: "guard", kind: gName("committee"), title: GUARD.count === 1 ? "דבר אחד לבדיקה" : GUARD.count + " דברים לבדיקה",
+      why: "הודעות ש" + gName("tool") + " או חברי הוועדה סימנו, והצעות ל״" + gName("quote") + "״", open: function () { guardOpen("open"); } });
     return out;
   }
   function decisionsEl(list) {
@@ -518,6 +520,10 @@
           K("הלימוד היומי", todayDafim() ? todayDafim().label : "המסכת והדפים של כל יום, לדף הבית", function () { openModal({ kind: "study" }); }, 0, !!STUDY_ON),
           K("קריאה איטית", "קטע קצר לחודש, שהחברים כותבים עליו הערות", function () { openModal({ kind: "slow" }); }, 0, SLOW_READING),
           K("משפטים לראש דף הבית", "המשפטים שהוסיפו החברים, להסתיר או למחוק", function () { LINES.list = LIVE ? null : LINES.list; go("__lines"); }, 0, MONTH_LINE)])]),
+      // ועדת רוח האתר (Moshe 15.12.2026): the management reaches it here; its members from "הגדרות אישיות"; not in the side bar
+      F("spirit", gName("committee"), "מה שהוועדה בודקת, ומי חבר בה", [
+        K("ממתין להחלטה", "הצעות לבדיקה ול״" + gName("quote") + "״, וסימונים של חברי הוועדה", function () { guardOpen("open"); }, (GUARD && GUARD.count) || 0),
+        K("חברי הוועדה", "בחירת החברים שרואים את התור ומחליטים בו. המינוי אינו גלוי לחברים", function () { guardOpen("committee"); })], LIVE),
       F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
