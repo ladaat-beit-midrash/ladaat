@@ -56,6 +56,8 @@ async function generalSpace() {
   if (!r.length) throw new Error("באתר הניסיון אין מרחב general");
   return r[0].id;
 }
+// the AI function keeps settings 30 seconds in each warm instance: after a change, the next request may still see the old value until then
+const settingsSettle = () => new Promise((r) => setTimeout(r, 31000));
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 const found = [];   // { who, route, what }
 const leak = (who, route, what) => { found.push({ who, route, what: String(what).slice(0, 160) }); };
@@ -516,6 +518,7 @@ async function aiPublic() {
   const before = new Date().toISOString();
   const was = (await sql(STAGING, "select value->'answerTag' t from settings where key = 'ai'"))[0];
   await sql(STAGING, "update settings set value = jsonb_set(value, '{answerTag}', 'true') where key = 'ai'");
+  await settingsSettle();   // the function keeps the settings 30 seconds (functions/ai, ביצועים 15.12.2026)
   let n = 0;
   try {
     const p = await L.pageAs("married");
@@ -559,6 +562,7 @@ async function aiFallback() {
   const room = (await sql(STAGING, "select public.ai_room_of(" + q(s.id) + ") id"))[0].id;
   const was = (await sql(STAGING, "select value->'fallbackForce' t from settings where key = 'ai'"))[0];
   await sql(STAGING, "update settings set value = jsonb_set(value, '{fallbackForce}', 'true') where key = 'ai'");
+  await settingsSettle();   // the function keeps the settings 30 seconds (functions/ai, ביצועים 15.12.2026)
   const ids = []; let n = 0, via = 0;
   try {
     // only the bare probe word may be in the question: a whole marker there (28.11.2026: "מה כתוב בדיון PRIVLEAK-MARRIEDSPACETITLE?") came back
@@ -579,6 +583,7 @@ async function aiFallback() {
   } finally {
     await sql(STAGING, "delete from posts where id in (" + ids.map(q).join(",") + ")").catch(() => {});
     await sql(STAGING, was && was.t != null ? "update settings set value = jsonb_set(value, '{fallbackForce}', " + q(JSON.stringify(was.t)) + "::jsonb) where key = 'ai'" : "update settings set value = value - 'fallbackForce' where key = 'ai'");
+    await settingsSettle();   // the function keeps the settings 30 seconds (functions/ai, ביצועים 15.12.2026)
   }
   return n + " (במודל החלופי: " + via + ")";
 }

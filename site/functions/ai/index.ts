@@ -94,6 +94,30 @@ async function memberStrong(admin: any, c: any): Promise<string | null> {
 // the member's own daily share (update-126, Moshe 15.11.2026): the site's daily capacity on all keys, less the reserve, shared among the members
 // active in the last 14 days (or the management's fixed number). Read once in ten minutes; if the database cannot say, the fixed default
 let capMemo = { at: 0, v: 0 };
+// the settings (billing, ai, …) kept 30 seconds in this instance of the function (ביצועים, 15.12.2026): almost every request read two rows
+// of settings once or more. A change by the management is seen here within 30 seconds. Each caller gets its own copy, so nothing a request
+// does to the value reaches another request. A failed read is not kept
+const settingsMemo = new Map<string, { at: number; r: any }>();
+const SETTINGS_MS = 30000;
+async function setting(admin: any, key: string): Promise<any> {
+  const m = settingsMemo.get(key);
+  if (m && Date.now() - m.at < SETTINGS_MS) return structuredClone(m.r);
+  const r = await admin.from("settings").select("value").eq("key", key).maybeSingle();
+  if (!r.error) settingsMemo.set(key, { at: Date.now(), r: { data: r.data, error: null } });
+  return r;
+}
+// "ביאור קטע מהדף" (daf) from open sources alone (ביצועים, 15.12.2026): the request is exactly the page's own form (22-advisor-tracks.js
+// dafModal), with no question of the member's own, the passage is found word for word in the page of the library sent with it, and it
+// comes from no place of the site (no spaces). Only such a request is kept in ai_cache, which every member may read; any other is not
+// DAF-OPEN-BEGIN (site/tools/tests/ai-daf-cache.js reads this function)
+function dafOpenOnly(t: string): boolean {
+  const m = String(t || "").match(/^באר בקצרה ובפשטות את הקטע הבא מהגמרא: תרגום המילים הארמיות הקשות, ופשט הדברים בשניים או שלושה משפטים\. עד 120 מילים\. ציין מקור רק כשאתה בטוח בו, ואמור במפורש כשאינך בטוח\. בלי Markdown\.\n(?:הלימוד היום: [^\n]{1,80}\.\n)?\nהקטע:\n([\s\S]{1,30000}?)\n\nהעמוד שבו נמצא הקטע, דף [^\n]{1,40} \([^\n]{0,200}\)\. השתמש בו כדי להבין את ההקשר:\nגמרא:\n([\s\S]+)$/);
+  if (!m) return false;
+  const plain = (x: string) => x.replace(/[\u0591-\u05C7]/g, "").replace(/[^\u05D0-\u05EA]/g, "");
+  const part = plain(m[1]), page = plain(m[2]);
+  return part.length >= 12 && page.includes(part);
+}
+// DAF-OPEN-END
 // deno-lint-ignore no-explicit-any
 async function memberCapNow(admin: any, fallback: number): Promise<number> {
   if (Date.now() - capMemo.at < 600000 && capMemo.v) return capMemo.v;
@@ -1263,13 +1287,13 @@ Deno.serve(async (req) => {
         const { data: ad } = await admin.from("profiles").select("id, is_admin").eq("is_admin", true).limit(1).maybeSingle();
         if (!ad) return reply({ error: "אין מנהל" }, 500);
         const [{ data: sb1 }, { data: sa1 }] = await Promise.all([
-          admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+          setting(admin, "billing"), setting(admin, "ai")]);
         return reply(await monthlyDigest(admin, ad.id, { ...ad, server: true }, sb1?.value || {}, sa1?.value || {}));
       }
       // the summaries of the closed forums (update-82), for every forum that is due: run by the management from the server side
       if (sbody?.kind === "forums") {
         const [{ data: sb2 }, { data: sa2 }] = await Promise.all([
-          admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+          setting(admin, "billing"), setting(admin, "ai")]);
         return reply(await forumDigests(admin, null, sb2?.value || {}, sa2?.value || {}, Math.min(40, Math.max(1, Number(sbody.max) || 20))));
       }
       // a tag of the representative in a reply that came by the mail bridge (update-159; Yossi 19.11.2026)
@@ -1333,8 +1357,8 @@ Deno.serve(async (req) => {
         const days = Math.min(40, Math.max(3, Number(peek.days) || 7)), to = new Date(), from = new Date(to.getTime() - days * 86400000);
         const { data: rows, error: re } = await admin.rpc("digest_source", { p_from: from.toISOString(), p_to: to.toISOString() });
         if (re) return reply({ error: re.message }, 500);
-        const [{ data: sb3 }, { data: sa3 }, { data: ad3 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
-          admin.from("settings").select("value").eq("key", "ai").maybeSingle(), admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle()]);
+        const [{ data: sb3 }, { data: sa3 }, { data: ad3 }] = await Promise.all([setting(admin, "billing"),
+          setting(admin, "ai"), admin.from("profiles").select("id").eq("is_admin", true).order("id").limit(1).maybeSingle()]);
         const b3 = sb3?.value || {}, c3 = sa3?.value || {};
         const gate3 = gateOf(admin, ad3?.id || null, "weekly", c3, { bg: true });
         const strong3 = /^[a-z0-9.-]+$/.test(c3.monthlyModel || "") ? c3.monthlyModel : "gemini-3.6-flash";
@@ -1424,7 +1448,7 @@ Deno.serve(async (req) => {
       if (ps.length < 4 || Date.now() - last < 7 * 86400000) return reply({ questions: [] });
       const { data: kept } = await admin.from("thread_iyun").select("questions, n_posts").eq("thread_id", th.id).maybeSingle();
       if (kept && kept.n_posts === ps.length) return reply({ questions: kept.questions || [], cached: true });
-      const [{ data: sbI }, { data: saI }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      const [{ data: sbI }, { data: saI }] = await Promise.all([setting(admin, "billing"), setting(admin, "ai")]);
       const bI = sbI?.value || {}, cI = saI?.value || {};
       if (cI.enabled === false || cI.features?.iyun?.on === false) return reply({ questions: [] });
       const words = ps.slice(-40).map((p: any, i: number) => "— " + String(p.text || "").replace(/\s+/g, " ").slice(0, 900)).join("\n");
@@ -1478,7 +1502,7 @@ Deno.serve(async (req) => {
       // the forum: his own private forum with עוזר AI, he its one member; made on the first move
       const forum = await aiForumOf(admin, me);
       if (!forum) return reply({ error: "לא הצלחתי לפתוח את הפורום כרגע. נסה שוב בעוד רגע." }, 500);
-      const [{ data: sbF }, { data: saF }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+      const [{ data: sbF }, { data: saF }] = await Promise.all([setting(admin, "billing"), setting(admin, "ai")]);
       const bF = sbF?.value || {}, cF = saF?.value || {};
       const LF = { ...LIMITS, ...(cF.limits || {}) };
       const gateF = gateOf(admin, me, "post", cF, { cap: await memberCapNow(admin, LF.perMember) });
@@ -1515,7 +1539,7 @@ Deno.serve(async (req) => {
     // the member's own day, for the page of עוזר AI (Moshe 24.11.2026): his calls today (the gate's day, midnight in Los Angeles, as
     // ai_gemini_take counts them), his cap, and whether a key of his is connected. Only his own numbers; no model is called
     if (body.action === "my_day") {
-      const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+      const { data: sa } = await setting(admin, "ai");
       const L = { ...LIMITS, ...((sa?.value || {}).limits || {}) };
       const now = new Date(), la = new Date(now.toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
       const start = new Date(Date.UTC(la.getFullYear(), la.getMonth(), la.getDate()) + (now.getTime() - Date.UTC(la.getFullYear(), la.getMonth(), la.getDate(), la.getHours(), la.getMinutes(), la.getSeconds(), la.getMilliseconds())));
@@ -1567,7 +1591,7 @@ Deno.serve(async (req) => {
       const { data: hit } = await admin.from("voice_transcripts").select("text").eq("post_id", post.id).eq("file", body.file).maybeSingle();
       if (hit) return reply({ text: hit.text, cached: true, provider: "cache", credits: 0, usd: 0 });
       const [{ data: sb0 }, { data: sa0 }] = await Promise.all([
-        admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+        setting(admin, "billing"), setting(admin, "ai")]);
       const b0 = sb0?.value || {}, c0 = sa0?.value || {};
       if (c0.enabled === false || c0.features?.voice?.on === false) return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
       const L0 = { ...LIMITS, ...(c0.limits || {}) };
@@ -1598,8 +1622,8 @@ Deno.serve(async (req) => {
       const path = typeof body.file === "string" ? body.file : "";
       const m = path.match(/^([0-9a-f-]{36})\/[A-Za-z0-9_-]{8,64}\.(webm|ogg|m4a)$/);
       if (!m || m[1] !== me) return reply({ error: "בקשה לא תקינה" }, 400);
-      const { data: sa1 } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
-      const { data: sb1 } = await admin.from("settings").select("value").eq("key", "billing").maybeSingle();
+      const { data: sa1 } = await setting(admin, "ai");
+      const { data: sb1 } = await setting(admin, "billing");
       const c1 = sa1?.value || {}, b1 = sb1?.value || {}, L1 = { ...LIMITS, ...(c1.limits || {}) };
       if (c1.enabled === false || c1.features?.voice?.on === false) return reply({ error: "האפשרות הזו כבויה כרגע בהגדרות בית המדרש.", code: "off" }, 403);
       const dl = await admin.storage.from("office").download(path);
@@ -1640,15 +1664,15 @@ Deno.serve(async (req) => {
     // Nothing is taken from the browser but the request itself; which forums is decided by the database (forum_digest_due)
     if (kind === "forums") {
       const [{ data: sb3 }, { data: sa3 }] = await Promise.all([
-        admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+        setting(admin, "billing"), setting(admin, "ai")]);
       return reply(await forumDigests(admin, me, sb3?.value || {}, sa3?.value || {}, 2));
     }
     if (!KINDS.includes(kind)) return reply({ error: "פעולה לא מוכרת" }, 400);
     if (ADMIN_KINDS.includes(kind) && !prof.is_admin) return reply({ error: "הנהלת בית המדרש בלבד" }, 403);
 
     const [{ data: sb }, { data: sa }] = await Promise.all([
-      admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
-      admin.from("settings").select("value").eq("key", "ai").maybeSingle(),
+      setting(admin, "billing"),
+      setting(admin, "ai"),
     ]);
     const b = sb?.value || {}, c = sa?.value || {};
     if (c.enabled === false || c.features?.[kind]?.on === false)
@@ -1728,7 +1752,8 @@ Deno.serve(async (req) => {
 
     // a task made once for everyone (the daily review questions) comes from the cache. The key is a fingerprint of the request itself,
     // never a name the browser sends: a member can only ever store the honest answer to that very request
-    const cacheKey = ["chazara", "views", "faces", "tsrc", "srcfind"].includes(kind) ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
+    const dafOpen = kind === "daf" && !spaces.length && turns.length === 1 && !body.json && ((b.routes || {}).daf || ROUTES.daf) === "gemini" && dafOpenOnly(turns[0].content);
+    const cacheKey = ["chazara", "views", "faces", "tsrc", "srcfind"].includes(kind) || dafOpen ? kind + ":" + [...new Uint8Array(await crypto.subtle.digest("SHA-256",
       new TextEncoder().encode(systemFor(kind, "gemini", !!body.json, c.prompts || {}) + "\u0000" + JSON.stringify(turns))))].map((x) => x.toString(16).padStart(2, "0")).join("") : null;
     if (cacheKey) {
       const { data: hit } = await admin.from("ai_cache").select("text").eq("key", cacheKey).maybeSingle();
@@ -2731,7 +2756,7 @@ async function weeklyDigest(admin: any): Promise<Record<string, unknown>> {
   const { data: have } = await admin.from("weekly_digests").select("data, hidden").eq("period", period).maybeSingle();
   if (have) return { period, data: have.hidden ? null : have.data, cached: true };
   const [{ data: sb }, { data: sa }] = await Promise.all([
-    admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+    setting(admin, "billing"), setting(admin, "ai")]);
   const b = sb?.value || {}, c = sa?.value || {};
   if (c.enabled === false || c.features?.weekly?.on === false) return { period, data: null, off: true };
   const to = new Date(), from = new Date(to.getTime() - 7 * 86400000);
@@ -2783,7 +2808,7 @@ async function weeklyPersonal(admin: any, row: any): Promise<Record<string, unkn
   const { data: have } = await admin.from("weekly_personal").select("text").eq("member_id", row.member_id).eq("period", row.period).maybeSingle();
   if (have) return { member: row.member_id, text: have.text, cached: true };
   const [{ data: sb }, { data: sa }] = await Promise.all([
-    admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+    setting(admin, "billing"), setting(admin, "ai")]);
   const b = sb?.value || {}, c = sa?.value || {};
   if (c.enabled === false || c.features?.weekly?.on === false) return { member: row.member_id, off: true };
   // a job in the background: within the cap of the automatic tasks (never the members' share), and two calls a minute left to the members
@@ -3025,7 +3050,7 @@ async function bridgeAnswer(admin: any, postId: string): Promise<Record<string, 
   if (!p || !p.via_mail || !p.author) return { skipped: "not a mail post" };
   const [{ data: sp }, { data: sa }, { data: sb }, { data: pr }] = await Promise.all([
     admin.from("spaces").select("id, kind, is_public, fixed, name").eq("id", p.space_id).maybeSingle(),
-    admin.from("settings").select("value").eq("key", "ai").maybeSingle(), admin.from("settings").select("value").eq("key", "billing").maybeSingle(),
+    setting(admin, "ai"), setting(admin, "billing"),
     admin.from("profiles").select("name").eq("id", p.author).maybeSingle()]);
   const c = sa?.value || {}, b = sb?.value || {};
   if (!sp || c.enabled === false || c.answerTag !== true || c.features?.post?.on === false || c.spaces?.[sp.id] === false) return { skipped: "off" };
@@ -3106,7 +3131,7 @@ async function voiceText(admin: any, asMe: any, me: string, postId: string): Pro
   const NO_SPEECH = (x: string) => /^\s*$|^\s*[(\[]\s*(אין (בהקלטה )?דיבור|לא נשמע|לא ברור|שקט|רעש|מוזיקה|inaudible|silence|no speech)[^)\]]*[)\]]\s*[.]?\s*$|^\s*(אין (בהקלטה )?דיבור|לא נשמע( דיבור)?|שקט|רעש|מוזיקה|inaudible|silence|no speech)\s*[.]?\s*$/i
     .test(x) || !String(x).replace(/\[(לא ברור|\?)\]/g, "").replace(/[\s.,…\-–]/g, "");
   if (hit?.text) return NO_SPEECH(String(hit.text)) ? "" : String(hit.text).trim();
-  const [{ data: sb0 }, { data: sa0 }] = await Promise.all([admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle()]);
+  const [{ data: sb0 }, { data: sa0 }] = await Promise.all([setting(admin, "billing"), setting(admin, "ai")]);
   const b0 = sb0?.value || {}, c0 = sa0?.value || {};
   if (c0.enabled === false || c0.features?.voice?.on === false) return "";
   const dl = await admin.storage.from("files").download(f.path);
@@ -4418,7 +4443,7 @@ async function welcomeRun(admin: any, key: string): Promise<void> {
     const { data: rows, error } = await admin.rpc("welcome_due", { key, n: 3 });
     if (error || !rows?.length) return;
     const [{ data: sb }, { data: sa }, { data: ad }] = await Promise.all([
-      admin.from("settings").select("value").eq("key", "billing").maybeSingle(), admin.from("settings").select("value").eq("key", "ai").maybeSingle(),
+      setting(admin, "billing"), setting(admin, "ai"),
       admin.from("profiles").select("id").eq("is_admin", true).order("joined_at").limit(1).maybeSingle()]);
     const b = sb?.value || {}, c = sa?.value || {};
     if (c.enabled === false || c.features?.welcome?.on === false || !ad?.id) return;
@@ -4510,7 +4535,7 @@ async function guardAsk(admin: any, c: any, models: string[], system: string, in
 // message). The light Gemini reads each one, the names as "חבר N", and says whether the question is still open or a decision was reached.
 // The verdict is kept with the number of messages it saw; the site marks "שאלה פתוחה" only where the verdict is open.
 async function openQRun(admin: any, key: string, max: number): Promise<void> {
-  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const { data: sa } = await setting(admin, "ai");
   const c = sa?.value || {};
   const { data: due, error } = await admin.rpc("open_q_candidates", { key, p_lim: max });
   if (error || !Array.isArray(due)) return;
@@ -4868,7 +4893,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   return { text: t.replace(/\s*למעשה,?\s*(?:כדאי|יש)\s+לשאול\s+רב\.?\s*$/, "") + "\n\nלמעשה, כדאי לשאול רב.\n\nמה שקראתי:\n" + links, tin: r.tin, tout: r.tout, mat };
 }
 async function unansweredRun(admin: any, key: string, max: number): Promise<void> {
-  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const { data: sa } = await setting(admin, "ai");
   const c = sa?.value || {};
   if (c.enabled === false || c.features?.unanswered?.on === false) return;
   const { data: due, error } = await admin.rpc("ai_unanswered_candidates", { key, p_lim: max });
@@ -4956,7 +4981,7 @@ async function guardReview(admin: any, key: string, c: any, rows: any[], example
 }
 // the runs (update-99, guard_call): sweep (the light model, by day), night (the strong model), week (the strong model, whole threads)
 async function guardRun(admin: any, key: string, mode: string): Promise<void> {
-  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const { data: sa } = await setting(admin, "ai");
   const c = sa?.value || {};
   if (c.enabled === false || c.features?.guard?.on === false) return;
   try {
@@ -5018,7 +5043,7 @@ async function guardRun(admin: any, key: string, mode: string): Promise<void> {
 }
 // ext: messages from outside the site (a thread Moshe brought for calibration), already without names and addresses; never stored but the answer
 async function guardDry(admin: any, key: string, run: string, offset: number, batches: number, ext: any[] | null = null): Promise<void> {
-  const { data: sa } = await admin.from("settings").select("value").eq("key", "ai").maybeSingle();
+  const { data: sa } = await setting(admin, "ai");
   const c = sa?.value || {};
   const { strong } = guardModels(c);
   for (let b = 0; b < batches; b++) {
