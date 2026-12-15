@@ -248,6 +248,24 @@ const CASES = {
     assert.strictEqual(rest.stats.byTable.deleted_rows || 0, del0, "בפעימה שקטה לא נקראת רשימת המחיקות");
     assert.strictEqual(rest.stats.byTable.access_changes || 0, acc0, "בפעימה שקטה לא נקראת רשימת שינויי הגישה");
   },
+  // ביצועים ב, 15.12.2026: on staging, a browser that knew its line was blocked failed before the discussion was drawn, and the light beat
+  // began only after the slow 30 seconds (some 40 seconds into the visit). Here the page is "not yet in front" at the beat's very start
+  // (the first look), and in front from then on: the light read must come before any slow read, and the message with it
+  "חיבור חסום שנכשל לפני שהדף מוכן: הפעימה הקלה מתחילה מיד כשהדף מוכן, לא אחרי 30 שניות": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000, { liveInPlace: true, probe: true }); const st = await DB.load(ME); DB.remember(st);
+    const seen = []; let mark = -1;
+    DB.inFront = () => { if (mark < 0) { mark = seen.length; return false; } return true; };
+    // the message is there from the start: the first read of the beat, whichever it is, brings it
+    const at = new Date(now + 5000).toISOString();
+    w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה לפני הקריאה האיטית", created_at: at, updated_at: at });
+    rest.client.liveCut = true;
+    DB.live((f) => { seen.push(f ? "full" : "light"); });
+    await until(() => mark >= 0, 8000);
+    assert(await until(() => seen.indexOf("light", mark) >= 0, 8000), "הייתה קריאה קלה");
+    const after = seen.slice(mark, seen.indexOf("light", mark));
+    assert(!after.includes("full"), "לפני הקריאה הקלה לא הייתה קריאה איטית: " + after.join(","));
+    assert(DB.current().spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה לפני הקריאה האיטית"), "ההודעה הגיעה");
+  },
   "יש שינוי? (update-263): חיבור חי פועל אבל הודעה נשמטה, והבדיקה של כל דקה מביאה אותה": async () => {
     const w = world(), { DB } = site(w.T, 90, 1000, { liveInPlace: true, probe: true }); const st = await DB.load(ME); DB.remember(st);
     let light = 0; DB.live((f) => { if (!f) light++; });

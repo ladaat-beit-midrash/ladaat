@@ -2132,7 +2132,7 @@
   // drawing). Every sixth light beat, and on any other screen, the usual read every 30 seconds. A page in the background waits twice as
   // long and reads nothing. The light read needs update-58 and recentDays; without them the usual read stays. config.js livePollFastSeconds.
   // Load: a member with a blocked connection and a chat in front asks 7 small queries every 5 seconds; nobody else does more than before.
-  var POLL_FAST = (cfg.livePollFastSeconds != null ? Math.max(0, +cfg.livePollFastSeconds) : 5) * 1000, lightBeats = 0;
+  var POLL_FAST = (cfg.livePollFastSeconds != null ? Math.max(0, +cfg.livePollFastSeconds) : 5) * 1000, lightBeats = 0, earlyN = -1;
   function inFront() { try { return !document.hidden && !!(window.LADAAT_DB.inFront && window.LADAAT_DB.inFront()); } catch (e) { return false; } }
   function pollBeat() {
     clearTimeout(pollT);
@@ -2141,8 +2141,17 @@
     // when the live connection was refused because the plan's places are full (rtFull), the light beat is every 10 seconds, not 5:
     // then it is the many, not one member behind a filter, who read by the beat
     var gap = document.hidden ? POLL_MS * 2 : fast ? POLL_FAST * (rtFull ? 2 : 1) : POLL_MS;
+    // A browser that knows its line blocks the connection fails at once, often before the page finished its first read (no sync point
+    // yet, or the discussion not drawn): the beat then waited the slow 30 seconds, and the light beat began some 40 seconds into the visit
+    // (ביצועים ב, measured on staging 15.12.2026). So for the length of one slow beat after the beat starts, it looks again every 5 seconds,
+    // reading nothing, and turns light as soon as it can; a page that still cannot makes the usual read at the same time as before.
+    // Counted in looks, not by the clock (earlyN: -1 = not now)
+    var early = earlyN >= 0 && !fast && !document.hidden && POLL_FAST && RECENT_DAYS && (earlyN + 1) * POLL_FAST < POLL_MS;
+    if (early) { earlyN++; gap = POLL_FAST; }
+    else { if (earlyN > 0 && !fast && !document.hidden) gap = POLL_MS - earlyN * POLL_FAST; earlyN = -1; }
     pollT = setTimeout(function () {
       if (!polling() || !onLive || !meNow) return;
+      if (early) return pollBeat();
       if (!document.hidden) {
         if (fast && inFront() && ++lightBeats % 6) pollLight().catch(function () { onLive(true); });
         else { lightBeats = 0; onLive(true); }
@@ -2253,7 +2262,7 @@
   var BLOCKED_KEY = "ladaat-rt-blocked", BLOCKED_DAYS = 14;
   function blockedBefore() { var at = +storeGet(BLOCKED_KEY) || 0; return at && Date.now() - at < BLOCKED_DAYS * 864e5; }
   function startPolling() {
-    pollBeat();
+    earlyN = 0; pollBeat();
     if (!everLive) { var known = blockedBefore(), wk = String(Math.floor(Date.now() / (7 * 864e5))); storeSet(BLOCKED_KEY, String(Date.now())); if (known && storeGet(BLOCKED_KEY + "-note") === wk) return; storeSet(BLOCKED_KEY + "-note", wk); }
     if (outageLogs >= 5 || !meNow) return;
     if (!everLive && !noteOncePerDay("never live")) return;
