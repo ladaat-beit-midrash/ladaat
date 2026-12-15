@@ -1285,19 +1285,38 @@
     var xs = [];
     threads.forEach(function (t) { t.posts.forEach(function (p) { if (!p.deleted && !p.pending && !isBlocked(p.author)) xs.push({ t: t, p: p }); }); });
     xs.sort(function (a, b) { return b.p.ts - a.p.ts; });
-    xs = xs.slice(0, 40);
     if (!xs.length) return h("div", { class: "panel" }, h("div", { class: "empty", text: "עוד לא נכתבו כאן הודעות." }));
-    return h("div", { class: "panel" }, h("ul", { class: "threads recent-posts" }, xs.map(function (x) {
+    // "פוסטים אחרונים" (Yossi, mockup 29, 15.12.2026): a small blue dot for what was not read, the unread first, a thin line "מכאן נקראו" before the
+    // read ones, and "N לא נקראו" above. "Read" is the site's own read mark of the discussion (state.reads, isNew), so no new table
+    xs.forEach(function (x) { x.fresh = isNew(x.p, keyOf(s, x.t)); });
+    var fresh = xs.filter(function (x) { return x.fresh; }), seen = xs.filter(function (x) { return !x.fresh; });
+    var shown = fresh.slice(0, 60).concat(seen.slice(0, Math.max(0, 40 - fresh.length)));
+    function row(x) {
       var open = function () { go(s.id, x.t.id, x.p.id); };
-      return h("li", null, h("div", { class: "thread-row", role: "button", tabindex: "0", onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+      return h("li", { class: "rp-row" + (x.fresh ? " fresh" : "") }, h("div", { class: "thread-row", role: "button", tabindex: "0", onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+        h("span", { class: "rp-dot", "aria-hidden": "true" }),
         h("span", { class: "t" },
           h("span", { class: "row", style: "gap:8px" },
-            h("b", { text: user(x.p.author).name }),
-            h("span", { class: "where", text: (x.t.kind === "article" ? "במאמר" : "ב" + W("דיון", "חידוש")) + " ״" + snippet(x.t.title, 70) + "״" }),
+            h("b", { class: "rp-title", text: snippet(x.t.title, 90) }),
             h("span", { class: "spacer" }),
             h("span", { class: "where", title: new Date(x.p.ts).toLocaleString("he-IL"), text: ago(x.p.ts) })),
-          h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 220) })))));
-    })));
+          h("span", { class: "where" }, (x.fresh ? "חדש · " : "") + user(x.p.author).name + " · " + (x.t.kind === "article" ? "מאמר" : W("דיון", "חידוש"))),
+          h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 160) })))));
+    }
+    var out = [], cut = false;
+    shown.forEach(function (x) {
+      if (!x.fresh && fresh.length && !cut) { cut = true; out.push(h("li", { class: "rp-cut", "aria-hidden": "true" }, h("span", { text: "מכאן נקראו" }))); }
+      out.push(row(x));
+    });
+    function markAll() {
+      var at = Date.now(); xs.forEach(function (x) { if (x.fresh) (state.reads[state.me] = state.reads[state.me] || {})[keyOf(s, x.t)] = at; });
+      save(); renderMain(); toast("ההודעות סומנו כנקראו");
+    }
+    return h("div", { class: "panel" },
+      h("div", { class: "rp-head" },
+        h("span", { class: "rp-count" + (fresh.length ? "" : " none"), "aria-live": "polite", text: fresh.length ? fresh.length + " לא נקראו" : "הכול נקרא" }),
+        fresh.length ? h("button", { class: "act", type: "button", onclick: markAll }, "סימון הכול כנקרא") : null),
+      h("ul", { class: "threads recent-posts" }, out));
   }
   // the button that leads to "אחרונות" (Moshe 18.11.2026: not a bar and not a switch, one button that brings the member there).
   // Three looks for Moshe to choose from (RECENT_LOOK, config.js recentLook):

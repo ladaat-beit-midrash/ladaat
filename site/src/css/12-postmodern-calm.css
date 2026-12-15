@@ -507,7 +507,10 @@ html.ck-wait [data-ck] { visibility: hidden; }
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
-html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
+/* Moshe 15.12.2026 (mockup 11, 2 with 1): the last line of the body fades softly (04: .body.folded), the line below it has more air, and the word count is small and grey. No gold */
+html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 16px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
+html body .fold-wrap .fold-more small { margin-inline-start: -6px; font: 400 .76rem var(--f-body); color: var(--muted); }
+html body .fold-wrap .fold-more > span, html body .fold-wrap .fold-more > small { flex: none; }
 html body .fold-wrap .fold-more::before, html body .fold-wrap .fold-more::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 html body .fold-wrap .fold-more:hover { color: color-mix(in srgb, var(--accent) 80%, #000); }
 /* a member's address opens Gmail; in the profile a small copy mark beside it turns to ✓ once copied (03b mailWays, Moshe 13.12.2026) */
@@ -784,3 +787,15 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .shared-ask span { color: var(--muted); font-size: .84rem; flex: 1 1 280px; }
 .shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
 .shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+/* "פוסטים אחרונים" (Yossi, mockup 29, 15.12.2026): a small blue dot for what was not read, a thin line "מכאן נקראו" before the read ones, "N לא נקראו" above */
+.rp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 18px 8px; }
+.rp-count { font-size: .84rem; color: var(--accent); font-weight: 500; } .rp-count.none { color: var(--muted); font-weight: 400; }
+.rp-head .act { font-size: .8rem; color: var(--muted); }
+.recent-posts .rp-row .thread-row { align-items: baseline !important; gap: 10px; padding-block: 12px !important; }
+.recent-posts .rp-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; margin-top: .72em; border: 1px solid var(--line); background: transparent; }
+.recent-posts .rp-row.fresh .rp-dot { background: var(--accent); border-color: var(--accent); }
+.recent-posts .rp-title { font-weight: 400 !important; color: var(--muted); }
+.recent-posts .rp-row.fresh .rp-title { font-weight: 600 !important; color: var(--ink); }
+.recent-posts .rp-row .last-msg { color: var(--muted); font-size: .86rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.recent-posts .rp-cut { display: flex; align-items: center; gap: 10px; margin: 6px 18px; font-size: .78rem; color: var(--gilt); }
+.recent-posts .rp-cut::before, .recent-posts .rp-cut::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 45%, transparent); }
