@@ -223,7 +223,7 @@
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
     // an inspiration belongs to the page "השראות", not to בית המדרש: the picture of that page, not the library (Moshe 15.12.2026, contact 869330d1)
-    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? "insp" : "thread"; }
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? (INSP_PAGE && typeof inspHero === "function" ? null : "insp") : "thread"; }   // with the page's own head (15-forum-thread) no second band
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink

@@ -990,7 +990,8 @@
   function onlineList() {
     return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; });
   }
-  function onlineCount() { return onlineList().length; }
+  // the number counts the member himself too, once someone else is here (Yossi 15.12.2026, 8bd5452e: "יש שלש גם אותי, צריך לספור את כולם"); alone, still nothing
+  function onlineCount() { var n = onlineList().length; return n ? n + 1 : 0; }
   // the pointer on the number opens a small quiet panel with their names (Moshe 14.12.2026); the same members the number counts, so the
   // same privacy: only members this member already sees, never the test account
   var onlinePop = null;
@@ -1001,7 +1002,7 @@
     var list = onlineList(); if (!list.length) return;
     var r = e.currentTarget.getBoundingClientRect();
     onlinePop = h("div", { class: "online-pop", role: "tooltip" }, h("b", { text: "באתר עכשיו" }),
-      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); })));
+      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); }).concat(h("li", { text: "אתה" }))));
     document.body.appendChild(onlinePop);
     var w = onlinePop.offsetWidth;
     onlinePop.style.top = Math.round(r.bottom + 6) + "px";

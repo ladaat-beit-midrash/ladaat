@@ -120,8 +120,12 @@ function renderThreadBody(s, t) {
     }
     var canPin = isAdmin();
     var mineT = t.author === state.me;
+    // an inspiration is read under "השראות": its head is the page's own picture with the changing line, and "חזרה" goes to that page, not to the forum's list
+    // (Moshe 15.12.2026, ef2ac7a0: "למה נעלם סבב הציטוטים", bb35b382: "שיפתח בעמוד האמיתי של השראות")
+    var inspPage = INSP_PAGE && t.kind === "inspiration" && typeof inspHero === "function";
     return h("div", { class: "main" },
-      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } , title: "לכל השרשורים ב" + s.name }, "חזרה"),
+      inspPage ? inspHero() : null,
+      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(inspPage ? "__insp" : s.id); } , title: inspPage ? "לכל ההשראות" : "לכל השרשורים ב" + s.name }, "חזרה"),
       // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
       // with the thread's tools at its far (left) end
       wanderBar(s, t),

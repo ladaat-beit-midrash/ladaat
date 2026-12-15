@@ -6810,6 +6810,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     // the AI representative never waits for an answer, and nothing in the member's own private AI chat does (Moshe 18.11.2026): every list
     // built on this (ממתין לתשובתך, its count, the chip, the weekly summary, my day) leaves them out
     if (x.p.author === AI || (typeof isAiChat === "function" && isAiChat(x.s))) return false;
+    // a mark of the member on the message itself (לייק, יישר כח, חידוש, מסכים) is an answer too (Yossi 15.12.2026, 8f44a985); only "צריך עיון" still waits
+    var rx = x.p.reactions || {};
+    if (Object.keys(rx).some(function (e) { return e !== "😮" && (rx[e] || []).indexOf(state.me) !== -1; })) return false;
     return !x.list.some(function (q) { return q.author === state.me && q.ts > x.p.ts; });
   }
   function homeBadge() {
@@ -7919,7 +7922,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   function onlineList() {
     return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; });
   }
-  function onlineCount() { return onlineList().length; }
+  // the number counts the member himself too, once someone else is here (Yossi 15.12.2026, 8bd5452e: "יש שלש גם אותי, צריך לספור את כולם"); alone, still nothing
+  function onlineCount() { var n = onlineList().length; return n ? n + 1 : 0; }
   // the pointer on the number opens a small quiet panel with their names (Moshe 14.12.2026); the same members the number counts, so the
   // same privacy: only members this member already sees, never the test account
   var onlinePop = null;
@@ -7930,7 +7934,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var list = onlineList(); if (!list.length) return;
     var r = e.currentTarget.getBoundingClientRect();
     onlinePop = h("div", { class: "online-pop", role: "tooltip" }, h("b", { text: "באתר עכשיו" }),
-      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); })));
+      h("ul", null, list.map(function (u) { return h("li", { text: u.name }); }).concat(h("li", { text: "אתה" }))));
     document.body.appendChild(onlinePop);
     var w = onlinePop.offsetWidth;
     onlinePop.style.top = Math.round(r.bottom + 6) + "px";
@@ -10014,7 +10018,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
     // an inspiration belongs to the page "השראות", not to בית המדרש: the picture of that page, not the library (Moshe 15.12.2026, contact 869330d1)
-    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? "insp" : "thread"; }
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? (INSP_PAGE && typeof inspHero === "function" ? null : "insp") : "thread"; }   // with the page's own head (15-forum-thread) no second band
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
@@ -10516,7 +10520,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     // drew the whole page again when it came. A read that failed brings the line back (forumListCame), so the press can try again
     var reading = ui.listRead && ui.listRead[s.id] === "reading";
     // "מאז שהיית כאן" (23: backSumEl; Moshe chose proposal 3, 6.12.2026): on the beit midrash, under the picture and above its head
-    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof shareHelpLine === "function" ? shareHelpLine() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
   }
   // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
   // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a
@@ -13314,6 +13318,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
             mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                  : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
             mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null))),
+      // the line "תשובתך עזרה ל…" (share-offer, 46) lives in the personal area, not on the beit midrash page (Moshe 15.12.2026, 68c35b52)
+      mine && typeof shareHelpLine === "function" ? shareHelpLine() : null,
       h("div", { class: "stats" },
         stat(items.length, mine ? "הודעות שכתבת" : "הודעות במרחבים שלך"),
         stat(threadsOpened, W("דיונים שנפתחו", "חידושים שנכתבו")),
@@ -14101,8 +14107,12 @@ function renderThreadBody(s, t) {
     }
     var canPin = isAdmin();
     var mineT = t.author === state.me;
+    // an inspiration is read under "השראות": its head is the page's own picture with the changing line, and "חזרה" goes to that page, not to the forum's list
+    // (Moshe 15.12.2026, ef2ac7a0: "למה נעלם סבב הציטוטים", bb35b382: "שיפתח בעמוד האמיתי של השראות")
+    var inspPage = INSP_PAGE && t.kind === "inspiration" && typeof inspHero === "function";
     return h("div", { class: "main" },
-      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(s.id); } , title: "לכל השרשורים ב" + s.name }, "חזרה"),
+      inspPage ? inspHero() : null,
+      h("button", { class: "back", type: "button", onclick: function () { go.dir = "back"; go(inspPage ? "__insp" : s.id); } , title: inspPage ? "לכל ההשראות" : "לכל השרשורים ב" + s.name }, "חזרה"),
       // Moshe 12.11.2026: the discussion's name comes first; under it one quiet line, who opened it, when and how many answered,
       // with the thread's tools at its far (left) end
       wanderBar(s, t),
@@ -21513,7 +21523,7 @@ function renderThreadBody(s, t) {
         el.appendChild(spoilerEl(inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n")), false));
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]))); }
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, linkLabel(m[7])) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, linkLabel(m[7])) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, linkLabel(m[7])))); }
       else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : (OTZ_LINK.test(m[9]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[9]) ? m[9] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen, text: otzLinkText(m[9]) }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }))); }
       else if (m[10] != null) el.appendChild(inner("span", { class: "sz-s" }, m[10]));
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
@@ -21526,6 +21536,15 @@ function renderThreadBody(s, t) {
       last = re.lastIndex;
     }
     if (last < text.length) appendText(el, noMarks(text.slice(last)));
+  }
+  // the words of a link: bold and underline marks inside them are drawn, never printed as asterisks, and a stray "[" is dropped
+  // (Yossi 15.12.2026, 528c31fc: a link written as **[…** showed "**" in its words, while the preview showed it right)
+  function linkLabel(t) {
+    var f = document.createDocumentFragment(), re = /\*\*([^*\n]+)\*\*|__([^_\n]+)__/g, at = 0, m;
+    function plain(x) { x = noMarks(x).replace(/\[/g, ""); if (x) f.appendChild(document.createTextNode(x)); }
+    while ((m = re.exec(t))) { plain(t.slice(at, m.index)); var w = (m[1] != null ? m[1] : m[2]).replace(/\[/g, ""); if (w.trim()) f.appendChild(h(m[1] != null ? "strong" : "u", { text: w })); else f.appendChild(document.createTextNode(w)); at = re.lastIndex; }
+    plain(t.slice(at));
+    return f.childNodes.length ? f : document.createTextNode(String(t));
   }
   // a marker that found no partner (a stray ** __ or ||) is left out of what is shown, never printed as it is
   function noMarks(s) { return s.replace(/\*{2,}|_{2,}|\|\|/g, ""); }

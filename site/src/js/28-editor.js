@@ -807,7 +807,7 @@
         el.appendChild(spoilerEl(inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n")), false));
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, m[7]) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, m[7]) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, m[7]))); }
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, linkLabel(m[7])) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, linkLabel(m[7])) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, linkLabel(m[7])))); }
       else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : (OTZ_LINK.test(m[9]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[9]) ? m[9] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen, text: otzLinkText(m[9]) }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }))); }
       else if (m[10] != null) el.appendChild(inner("span", { class: "sz-s" }, m[10]));
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
@@ -820,6 +820,15 @@
       last = re.lastIndex;
     }
     if (last < text.length) appendText(el, noMarks(text.slice(last)));
+  }
+  // the words of a link: bold and underline marks inside them are drawn, never printed as asterisks, and a stray "[" is dropped
+  // (Yossi 15.12.2026, 528c31fc: a link written as **[…** showed "**" in its words, while the preview showed it right)
+  function linkLabel(t) {
+    var f = document.createDocumentFragment(), re = /\*\*([^*\n]+)\*\*|__([^_\n]+)__/g, at = 0, m;
+    function plain(x) { x = noMarks(x).replace(/\[/g, ""); if (x) f.appendChild(document.createTextNode(x)); }
+    while ((m = re.exec(t))) { plain(t.slice(at, m.index)); var w = (m[1] != null ? m[1] : m[2]).replace(/\[/g, ""); if (w.trim()) f.appendChild(h(m[1] != null ? "strong" : "u", { text: w })); else f.appendChild(document.createTextNode(w)); at = re.lastIndex; }
+    plain(t.slice(at));
+    return f.childNodes.length ? f : document.createTextNode(String(t));
   }
   // a marker that found no partner (a stray ** __ or ||) is left out of what is shown, never printed as it is
   function noMarks(s) { return s.replace(/\*{2,}|_{2,}|\|\|/g, ""); }

@@ -754,6 +754,8 @@
             mine ? h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "profile" }); } }, "עריכת הפרופיל")
                  : h("button", { class: "btn sm", type: "button", onclick: function () { dmWith(id); } }, "שליחת הודעה פרטית"),
             mine && LIVE ? h("button", { class: "btn quiet sm", type: "button", onclick: signOutNow }, "יציאה מהחשבון") : null))),
+      // the line "תשובתך עזרה ל…" (share-offer, 46) lives in the personal area, not on the beit midrash page (Moshe 15.12.2026, 68c35b52)
+      mine && typeof shareHelpLine === "function" ? shareHelpLine() : null,
       h("div", { class: "stats" },
         stat(items.length, mine ? "הודעות שכתבת" : "הודעות במרחבים שלך"),
         stat(threadsOpened, W("דיונים שנפתחו", "חידושים שנכתבו")),
