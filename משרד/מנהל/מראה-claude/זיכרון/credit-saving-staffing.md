@@ -13,3 +13,5 @@ For every choice (wake a veteran archived department, open a new worker, split o
 **Why:** credit saving is Moshe's top demand, but he explicitly does not want quality sacrificed for it.
 
 **How to apply:** before each delegation compare the options by cost; the manager can close his own app sessions/workers when cheaper, and leaves them open when their context will be reused. See [[manager-only-channel]].
+
+14.12.2026 Moshe, general: "אל תבזבז קרדיטים על דברים שהם לא חשובים... תמונות, בדיקות, שטויות". Invest only in what matters now; focused, quality work. Skip extra screenshots, repeat checks, side scans and nice-to-haves; one predeploy per batch, not per fix. Whatever isn't important now: don't do it.

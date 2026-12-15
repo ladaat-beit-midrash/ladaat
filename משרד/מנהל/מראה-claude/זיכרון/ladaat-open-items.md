@@ -81,3 +81,9 @@ Related: [[manager-only-channel]], [[ladaat-zero-cost-model]].
 - 6.12 (סריקת צוות המודלים): בעתיד, לפני 500 חברים, להחליף את האזנת realtime של כל חבר לכל הטבלאות בלי מסנן (site/db.js:2149) בשידור לפי מקום או במסנן לפי חבר. זה עומס RLS כבד. לא דחוף ב-26 חברים.
 
 14.12.2026 - Moshe asked to be reminded later (not now): (a) GitHub two-factor authentication before entering the backup keys; (b) check the Cerebras account billing tab (402, balance used up; our code has no auto-charge). He said he'd enter the GitHub backup keys "tomorrow" (14-15.12).
+
+14.12.2026: DONE — GitHub backup secrets entered by Moshe (BACKUP_PASSPHRASE, SUPABASE_ACCESS_TOKEN = scoped token "github-backup", live project only, DB read-write + API keys read, never expires). Manual run #8 passed (5m13s). Still to remind: GitHub 2FA (Google sign-in now linked), Cerebras billing.
+
+**15.12.2026, Moshe: "השאר אחר כך נטפל ונראה. תזכיר."** Remind later (not now): (3) greeting a member who is online, "הי, ערב טוב" (mockups ready from Nov); (4) the 8 forum-revival ideas; (6) "ספר פתוח", two columns, as a settings option; (7) explanation booklet awaiting final OK; (10) spirit guidelines v2 (28 items) awaiting his reading. Started now: 1 contacts+errors (local_fb72253f), 5 resume-point (local_d8e0777c), 8 DB indexes + 9 NetFree live (perf local_09b8a1fb), hover card (local_3c1beea5).
+
+15.12.2026 night: Moshe said "אכן" to: tomorrow propose gentle ways to move conversation from private chats (77%) to the open beit midrash, and to bring back quiet members (יהונתן, ישראל, יואל).
