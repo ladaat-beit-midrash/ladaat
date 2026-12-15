@@ -5326,12 +5326,15 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 .greet-card .gr-back:disabled { opacity: .55; cursor: default; }
 @keyframes gr-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 .online-pop { pointer-events: auto; }
-.online-pop li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.online-pop { max-width: 270px; }
+.online-pop li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 24px; }
+.online-pop li > span:first-child { white-space: nowrap; }
 .online-pop .gr-slot { display: inline-flex; align-items: center; flex: none; }
+.online-pop .gr-slot.open { flex: 1 1 100%; padding-bottom: 4px; }
 .online-pop .gr-open { border: 0; background: none; padding: 0 2px; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
 .online-pop .gr-open:hover, .online-pop .gr-open:focus-visible { color: var(--accent); }
 .online-pop .gr-done { font-size: .74rem; color: var(--muted); }
-.online-pop .gr-choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.online-pop .gr-choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
 .online-pop .gr-tag { font: inherit; font-size: .74rem; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); cursor: pointer; }
 .online-pop .gr-tag:hover, .online-pop .gr-tag:focus-visible { color: var(--accent); font-weight: 700; border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .greet-card { animation: none; transition: none; } }
@@ -26924,10 +26927,11 @@ function renderThreadBody(s, t) {
       box.replaceChildren(greetRecent(u.id) ? h("span", { class: "gr-done", text: "נשלחה" }) : h("button", { type: "button", class: "gr-open", text: "ברכה", "aria-label": "שליחת ברכה ל" + u.name, onclick: function (e) { e.stopPropagation(); choose(); } }));
     }
     function choose() {
+      box.classList.add("open");
       box.replaceChildren(h("span", { class: "gr-choices", role: "group", "aria-label": "נוסח הברכה" }, greetChoices().map(function (k) {
         return h("button", { type: "button", class: "gr-tag", text: GREET_TEXT[k], onclick: function (e) {
           e.stopPropagation(); box.replaceChildren(h("span", { class: "gr-done", text: "…" }));
-          greetSend(u.id, k, function (res) { if (res !== "ok") toast(greetNote(res, u.name.split(" ")[0])); word(); });
+          greetSend(u.id, k, function (res) { if (res !== "ok") toast(greetNote(res, u.name.split(" ")[0])); box.classList.remove("open"); word(); });
         } });
       })));
     }
@@ -26949,12 +26953,14 @@ function renderThreadBody(s, t) {
     if (!u || u.id === AI || isBlocked(u.id) || quietNow()) return;
     if (greetCard) { greetCard.remove(); greetCard = null; }
     clearTimeout(greetTimer);
-    var back = h("button", { type: "button", class: "gr-back", text: "להחזיר ברכה", onclick: function (e) {
+    // no button to answer a greeting that is itself an answer, or a member this member greeted in the last 3 hours (the server would refuse)
+    var canBack = g.kind !== "back" && !greetRecent(u.id);
+    var back = !canBack ? null : h("button", { type: "button", class: "gr-back", text: "להחזיר ברכה", onclick: function (e) {
       e.stopPropagation(); back.disabled = true;
       greetSend(u.id, "back", function (res) { toast(greetNote(res, u.name.split(" ")[0])); greetClose(); });
     } });
     var card = greetCard = h("div", { class: "greet-card", role: "status", "aria-live": "polite", onclick: greetClose },
-      h("div", { class: "gr-name", text: u.name }), h("div", { class: "gr-text", text: GREET_TEXT[g.kind] }), h("div", { class: "gr-act" }, back));
+      h("div", { class: "gr-name", text: u.name }), h("div", { class: "gr-text", text: GREET_TEXT[g.kind] }), canBack ? h("div", { class: "gr-act" }, back) : null);
     document.body.appendChild(card);
     var arm = function () { clearTimeout(greetTimer); greetTimer = setTimeout(function () { if (greetCard === card) greetClose(); }, GREET_SHOW_MS); };
     card.addEventListener("mouseenter", function () { clearTimeout(greetTimer); });

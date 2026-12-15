@@ -43,10 +43,11 @@
       box.replaceChildren(greetRecent(u.id) ? h("span", { class: "gr-done", text: "נשלחה" }) : h("button", { type: "button", class: "gr-open", text: "ברכה", "aria-label": "שליחת ברכה ל" + u.name, onclick: function (e) { e.stopPropagation(); choose(); } }));
     }
     function choose() {
+      box.classList.add("open");
       box.replaceChildren(h("span", { class: "gr-choices", role: "group", "aria-label": "נוסח הברכה" }, greetChoices().map(function (k) {
         return h("button", { type: "button", class: "gr-tag", text: GREET_TEXT[k], onclick: function (e) {
           e.stopPropagation(); box.replaceChildren(h("span", { class: "gr-done", text: "…" }));
-          greetSend(u.id, k, function (res) { if (res !== "ok") toast(greetNote(res, u.name.split(" ")[0])); word(); });
+          greetSend(u.id, k, function (res) { if (res !== "ok") toast(greetNote(res, u.name.split(" ")[0])); box.classList.remove("open"); word(); });
         } });
       })));
     }
@@ -68,12 +69,14 @@
     if (!u || u.id === AI || isBlocked(u.id) || quietNow()) return;
     if (greetCard) { greetCard.remove(); greetCard = null; }
     clearTimeout(greetTimer);
-    var back = h("button", { type: "button", class: "gr-back", text: "להחזיר ברכה", onclick: function (e) {
+    // no button to answer a greeting that is itself an answer, or a member this member greeted in the last 3 hours (the server would refuse)
+    var canBack = g.kind !== "back" && !greetRecent(u.id);
+    var back = !canBack ? null : h("button", { type: "button", class: "gr-back", text: "להחזיר ברכה", onclick: function (e) {
       e.stopPropagation(); back.disabled = true;
       greetSend(u.id, "back", function (res) { toast(greetNote(res, u.name.split(" ")[0])); greetClose(); });
     } });
     var card = greetCard = h("div", { class: "greet-card", role: "status", "aria-live": "polite", onclick: greetClose },
-      h("div", { class: "gr-name", text: u.name }), h("div", { class: "gr-text", text: GREET_TEXT[g.kind] }), h("div", { class: "gr-act" }, back));
+      h("div", { class: "gr-name", text: u.name }), h("div", { class: "gr-text", text: GREET_TEXT[g.kind] }), canBack ? h("div", { class: "gr-act" }, back) : null);
     document.body.appendChild(card);
     var arm = function () { clearTimeout(greetTimer); greetTimer = setTimeout(function () { if (greetCard === card) greetClose(); }, GREET_SHOW_MS); };
     card.addEventListener("mouseenter", function () { clearTimeout(greetTimer); });

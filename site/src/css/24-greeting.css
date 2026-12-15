@@ -12,12 +12,15 @@
 .greet-card .gr-back:disabled { opacity: .55; cursor: default; }
 @keyframes gr-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 .online-pop { pointer-events: auto; }
-.online-pop li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.online-pop { max-width: 270px; }
+.online-pop li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 24px; }
+.online-pop li > span:first-child { white-space: nowrap; }
 .online-pop .gr-slot { display: inline-flex; align-items: center; flex: none; }
+.online-pop .gr-slot.open { flex: 1 1 100%; padding-bottom: 4px; }
 .online-pop .gr-open { border: 0; background: none; padding: 0 2px; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
 .online-pop .gr-open:hover, .online-pop .gr-open:focus-visible { color: var(--accent); }
 .online-pop .gr-done { font-size: .74rem; color: var(--muted); }
-.online-pop .gr-choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.online-pop .gr-choices { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; }
 .online-pop .gr-tag { font: inherit; font-size: .74rem; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--ink); cursor: pointer; }
 .online-pop .gr-tag:hover, .online-pop .gr-tag:focus-visible { color: var(--accent); font-weight: 700; border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .greet-card { animation: none; transition: none; } }
