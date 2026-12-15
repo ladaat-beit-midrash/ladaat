@@ -1,0 +1,92 @@
+# לדעת · the weekly and monthly scripts without a model (Moshe 15.12.2026): the database tests on staging (Wednesday), the restore
+# test of the latest nightly backup into staging (the 2nd of the month), and the reminder to prepare Moshe's weekly summary (Sunday).
+# A model runs only when something failed: site/tools/ci-run.js writes office_tasks then. Never touches the live site's data
+# (only reads quiet_windows, and writes office_tasks / office_health).
+# Repo secrets: SUPABASE_ACCESS_TOKEN and BACKUP_PASSPHRASE (the backup's), LADAAT_SECRETS_STAGING_B64 and
+# LADAAT_SECRETS_STAGING_ACCOUNTS_B64 (the same as deploy.yml).
+name: weekly
+
+on:
+  schedule:
+    - cron: "0 7 * * 3"    # Wednesday: database tests on staging
+    - cron: "0 8 2 * *"    # the 2nd of the month: restore test
+    - cron: "0 17 * * 0"   # Sunday 19:00 in Israel in the winter: the weekly summary
+  workflow_dispatch:
+    inputs:
+      job:
+        description: "which one"
+        type: choice
+        options: [staging-tests, restore-test, summary]
+        default: staging-tests
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: weekly
+  cancel-in-progress: false
+
+env:
+  SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+
+jobs:
+  staging-tests:
+    if: github.event.schedule == '0 7 * * 3' || inputs.job == 'staging-tests'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Setup (dependencies and the staging secrets files)
+        env:
+          LADAAT_SECRETS_STAGING_B64: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
+          LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
+        run: bash site/cloud-setup.sh
+      - run: node site/tools/ci-run.js --task ladaat-weekly-staging-tests --title "בדיקות SQL השבועיות בסביבת הניסיון" --lock -- site/tools/staging/weekly.js
+      - if: always()
+        run: rm -f site/secrets*
+
+  restore-test:
+    if: github.event.schedule == '0 8 2 * *' || inputs.job == 'restore-test'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Setup (dependencies and the staging secrets files)
+        env:
+          LADAAT_SECRETS_STAGING_B64: ${{ secrets.LADAAT_SECRETS_STAGING_B64 }}
+          LADAAT_SECRETS_STAGING_ACCOUNTS_B64: ${{ secrets.LADAAT_SECRETS_STAGING_ACCOUNTS_B64 }}
+        run: bash site/cloud-setup.sh
+      - name: The latest nightly backup, opened outside the checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          d="${{ runner.temp }}/restore"; mkdir -p "$d"
+          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly-backup.yml --status success -L 1 --json databaseId -q '.[0].databaseId')
+          gh run download "$id" -R "$GITHUB_REPOSITORY" -p 'backup-*' -D "$d" || { node site/tools/ci-run.js --task ladaat-monthly-restore-test --title "בדיקת שחזור" --send "בדיקת שחזור: אין גיבוי מוצלח להוריד מ-GitHub"; exit 1; }
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BACKUP_PASSPHRASE -in "$d"/backup-*/backup.tar.gz.enc | tar -xz -C "$d"
+      - name: Restore into staging and compare
+        env:
+          LADAAT_BACKUPS: ${{ runner.temp }}/restore
+        run: node site/tools/ci-run.js --task ladaat-monthly-restore-test --title "בדיקת השחזור החודשית" --lock --brief -- site/tools/staging/restore-test.js
+      - if: always()
+        run: rm -rf "${{ runner.temp }}/restore" site/secrets*
+
+  summary:
+    if: github.event.schedule == '0 17 * * 0' || inputs.job == 'summary'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - run: >-
+          node site/tools/ci-run.js --task ladaat-weekly-summary --title "תזכורת לסיכום השבועי" --send "הגיע זמן הסיכום השבועי למשה (משה אישר ב-27.11). שורה אחת לכל מחלקה: מה נעשה השבוע, מה עלה לאתר, ומה תקוע. המקורות: git log --since=7.days, דוחות המסירה ב-משרד/מנהל/העברה/, משרד/סיכומים/דופק-משימות.md, וענפי cloud/* של משימות הענן מהשבוע. קצר, ממוספר, בעברית."

@@ -130,6 +130,35 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { 
 function lockHolder() {
   try { const j = JSON.parse(fs.readFileSync(LOCK, "utf8")); return j && alive(j.pid) && Date.now() - j.at < (j.max || 20 * 60 * 1000) + 60000 ? j : null; } catch (e) { return null; }
 }
+// the lock on staging itself (15.12.2026): the same staging is driven by this computer, by GitHub's nightly run and by cloud sessions,
+// and a file on one machine does not stop the others. One row in ci.lock on the staging database (the wipe of a restore test leaves the
+// ci schema). Taken after the local lock, released when the process ends, and it expires by itself after the run's limit. If staging
+// does not answer, or there is no staging key, the run goes on with the local lock only, and says so.
+async function takeStagingLock(ms, what) {
+  let api; try { api = require("../staging/api.js"); } catch (e) { return; }
+  const who = (process.env.GITHUB_ACTIONS ? "github" : require("os").hostname()) + " " + process.pid + " " + Math.random().toString(36).slice(2, 8);
+  const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
+  const take = "insert into ci.lock (id, who, what, until) values (1, " + lit(who) + ", " + lit(what) + ", now() + interval '" + Math.ceil(ms / 1000 + 60) + " seconds') " +
+    "on conflict (id) do update set who = excluded.who, what = excluded.what, until = excluded.until where ci.lock.until < now() returning who";
+  const started = Date.now();
+  let said = false;
+  try {
+    await api.sql(api.STAGING, "create schema if not exists ci; create table if not exists ci.lock (id int primary key, who text, what text, until timestamptz)");
+    for (;;) {
+      if ((await api.sql(api.STAGING, take)).length) break;
+      if (Date.now() - started > 25 * 60 * 1000) throw Object.assign(new Error("אתר הבדיקה תפוס בידי ריצה אחרת (מחשב או GitHub) כבר 25 דקות"), { busy: true });
+      if (!said) { console.log("אתר הבדיקה תפוס עכשיו בידי ריצה אחרת (מחשב או GitHub). מחכה…"); said = true; }
+      await new Promise((r) => setTimeout(r, 15000));
+    }
+  } catch (e) {
+    if (e.busy) throw e;
+    console.log("שים לב: אין נעילה על אתר הבדיקה עצמו (" + String(e.message).slice(0, 120) + "). ממשיכים עם הנעילה המקומית");
+    return;
+  }
+  const release = "const a=require(process.argv[1]);a.sql(a.STAGING,process.argv[2]).catch(()=>{})";
+  process.on("exit", () => { try { require("child_process").spawnSync(process.execPath, ["-e", release, require.resolve("../staging/api.js"), "delete from ci.lock where who = " + lit(who)], { timeout: 20000 }); } catch (e) {} });
+}
+
 async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
   // the runs that site\tools\e2e\predeploy.js starts side by side: it holds the lock for all of them (27.11.2026)
   if (process.env.E2E_LOCK_HELD === "1") return;
@@ -152,6 +181,7 @@ async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
   process.on("exit", free);
   ["SIGINT", "SIGTERM", "SIGBREAK"].forEach((s) => process.on(s, () => process.exit(1)));
   if (said) console.log("הריצה הקודמת הסתיימה. מתחילים.");
+  await takeStagingLock(LIMIT_MS, what);
 }
 
 

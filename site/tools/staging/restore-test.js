@@ -49,8 +49,10 @@ function note(line, ok) {
   // 4. staging's own test people come back (the demo writes only its own rows)
   const demo = await sql(STAGING, fs.readFileSync(path.join(__dirname, "demo.sql"), "utf8")).then(() => "", (e) => " · ההדגמה לא נטענה: " + e.message.slice(0, 80));
   const acc = path.join(ROOT, "site", "secrets-staging-accounts.json");
-  if (fs.existsSync(acc)) fs.unlinkSync(acc);
+  // the file is kept, so the accounts come back with the same passwords (accounts.js); the guest too, when there was one
   const people = run([path.join(__dirname, "accounts.js"), "people"]);
+  let guest = false; try { guest = JSON.parse(fs.readFileSync(acc, "utf8")).some((x) => x.role === "guest"); } catch (e) {}
+  if (guest) run([path.join(__dirname, "accounts.js"), "guest"]);
   // 5. the line
   const ok = counted && !broken.length && load.status === 0;
   note("גיבוי " + name + (age > 2 ? " (בן " + Math.round(age) + " ימים!)" : "") + " · " +
