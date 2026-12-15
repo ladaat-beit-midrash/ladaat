@@ -60,7 +60,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const rows = await sql(STAGING, `select rule_score, n_sources, q_type, f_q, f_long, model_fit from share_offers where space_id = '${SP}'`);
     console.log("  שורה במסד: " + JSON.stringify(rows));
     if (rows.length !== 1) fail("אמורה להיות הצעה אחת במסד, יש " + rows.length);
-    await pm.addStyleTag({ content: "#key-note { display: none !important }" }); await pm.locator(".share-offer").first().scrollIntoViewIfNeeded(); await wait(500); await pm.screenshot({ path: path.join(OUT, "א-הצעה-בצ׳אט.png") });
+    await pm.addStyleTag({ content: "#key-note, #shared-ask { display: none !important }" }); await pm.locator(".share-offer").first().scrollIntoViewIfNeeded(); await wait(500); await pm.screenshot({ path: path.join(OUT, "א-הצעה-בצ׳אט.png") });
     await pm.locator(".share-offer button:text-is('להעביר')").click();
     await wait(1500);
     const waitTxt = await pm.locator(".share-offer").first().innerText().catch(() => "");
