@@ -690,7 +690,7 @@ async function runAll(tests) {
     };
     const NUM = (f) => +f.match(/update-(\d+)/)[1];
     const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
-    const BENIGN = /schema \\?"cron\\?" does not exist|cannot change return type of existing function/;   // the API answers with the quotes escaped (\")
+    const { repointLive, BENIGN } = require("./repoint-live");
     const pass = async (label) => {
       let ok = 0, failed = [];
       for (const f of AFTER) {
@@ -704,6 +704,9 @@ async function runAll(tests) {
     await reads("אחרי ההחלה הראשונה");
     await pass("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
     await reads("אחרי ההחלה השנייה");
+    // the updates bring back the *_call functions that point at the LIVE project: they must point at staging again, as at the end of weekly.js
+    try { console.log("עובר  פונקציות ה-call מכוונות שוב לאתר הניסיון (" + (await repointLive()) + ")"); }
+    catch (e) { bad++; console.log("נכשל  הכוונה מחדש של פונקציות ה-call לאתר הניסיון\n       " + e.message.slice(0, 200)); }
     bad += await runAll(T58);
   }
   else throw new Error("איזה עדכון? 54, 57, 58, 61, או order");
