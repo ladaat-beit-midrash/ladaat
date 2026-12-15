@@ -165,18 +165,21 @@ begin
 end $$;
 
 -- מה שפתוח עכשיו אצל החבר: [{id, space_id, role, state}]. state: ask (השואל מחליט), wait (השואל הסכים, מחכה לצד השני), theirs (הצד השני מחליט), edit (שניהם הסכימו, השואל עורך), done (פורסם)
+drop function if exists public.share_offer_mine();
 create or replace function public.share_offer_mine()
-returns table (id uuid, space_id uuid, role text, state text, created_at timestamptz, thread_id text)
+returns table (id uuid, space_id uuid, role text, state text, created_at timestamptz, thread_id text, msg_id uuid)
 language sql stable security definer set search_path = public as $$
-  select o.id, o.space_id, case when o.asker = auth.uid() then 'asker' else 'other' end,
-    case when o.asker = auth.uid() then
-           case when o.published then 'done' when o.asker_choice is null and now() <= o.expires_at then 'ask'
-                when o.asker_choice = 'agree' and o.other_choice is null and now() <= o.asker_decided_at + interval '48 hours' then 'wait'
-                when o.asker_choice = 'agree' and o.other_choice = 'agree' and now() <= o.other_decided_at + interval '48 hours' then 'edit' end
-         else case when o.asker_choice = 'agree' and o.other_choice is null and now() <= o.asker_decided_at + interval '48 hours' then 'theirs' end end,
-    o.created_at, o.thread_id
-  from public.share_offers o
-  where not o.shadow and (o.asker = auth.uid() or o.other = auth.uid()) and o.created_at > now() - interval '10 days'
+  select z.* from (
+    select o.id, o.space_id, case when o.asker = auth.uid() then 'asker' else 'other' end as role,
+      case when o.asker = auth.uid() then
+             case when o.published then 'done' when o.asker_choice is null and now() <= o.expires_at then 'ask'
+                  when o.asker_choice = 'agree' and o.other_choice is null and now() <= o.asker_decided_at + interval '48 hours' then 'wait'
+                  when o.asker_choice = 'agree' and o.other_choice = 'agree' and now() <= o.other_decided_at + interval '48 hours' then 'edit' end
+           else case when o.asker_choice = 'agree' and o.other_choice is null and now() <= o.asker_decided_at + interval '48 hours' then 'theirs' end end as state,
+      o.created_at, o.thread_id, o.msg_id
+    from public.share_offers o
+    where not o.shadow and (o.asker = auth.uid() or o.other = auth.uid()) and o.created_at > now() - interval '10 days'
+  ) z where z.state is not null
 $$;
 
 -- ממלא את התוצאה אחרי פרסום (תגובות של אחרים ב-7 הימים הראשונים), מקבץ הצעות ישנות מ-180 יום, ומעדכן משקלים וסף.

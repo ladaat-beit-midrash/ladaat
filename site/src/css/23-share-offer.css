@@ -29,3 +29,8 @@
 .help-line .help-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .help-line .help-open:hover { color: var(--accent); }
 .help-line .score { font-family: var(--f-display); font-size: .82rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
+/* בפתיחה של בית המדרש (תמונה כהה): הצבעים של השורה הקיימת ״לפני שבאת״ */
+.home-hero p.help-line { margin-top: 6px; font-size: .95rem; color: rgb(255 255 255 / .9) !important; }
+.home-hero .help-line .help-open { color: #fff; }
+.home-hero .help-line .help-open:hover { color: #fff; text-decoration: underline; }
+.home-hero .help-line .score { color: rgb(244 236 218); font-size: .9rem; border-inline-start-color: rgb(214 182 120 / .9); }
