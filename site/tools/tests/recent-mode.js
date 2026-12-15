@@ -28,8 +28,13 @@ const rpcs = {
   threads_active_since: (a, db) => { const act = new Set(db.posts.filter((p) => p.thread_id && p.created_at >= a.since).map((p) => p.thread_id)); return db.threads.filter((t) => t.created_at >= a.since || t.pinned || act.has(t.id)); },
   reactions_since: (a, db) => { const ok = new Set(db.posts.filter((p) => p.created_at >= a.since).map((p) => p.id)); return db.reactions.filter((r) => ok.has(r.post_id)); },
 };
+// "יש שינוי?" (update-263, ביצועים 15.12.2026): the same answer as the database's changes_since, from the in-memory tables. A case that
+// passes extra.probe gets it; every other case runs without it, the way db.js works before update-263 (the function is "not there")
+const probeRpc = { changes_since: (a, db) => { const after = (rows, k) => (rows || []).some((r) => r[k || "updated_at"] > a.p_from);
+  return { posts: after(db.posts), threads: after(db.threads), reactions: after(db.reactions), notifications: after(db.notifications),
+    gone: after(db.deleted_rows, "at"), access: after(db.access_changes, "at"), settings: after(db.settings), site_texts: after(db.site_texts) }; } };
 function site(T, days = 90, fast = 1, extra = {}) {
-  const rest = fakeRest(T, rpcs), redraws = [];
+  const rest = fakeRest(T, extra.probe ? Object.assign({}, rpcs, probeRpc) : rpcs), redraws = [];
   // fast > 1: the page's own waits pass that many times quicker (minutes of retries in a test that lasts a moment)
   const wait = fast > 1 ? (fn, ms) => setTimeout(fn, (ms || 0) / fast) : setTimeout;
   // clock.off moves the page's clock forward (an hour away), and only Date.now: rows keep their own times
@@ -223,6 +228,34 @@ const CASES = {
     const now2 = DB.current();
     assert.strictEqual(now2, st, "השתנה במקום");
     assert(now2.spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה בקריאה קלה"));
+  },
+  "יש שינוי? (update-263): חיבור חסום וצ'אט מול העיניים, הודעה חדשה מגיעה במקום, ובפעימה שקטה רק שאלה אחת": async () => {
+    const w = world(), { DB, rest } = site(w.T, 90, 1000, { liveInPlace: true, probe: true }); const st = await DB.load(ME); DB.remember(st);
+    DB.inFront = () => true;
+    rest.client.liveCut = true;
+    let full = 0, light = 0; DB.live((f) => { if (f) full++; else light++; });
+    await until(() => rest.calls.some((c) => c.table === "client_errors" && /reading every 30s/.test(c.payload.message)));
+    const fullThen = full, at = new Date(now + 5000).toISOString();
+    w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה אחרי שאלה אחת", created_at: at, updated_at: at });
+    await until(() => light >= 1);
+    assert(light >= 1, "נקרא בקריאה קלה");
+    assert(full - fullThen <= 5, "קריאות מלאות רק כל שישית: " + (full - fullThen));
+    assert(DB.current().spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "הגיעה אחרי שאלה אחת"), "ההודעה הגיעה");
+    // nothing changes now: the beats ask the one question, and read no list of changes (deleted_rows, access_changes) at all
+    const b = rest.stats.byTable, del0 = b.deleted_rows || 0, acc0 = b.access_changes || 0, q0 = b["rpc:changes_since"] || 0;
+    const asked = () => (rest.stats.byTable["rpc:changes_since"] || 0) > q0 * 1 + 3 * Buffer.byteLength(JSON.stringify(probeRpc.changes_since({ p_from: "" }, w.T)));
+    assert(await until(asked, 8000), "הפעימות שואלות ״יש שינוי?״");
+    assert.strictEqual(rest.stats.byTable.deleted_rows || 0, del0, "בפעימה שקטה לא נקראת רשימת המחיקות");
+    assert.strictEqual(rest.stats.byTable.access_changes || 0, acc0, "בפעימה שקטה לא נקראת רשימת שינויי הגישה");
+  },
+  "יש שינוי? (update-263): חיבור חי פועל אבל הודעה נשמטה, והבדיקה של כל דקה מביאה אותה": async () => {
+    const w = world(), { DB } = site(w.T, 90, 1000, { liveInPlace: true, probe: true }); const st = await DB.load(ME); DB.remember(st);
+    let light = 0; DB.live((f) => { if (!f) light++; });
+    const at = new Date(now + 5000).toISOString();
+    w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "נשמטה ונמצאה", created_at: at, updated_at: at });
+    await until(() => light >= 1);
+    assert(light >= 1, "הבדיקה רצה");
+    assert(DB.current().spaces.find((s) => s.kind === "chat").messages.some((p) => p.text === "נשמטה ונמצאה"));
   },
   "חיבור חי פועל אבל הודעה נשמטה בדרך: קריאת הביטחון של כל דקה מביאה אותה, במקום": async () => {
     const w = world(), { DB } = site(w.T, 90, 1000, { liveInPlace: true }); const st = await DB.load(ME); DB.remember(st);

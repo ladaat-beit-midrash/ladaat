@@ -161,8 +161,10 @@
     reads: { key: ["member_id", "key"], read: "member", live: true },
     follows: { key: ["member_id", "thread_id"], read: "member" },
     credit_balances: { key: ["member_id"], read: "member", live: true },
-    site_texts: { key: ["key"], read: "member", live: true },
-    settings: { key: ["key"], read: "member", live: true },
+    // rare (ביצועים, 15.12.2026, update-263): they change a few times a week, so they are not on the live connection; the light read's
+    // one question, changes_since(), says when they changed, and then only they are read again. Before update-263 they stay live.
+    site_texts: { key: ["key"], read: "member", live: true, rare: true },
+    settings: { key: ["key"], read: "member", live: true, rare: true },
     contacts: { key: ["id"], read: "member", live: true },
     purchases: { key: ["id"], read: "member", live: true },
     ai_usage: { key: ["id"], read: "member", live: true },
@@ -2153,14 +2155,17 @@
   // in place), and anything the connection dropped arrives within that minute. config.js liveNetSeconds; 0 turns it off.
   // With many online the minute grows (one more minute for every 50 present, up to 4), so the site's reads and its traffic (5GB a month on
   // the free plan) do not grow with every member who joins; a dropped message still arrives within those minutes.
-  var NET_MS = (cfg.liveNetSeconds != null ? Math.max(0, +cfg.liveNetSeconds) : 60) * 1000, netT = null, onlineNow = 0;
+  // A connection that has been up for 5 minutes without falling is trusted more: its check is every 2 minutes, not every minute
+  // (ביצועים, 15.12.2026). A page whose connection is blocked or fell does not use this beat at all: it reads by pollBeat, as fast as before.
+  var NET_MS = (cfg.liveNetSeconds != null ? Math.max(0, +cfg.liveNetSeconds) : 60) * 1000, netT = null, onlineNow = 0, liveSince = 0;
+  function netCalm() { return liveSince && Date.now() - liveSince > 5 * 60000 ? 2 : 1; }
   function netBeat() {
     clearTimeout(netT);
     if (!NET_MS || !RECENT_DAYS) return;
     netT = setTimeout(function () {
       if (meNow && raw && syncPoint && !liveDown && !document.hidden && !loading) pollLight().catch(function () {});
       netBeat();
-    }, NET_MS * Math.min(4, Math.max(1, onlineNow / 50)) * (0.8 + Math.random() * 0.4));
+    }, NET_MS * Math.max(netCalm(), Math.min(4, Math.max(1, onlineNow / 50))) * (0.8 + Math.random() * 0.4));
   }
   // The free plan holds 200 live connections at once. A page left in the background gives its place back: after 3 minutes hidden the channel
   // is closed, and coming back to the page opens it again and reads what changed meanwhile (as any return after 2 minutes already did).
@@ -2182,15 +2187,34 @@
   // once and tries the connection again every few minutes
   var rtFull = false, FULL_RE = /too.?many|limit.?reached|rate.?limit|max.?concurrent|capacity/i;
   // the light read: what changed since the page's sync point, into raw and into the state in place (current), and drawn
+  // ״יש שינוי?״ (ביצועים, 15.12.2026, update-263): one light question first, changes_since(), with the member's own reading rules; then
+  // only the tables it names are read, as before. Most beats end after that one question (before: about 6 queries every beat). If the
+  // function is not there yet, probeOk turns false and the beat reads as before, and the rare tables go back on the live connection.
+  var probeOk = true;
+  async function changesSince(from) {
+    if (!probeOk) return null;
+    var r = await sb.rpc("changes_since", { p_from: from });
+    if (!r.error) return r.data || {};
+    if (/changes_since|PGRST202|42883|schema cache/i.test(String(r.error.code || "") + " " + String(r.error.message || ""))) { probeOk = false; return null; }
+    throw r.error;
+  }
+  var RARE = defNames(function (d) { return d.rare; });
   async function pollLight() {
     var from = syncPoint;
     if (!from || !raw) return onLive(true);
-    if ((await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { needFull = true; dropHeld = true; return onLive(true); }
-    var big = Object.keys(DELTA_TABLES), any = false;
+    var ch = await changesSince(from);
+    if (ch ? ch.access : (await one(sb.from("access_changes").select("id").gt("at", from).limit(1))).length) { needFull = true; dropHeld = true; return onLive(true); }
+    var big = Object.keys(DELTA_TABLES).filter(function (t) { return !ch || ch[t]; }), any = false;
+    // a rare table that changed is read whole (a few rows) and patched; a row removed from it goes with the next full read
+    var rare = ch ? RARE.filter(function (t) { return ch[t] && raw[t]; }) : [];
+    if (rare.length) {
+      var rows = await Promise.all(rare.map(function (t) { return one(sb.from(t).select("*")); }));
+      rare.forEach(function (t, i) { rows[i].forEach(function (row) { if (patch(t, row)) { any = true; wholeBuild = true; } }); noteSync(rows[i]); });
+    }
     var changed = await Promise.all(big.map(function (t) {
       return keysetAll(function () { return sb.from(t).select("*").gt("updated_at", from); }, ["updated_at"].concat(KEYS[t]));
     }));
-    var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", from); }, ["at", "id"]);
+    var gone = !ch || ch.gone ? await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", from); }, ["at", "id"]) : [];
     big.forEach(function (t, i) {
       changed[i].forEach(function (row) { if (patch(t, row)) { any = true; noteChange(t, keyOf(t, row)); } });
       noteSync(changed[i]);
@@ -2314,7 +2338,12 @@
       presenceOut();
     });
     beat();
-    LIVE_TABLES.filter(function (table) { return !OPTIONAL_TABLES[table] || hasV28; }).forEach(function (table) {
+    // the management's own tables (read: "admin") are live only on a page of the management: for a member the rules let no row through,
+    // and every change was still checked against his connection (ביצועים, 15.12.2026)
+    var adminNow = false; try { adminNow = !raw || !raw.profiles.get(String(meNow)) || !!raw.profiles.get(String(meNow)).is_admin; } catch (e) { adminNow = true; }
+    LIVE_TABLES.filter(function (table) {
+      return (!OPTIONAL_TABLES[table] || hasV28) && (!TABLE_DEFS[table].rare || !probeOk) && (TABLE_DEFS[table].read !== "admin" || adminNow);
+    }).forEach(function (table) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: table }, function (m) {
         var row = m.new && Object.keys(m.new).length ? m.new : null, old = m.old || {};
         if (table === "reads") {
@@ -2369,12 +2398,12 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { if (storeGet(BLOCKED_KEY)) storeSet(BLOCKED_KEY, null); mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { if (storeGet(BLOCKED_KEY)) storeSet(BLOCKED_KEY, null); liveSince = Date.now(); mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         // the channel's list of who is here is stale once it fell: the heartbeat's list stands alone until it is back
         chanIds = []; presenceOut();
-        liveDown = true; outageBegin(status, err);
+        liveDown = true; liveSince = 0; outageBegin(status, err);
         if (err && FULL_RE.test(String(err.message || err))) {
           rtFull = true; if (outage) outage.why = ("full · " + String(err.message || err)).slice(0, 80);
           if (failsInRow < POLL_AFTER) { failsInRow = POLL_AFTER; startPolling(); }
