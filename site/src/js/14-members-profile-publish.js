@@ -528,10 +528,13 @@
         var n = new window.Notification(title, { body: body, tag: tag, lang: "he", dir: "rtl", icon: "icon-192.png" });
         n.onclick = function () { try { window.focus(); n.close(); onclick(); } catch (e) {} };
       }
+      // one notice for each private chat, with the number of its new messages (Yossi, 15.12.2026)
+      var per = {};
+      fresh = fresh.filter(function (x) { if (!x.space) return true; var r = per[x.space.id]; if (r) { r.n++; return false; } x.n = 1; per[x.space.id] = x; return true; });
       if (fresh.length > 3) { show("לדעת", fresh.length + " עדכונים חדשים בבית המדרש", "ladaat-many", function () { go("__home"); }); return; }
       fresh.forEach(function (x) {
         if (x.note) show("לדעת", x.note.text, "ladaat-" + x.id, function () { openNote(x.note); });
-        else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
+        else show("לדעת", user(x.from).name + (x.n > 1 ? " כתב לך " + x.n + " הודעות בשיחה פרטית" : " כתב לך בשיחה פרטית"), "ladaat-" + x.space.id, function () { go(x.space.id); });
       });
     } catch (e) {}
   }

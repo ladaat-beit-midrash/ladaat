@@ -8353,7 +8353,13 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0; g.text = plainShow(g.n.text);
+      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0;
+      // a chat is counted by its messages, not by its notices (Yossi, 15.12.2026): the circle holds all the new messages of that chat
+      var ck = g.all[0].target && !g.all[0].target.t && g.all[0].target.s && space(g.all[0].target.s) && space(g.all[0].target.s).kind === "chat" ? g.all[0].target.s : null;
+      if (ck && g.unread) {
+        var since = Math.max(readTs("s:" + ck), notesSeen()), msgs = (space(ck).messages || []).filter(function (p) { return p.ts > since && p.author !== state.me && !p.deleted && !p.pending && !blockLevel(p.author); }).length;
+        if (msgs > g.fresh) g.fresh = msgs;
+      } g.text = plainShow(g.n.text);
       if (g.all.length > 1 && g.n.kind === "like") {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
@@ -13034,10 +13040,13 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         var n = new window.Notification(title, { body: body, tag: tag, lang: "he", dir: "rtl", icon: "icon-192.png" });
         n.onclick = function () { try { window.focus(); n.close(); onclick(); } catch (e) {} };
       }
+      // one notice for each private chat, with the number of its new messages (Yossi, 15.12.2026)
+      var per = {};
+      fresh = fresh.filter(function (x) { if (!x.space) return true; var r = per[x.space.id]; if (r) { r.n++; return false; } x.n = 1; per[x.space.id] = x; return true; });
       if (fresh.length > 3) { show("לדעת", fresh.length + " עדכונים חדשים בבית המדרש", "ladaat-many", function () { go("__home"); }); return; }
       fresh.forEach(function (x) {
         if (x.note) show("לדעת", x.note.text, "ladaat-" + x.id, function () { openNote(x.note); });
-        else show("לדעת", user(x.from).name + " כתב לך בשיחה פרטית", "ladaat-" + x.id, function () { go(x.space.id); });
+        else show("לדעת", user(x.from).name + (x.n > 1 ? " כתב לך " + x.n + " הודעות בשיחה פרטית" : " כתב לך בשיחה פרטית"), "ladaat-" + x.space.id, function () { go(x.space.id); });
       });
     } catch (e) {}
   }

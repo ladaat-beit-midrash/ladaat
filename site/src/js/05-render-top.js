@@ -226,7 +226,13 @@
       var g = { n: n, all: [n] }; out.push(g); if (k) byPost[k] = g;
     });
     out.forEach(function (g) {
-      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0; g.text = plainShow(g.n.text);
+      g.ids = g.all.map(function (x) { return x.id; }); g.fresh = g.all.filter(noteUnread).length; g.unread = g.fresh > 0;
+      // a chat is counted by its messages, not by its notices (Yossi, 15.12.2026): the circle holds all the new messages of that chat
+      var ck = g.all[0].target && !g.all[0].target.t && g.all[0].target.s && space(g.all[0].target.s) && space(g.all[0].target.s).kind === "chat" ? g.all[0].target.s : null;
+      if (ck && g.unread) {
+        var since = Math.max(readTs("s:" + ck), notesSeen()), msgs = (space(ck).messages || []).filter(function (p) { return p.ts > since && p.author !== state.me && !p.deleted && !p.pending && !blockLevel(p.author); }).length;
+        if (msgs > g.fresh) g.fresh = msgs;
+      } g.text = plainShow(g.n.text);
       if (g.all.length > 1 && g.n.kind === "like") {
         // members, not marks (Yossi 27.11.2026: "משה לודמיר ועוד אחד" when only Moshe was there, with two marks): each member counts once;
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
