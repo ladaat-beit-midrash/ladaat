@@ -66,16 +66,19 @@
   var BG_PHOTOS = FEATURES.photos ? ["media/landscape-1.webp?v=2", "media/landscape-2.webp?v=2", "media/landscape-3.webp?v=2", "media/landscape-4.jpg?v=2", "media/landscape-5.webp?v=2"] : ["media/landscape-1.webp?v=2"];
   // inside the site: the home banner takes one of the book photos, a different one on each visit
   // one fixed photo, no rotation (Moshe, 10.11.2026): the manuscript with the names removed
-  var BOOK_PHOTOS = [pageUrl("media/gevilim.jpg")];   // a full address: it goes into --hero-img (mediaUrl, 04)
-  var bookPhoto = BOOK_PHOTOS[Math.floor(Math.random() * BOOK_PHOTOS.length)];
+  // 15.12.2026 (Moshe): the photo is no longer a file. It is inside the style sheet (--hero-gevilim, 22-hero-photo.css), so a filter that
+  // whitens the photo file (אתרוג) sees no photo request. bookPhoto is an address only when heroCheck falls back to the Torah scroll
+  var bookPhoto = "";
   // the home banner's photo is checked once (16.11.2026: Moshe saw the banner white, without the photo, more than once; cause not found):
-  // when it fails, or arrives as something that is not the photo (tiny, or all white), it is fetched once more past every cache, and what
+  // when it fails, or arrives as something that is not the photo (tiny, or all white), the Torah scroll takes its place, and what
   // happened goes to the error log, so the next time says why
   (function heroCheck(tries) {
     if (!FEATURES.photos || typeof Image === "undefined") return;
     var im = new Image(), src = bookPhoto;
+    if (!src) { var m = /url\(\s*["']?([^"')]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue("--hero-gevilim") || ""); src = m ? m[1] : ""; }
     function bad(why) {
-      try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[hero] " + why + " · " + src + " · try " + tries, "home"); } catch (x) {}
+      var what = src.slice(0, 5) === "data:" ? "embedded " + src.length : src;
+      try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[hero] " + why + " · " + what + " · try " + tries, "home"); } catch (x) {}
       if (tries) return;
       // the photo that came white is not fetched again: a filter (אתרוג, Moshe 14.12.2026) whitens this photo, every time. The Torah scroll,
       // which the same filter lets through (it stood over בית המדרש until 14.12), takes its place
@@ -90,8 +93,9 @@
         var c = document.createElement("canvas"); c.width = c.height = 8; var x = c.getContext("2d"); x.drawImage(im, 0, 0, 8, 8);
         var d = x.getImageData(0, 0, 8, 8).data, sum = 0; for (var i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
         if (sum / 192 > 246) bad("white");
-      } catch (e) {}
+      } catch (e) { bad("unreadable " + e.name); }   // until 15.12 this was silent: a photo that a filter sends from elsewhere cannot be read, and nothing was logged
     };
+    if (!src) return bad("no embedded photo");
     im.src = src;
   })(0);
   var BG_VIDEO = "";    // a looping landscape video can replace the photos, e.g. "media/landscape.mp4"

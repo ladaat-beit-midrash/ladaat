@@ -913,7 +913,8 @@
   // the panel at the top of בית המדרש (Moshe 14.12.2026, it stood on the personal page): the book, the name, the greeting, "סימון הכול כנקרא"
   function homeHero() {
     var pref = prefsOf(state.me), total = unreadAll(), beforeOld = beforeJoinList();
-    return h("div", { class: "home-hero", style: FEATURES.photos ? "--hero-img:url('" + bookPhoto + "')" : null },
+    // no address by default: the photo is inside the style sheet (--hero-gevilim, 22-hero-photo.css); only heroCheck's fallback sets one
+    return h("div", { class: "home-hero", style: FEATURES.photos && bookPhoto ? "--hero-img:url('" + bookPhoto + "')" : null },
       h("div", null,
         h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
         h("p", null, "שלום " + first(state.me) + ". ",

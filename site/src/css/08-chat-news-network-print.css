@@ -204,7 +204,7 @@ html.classic {
   --f-display: "Frank Ruhl Libre", serif;
 }
 html.classic .top { background: linear-gradient(180deg, rgb(14 11 8 / .82), rgb(14 11 8 / .93)), url("media/header-sunrise.webp?v=2") center 62% / cover, var(--head) !important; box-shadow: inset 0 -2px 0 rgb(176 140 76 / .7); }
-html.classic .home-hero { background: linear-gradient(0deg, rgb(16 13 9 / .86), rgb(16 13 9 / .35) 80%), var(--hero-img, url("media/gevilim.jpg")) center 40% / cover, #1c1814 !important; }
+html.classic .home-hero { background: linear-gradient(0deg, rgb(16 13 9 / .86), rgb(16 13 9 / .35) 80%), var(--hero-img, var(--hero-gevilim)) center 40% / cover, #1c1814 !important; }
 html.classic .btn:not(.quiet):not(.ai) { background: #1f1b16; color: #fbf6ea; border-color: #1f1b16; }
 html.classic .btn:not(.quiet):not(.ai):hover { background: #34302a; }
 html.classic .navitem[aria-current="true"] { background: #ebe3d2; }

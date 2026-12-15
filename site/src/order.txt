@@ -22,6 +22,7 @@ css/18-welcome-lines.css
 css/20-saved-later.css
 css/19-code-lock.css
 css/21-office.css
+css/22-hero-photo.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
