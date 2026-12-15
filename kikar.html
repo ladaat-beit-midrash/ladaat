@@ -21887,6 +21887,26 @@ function renderThreadBody(s, t) {
     for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
     return URL.createObjectURL(new Blob([arr], { type: mime }));
   }
+  // a picture that arrived blank (a filter that whitens or greys picture files: אתרוג, Moshe 15.12.2026, 4fec3e14 and 6fc971c7), or did not arrive:
+  // once, it is asked for as text (the server function imgtext answers { mime, b64 }, after the same read rule) and drawn from a blob.
+  // Only when the ordinary load failed or came back white or grey, and only once per picture
+  function imgViaText(im, a) {
+    if (!LIVE || !a || !a.path || im.dataset.viaText || !window.LADAAT_DB || !window.LADAAT_DB.client || !window.LADAAT_DB.client.functions) return;
+    im.dataset.viaText = "1";
+    window.LADAAT_DB.client.functions.invoke("imgtext", { body: { path: a.path } }).then(function (r) {
+      var d = r && r.data; if (!d || !d.b64 || !/^image\//.test(d.mime || "")) return;
+      var bin = atob(d.b64), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      im.src = URL.createObjectURL(new Blob([arr], { type: d.mime }));
+    }, function () { });
+  }
+  function imgBlank(im) {
+    try {
+      var cv = document.createElement("canvas"); cv.width = cv.height = 8; var cx = cv.getContext("2d"); cx.drawImage(im, 0, 0, 8, 8);
+      var dd = cx.getImageData(0, 0, 8, 8).data, sm = 0, mx = 0, mn = 765;
+      for (var i = 0; i < dd.length; i += 4) { var v = dd[i] + dd[i + 1] + dd[i + 2]; sm += v; if (v > mx) mx = v; if (v < mn) mn = v; }
+      return sm / 192 > 246 || (mx - mn < 12 && sm / 192 > 90 && sm / 192 < 200);
+    } catch (e) { return false; }
+  }
   function attachmentsEl(p) {
     if (!p.files || !p.files.length) return null;
     return h("div", { class: "atts" }, p.files.map(function (a) {
@@ -21894,7 +21914,7 @@ function renderThreadBody(s, t) {
         // a picture with no size kept (a GIF before 14.12.2026) holds its name's line until it has loaded: when its address came, the line
         // fell to 2 px and every message under it moved up, then down again as it loaded (jumps.js D: 8 such pictures, 211 px for a frame)
         var box = picBox(a), keepLine = box ? null : function (e) { e.target.style.minHeight = ""; };
-        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: keepLine, onerror: keepLine }), a));
+        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: function (e) { if (keepLine) keepLine(e); if (!e.target.dataset.viaText && imgBlank(e.target)) imgViaText(e.target, a); }, onerror: function (e) { if (keepLine) keepLine(e); imgViaText(e.target, a); } }), a));
         if (picSize) picSize.observe(im.firstChild);
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }
