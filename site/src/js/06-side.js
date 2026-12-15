@@ -474,6 +474,7 @@
     forum:       ["paint-river", "band", "50% 40%"],      // private forums
     chat:        ["nat-stream", "band", "50% 55%"],       // private chats
     thread:      ["lib-large", "band", "50% 35%"],        // a discussion or an article being read
+    insp:        ["lib-reading", "band", "50% 45%"],      // an inspiration being read: the picture of the page "השראות" (inspHero; Moshe 15.12.2026)
     __articles:  ["lib-old", "band", "50% 60%"],          // the articles page
     __events:    ["nat-waterfall", "band", "50% 35%"],    // סיומים
     __chavruta:  ["paint-lake2", "band", "50% 55%"],

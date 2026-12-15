@@ -9270,6 +9270,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     forum:       ["paint-river", "band", "50% 40%"],      // private forums
     chat:        ["nat-stream", "band", "50% 55%"],       // private chats
     thread:      ["lib-large", "band", "50% 35%"],        // a discussion or an article being read
+    insp:        ["lib-reading", "band", "50% 45%"],      // an inspiration being read: the picture of the page "השראות" (inspHero; Moshe 15.12.2026)
     __articles:  ["lib-old", "band", "50% 60%"],          // the articles page
     __events:    ["nat-waterfall", "band", "50% 35%"],    // סיומים
     __chavruta:  ["paint-lake2", "band", "50% 55%"],
@@ -9944,6 +9945,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   }
   function pickScene(key, base) {
     if (!MONTHLY_IMAGES) return base;
+    if (key === "insp") return THEMES[themeNow()].hero;   // the same picture as the head of the page "השראות" (inspHero, 07)
     return THEMES[themeNow()].slots[key] || base;
   }
   // the design line of the month for one slot: a veil of the theme's blue and a thin gold hairline, in the reading style or the quiet one
@@ -9956,8 +9958,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var s = space(ui.space);
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
-    // an inspiration belongs to the page "השראות", not to בית המדרש: no library picture over it (Moshe 15.12.2026, contact 869330d1)
-    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? null : "thread"; }
+    // an inspiration belongs to the page "השראות", not to בית המדרש: the picture of that page, not the library (Moshe 15.12.2026, contact 869330d1)
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? "insp" : "thread"; }
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink

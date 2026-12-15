@@ -209,6 +209,7 @@
   }
   function pickScene(key, base) {
     if (!MONTHLY_IMAGES) return base;
+    if (key === "insp") return THEMES[themeNow()].hero;   // the same picture as the head of the page "השראות" (inspHero, 07)
     return THEMES[themeNow()].slots[key] || base;
   }
   // the design line of the month for one slot: a veil of the theme's blue and a thin gold hairline, in the reading style or the quiet one
@@ -221,8 +222,8 @@
     var s = space(ui.space);
     if (!s) return null;
     if (s.kind === "chat") return s.id === "inner" || s.id === "lobby" ? null : "chat";
-    // an inspiration belongs to the page "השראות", not to בית המדרש: no library picture over it (Moshe 15.12.2026, contact 869330d1)
-    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? null : "thread"; }
+    // an inspiration belongs to the page "השראות", not to בית המדרש: the picture of that page, not the library (Moshe 15.12.2026, contact 869330d1)
+    if (ui.thread) { var it = thread(ui.thread); return it && it.kind === "inspiration" ? "insp" : "thread"; }
     return s.id === "general" || s.id === "proposals" ? s.id : s.public ? null : "forum";
   }
   // each scene is made once and then moved back in on every redraw: a new image would fade in again from nothing, and the page would seem to blink
