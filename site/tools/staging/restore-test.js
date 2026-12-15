@@ -20,6 +20,10 @@ function note(line, ok) {
 }
 
 (async () => {
+  // away from the computer the accounts file comes from the environment; without it the wipe would end with new passwords that no
+  // other copy of the file knows, and every test elsewhere would fail to sign in (15.12.2026)
+  if (process.platform !== "win32" && !fs.existsSync(path.join(ROOT, "site", "secrets-staging-accounts.json")))
+    return note("אין site/secrets-staging-accounts.json (חסר LADAAT_SECRETS_STAGING_ACCOUNTS_B64): לא ריקנתי את אתר הבדיקה", false), process.exit(1);
   const dirs = fs.readdirSync(BACKUPS).filter((d) => fs.existsSync(path.join(BACKUPS, d, "manifest.json"))).sort();
   if (!dirs.length) return note("לא נמצא גיבוי בתיקייה " + BACKUPS, false), process.exit(1);
   const name = dirs[dirs.length - 1], dir = path.join(BACKUPS, name);

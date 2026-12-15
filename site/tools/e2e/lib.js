@@ -45,7 +45,7 @@ async function session(role, fresh) {
   const r = await fetchRetry(SB + "/auth/v1/token?grant_type=password", { method: "POST", headers: { apikey: key, "Content-Type": "application/json" }, body: JSON.stringify({ email: m.email, password: m.password }) });
   const s = await r.json().catch(() => ({}));
   if (!r.ok || !s.access_token) throw new Error("הכניסה של " + role + " נכשלה (" + r.status + ")");
-  const out = { id: m.id, name: m.name, email: m.email, s };
+  const out = { id: (s.user && s.user.id) || m.id, name: m.name, email: m.email, s };
   if (!fresh) sessions[role] = out;
   return out;
 }

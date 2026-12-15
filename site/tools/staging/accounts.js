@@ -39,7 +39,7 @@ async function make(list) {
     if (was && there && was.id === there.id) { made.push(was); continue; }
     const password = (was && was.password) || "t-" + crypto.randomBytes(12).toString("base64url");
     const u = there ? await admin(key, "/users/" + there.id, { method: "PUT", body: JSON.stringify({ password, email_confirm: true }) })
-      : await admin(key, "/users", { method: "POST", body: JSON.stringify({ email: m.email, password, email_confirm: true }) });
+      : await admin(key, "/users", { method: "POST", body: JSON.stringify({ id: was && was.id, email: m.email, password, email_confirm: true }) });   // the same id too: other copies of the file name it
     made.push({ ...m, id: u.id, password });
   }
   // their profiles, as an approved member has them; the married mark where asked (update-57)
