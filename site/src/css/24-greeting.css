@@ -23,7 +23,8 @@
 .greet-card .gr-e:hover, .greet-card .gr-e:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .greet-card .gr-form { margin-top: 8px; }
 .greet-card .gr-in { width: 100%; box-sizing: border-box; font: inherit; font-size: .86rem; padding: 5px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); }
-.greet-card .gr-in:focus { outline: none; border-bottom-color: var(--accent); }
+.greet-card .gr-in, .greet-card .gr-in:focus, .greet-card .gr-in:focus-visible { outline: none; box-shadow: none; }
+.greet-card .gr-in:focus { border-bottom-color: var(--accent); }
 @keyframes gr-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 .online-pop { max-width: 270px; pointer-events: auto; }
 .online-pop li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 24px; }

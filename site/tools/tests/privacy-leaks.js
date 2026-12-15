@@ -367,8 +367,9 @@ async function greetings() {
     insert into presence_beats (member_id, at) values ('${M}', now()), ('${A}', now()) on conflict (member_id) do update set at = now();
     delete from presence_beats where member_id = '${S}';
     delete from greetings where from_member in ('${M}', '${A}', '${S}');
-    ${as(M)} r1 := public.greeting_send('${A}', 'hi_evening'); r2 := public.greeting_send('${A}', 'hi'); rgone := public.greeting_send('${S}', 'hi'); rre := public.greeting_send('${A}', 're'); select count(*) into tm from public.greetings; ${back}
+    ${as(M)} r1 := public.greeting_send('${A}', 'hi_evening'); r2 := public.greeting_send('${A}', 'hi'); rgone := public.greeting_send('${S}', 'hi'); rre := public.greeting_send('${A}', 're'); ${back}
     ${as(A)} rtxt := public.greeting_send('${M}', 'txt', 'PRIVLEAK-GREET'); rem := public.greeting_send('${M}', 'em_smile'); select count(*) into ta from public.greetings; select count(*) into ia from public.greeting_inbox(); ${back}
+    ${as(M)} select count(*) into tm from public.greetings; ${back}
     ${as(S)} select count(*) into ts from public.greetings; select count(*) into tl from public.greetings where body like '%PRIVLEAK%'; select count(*) into is_ from public.greeting_inbox(); rbad := public.greeting_send('${A}', 'free text'); rbad2 := public.greeting_send('${A}', 'txt'); rbad3 := public.greeting_send('${A}', 'em_smile', 'PRIVLEAK-GREET'); ${back}
     insert into quiet_windows (starts, ends, kind) values (now() - interval '1 hour', now() + interval '1 hour', 'shabbat');
     ${as(S)} rquiet := public.greeting_send('${A}', 'hi'); ${back}
