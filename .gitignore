@@ -7,6 +7,8 @@
 !/משרד/
 # instructions for outside AI tools (Codex, Gemini CLI): no keys in them
 !/AGENTS.md
+# instructions every Claude session reads at start (15.12.2026): no keys in it
+!/CLAUDE.md
 !/GEMINI.md
 !/.geminiignore
 # the cloud jobs on GitHub (nightly backup, 6.12.2026): their keys live in the repo's secrets, never in these files
