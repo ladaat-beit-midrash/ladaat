@@ -12,6 +12,10 @@
 // ובכל לילה מביא את 60 הימים הבאים. אם אין גיבוי, או שהחלונות שבו לא מגיעים עד היום, יש חלופה: שישי מ-16:00 עד מוצאי שבת 20:00,
 // והשורה אומרת שזו החלופה ושחג לא נבדק.
 // מהגיבוי נקרא רק הקובץ של quiet_windows (זמנים, בלי שום פרט של חבר).
+//
+// 15.12.2026 (בדיקות בלי מודל): beat ו-quiet משורת הפקודה פונים גם למסד החי (site/tools/live-db.js), כשיש מפתח: beat רושם את
+// הדופק גם ב-settings 'office_health' (כך בדיקת האתר בגיטהאב רואה את המשימות של המחשב ושל הענן), ו-quiet בלי גיבוי קורא משם
+// את החלונות. check --db בודק לפי הדופק שבמסד. בלי מפתח או בלי רשת הכול כמו קודם.
 const fs = require("fs"), path = require("path"), os = require("os");
 const ROOT = path.resolve(__dirname, "..", "..");
 const FILE = process.env.PULSE_FILE || path.join(ROOT, "משרד", "סיכומים", "דופק-משימות.md");
@@ -20,19 +24,19 @@ const H = 36e5;
 
 // כל משימה קבועה: אחרי כמה שעות בלי ״רצתי״ זה איחור. quiet: המשימה לא רצה בשבת ובחג, ולכן שעות השבת והחג שעברו מאז
 // נוספות לה. (המחשב של משה כבוי בשבת, ומשימות Claude רצות רק כשהאפליקציה פתוחה.)
+// local: נבדקת רק לפי הקובץ שבמחשב (גיבוי המחשב; בגיטהאב בודקים את הגיבוי של גיטהאב בנפרד, site-check.js)
 const TASKS = {
-  "Ladaat-Backup":               { hours: 26, quiet: false, what: "גיבוי המסד, 04:00 כל לילה (מתזמן Windows)" },
-  "Ladaat-Nightly-Tests":        { hours: 26, quiet: true,  what: "בדיקות הלילה, 02:00 (מתזמן Windows)" },
-  "ladaat-site-check":           { hours: 8,  quiet: true,  what: "בדיקת אתר קצרה, שלוש פעמים ביום" },
-  "ladaat-daily-bugs":           { hours: 26, quiet: true,  what: "עוזר באגים יומי, 06:30 א׳–ו׳" },
+  "Ladaat-Backup":               { hours: 26, quiet: false, local: true, what: "גיבוי המסד, 04:00 כל לילה (מתזמן Windows)" },
+  "Ladaat-Nightly-Tests":        { hours: 26, quiet: true,  what: "בדיקות הלילה (GitHub, nightly-tests)" },
+  "ladaat-site-check":           { hours: 16, quiet: true,  what: "בדיקת אתר בלי מודל, שלוש פעמים ביום (GitHub, site-check)" },
+  "ladaat-full-check":           { hours: 8 * 24, quiet: true, what: "בדיקה מלאה עם מודל, שבועית (ענן)" },
   "ladaat-files-backup-nightly": { hours: 26, quiet: false, what: "גיבוי קבצים לילי, 02:15" },
-  "ladaat-weekly-staging-tests": { hours: 8 * 24, quiet: true, what: "בדיקות SQL שבועיות, רביעי" },
+  "ladaat-weekly-staging-tests": { hours: 8 * 24, quiet: true, what: "בדיקות SQL שבועיות (GitHub, weekly)" },
+  "ladaat-weekly-summary":       { hours: 8 * 24, quiet: true, what: "תזכורת לסיכום השבועי (GitHub, weekly)" },
   "ladaat-otzaria-catalog":      { hours: 8 * 24, quiet: true, what: "קישורי אוצריא, שלישי" },
-  "ladaat-ai-team-weekly":       { hours: 8 * 24, quiet: true, what: "סריקה שבועית של צוות המודלים, ראשון" },
-  "ladaat-errors-weekly":        { hours: 8 * 24, quiet: true, what: "יומן התקלות השבועי, שני" },
-  "ladaat-e2e-weekly":           { hours: 8 * 24, quiet: true, what: "בדיקה שבועית עם חברי הבדיקה, שני" },
-  "ladaat-monthly-restore-test": { hours: 32 * 24, quiet: true, what: "בדיקת שחזור חודשית, 2 בחודש" },
-  "ladaat-security-monthly":     { hours: 32 * 24, quiet: true, what: "בדיקת אבטחה חודשית, 9 בחודש" },
+  "ladaat-ai-team-weekly":       { hours: 8 * 24, quiet: true, what: "סריקה שבועית של צוות המודלים, ראשון (ענן)" },
+  "ladaat-monthly-restore-test": { hours: 32 * 24, quiet: true, what: "בדיקת שחזור חודשית (GitHub, weekly)" },
+  "ladaat-security-monthly":     { hours: 32 * 24, quiet: true, what: "בדיקת אבטחה חודשית, 9 בחודש (ענן)" },
 };
 const BACKUP_HOURS = 26;
 
@@ -50,7 +54,11 @@ function newestBackup() {
     return whole[0] || null;
   } catch (e) { return null; }
 }
+// windows given from outside (the database, where there is no backup on this machine)
+let given = null;
+function useWindows(list) { given = list && list.length ? list : null; }
 function windows() {
+  if (given) return { list: given, from: "המסד" };
   const b = newestBackup();
   if (!b) return { list: null, why: "אין גיבוי שלם ב-" + BACKUPS };
   const f = path.join(b.dir, "data", "public.quiet_windows.jsonl");
@@ -114,36 +122,46 @@ function beat(name, note) {
 }
 
 // ---------- what did not run ----------
-function check(now = Date.now()) {
-  const out = [], rows = read();
+// rows: the pulse from the database (the computer's backup is then not checked); without it, the file on this computer
+function check(now = Date.now(), dbRows = null) {
+  const out = [], rows = dbRows || read();
   // a task seen here for the first time gets a starting point now, and is late only from it (a monthly task is not an alarm in its first month)
   const fresh = Object.keys(TASKS).filter((n) => !rows[n]);
-  if (fresh.length) { fresh.forEach((n) => { rows[n] = { at: now, note: "עוד לא רצה מאז שהדופק התחיל" }; }); try { write(rows); } catch (e) {} }
+  if (fresh.length) { fresh.forEach((n) => { rows[n] = { at: now, note: "עוד לא רצה מאז שהדופק התחיל" }; }); if (!dbRows) try { write(rows); } catch (e) {} }
   for (const [name, t] of Object.entries(TASKS)) {
+    if (dbRows && t.local) continue;
     const r = rows[name];
     const allowed = t.hours + (t.quiet ? quietHours(r.at, now) : 0), ago = (now - r.at) / H;
     if (ago > allowed) out.push({ task: name, text: name + " (" + t.what + "): לא רצה " + Math.round(ago) + " שעות, מאז " + il(r.at) + " (מותר עד " + Math.round(allowed) + ")" });
   }
+  if (dbRows) { out.fresh = fresh; return out; }
   const b = newestBackup();
   if (!b) out.push({ task: "backup", text: "אין אף גיבוי שלם של המסד ב-" + BACKUPS });
   else if ((now - b.at) / H > BACKUP_HOURS) out.push({ task: "backup", text: "הגיבוי השלם האחרון של המסד בן " + Math.round((now - b.at) / H) + " שעות (" + b.name + "): הגיבוי הלילי לא רץ או נכשל" });
   return out;
 }
 
-module.exports = { beat, quiet, quietHours, check, newestBackup, TASKS, FILE };
+module.exports = { beat, quiet, quietHours, useWindows, check, newestBackup, TASKS, FILE };
 
-if (require.main === module) {
+// the database side, only from the command line: never stops the command
+const db = () => { try { const d = require("./live-db.js"); return process.env.PULSE_FILE || !d.token() ? null : d; } catch (e) { return null; } };
+if (require.main === module) (async () => {
   const [cmd, ...rest] = process.argv.slice(2);
   try {
-    if (cmd === "beat") { const r = beat(rest[0], rest.slice(1).join(" ")); console.log("נרשם: " + rest[0] + " · " + il(r.at)); }
-    else if (cmd === "quiet") {
+    if (cmd === "beat") {
+      const r = beat(rest[0], rest.slice(1).join(" ")); console.log("נרשם: " + rest[0] + " · " + il(r.at));
+      const d = db(); if (d) await d.beat(clean(rest[0]), r.note, r.at).catch((e) => console.log("הדופק לא נרשם במסד: " + e.message.slice(0, 120)));
+    } else if (cmd === "quiet") {
+      const d = db(); if (d && !newestBackup()) await d.quietWindows().then(useWindows).catch(() => {});
       const q = quiet();
       if (q.quiet) { console.log("שקט: " + (q.kind === "chag" ? (q.title || "חג") : "שבת") + (q.until ? " עד " + il(q.until) : "") + " · " + q.source); process.exit(3); }
       console.log("לא שקט · " + q.source);
     } else if (cmd === "check") {
-      const c = check();
+      let rows = null;
+      if (process.argv.includes("--db")) { const d = db(); if (!d) throw new Error("אין מפתח למסד"); useWindows(await d.quietWindows()); rows = await d.pulseRows(); }
+      const c = check(Date.now(), rows);
       if (process.argv.includes("--json")) console.log(JSON.stringify(c));
       else console.log(c.length ? c.map((x) => "- " + x.text).join("\n") : "הכול רץ בזמן");
-    } else { console.log("node site\\tools\\pulse.js beat <משימה> [מה קרה] | quiet | check [--json]"); process.exit(2); }
+    } else { console.log("node site\\tools\\pulse.js beat <משימה> [מה קרה] | quiet | check [--db] [--json]"); process.exit(2); }
   } catch (e) { console.error("pulse: " + e.message); process.exit(1); }
-}
+})();

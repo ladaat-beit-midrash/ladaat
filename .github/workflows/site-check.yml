@@ -1,0 +1,53 @@
+# לדעת · the site check without a model (Moshe 15.12.2026, to save credits): member contacts, AI ideas, bugs, browser errors,
+# alerts, scheduled tasks that did not run, GitHub's backup, and whether the live site opens. site/tools/site-check.js.
+# It writes a line to office_tasks only for what was not reported yet; that line wakes the chief manager, and only then a model runs.
+# What was reported is kept in the Actions cache. No text of members is printed to the log.
+# Repo secret: SUPABASE_ACCESS_TOKEN (the one the nightly backup already uses).
+name: site-check
+
+on:
+  schedule:
+    - cron: "0 5,10,17 * * *"   # 07:00, 12:00, 19:00 in Israel in the winter (an hour later in the summer)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: site-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+
+      - name: playwright-core (the runner has Chrome)
+        run: npm ci --no-audit --no-fund --silent
+        working-directory: site/tools/e2e
+
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ${{ runner.temp }}/state
+          key: site-check-${{ github.run_id }}
+          restore-keys: site-check-
+
+      - name: Check
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          STATE_FILE: ${{ runner.temp }}/state/site-check.json
+        run: node site/tools/site-check.js
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: always()
+        with:
+          path: ${{ runner.temp }}/state
+          key: site-check-${{ github.run_id }}
