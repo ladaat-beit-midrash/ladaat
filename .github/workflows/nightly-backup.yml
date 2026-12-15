@@ -79,7 +79,7 @@ jobs:
           rm -rf "$LADAAT_BACKUP_DIR" "${{ runner.temp }}/files.tar.gz"
           echo "FILES_STAMP=$(TZ=Asia/Jerusalem date +%Y-%m-%d)" >> "$GITHUB_ENV"
 
-      - if: env.FILES_STAMP != 
+      - if: env.FILES_STAMP != ''
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: files-${{ env.FILES_STAMP }}
