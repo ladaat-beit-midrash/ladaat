@@ -129,10 +129,38 @@
   // ---------- "סדר היום שלי" (Moshe approved, 15.11.2026; prefs.myDay) ----------
   // A quiet personal opening page, once a visit, for a member who chose it in the personal settings: what waits for the member (tags and replies
   // not yet answered, as "ממתין לתשובתך" counts them), the day's learning, the chavruta board, and one open discussion worth a look. One key leads on.
+  // ״מה קרה בזמן שלא היית״ (משה 15.12.2026, פנייה 892d07e6: ״לחשוב איך להחזיר אותם״): a member who comes back after 14 days or more gets this page once,
+  // even if they did not choose "סדר היום שלי", with what happened since. Their last visit is prefs.lastVisit (kept at most every 6 hours), or, for
+  // those who have none yet, the latest time they read anything (state.reads)
+  var AWAY = null, AWAY_DAYS = 14;
+  function awayNote(pr) {
+    var last = pr.lastVisit || 0, rd = (state.reads && state.reads[state.me]) || {};
+    Object.keys(rd).forEach(function (k) { if (+rd[k] > last) last = +rd[k]; });
+    if (last && Date.now() - last >= AWAY_DAYS * DAY) AWAY = { since: last };
+    if (!pr.lastVisit || Date.now() - pr.lastVisit > 6 * 3600 * 1000) { pr.lastVisit = Date.now(); save(); }
+  }
+  function awayPanel() {
+    var since = AWAY.since, vis = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp && sp.public && sp.kind === "forum" && t.kind !== "inspiration"; });
+    var rows = vis.map(function (t) {
+      var fresh = t.posts.filter(function (p) { return p.ts > since && !p.deleted && p.author !== state.me; });
+      var first = t.posts.reduce(function (a, p) { return Math.min(a, p.ts); }, Infinity);
+      return { t: t, n: fresh.length, born: first > since };
+    }).filter(function (x) { return x.n > 0; });
+    var posts = rows.reduce(function (a, x) { return a + x.n; }, 0), born = rows.filter(function (x) { return x.born; }).length;
+    var weeks = Math.round((Date.now() - since) / (7 * DAY));
+    var top = rows.sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
+    return h("div", { class: "panel myday-away" }, h("h4", { class: "sec-h", text: "מה קרה בזמן שלא היית" }),
+      h("p", { text: (weeks > 1 ? "עברו כ-" + weeks + " שבועות מהביקור האחרון שלך. " : "") + (posts ? "בפורומים הפתוחים נכתבו " + posts + " הודעות" + (born ? ", ב-" + born + " דיונים חדשים" : "") + "." : "הפורומים היו שקטים.") }),
+      top.length ? h("div", { class: "myday-away-list" }, top.map(function (x) {
+        return h("button", { class: "myday-worth", type: "button", onclick: function () { go(x.t.spaceId, x.t.id); } }, x.t.title, h("span", { class: "where", text: " · " + x.n + (x.n === 1 ? " הודעה" : " הודעות") }));
+      })) : null);
+  }
   function myDayFirst() {
-    if (!PERSONAL_SETTINGS || !state || !state.me || !(prefsOf(state.me) || {}).myDay || location.hash) return false;
+    if (!PERSONAL_SETTINGS || !state || !state.me || location.hash) return false;
     try { if (sessionStorage.getItem("ladaat-myday") === String(state.me)) return false; sessionStorage.setItem("ladaat-myday", String(state.me)); } catch (e) { return false; }
-    return true;
+    var pr = prefsOf(state.me); if (!pr) return false;
+    awayNote(pr);
+    return !!pr.myDay || !!AWAY;
   }
   function renderMyDay() {
     var hr = new Date().getHours(), hi = hr < 5 ? "לילה טוב" : hr < 12 ? "בוקר טוב" : hr < 17 ? "צהריים טובים" : hr < 21 ? "ערב טוב" : "לילה טוב";
@@ -160,6 +188,7 @@
       h("div", { class: "myday-head" },
         h("h2", { class: "myday-hi", text: hi + (first ? ", " + first : "") }),
         h("p", { class: "myday-date", text: hebFmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date()) })),
+      AWAY ? awayPanel() : null,
       h("div", { class: "myday-grid" },
         h("div", { class: "panel myday-wait" }, h("h4", { class: "sec-h", text: "ממתין לך" }),
           waiting.length ? h("ul", { class: "myday-list" }, waiting.map(function (x) {

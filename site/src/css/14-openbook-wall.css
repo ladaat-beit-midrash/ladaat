@@ -84,3 +84,7 @@ html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, 
 .poll .poll-opt .poll-who { position: relative; flex-basis: 100%; font-size: .74rem; line-height: 1.45; color: var(--muted); text-align: start; font-weight: 400; }
 /* the home page under the picture (Moshe 15.11.2026): no full-width line above or below the inspiration */
 .insp-strip { border-top: 0 !important; border-bottom: 0 !important; }
+
+.myday-away { margin: 0 0 16px; padding: 16px 20px; }
+.myday-away p { margin: 0 0 8px; }
+.myday-away-list { display: flex; flex-direction: column; gap: 6px; }
