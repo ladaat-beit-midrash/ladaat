@@ -245,8 +245,7 @@
     var b = shareHelped(); if (!b) return null;
     var n = b.n, who = n === 1 ? "לחבר אחד" : n === 2 ? "לשני חברים" : n === 3 ? "לשלושה חברים" : "ל-" + n + " חברים";
     var ttl = String(b.t.title || "").length > 40 ? String(b.t.title).slice(0, 38) + "…" : b.t.title;
-    return h("p", { class: "quietline help-line" }, h("button", { type: "button", class: "help-open", onclick: function () { go(b.t.spaceId, b.t.id, b.p.id); } }, "תשובתך בדיון ״" + ttl + "״ עזרה " + who + "."),
-      h("span", { class: "score inl", title: "ציון, רק אתה רואה אותו", text: String(b.score) }));
+    return h("p", { class: "quietline help-line" }, h("button", { type: "button", class: "help-open", onclick: function () { go(b.t.spaceId, b.t.id, b.p.id); } }, "תשובתך בדיון ״" + ttl + "״ עזרה " + who + "."));   // without the score digit (Moshe 15.12.2026, 15cd452e: "מה זה הספרה 3?")
   }
 
   // ---------- דף הניהול: ״הצעה להעביר שאלה לבית המדרש״ ----------

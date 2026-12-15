@@ -9136,7 +9136,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 
     function item(id, glyph, label, unread, onclick) {
       return h("li", null, h("button", {
-        class: "navitem" + (unread ? " has-new" : ""), type: "button", "aria-current": ui.space === id ? "true" : "false",
+        class: "navitem" + (unread ? " has-new" : ""), type: "button", "aria-current": ui.space === id || (id === "__insp" && ui.thread && (thread(ui.thread) || {}).kind === "inspiration") ? "true" : "false",
         onclick: onclick || function () { go(id); }
       }, glyph, h("span", { class: "nm", text: label }), unread ? h("span", { class: "unread-b", "data-ck": "nav:" + id, title: unread + " הודעות שלא נקראו", text: String(unread) }) : null));
     }
@@ -10031,10 +10031,24 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (!c) return;
     if (MONTHLY_IMAGES) themeNow();   // first, so a theme that changed (the summary arrived) clears the old pictures before they are reused
     var box = sceneBoxes[key];
+    if (box === false) return;   // came white: no band on this page, no empty space
     if (!box) {
       var file = pickScene(key, c[0]);
       var img = h("img", { src: mediaUrl(file, 1), alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
-      img.onload = function () { img.classList.add("on"); };
+      img.onload = function () {
+        // a filter that whitens picture files (אתרוג, Moshe 15.12.2026, 83b83068 and f2b4213b): a band that arrived white or grey leaves with its
+        // empty space, and says so in the error log once
+        try {
+          var cv = document.createElement("canvas"); cv.width = cv.height = 8; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 8, 8);
+          var dd = cx.getImageData(0, 0, 8, 8).data, sm = 0, mx = 0, mn = 765; for (var i = 0; i < dd.length; i += 4) { var v = dd[i] + dd[i + 1] + dd[i + 2]; sm += v; if (v > mx) mx = v; if (v < mn) mn = v; }
+          if (sm / 192 > 240 || (mx - mn < 24 && sm / 192 > 150)) {
+            box.remove(); sceneBoxes[key] = false;
+            if (!natureScene.said) { natureScene.said = 1; try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[scene] white band · " + file, ui.space); } catch (x) {} }
+            return;
+          }
+        } catch (e) { }
+        img.classList.add("on");
+      };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
     }
@@ -10521,6 +10535,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var reading = ui.listRead && ui.listRead[s.id] === "reading";
     // "מאז שהיית כאן" (23: backSumEl; Moshe chose proposal 3, 6.12.2026): on the beit midrash, under the picture and above its head
     main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    // "נדודים" and "✦ עוזר AI" stand on the row of "כתיבה חדשה", and the empty head line under the picture is gone (Moshe 15.12.2026, 001c4472: proposal ג)
+    if (!t && s.id === "general") { var hd = main.querySelector(":scope > .head"), tl = hd && hd.querySelector(".tools"), rw = main.querySelector(":scope > .main > .row"); if (tl && rw) { var sp = rw.querySelector(".spacer"); rw.insertBefore(tl, sp ? sp.nextSibling : rw.firstChild); if (!hd.querySelector("h2, .back:not(.mobile-back), .chip")) hd.style.display = "none"; } }
   }
   // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
   // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a
@@ -26838,8 +26854,7 @@ function renderThreadBody(s, t) {
     var b = shareHelped(); if (!b) return null;
     var n = b.n, who = n === 1 ? "לחבר אחד" : n === 2 ? "לשני חברים" : n === 3 ? "לשלושה חברים" : "ל-" + n + " חברים";
     var ttl = String(b.t.title || "").length > 40 ? String(b.t.title).slice(0, 38) + "…" : b.t.title;
-    return h("p", { class: "quietline help-line" }, h("button", { type: "button", class: "help-open", onclick: function () { go(b.t.spaceId, b.t.id, b.p.id); } }, "תשובתך בדיון ״" + ttl + "״ עזרה " + who + "."),
-      h("span", { class: "score inl", title: "ציון, רק אתה רואה אותו", text: String(b.score) }));
+    return h("p", { class: "quietline help-line" }, h("button", { type: "button", class: "help-open", onclick: function () { go(b.t.spaceId, b.t.id, b.p.id); } }, "תשובתך בדיון ״" + ttl + "״ עזרה " + who + "."));   // without the score digit (Moshe 15.12.2026, 15cd452e: "מה זה הספרה 3?")
   }
 
   // ---------- דף הניהול: ״הצעה להעביר שאלה לבית המדרש״ ----------

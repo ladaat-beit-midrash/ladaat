@@ -281,7 +281,7 @@
 
     function item(id, glyph, label, unread, onclick) {
       return h("li", null, h("button", {
-        class: "navitem" + (unread ? " has-new" : ""), type: "button", "aria-current": ui.space === id ? "true" : "false",
+        class: "navitem" + (unread ? " has-new" : ""), type: "button", "aria-current": ui.space === id || (id === "__insp" && ui.thread && (thread(ui.thread) || {}).kind === "inspiration") ? "true" : "false",
         onclick: onclick || function () { go(id); }
       }, glyph, h("span", { class: "nm", text: label }), unread ? h("span", { class: "unread-b", "data-ck": "nav:" + id, title: unread + " הודעות שלא נקראו", text: String(unread) }) : null));
     }

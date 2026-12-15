@@ -236,10 +236,24 @@
     if (!c) return;
     if (MONTHLY_IMAGES) themeNow();   // first, so a theme that changed (the summary arrived) clears the old pictures before they are reused
     var box = sceneBoxes[key];
+    if (box === false) return;   // came white: no band on this page, no empty space
     if (!box) {
       var file = pickScene(key, c[0]);
       var img = h("img", { src: mediaUrl(file, 1), alt: "", loading: "lazy", decoding: "async", "aria-hidden": "true", style: "object-position:" + (FOCAL[file] || c[2]) });
-      img.onload = function () { img.classList.add("on"); };
+      img.onload = function () {
+        // a filter that whitens picture files (אתרוג, Moshe 15.12.2026, 83b83068 and f2b4213b): a band that arrived white or grey leaves with its
+        // empty space, and says so in the error log once
+        try {
+          var cv = document.createElement("canvas"); cv.width = cv.height = 8; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 8, 8);
+          var dd = cx.getImageData(0, 0, 8, 8).data, sm = 0, mx = 0, mn = 765; for (var i = 0; i < dd.length; i += 4) { var v = dd[i] + dd[i + 1] + dd[i + 2]; sm += v; if (v > mx) mx = v; if (v < mn) mn = v; }
+          if (sm / 192 > 240 || (mx - mn < 24 && sm / 192 > 150)) {
+            box.remove(); sceneBoxes[key] = false;
+            if (!natureScene.said) { natureScene.said = 1; try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[scene] white band · " + file, ui.space); } catch (x) {} }
+            return;
+          }
+        } catch (e) { }
+        img.classList.add("on");
+      };
       box = sceneBoxes[key] = h("div", { class: "sw-scene" + (c[1] === "end" ? " sw-end" : c[1] === "veil" ? " sw-veil" : ""), "aria-hidden": "true", style: MONTHLY_IMAGES ? sceneLine(key) : null }, img, c[1] === "band" ? h("div", { class: "sw-glass" }) : null);
       img.onerror = function () { box.remove(); delete sceneBoxes[key]; };
     }
