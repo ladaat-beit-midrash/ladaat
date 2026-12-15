@@ -2,9 +2,11 @@
 {
   "name": "divine-sunset-7d29",
   "compatibility_date": "2026-10-01",
-  // worker.js runs first on every request, to send http:// to https:// (12.11.2026) and to pass on the members' files (14.12.2026); everything else is the files as before
+  // worker.js runs first only where it is needed (ביצועים, 15.12.2026): the pages, so http:// is sent to https://, and the members' files.
+  // The scripts, pictures, fonts and sw.js go straight from the files, without waking the Worker (they are loaded from an https page anyway).
+  // Before: worker.js runs first on every request, to send http:// to https:// (12.11.2026) and to pass on the members' files (14.12.2026); everything else is the files as before
   "main": "worker.js",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/demo.html", "/storage/*"] },
   "preview_urls": false,
   // the storage the members' files come from, passed on by worker.js under the site's own address (14.12.2026)
   "vars": { "FILES_FROM": "https://jclvtrmxlqnuxopfcwyv.supabase.co" }
