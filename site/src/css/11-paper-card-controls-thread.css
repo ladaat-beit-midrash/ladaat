@@ -476,11 +476,14 @@ html .fab .fab-badge, html.sw-quiet .fab .fab-badge { position: absolute; top: -
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
 /* "המשך מאיפה שעצרת" (Moshe 15.12.2026, instead of the pill of 15.11): a thin gold line across the head of the message the discussion came back
-   to, "כאן עצרת" small at its start. It lies in the message's own top space (absolute), so it moves nothing; a gold line, as "מכאן לא נקראו" */
+   to, "כאן עצרת" in its middle (Moshe chose 15.12: "א בלי הקישוט"), the line fading out toward both ends. It lies in the message's own top
+   space (absolute), so it moves nothing; a gold line, as "מכאן לא נקראו" */
 .post:has(> .resume-line) { position: relative; }
-.resume-line { position: absolute; top: 2px; inset-inline: 0; display: flex; align-items: center; gap: 10px; pointer-events: none;
-  font-size: .72rem; letter-spacing: .03em; line-height: 1; color: var(--gilt); }
-.resume-line::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 55%, transparent); }
+.resume-line { position: absolute; top: -2px; inset-inline: 0; display: flex; align-items: center; justify-content: center; gap: 14px; pointer-events: none;
+  font-family: var(--f-display, inherit); font-size: .8rem; font-weight: 600; letter-spacing: .1em; line-height: 1; color: var(--gilt); }
+.resume-line::before, .resume-line::after { content: ""; flex: 1; max-width: 200px; height: 1px; }
+.resume-line::before { background: linear-gradient(to right, var(--gilt), transparent); }
+.resume-line::after { background: linear-gradient(to left, var(--gilt), transparent); }
 /* j and k (the keyboard): the message being read is held by a soft outline */
 .post.kb-on, .article.kb-on, .bubble.kb-on { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: var(--r-m); }
 /* a tag proposed for someone else's discussion (update-123): a quiet dashed chip; its author or the committee sees אישור and לא in it */
