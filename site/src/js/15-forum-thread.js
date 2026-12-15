@@ -145,7 +145,7 @@ function renderThreadBody(s, t) {
           // light and airy (Moshe): following and saving stay in view; search, "סימון כלא נקרא" and tree or continuous reading
           // wait in "אפשרויות" under ⋯ (the simplification scan, 12.11.2026), deleting last and in calm red
           // ״העתקת הדיון״ and ״מקורות הדיון״ wait under ⋯ too (Moshe 15.12.2026: ״להוריד מהשורה הגלויה״); ״מקורות הדיון״ was there twice
-          followBtn(t), saveBtn(t, null),
+          followBtn(t), typeof wpButton === "function" ? wpButton(t) : null, saveBtn(t, null),
           threadMore(s, t, canPin, facesOn)),
         threadSearch(s, t),
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,

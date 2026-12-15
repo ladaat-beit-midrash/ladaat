@@ -227,6 +227,51 @@
     var mq = monthQuestion(), wq = weekQuestionStrip();
     return mq && wq ? [mq, wq] : mq || wq;
   }
+  // ---------- "נדון השבוע" (Moshe 15.12.2026, 28e28498, proposal ב): every member may propose an open discussion once a week, the numbers decide.
+  // Kept by update-272 (week_proposals, only through week_propose and week_proposals). From WP_MIN different members the most proposed discussion
+  // of the week stands on the personal page. The button is in the discussion's own line, before "שמירה"
+  var WP = { map: null, at: 0, busy: false }, WP_MIN = 3;
+  function wpLoad(force) {
+    if (!LIVE || !state.me || WP.busy || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    if (!force && WP.at && Date.now() - WP.at < 60000) return;
+    WP.busy = true;
+    window.LADAAT_DB.client.rpc("week_proposals").then(function (r) {
+      WP.busy = false; WP.at = Date.now();
+      if (!r || r.error) { WP.map = WP.map || {}; return; }
+      var m = {}; (r.data || []).forEach(function (x) { m[x.thread_id] = { n: x.n, mine: !!x.mine }; });
+      var was = JSON.stringify(WP.map); WP.map = m; if (was !== JSON.stringify(m)) renderMain();
+    }, function () { WP.busy = false; WP.at = Date.now(); });
+  }
+  function wpButton(t) {
+    var sp = space(t.spaceId);
+    if (!LIVE || !state.me || t.kind || !sp || !sp.public || sp.kind !== "forum" || t.deleted) return null;
+    wpLoad(false);
+    var x = (WP.map || {})[t.id] || { n: 0, mine: false };
+    return h("button", { class: "act week-btn", type: "button", "aria-pressed": x.mine ? "true" : "false",
+      title: "כל חבר מציע פעם אחת בשבוע. הדיון שהכי הרבה חברים הציעו, מ-" + WP_MIN + " מציעים ומעלה, עולה לדף האישי כ״נדון השבוע״",
+      onclick: function () {
+        var on = !x.mine;
+        window.LADAAT_DB.client.rpc("week_propose", { t: t.id, on_: on }).then(function (r) {
+          if (r && r.error) { toast("לא נשמר"); return; }
+          toast(on ? "ההצעה נשמרה" : "ההצעה בוטלה"); wpLoad(true);
+        }, function () { toast("לא נשמר"); });
+      } }, icon("star"), x.mine ? "הצעת כנדון השבוע" : "הצעה לנדון השבוע", x.n ? h("span", { class: "wk-n", text: " · " + x.n }) : null);
+  }
+  function weekDiscussedStrip() {
+    if (!LIVE || !state.me) return null;
+    wpLoad(false);
+    var best = null;
+    Object.keys(WP.map || {}).forEach(function (id) {
+      var x = WP.map[id], t = thread(id); if (!t || x.n < WP_MIN) return;
+      if (!best || x.n > best.n) best = { t: t, n: x.n };
+    });
+    if (!best) return null;
+    return h("section", { class: "wq-strip", "aria-label": "נדון השבוע" },
+      h("span", { class: "wq-kicker", text: "נדון השבוע" }),
+      h("button", { class: "wq-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
+      h("span", { class: "wq-by", text: best.n + " חברים הציעו" }),
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, "לדיון"));
+  }
   function weekQuestionStrip() {
     var list = weekQuestions();
     if (!list.length) return null;

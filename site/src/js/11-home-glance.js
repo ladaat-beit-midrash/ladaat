@@ -963,6 +963,7 @@
       homeNotice(),
       // one inspiration card a visit (Moshe 24.11.2026, the simplification scan 12.11, item 10): "שאלת השבוע", the issue on the agenda,
       // the inspirations' strip and the monthly summary take turns, one in each visit, so the page opens light; each stays on its own page
+      typeof weekDiscussedStrip === "function" ? weekDiscussedStrip() : null,
       oneInspCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },

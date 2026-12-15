@@ -247,6 +247,8 @@
           var cv = document.createElement("canvas"); cv.width = cv.height = 8; var cx = cv.getContext("2d"); cx.drawImage(img, 0, 0, 8, 8);
           var dd = cx.getImageData(0, 0, 8, 8).data, sm = 0, mx = 0, mn = 765; for (var i = 0; i < dd.length; i += 4) { var v = dd[i] + dd[i + 1] + dd[i + 2]; sm += v; if (v > mx) mx = v; if (v < mn) mn = v; }
           if (sm / 192 > 240 || (mx - mn < 24 && sm / 192 > 150)) {
+            var emb = key === "__home" && !img.dataset.emb ? /url\(\s*["']?([^"')]+)/.exec(getComputedStyle(document.documentElement).getPropertyValue("--scene-torah") || "") : null;
+            if (emb) { img.dataset.emb = "1"; img.src = emb[1]; return; }   // the personal page: the embedded small Torah scroll takes the white file's place
             box.remove(); sceneBoxes[key] = false;
             if (!natureScene.said) { natureScene.said = 1; try { if (LIVE && window.LADAAT_DB && window.LADAAT_DB.logError) window.LADAAT_DB.logError("[scene] white band · " + file, ui.space); } catch (x) {} }
             return;
