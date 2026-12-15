@@ -1,0 +1,31 @@
+/* ״להעביר את השאלה לבית המדרש?״ בצ'אט הפרטי, וציון למי שתרם (משה 15.12.2026; בית המדרש יד). חלק מהשיחה: קו זהב דק, בלי מסגרת, בלי כרטיס, בלי חלון */
+.share-slot { flex: none; }
+.share-slot:empty { display: none; }
+.share-offer { margin: 14px auto 6px; max-width: 470px; padding: 12px 8px 10px; text-align: center; border-top: 1px solid color-mix(in srgb, var(--gilt) 45%, transparent); }
+.share-offer .so-t { margin: 0 0 3px; font-size: .92rem; color: var(--accent); font-weight: 500; }
+.share-offer .so-s { margin: 0 0 10px; font-size: .78rem; color: var(--muted); }
+.share-offer .so-a { display: flex; gap: 8px; justify-content: center; align-items: center; }
+.share-offer .btn { font-size: .82rem; padding: 4px 14px; border-radius: 999px; }
+.share-offer .btn.quiet { border-color: transparent; color: var(--muted); }
+.share-offer .so-more { border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 2px 8px; border-radius: 999px; }
+.share-offer .so-more.armed { font-size: .78rem; color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.share-offer.done { text-align: start; max-width: 560px; }
+.share-offer.done .so-t { text-align: center; }
+.share-offer.mini { text-align: center; }
+.share-offer .lnk { color: var(--accent); text-decoration: underline; }
+.share-offer .so-draft { margin: 10px 0; display: flex; flex-direction: column; gap: 9px; }
+.share-offer .so-field { display: block; }
+.share-offer .so-field > span { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 2px; }
+.share-offer .so-in { width: 100%; box-sizing: border-box; font: inherit; font-size: .88rem; line-height: 1.5; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink); resize: vertical; }
+.share-offer .so-in:focus { outline: none; border-bottom-color: var(--accent); }
+.share-offer .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 0; }
+.share-offer .tag { font: inherit; font-size: .8rem; padding: 3px 11px; border-radius: 999px; border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 6%, transparent); color: var(--muted); cursor: pointer; }
+.share-offer .tag.on { color: var(--accent); font-weight: 700; border-color: var(--accent); }
+.share-offer .err { color: var(--danger); font-size: .8rem; min-height: 0; margin: 2px 0 6px; text-align: center; }
+.share-offer .err:empty { display: none; }
+.share-offer .so-a { margin-top: 6px; }
+/* ציון למי שתרם: שורה נפרדת מתחת לתמונה שבראש בית המדרש (לא בתוכה), והמספר הזעיר אחרי קו זהב דק */
+.help-line { margin: 8px 4px 0; font-size: .9rem; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+.help-line .help-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.help-line .help-open:hover { color: var(--accent); }
+.help-line .score { font-family: var(--f-display); font-size: .84rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }

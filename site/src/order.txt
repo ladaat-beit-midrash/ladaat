@@ -23,6 +23,7 @@ css/20-saved-later.css
 css/19-code-lock.css
 css/21-office.css
 css/22-hero-photo.css
+css/23-share-offer.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
@@ -70,6 +71,7 @@ js/42-welcome-lines.js
 js/43-profile-photos.js
 js/44-saved-later.js
 js/45-office.js
+js/46-share-offer.js
 js/43-code-lock.js
 js/35-top-bar-boot.js
 shell/end.html

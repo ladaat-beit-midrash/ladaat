@@ -247,6 +247,7 @@
     if (ui.space === "__search") { main.replaceChildren(renderSearch()); return; }
     if (ui.space === "__path") { main.replaceChildren(renderPath()); return; }
     if (ui.space === "__inactive" && isAdmin()) { main.replaceChildren(renderInactive()); return; }
+    if (ui.space === "__share" && isAdmin()) { main.replaceChildren(renderShareAdmin()); return; }   // ״להעביר לבית המדרש״: שיעורים, סף, הקפאה (46, update-269)
     if (ui.space === "__aikeys" && isAdmin()) { main.replaceChildren(renderAiKeys()); return; }   // the members' own Gemini keys (26a, update-224)
     if (ui.space === "__week" && isAdmin()) { main.replaceChildren(renderWeek()); return; }
     if (ui.space === "__office" && isAdmin()) { main.replaceChildren(renderOffice()); return; }   // "המשרד" (45, update-252)
@@ -321,7 +322,7 @@
     // drew the whole page again when it came. A read that failed brings the line back (forumListCame), so the press can try again
     var reading = ui.listRead && ui.listRead[s.id] === "reading";
     // "מאז שהיית כאן" (23: backSumEl; Moshe chose proposal 3, 6.12.2026): on the beit midrash, under the picture and above its head
-    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof shareHelpLine === "function" ? shareHelpLine() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
   }
   // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
   // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a

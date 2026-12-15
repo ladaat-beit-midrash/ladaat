@@ -318,6 +318,38 @@ async function adminActivity() {
   return 2;
 }
 
+// ---------- 1i. ״להעביר את השאלה לבית המדרש?״ (update-269; בית המדרש יד 15.12.2026) ----------
+// share_offers keeps numbers and codes only, and a member reads it only through share_offer_mine(): the asker his own; the other side an offer only
+// after the asker agreed, and never the asker's choice before. In one transaction that is rolled back, the married member and the management
+// member talk in a private chat made here, the married member writes a question and opens an offer. The single member (not in the chat) must see
+// nothing by any route (the table, share_offer_mine), must not decide on it, and must not open an offer on that chat; the other side sees nothing
+// before the asker agreed, and sees the offer after (the control, otherwise the test is blind). Only the six marks come back in the error
+async function shareOffers() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
+  const as = (who) => `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated;`;
+  const back = "reset role; perform set_config('request.jwt.claims', '', true);";
+  const body = `do $$ declare oid uuid; r jsonb; tbl int; dec jsonb; mk jsonb; a0 int; a1 int; m1 int; begin
+    insert into spaces (id, kind, name, is_public) values ('${ID(990)}', 'chat', 'שיחה 990', false);
+    insert into space_members (space_id, member_id) values ('${ID(990)}', '${M}'), ('${ID(990)}', '${A}');
+    insert into posts (id, space_id, author, text) values ('${ID(991)}', '${ID(990)}', '${M}', 'x');
+    ${as(M)} r := public.share_offer_make('${ID(990)}', '${ID(991)}', '{"n_words":12,"n_msgs":4,"n_sources":1,"q_type":"havana","minutes_span":10,"rule_score":6,"f_q":true,"f_long":true}'::jsonb); select count(*) into m1 from public.share_offer_mine(); ${back}
+    oid := (r->>'id')::uuid;
+    ${as(S)} select count(*) into tbl from public.share_offers; dec := public.share_offer_decide(oid, 'agree'); mk := public.share_offer_make('${ID(990)}', '${ID(991)}', '{}'::jsonb);
+    tbl := tbl + (select count(*) from public.share_offer_mine()); ${back}
+    ${as(A)} select count(*) into a0 from public.share_offer_mine(); ${back}
+    ${as(M)} perform public.share_offer_decide(oid, 'agree'); ${back}
+    ${as(A)} select count(*) into a1 from public.share_offer_mine(); ${back}
+    raise exception 'RESULT=% % % % % %', coalesce(m1, -1), tbl, coalesce(dec->>'no', '-'), coalesce(mk->>'no', '-'), a0, a1; end $$;`;
+  let r; try { await sql(STAGING, body); r = "committed?!"; } catch (e) { const m = String(e).match(/RESULT=([^"\\\n]+)/); r = m ? m[1].trim() : "error: " + String(e).slice(0, 160); }
+  const [m1, tbl, dec, mk, a0, a1] = r.split(" ");
+  if (m1 !== "1" || a1 !== "1") leak("staging", "העברה לבית המדרש · ביקורת", "הבדיקה עיוורת, ההצעה לא נראית למי שצריך לראות אותה (" + r + ")");
+  if (tbl !== "0") leak("single", "העברה לבית המדרש", "חבר מחוץ לשיחה ראה הצעה (" + r + ")");
+  if (dec !== "gone") leak("single", "העברה לבית המדרש", "חבר מחוץ לשיחה יכול להחליט על הצעה (" + r + ")");
+  if (mk !== "space") leak("single", "העברה לבית המדרש", "חבר מחוץ לשיחה יכול לפתוח הצעה בה (" + r + ")");
+  if (a0 !== "0") leak("other", "העברה לבית המדרש", "הצד השני ראה הצעה לפני שהשואל הסכים (" + r + ")");
+  return 3;
+}
+
 // ---------- 1e. "במה עסקת לאחרונה" (update-258; Moshe 27.11.2026) ----------
 // my_recent() has no member parameter: each member gets only his own. In one transaction that is rolled back, the single member has written
 // and read in the closed places (as if he had been there before they closed to him: the closed forum, the married tag, the closed tag, the
@@ -659,6 +691,7 @@ async function pages() {
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
   if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }
+  if (!QUICK) console.log("  העברת שאלה לבית המדרש (update-269), רק למי שצריך לראות: " + (await shareOffers()) + " מקרים");
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
