@@ -4007,8 +4007,9 @@ function parseRef(text: string): { book?: string; key?: string | null; beyond?: 
   const yer = /ירושלמי|(?:^|\s)ירוש(?:\s|$)/.test(t);
   // a commentator anywhere before the tractate, with a prefix letter too ("מה רש״י אומר בב״מ", "בתוס׳ ברכות")
   const comm = (before.match(/(?:^|\s)[ובה]?(רשי|תוספות|תוס)(?=\s|$)/) || [])[1];
+  // a daf is a whole word (פנייה deee15a3, 14.12.2026: ״נזיר, ועיסוק…״ read ״ועי״ = 86, and the answer was ״אין דף פו״)
   // a daf: "דף" or a side mark (. : עא עב עמוד) after the tractate. Without one, and with "משנה", "פרק" or "X:Y", it is the Mishna
-  const dafM = after.match(/^\s*(?:דף\s+)?([א-ת]{1,3}|\d{1,3})(?:\s*([.:])|\s+(?:עמוד\s+|ע)([אב])(?=\s)|\s+([אב])(?=\s))?/);
+  const dafM = after.match(/^\s*(?:דף\s+)?([א-ת]{1,3}|\d{1,3})(?=[\s.:])(?:\s*([.:])|\s+(?:עמוד\s+|ע)([אב])(?=\s)|\s+([אב])(?=\s))?/);
   const pairM = after.match(/^\s*(?:פרק\s+)?([א-ת]{1,2}|\d{1,2})\s*(?::|\s+משנה\s+|\s+מ|\s+)([א-ת]{1,2}|\d{1,2})(?=\s)/);
   const pmM = after.match(/^\s*פ([א-ת]{1,2})\s+מ([א-ת]{1,2})(?=\s)/);                       // פ״א מ״ב
   const ordM = t.match(new RegExp("(משנה|הפרק|פרק)\\s+(" + ORDW + ")"));
