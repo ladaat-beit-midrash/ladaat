@@ -1,0 +1,530 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>הדמיה</title><style>
+/* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
+   Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
+:root {
+  --bg: #f3f6f5;
+  --surface: #ffffff;
+  --sunk: #e9efed;
+  --line: #d8e0de;
+  --ink: #14202b;
+  --muted: #55636d;
+  --accent: #23405e;
+  --accent-ink: #ffffff;
+  --accent-soft: #e7edf3;
+  --gilt: #a07c42;
+  --leaf: #a8834a;
+  --leaf-soft: #f3ecdf;
+  --ai: #4a4f7a;
+  --ai-soft: #eceef6;
+  --lock: #45596d;
+  --lock-soft: #e8edf2;
+  --quote: #f1f5f4;
+  --danger: #a3271f;
+  --head: #1d2f43;
+  --head-ink: #eef3f7;
+  --head-muted: #a9b8c9;
+  --f-display: "Frank Ruhl Libre", "Times New Roman", serif;
+  --f-body: "Heebo", "Noto Sans Hebrew", "Segoe UI", "Arial Hebrew", Arial, sans-serif;
+  /* one small scale of corners and two depths for the whole site (Moshe 12.11.2026, design unity) */
+  --r-s: 6px; --r-m: 12px; --r-l: 16px; --r-pill: 999px; --r: var(--r-s);
+  --sh-1: 0 1px 2px rgb(15 35 64 / .06), 0 4px 12px -6px rgb(15 35 64 / .16);
+  --sh-2: 0 2px 6px rgb(15 35 64 / .08), 0 18px 44px -14px rgb(15 35 64 / .32);
+  /* motion: one set of curves and durations for the whole site. "out" settles softly, "spring" gives a slight Apple-like settle
+     (about 3%, never a bounce), "in" is for leaving. Short for small controls, a little longer for windows and panels */
+  --m-out: cubic-bezier(.22, 1, .36, 1);
+  --m-spring: cubic-bezier(.25, 1.15, .45, 1);
+  --m-in: cubic-bezier(.4, 0, 1, 1);
+  --m-inout: cubic-bezier(.65, 0, .35, 1);
+  /* --m-fast is the hover tone's time, in and out alike (Moshe asked for about 0.2-0.25s everywhere); --m-hover its curve: an even,
+     visible fade (plain "ease" did most of the change in the first 60ms, which read as instant) */
+  --m-press: .08s; --m-fast: .25s; --m-base: .24s; --m-panel: .34s; --m-page: .42s;
+  --m-hover: cubic-bezier(.4, 0, .4, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1418; --surface: #151c22; --sunk: #1c252c; --line: #29343c;
+    --ink: #e6ecef; --muted: #98a6b0; --accent: #a3bde6; --accent-ink: #0b1424;
+    --accent-soft: #1b2a3e; --gilt: #d2b077; --leaf: #d2b077; --leaf-soft: #2e2818; --ai: #b9bde6; --ai-soft: #1f2233;
+    --lock: #a9bccf; --lock-soft: #1f2a36; --quote: #1a2228; --danger: #ff8a80; color-scheme: dark;
+    --sh-1: 0 1px 2px rgb(0 0 0 / .4), 0 4px 12px -6px rgb(0 0 0 / .5); --sh-2: 0 2px 6px rgb(0 0 0 / .4), 0 18px 44px -14px rgb(0 0 0 / .6);
+    --head: #0a1626; --head-ink: #e8eef3; --head-muted: #93a3b6;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1418; --surface: #151c22; --sunk: #1c252c; --line: #29343c;
+  --ink: #e6ecef; --muted: #98a6b0; --accent: #a3bde6; --accent-ink: #0b1424;
+  --accent-soft: #1b2a3e; --gilt: #d2b077; --leaf: #d2b077; --leaf-soft: #2e2818; --ai: #b9bde6; --ai-soft: #1f2233;
+  --lock: #a9bccf; --lock-soft: #1f2a36; --quote: #1a2228; --danger: #ff8a80; color-scheme: dark;
+  --sh-1: 0 1px 2px rgb(0 0 0 / .4), 0 4px 12px -6px rgb(0 0 0 / .5); --sh-2: 0 2px 6px rgb(0 0 0 / .4), 0 18px 44px -14px rgb(0 0 0 / .6);
+  --head: #0a1626; --head-ink: #e8eef3; --head-muted: #93a3b6;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16.5px; line-height: 1.65; }
+.top { background: linear-gradient(180deg, rgb(18 31 46 / .55), rgb(18 31 46 / .78)), url("media/header-sunrise.webp?v=2") center 62% / cover, var(--head) !important; border-bottom: none !important; box-shadow: inset 0 -2px 0 rgb(234 217 176 / .55); color: var(--head-ink); }
+body::before { background: var(--head) !important; }
+.top .ghost { background: transparent; color: var(--head-muted); border-color: rgb(255 255 255 / .18); }
+.top .ghost:hover { background: rgb(255 255 255 / .08); color: var(--head-ink); border-color: var(--head-ink); }
+.top .persona { color: var(--head-muted); }
+.top .persona select { background: rgb(255 255 255 / .08); color: var(--head-ink); border-color: rgb(255 255 255 / .2); }
+.top .persona select option { color: #1f1a14; }
+.top .search input { background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .2); color: var(--head-ink); }
+.top .search input::placeholder { color: var(--head-muted); }
+.brand { color: var(--head-ink) !important; letter-spacing: .04em; font-weight: 900 !important; font-size: 2rem !important; }
+.brand-box { display: flex; flex-direction: column; gap: 2px; }
+.brand::after { display: none !important; }
+.motto { font-family: "Noto Rashi Hebrew", var(--f-display); font-size: .84rem; color: #ead9b0; line-height: 1.3; }
+.top .wrap { padding-block: 12px !important; gap: 18px !important; }
+.demo-note .persona { margin-inline-start: 0; }
+.topnav { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.topnav button { border: none; background: none; color: var(--head-ink); font-family: var(--f-display); font-weight: 700; font-size: 1.08rem; padding: 6px 12px; border-radius: var(--r-s); }
+.topnav button:hover, .topnav button[aria-current="true"] { background: rgb(255 255 255 / .08); box-shadow: inset 0 -2px 0 var(--gilt); }
+.top .pub-btn { border: 1px solid rgb(255 255 255 / .28); background: none; color: var(--head-ink); border-radius: var(--r-s); padding: 6px 14px; font-weight: 700; }
+.top .pub-btn:hover { border-color: var(--gilt); }
+.top .me-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgb(255 255 255 / .28); background: none; color: var(--head-ink); border-radius: var(--r-s); padding: 4px 12px 4px 6px; font-weight: 700; }
+.top .me-btn .av { width: 26px; height: 26px; font-size: .72rem; }
+.top-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-inline-start: auto; }
+.demo-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.post, .panel, .article, .member-card, .stat { box-shadow: var(--sh-1); }
+.post { border-color: var(--line); }
+.post.root { border-top: 2px solid var(--line); }
+.side h3 { font-family: var(--f-display); font-size: .9rem !important; letter-spacing: .02em !important; }
+.brand::after { content: ""; display: inline-block; width: 6px; height: 6px; background: var(--gilt); transform: rotate(45deg); margin-inline-start: 8px; vertical-align: middle; }
+.glyph { color: var(--gilt); font-family: var(--f-display); font-size: 1rem; }
+.head h2, .thread-title h2 { letter-spacing: .01em; }
+.side h3 { color: var(--gilt) !important; }
+.panel h4 { font-family: var(--f-display); font-weight: 700; font-size: 1.12rem; }
+.av.sm { width: 24px; height: 24px; font-size: .7rem; }
+.av.lg { width: 56px; height: 56px; font-size: 1.3rem; }
+.av.xl { width: 112px; height: 112px; font-size: 2.6rem; font-family: var(--f-display); }
+img.av { object-fit: cover; }
+.av-btn { border: none; background: none; padding: 0; border-radius: 50%; align-self: flex-start; }
+.name-link { border: none; background: none; padding: 0; font-weight: 700; font-size: .95rem; color: inherit; }
+.name-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* a small gold dot beside a member who is on the site now; hidden until the live connection says so */
+/* "באתר עכשיו", always in the gold of the "לדעת" mark (not --gilt, which the blue palette turns blue) */
+:root { --pres-gold: #c29a52; --pres-gold-hi: #ecd8a2; }
+:root[data-theme="dark"] { --pres-gold: #d6b26e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pres-gold: #d6b26e; } }
+/* "באתר עכשיו" (Moshe, 8.11.2026): one mark only, a status dot in the site's blue set on the top-right edge of the member's picture circle,
+   parted from it by a thin light ring. The gold halo around the circle and the gold line under the name were taken away: beside the dot
+   they added nothing and crowded it. The business card's corner point and the network maps use the same blue */
+/* (Moshe 15.12.2026, the member's small card: the dot looked black, like a list bullet) a clearer middle blue of the site, the blue of its focus
+   ring, so the point reads as "here" and not as ink; the same colour on the circle and beside the words, and a faint halo of itself round the
+   free-standing one, so it is not a bullet */
+:root { --pres: #3d6a99; }
+:root[data-theme="dark"] { --pres: #8fb2de; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --pres: #8fb2de; } }
+.pdot { display: none; width: 6px; height: 6px; border-radius: 50%; margin-inline-start: 6px; vertical-align: middle; flex: none; background: var(--pres);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pres) 15%, transparent); }
+.pdot.on { display: inline-block; }
+/* the dot on a circle: its centre on the circle's edge at the top-right (about 15% in from each side), sized to the circle */
+/* small and soft at every size (Moshe, 10.11.2026): 7-8px even on the large profile circle, a thin white ring, a touch of transparency */
+.av[data-pres] { position: relative; --pd: 6.5px; --pr: 1.25px; }
+.av.sm[data-pres] { --pd: 5px; --pr: 1px; }
+.av.lg[data-pres] { --pd: 7.5px; --pr: 1.5px; }
+.av.xl[data-pres] { --pd: 8px; --pr: 1.5px; }
+.av.on[data-pres]::after { content: ""; position: absolute; top: calc(14.6% - var(--pd) / 2); right: calc(14.6% - var(--pd) / 2); width: var(--pd); height: var(--pd);
+  box-sizing: border-box; border-radius: 50%; background: color-mix(in srgb, var(--pres) 88%, var(--surface)); box-shadow: 0 0 0 var(--pr) var(--surface); pointer-events: none; }
+/* on the business card: the same blue point in its top corner, inside the gold frame, with a light ring and only a faint halo that breathes slowly */
+.mcard-pres::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pres) 28%, transparent), transparent 68%); opacity: .3; }
+@media (prefers-reduced-motion: no-preference) { .mcard-pres.on::after { animation: pres-breathe 5s ease-in-out infinite; } }
+@keyframes pres-breathe { 0%, 100% { opacity: .18; } 50% { opacity: .45; } }
+/* voice messages: the recording bar and the player */
+/* the voice recording above the message box (Moshe 18.11.2026, the site's paper-note language): a calm breathing dot in the site's blue, fine
+   rounded bars, the time in the display numerals, and two small buttons with a thin line: "סיום והוספה" first, "ביטול" quiet */
+.vrec { display: inline-flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border: 1px solid var(--line); border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--leaf-soft) 40%, var(--surface)); }
+.vrec-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: vrecBreathe 2.4s ease-in-out infinite; }
+@keyframes vrecBreathe { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 30%, transparent); opacity: 1; } 50% { box-shadow: 0 0 0 5px transparent; opacity: .55; } }
+.vrec-wave { width: 180px; height: 26px; direction: ltr; }
+.vrec-time { font-family: var(--f-display); font-variant-numeric: tabular-nums; font-size: 1.02rem; min-width: 2.8em; color: var(--ink); }
+.vrec-btn { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; box-sizing: border-box; border-radius: var(--r-s); font: inherit;
+  font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: transparent; color: var(--muted);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
+.vrec-btn.vrec-ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.vrec-btn:hover, .vrec-btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+@media (prefers-reduced-motion: reduce) { .vrec-dot { animation: none; } }
+.sw-still .vrec-dot { animation: none; }
+.vp { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: min(460px, 100%); min-width: 0; }
+.vp-row { display: flex; align-items: center; gap: 14px; padding: 9px 16px 9px 12px; border-radius: var(--r-m); background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.vp-btn { flex: none; width: 30px; height: 30px; border-radius: 50%; border: none; background: var(--accent); color: var(--accent-ink, #fff); display: grid; place-items: center; cursor: pointer; transition: transform .18s ease, opacity .18s ease; }
+.vp-btn:hover { transform: scale(1.06); opacity: .92; }
+.vp-ic { display: block; width: 10px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); margin-left: 2px; }
+.vp-btn.on .vp-ic { width: 10px; height: 12px; clip-path: none; margin: 0; background: linear-gradient(90deg, currentColor 0 36%, transparent 36% 64%, currentColor 64% 100%); }
+.vp-wave { flex: 1; min-width: 0; height: 32px; display: flex; flex-direction: row; direction: rtl; align-items: center; justify-content: space-between; gap: 2px; cursor: pointer; }
+.vp-wave i { flex: 0 1 3px; min-width: 1px; border-radius: var(--r-s); background: color-mix(in srgb, var(--accent) 24%, transparent); transition: background .2s ease; }
+.vp-wave i.done { background: var(--accent); }
+.vp-time { flex: none; font-variant-numeric: tabular-nums; font-size: .8rem; color: var(--muted); min-width: 2.4em; text-align: end; }
+.vp-speed { flex: none; border: none; background: none; color: var(--muted); font: inherit; font-size: .76rem; cursor: pointer; padding: 2px 4px; transition: color .18s ease; }
+.vp-speed:hover { color: var(--accent); }
+.vp-txbtn, .vp-tx-x { font-size: .78rem; color: var(--muted); transition: color .18s ease; }
+.vp-txbtn:hover, .vp-tx-x:hover { color: var(--accent); }
+.vp-tx { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; padding: 10px 14px 4px; border-top: 1px solid var(--line); animation: vp-in .28s ease; }
+.vp-tx .err { color: var(--muted); font-size: .84rem; }
+.vp-tx .where { font-size: .68rem; font-style: italic; color: var(--muted); opacity: .8; }
+.chip-voice { display: inline-flex; align-items: center; gap: 4px; }
+.tool-voice.act, .tool-voice.act:hover, .tool-voice.act:focus-visible { box-sizing: border-box !important; flex: none !important; width: 26px !important; height: 26px !important; min-width: 0 !important; min-height: 0 !important; padding: 0 !important; margin: 0 2px !important; border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)) !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; border-radius: 50% !important; background: var(--surface) !important; color: var(--accent) !important; box-shadow: none !important; }
+/* the microphone (Moshe 22.11.2026): a white circle with a hairline and the microphone in blue, centred; was a full blue circle */
+.tool-voice.act:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 7%, var(--surface)) !important; border-color: color-mix(in srgb, var(--accent) 50%, var(--line)) !important; }
+.tool-voice.act:disabled { opacity: .4; }
+.tool-voice.act .ic { display: block !important; width: 15px !important; height: 15px !important; margin: 0 !important; padding: 0 !important; transform: none !important; fill: none !important; stroke: var(--accent) !important; stroke-width: 1.8 !important; stroke-linecap: round; stroke-linejoin: round; }
+.vp-txbtn { flex: none; padding: 2px; line-height: 0; }
+.vp-tx-top { display: flex; align-items: center; justify-content: space-between; }
+@keyframes vp-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+.vp-tx-h { font-size: .7rem; letter-spacing: .04em; font-weight: 600; color: var(--muted); }
+.vp-tx-t { font-size: .86rem; line-height: 1.65; color: var(--ink); white-space: pre-wrap; }
+.tool-voice { white-space: nowrap; }
+/* a short thought from the home page */
+.qshare { display: flex; flex-direction: column; gap: 8px; padding: 14px 18px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-m); }
+.qshare .qs-kicker { font-size: .74rem; letter-spacing: .06em; color: var(--gilt); font-weight: 700; }
+.qshare textarea { width: 100%; min-height: 52px; resize: vertical; padding: 8px 2px; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; font: inherit; font-family: var(--f-display); font-size: 1.05rem; line-height: 1.7; color: var(--ink); }
+.qshare textarea:focus { outline: none; border-bottom-color: var(--accent); } .qshare { padding: 10px 14px; margin-bottom: 14px; } .qshare textarea { min-height: 44px; font-size: .95rem; line-height: 1.55; } .qshare .where { display: none; }
+/* the small card on a member's name */
+/* (Moshe 15.12.2026) the gold bar on its side is gone: one fine line all round, as the site's other floating cards. Inside, four steps:
+   the name, what the member is, a short line of "באתר עכשיו" in blue with its point, and the words about them a little apart and quieter */
+.hovercard { position: fixed; z-index: 400; width: 280px; display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; direction: rtl; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-m); box-shadow: var(--sh-2); }
+.hovercard .hc-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hovercard .hc-id b { font-family: var(--f-display); font-size: 1.08rem; line-height: 1.3; }
+.hovercard .hc-title { font-size: .84rem; color: var(--muted); }
+.hovercard .hc-learn, .hovercard .hc-bio { font-size: .84rem; line-height: 1.55; }
+.hovercard .hc-bio { color: var(--muted); margin-top: 8px; }
+.hovercard .hc-on { font-size: .78rem; color: var(--pres); display: inline-flex; align-items: center; gap: 8px; margin-top: 5px; }
+.hovercard .hc-on .pdot { margin: 0; }
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.member-card { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.member-card:hover { border-color: var(--accent); }
+.members.members-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; justify-content: center; }
+.members.members-cards .mcard { width: 460px; max-width: none; }
+.members.members-cards .mcard-mail { display: none; }
+.mcard-link { cursor: pointer; width: 100%; }
+.member-card b { font-family: var(--f-display); font-size: 1.15rem; }
+.member-card .title { font-size: .86rem; color: var(--gilt); font-weight: 600; }
+.member-card .bio { font-size: .88rem; color: var(--muted); }
+.profile-head { display: flex; gap: 24px; align-items: flex-start; padding: 24px; border-top: 3px solid var(--gilt); }
+.pinfo { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.pinfo h2 { margin: 0; font-family: var(--f-display); font-size: 2rem; line-height: 1.15; }
+.pinfo .title { color: var(--gilt); font-weight: 700; }
+.pinfo .since { font-size: .85rem; color: var(--muted); }
+.pbio { margin: 4px 0 6px; max-width: 62ch; font-size: 1.02rem; }
+@media (max-width: 760px) { .profile-head { flex-direction: column; align-items: center; text-align: center; } }
+
+/* Every writing box, site-wide: a thin calm line, never the browser's sunken double frame (Moshe 26.11.2026: "תסיר את סוג המסגרת הזו
+   לתיבות כתיבה מכל מקום באתר"). :where() keeps this at zero weight, so a box with its own look keeps it; only an unstyled box takes this */
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select) {
+  border: 1px solid var(--line); border-radius: var(--r-s); background-color: var(--bg); padding: 8px 10px; box-shadow: none;
+}
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select):focus-visible {
+  outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(61 106 153 / .14);
+}
+/* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
+   a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
+   with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
+   as a chip on the bubble's edge; a reply as a quotation inside the bubble with a blue line at its side; and the writing bar rounded,
+   with a round send key */
+/* "הודעה חדשה" / "N הודעות חדשות" (Moshe 22.11.2026): a quiet label at the bottom of a talk the member reads up in, riding at the bottom of
+   what is seen and taking no room; a small thin-bordered pill like the site's standalone buttons, never filled, no arrow; a click glides to the end */
+.chat-new { position: sticky; bottom: 10px; height: 0; display: flex; justify-content: center; z-index: 3; pointer-events: none; }
+.chat-new button { pointer-events: auto; transform: translateY(-100%); font: 500 .8rem var(--f-body); color: var(--accent); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: var(--r-pill); padding: 4px 12px; cursor: pointer;
+  box-shadow: 0 2px 10px rgb(15 35 64 / .08); }
+.chat-new button:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.chat-panel .bubbles, #main .chat-panel .bubbles {
+  background-color: color-mix(in srgb, var(--accent) 4%, var(--bg));
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--accent) 10%, transparent) .7px, transparent 1.1px);
+  background-size: 18px 18px; }
+#main .chat-panel { background: color-mix(in srgb, var(--accent) 4%, var(--bg)); border-radius: var(--r-l); overflow: hidden; }
+.chat-panel .bubble { margin-top: 10px; }
+.chat-panel .bubble.cont { margin-top: 2px; }
+/* the bubble's shadow is a drop-shadow (filter), so the tail carries the same shadow and joins the bubble without a seam (Moshe's report,
+   18.11.2026: the tail was flat beside a shaded bubble, and on my own bubbles the triangle was drawn the wrong way, touching at one point) */
+.chat-panel .bubble .bx { position: relative; padding: 6px 10px 4px; border: 0 !important; border-radius: 12px !important; background: var(--surface);
+  box-shadow: none !important; filter: drop-shadow(0 1px .5px rgb(15 35 64 / .16)); }
+.chat-panel .bubble.menu-on .bx { box-shadow: 0 0 0 2px color-mix(in srgb, var(--gilt) 55%, transparent) !important; }
+.chat-panel .bubble.mine .bx { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
+/* the tail, on the first bubble of a series, on the speaker's side, in the bubble's own colour. The site is right to left: the others speak
+   from the right (their avatar), my own bubbles from the left. Its shape is a small curved hook (Moshe: like WhatsApp), mirrored for each side. The corner under the tail is square; the other three stay round. The tail
+   overlaps the bubble by one pixel, so no hairline shows at any zoom */
+.chat-panel .bubble:not(.cont) .bx::before { content: ""; position: absolute; top: 0; width: 10px; height: 12px; background: inherit; }
+.chat-panel .bubble.theirs { gap: 12px; }
+.chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 12px 0 12px 12px !important; }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { right: -9px; left: auto; clip-path: path("M0 0 H8.6 Q10.2 0 9.4 1.4 Q2.6 4.6 0 12 Z"); }
+.chat-panel .bubble.mine:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
+.chat-panel .bubble.mine:not(.cont) .bx::before { left: -9px; right: auto; clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
+/* the time and the checks, small in the lower corner */
+.chat-panel .bubble .tm { margin-top: 1px; gap: 3px; }
+.chat-panel .bubble .tm time { font-size: .64rem; color: color-mix(in srgb, var(--muted) 85%, transparent); }
+.chat-panel .bubble .who { font-weight: 600; font-size: .76rem; }
+/* a reply: the quotation inside the bubble, with the site's blue line at its side */
+.chat-panel .bubble .bx blockquote.q { margin: 2px 0 5px; padding: 4px 9px; border-inline-start: 3px solid var(--accent) !important; border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface)) !important; font-size: .82rem; }
+.chat-panel .bubble.mine .bx blockquote.q { background: rgb(255 255 255 / .55) !important; }
+.chat-panel .bubble .bx blockquote.q b { color: var(--accent); font-size: .76rem; }
+/* reactions: a small chip resting on the bubble's lower edge */
+/* the marks on a message sit on the bubble's lower edge, half inside it and half below (Moshe 19.11.2026, like a messaging app), on its right
+   side; the bubble keeps room under it so the next one is not covered */
+.chat-panel .bubble .react-pills { position: absolute; top: auto; bottom: -13px; right: 10px; left: auto; z-index: 2; margin: 0; padding: 0; justify-content: flex-start; }
+.chat-panel .bubble:has(.react-pills) { margin-bottom: 12px; }
+.chat-panel .bubble .react-pill { background: var(--surface) !important; border: 1px solid color-mix(in srgb, var(--accent) 14%, var(--line)) !important;
+  border-radius: 999px !important; box-shadow: 0 1px 2px rgb(15 35 64 / .12); padding: 0 6px !important; font-size: .78rem; line-height: 1.5; }
+/* the day line: a small label in the middle */
+.chat-panel .day-line { margin: 14px 0 6px; }
+.chat-panel .day-line span { border: 0; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, var(--accent)); color: color-mix(in srgb, var(--accent) 70%, var(--muted));
+  box-shadow: 0 1px .5px rgb(15 35 64 / .1); font-size: .72rem; padding: 3px 10px; }
+/* the writing bar: rounded, on the same calm ground, with a round send key */
+.chat-panel > div:has(> .composer) { border-top: 0 !important; background: color-mix(in srgb, var(--accent) 4%, var(--bg)); }
+.chat-panel .composer { flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; gap: 8px !important; padding: 8px 10px 10px !important; background: transparent; border: 0; box-shadow: none; }
+.chat-panel .composer .replying, .chat-panel .composer .src-chips, .chat-panel .composer .att-chips { flex-basis: 100%; }
+.chat-panel .composer .ta-wrap { flex: 1; min-width: 0; }
+.chat-panel .composer :is(textarea, .rich-ta) { min-height: 40px !important; border: 1px solid color-mix(in srgb, var(--accent) 12%, var(--line)) !important; border-radius: 22px !important;
+  background: var(--surface) !important; padding: 9px 16px !important; box-shadow: 0 1px .5px rgb(15 35 64 / .08) !important; resize: none; }
+.chat-panel .composer :is(textarea, .rich-ta):focus { outline: none; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; }
+.chat-panel .composer .row { flex-wrap: nowrap; align-items: center; gap: 6px; }
+.chat-panel .composer .hint { display: none; }
+.chat-panel .composer .send-round { display: grid; place-items: center; width: 40px; height: 40px; padding: 0 !important; border-radius: 50% !important; flex: none;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 1px 2px rgb(15 35 64 / .2); }
+.chat-panel .composer .send-round .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.chat-panel .composer .send-round:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+/* every chat writing box takes the bar, whatever wraps it (the page, the floating window, a circle's chat), with no resize grip and no thick focus frame */
+:is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta) { resize: none !important; border-radius: 22px !important; }
+:is(.chat-panel, .dock-panel, #dock) .composer :is(textarea, .rich-ta):is(:focus, :focus-visible) { outline: none !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+/* Moshe 13.11.2026: the send key a little smaller and lighter, its plane set at the optical centre of the circle; the recording key out of the
+   cluster by the send key, at the start of the bar (its right side), small and quiet: a line microphone with no fill that takes the blue under the
+   pointer; while recording, a clear red dot that breathes */
+.chat-panel .composer .send-round { width: 36px !important; height: 36px !important; background: color-mix(in srgb, var(--accent) 92%, var(--surface)) !important; box-shadow: 0 1px 2px rgb(15 35 64 / .16) !important; }
+.chat-panel .composer .send-round .ic { width: 17px !important; height: 17px !important; transform: translateX(-1px); }
+.chat-panel .composer > .row { display: contents; }
+.chat-panel .composer .tool-voice { order: -1; align-self: center; display: grid; place-items: center; width: 34px; height: 34px; padding: 0 !important; border: 0 !important; border-radius: 50%;
+  background: none !important; box-shadow: none !important; color: color-mix(in srgb, var(--muted) 85%, var(--accent)) !important; }
+.chat-panel .composer .tool-voice .ic { width: 18px; height: 18px; fill: none !important; stroke: currentColor; }
+.chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; background: color-mix(in srgb, var(--accent) 7%, transparent) !important; }
+.chat-panel .composer .ta-wrap { order: 0; } .chat-panel .composer .send-round { order: 2; } .chat-panel .composer .vrec { order: -1; flex: 1 1 100%; }
+/* Moshe 13.11.2026: the microphone clearly there but quiet: the blue-grey of the text at full strength, 19px, in a light circle with a hairline,
+   as tall as the send key and level with it at the foot of the field (no fading, no floating in a corner) */
+.chat-panel .composer .tool-voice { position: static !important; opacity: 1 !important; visibility: visible !important; align-self: flex-end !important; margin: 0 0 2px !important;
+  width: 36px !important; height: 36px !important; border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)) !important; background: var(--surface) !important;
+  color: var(--accent) !important; }   /* the microphone in the site's blue (Moshe 22.11.2026) */
+.chat-panel .composer .tool-voice .ic { width: 19px !important; height: 19px !important; opacity: 1 !important; stroke-width: 1.5; }
+.chat-panel .composer .tool-voice:hover, .chat-panel .composer .tool-voice:focus-visible { color: var(--accent) !important; border-color: color-mix(in srgb, var(--accent) 40%, var(--line)) !important; background: color-mix(in srgb, var(--accent) 5%, var(--surface)) !important; }
+.chat-panel .composer .send-round { align-self: flex-end !important; margin-bottom: 2px !important; }
+/* the send key, fixed and the same in every chat box (13.11.2026): a circle in the site's blue with the plane in white, in light and dark alike;
+   in the floating window the key no longer shrinks to a sliver */
+:is(.chat-panel, .dock-panel) .composer .send-round { flex: 0 0 36px !important; width: 36px !important; min-width: 36px !important; height: 36px !important; padding: 0 !important;
+  display: grid !important; place-items: center; border: 0 !important; border-radius: 50% !important; background: #23405e !important; color: #fff !important; opacity: 1 !important; }
+:is(.chat-panel, .dock-panel) .composer .send-round:hover { background: #1b3350 !important; }
+:is(.chat-panel, .dock-panel) .composer .send-round .ic { display: block; width: 17px !important; height: 17px !important; fill: none !important; stroke: #fff !important; stroke-width: 1.6; transform: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; } }
+:root[data-theme="dark"] :is(.chat-panel, .dock-panel) .composer .send-round { background: #3d6a96 !important; }
+/* the root of the "empty white circle" (13.11.2026): an older rule, .tool-voice.act .ic { stroke: #fff !important } (01-base), drew the microphone
+   in white for the old dark key; on the new light circle it vanished. The microphone takes the circle's blue-grey again, in every chat box */
+html body :is(.chat-panel, .dock-panel) .composer .tool-voice.act .ic, html body :is(.chat-panel, .dock-panel) .composer .tool-voice .ic { stroke: currentColor !important; fill: none !important; }
+
+/* sides (Moshe 26.11.2026, every chat): my messages on the right, others' on the left, each with its tail on its outer edge.
+   In a right-to-left page flex-start is the right side */
+.chat-panel .bubble.mine { align-self: flex-start; }
+.chat-panel .bubble.theirs { align-self: flex-end; flex-direction: row-reverse; }
+.chat-panel .bubble.mine:not(.cont) .bx { border-radius: 12px 0 12px 12px !important; }
+.chat-panel .bubble.mine:not(.cont) .bx::before { right: -9px; left: auto; clip-path: path("M0 0 H8.6 Q10.2 0 9.4 1.4 Q2.6 4.6 0 12 Z"); }
+.chat-panel .bubble.theirs:not(.cont) .bx { border-radius: 0 12px 12px 12px !important; }
+.chat-panel .bubble.theirs:not(.cont) .bx::before { left: -9px; right: auto; clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
+
+/* "מקליד" (Moshe 27.11.2026, every chat): "להעביר לתוך בועה עם לשונית משוכה לשמאל, בצד שמאל". A small bubble of the others' side,
+   white with their tail, under the last message and in line with the others' bubbles. It keeps its height when nobody types (then it is
+   not drawn), so the list never jumps and the last message is never covered. Its dots move only without prefers-reduced-motion (10) */
+html body .chat-panel .typing-note { position: relative; box-sizing: border-box; width: fit-content; max-width: 70%; min-height: 0; height: 28px;
+  margin: 2px auto 8px calc(max(0px, (100% - 620px) / 2) + var(--tn-start, 54px)); padding: 5px 12px; line-height: 18px; font-size: .8rem;
+  color: var(--muted); white-space: nowrap; flex: none;
+  background: var(--surface); border-radius: 0 12px 12px 12px; filter: drop-shadow(0 1px .5px rgb(15 35 64 / .16)); }
+html body .chat-panel .typing-note::before { content: ""; position: absolute; top: 0; left: -9px; width: 10px; height: 12px; background: inherit;
+  clip-path: path("M10 0 H1.4 Q-0.2 0 0.6 1.4 Q7.4 4.6 10 12 Z"); }
+html body .chat-panel .typing-note:empty { background: transparent; filter: none; }
+html body .chat-panel .typing-note:empty::before { content: none; }
+
+html body #dock .chat-panel .typing-note { --tn-start: 50px; }
+
+/* "עד איפה כל אחד קרא" in a chat of more than two (Moshe 27.11.2026): "עיגול קטנטן על קצה הבועה, חוץ מעיגול הפרופיל", "יותר בהיר".
+   Each member's own profile circle ("עיגולים קטנטנים של הפרופילים של החברים"), tiny and a little lighter, resting on the bubble's lower edge on its left side (the marks are on its right);
+   several stand in a short row, then "+N". The bubble keeps room under it so the next one is not covered */
+.chat-panel .bubble .rd-dots { position: absolute; bottom: -8px; left: 8px; z-index: 2; display: inline-flex; gap: 2px; align-items: center; direction: ltr; pointer-events: auto; }
+.chat-panel .bubble .rd-dot { display: inline-flex; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface); opacity: .88; cursor: default; }
+html body .chat-panel .bubble .rd-dot .av { width: 16px; height: 16px; font-size: .46rem; line-height: 1; pointer-events: none; }
+html body .chat-panel .bubble .rd-dot .av::after { content: none !important; }
+.chat-panel .bubble .rd-more { font-size: .62rem; color: var(--muted); padding-inline: 3px; line-height: 15px; cursor: default; }
+.chat-panel .bubble:has(.rd-dots) { margin-bottom: 9px; }
+.chat-panel .bubble:has(.rd-dots):has(.react-pills) { margin-bottom: 12px; }
+
+/* "טופל" on a report given to עוזר AI in its chat (Moshe 27.11.2026): "כמו הלייקים בבועה, חצי בתוך המשבצת, חצי מתחת המשבצת, עם סימון יותר
+   ברוח האתר". The same small chip as the marks, on the bubble's lower edge, on its left side (the marks are on its right): a thin check in
+   a quiet greyish light blue (Moshe: "תשנה לכחלחל אפרפר"), and the word in the site's blue, upright and quiet */
+html body .chat-panel .bubble .bx .edited.done-mark { position: absolute; bottom: -13px; left: 10px; z-index: 2; margin: 0; display: inline-flex; align-items: center; gap: 3px;
+  background: var(--surface); border: 1px solid color-mix(in srgb, #7f93a8 30%, var(--line)); border-radius: 999px; box-shadow: 0 1px 2px rgb(15 35 64 / .12);
+  padding: 0 8px 0 7px; font: 500 .72rem/1.6 var(--f-body); font-style: normal; color: var(--accent); white-space: nowrap; }
+html body .chat-panel .bubble .bx .edited.done-mark .ic { width: 11px; height: 11px; fill: none !important; stroke: #7f93a8 !important; stroke-width: 1.8 !important; }
+.chat-panel .bubble:has(.done-mark) { margin-bottom: 12px; }
+/* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
+   right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
+   letter opens its line in the margin. The pointer on either lights both in a soft blue */
+html.sw-openbook .ob-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 32%); column-gap: 28px; align-items: start; }
+html.sw-openbook .ob-page > * { grid-column: 1; }
+html.sw-openbook .ob-page > .ob-margin { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 64px; display: flex; flex-direction: column; gap: 10px;
+  padding-inline-start: 18px; border-inline-start: 1px solid transparent;
+  border-image: linear-gradient(180deg, transparent, rgb(176 141 69 / .55) 12%, rgb(176 141 69 / .55) 88%, transparent) 1; font-size: .86rem; }
+html.sw-openbook .ob-margin .ob-h { font-family: var(--f-display); font-weight: 700; font-size: .82rem; color: var(--accent); letter-spacing: .02em; margin-top: 4px; }
+html.sw-openbook .ob-margin .src { margin: 0; max-width: none; font-size: .84rem; }
+html.sw-openbook .ob-note { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; text-align: start; padding: 6px 8px; border: 0; border-radius: var(--r-s);
+  background: none; color: var(--ink); font: inherit; line-height: 1.5; cursor: pointer; transition: background-color .2s ease; }
+html.sw-openbook .ob-note .ob-num { grid-row: 1 / span 2; font-family: var(--f-display); font-weight: 700; color: var(--gold); font-size: .9rem; line-height: 1.4; }
+html.sw-openbook .ob-note .ob-words { font-weight: 600; color: var(--accent); font-size: .8rem; }
+html.sw-openbook .ob-note .ob-text { color: color-mix(in srgb, var(--ink) 85%, var(--muted)); }
+html.sw-openbook .note-m[data-ob-n] { cursor: pointer; transition: background-color .2s ease; border-radius: 3px; }
+html.sw-openbook .note-m[data-ob-n]::after { content: attr(data-ob-l); font-family: var(--f-display); font-size: .62em; font-weight: 700; color: var(--gold); vertical-align: super; margin-inline-start: 1px; }
+html.sw-openbook :is(.note-m, .ob-note).ob-hot { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+
+/* Moshe 15.11.2026, "קיר בית המדרש" inside "בית המדרש במבט": a deep quiet field in the site's blue where lines being written now rise slowly
+   and fade, with the writer's name small beneath; the newest lines carry a fine gold mark. Motion off: a still page of the latest lines */
+.gl-wall { margin: 0 0 18px; padding: 16px 20px 0; overflow: hidden; }
+.gl-wall-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.gl-wall-head h4 { margin: 0; }
+.gl-wall-sub { font-size: .8rem; color: var(--muted); }
+.wall-field { position: relative; height: 340px; margin: 12px -20px 0; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 110%, color-mix(in srgb, var(--accent) 22%, var(--surface)), transparent 70%), linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--accent) 7%, var(--surface)));
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent); mask-image: linear-gradient(180deg, transparent, #000 22%, #000 82%, transparent); }
+.wall-word { position: absolute; bottom: -10px; max-width: 46%; display: flex; flex-direction: column; gap: 2px; opacity: 0; pointer-events: none;
+  animation: wall-rise 13s linear forwards; }
+.wall-word .ww-t { font-family: var(--f-display); color: color-mix(in srgb, var(--accent) 88%, var(--ink)); line-height: 1.35; }
+.wall-word .ww-a { font-size: .68rem; color: var(--muted); letter-spacing: .02em; }
+.wall-word.now .ww-a::before { content: "❦ "; color: var(--gold); }
+@keyframes wall-rise { 0% { opacity: 0; transform: translateY(0); } 14% { opacity: .95; } 62% { opacity: .75; } 100% { opacity: 0; transform: translateY(-330px); } }
+/* layers of depth (Moshe 19.11.2026): near lines large and clear in front, far ones small and faint behind; a line passing behind another
+   looks meant. Clean letters: no blur, a soft halo of the field's own colour keeps the near ones readable over the far */
+.wall-word { --o: .9; }
+.wall-word.d1 { --o: .95; z-index: 3; } .wall-word.d2 { --o: .66; z-index: 2; } .wall-word.d3 { --o: .3; z-index: 1; }
+.wall-word.d1 .ww-t { text-shadow: 0 0 10px color-mix(in srgb, var(--surface) 90%, transparent), 0 0 2px var(--surface); }
+.wall-word.d3 .ww-a { display: none; }
+.wall-word.d1, .wall-word.d2, .wall-word.d3 { animation-name: wall-rise-d; }
+@keyframes wall-rise-d { 0% { opacity: 0; transform: translateY(0); } 16% { opacity: var(--o); } 64% { opacity: calc(var(--o) * .8); } 100% { opacity: 0; transform: translateY(-330px); } }
+.wall-field.still { height: auto; min-height: 120px; padding: 14px 20px 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; -webkit-mask-image: none; mask-image: none; }
+.wall-line { display: flex; flex-direction: column; gap: 2px; }
+.wall-line .ww-t { font-family: var(--f-display); color: var(--accent); font-size: .98rem; line-height: 1.4; }
+.wall-line .ww-a { font-size: .68rem; color: var(--muted); }
+.wall-empty { grid-column: 1 / -1; color: var(--muted); font-size: .9rem; }
+.gl-wall-btn[aria-pressed="true"] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+@media (prefers-reduced-motion: reduce) { .wall-word { animation-duration: 0s; } }
+.wall-field:not(.still) > .wall-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--f-display); font-size: 1rem; color: color-mix(in srgb, var(--accent) 60%, var(--muted)); }
+/* Moshe 15.11.2026, "סדר היום שלי": the quiet opening page (prefs.myDay) */
+.myday-head { margin: 6px 0 16px; }
+.myday-hi { margin: 0; font-family: var(--f-display); font-weight: 500; font-size: 1.7rem; color: var(--accent); }
+.myday-date { margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
+.myday-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.myday-side { display: flex; flex-direction: column; gap: 18px; }
+.myday-side > .panel, .myday-wait { margin: 0; padding: 16px 20px; }
+.myday-list { list-style: none; margin: 0; padding: 0; }
+.myday-list li + li { border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.myday-row { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px 2px; border: 0; background: none; text-align: start; font: inherit; color: var(--ink); cursor: pointer; border-radius: var(--r-s); }
+.myday-row:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+.myday-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.myday-kind { font-size: .72rem; font-weight: 600; color: var(--gold); letter-spacing: .02em; }
+.myday-quiet { margin: 4px 0 0; }
+.myday-worth { display: block; padding: 0; border: 0; background: none; text-align: start; font-family: var(--f-display); font-weight: 600; font-size: 1.05rem; color: var(--ink); cursor: pointer; }
+.myday-worth:hover { color: var(--accent); }
+.myday-go { display: flex; justify-content: center; margin-bottom: 10px; }
+
+/* Moshe 15.11.2026, a long discussion's levels without any added colour: a reply steps in on a fine spine with a smaller picture and a
+   touch smaller words, one level deeper steps in again, lighter still; a quotation is a fine bar inside the message, in small letters */
+.kids { margin-inline-start: 20px !important; padding-inline-start: 18px !important; border-inline-start: 1px solid color-mix(in srgb, var(--accent) 16%, transparent) !important; }
+.kids .kids { border-inline-start-color: color-mix(in srgb, var(--accent) 10%, transparent) !important; }
+.kids .post { box-shadow: none !important; }
+.kids .post > .av-btn .av { width: 28px !important; height: 28px !important; font-size: .74rem !important; }
+.kids .kids .post > .av-btn .av { width: 24px !important; height: 24px !important; font-size: .66rem !important; }
+.kids .post .body { font-size: .97em; }
+.kids .kids .post .body { font-size: .95em; }
+.post .body blockquote.q, .article .body blockquote.q, .post .b > blockquote.q { padding: 2px 12px !important; border-inline-start: 2px solid color-mix(in srgb, var(--accent) 35%, transparent) !important;
+  background: none !important; border-radius: 0 !important; color: color-mix(in srgb, var(--ink) 72%, var(--muted)); font-size: .9em; }
+.post blockquote.q b, .article blockquote.q b { color: var(--accent); font-size: .78rem; font-weight: 600; }
+/* polls (Moshe 15.11.2026, update-130.sql): before voting a quiet line says names will show; after it, under each answer, who chose it */
+.poll-note { display: block; margin: 0 0 4px; font-size: .78rem; color: var(--muted); }
+.poll .poll-opt { flex-wrap: wrap; }
+.poll .poll-opt .poll-who { position: relative; flex-basis: 100%; font-size: .74rem; line-height: 1.45; color: var(--muted); text-align: start; font-weight: 400; }
+/* the home page under the picture (Moshe 15.11.2026): no full-width line above or below the inspiration */
+.insp-strip { border-top: 0 !important; border-bottom: 0 !important; }
+body{margin:0;background:var(--bg);color:var(--ink,#1c2a36);font-family:var(--f-body);direction:rtl}
+.demo{max-width:780px;margin:0 auto;padding:20px}
+.frame{width:640px;margin:0 0 28px}.frame.wide{width:760px}
+.cap{font-size:.78rem;color:var(--muted);margin-bottom:6px}
+.chat-panel{border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--accent) 4%,var(--bg))}
+.chat-panel .bubbles{padding:14px 16px 10px;display:flex;flex-direction:column}
+.bubble{display:flex;max-width:82%}.bubble.mine{align-self:flex-start;flex-direction:row}.bubble.theirs{align-self:flex-end;max-width:82%}
+.bubble.mine{margin-inline-end:auto}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:600}
+.av-btn{border:0;background:none;padding:0;align-self:flex-start}
+.tm{display:flex;justify-content:flex-end}.who{color:var(--accent)}
+.bx{font-size:.92rem;line-height:1.55}
+.day-line{text-align:center;font-size:.7rem;color:var(--muted);margin:2px 0}
+.cbar{margin:0 16px 14px;padding:9px 16px;border-radius:999px;background:var(--surface);color:var(--muted);font-size:.85rem;border:1px solid var(--line)}
+.share-offer{margin:16px auto 6px;max-width:470px;padding:12px 4px 10px;text-align:center;border-top:1px solid color-mix(in srgb,var(--gilt) 45%,transparent)}
+.share-offer .so-t{margin:0 0 3px;font-size:.92rem;color:var(--accent);font-weight:500}
+.share-offer .so-s{margin:0 0 10px;font-size:.78rem;color:var(--muted)}
+.so-a{display:flex;gap:8px;justify-content:center;align-items:center}
+.btn{font:500 .82rem var(--f-body);color:var(--accent);background:transparent;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:999px;padding:4px 14px;cursor:pointer}
+.btn.quiet{border-color:transparent;color:var(--muted)}
+.btn.solid{background:var(--accent);color:#fff;border-color:var(--accent)}
+.so-more{border:0;background:none;color:var(--muted);font-size:1rem;cursor:pointer}
+.share-offer.done{text-align:start;max-width:560px}.share-offer.done .so-t{text-align:center}
+.share-offer.mini{text-align:center}.lnk{color:var(--accent);text-decoration:underline}
+.so-draft{margin:10px 0;display:flex;flex-direction:column;gap:9px}
+.so-field>span{display:block;font-size:.72rem;color:var(--muted);margin-bottom:2px}
+.so-field>div{font-size:.88rem;line-height:1.5;padding:6px 2px;border-bottom:1px solid var(--line)}
+.so-field>.chips{border:0;display:flex;gap:6px;padding:2px 0}
+.tag{font-size:.8rem;padding:3px 11px;border-radius:999px;background:color-mix(in srgb,var(--accent) 6%,transparent);color:var(--muted)}
+.tag.on{color:var(--accent);font-weight:700;border:1px solid var(--accent);padding:2px 10px}
+.panel{background:transparent;padding:16px 20px}
+.score{font-family:var(--f-display);font-size:1.15rem;color:var(--accent);min-width:1.6em;text-align:center;align-self:center}
+.score.inl{font-size:.82rem;margin-inline-start:8px;padding:0 8px;border-inline-start:1px solid var(--gilt)}
+.quietline{margin:8px 0 0;font-size:.88rem;color:var(--muted)}.fine{font-size:.74rem;margin:8px 0 0}
+.myday-row{align-items:flex-start;justify-content:space-between}
+</style></head><body>
+<main class="demo">
+<section id="f1" class="frame"><div class="cap">1 · בשיחה פרטית, אחרי שהשאלה נענתה</div>
+<div class="chat-panel"><div class="bubbles">
+<div class="day-line"><span>היום</span></div>
+<div class="bubble theirs"><button class="av-btn"><span class="av">י</span></button><div class="col"><div class="bx"><div class="who">יוסי</div><div>בגמרא בבא מציעא דף ל״ג כתוב שהמחזיר אבדה לא נוטל שכר. למה בכל זאת מותר לו לדרוש הוצאות? ראיתי ברמב״ם הלכות גזילה ואבדה פרק יא שיש הבדל, אבל לא הבנתי איפה בדיוק עובר הקו.</div><div class="tm"><time>21:04</time></div></div></div></div>
+<div class="bubble mine"><div class="col"><div class="bx"><div>לפי רש״י שם ההוצאה היא תשלום על ההפסד, לא שכר. אבל בהגהות מיימוניות נראה שמחלקים לפי מקרה ההפסד. עיינת בזה?</div><div class="tm"><time>21:09</time></div></div></div></div>
+<div class="bubble theirs"><button class="av-btn"><span class="av">י</span></button><div class="col"><div class="bx"><div>עוד לא. מה שמעניין אותי הוא החילוק בין מי שביטל מלאכה למי שלא.</div><div class="tm"><time>21:12</time></div></div></div></div>
+<div class="share-offer" role="group" aria-label="הצעה"><p class="so-t">השאלה הזאת מתאימה לדיון פתוח. להעביר אותה לבית המדרש?</p><p class="so-s">יועבר רק הנוסח של השאלה שלך, אחרי שתערוך אותו. רק אם גם יוסי יסכים.</p><div class="so-a"><button class="btn sm">להעביר</button><button class="btn quiet sm">לא עכשיו</button><button class="so-more" aria-label="עוד">⋯</button></div></div>
+</div><div class="cbar"><span>כתיבת הודעה</span></div></div></section>
+
+<section id="f2" class="frame"><div class="cap">2 · אצל יוסי, אחרי שהראשון הסכים</div>
+<div class="chat-panel"><div class="bubbles">
+<div class="bubble theirs"><button class="av-btn"><span class="av">מ</span></button><div class="col"><div class="bx"><div class="who">מרים ל.</div><div>עוד לא. מה שמעניין אותי הוא החילוק בין מי שביטל מלאכה למי שלא.</div><div class="tm"><time>21:12</time></div></div></div></div>
+<div class="share-offer" role="group"><p class="so-t">מרים מציעה להעביר את השאלה על המחזיר אבדה לבית המדרש, כדי שיותר חברים יוכלו להשתתף.</p><p class="so-s">זה קורה רק אם גם אתה מסכים. אפשר לראות את הנוסח לפני כל החלטה. לא יועתק דבר ממה שכתבת.</p><div class="so-a"><button class="btn sm">להסכים</button><button class="btn quiet sm">לא עכשיו</button><button class="so-more" aria-label="עוד">⋯</button></div></div>
+</div><div class="cbar"><span>כתיבת הודעה</span></div></div></section>
+
+<section id="f3" class="frame"><div class="cap">3 · אצל מי ששאל, אחרי ששניהם הסכימו: הנוסח לעריכה</div>
+<div class="chat-panel"><div class="bubbles">
+<div class="share-offer done"><p class="so-t">שניכם הסכמתם. כך תופיע השאלה בבית המדרש, ואפשר לערוך אותה.</p>
+<div class="so-draft"><div class="so-field"><span>כותרת</span><div>מחזיר אבדה והוצאות: איפה עובר הקו בין שכר להפסד?</div></div>
+<div class="so-field"><span>השאלה</span><div>כתוב בבבא מציעא ל״ג שהמחזיר אבדה אינו נוטל שכר, ובכל זאת מותר לו לדרוש הוצאות. מה ההבדל בין ״הוצאה״ ל״שכר״, ומה נחשב ״ביטול מלאכה״? מקורות שנבדקו: רש״י שם, רמב״ם הלכות גזילה ואבדה פרק יא.</div></div>
+<div class="so-field"><span>איפה</span><div class="chips"><span class="tag on">פורום ההלכה</span><span class="tag">פורום הגמרא</span></div></div>
+<div class="so-field"><span>שם</span><div class="chips"><span class="tag on">בשמי</span><span class="tag">בלי שם</span></div></div></div>
+<div class="so-a"><button class="btn sm solid">פרסום</button><button class="btn quiet sm">ביטול</button></div></div>
+</div></div></section>
+
+<section id="f4" class="frame"><div class="cap">4 · בשיחה, אחרי הפרסום</div>
+<div class="chat-panel"><div class="bubbles">
+<div class="share-offer done mini"><p class="so-t">השאלה הועברה לבית המדרש. <a href="#" class="lnk">לדיון</a></p></div>
+</div></div></section>
+
+<section id="g1" class="frame wide"><div class="cap">ציון, הצעה 1 · פנל קטן בסדר היום שלי</div>
+<div class="myday-grid"><div class="panel" style="grid-column:1">
+<h4 class="sec-h">מה שכתבת וסייע</h4>
+<ul class="myday-list"><li><button class="myday-row"><span class="myday-t"><span class="myday-kind">תשובה בבית המדרש</span><span><b>מחזיר אבדה והוצאות</b> · <span class="muted">״לפי רש״י שם ההוצאה היא תשלום על ההפסד…״</span></span><span class="where">שלושה חברים סימנו שזה עזר · לפני יומיים</span></span><span class="score" title="ציון">8</span></button></li>
+<li><button class="myday-row"><span class="myday-t"><span class="myday-kind">תשובה בבית המדרש</span><span><b>הבדלי נוסח בהגדה</b> · <span class="muted">״בכתב היד מופיע גם הנוסח השני…״</span></span><span class="where">חבר אחד סימן שזה עזר · לפני שבוע</span></span><span class="score" title="ציון">4</span></button></li></ul>
+<p class="where fine">הציון נראה רק לך. הוא עולה כשחברים מסמנים שהתשובה עזרה, וכשמצטטים אותה או שומרים אותה.</p></div>
+<div class="panel"><h4 class="sec-h">חברותא</h4><p class="muted">אין כרגע בקשות לחברותא.</p></div></div></section>
+
+<section id="g2" class="frame wide"><div class="cap">ציון, הצעה 2 · שורה אחת שקטה מתחת לברכה</div>
+<div class="myday-head"><h2 class="myday-hi">ערב טוב, מרים</h2><p class="myday-date">יום שלישי, ט״ו בכסלו תשפ״ז</p>
+<p class="quietline">תשובתך בדיון <b>״מחזיר אבדה והוצאות״</b> עזרה לשלושה חברים<span class="score inl" title="ציון">8</span></p></div>
+<div class="myday-grid"><div class="panel myday-wait"><h4 class="sec-h">ממתין לך</h4><p class="muted myday-quiet">אין כרגע מי שממתין לתשובתך.</p></div><div class="panel"><h4 class="sec-h">חברותא</h4><p class="muted">אין כרגע בקשות לחברותא.</p></div></div></section>
+</main>
+</body></html>
