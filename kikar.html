@@ -5196,7 +5196,9 @@ html.bf-dragging, html.bf-dragging * { user-select: none !important; }
 .ofm .grph { font-size: 11px; font-weight: 500; letter-spacing: .02em; fill: #8a96a3; }
 /* the side panel */
 .ofm-aside { background: var(--o-card); border: 1px solid var(--o-line); border-radius: 8px; padding: 16px 18px; align-self: start; position: sticky; top: 16px;
-  display: flex; flex-direction: column; max-height: calc(100vh - 40px); box-sizing: border-box; }
+  display: flex; flex-direction: column; max-height: calc(100vh - 210px); overflow-y: auto; box-sizing: border-box; }
+/* (פניות י״א f0e58dec, 15.12.2026: "חופפים" in a window 1280×654) the site's own header (123px) stands over the top of the page: a panel as tall as the window
+   less 40px was pushed up under it by the end of its grid, and its title and state were hidden. Now it fits the part of the window that is seen. */
 .ofm-tag { align-self: flex-start; font-size: 11px; font-weight: 500; letter-spacing: .02em; color: var(--o-muted); padding: 0; background: none !important; }
 .ofm-aside h2 { margin: 10px 0 2px; font: 600 1.1rem "Segoe UI", Arial, sans-serif; color: var(--o-ink); }
 .ofm-st { font-size: .8rem; color: var(--o-muted); display: flex; align-items: center; gap: 6px; }
@@ -5271,7 +5273,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 /* "יש קפיצות בטעינה" (Moshe 27.11.2026): the side panel has one height of its own, whatever part is chosen and however long its
    conversation is; the conversation scrolls inside it, the writing box stays at its foot. Before the first answer the frame of the map
    keeps its place too */
-.ofm-aside { height: min(720px, calc(100vh - 40px)); max-height: none; }
+.ofm-aside { height: min(720px, calc(100vh - 210px)); max-height: none; }
 .ofm-aside > p { flex: none; max-height: 7.2em; overflow: hidden; }
 .ofm-talk { flex: 1 1 0; }
 .ofm-thread { flex: 1 1 0; max-height: none; min-height: 0; }

@@ -2415,6 +2415,8 @@ Deno.serve(async (req) => {
       } catch (e) { console.error("align", (e as Error)?.message); }
     }
     // the places in the text against the links, and only the links the text names (״מקורות וקישורים״ 2, בודק ג אישר, 30.11.2026)
+    // nothing was read for this answer and it is short (a greeting, "במה אפשר לעזור?"): a "מה שקראתי" heading in it came from the talk before, and leaves
+    if (!json && a?.text && !readMat && routed === "talk" && /\nמה שקראתי:/.test(a.text) && a.text.slice(0, a.text.lastIndexOf("\nמה שקראתי:")).split(/\s+/).filter(Boolean).length <= 25) a = { ...a, text: a.text.slice(0, a.text.lastIndexOf("\nמה שקראתי:")).replace(/\s+$/, "") + (a.text.match(/\n+נענה במודל חלופי[^\n]*$/)?.[0] || "") };
     if (!json && a?.text && /\nמה שקראתי:/.test(a.text)) a = { ...a, text: fixSources(a.text, readMat, routed === "halacha" || HALACHA_ASK.test(mineText)) };
     // every Sefaria link of the reading list, checked by Sefaria's public text API (משה אישר 6.12.2026; refValid): a place that does not exist
     // leaves the list; their site slow or down (3 seconds): the list stays as it is
@@ -3770,7 +3772,10 @@ function fixSources(text: string, mat = "", halacha = false): string {
   const named = [...body.matchAll(/\(([^()]{2,90})\)/g)].map((m) => srcNorm(m[1])).filter((p) => p.length > 1);
   const nb = srcNorm(body);
   let kept = links.filter((k) => k.n && (nb.includes(k.n) || named.some((p) => k.n.includes(p) || p.startsWith(k.n))));
-  if (!kept.length) kept = links.slice(0, 1);
+  // (פניות י׳ f98b8f09, 15.12.2026: "מה שקראתי: ספריא, חומת אנך" under "כאן, במה אפשר לעזור?") never a link the body does not name, and, with
+  // material read, only a link whose place is in that material: no link left, no heading
+  if (mat) kept = kept.filter((k) => segOf(k));
+  if (!kept.length) return body;
   // 3. a practical question: the code first
   if (halacha) {
     const r = (k: any) => { const i = SRC_BOOK_RANK.findIndex((re) => re.test(k.label)); return i < 0 ? 99 : i; };
