@@ -4810,6 +4810,15 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .shared-ask span { color: var(--muted); font-size: .84rem; flex: 1 1 280px; }
 .shared-ask .btn-thin { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 6px; padding: 3px 12px; font: 500 .82rem var(--f-body); cursor: pointer; }
 .shared-ask .link { border: 0; background: none; color: var(--muted); font: .82rem var(--f-body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+/* a link to a message: one quiet line on the pointer (528c31fc); the marks that open from the like on a quote (6ae8577b) */
+.link-peek { position: fixed; z-index: 60; max-width: min(420px, calc(100vw - 16px)); padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .12); font-size: .84rem; line-height: 1.5; color: var(--ink); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.link-peek b { font-weight: 600; color: var(--muted); }
+.q-marks { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .14); }
+.q-marks button { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; border: 0; background: none; padding: 3px 7px; border-radius: 8px; font: inherit; font-size: .7rem; color: var(--muted); cursor: pointer; }
+.q-marks button .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.q-marks button:hover, .q-marks button:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); outline: none; }
+.q-marks button.on { color: var(--accent); font-weight: 600; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -15133,15 +15142,30 @@ function renderThreadBody(s, t) {
   // a like on a quote (Moshe 24.11.2026, from Yossi: option 2, "זה"): a plain like, counted for the writer of the quoted words. It is the 👍 on the
   // quoted message itself (toggleReact: the same rule, the same notice, the same count in the rankings), so nothing new is kept. Only on a real
   // quote whose message is still here, and not on one's own words or the AI helper's
+  // the like on a quote stays as it was; a press opens the other marks too (Yossi 15.12.2026, 6ae8577b, proposal ב): the same marks as under a message
+  var qMarks = null;
+  function qMarksOff() { if (qMarks) { qMarks.remove(); qMarks = null; document.removeEventListener("click", qMarksOff, true); } }
+  function quoteMarks(btn, p, done) {
+    if (qMarks) { qMarksOff(); return; }
+    var mine = function (k) { return ((postNow(p).reactions || {})[k] || []).indexOf(state.me) !== -1; };
+    qMarks = h("div", { class: "q-marks", role: "menu" }, Object.keys(REACT).filter(function (k) { return k !== "💪"; }).map(function (k) {
+      return h("button", { type: "button", role: "menuitem", class: mine(k) ? "on" : null, title: REACT[k].label, onclick: function (e) { e.stopPropagation(); qMarksOff(); toggleReact(p, k); done(); } }, icon(REACT[k].icon), h("span", { text: REACT[k].label }));
+    }));
+    document.body.appendChild(qMarks);
+    var r = btn.getBoundingClientRect(), w = qMarks.offsetWidth;
+    qMarks.style.top = Math.round(r.top - qMarks.offsetHeight - 6) + "px";
+    qMarks.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left))) + "px";
+    setTimeout(function () { document.addEventListener("click", qMarksOff, true); }, 0);
+  }
   function quoteLike(id) {
     var p = postNow({ id: id });
     if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
     var cnt = h("span", { class: "ql-n" });
     var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
-      onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
+      onclick: function (e) { e.stopPropagation(); quoteMarks(b, p, function () { p = postNow(p); paint(); }); },
       onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
     function paint() {
-      var who = ((p.reactions || {})["👍"] || []), on = who.indexOf(state.me) !== -1;
+      var who = ((p.reactions || {})["👍"] || []), on = Object.keys(p.reactions || {}).some(function (k) { return (p.reactions[k] || []).indexOf(state.me) !== -1; });
       cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
     }
@@ -21590,7 +21614,7 @@ function renderThreadBody(s, t) {
         el.appendChild(spoilerEl(inner("span", { class: "spoil-txt" }, m[4].replace(/\uE000/g, "\n")), false));
       }
       else if (m[5] != null) el.appendChild(inner("span", { class: "note", tabindex: "0", "data-note": m[6].slice(0, 400), "aria-label": m[5] + ": " + m[6].slice(0, 400) }, m[5]));
-      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, linkLabel(m[7])) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, linkLabel(m[7])) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, linkLabel(m[7])))); }
+      else if (m[7] != null) { var sh7 = siteHash(m[8]); el.appendChild(sh7 ? peekLink(h("a", { class: "ext-link int-link", href: sh7, onclick: function (ev) { openSiteHash(sh7, ev); } }, linkLabel(m[7])), sh7) : (OTZ_LINK.test(m[8]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[8]) ? m[8] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen }, linkLabel(m[7])) : h("a", { class: "ext-link", href: URL_OK.test(m[8]) ? m[8] : null, target: "_blank", rel: "noopener noreferrer nofollow", title: m[8] }, linkLabel(m[7])))); }
       else if (m[9] != null) { var sh9 = siteHash(m[9]); el.appendChild(sh9 ? h("a", { class: "ext-link int-link", href: sh9, dir: "ltr", onclick: function (ev) { openSiteHash(sh9, ev); }, text: m[9] }) : (OTZ_LINK.test(m[9]) ? h("a", { class: "ext-link otz-inline", href: URL_OK.test(m[9]) ? m[9] : null, title: "נפתח באוצריא, אם התוכנה מותקנת במחשב", onclick: otzLinkOpen, text: otzLinkText(m[9]) }) : h("a", { class: "ext-link", href: URL_OK.test(m[9]) ? m[9] : null, target: "_blank", rel: "noopener noreferrer nofollow", dir: "ltr", text: m[9] }))); }
       else if (m[10] != null) el.appendChild(inner("span", { class: "sz-s" }, m[10]));
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
@@ -21603,6 +21627,27 @@ function renderThreadBody(s, t) {
       last = re.lastIndex;
     }
     if (last < text.length) appendText(el, noMarks(text.slice(last)));
+  }
+  // a link to a message of the site (#m-…): the pointer on it shows one quiet line, who wrote it and its first words (Yossi 15.12.2026, 528c31fc,
+  // proposal ב). Only a message this member already sees (allItems); nothing is read for it
+  var peekEl = null;
+  function peekOff() { if (peekEl) { peekEl.remove(); peekEl = null; } }
+  function peekOn(a, id) {
+    peekOff();
+    var x = allItems().find(function (y) { return y.p.id === id; });
+    if (!x || x.p.deleted || x.p.pending || !x.p.text) return;
+    peekEl = h("div", { class: "link-peek", role: "tooltip" }, h("b", { text: user(x.p.author).name + ": " }), snippet(x.p.text, 90));
+    document.body.appendChild(peekEl);
+    var r = a.getBoundingClientRect(), w = peekEl.offsetWidth;
+    peekEl.style.top = Math.round(r.bottom + 6) + "px";
+    peekEl.style.left = Math.round(Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))) + "px";
+  }
+  function peekLink(a, hash) {
+    var m = /^#m-([A-Za-z0-9._~-]+)$/.exec(hash || ""); if (!m) return a;
+    a.addEventListener("mouseenter", function () { peekOn(a, m[1]); });
+    a.addEventListener("mouseleave", peekOff); a.addEventListener("focus", function () { peekOn(a, m[1]); }); a.addEventListener("blur", peekOff);
+    a.addEventListener("click", peekOff);
+    return a;
   }
   // the words of a link: bold and underline marks inside them are drawn, never printed as asterisks, and a stray "[" is dropped
   // (Yossi 15.12.2026, 528c31fc: a link written as **[…** showed "**" in its words, while the preview showed it right)
