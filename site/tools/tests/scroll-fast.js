@@ -64,7 +64,7 @@ function judge(rec, dir, drag) {
   return bad;
 }
 (async () => {
-  const SRVLOG = process.env.SRVLOG || path.join(ROOT, "משרד", "זמני", "scroll-fast-server-" + PORT + ".log"), logFd = fs.openSync(SRVLOG, "w");
+  const SRVLOG = process.env.SRVLOG || path.join(ROOT, "משרד", "זמני", "scroll-fast-server-" + PORT + ".log"), logFd = (fs.mkdirSync(path.dirname(SRVLOG), { recursive: true }), fs.openSync(SRVLOG, "w"));
   const srv = spawn(process.execPath, [path.join(ROOT, "site/tools/tests/fake-server.js"), "--recent=90", "--direct", "--inplace", "--partial", "--search", "--small", "--prefs"], { env: { ...process.env, PORT }, stdio: ["ignore", logFd, logFd] });
   // --prefs (27.11.2026): the member's prefs as a real member's, who toured the site already. Without them the tour started on every visit,
   // came up a few seconds in, after its "דילוג" was looked for, and took the page to the home page: "F wheel up" and "F far down" then

@@ -44,6 +44,7 @@ module.exports = function (root) {
   const add = (id, title, why, state, where = []) => out.push({ id, title, why, state, where });
   const tmp = path.join(root, "משרד", "זמני", `check-live-${process.pid}.sql`);
   let d, cfg = null;
+  fs.mkdirSync(path.dirname(tmp), { recursive: true });
   fs.writeFileSync(tmp, SQL);
   try {
     const raw = ps(["-File", path.join(root, "site", "db", "run.ps1"), "-file", tmp]);

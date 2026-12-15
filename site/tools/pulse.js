@@ -32,6 +32,7 @@ const TASKS = {
   "ladaat-full-check":           { hours: 8 * 24, quiet: true, what: "בדיקה מלאה עם מודל, שבועית (ענן)" },
   "ladaat-files-backup-nightly": { hours: 26, quiet: false, what: "גיבוי קבצים לילי, 02:15" },
   "ladaat-weekly-staging-tests": { hours: 8 * 24, quiet: true, what: "בדיקות SQL שבועיות (GitHub, weekly)" },
+  "ladaat-rehearsal":            { hours: 8 * 24, quiet: true, what: "החזרה הגנרלית לפני העלאה, שבועית (GitHub, rehearsal)" },
   "ladaat-weekly-summary":       { hours: 8 * 24, quiet: true, what: "תזכורת לסיכום השבועי (GitHub, weekly)" },
   "ladaat-otzaria-catalog":      { hours: 8 * 24, quiet: true, what: "קישורי אוצריא, שלישי" },
   "ladaat-ai-team-weekly":       { hours: 8 * 24, quiet: true, what: "סריקה שבועית של צוות המודלים, ראשון (ענן)" },

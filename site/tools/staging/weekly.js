@@ -8,7 +8,12 @@ const LOG = path.join(ROOT, "משרד", "סיכומים", "בדיקות-שבוע
 // 57 first (it takes 57 and 59 off and on again, and 58's married trigger with them); "order" then rebuilds 57, 58, 59 in their order;
 // 62 puts back update-62's search, so the updates after it are applied again at the end
 const SUITES = ["54", "55", "57", "58", "order", "61", "62", "66", "81"];
-const AFTER = ["update-58.sql", "update-66.sql", "update-78.sql", "update-79.sql", "update-81.sql", "update-89.sql"];   // 89: unread_counts by 90 days, after 62 put back its own
+// every update from 57 up, in order (16.12.2026): the suites above apply old updates (57, 59, 58...) over a structure that has since moved on,
+// and a short list of "the newest" left staging with old policies and grants (members could not log in, 23 privacy leaks). All of them again
+// puts back what the later updates made. Updates that cannot run on staging (no pg_cron there; a return type that already moved on) are noted, not failures
+const NUM = (f) => +f.match(/update-(\d+)/)[1];
+const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
+const BENIGN = /schema "cron" does not exist|cannot change return type of existing function/;
 const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
 
 (async () => {
@@ -25,11 +30,18 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
     const p = path.join(ROOT, "site", "db", f);
     if (!fs.existsSync(p)) continue;
     try { await sql(STAGING, fs.readFileSync(p, "utf8")); again.push(f.replace(/^update-|\.sql$/g, "")); }
-    catch (e) { results.push({ s: f, bad: 1, first: "applying it again failed: " + e.message.slice(0, 100) }); }
+    catch (e) { if (!BENIGN.test(e.message)) results.push({ s: f, bad: 1, first: "applying it again failed: " + e.message.slice(0, 100) }); }
   }
+  // the updates bring back the functions that call the live project (pg_cron's jobs); on staging they point at staging (privacy-leaks.js checks it)
+  try {
+    const LIVE = "jclvtrmxlqnuxopfcwyv";
+    if (STAGING === LIVE) throw new Error("staging and live are the same project");
+    for (const r of await sql(STAGING, `select pg_get_functiondef(p.oid) d from pg_proc p where p.prokind = 'f' and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and position('${LIVE}' in pg_get_functiondef(p.oid)) > 0`))
+      await sql(STAGING, r.d.split(LIVE).join(STAGING));
+  } catch (e) { results.push({ s: "live-refs", bad: 1, first: "pointing the functions at staging failed: " + e.message.slice(0, 100) }); }
   const failed = results.filter((x) => x.bad);
   const line = "- " + stamp + " · " + (failed.length ? "**נכשל** · " + failed.map((x) => x.s + ": " + x.first).join("; ") : "עבר") +
-    " · " + SUITES.length + " חבילות (" + SUITES.join(", ") + "), ועדכונים " + again.join(", ") + " הורצו שוב\n";
+    " · " + SUITES.length + " חבילות (" + SUITES.join(", ") + "), ו-" + again.length + " עדכונים (57 ומעלה) הורצו שוב\n";
   if (!fs.existsSync(LOG)) fs.writeFileSync(LOG, "# בדיקות שבועיות של מסד הנתונים\n\nבכל שבוע כל חבילות sql-tests.js רצות על סביבת הניסיון. שורה לכל ריצה, החדשה למטה.\n\n");
   fs.appendFileSync(LOG, line);
   console.log(line.trim());

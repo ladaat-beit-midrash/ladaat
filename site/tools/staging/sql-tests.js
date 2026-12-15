@@ -10,10 +10,14 @@ const FORUM = "00000000-0000-4000-8000-00000000e001", LOBBY = "00000000-0000-400
 const file = (n) => fs.readFileSync(path.join(ROOT, "site", "db", n), "utf8");
 
 // runs `steps` as member `who` (or as the server when who is null), then `check` as the owner; nothing stays
+// the demo members have no "מה עשית בחיים" / "כמה מילים על עצמך", and since update-105 a member without both cannot write a post (the policy
+// "write only with a full profile"), so every test that writes as a demo member failed (7 of 9 suites, 6.12 and 15.12.2026). Inside the same
+// transaction, before the role is set, the three get both fields; the rollback takes it back, so nothing stays on staging
+const FULL_PROFILE = `update profiles set bio = coalesce(nullif(btrim(bio), ''), 'בדיקה'), background = coalesce(nullif(btrim(background), ''), 'בדיקה') where id in ('${A}', '${B}', '${C}');`;
 async function as(who, steps, check) {
   const claims = who ? `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';` : "";
   try {
-    const rows = await sql(STAGING, `begin; ${claims} ${steps}; reset role; ${check}; rollback;`);
+    const rows = await sql(STAGING, `begin; ${FULL_PROFILE} ${claims} ${steps}; reset role; ${check}; rollback;`);
     return { rows };
   } catch (e) { return { error: e.message.replace(/^SQL \d+: /, "").slice(0, 200) }; }
 }
@@ -294,7 +298,7 @@ const M_SETUP = `insert into member_marital (member_id, married) values ('${B}',
 async function scen(who, steps, check) {
   const role = who === "anon" ? `set local role anon; set local "request.jwt.claims" = '{"role":"anon"}';`
     : who ? `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';` : "";
-  try { return { rows: await sql(STAGING, `begin; ${M_SETUP}; ${role} ${steps}; ${check ? "reset role; " + check + ";" : ""} rollback;`) }; }
+  try { return { rows: await sql(STAGING, `begin; ${FULL_PROFILE} ${M_SETUP}; ${role} ${steps}; ${check ? "reset role; " + check + ";" : ""} rollback;`) }; }
   catch (e) { return { error: e.message.replace(/^SQL \d+: /, "").slice(0, 200) }; }
 }
 const SEEN = `select ((select count(*) from threads where id = '${TM}') + (select count(*) from posts where id = '${PM}') + (select count(*) from categories where married_only))::int n`;
@@ -331,7 +335,7 @@ const T57 = {
   },
   "בית המדרש במבט רץ, ולא סופר את הודעת הסוד": async () => {
     const q = `select (glance_stats()->'all'->'totals'->>'posts')::int n`;
-    const withSecret = await scen(C, q), base = await sql(STAGING, `begin; set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; ${q}; rollback;`);
+    const withSecret = await scen(C, q), base = await sql(STAGING, `begin; ${FULL_PROFILE} set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; ${q}; rollback;`);
     // the setup adds one open post (the single's reply) and one married post: only the open one may count
     return (!withSecret.error && one(withSecret).n === base[0].n + 1) || withSecret.error || JSON.stringify([one(withSecret), base[0]]);
   },

@@ -53,7 +53,8 @@ function keepFailure(bad) {
 
 (async () => {
   const jobs = [];
-  if (!GATE_ONLY) await L.takeLock(10 * 60 * 1000);
+  // --full goes on to weekly.js --deploy (up to 20 more minutes): the lock must outlast it, or a run on staging could take it over mid-way (16.12.2026)
+  if (!GATE_ONLY) await L.takeLock((FULL ? 35 : 10) * 60 * 1000);
   // the build of the clean copy, then its gate (the gate reads what the build made). The gate's tests run the page's clock a thousand times
   // fast, so a busy processor fails them: the tour (three browsers here) starts only after the gate (27.11.2026: two deploys stopped on it).
   // run.js and privacy wait mostly on staging over the network, and run beside the gate from the start

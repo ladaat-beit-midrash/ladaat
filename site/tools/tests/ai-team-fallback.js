@@ -5,6 +5,7 @@
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os"), { execFile } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");
 const TOOL = process.env.AITEAM_TOOL || path.join(ROOT, "site", "tools", "ai-team.js");   // AITEAM_TOOL: an older copy, to see the test fail before
+fs.mkdirSync(path.join(ROOT, "משרד", "זמני"), { recursive: true });
 const dir = fs.mkdtempSync(path.join(ROOT, "משרד", "זמני", "ai-team-test-"));
 const LOG = path.join(dir, "יומן.md"), TASK = path.join(dir, "task.md");
 fs.writeFileSync(TASK, "בדיקה של הכלי");
