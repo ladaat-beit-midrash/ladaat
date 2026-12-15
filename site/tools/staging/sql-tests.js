@@ -465,6 +465,23 @@ async function runAll(tests) {
   return bad;
 }
 
+// every update from 57 up, applied one after the other (what the weekly run does at its end), and the *_call functions pointed at staging again.
+// 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled, so their reverts cannot be walked on
+// today's structure (15.12.2026). Updates that cannot run on staging (no pg_cron; a return type that moved on) are noted, not failures, as in weekly.js
+async function reapplyAll(label) {
+  const { repointLive, BENIGN } = require("./repoint-live");
+  const NUM = (f) => +f.match(/update-(\d+)/)[1];
+  const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
+  let ok = 0; const failed = [];
+  for (const f of AFTER) {
+    try { await sql(STAGING, file(f)); ok++; }
+    catch (e) { if (!BENIGN.test(e.message)) failed.push(f + ": " + e.message.slice(0, 120)); }
+  }
+  try { await repointLive(); } catch (e) { failed.push("הכוונה מחדש של פונקציות ה-call לאתר הניסיון: " + e.message.slice(0, 120)); }
+  if (failed.length) { console.log("נכשל  " + label + "\n       " + failed.join("\n       ")); return 1; }
+  console.log("עובר  " + label + " (" + ok + " עדכונים, ופונקציות ה-call מכוונות לאתר הניסיון)"); return 0;
+}
+
 (async () => {
   let bad = 0;
   if (which === "58") {
@@ -646,15 +663,12 @@ async function runAll(tests) {
     await sql(STAGING, file("update-61.sql"));
   }
   else if (which === "57") {
-    // 57 and 59 go together: 59 closes what the privacy review found in 57
-    for (const f of ["update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
-    console.log("update-57 ו-update-59 הורצו על פרויקט הבדיקה");
+    // the old flow applied 57 and 59, tested, took both off with their reverts and applied them again. update-59-revert drops the schema "private",
+    // which later updates filled (visible_spaces, glance_cache...), so on today's structure it fails, and applying only 57 and 59 would put
+    // old policies over the new ones. Same intent, current structure: bring staging to the current state, test, then apply everything again (idempotent)
+    bad += await reapplyAll("כל העדכונים מ-57 ומעלה הורצו על פרויקט הבדיקה");
     bad += await runAll(T57);
-    for (const f of ["update-59-revert.sql", "update-57-revert.sql"]) await sql(STAGING, file(f));
-    const [left] = await sql(STAGING, `select to_regclass('public.member_marital') is null no_table, (select count(*) from information_schema.columns where table_name in ('spaces','categories') and column_name in ('married_only','circle'))::int cols, (select count(*) from pg_namespace where nspname = 'private')::int priv`);
-    if (!left.no_table || left.cols || left.priv) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובצי ההחזרה מחזירים למצב הקודם");
-    for (const f of ["update-57.sql", "update-59.sql", "update-57.sql", "update-59.sql"]) await sql(STAGING, file(f));
-    console.log("57 ו-59 הורצו שוב, פעמיים (בטוחים להרצה חוזרת)");
+    bad += await reapplyAll("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
   }
   else if (which === "66") {
     await sql(STAGING, file("update-66.sql"));
@@ -688,25 +702,11 @@ async function runAll(tests) {
       }
       console.log("עובר  " + label + ": מנהל, נשוי ורווק קוראים את רשימת המחיקות");
     };
-    const NUM = (f) => +f.match(/update-(\d+)/)[1];
-    const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
-    const { repointLive, BENIGN } = require("./repoint-live");
-    const pass = async (label) => {
-      let ok = 0, failed = [];
-      for (const f of AFTER) {
-        try { await sql(STAGING, file(f)); ok++; }
-        catch (e) { if (!BENIGN.test(e.message)) failed.push(f + ": " + e.message.slice(0, 120)); }
-      }
-      if (failed.length) { bad++; console.log("נכשל  " + label + "\n       " + failed.join("\n       ")); } else console.log("עובר  " + label + " (" + ok + " עדכונים)");
-    };
     await reads("לפני");
-    await pass("כל העדכונים מ-57 ומעלה, לפי הסדר");
+    bad += await reapplyAll("כל העדכונים מ-57 ומעלה, לפי הסדר");
     await reads("אחרי ההחלה הראשונה");
-    await pass("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
+    bad += await reapplyAll("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
     await reads("אחרי ההחלה השנייה");
-    // the updates bring back the *_call functions that point at the LIVE project: they must point at staging again, as at the end of weekly.js
-    try { console.log("עובר  פונקציות ה-call מכוונות שוב לאתר הניסיון (" + (await repointLive()) + ")"); }
-    catch (e) { bad++; console.log("נכשל  הכוונה מחדש של פונקציות ה-call לאתר הניסיון\n       " + e.message.slice(0, 200)); }
     bad += await runAll(T58);
   }
   else throw new Error("איזה עדכון? 54, 57, 58, 61, או order");
