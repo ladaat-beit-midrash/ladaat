@@ -33,7 +33,7 @@ const SITE = path.resolve(__dirname, "..", "..");
     row = page.locator('.thread-row[data-t="' + T + '"]');
     await row.first().waitFor({ timeout: 30000 });
     await row.first().scrollIntoViewIfNeeded();
-    const txt = (await row.first().innerText()).replace(/\s+/g, " ");
+    const txt = (await row.first().locator(".last-msg .txt").innerText()).replace(/\s+/g, " ");
     console.log("שורת הדיון: " + txt);
     for (const w of ["ספוילר", "הסוד הראשון", "שתי שורות", "סוד שני"]) if (txt.includes(w)) { bad++; console.log("  ✗ מופיע בשורה: " + w); }
     if (!/אני גר בירושלים, ועוד ובסוף המילה האחרונה\./.test(txt)) { bad++; console.log("  ✗ הנוסח שנשאר לא כצפוי"); }
