@@ -22,7 +22,7 @@
 #main, #side, .modal, #dock { overflow-wrap: break-word; }
 .thread-row b, .thread-row .t, .thread-row .row > *, .thread-title, #main h2, #main h3, .feed-row .nm, .feed-row .body, .last-msg, .act-list .nm { overflow-wrap: anywhere; min-width: 0; }
 /* a very long message is folded to about a screen, with a quiet way to read on */
-.body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+.body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); }   /* only the last line fades (Moshe 15.12.2026, "להמשך ההודעה") */
 .bubble .body.folded { max-height: 16em; }
 .fold-more { display: inline-block; margin-top: 4px; color: var(--accent); }
 /* near a field's length limit, what is left, quietly */

@@ -869,7 +869,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 
 #main, #side, .modal, #dock { overflow-wrap: break-word; }
 .thread-row b, .thread-row .t, .thread-row .row > *, .thread-title, #main h2, #main h3, .feed-row .nm, .feed-row .body, .last-msg, .act-list .nm { overflow-wrap: anywhere; min-width: 0; }
 /* a very long message is folded to about a screen, with a quiet way to read on */
-.body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+.body.folded { max-height: 26em; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); }   /* only the last line fades (Moshe 15.12.2026, "להמשך ההודעה") */
 .bubble .body.folded { max-height: 16em; }
 .fold-more { display: inline-block; margin-top: 4px; color: var(--accent); }
 /* near a field's length limit, what is left, quietly */
@@ -4540,7 +4540,10 @@ html.ck-wait [data-ck] { visibility: hidden; }
 /* under an empty topic page, the topics with discussions (25 emptyTopicOthers, 13.12.2026) */
 .empty-others { margin: 22px 0 0; text-align: center; font-size: .86rem; color: var(--muted); } .empty-others .tagbar { display: inline-flex; gap: 8px; margin-inline-start: 6px; vertical-align: middle; }
 /* "להמשך ההודעה (N מילים)" under a long message (Moshe 13.12.2026, chose "א"): a quiet line in the middle, between two hairlines */
-html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 8px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
+/* Moshe 15.12.2026 (mockup 11, 2 with 1): the last line of the body fades softly (04: .body.folded), the line below it has more air, and the word count is small and grey. No gold */
+html body .fold-wrap .fold-more { display: flex !important; align-items: center; gap: 12px; width: 100%; margin-top: 16px; padding: 0; font: 500 .86rem var(--f-body); color: var(--accent); background: none; border: 0; }
+html body .fold-wrap .fold-more small { margin-inline-start: -6px; font: 400 .76rem var(--f-body); color: var(--muted); }
+html body .fold-wrap .fold-more > span, html body .fold-wrap .fold-more > small { flex: none; }
 html body .fold-wrap .fold-more::before, html body .fold-wrap .fold-more::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--accent) 18%, transparent); }
 html body .fold-wrap .fold-more:hover { color: color-mix(in srgb, var(--accent) 80%, #000); }
 /* a member's address opens Gmail; in the profile a small copy mark beside it turns to ✓ once copied (03b mailWays, Moshe 13.12.2026) */
@@ -4821,6 +4824,18 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 /* a link to a message: one quiet line on the pointer (528c31fc). */
 .link-peek { position: fixed; z-index: 60; max-width: min(420px, calc(100vw - 16px)); padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / .12); font-size: .84rem; line-height: 1.5; color: var(--ink); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .link-peek b { font-weight: 600; color: var(--muted); }
+/* "פוסטים אחרונים" (Yossi, mockup 29, 15.12.2026): a small blue dot for what was not read, a thin line "מכאן נקראו" before the read ones, "N לא נקראו" above */
+.rp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 18px 8px; }
+.rp-count { font-size: .84rem; color: var(--accent); font-weight: 500; } .rp-count.none { color: var(--muted); font-weight: 400; }
+.rp-head .act { font-size: .8rem; color: var(--muted); }
+.recent-posts .rp-row .thread-row { align-items: baseline !important; gap: 10px; padding-block: 12px !important; }
+.recent-posts .rp-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; margin-top: .72em; border: 1px solid var(--line); background: transparent; }
+.recent-posts .rp-row.fresh .rp-dot { background: var(--accent); border-color: var(--accent); }
+.recent-posts .rp-title { font-weight: 400 !important; color: var(--muted); }
+.recent-posts .rp-row.fresh .rp-title { font-weight: 600 !important; color: var(--ink); }
+.recent-posts .rp-row .last-msg { color: var(--muted); font-size: .86rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.recent-posts .rp-cut { display: flex; align-items: center; gap: 10px; margin: 6px 18px; font-size: .78rem; color: var(--gilt); }
+.recent-posts .rp-cut::before, .recent-posts .rp-cut::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 45%, transparent); }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -7481,7 +7496,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var words = text.trim().split(/\s+/).length;
     return h("div", { class: "fold-wrap" }, el, h("button", { class: "act fold-more", type: "button", onclick: function (e) {
       e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
-    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"), foot);
+    } }, h("span", { text: "להמשך ההודעה" }), h("small", { text: "· " + words.toLocaleString("he-IL") + " מילים" })), foot);
   }
   // the move to the forum: once, the button says it works, and the new discussion opens when it has reached the page
   function toForum(p, btn) {
@@ -13928,19 +13943,38 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var xs = [];
     threads.forEach(function (t) { t.posts.forEach(function (p) { if (!p.deleted && !p.pending && !isBlocked(p.author)) xs.push({ t: t, p: p }); }); });
     xs.sort(function (a, b) { return b.p.ts - a.p.ts; });
-    xs = xs.slice(0, 40);
     if (!xs.length) return h("div", { class: "panel" }, h("div", { class: "empty", text: "עוד לא נכתבו כאן הודעות." }));
-    return h("div", { class: "panel" }, h("ul", { class: "threads recent-posts" }, xs.map(function (x) {
+    // "פוסטים אחרונים" (Yossi, mockup 29, 15.12.2026): a small blue dot for what was not read, the unread first, a thin line "מכאן נקראו" before the
+    // read ones, and "N לא נקראו" above. "Read" is the site's own read mark of the discussion (state.reads, isNew), so no new table
+    xs.forEach(function (x) { x.fresh = isNew(x.p, keyOf(s, x.t)); });
+    var fresh = xs.filter(function (x) { return x.fresh; }), seen = xs.filter(function (x) { return !x.fresh; });
+    var shown = fresh.slice(0, 60).concat(seen.slice(0, Math.max(0, 40 - fresh.length)));
+    function row(x) {
       var open = function () { go(s.id, x.t.id, x.p.id); };
-      return h("li", null, h("div", { class: "thread-row", role: "button", tabindex: "0", onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+      return h("li", { class: "rp-row" + (x.fresh ? " fresh" : "") }, h("div", { class: "thread-row", role: "button", tabindex: "0", onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+        h("span", { class: "rp-dot", "aria-hidden": "true" }),
         h("span", { class: "t" },
           h("span", { class: "row", style: "gap:8px" },
-            h("b", { text: user(x.p.author).name }),
-            h("span", { class: "where", text: (x.t.kind === "article" ? "במאמר" : "ב" + W("דיון", "חידוש")) + " ״" + snippet(x.t.title, 70) + "״" }),
+            h("b", { class: "rp-title", text: snippet(x.t.title, 90) }),
             h("span", { class: "spacer" }),
             h("span", { class: "where", title: new Date(x.p.ts).toLocaleString("he-IL"), text: ago(x.p.ts) })),
-          h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 220) })))));
-    })));
+          h("span", { class: "where" }, (x.fresh ? "חדש · " : "") + user(x.p.author).name + " · " + (x.t.kind === "article" ? "מאמר" : W("דיון", "חידוש"))),
+          h("span", { class: "last-msg" }, h("span", { class: "txt", text: snippet(x.p.text, 160) })))));
+    }
+    var out = [], cut = false;
+    shown.forEach(function (x) {
+      if (!x.fresh && fresh.length && !cut) { cut = true; out.push(h("li", { class: "rp-cut", "aria-hidden": "true" }, h("span", { text: "מכאן נקראו" }))); }
+      out.push(row(x));
+    });
+    function markAll() {
+      var at = Date.now(); xs.forEach(function (x) { if (x.fresh) (state.reads[state.me] = state.reads[state.me] || {})[keyOf(s, x.t)] = at; });
+      save(); renderMain(); toast("ההודעות סומנו כנקראו");
+    }
+    return h("div", { class: "panel" },
+      h("div", { class: "rp-head" },
+        h("span", { class: "rp-count" + (fresh.length ? "" : " none"), "aria-live": "polite", text: fresh.length ? fresh.length + " לא נקראו" : "הכול נקרא" }),
+        fresh.length ? h("button", { class: "act", type: "button", onclick: markAll }, "סימון הכול כנקרא") : null),
+      h("ul", { class: "threads recent-posts" }, out));
   }
   // the button that leads to "אחרונות" (Moshe 18.11.2026: not a bar and not a switch, one button that brings the member there).
   // Three looks for Moshe to choose from (RECENT_LOOK, config.js recentLook):

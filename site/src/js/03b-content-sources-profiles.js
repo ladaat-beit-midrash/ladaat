@@ -535,7 +535,7 @@
     var words = text.trim().split(/\s+/).length;
     return h("div", { class: "fold-wrap" }, el, h("button", { class: "act fold-more", type: "button", onclick: function (e) {
       e.stopPropagation(); (ui.unfold = ui.unfold || {})[p.id] = true; render();
-    } }, "להמשך ההודעה (" + words.toLocaleString("he-IL") + " מילים)"), foot);
+    } }, h("span", { text: "להמשך ההודעה" }), h("small", { text: "· " + words.toLocaleString("he-IL") + " מילים" })), foot);
   }
   // the move to the forum: once, the button says it works, and the new discussion opens when it has reached the page
   function toForum(p, btn) {
