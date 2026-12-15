@@ -94,7 +94,7 @@ alter table public.share_fit_use enable row level security;
 -- הצעה חדשה. השרת אוכף את המכסות (לא רק הדפדפן). מחזיר {id, shadow} או {no: סיבה}
 create or replace function public.share_offer_make(p_space uuid, p_msg uuid, p jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare me uuid := auth.uid(); sp public.spaces; oth uuid; t public.share_tuning; n int; last_at timestamptz; hist text[]; newest timestamptz;
+declare me uuid := auth.uid(); sp public.spaces; oth uuid; t public.share_tuning; n int; last_at timestamptz;
         nw int; nm int; ns int; qt text; ms int; sc int; fit numeric; oid uuid;
 begin
   if me is null or not public.is_member() then return jsonb_build_object('no','member'); end if;
@@ -113,16 +113,11 @@ begin
   -- מכסות (רק הצעות שהוצגו)
   if exists (select 1 from public.share_offers where space_id = p_space and msg_id = p_msg) then return jsonb_build_object('no','same'); end if;
   if exists (select 1 from public.share_offers where space_id = p_space and not shadow and created_at > now() - interval '7 days') then return jsonb_build_object('no','space_week'); end if;
-  if exists (select 1 from public.share_offers where space_id = p_space and not shadow and created_at > now() - interval '30 days'
+  if exists (select 1 from public.share_offers where space_id = p_space and not shadow and created_at > now() - interval '7 days'
              and (asker_choice in ('decline','never') or other_choice in ('decline','never'))) then return jsonb_build_object('no','space_cool'); end if;
   if exists (select 1 from public.share_offers where asker = me and not shadow and created_at > now() - interval '1 day') then return jsonb_build_object('no','day'); end if;
   select count(*) into n from public.share_offers where asker = me and not shadow and created_at > now() - interval '7 days';
   if n >= 2 then return jsonb_build_object('no','week'); end if;
-  -- שלוש התעלמויות רצופות, או שתי דחיות רצופות: 30 יום מההצעה האחרונה
-  select array_agg(c order by ca desc), max(ca) into hist, newest from (select coalesce(asker_choice, 'ignore') c, created_at ca from public.share_offers
-    where asker = me and not shadow and created_at > now() - interval '120 days' and (asker_choice is not null or expires_at < now()) order by created_at desc limit 3) z;
-  if newest is not null and newest > now() - interval '30 days'
-     and ((cardinality(hist) = 3 and hist = array['ignore','ignore','ignore']) or (cardinality(hist) >= 2 and hist[1] = 'decline' and hist[2] = 'decline')) then return jsonb_build_object('no','member_cool'); end if;
   -- מאפיינים: רק מספרים בטווחים
   nw := least(200, greatest(0, coalesce((p->>'n_words')::int, 0))); nm := least(100, greatest(0, coalesce((p->>'n_msgs')::int, 0)));
   ns := least(4, greatest(0, coalesce((p->>'n_sources')::int, 0))); ms := least(100000, greatest(0, coalesce((p->>'minutes_span')::int, 0)));

@@ -220,12 +220,12 @@
   }
   window.addEventListener("focus", function () { if (SHARE.mine.length || SHARE.mineAt) shareLoad(false); });
 
-  // ---------- ציון למי שתרם (הצעה 2): שורה אחת שקטה מתחת לברכה בדף האישי; רק הכותב רואה אותה ----------
+  // ---------- ציון למי שתרם (הצעה 2): שורה אחת שקטה, נפרדת, מתחת לתמונה שבראש בית המדרש (לא בתוכה); רק הכותב רואה אותה ----------
   // 3 for each different member who marked an answer of his as a help (a mark of another member, not his own), up to 10 for one answer; 2 for a quote of it by another
-  // (a reply that quotes it); 1 for a source in it. Built from what the page already holds (reactions, quotes): no new table. Gone after 7 days.
+  // (a reply that quotes it); 1 for a source in it. Built from what the page already holds (reactions, quotes): no new table. Gone after 3 days (Moshe 15.12.2026).
   var HELP_MARKS = { "👍": 1, "🙏": 1, "💡": 1, "❤️": 1, "💪": 1 };
   function shareHelped() {
-    var since = Date.now() - 7 * 86400000, best = null;
+    var since = Date.now() - 3 * 86400000, best = null;
     state.threads.forEach(function (t) {
       var sp = space(t.spaceId); if (!sp || !sp.public || sp.fixed || sp.kind !== "forum" || t.deleted) return;
       (t.posts || []).forEach(function (p) {

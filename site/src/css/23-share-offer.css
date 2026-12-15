@@ -24,13 +24,8 @@
 .share-offer .err { color: var(--danger); font-size: .8rem; min-height: 0; margin: 2px 0 6px; text-align: center; }
 .share-offer .err:empty { display: none; }
 .share-offer .so-a { margin-top: 6px; }
-/* ציון למי שתרם: שורה אחת שקטה מתחת לברכה, והמספר הזעיר אחרי קו זהב דק */
-.help-line { margin: 6px 0 0; font-size: .86rem; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+/* ציון למי שתרם: שורה נפרדת מתחת לתמונה שבראש בית המדרש (לא בתוכה), והמספר הזעיר אחרי קו זהב דק */
+.help-line { margin: 8px 4px 0; font-size: .9rem; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
 .help-line .help-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .help-line .help-open:hover { color: var(--accent); }
-.help-line .score { font-family: var(--f-display); font-size: .82rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
-/* בפתיחה של בית המדרש (תמונה כהה): הצבעים של השורה הקיימת ״לפני שבאת״ */
-.home-hero p.help-line { margin-top: 6px; font-size: .95rem; color: rgb(255 255 255 / .9) !important; }
-.home-hero .help-line .help-open { color: #fff; }
-.home-hero .help-line .help-open:hover { color: #fff; text-decoration: underline; }
-.home-hero .help-line .score { color: rgb(244 236 218); font-size: .9rem; border-inline-start-color: rgb(214 182 120 / .9); }
+.help-line .score { font-family: var(--f-display); font-size: .84rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }

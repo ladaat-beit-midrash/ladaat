@@ -919,8 +919,6 @@
         h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
         h("p", null, "שלום " + first(state.me) + ". ",
           total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
-        // the quiet line for one who helped (Moshe 15.12.2026, offer 2): only the writer sees it, no board
-        typeof shareHelpLine === "function" ? shareHelpLine() : null,
         // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
         beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
           h("button", { type: "button", onclick: function () { go("__home"); setTimeout(function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); } }, "לעיון")) : null,

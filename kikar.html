@@ -5294,16 +5294,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 .share-offer .err { color: var(--danger); font-size: .8rem; min-height: 0; margin: 2px 0 6px; text-align: center; }
 .share-offer .err:empty { display: none; }
 .share-offer .so-a { margin-top: 6px; }
-/* ציון למי שתרם: שורה אחת שקטה מתחת לברכה, והמספר הזעיר אחרי קו זהב דק */
-.help-line { margin: 6px 0 0; font-size: .86rem; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
+/* ציון למי שתרם: שורה נפרדת מתחת לתמונה שבראש בית המדרש (לא בתוכה), והמספר הזעיר אחרי קו זהב דק */
+.help-line { margin: 8px 4px 0; font-size: .9rem; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 0; }
 .help-line .help-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .help-line .help-open:hover { color: var(--accent); }
-.help-line .score { font-family: var(--f-display); font-size: .82rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
-/* בפתיחה של בית המדרש (תמונה כהה): הצבעים של השורה הקיימת ״לפני שבאת״ */
-.home-hero p.help-line { margin-top: 6px; font-size: .95rem; color: rgb(255 255 255 / .9) !important; }
-.home-hero .help-line .help-open { color: #fff; }
-.home-hero .help-line .help-open:hover { color: #fff; text-decoration: underline; }
-.home-hero .help-line .score { color: rgb(244 236 218); font-size: .9rem; border-inline-start-color: rgb(214 182 120 / .9); }
+.help-line .score { font-family: var(--f-display); font-size: .84rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
 </style>
 
 <div dir="rtl" lang="he">
@@ -10502,7 +10497,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     // drew the whole page again when it came. A read that failed brings the line back (forumListCame), so the press can try again
     var reading = ui.listRead && ui.listRead[s.id] === "reading";
     // "מאז שהיית כאן" (23: backSumEl; Moshe chose proposal 3, 6.12.2026): on the beit midrash, under the picture and above its head
-    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
+    main.replaceChildren.apply(main, [!t && s.id === "general" ? homeHero() : null, !t && s.id === "general" && typeof shareHelpLine === "function" ? shareHelpLine() : null, !t && s.id === "general" && typeof backSumEl === "function" ? backSumEl() : null, headFor(s), olderLine, !t ? trackPanel(s) : null, body, !t && s.olderThreads && LIVE && !reading ? olderThreadsLine(s) : null].filter(Boolean));
   }
   // a forum's quiet read came (above): the state takes what came, and if the member is still on that forum's list, only the list and the
   // "דיונים ישנים יותר" line under it are drawn again. Not under a pressed button, a text box being written in, or a save on its way: a
@@ -11961,8 +11956,6 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         h("h2", { text: FEATURES.kollelBrand ? T("site.brand") : "בית המדרש" }),
         h("p", null, "שלום " + first(state.me) + ". ",
           total ? h("button", { class: "unread-link", type: "button", title: "להצגת כל ההודעות שלא קראת", onclick: function () { go("__unread"); } }, total === 1 ? "יש הודעה אחת שלא קראת" : "יש " + total + " הודעות שלא קראת") : "קראת הכול."),
-        // the quiet line for one who helped (Moshe 15.12.2026, offer 2): only the writer sees it, no board
-        typeof shareHelpLine === "function" ? shareHelpLine() : null,
         // what was learned before the member joined: one soft line, no count of messages (update-245, Moshe 26.11.2026)
         beforeOld.length && !pref.bjHide ? h("p", { class: "before-line" }, "לפני שבאת נלמדו כאן " + (beforeOld.length === 1 ? "דיון אחד" : beforeOld.length + " דיונים") + " · ",
           h("button", { type: "button", onclick: function () { go("__home"); setTimeout(function () { var el = document.getElementById("bj-panel"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60); } }, "לעיון")) : null,
@@ -26720,12 +26713,12 @@ function renderThreadBody(s, t) {
   }
   window.addEventListener("focus", function () { if (SHARE.mine.length || SHARE.mineAt) shareLoad(false); });
 
-  // ---------- ציון למי שתרם (הצעה 2): שורה אחת שקטה מתחת לברכה בדף האישי; רק הכותב רואה אותה ----------
+  // ---------- ציון למי שתרם (הצעה 2): שורה אחת שקטה, נפרדת, מתחת לתמונה שבראש בית המדרש (לא בתוכה); רק הכותב רואה אותה ----------
   // 3 for each different member who marked an answer of his as a help (a mark of another member, not his own), up to 10 for one answer; 2 for a quote of it by another
-  // (a reply that quotes it); 1 for a source in it. Built from what the page already holds (reactions, quotes): no new table. Gone after 7 days.
+  // (a reply that quotes it); 1 for a source in it. Built from what the page already holds (reactions, quotes): no new table. Gone after 3 days (Moshe 15.12.2026).
   var HELP_MARKS = { "👍": 1, "🙏": 1, "💡": 1, "❤️": 1, "💪": 1 };
   function shareHelped() {
-    var since = Date.now() - 7 * 86400000, best = null;
+    var since = Date.now() - 3 * 86400000, best = null;
     state.threads.forEach(function (t) {
       var sp = space(t.spaceId); if (!sp || !sp.public || sp.fixed || sp.kind !== "forum" || t.deleted) return;
       (t.posts || []).forEach(function (p) {
