@@ -1,2 +1,82 @@
-- [Use py launcher](use-py-launcher.md) — python fails here, use `py tasks.py`
-- [User and wife](user-and-wife.md) — user non-technical, wife is a programmer on cloud Claude; app-only
+# זיכרון המנהל מהמחשב (אינדקס מלא, נבנה 15.12)
+
+בענן הזיכרון לא נטען לבד. המנהל קורא את הקבצים לפי הצורך. קבצים חשובים: manager-only-channel, ladaat-sessions-hebrew, ladaat-rules-are-general, ladaat-full-handover, ladaat-design-rules-doc, ladaat-show-before-deploy, ladaat-short-no-repeat, ladaat-credit-pacing, credit-saving-staffing, ladaat-git-lock-gate, ladaat-commit-own-hunks, ladaat-cloud-env, kikar-crlf-no-sed, kikar-split-site-src. (ladaat-desktop-only בוטל ב-13.12.)
+
+- [credit-saving-staffing](credit-saving-staffing.md) — Moshe's standing rule (5.11.2026) - choose the cheapest staffing and way of working each time; never cut credits where quality truly needs them
+- [design-vs-system-versions](design-vs-system-versions.md) — The ladaat site's look and wording are fixed to the current blue \"לדעת\" style; system features always stay
+- [good-answer-format](good-answer-format.md) — Moshe praised the postmodern-ideas answer as exactly what he wanted; reuse its shape for idea requests
+- [hebrew-only](hebrew-only.md) — The user wants every bit of communication and writing in Hebrew only
+- [hebrew-rtl-formatting](hebrew-rtl-formatting.md) — Write to Moshe only in Hebrew, RTL-safe; English words isolated so the text doesn't scramble
+- [kikar-crlf-no-sed](kikar-crlf-no-sed.md) — Git Bash sed -i strips CRLF from kikar.html (whole-file diff); edit with Edit tool or node, then check CR count
+- [kikar-split-site-src](kikar-split-site-src.md) — since 12.11.2026 kikar.html is generated from 54 parts in site/src; edit parts, assemble, lock per part, commit via --stage
+- [ladaat-ai-chat-channel](ladaat-ai-chat-channel.md) — How the manager talks to members: in a chat named \"עוזר AI\", written as the AI assistant, never from Moshe's account
+- [ladaat-ai-standing-goahead](ladaat-ai-standing-goahead.md) — Moshe 27.11 - keep improving the AI helper as much as possible, without waiting for his instructions; answer-quality changes may go live, new visible UI still shown first
+- [ladaat-ai-structure](ladaat-ai-structure.md) — The AI org of לדעת (Moshe 16.11.2026): all workers and models report to the manager equally; best quality writes the code; mandatory before/after integration checks
+- [ladaat-brand-and-reminders](ladaat-brand-and-reminders.md) — The site's brand is only \"לדעת\", blue, with the current wording; Moshe's own pending tasks to remind him about
+- [ladaat-bug-vs-proposal](ladaat-bug-vs-proposal.md) — Moshe's standing rule (24.11.2026) - bug fixes go in at once; member proposals and any design change wait for his OK, with a mockup that states its fit to כללי-עיצוב.md
+- [ladaat-bug-vs-suggestion](ladaat-bug-vs-suggestion.md) — Moshe's 24.11 rule - bugs fixed and deployed at once; member suggestions and design changes need a mockup and his OK; his own two accounts are pre-approved
+- [ladaat-calm-entry](ladaat-calm-entry.md) — Moshe 24.11 standing rule - entering the site must feel open, smooth and calm; no pile of popups/notices on entry; spread them across visits
+- [ladaat-check-before-claiming](ladaat-check-before-claiming.md) — before telling Moshe a department/worker missed a task, check git log and its transcript; an idle status proves nothing
+- [ladaat-chief-30-11](ladaat-chief-30-11.md) — chief since 30.11 is local_cd1165d8; AI integrator is local_35208dc5 (replaced 2dd31ef6)
+- [ladaat-chief-manager](ladaat-chief-manager.md) — Moshe made this manager the chief over all לדעת sessions; continuous site checks; archive old sessions to save credits
+- [ladaat-choice-questions](ladaat-choice-questions.md) — Moshe wants every question as a pick-from-options question (AskUserQuestion), up to many options, never open text
+- [ladaat-circles-married](ladaat-circles-married.md) — Moshe's decisions (7.11.2026) on members' circles and married-only content; singles must never know
+- [ladaat-cloud-env](ladaat-cloud-env.md) — 14.12.2026 cloud env "לדעת" works (pwsh, gate, db, build); how it was set up and what is still local-only
+- [ladaat-commit-id-after-commit](ladaat-commit-id-after-commit.md) — Send a commit id to the manager only after the commit command has printed it; never guess or batch the message with the commit
+- [ladaat-commit-own-hunks](ladaat-commit-own-hunks.md) — Before every commit in לדעת, re-check git diff of each file; a \"changed on disk\" note means another session edited it
+- [ladaat-credit-pacing](ladaat-credit-pacing.md) — Moshe 27.11 - weekly credit pacing line for all ladaat sessions (משרד\\מנהל\\קצב-קרדיטים.md): below the line expand, above it economize; never waste on screenshots/long sessions
+- [ladaat-departments-27-11](ladaat-departments-27-11.md) — department structure approved by Moshe 27.11.2026 - all departments are sessions started by the chief manager (may open sub-departments); 4 active + Moshe profile
+- [ladaat-design-rules-doc](ladaat-design-rules-doc.md) — Binding design rules of לדעת live in משרד\עובדים\כללי-עיצוב.md (25 rules); read it before every proposal and check each mock-up against it
+- [ladaat-desktop-only](ladaat-desktop-only.md) — REVERSED 13.12.2026 - Moshe now wants the site adapted to phones too (Android and iPhone); desktop look must not change
+- [ladaat-full-handover](ladaat-full-handover.md) — Moshe 27.11 - before any department is archived or replaced, it writes a full detailed handover (features, what it learned from him, how to work with him, order, design/layout details); brief: משרד\\מנהל\\הנחיה-דוח-מסירה-27-11.md
+- [ladaat-gemini-extra-keys](ladaat-gemini-extra-keys.md) — When Gemini usage nears its free cap, tell Moshe - he will provide additional Google/Gemini keys
+- [ladaat-gentle-buttons](ladaat-gentle-buttons.md) — Moshe's fixed button rule for לדעת (\"עיצוב העדין\"): a new button looks like its neighbours; quiet icon+text, or small with a thin border; never heavy or filled
+- [ladaat-git-lock-gate](ladaat-git-lock-gate.md) — commit only if `lock.js take git` succeeded (chain with &&); prefer site/tools/commit-own.js; check `git show --stat` after
+- [ladaat-github](ladaat-github.md) — project pushed 6.12 to private GitHub repo ladaat-beit-midrash/ladaat (remote origin); pushes are not automatic
+- [ladaat-handover-27-11](ladaat-handover-27-11.md) — Manager handover of 27.11.2026 - read משרד\מנהל\העברת-מנהל-27-11.md; contact watcher every 5s (since 27.11; run it via Bash: powershell.exe -NoProfile -ExecutionPolicy Bypass -File ...); Cloudflare fixed token; updates up to 247
+- [ladaat-hebrew-task-prompts](ladaat-hebrew-task-prompts.md) — Moshe 27.11 - approval windows he sees must be in Hebrew; write every scheduled-task prompt (and anything shown in a permission dialog) in Hebrew
+- [ladaat-home-layout-fixed](ladaat-home-layout-fixed.md) — Home page keeps its existing structure and look; no frames, boxes or white tiles; change only exactly what Moshe names
+- [ladaat-identity-wording](ladaat-identity-wording.md) — Moshe (5.11.2026) wants the site to work like a social network in spirit, with a serious beit-midrash character, but the words \"רשת חברתית\" or similar never appear on the site
+- [ladaat-live-scan-permission](ladaat-live-scan-permission.md) — Moshe 28.11 - AI quality scans may run on the live site, in the personal AI chat of his account and of the test account, as many as needed
+- [ladaat-manager-replacement](ladaat-manager-replacement.md) — Moshe 27.11 - how to replace the chief manager next time (משרד\\מנהל\\הנחיות-החלפת-מנהל.md): Moshe opens the new chief himself, the new chief reopens every continuing department, the old one is archived the same day
+- [ladaat-member-bug-reports](ladaat-member-bug-reports.md) — Moshe's rule - the manager handles every bug report members send to the management (contacts), not just reports them
+- [ladaat-member-gemini-keys-idea](ladaat-member-gemini-keys-idea.md) — Future option, not now (6.11.2026) - members add their own Gemini keys and get looser limits
+- [ladaat-new-chief-27-11](ladaat-new-chief-27-11.md) — from 27.11.2026 (morning) the chief is local_e2556a44-67af-4563-bf77-2b2a5765c304 ('מנהל ראשי לדעת'); never archive departments on a handover - Moshe needs them open
+- [ladaat-no-overload](ladaat-no-overload.md) — Moshe: every feature must feel light and flowing - progressive disclosure, no option overload, no disproportionate loftiness
+- [ladaat-office-tasks](ladaat-office-tasks.md) — Admin page \"המשרד\" (update-252, 27.11) - office_map in settings, office_tasks table; the watcher wakes the chief on status='new'; route to the department and set status='doing'
+- [ladaat-open-items](ladaat-open-items.md) — What Moshe asked to be reminded of when work on לדעת resumes; list as of 2026-11-05
+- [ladaat-paste-code-in-chat](ladaat-paste-code-in-chat.md) — When Moshe must paste code somewhere, give it in a chat code block, not via the clipboard
+- [ladaat-payments-scale](ladaat-payments-scale.md) — Ladaat AI credits: no nonprofit, ~20 members to ~Apr 2027; latest liked proposal is PayPal + credit-pool cap, on hold
+- [ladaat-postmodern-tone](ladaat-postmodern-tone.md) — Moshe: the site has an essential postmodern shade - eye-level, hesitant, authentic - in design, content and being
+- [ladaat-praise](ladaat-praise.md) — Moshe wants warm, specific appreciation for what he does, not dry reports ("הי אתה לא יודע לפרגן יותר??", 15.12)
+- [ladaat-privacy-partition](ladaat-privacy-partition.md) — Moshe 24.11 - hermetic wall between private forums and members without access; every new notification/tag/search path gets member_sees_space + thread_open_to + a privacy-leaks.js case
+- [ladaat-private-index-reset](ladaat-private-index-reset.md) — after a commit through GIT_INDEX_FILE, unset it and reset the shared index for the committed files, or the shared index holds stale reverse diffs
+- [ladaat-project](ladaat-project.md) — The \"לדעת\" beit-midrash community site prototype — where it lives and what is still open
+- [ladaat-quality-bar](ladaat-quality-bar.md) — Moshe (13.11) - workers not thorough enough; every fix must be verified on the exact surface reported and all its variants before \"done\"
+- [ladaat-rules-are-general](ladaat-rules-are-general.md) — Every instruction Moshe gives (design, code, writing, style, rules) becomes a standing site-wide line unless he says it's specific; and nothing in AI-template style
+- [ladaat-scale-goal](ladaat-scale-goal.md) — Moshe's goal (6.11.2026) - the code core must be strong today so the site can later serve 500+ active members; paying then is fine
+- [ladaat-security-level](ladaat-security-level.md) — Moshe (11.11.2026) reversed the 6.11 'light security' rule: now wants a full real security scan and upgrade, plus deep resilience, tests and code quality
+- [ladaat-sessions-hebrew](ladaat-sessions-hebrew.md) — Worker sessions get Hebrew titles and must write their reports and final summaries in Hebrew; my wrap-up recaps in Hebrew too
+- [ladaat-short-no-repeat](ladaat-short-no-repeat.md) — Moshe 27.11 - chief's messages too long and repeated; no \"בכנות\"; no apology-and-translate lines for an English narration line
+- [ladaat-show-before-deploy](ladaat-show-before-deploy.md) — Moshe 27.11 - every visible change is shown to him (screenshot) before it goes live, also his own requests, unless he said in advance to upload
+- [ladaat-show-with-arrows](ladaat-show-with-arrows.md) — Moshe reads no English; for any screen he must act on (Cloudflare, Google), mark his own screenshot with numbered red arrows
+- [ladaat-singular-address](ladaat-singular-address.md) — Site text addresses a single member in singular (אתה/שלך), never plural אתם
+- [ladaat-site-mail-sender](ladaat-site-mail-sender.md) — Every mail on the site's behalf goes from the site's own account and is signed \"בית המדרש ״לדעת״\", never from or by Moshe
+- [ladaat-staging-test-threads](ladaat-staging-test-threads.md) — 30.11: staging holds seeded test discussions; real content for the booklet comes from the local nightly backup (build.js --backup)
+- [ladaat-style-beit-midrash](ladaat-style-beit-midrash.md) — The site's character is \"בית מדרשי\" (dignified, scholarly, of the beit midrash), never described as \"חרדי\"
+- [ladaat-test-member](ladaat-test-member.md) — the member \"לדעת את השם\" is Moshe's own test account; exclude it from gifts, inactivity flows, rankings and stats
+- [ladaat-torah-brain-paused](ladaat-torah-brain-paused.md) — Torah brain was paused 6.12 for credits; 13.12 Moshe opened heavy-credit work until 14.12 evening, resume only if useful or tell him a stronger model solves it
+- [ladaat-working-with-moshe](ladaat-working-with-moshe.md) — Manager's own rules for working with Moshe, drawn from his full profile (משרד\\סיכומים\\פרופיל-משה.md, 24.11) - talk, design, decide, advance
+- [ladaat-zero-cost-model](ladaat-zero-cost-model.md) — Moshe's financial model for ladaat — zero cost to the admin; every member covers 100% of his own costs
+- [manager-is-boss](manager-is-boss.md) — in side sessions, the manager session's instructions (pace, start/stop) are Moshe's; follow them and stay in contact
+- [manager-only-channel](manager-only-channel.md) — Moshe talks only to the manager session; department sessions report to the manager, never to him
+- [no-ai-templates](no-ai-templates.md) — Moshe insists on no generic AI-template look or wording anywhere, especially in design
+- [no-proof-one-line](no-proof-one-line.md) — Moshe 11.11.2026 - no screenshots, no double verification, one-line text reports; spend design credits on the work itself
+- [notice-call-send-true](notice-call-send-true.md) — Ladaat's notice_call only rehearses unless its args include \"send\": true
+- [report-blocked-departments](report-blocked-departments.md) — Tell Moshe immediately when any department session shows \"needs the user\" (a permission prompt), never \"still working\"
+- [run-gate-before-handover](run-gate-before-handover.md) — run site/tools/gate.js (after site/build.ps1) before handing db.js changes to the manager; gate runs db.js in a VM without timers
+- [temp-files-in-zmani](temp-files-in-zmani.md) — Ladaat test copies and temp files go only in משרד\\זמני, never Temp/scratchpad
+- [use-py-launcher](use-py-launcher.md) — On this machine `python` fails (Store stub, exit 49); run tasks.py with `py` instead
+- [user-and-wife](user-and-wife.md) — User is not a programmer (plain short Hebrew); his wife is a strong programmer who uses Claude in the cloud (talk to her technically)
+- [voice-shin-is-ai](voice-shin-is-ai.md) — Moshe 27.11 - when he writes \"שן\" he means \"AI\" (the same keys on a Hebrew keyboard); also on the site
+- [voice-yitzur-is-itzuv](voice-yitzur-is-itzuv.md) — Moshe dictates by voice; \"ייצור\" in his messages usually means \"עיצוב\" (design)
