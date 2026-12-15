@@ -254,7 +254,10 @@ const CASES = {
   "חיבור חסום שנכשל לפני שהדף מוכן: הפעימה הקלה מתחילה מיד כשהדף מוכן, לא אחרי 30 שניות": async () => {
     const w = world(), { DB, rest } = site(w.T, 90, 1000, { liveInPlace: true, probe: true }); const st = await DB.load(ME); DB.remember(st);
     const seen = []; let mark = -1;
-    DB.inFront = () => { if (mark < 0) { mark = seen.length; return false; } return true; };
+    // the first look is the connection's first failure asking "is a chat in front?" (a chat in front goes to the beat at once, livewait, 15.12.2026);
+    // the second is the beat's own very first look, which is the one this test counts from
+    let looks = 0;
+    DB.inFront = () => { if (++looks === 1) return false; if (mark < 0) { mark = seen.length; return false; } return true; };
     // the message is there from the start: the first read of the beat, whichever it is, brings it
     const at = new Date(now + 5000).toISOString();
     w.T.posts.push({ id: id(), space_id: CHAT, thread_id: null, author: OTHER, text: "הגיעה לפני הקריאה האיטית", created_at: at, updated_at: at });

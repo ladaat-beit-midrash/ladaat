@@ -17,5 +17,8 @@ window.LADAAT_CONFIG = {
   // step 5, on since 10.11.2026 (Moshe: only the first read is small, all the history stays within reach): the sign-in reads 3 days, the
   // unread counts come from the server, and the rest comes on demand: older messages on scroll, an old discussion or message from a link,
   // and search over everything. Checked on staging. 0 brings back the 90 days of recentDays at sign-in
-  smallSignIn: 3
+  smallSignIn: 3,
+  // a member whose line blocks the live connection (a filter) reads a chat or an open discussion through one waiting HTTPS request (the server
+  // function livewait, up to 25 seconds, answers only changed yes/no), so a message arrives within about a second. false = the 5-second beat as before
+  liveLongPoll: true
 };
