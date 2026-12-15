@@ -69,7 +69,12 @@ function keepFailure(bad) {
     jobs.push(job("פרטיות מהירה (privacy-leaks.js --quick)", process.execPath, [path.join(ROOT, "site", "tools", "tests", "privacy-leaks.js"), "--quick", "--no-lock"], { mins: 5 }));
     // the tour after the gate AND after run.js, not beside them, and up to 6 minutes (the manager, 6.12.2026): beside run.js and its three
     // browsers it went past its 4 minutes, and once read a step backward at 1280×559; alone it passed every time
-    const tourDone = Promise.all([gateDone, runDone]).then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 6 }));
+    // the local tests (fake-server.js) serve site/public of THIS folder. deploy.ps1 builds only the clean copy (--wt), so on a clean checkout
+    // (the cloud, Actions) site/public is missing and the server dies on its first request (ERR_CONNECTION_REFUSED). Built here when missing
+    const pubDone = fs.existsSync(path.join(ROOT, "site", "public", "index.html")) ? Promise.resolve({ ok: true }) :
+      job("בניית site/public לבדיקות המקומיות", process.platform === "win32" ? "powershell.exe" : "pwsh", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(ROOT, "site", "build.ps1")], { mins: 3 });
+    jobs.push(pubDone);
+    const tourDone = Promise.all([gateDone, runDone, pubDone]).then(() => job("הסיור עד הסוף (tour-steps.js)", process.execPath, [path.join(__dirname, "local-head.js"), "tour-steps.js"], { mins: 6 }));
     jobs.push(tourDone);
     // after the tour, one after another, so no browser of theirs crowds it (the manager 14.12.2026: "לחבר לשער")
     const swipeDone = tourDone.then(() => job("משיכה לציטוט (chat-swipe.js)", process.execPath, [path.join(__dirname, "local-head.js"), "chat-swipe.js"], { mins: 2 }));
