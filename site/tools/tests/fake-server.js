@@ -154,7 +154,7 @@ http.createServer((req, res) => {
   const u = new URL(req.url, "http://x"), p = decodeURIComponent(u.pathname);
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
   if (p === "/") {
-    const page = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8").replace(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^"]*"[^>]*><\/script>/, SEED + '<script src="supabase.js"></script>');
+    const page = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8").replace(/<script src="(https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase[^"]*|app\/supabase\.[0-9a-f]+\.js)"[^>]*><\/script>/, SEED + '<script src="supabase.js"></script>');
     // ?smoke: the page also runs the smoke run (smoke-page.js) once it has loaded
     // (the built page has no closing body tag: the script goes at its very end)
     const withSmoke = u.searchParams.has("smoke") ? page + '<script src="smoke.js"></script>' : page;

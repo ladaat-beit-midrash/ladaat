@@ -71,6 +71,18 @@ function splitPage(page, pad) {
 // the line of kikar.html on which the main script starts, less one: the blank lines that put the script's lines on kikar.html's
 function padFor(kikar) { const m = MAIN.exec(kikar); return m ? kikar.slice(0, m.index).split("\n").length - 1 : 0; }
 
+const SUPA_CDN = /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@([\d.]+)\/dist\/umd\/supabase\.js"><\/script>/;
+// <dir>\index.html's CDN tag for the library → the same file from app\ (the name and the body), the tag rewritten; null when the page has none
+function fromCdn(dir) {
+  const f = path.join(dir, "index.html"); if (!fs.existsSync(f)) return null;
+  const page = fs.readFileSync(f, "utf8"), m = SUPA_CDN.exec(page); if (!m) return null;
+  const v = path.join(__dirname, "..", "vendor", "supabase-js-" + m[1] + ".js");
+  if (!fs.existsSync(v)) throw new Error("page-split: the page asks for supabase-js " + m[1] + ", and site\\vendor has no copy of it (supabase-js-" + m[1] + ".js, dist/umd/supabase.js from npm)");
+  const body = fs.readFileSync(v), name = "app/supabase." + crypto.createHash("sha256").update(body).digest("hex").slice(0, 10) + ".js";
+  fs.writeFileSync(f, page.replace(m[0], '<script src="' + name + '"></script>'));
+  return { name, body };
+}
+
 // a built folder: its pages split, the files written to <dir>\app (the old ones removed), and the service worker told their names
 function splitFolder(dir, kikar) {
   const pad = kikar ? padFor(kikar) : 0, files = {};
@@ -83,6 +95,11 @@ function splitFolder(dir, kikar) {
   const names = Object.keys(files);
   if (!names.length) throw new Error("page-split: no page in " + dir);
   if (names.length !== 2) throw new Error("page-split: index.html and demo.html should share one style and one script (" + names.join(", ") + ")");
+  // the database library (supabase-js) from the site itself and not from the CDN (15.12.2026): no third connection before the site starts,
+  // and nothing a filter (NetFree) can hold up on the way. The page names the CDN address (site\build.ps1, the version); the same file,
+  // checked against npm's integrity, is kept in site\vendor, and goes to app\ under its fingerprint. Only index.html has it (demo.html has no database).
+  const lib = fromCdn(dir);
+  if (lib) { files[lib.name] = lib.body; names.push(lib.name); }
   fs.rmSync(path.join(dir, "app"), { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, "app"), { recursive: true });
   for (const n of names) fs.writeFileSync(path.join(dir, n), files[n]);

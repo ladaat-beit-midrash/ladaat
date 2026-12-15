@@ -7,6 +7,8 @@
 // VERSION is stamped by site\build.ps1 on every build; a new version is a new service worker, and its activation clears the old shell.
 var VERSION = "__LADAAT_BUILD__";
 var SHELL = "ladaat-shell-" + VERSION, STATIC = "ladaat-static-2", MEDIA = "ladaat-media-2";   // 2 (16.11.2026): the old store could hold a filter's blank stand-in for a photo; static 2 (23.11.2026): the same for the key guide's pictures
+// the database library came from this CDN address until 15.12.2026; now it is one of the APP files (app/supabase.<fingerprint>.js,
+// site/tools/page-split.js). The address stays routed below only for a page of an older version still open somewhere
 var SUPA = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js";
 // the PDF viewer (site/src/js/29 loadPdfJs), a fixed version: kept at install and from its first use, so a PDF kept on the computer opens
 // also with no network (Yossi 9.12.2026: "הקובץ לא זמין" offline; the viewer itself was never kept)
@@ -39,7 +41,7 @@ self.addEventListener("install", function (e) {
           return Promise.all(urls.map(keep));
         });
       }).catch(function () {});
-      return Promise.all([keep(SUPA), fonts].concat(PDFJS_FILES.map(keep)));
+      return Promise.all([fonts].concat(PDFJS_FILES.map(keep)));
     });
   }).then(function () { return self.skipWaiting(); }));
 });
