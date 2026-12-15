@@ -1,4 +1,5 @@
 -- update-268 (ביצועים ה, 15.12.2026): ״להאיץ את ההתראות״. הכללים של notifications ו-reads קראו לפונקציות עם שורה אחת (sees_thread, note_hidden, can_see_space)
+-- privacy-review: המנהל הראשי, 15.12.2026 (נסקר לפני ההרצה בחי).
 -- privacy-test: privacy-leaks.js (notifications ו-reads: מקום סגור, תגית סגורה ודיון מוסתר נבדקים שם) ובדיקת השוויון בביצועים-ה.md: 22 חברים, אותן התראות לפני ואחרי. deleted_spaces ו-hidden_posts מחזירות מזהים בלבד, לא תוכן.
 --   פעם לכל שורה, וכל קריאה כזו הריצה עוד קריאות מקוננות (thread_open_to > tags_open_to > tags_married, married_ok, is_admin...). בערך 1.5ms לשורה: חבר עם 500 התראות חיכה כחצי שנייה.
 -- מה משתנה (ומה לא):
