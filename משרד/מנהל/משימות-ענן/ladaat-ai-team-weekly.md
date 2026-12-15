@@ -17,6 +17,7 @@ description: Weekly: the free AI models run bug / core+security / creative scans
 - קבצים זמניים רק ב-`משרד/זמני`. מקום פנוי בדיסק בודקים עם `df -m /` (במקום כונן C).
 
 0. `node site/tools/pulse.js quiet`. אם הוא יוצא בקוד 3: `node site/tools/pulse.js beat ladaat-ai-team-weekly "דילגתי: שבת/חג"`, ‏commit לענף, ועצור.
+0א. רצים רק בשבוע שבו הקוד השתנה: אם `git log --since=7.days --oneline -1 -- site/src` לא מדפיס דבר: `node site/tools/pulse.js beat ladaat-ai-team-weekly "דילגתי: site/src לא השתנה"`, ‏commit לענף, ועצור מיד, בלי לקרוא קבצים ובלי לקרוא למודלים.
 עורכים רק ב-`site/src`, עם נעילה לכל חלק. הכלי הוא `node site/tools/ai-team.js` (ראה את הראש שלו ואת `משרד/סיכומים/נתב-מודלים.md`). הוא קורא את `site/secrets-aiteam.txt`, ש-`cloud-setup.sh` יוצר. כל מודל לפי החוזק שלו: Cerebras ו-Groq למעברים קטנים, קובץ אחר קובץ; ‏gpt-oss-120b לתכנון ולביקורת; ‏OpenRouter לדעה שלישית; ‏Gemini לעברית. לעולם לא לשלוח צ'אטים פרטיים או סודות. אם יותר מ-10 קריאות מחכות לציון: קודם `--review-last`.
 1. **ציד באגים:** כל מה שהשתנה ב-7 ימים (`git log --since=7.days`), ועוד רבע מתחלף של `site/src`. גם שגיאות כתיב בעברית.
 2. **ליבה ואבטחה:** תחום אחד בכל שבוע, בסבב: מסד, RLS ואינדקסים; realtime; פונקציות; ציור של דיונים גדולים. עם 500 חברים ויותר בראש.
