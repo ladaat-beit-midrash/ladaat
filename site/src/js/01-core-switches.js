@@ -374,15 +374,23 @@
     document.addEventListener("mouseout", function (e) { var el = e.target.closest && e.target.closest(".auto-ref, .src .ref-link"); if (el) hide(); });
     document.addEventListener("scroll", function () { card.hidden = true; cur = null; }, true);
   })();
-  // JUMP_UNREAD: a quiet pill to return to the top of a thread after it opened at the first unread message
+  // JUMP_UNREAD: a quiet pill to return to the top of a thread after it opened at the first unread message, or where the member stopped.
+  // Two quiet words in it since 15.12.2026 (Moshe): "לתחילת הדיון · לסוף הדיון". It leaves when the page reaches either end
   var topPill = null;
   function showTopPill() {
     var sc = document.getElementById("scroller");
     if (!topPill) {
-      topPill = document.createElement("button"); topPill.type = "button"; topPill.className = "lx-top-pill"; topPill.textContent = "לתחילת הדיון"; topPill.hidden = true;
-      topPill.addEventListener("click", function () { sc.scrollTo({ top: 0 }); topPill.hidden = true; });
+      var word = function (text, to) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "lx-pill-w"; b.textContent = text;
+        b.addEventListener("click", function () { if (flash.stop) flash.stop(); sc.scrollTo({ top: to() }); topPill.hidden = true; });
+        return b;
+      };
+      var dot = document.createElement("span"); dot.className = "lx-pill-dot"; dot.setAttribute("aria-hidden", "true"); dot.textContent = "·";
+      topPill = document.createElement("div"); topPill.className = "lx-top-pill"; topPill.hidden = true; topPill.setAttribute("role", "group"); topPill.setAttribute("aria-label", "מעבר בתוך הדיון");
+      topPill.appendChild(word("לתחילת הדיון", function () { return 0; })); topPill.appendChild(dot);
+      topPill.appendChild(word("לסוף הדיון", function () { return sc.scrollHeight; }));
       document.body.appendChild(topPill);
-      sc.addEventListener("scroll", function () { if (sc.scrollTop < 120) topPill.hidden = true; }, { passive: true });
+      sc.addEventListener("scroll", function () { if (sc.scrollTop < 120 || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120) topPill.hidden = true; }, { passive: true });
     }
     topPill.hidden = false;
   }

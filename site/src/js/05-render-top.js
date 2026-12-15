@@ -567,7 +567,7 @@
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
-    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
+    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.resumeOff = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
@@ -595,7 +595,13 @@
       // before: to the first message not read yet, if there is one
       var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") ? stopGet(tid) : null;
       var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
-      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) return { id: stop.p, resume: true };
+      // to the very line in it (Moshe 15.12.2026): stop.o, how far into the message the reading line stood (landOff, 17-forum-posts). The
+      // opening message too, when the member had read well into it (a long article); at its head it is simply the top of the page, as before
+      var deep = stop && stop.o > 200;
+      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p && !deep) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) {
+        ui.resumeOff = stop.o ? { p: stop.p, o: stop.o } : null;
+        return { id: stop.p, resume: true };
+      }
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };

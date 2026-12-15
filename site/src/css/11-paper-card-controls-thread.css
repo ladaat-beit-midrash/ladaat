@@ -339,6 +339,13 @@ body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; pa
 /* JUMP_UNREAD: the quiet pill back to the top of the thread */
 .lx-top-pill { position: fixed; z-index: 30; bottom: 28px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: var(--r-pill); border: 1px solid var(--line); font: inherit; font-size: .86rem;
   color: var(--accent); background: color-mix(in srgb, var(--surface) 85%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sh-2); cursor: pointer; }
+/* its two words (15.12.2026): "לתחילת הדיון · לסוף הדיון", quiet text with a faint dot between; on a phone above the reply box and the tabs */
+.lx-top-pill { display: flex; align-items: center; white-space: nowrap; cursor: default; }
+.lx-top-pill .lx-pill-w { all: unset; cursor: pointer; color: inherit; font-size: inherit; padding: 2px 2px; border-radius: 4px; }
+.lx-top-pill .lx-pill-w:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.lx-top-pill .lx-pill-w:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.lx-top-pill .lx-pill-dot { margin: 0 .6em; opacity: .45; }
+@media (max-width: 760px) { .lx-top-pill { bottom: calc(58px + 74px + env(safe-area-inset-bottom)); } }
 /* SRC_PEEK: the small card with a source's opening */
 .lx-peek { position: fixed; z-index: 45; width: 360px; max-width: calc(100vw - 24px); padding: 12px 16px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   box-shadow: var(--sh-2); direction: rtl; text-align: start; pointer-events: none; }
@@ -468,8 +475,12 @@ html .fab .fab-badge, html.sw-quiet .fab .fab-badge { position: absolute; top: -
   background: var(--accent) !important; color: #fff !important; border: 2px solid var(--surface) !important; border-radius: 10px !important; font-size: 10px !important; box-shadow: 0 1px 2px rgb(29 47 67 / .2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
-/* "המשך מאיפה שעצרת" (15.11.2026): a small quiet pill on the name line of the message the discussion came back to */
-.resume-mark { display: inline-flex; align-items: center; height: 1.6em; padding: 0 9px; margin-inline: 4px; border-radius: var(--r-pill); font-size: .72rem; font-weight: 600; letter-spacing: .02em; line-height: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+/* "המשך מאיפה שעצרת" (Moshe 15.12.2026, instead of the pill of 15.11): a thin gold line across the head of the message the discussion came back
+   to, "כאן עצרת" small at its start. It lies in the message's own top space (absolute), so it moves nothing; a gold line, as "מכאן לא נקראו" */
+.post:has(> .resume-line) { position: relative; }
+.resume-line { position: absolute; top: 2px; inset-inline: 0; display: flex; align-items: center; gap: 10px; pointer-events: none;
+  font-size: .72rem; letter-spacing: .03em; line-height: 1; color: var(--gilt); }
+.resume-line::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 55%, transparent); }
 /* j and k (the keyboard): the message being read is held by a soft outline */
 .post.kb-on, .article.kb-on, .bubble.kb-on { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: var(--r-m); }
 /* a tag proposed for someone else's discussion (update-123): a quiet dashed chip; its author or the committee sees אישור and לא in it */

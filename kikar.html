@@ -3715,6 +3715,13 @@ body:has(.tour-spot) #main .composer .fmt-bar { max-height: 90px; opacity: 1; pa
 /* JUMP_UNREAD: the quiet pill back to the top of the thread */
 .lx-top-pill { position: fixed; z-index: 30; bottom: 28px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: var(--r-pill); border: 1px solid var(--line); font: inherit; font-size: .86rem;
   color: var(--accent); background: color-mix(in srgb, var(--surface) 85%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--sh-2); cursor: pointer; }
+/* its two words (15.12.2026): "לתחילת הדיון · לסוף הדיון", quiet text with a faint dot between; on a phone above the reply box and the tabs */
+.lx-top-pill { display: flex; align-items: center; white-space: nowrap; cursor: default; }
+.lx-top-pill .lx-pill-w { all: unset; cursor: pointer; color: inherit; font-size: inherit; padding: 2px 2px; border-radius: 4px; }
+.lx-top-pill .lx-pill-w:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.lx-top-pill .lx-pill-w:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 2px; }
+.lx-top-pill .lx-pill-dot { margin: 0 .6em; opacity: .45; }
+@media (max-width: 760px) { .lx-top-pill { bottom: calc(58px + 74px + env(safe-area-inset-bottom)); } }
 /* SRC_PEEK: the small card with a source's opening */
 .lx-peek { position: fixed; z-index: 45; width: 360px; max-width: calc(100vw - 24px); padding: 12px 16px; border-radius: var(--r-m); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
   box-shadow: var(--sh-2); direction: rtl; text-align: start; pointer-events: none; }
@@ -3844,8 +3851,12 @@ html .fab .fab-badge, html.sw-quiet .fab .fab-badge { position: absolute; top: -
   background: var(--accent) !important; color: #fff !important; border: 2px solid var(--surface) !important; border-radius: 10px !important; font-size: 10px !important; box-shadow: 0 1px 2px rgb(29 47 67 / .2); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .unread-b, :root:not([data-theme="light"]) .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; } }
 :root[data-theme="dark"] .unread-b, :root[data-theme="dark"] .aw-n { background: var(--accent) !important; color: var(--accent-ink) !important; }
-/* "המשך מאיפה שעצרת" (15.11.2026): a small quiet pill on the name line of the message the discussion came back to */
-.resume-mark { display: inline-flex; align-items: center; height: 1.6em; padding: 0 9px; margin-inline: 4px; border-radius: var(--r-pill); font-size: .72rem; font-weight: 600; letter-spacing: .02em; line-height: 1; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
+/* "המשך מאיפה שעצרת" (Moshe 15.12.2026, instead of the pill of 15.11): a thin gold line across the head of the message the discussion came back
+   to, "כאן עצרת" small at its start. It lies in the message's own top space (absolute), so it moves nothing; a gold line, as "מכאן לא נקראו" */
+.post:has(> .resume-line) { position: relative; }
+.resume-line { position: absolute; top: 2px; inset-inline: 0; display: flex; align-items: center; gap: 10px; pointer-events: none;
+  font-size: .72rem; letter-spacing: .03em; line-height: 1; color: var(--gilt); }
+.resume-line::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 55%, transparent); }
 /* j and k (the keyboard): the message being read is held by a soft outline */
 .post.kb-on, .article.kb-on, .bubble.kb-on { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 4px; border-radius: var(--r-m); }
 /* a tag proposed for someone else's discussion (update-123): a quiet dashed chip; its author or the committee sees אישור and לא in it */
@@ -5667,15 +5678,23 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     document.addEventListener("mouseout", function (e) { var el = e.target.closest && e.target.closest(".auto-ref, .src .ref-link"); if (el) hide(); });
     document.addEventListener("scroll", function () { card.hidden = true; cur = null; }, true);
   })();
-  // JUMP_UNREAD: a quiet pill to return to the top of a thread after it opened at the first unread message
+  // JUMP_UNREAD: a quiet pill to return to the top of a thread after it opened at the first unread message, or where the member stopped.
+  // Two quiet words in it since 15.12.2026 (Moshe): "לתחילת הדיון · לסוף הדיון". It leaves when the page reaches either end
   var topPill = null;
   function showTopPill() {
     var sc = document.getElementById("scroller");
     if (!topPill) {
-      topPill = document.createElement("button"); topPill.type = "button"; topPill.className = "lx-top-pill"; topPill.textContent = "לתחילת הדיון"; topPill.hidden = true;
-      topPill.addEventListener("click", function () { sc.scrollTo({ top: 0 }); topPill.hidden = true; });
+      var word = function (text, to) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "lx-pill-w"; b.textContent = text;
+        b.addEventListener("click", function () { if (flash.stop) flash.stop(); sc.scrollTo({ top: to() }); topPill.hidden = true; });
+        return b;
+      };
+      var dot = document.createElement("span"); dot.className = "lx-pill-dot"; dot.setAttribute("aria-hidden", "true"); dot.textContent = "·";
+      topPill = document.createElement("div"); topPill.className = "lx-top-pill"; topPill.hidden = true; topPill.setAttribute("role", "group"); topPill.setAttribute("aria-label", "מעבר בתוך הדיון");
+      topPill.appendChild(word("לתחילת הדיון", function () { return 0; })); topPill.appendChild(dot);
+      topPill.appendChild(word("לסוף הדיון", function () { return sc.scrollHeight; }));
       document.body.appendChild(topPill);
-      sc.addEventListener("scroll", function () { if (sc.scrollTop < 120) topPill.hidden = true; }, { passive: true });
+      sc.addEventListener("scroll", function () { if (sc.scrollTop < 120 || sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120) topPill.hidden = true; }, { passive: true });
     }
     topPill.hidden = false;
   }
@@ -8668,7 +8687,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
-    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.kbPost = null;
+    ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.resumeOff = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
     var mainEl = document.getElementById("main");
@@ -8696,7 +8715,13 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       // before: to the first message not read yet, if there is one
       var stop = tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") ? stopGet(tid) : null;
       var lead0 = document.querySelector("#main .article[data-post], #main .posts .post[data-post]");
-      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) return { id: stop.p, resume: true };
+      // to the very line in it (Moshe 15.12.2026): stop.o, how far into the message the reading line stood (landOff, 17-forum-posts). The
+      // opening message too, when the member had read well into it (a long article); at its head it is simply the top of the page, as before
+      var deep = stop && stop.o > 200;
+      if (stop && !stop.end && !(lead0 && lead0.getAttribute("data-post") === stop.p && !deep) && ((thread(tid) || {}).older || (thread(tid) || { posts: [] }).posts.some(function (p) { return p.id === stop.p && !p.deleted; }))) {
+        ui.resumeOff = stop.o ? { p: stop.p, o: stop.o } : null;
+        return { id: stop.p, resume: true };
+      }
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
@@ -8861,25 +8886,33 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     var line = sc.getBoundingClientRect().top + sc.clientHeight * .3, at = posts[0];
     posts.forEach(function (el) { if (el.getBoundingClientRect().top <= line) at = el; });
     var end = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80 || at === posts[posts.length - 1];
+    // and how far into that message the reading line stood (Moshe 15.12.2026: "באותו מקום בגלילה"), so a long message is returned to
+    // at the very line, not at its head. Pixels of the message itself: what grows above it does not move them
+    var into = Math.max(0, Math.round(line - at.getBoundingClientRect().top));
     var o = stopAll(); o[tid] = { p: at.getAttribute("data-post"), end: end, ts: Date.now() };
+    if (into > 0) o[tid].o = into;
     var ks = Object.keys(o);
     if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
     try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
     if (server && state && state.me) {
       var pr = prefsOf(state.me), sv = pr.stops = pr.stops || {}, was = sv[tid];
-      if (was && was.p === o[tid].p && was.end === o[tid].end) return;   // nothing new to send
+      if (was && was.p === o[tid].p && was.end === o[tid].end && Math.abs((was.o || 0) - (o[tid].o || 0)) < 40) return;   // nothing new to send
       sv[tid] = o[tid];
       var sk = Object.keys(sv); if (sk.length > 60) sk.sort(function (a, b) { return (sv[a].ts || 0) - (sv[b].ts || 0); }).slice(0, sk.length - 60).forEach(function (k) { delete sv[k]; });
       saveSoon();
     }
   }
   // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
-  // until the member moves to another page; put into the page already drawn at once
+  // until the member moves to another page; put into the page already drawn at once. Since 15.12.2026 (Moshe) a thin gold line across the
+  // head of the message, "כאן עצרת" at its start, instead of a pill on the name line. It stands in the message's own top space
+  // (position: absolute), so putting it in moves nothing on the page
+  function resumeLine() { return h("span", { class: "resume-line", "aria-label": "כאן עצרת" }, h("span", { text: "כאן עצרת" })); }
   function resumeMark(pid, tries) {
     ui.resumeAt = pid;
-    var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
-    if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
-    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "כאן עצרת" }), who ? who.nextSibling : null);
+    var el = document.getElementById("post-" + pid);
+    if (el && el.classList.contains("article")) return;   // the opening message: it is the top of the page, under its own title
+    if (!el) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
+    if (!el.querySelector(":scope > .resume-line")) el.insertBefore(resumeLine(), el.firstChild);
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
@@ -14966,12 +14999,12 @@ function renderThreadBody(s, t) {
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
     return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id, p.ts), "data-post": p.id, id: "post-" + p.id },
+      ui.resumeAt === p.id ? resumeLine() : null,   // "כאן עצרת": a thin gold line across the head of the message (06-side, resumeMark)
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
           seal ? sealTag(p) : null,
           nameBtn(p.author),
-          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
@@ -15133,6 +15166,10 @@ function renderThreadBody(s, t) {
     // Counted when the discussion has its title (as #lx-bar turns "on"), not by "on" itself: the strip is turned on only after the page is
     // drawn, so the landing inside the animated page change (preLand) left it out and the hold then moved the message 41 px (jumps.js A)
     var ttl = sc.querySelector(".thread-title h2") && document.querySelector("#lx-bar .lx-ttl"); if (ttl) top += ttl.offsetHeight;
+    // "המשך מאיפה שעצרת" (Moshe 15.12.2026): the message the discussion came back to stands as it stood when the member left, its line
+    // that was at the reading line (a third of the way down, stopSave in 06-side) at that line again; never deeper than its own end
+    var ro = ui.resumeOff;
+    if (ro && ro.p === el.getAttribute("data-post")) return er.top - (sr.top + sc.clientHeight * .3 - Math.min(ro.o, Math.max(0, er.height - 40)));
     return er.top - top;
   }
   function flash(id, instant, tries) {
@@ -15174,7 +15211,8 @@ function renderThreadBody(s, t) {
     var lockTop = null;
     function keep(min) { var d = off(), to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d)); if (Math.abs(to - sc.scrollTop) > min) { sc.scrollTo({ top: to, behavior: "instant" }); quiet = Date.now(); } }
     function fix() { if (stop || Date.now() < glideTill || (!el.isConnected && !document.getElementById("post-" + id))) return; keep(1); }
-    function done() { watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
+    function done() { if (ui.resumeOff && ui.resumeOff.p === id) ui.resumeOff = null;   // the place left behind is used once, for this landing
+      watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
     flash.stop = quit;
     EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
     var glide = !instant && !STILL;

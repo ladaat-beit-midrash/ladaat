@@ -131,12 +131,12 @@
       : opt.mode === "flow" && target ? quoteBlock({ author: target.author, text: snippet(target.text, 160) }, target.id, "בתגובה ל") : null;
     var seal = chiddushSeal(p);
     return h("article", { class: "post " + (target ? "reply" : "root") + (unread ? " unread" : "") + (p.author === AI ? " ai" : "") + (p.pending ? " pending" : "") + (seal ? " ch-seal" : "") + (p.mood && !p.deleted ? " mood-on" : "") + freshPost(p.id, p.ts), "data-post": p.id, id: "post-" + p.id },
+      ui.resumeAt === p.id ? resumeLine() : null,   // "כאן עצרת": a thin gold line across the head of the message (06-side, resumeMark)
       h("button", { class: "av-btn", type: "button", "aria-label": "הפרופיל של " + user(p.author).name, onclick: function () { openProfile(p.author); } }, avatar(p.author)),
       h("div", { class: "b" },
         h("div", { class: "meta" },
           seal ? sealTag(p) : null,
           nameBtn(p.author),
-          ui.resumeAt === p.id ? h("span", { class: "resume-mark", text: "כאן עצרת" }) : null,
           target && (opt.flat || opt.mode === "tree") ? h("button", { class: "re", type: "button", onclick: function () { flash(target.id); } }, "בתגובה ל" + first(target.author)) : null,
           h("time", { text: ago(p.ts), title: fullWhen(p.ts), datetime: new Date(p.ts).toISOString() }),
           // ״ציטוט נבחר״ (33-guard.js): a tiny ❦ beside the time, nothing more
@@ -298,6 +298,10 @@
     // Counted when the discussion has its title (as #lx-bar turns "on"), not by "on" itself: the strip is turned on only after the page is
     // drawn, so the landing inside the animated page change (preLand) left it out and the hold then moved the message 41 px (jumps.js A)
     var ttl = sc.querySelector(".thread-title h2") && document.querySelector("#lx-bar .lx-ttl"); if (ttl) top += ttl.offsetHeight;
+    // "המשך מאיפה שעצרת" (Moshe 15.12.2026): the message the discussion came back to stands as it stood when the member left, its line
+    // that was at the reading line (a third of the way down, stopSave in 06-side) at that line again; never deeper than its own end
+    var ro = ui.resumeOff;
+    if (ro && ro.p === el.getAttribute("data-post")) return er.top - (sr.top + sc.clientHeight * .3 - Math.min(ro.o, Math.max(0, er.height - 40)));
     return er.top - top;
   }
   function flash(id, instant, tries) {
@@ -339,7 +343,8 @@
     var lockTop = null;
     function keep(min) { var d = off(), to = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + d)); if (Math.abs(to - sc.scrollTop) > min) { sc.scrollTo({ top: to, behavior: "instant" }); quiet = Date.now(); } }
     function fix() { if (stop || Date.now() < glideTill || (!el.isConnected && !document.getElementById("post-" + id))) return; keep(1); }
-    function done() { watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
+    function done() { if (ui.resumeOff && ui.resumeOff.p === id) ui.resumeOff = null;   // the place left behind is used once, for this landing
+      watch.forEach(function (w) { try { w.disconnect(); } catch (e) {} }); watch = []; EVS.forEach(function (ev) { window.removeEventListener(ev, quit, true); }); if (flash.stop === quit) flash.stop = null; }
     flash.stop = quit;
     EVS.forEach(function (ev) { window.addEventListener(ev, quit, { passive: true, capture: true }); });
     var glide = !instant && !STILL;

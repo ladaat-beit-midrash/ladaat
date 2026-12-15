@@ -94,25 +94,33 @@
     var line = sc.getBoundingClientRect().top + sc.clientHeight * .3, at = posts[0];
     posts.forEach(function (el) { if (el.getBoundingClientRect().top <= line) at = el; });
     var end = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80 || at === posts[posts.length - 1];
+    // and how far into that message the reading line stood (Moshe 15.12.2026: "באותו מקום בגלילה"), so a long message is returned to
+    // at the very line, not at its head. Pixels of the message itself: what grows above it does not move them
+    var into = Math.max(0, Math.round(line - at.getBoundingClientRect().top));
     var o = stopAll(); o[tid] = { p: at.getAttribute("data-post"), end: end, ts: Date.now() };
+    if (into > 0) o[tid].o = into;
     var ks = Object.keys(o);
     if (ks.length > 200) ks.sort(function (a, b) { return (o[a].ts || 0) - (o[b].ts || 0); }).slice(0, ks.length - 200).forEach(function (k) { delete o[k]; });
     try { localStorage.setItem(stopKey(), JSON.stringify(o)); } catch (e) {}
     if (server && state && state.me) {
       var pr = prefsOf(state.me), sv = pr.stops = pr.stops || {}, was = sv[tid];
-      if (was && was.p === o[tid].p && was.end === o[tid].end) return;   // nothing new to send
+      if (was && was.p === o[tid].p && was.end === o[tid].end && Math.abs((was.o || 0) - (o[tid].o || 0)) < 40) return;   // nothing new to send
       sv[tid] = o[tid];
       var sk = Object.keys(sv); if (sk.length > 60) sk.sort(function (a, b) { return (sv[a].ts || 0) - (sv[b].ts || 0); }).slice(0, sk.length - 60).forEach(function (k) { delete sv[k]; });
       saveSoon();
     }
   }
   // the quiet word over the message the page came back to: kept in ui.resumeAt, so every drawing of the discussion keeps it (17-forum-posts),
-  // until the member moves to another page; put into the page already drawn at once
+  // until the member moves to another page; put into the page already drawn at once. Since 15.12.2026 (Moshe) a thin gold line across the
+  // head of the message, "כאן עצרת" at its start, instead of a pill on the name line. It stands in the message's own top space
+  // (position: absolute), so putting it in moves nothing on the page
+  function resumeLine() { return h("span", { class: "resume-line", "aria-label": "כאן עצרת" }, h("span", { text: "כאן עצרת" })); }
   function resumeMark(pid, tries) {
     ui.resumeAt = pid;
-    var el = document.getElementById("post-" + pid), meta = el && el.querySelector(":scope > .b > .meta"), who = meta && meta.querySelector(":scope > .name-link, :scope > b");
-    if (!meta) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
-    if (!meta.querySelector(":scope > .resume-mark")) meta.insertBefore(h("span", { class: "resume-mark", text: "כאן עצרת" }), who ? who.nextSibling : null);
+    var el = document.getElementById("post-" + pid);
+    if (el && el.classList.contains("article")) return;   // the opening message: it is the top of the page, under its own title
+    if (!el) { if ((tries || 0) < 80 && ui.resumeAt === pid) setTimeout(function () { resumeMark(pid, (tries || 0) + 1); }, 75); return; }
+    if (!el.querySelector(":scope > .resume-line")) el.insertBefore(resumeLine(), el.firstChild);
   }
   function recentY(tid, y) { var a = recentList(), x = a.find(function (r) { return r.t === tid; }); if (x && x.y !== y) { x.y = y; recentSave(a); } }
   function recentSection() {
