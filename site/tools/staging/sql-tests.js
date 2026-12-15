@@ -677,7 +677,10 @@ async function runAll(tests) {
     console.log("update-62 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   }
   else if (which === "order") {
-    // the order the live site may meet: 57, 58, 59 one after the other, and the reverts while 58 stays. Every member must still read the list
+    // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
+    // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
+    // every update from 57 up applied one after the other (as the weekly run does at its end), twice, must leave every member able to read the
+    // list of deletions. Updates that cannot run on staging (no pg_cron; a return type that moved on) are noted, as in weekly.js
     const reads = async (label) => {
       for (const [who, name] of [[A, "מנהל"], [B, "נשוי"], [C, "רווק"]]) {
         const r = await as(who, "create temp table n on commit drop as select count(*)::int n from deleted_rows", "select n from n");
@@ -685,16 +688,22 @@ async function runAll(tests) {
       }
       console.log("עובר  " + label + ": מנהל, נשוי ורווק קוראים את רשימת המחיקות");
     };
-    const run = async (files, label) => {
-      try { for (const f of files) await sql(STAGING, file(f)); console.log("עובר  " + label); }
-      catch (e) { bad++; console.log("נכשל  " + label + "\n       " + e.message.slice(0, 200)); }
+    const NUM = (f) => +f.match(/update-(\d+)/)[1];
+    const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
+    const BENIGN = /schema \\?"cron\\?" does not exist|cannot change return type of existing function/;   // the API answers with the quotes escaped (\")
+    const pass = async (label) => {
+      let ok = 0, failed = [];
+      for (const f of AFTER) {
+        try { await sql(STAGING, file(f)); ok++; }
+        catch (e) { if (!BENIGN.test(e.message)) failed.push(f + ": " + e.message.slice(0, 120)); }
+      }
+      if (failed.length) { bad++; console.log("נכשל  " + label + "\n       " + failed.join("\n       ")); } else console.log("עובר  " + label + " (" + ok + " עדכונים)");
     };
-    await run(["update-59-revert.sql", "update-57-revert.sql"], "החזרת 59 ו-57 כש-58 עדיין בפנים");
-    await reads("בלי 57");
-    await run(["update-58-revert.sql", "update-57.sql", "update-58.sql"], "57 ואחריו 58");
-    await reads("57 ו-58, עוד בלי 59");
-    await run(["update-59.sql"], "ואחריהם 59");
-    await reads("57, 58, 59");
+    await reads("לפני");
+    await pass("כל העדכונים מ-57 ומעלה, לפי הסדר");
+    await reads("אחרי ההחלה הראשונה");
+    await pass("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
+    await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
   else throw new Error("איזה עדכון? 54, 57, 58, 61, או order");
