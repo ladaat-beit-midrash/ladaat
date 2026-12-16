@@ -22535,7 +22535,7 @@ function renderThreadBody(s, t) {
         refund("post"); save(); render();
         if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok, hide);
         else if (e && e.code === "voice_empty") toast(aiError(e));
-        else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail");
+        else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail", hide);
       });
   }
 
@@ -22546,8 +22546,9 @@ function renderThreadBody(s, t) {
   // as its post (update-230, ai_fail_post: one of two fixed texts only, in reply to the member's own message). Never a passing note
   var AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
   var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
-  function aiFailBubble(s, t, replyToId, kind) {
+  function aiFailBubble(s, t, replyToId, kind, hide) {
     var id = uid("p"), post = { id: id, author: AI, text: kind === "cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, ts: Date.now(), reactions: {}, askedBy: state.me };
+    if (hide) post.askedHidden = true;   // only on this page: the saved copy (ai_fail_post) is written without the flag
     if (replyToId) post.replyTo = replyToId;
     var list = t ? (thread(t.id) || t).posts : (space(s.id) || s).messages;
     if (replyToId && list.some(function (x) { return x.author === AI && x.replyTo === replyToId && !x.pending; })) return;   // it was answered already
