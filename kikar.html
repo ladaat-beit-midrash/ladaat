@@ -1944,6 +1944,17 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .home-all-recent { margin-inline-start: auto; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-s); background: transparent;
   border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); color: var(--accent); font: 600 .78rem var(--f-body); cursor: pointer; white-space: nowrap; }
 .home-all-recent:hover, .home-all-recent:focus-visible { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+/* "נדודים" beside it (Moshe 16.12.2026, moved from the head of the beit midrash): the same small thin-lined button as its neighbour, with its little icon */
+.home-grid .panel > h4.has-all .wander-btn { margin-inline-start: auto; height: 24px; padding: 0 10px; gap: 6px; border-radius: var(--r-s); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); font: 600 .78rem var(--f-body); white-space: nowrap; transition: background-color .2s, border-color .2s; }
+.home-grid .panel > h4.has-all .wander-btn .ic { width: 14px; height: 14px; }
+.home-grid .panel > h4.has-all .wander-btn:hover, .home-grid .panel > h4.has-all .wander-btn:focus-visible { background: color-mix(in srgb, var(--accent) 6%, transparent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); text-decoration: none; }
+.home-grid .panel > h4.has-all .wander-btn + .home-all-recent { margin-inline-start: 0; }
+@media (max-width: 760px) {
+  .home-grid .panel > h4.has-all { flex-wrap: wrap; row-gap: 6px; }
+  .home-grid .panel > h4.has-all::after { display: none; }
+  .home-grid .panel > h4.has-all .wander-btn { margin-inline-start: 0; }
+  .home-grid .panel > h4.has-all .wander-btn + .home-all-recent { margin-inline-start: 0; }
+}
 
 /* "מה שנלמד לפני שהצטרפת" and "מלפני שבאת" (update-245, Moshe approved the gentle mockup 26.11.2026): quiet, no count, a thin ring */
 .bj-ring { display: inline-block; flex: none; width: 8px; height: 8px; border: 1.5px solid #7f9bb8; border-radius: 50%; }
@@ -9339,8 +9350,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       typeof chavTag === "function" ? chavTag(s) : null,   // "חברותא", in the member's own chat with עוזר AI only (23)
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
-        // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)
-        s.kind === "forum" && s.id === "general" ? wanderBtn() : null,
+        // "נדודים" (to an old discussion, at random) moved to the personal page, beside "כל ההודעות האחרונות" (Moshe 16.12.2026); it no longer stands at the head of the beit midrash
         chorusStartBtn(s),
         aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null,
         // the group's members, adding members, the side panel and deleting the forum wait in one ⋯, the last on the left (Moshe 24.11.2026:
@@ -12123,6 +12133,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },
             h("h4", { class: "has-all" }, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים"),
+              // "נדודים" (to an old discussion, at random) beside it (Moshe 16.12.2026; it left the head of the beit midrash)
+              typeof wanderBtn === "function" ? wanderBtn() : null,
               FORUM_RECENT && space("general") ? h("button", { class: "home-all-recent", type: "button", onclick: function () { ui.forumRecent = "general"; go("general"); } }, "כל ההודעות האחרונות") : null),
             recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
               var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;

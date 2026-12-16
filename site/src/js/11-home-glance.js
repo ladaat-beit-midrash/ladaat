@@ -972,6 +972,8 @@
           // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },
             h("h4", { class: "has-all" }, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים"),
+              // "נדודים" (to an old discussion, at random) beside it (Moshe 16.12.2026; it left the head of the beit midrash)
+              typeof wanderBtn === "function" ? wanderBtn() : null,
               FORUM_RECENT && space("general") ? h("button", { class: "home-all-recent", type: "button", onclick: function () { ui.forumRecent = "general"; go("general"); } }, "כל ההודעות האחרונות") : null),
             recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
               var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
