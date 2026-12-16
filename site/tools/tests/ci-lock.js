@@ -34,6 +34,21 @@ const until = async (fn, ms) => { for (let t = 0; t < ms; t += 500) { if (await 
     ok("the holder is killed (no exit handler): the watcher frees the row within seconds, and B takes it", await until(async () => (await row() || {}).what === "holder-B" || /held/.test(b.out), 30000), JSON.stringify(await row()));
     b.kill("SIGTERM");
     ok("a holder stopped by a signal releases at once (the exit handler runs)", await until(async () => !(await row()), 20000), JSON.stringify(await row()));
+
+    // the whole path a worker's upload takes: lib.takeLock (what deploy-staging.js, run.js and predeploy.js call), not only the row (16.12.2026)
+    const c = holder("holder-C"); await until(() => /held/.test(c.out), 20000);
+    const w = spawn(process.execPath, ["-e", `require(${JSON.stringify(LIB)}).takeLock(60000).then(()=>{console.log("got it");setInterval(()=>{},1000)})`], { env: ENV });
+    w.out = ""; w.stdout.on("data", (d) => (w.out += d)); w.stderr.on("data", (d) => (w.out += d));
+    await sleep(6000);
+    ok("takeLock (deploy-staging.js's way in) waits while another holds the row", /מחכה/.test(w.out) && !/got it/.test(w.out), w.out);
+    c.kill("SIGKILL");
+    ok("and goes on once the holder is gone", await until(() => /got it/.test(w.out), 40000), w.out);
+    w.kill("SIGTERM"); await sleep(1500);
+    // the order in the code: the lock before the first upload or test, in both ways a worker uploads
+    const fs = require("fs"), src = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+    const ds = src("staging/deploy-staging.js"), pd = src("e2e/predeploy.js");
+    ok("deploy-staging.js takes the lock before it builds or uploads", ds.indexOf("takeLock(") > 0 && ds.indexOf("takeLock(") < ds.indexOf("spawnSync(process.execPath"));
+    ok("predeploy.js takes the lock before it starts the first test, and lets its children inherit it", pd.indexOf("L.takeLock(") > 0 && pd.indexOf("L.takeLock(") < pd.indexOf("jobs.push(") && /E2E_LOCK_HELD: "1"/.test(pd));
   } finally {
     await api.sql(api.STAGING, "drop table if exists ci_test.lock; drop schema if exists ci_test").catch(() => {});
   }

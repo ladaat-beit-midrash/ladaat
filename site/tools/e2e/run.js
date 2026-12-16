@@ -184,8 +184,18 @@ async function main() {
     else deployStaging();
     // the stamp (16.12.2026): after an upload, staging's page must name exactly this commit; else someone's upload came in between
     if (!same) {
-      const now = await stagingStamp(), head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
-      if (now !== head) throw new Error("אחרי ההעלאה אתר הבדיקה מציג commit אחר (" + (now || "בלי חותמת").slice(0, 7) + ", היה צריך " + head.slice(0, 7) + "): מישהו העלה אליו באותו זמן");
+      // the page of a new version reaches every edge a few seconds after wrangler returns, and the style sheet's name (what the wait above reads) is the
+      // same when only a document changed, so the stamp can still be the old one for a moment: wait up to 60 seconds for it before calling it another
+      // upload (16.12.2026, deploy 49789129483 stopped at once after the upload with the commit before). A stamp that stays other is another upload,
+      // and the message says who holds the lock of staging
+      const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+      let now = await stagingStamp(), waited = 0;
+      while (now !== head && waited < 60) { await new Promise((r) => setTimeout(r, 3000)); waited += 3; now = await stagingStamp(); }
+      if (waited) console.log("  חותמת אתר הבדיקה: " + (now === head ? "התעדכנה אחרי " + waited + " שניות (הפצה לשרתי הקצה)" : "נשארה " + (now || "ריקה").slice(0, 7) + " אחרי " + waited + " שניות"));
+      if (now !== head) {
+        let holder = ""; try { const a = require("../staging/api.js"); const r = (await a.sql(a.STAGING, "select who, what, until from ci.lock"))[0]; holder = r ? " · הנעילה ב-ci.lock: " + r.who + " (" + r.what + ") עד " + r.until : " · ci.lock ריק"; } catch (e) {}
+        throw new Error("אחרי ההעלאה אתר הבדיקה מציג commit אחר (" + (now || "בלי חותמת").slice(0, 7) + ", היה צריך " + head.slice(0, 7) + "): מישהו העלה אליו באותו זמן" + holder);
+      }
     }
     STAMP0 = await stagingStamp();
   }
