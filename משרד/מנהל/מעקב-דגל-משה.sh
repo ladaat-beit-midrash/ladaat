@@ -11,9 +11,11 @@
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT" || exit 2
-export SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+export SINCE="${SINCE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"  # בהפעלה מחדש: SINCE=זמן סוף הריצה הקודמת, כדי לא לפספס
+START=$(date +%s)
 fails=0
 while true; do
+  if [ $(( $(date +%s) - START )) -gt 6900 ]; then echo "חידוש: עברו 115 דקות, להפעיל שוב עם SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; exit 0; fi
   out=$(node -e '
 const db = require("./site/tools/live-db.js");
 const since = process.env.SINCE;
