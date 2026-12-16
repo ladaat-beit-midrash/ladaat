@@ -266,9 +266,10 @@
       if (!best || x.n > best.n) best = { t: t, n: x.n };
     });
     if (!best) return null;
-    return h("section", { class: "wd-strip", "aria-label": "נדון השבוע" },
+    // inside the heading of "דיונים ומאמרים אחרונים", beside "כל ההודעות האחרונות" (Moshe 16.12.2026); no strip of its own at the head of the page
+    return h("span", { class: "wd-strip", role: "group", "aria-label": "נדון השבוע" },
       h("span", { class: "wd-kicker", text: "נדון השבוע" }),
-      h("button", { class: "wd-q", type: "button", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
+      h("button", { class: "wd-q", type: "button", title: best.t.title + " · " + best.n + " חברים הציעו", onclick: function () { go(best.t.spaceId, best.t.id); } }, best.t.title),
       h("span", { class: "wd-by", text: best.n + " חברים הציעו" }));
   }
   function weekQuestionStrip() {

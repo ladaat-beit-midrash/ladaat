@@ -963,7 +963,6 @@
       homeNotice(),
       // one inspiration card a visit (Moshe 24.11.2026, the simplification scan 12.11, item 10): "שאלת השבוע", the issue on the agenda,
       // the inspirations' strip and the monthly summary take turns, one in each visit, so the page opens light; each stays on its own page
-      typeof weekDiscussedStrip === "function" ? weekDiscussedStrip() : null,
       oneInspCard(),
       h("div", { class: "home-grid" + homeIn() },
         h("div", { class: "main" },
@@ -972,6 +971,7 @@
           // (the forum's "אחרונות" view); "ממתין לתשובתך" and "מה חדש מאז ביקורך" follow below. No frame or box is added
           h("div", { class: "panel" },
             h("h4", { class: "has-all" }, W("דיונים ומאמרים אחרונים", "חידושים ומאמרים אחרונים"),
+              typeof weekDiscussedStrip === "function" ? weekDiscussedStrip() : null,
               FORUM_RECENT && space("general") ? h("button", { class: "home-all-recent", type: "button", onclick: function () { ui.forumRecent = "general"; go("general"); } }, "כל ההודעות האחרונות") : null),
             recent.length ? h("ul", { class: "feed home-excerpts" }, (function () { var mark = rowMarker("recent"); return recent.map(function (x) {
               var r = feedRow({ p: x.p, s: space(x.t.spaceId), t: x.t, key: "t:" + x.t.id }, false, true), c = mark(x.t.id); if (c && r && r.classList) r.classList.add(c); return r;
