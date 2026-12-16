@@ -18,7 +18,9 @@ async function open(role, name, blocked) {
   if (blocked) await ctx.addInitScript(BLOCK);
   if (mode === "before") await ctx.route("**/config.js*", async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: (await r.text()) + "\nwindow.LADAAT_CONFIG.liveLongPoll = false;\n" }); });
   const page = await ctx.newPage(); page.reqs = [];
-  page.on("request", (r) => { if (/functions\/v1\/livewait/.test(r.url())) page.reqs.push(Date.now()); });
+  page.on("request", (r) => { if (/functions\/v1\/livewait/.test(r.url())) page.reqs.push({ at: Date.now(), r }); });
+  page.on("requestfinished", (r) => { const x = page.reqs.find((q) => q.r === r); if (x) x.end = Date.now(); });
+  page.on("requestfailed", (r) => { const x = page.reqs.find((q) => q.r === r); if (x) { x.end = Date.now(); x.failed = true; } });
   await page.goto(L.STAGING_URL, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 45000 });
   await L.closeOverlays(page);
@@ -50,6 +52,7 @@ async function openChat(page, seed) {
       await pa.locator("form.composer button[type=submit]").click();
       const got = await pb.waitForFunction((t) => document.body.innerText.includes(t), text, { polling: 50, timeout: 70000 }).then(() => Date.now() - t0, () => null);
       times.push(got == null ? null : got / 1000);
+      if (process.env.TRACE) console.log("   livewait: " + pb.reqs.map((q) => "[" + ((q.at - t0) / 1000).toFixed(1) + "→" + (q.end ? ((q.end - t0) / 1000).toFixed(1) : "…") + (q.failed ? " ✗" : "") + "]").join(" "));
       console.log("מדידה " + (i + 1) + ": " + (got == null ? "לא הגיעה תוך 70 שניות" : (got / 1000).toFixed(2) + " שניות"));
       await pb.waitForTimeout(3000 + Math.random() * 4000);   // not in step with the beat
     }
