@@ -8564,6 +8564,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       e.preventDefault();
       try { if (saveT) { clearTimeout(saveT); saveT = null; save(); } else if (LIVE) saveLocal(); else save(); } catch (x) {}   // a save still waiting is sent now, so the reload below does not wipe it
       go("general"); toTop();   // the opening page, "בית המדרש" (Moshe 27.11.2026)
+      // the side list scrolls on its own (#side, overflow auto), and toTop() moves only the page: the name takes the list to its top too (Moshe, 065a6b87).
+      // Only here: a page opened from the list must not throw the list back up under the member's hand
+      var sideEl = document.getElementById("side"); if (sideEl) sideEl.scrollTo({ top: 0, behavior: "instant" });
       var mainEl = document.getElementById("main");
       if (mainEl && mainEl.animate && !STILL) mainEl.animate([{ opacity: .55 }, { opacity: 1 }], { duration: 650, easing: "ease-out" });
       if (LIVE && state.me) refreshLive(true);

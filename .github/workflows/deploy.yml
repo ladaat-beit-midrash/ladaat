@@ -15,8 +15,11 @@ on:
 permissions:
   contents: read
 
+# one group for every workflow that drives the staging site (16.12.2026): two of them at once overwrote each other's uploads and held the staging lock
+# in turn. A run waits for the one before it (never cancelled while running). GitHub keeps only ONE waiting run per group: a third one replaces
+# the waiting one, so start them one at a time. The lock row ci.lock (site/tools/e2e/lib.js) still covers the computer and the cloud sessions
 concurrency:
-  group: deploy
+  group: staging
   cancel-in-progress: false
 
 jobs:
