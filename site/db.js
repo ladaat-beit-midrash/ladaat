@@ -395,10 +395,13 @@
       if (netErr(e)) setOffline(true); else logFail("load behind the copy", e);
     });
   }
+  var myAsked = {};
   async function loadServer(meId) {
     // the sign-in first, before the changes too: a changes read with an expired one goes out as a visitor's, is refused ("42501 permission
     // denied for table profiles", 26.11.2026) and fell through to the full read, which dropped the held history before it waited anyway
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
+    // update-274: the messages of עוזר AI this member asked for without his name; the table gives only his own rows
+    try { var pa = await sb.from("post_askers").select("post_id"); if (!pa.error) { myAsked = {}; (pa.data || []).forEach(function (x) { myAsked[x.post_id] = true; }); } } catch (e) { /* the table may not be there yet */ }
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
       try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
     }
@@ -704,7 +707,7 @@
     if (r.done_at) p.doneAt = T(r.done_at);   // a report in the "עוזר AI" chat that was fixed (update-244); only contact_fixed sets it
     if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
     if (r.asked_by) p.askedBy = r.asked_by;
-    if (r.asked_hidden) p.askedHidden = true;   // update-273.sql: the asker asked not to be named; the page never draws the name
+    if (r.asked_hidden) { p.askedHidden = true; if (myAsked[r.id]) p.askedBy = meId; }   // update-274.sql: asked_by is empty; only the asker's own list knows
     if ("mood" in r) hasV98 = true;   // "מחשבה בתהליך" and "איך זה נוגע בי" (update-98.sql): written back only once the columns exist
     if (r.mood === "open" || r.mood === "unsure") p.mood = r.mood;
     if (r.heart) p.heart = r.heart;
@@ -1089,7 +1092,7 @@
   function postRow(p, s, t) {
     keyHide(p);
     return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
-      asked_by: p.askedBy || null, ...(p.askedHidden ? { asked_hidden: true } : {}), text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
+      asked_by: p.askedHidden ? null : p.askedBy || null, ...(p.askedHidden ? { asked_hidden: true } : {}), text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
       poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,
       edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts),
       ...(hasV98 ? { mood: p.mood || null, heart: p.heart ? String(p.heart).slice(0, 240) : null } : {}) };

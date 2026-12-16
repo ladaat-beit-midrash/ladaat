@@ -378,6 +378,43 @@ async function myRecent() {
   return 2;
 }
 
+// ---------- 1g. "בלי לציין את שמי" (update-274, Moshe 16.12.2026) ----------
+// A message of עוזר AI asked for without a name has asked_by empty; the asker is only in post_askers, which only he reads. The single member
+// and an outside visitor must not receive the asker's id by any route; the asker must still see his own row; and the married guard must
+// still count the asker (a single member who asked blocks a married reader), or the separation would be weaker than before.
+async function hiddenAsker() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id;
+  const T = ID(980), P = ID(981);
+  const setup = `insert into threads (id, space_id, kind, title, author, tags) values ('${T}', '${GEN}', 'thread', 'שואל נסתר 980', '${M}', '{}');
+    insert into posts (id, space_id, thread_id, author, by_ai, asked_by, asked_hidden, text) values ('${P}', '${GEN}', '${T}', null, true, null, true, 'x');
+    insert into post_askers (post_id, member_id) values ('${P}', '${M}');`;
+  const ask = async (who, q) => {
+    const body = `do $$ declare r text; begin ${setup} perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated; ` +
+      `r := (${q}); raise exception 'RESULT=%', r; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT=") + 7).split("\\n")[0].trim() : "error: " + s.slice(0, 140); }
+  };
+  const rows = `select coalesce(string_agg(row_to_json(p)::text, ' '), '-') from posts p where p.id = '${P}'`;
+  const mine = `select coalesce(string_agg(a.member_id::text, ','), '-') from post_askers a where a.post_id = '${P}'`;
+  const sRows = await ask(S, rows), sMine = await ask(S, mine), mRows = await ask(M, rows), mMine = await ask(M, mine);
+  if (sRows === "-" || sRows.startsWith("error")) leak("staging", "בלי לציין את שמי · ביקורת", "הרווק לא רואה את ההודעה הפתוחה עצמה: הבדיקה עיוורת (" + sRows.slice(0, 100) + ")");
+  if (sRows.includes(M) || sRows.includes(S)) leak("single", "בלי לציין את שמי", "מזהה המבקש הגיע לרווק בשורת ההודעה: " + sRows.slice(0, 160));
+  if (sMine !== "-") leak("single", "בלי לציין את שמי", "הרווק קרא שורה מ-post_askers: " + sMine.slice(0, 100));
+  if (mMine !== M) leak("staging", "בלי לציין את שמי · ביקורת", "המבקש לא רואה את השורה שלו ב-post_askers (" + mMine.slice(0, 100) + ")");
+  if (mRows.includes(M + "\"")) leak("married", "בלי לציין את שמי", "asked_by לא ריק בהודעה מוסתרת");
+  // the guard still counts the hidden asker: with a single member in post_askers the thread is blocked for the married, with the married one not
+  const guardOf = async (asker) => {
+    const body = `do $$ begin ${setup} update post_askers set member_id = '${asker}' where post_id = '${P}'; raise exception 'RESULT=%', public.married_blocked_thread('${T}'); end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT=") + 7).split("\\n")[0].trim().trim() : "error: " + s.slice(0, 140); }
+  };
+  const gS = await guardOf(S), gM = await guardOf(M);
+  if (gS !== "t") leak("staging", "בלי לציין את שמי · נשואים", "מבקש רווק בשם מוסתר לא חוסם דיון לנשואים (" + gS + ")");
+  if (gM !== "f") leak("staging", "בלי לציין את שמי · ביקורת", "מבקש נשוי חסם בלי סיבה (" + gM + ")");
+  // an outside visitor: no table, no id
+  const an = await fetch(L.SB + "/rest/v1/post_askers?select=*", { headers: { apikey: L.anonKey() } }).then((r) => r.text()).catch(() => "");
+  if (an.includes(M) || an.includes(S)) leak("anon", "בלי לציין את שמי", "מבקר מבחוץ קיבל מזהה מ-post_askers");
+  return 5;
+}
+
 // ---------- 1f. "עד איפה כל אחד קרא" in a group chat (Moshe 27.11.2026, 18-chat.js readDots) ----------
 // The circles come from the members' "reads" rows of the chat (update-48: only the other members of the same private chat see them).
 // In a transaction that is rolled back the married member reads the group chat; the single member, who is not in it, must not see that
@@ -693,6 +730,7 @@ async function pages() {
   if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }
   if (!QUICK) console.log("  העברת שאלה לבית המדרש (update-269), רק למי שצריך לראות: " + (await shareOffers()) + " מקרים");
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
+  if (!QUICK) console.log("  בלי לציין את שמי (update-274), המבקש לא מגיע לאחרים: " + (await hiddenAsker()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }

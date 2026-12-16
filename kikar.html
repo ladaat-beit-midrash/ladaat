@@ -15284,8 +15284,8 @@ function renderThreadBody(s, t) {
           isAdmin() && p.reports && p.reports.length ? h("span", { class: "report-flag", text: "דווח · " + p.reports.length }) : null
         ),
         // ״בלי לציין את שמי״ (משה, 16.12.2026): ASKED_HIDDEN_LINE = "member" shows ״לבקשת חבר״, "none" shows no line at all. The id stays in
-        // the page only for the checks of who asked (own AI messages), and is never drawn
-        p.askedBy && p.askedHidden ? (ASKED_HIDDEN_LINE === "none" ? null : h("div", { class: "asked-by", text: "לבקשת חבר" })) :
+        // the page only for the asker himself (update-274: for everyone else asked_by is empty), for the checks of own AI messages, and is never drawn
+        p.askedHidden ? (ASKED_HIDDEN_LINE === "none" ? null : h("div", { class: "asked-by", text: "לבקשת חבר" })) :
         p.askedBy ? h("div", { class: "asked-by" }, "לבקשת ", nameBtn(p.askedBy), p.request ? h("span", { text: ": ״" + snippet(p.request, 160) + "״" }) : null) : null,
         quote,
         !target && p.quote ? branchBack(p.quote) : null,

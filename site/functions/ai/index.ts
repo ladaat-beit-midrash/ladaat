@@ -2639,7 +2639,7 @@ Deno.serve(async (req) => {
       }
       // the member's own message may still be on its way when the answer is ready (it is a reply to it): a short wait, twice, and then the
       // answer goes in without the link to it rather than not at all
-      const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
+      const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: hideAsker ? null : me,
         text, reply_to: isId(p.replyTo) ? p.replyTo : null, ...(tagBack && askerName && !hideAsker ? { mentions: [me] } : {}), ...(hideAsker ? { asked_hidden: true } : {}) };
       let { error: pe } = await admin.from("posts").insert(row);
       for (let i = 0; pe && pe.code === "23503" && row.reply_to && i < 3; i++) {
@@ -2647,6 +2647,11 @@ Deno.serve(async (req) => {
         ({ error: pe } = await admin.from("posts").insert(row));
       }
       if (pe) return reply({ error: "התשובה נכתבה אבל לא נשמרה בשרשור: " + pe.message }, 500);
+      // ״בלי לציין את שמי״ (update-274): the asker is kept apart, readable only by him and by the server's functions
+      if (hideAsker) {
+        const { error: ae } = await admin.from("post_askers").insert({ post_id: p.id, member_id: me });
+        if (ae) { await admin.from("posts").delete().eq("id", p.id); return reply({ error: "התשובה לא נשמרה: " + ae.message }, 500); }
+      }
       // ההתראה: ההודעות בשם ה-AI נכתבות בלי חבר מחובר, והטריגר של ההתראות (notes_on_post) מדלג עליהן, לכן היא נכתבת כאן
       if (tagBack && askerName) {
         let place = "";
