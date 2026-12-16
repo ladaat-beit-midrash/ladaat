@@ -20,6 +20,10 @@ const names = (html) => (html.match(/\/?app\/kikar\.[0-9a-f]+\.(js|css)/g) || []
     if (Date.now() - t > 40000) throw new Error("האתר החי לא מגיש את הגרסה שעלתה עכשיו (" + (r.ok ? "מגיש: " + (live || "אחר") : "ענה " + r.status) + "; היה צריך: " + built + ")");
     await wait(2000);
   }
+  // the stamp (stamp.js): the live page must name exactly the commit that was built, or what runs is not what went up (an upload of someone else came after)
+  const head = require("child_process").spawnSync("git", ["-C", base, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
+  const stamp = (/<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await (await fetch(LIVE + "?v=" + Date.now(), { cache: "no-store" })).text()) || [])[1];
+  if (stamp !== head) throw new Error("החותמת באתר החי (" + (stamp ? stamp.slice(0, 7) : "אין") + ") אינה ה-commit שעלה (" + head.slice(0, 7) + "): מישהו העלה אחרי, או שהחותמת לא נכנסה לבנייה");
   const cfg = await (await fetch(LIVE + "config.js?v=" + Date.now(), { cache: "no-store" })).text();
   const url = (/supabaseUrl:\s*"([^"]+)"/.exec(cfg) || [])[1], key = (/supabaseKey:\s*"([^"]+)"/.exec(cfg) || [])[1];
   if (!url || !key) throw new Error("ב-config.js של האתר החי אין כתובת או מפתח של המסד");

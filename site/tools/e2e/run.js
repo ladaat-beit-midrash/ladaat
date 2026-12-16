@@ -80,6 +80,13 @@ async function stagingCurrent() {
   } catch (e) { return null; }
 }
 
+// the commit staging's page was built from (meta ladaat-build, staging/build.js); null when it cannot be read
+let STAMP0 = null;
+async function stagingStamp() {
+  try { const r = await fetch(L.STAGING_URL + "?v=" + Date.now(), { cache: "no-store" }); const m = /<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await r.text()); return m ? m[1] : null; }
+  catch (e) { return null; }
+}
+
 // before the tests: is staging's database answering at all? A busy or stuck staging (a load test, its REST layer down) is said as such,
 // so a stopped deploy is not mistaken for a broken site
 async function stagingAlive() {
@@ -175,6 +182,12 @@ async function main() {
     const same = await stagingCurrent();
     if (same) console.log("אתר הבדיקה כבר מריץ את אותו אתר (" + same.slice(0, 7) + ", ולא השתנה בו דבר עד ה-commit האחרון): לא מעלים שוב");
     else deployStaging();
+    // the stamp (16.12.2026): after an upload, staging's page must name exactly this commit; else someone's upload came in between
+    if (!same) {
+      const now = await stagingStamp(), head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+      if (now !== head) throw new Error("אחרי ההעלאה אתר הבדיקה מציג commit אחר (" + (now || "בלי חותמת").slice(0, 7) + ", היה צריך " + head.slice(0, 7) + "): מישהו העלה אליו באותו זמן");
+    }
+    STAMP0 = await stagingStamp();
   }
   await stagingAlive();
   console.log("בדיקות בדפדפן מול אתר הבדיקה:");
@@ -336,6 +349,8 @@ L.takeLock(LIMIT_MS).then(() => {
   });
 }).then(async () => {
   await L.close(); clearTimeout(guard);
+  // during the run: staging must still be the same build it was when the tests began (another upload under the tests' feet, 16.12.2026)
+  if (STAMP0) { const end = await stagingStamp(); if (end && end !== STAMP0) { console.error("\n✗ אתר הבדיקה הוחלף באמצע הריצה (" + STAMP0.slice(0, 7) + " ← " + end.slice(0, 7) + "): הבדיקות לא בודקות את מה שהעלית"); process.exit(1); } }
   const bad = results.filter((r) => !r.pass), secs = Math.round((Date.now() - started) / 1000);
   if (!results.length || bad.length) { console.error("\n✗ " + bad.length + " מתוך " + results.length + " בדיקות נכשלו (" + secs + " שניות). ההעלאה לאתר החי נעצרת."); process.exit(1); }
   console.log("\n✓ כל " + results.length + " הבדיקות עברו (" + secs + " שניות).");
