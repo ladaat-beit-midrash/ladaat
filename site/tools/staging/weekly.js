@@ -13,7 +13,7 @@ const SUITES = ["54", "55", "57", "58", "order", "61", "62", "66", "81"];
 // puts back what the later updates made. Updates that cannot run on staging (no pg_cron there; a return type that already moved on) are noted, not failures
 const NUM = (f) => +f.match(/update-(\d+)/)[1];
 const AFTER = fs.readdirSync(path.join(ROOT, "site", "db")).filter((f) => /^update-\d+\.sql$/.test(f) && NUM(f) >= 57).sort((x, y) => NUM(x) - NUM(y));
-const BENIGN = /schema "cron" does not exist|cannot change return type of existing function/;
+const { repointLive, BENIGN } = require("./repoint-live");
 const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" });
 
 (async () => {
@@ -34,10 +34,7 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
   }
   // the updates bring back the functions that call the live project (pg_cron's jobs); on staging they point at staging (privacy-leaks.js checks it)
   try {
-    const LIVE = "jclvtrmxlqnuxopfcwyv";
-    if (STAGING === LIVE) throw new Error("staging and live are the same project");
-    for (const r of await sql(STAGING, `select pg_get_functiondef(p.oid) d from pg_proc p where p.prokind = 'f' and p.pronamespace in ('public'::regnamespace, 'private'::regnamespace) and position('${LIVE}' in pg_get_functiondef(p.oid)) > 0`))
-      await sql(STAGING, r.d.split(LIVE).join(STAGING));
+    await repointLive();
   } catch (e) { results.push({ s: "live-refs", bad: 1, first: "pointing the functions at staging failed: " + e.message.slice(0, 100) }); }
   const failed = results.filter((x) => x.bad);
   const line = "- " + stamp + " · " + (failed.length ? "**נכשל** · " + failed.map((x) => x.s + ": " + x.first).join("; ") : "עבר") +
