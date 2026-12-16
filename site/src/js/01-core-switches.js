@@ -61,6 +61,8 @@
   var AUTO_GROW = true;
   // RICH_EDITOR: the forum's writing boxes (new discussion, reply, edit) are a Word-like box with no visible marks; the stored text is still the same light markup.
   // false brings back the plain textareas (with the toolbar and the preview button) everywhere
+  // what a message shows when its asker asked not to be named (Moshe 16.12.2026): "member" = the line ״לבקשת חבר״, "none" = no line
+  var ASKED_HIDDEN_LINE = "member";
   var RICH_EDITOR = true;
   var QUIET_CONFIRM = true;
   // a trial, off until Moshe approves: one place for navigation (the right sidebar), the top bar keeps only the name and the actions

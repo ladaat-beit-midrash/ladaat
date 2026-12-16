@@ -704,6 +704,7 @@
     if (r.done_at) p.doneAt = T(r.done_at);   // a report in the "עוזר AI" chat that was fixed (update-244); only contact_fixed sets it
     if (r.deleted) { p.deleted = true; p.deletedBy = r.deleted_by; }
     if (r.asked_by) p.askedBy = r.asked_by;
+    if (r.asked_hidden) p.askedHidden = true;   // update-273.sql: the asker asked not to be named; the page never draws the name
     if ("mood" in r) hasV98 = true;   // "מחשבה בתהליך" and "איך זה נוגע בי" (update-98.sql): written back only once the columns exist
     if (r.mood === "open" || r.mood === "unsure") p.mood = r.mood;
     if (r.heart) p.heart = r.heart;
@@ -1088,7 +1089,7 @@
   function postRow(p, s, t) {
     keyHide(p);
     return { id: p.id, space_id: spaceDbId(s), thread_id: t || null, author: p.author === AI ? null : p.author, by_ai: p.author === AI,
-      asked_by: p.askedBy || null, text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
+      asked_by: p.askedBy || null, ...(p.askedHidden ? { asked_hidden: true } : {}), text: p.text || "", reply_to: p.replyTo || null, quote: p.quote || null, sources: p.sources || [], files: p.files || [],
       poll: p.poll ? { q: p.poll.q, opts: p.poll.opts.map(function (o) { return o.t; }) } : null, mentions: p.mentions || [], forwarded: p.fwd || null,
       edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts),
       ...(hasV98 ? { mood: p.mood || null, heart: p.heart ? String(p.heart).slice(0, 240) : null } : {}) };
