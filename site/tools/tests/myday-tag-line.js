@@ -6,7 +6,7 @@ const src = fs.readFileSync(path.join(__dirname, "..", "..", "src", "js", "36-op
 const m = src.match(/var lineOf = (function \(x\) \{[\s\S]*?\n    \});/);
 if (!m) { console.log("נכשל  אין lineOf ב-36-openbook-wall.js"); process.exit(1); }
 const ME = "יוסי כהן";
-const lineOf = new Function("plain", "snippet", "me", "mentionsMe", "return " + m[1])(
+const lineOf = new Function("plainShow", "snippet", "me", "mentionsMe", "return " + m[1])(
   (x) => x, (t, n) => (t.length > n ? t.slice(0, n) + "…" : t), () => ({ name: ME }), (p) => p.text.indexOf("@" + ME) !== -1);
 let bad = 0;
 const check = (name, text, want) => { const got = lineOf({ p: { text } }); const pass = want(got); if (!pass) bad++; console.log((pass ? "  ✓ " : "  ✗ ") + name + (pass ? "" : "  (" + got + ")")); };

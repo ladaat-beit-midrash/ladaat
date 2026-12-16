@@ -406,9 +406,9 @@
       .replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]+\)/gi, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
       .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g, "$1$2").replace(/\*\*(\*[^*\n]+\*|[^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
   }
-  // a preview (a list's "הודעה אחרונה", a notification, the home page) shows a spoiler as the word "ספוילר", never its words (6.12.2026: they
-  // stood in plain sight there). plain() keeps them: search, copying and the AI's reading still have the whole text
-  function plainShow(t) { return plain(String(t == null ? "" : t).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ספוילר ")).replace(/[ \t]{2,}/g, " "); }
+  // a preview (a list's "הודעה אחרונה", a notification, the home page) drops a spoiler altogether, no words and no marker (Moshe 15.12.2026; it was the word "ספוילר"; before that the words
+  // stood in plain sight, 6.12.2026). plain() keeps them: search, copying and the AI's reading still have the whole text
+  function plainShow(t) { return plain(String(t == null ? "" : t).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ")).replace(/[ \t]{2,}/g, " "); }
   function snippet(text, n) { text = godName(plainShow(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
   // "שמירת שם ה׳" (Moshe 15.11.2026, from a member's request): what the site SHOWS of a message or a source writes the Name as people write it
   // on paper that may be thrown away. What is stored does not change (editing shows the words as written, search finds them).

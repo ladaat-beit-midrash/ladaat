@@ -169,7 +169,7 @@
     var kindOf = function (x) { return mentionsMe(x.p) ? "תייג אותך" : "השיב לך"; };
     // a tag deep in a long message: the line shows the words around it, not the opening (Yossi 14.12.2026: ״איפה בדיוק הוא תייג אותי?״)
     var lineOf = function (x) {
-      var t = plain(x.p.text || "").replace(/\s+/g, " ").trim(), at = mentionsMe(x.p) ? t.indexOf("@" + me().name) : -1;
+      var t = plainShow(x.p.text || "").replace(/\s+/g, " ").trim(), at = mentionsMe(x.p) ? t.indexOf("@" + me().name) : -1;
       if (at > 30) { var from = t.lastIndexOf(" ", at - 20); t = "…" + t.slice(from > 0 ? from + 1 : at); }
       return snippet(t, 90);
     };

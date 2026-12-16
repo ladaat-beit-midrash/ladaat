@@ -6338,7 +6338,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       var where = t ? "בדיון \"" + t.title + "\"" : (s.name ? "ב" + s.name : "בשיחה פרטית");
       st.outbox.push({ id: "m" + p.id + u.id, to: u.id, ts: p.ts, kind: "tag",
         subject: (from ? from.name : "מישהו") + " תייג אותך " + where,
-        body: plain(p.text).slice(0, 300) });
+        body: plainShow(p.text).trim().slice(0, 300) });
       notify(st, u.id, "tag", (from ? from.name : "מישהו") + " תייג אותך " + where, { s: s.id, t: t ? t.id : null, p: p.id }, p.ts);
     });
   }
@@ -6765,9 +6765,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       .replace(/\[([^\]\n]+)\]\([a-z][a-z0-9+.-]*:[^\s)]+\)/gi, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
       .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\{-([^{}\n]+)-\}|\{\+([^{}\n]+)\+\}/g, "$1$2").replace(/\*\*(\*[^*\n]+\*|[^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
   }
-  // a preview (a list's "הודעה אחרונה", a notification, the home page) shows a spoiler as the word "ספוילר", never its words (6.12.2026: they
-  // stood in plain sight there). plain() keeps them: search, copying and the AI's reading still have the whole text
-  function plainShow(t) { return plain(String(t == null ? "" : t).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ספוילר ")).replace(/[ \t]{2,}/g, " "); }
+  // a preview (a list's "הודעה אחרונה", a notification, the home page) drops a spoiler altogether, no words and no marker (Moshe 15.12.2026; it was the word "ספוילר"; before that the words
+  // stood in plain sight, 6.12.2026). plain() keeps them: search, copying and the AI's reading still have the whole text
+  function plainShow(t) { return plain(String(t == null ? "" : t).replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, " ")).replace(/[ \t]{2,}/g, " "); }
   function snippet(text, n) { text = godName(plainShow(text)).replace(/\s+/g, " ").trim(); return text.length > n ? text.slice(0, n) + "…" : text; }
   // "שמירת שם ה׳" (Moshe 15.11.2026, from a member's request): what the site SHOWS of a message or a source writes the Name as people write it
   // on paper that may be thrown away. What is stored does not change (editing shows the words as written, search finds them).
@@ -25353,7 +25353,7 @@ function renderThreadBody(s, t) {
     var kindOf = function (x) { return mentionsMe(x.p) ? "תייג אותך" : "השיב לך"; };
     // a tag deep in a long message: the line shows the words around it, not the opening (Yossi 14.12.2026: ״איפה בדיוק הוא תייג אותי?״)
     var lineOf = function (x) {
-      var t = plain(x.p.text || "").replace(/\s+/g, " ").trim(), at = mentionsMe(x.p) ? t.indexOf("@" + me().name) : -1;
+      var t = plainShow(x.p.text || "").replace(/\s+/g, " ").trim(), at = mentionsMe(x.p) ? t.indexOf("@" + me().name) : -1;
       if (at > 30) { var from = t.lastIndexOf(" ", at - 20); t = "…" + t.slice(from > 0 ? from + 1 : at); }
       return snippet(t, 90);
     };

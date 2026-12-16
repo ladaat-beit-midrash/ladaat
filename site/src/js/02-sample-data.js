@@ -297,7 +297,7 @@
       var where = t ? "בדיון \"" + t.title + "\"" : (s.name ? "ב" + s.name : "בשיחה פרטית");
       st.outbox.push({ id: "m" + p.id + u.id, to: u.id, ts: p.ts, kind: "tag",
         subject: (from ? from.name : "מישהו") + " תייג אותך " + where,
-        body: plain(p.text).slice(0, 300) });
+        body: plainShow(p.text).trim().slice(0, 300) });
       notify(st, u.id, "tag", (from ? from.name : "מישהו") + " תייג אותך " + where, { s: s.id, t: t ? t.id : null, p: p.id }, p.ts);
     });
   }
