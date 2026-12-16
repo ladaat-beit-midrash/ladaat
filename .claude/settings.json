@@ -1,5 +1,30 @@
 {
   "language": "hebrew",
+  "permissions": {
+    "allow": [
+      "Bash(bash site/cloud-setup.sh)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git fetch*)",
+      "Bash(git add*)",
+      "Bash(git commit*)",
+      "Bash(git checkout*)",
+      "Bash(git switch*)",
+      "Bash(git merge*)",
+      "Bash(git pull*)",
+      "Bash(git push -u origin claude/*)",
+      "Bash(git push origin claude/*)",
+      "Bash(node site/src/assemble.mjs*)",
+      "Bash(node site/tools/*)",
+      "Bash(pwsh -NoProfile -File site/build.ps1*)",
+      "Bash(ls*)",
+      "Bash(mkdir*)",
+      "Bash(wc*)",
+      "Bash(sleep*)"
+    ]
+  },
   "hooks": {
     "Stop": [
       {
