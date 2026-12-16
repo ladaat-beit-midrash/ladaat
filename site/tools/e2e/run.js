@@ -50,7 +50,9 @@ function deployStaging() {
   }
   // 15.12.2026: right after the upload the page can already name the new style sheet while the sheet itself still answers 404 for a moment,
   // and a test then reads a broken sheet (SecurityError on cssRules). Wait, up to 90 seconds, until the sheet the page names is served as CSS
-  const wait = spawnSync(process.execPath, ["-e", `(async()=>{const u=process.argv[1];for(let t=0;t<90;t+=3){try{const h=await (await fetch(u+"/?w="+Date.now())).text();const m=h.match(/app\/kikar\.[0-9a-f]+\.css/);if(m){const r=await fetch(u+"/"+m[0]);if(r.ok&&/css/.test(r.headers.get("content-type")||"")){process.exit(0)}}}catch(e){}await new Promise(r=>setTimeout(r,3000))}process.exit(1)})()`, L.STAGING_URL.replace(/\/+$/, "")], { encoding: "utf8", timeout: 120000 });
+  // 16.12.2026: the regex is inside a template literal, so every backslash is doubled. With single ones it became /app/kikar... and the inner
+  // script was a syntax error: it exited at once, and every deploy from 8e77c1b stopped here with "not served after 90 seconds"
+  const wait = spawnSync(process.execPath, ["-e", `(async()=>{const u=process.argv[1];for(let t=0;t<90;t+=3){try{const h=await (await fetch(u+"/?w="+Date.now())).text();const m=h.match(/app\\/kikar\\.[0-9a-f]+\\.css/);if(m){const r=await fetch(u+"/"+m[0]);if(r.ok&&/css/.test(r.headers.get("content-type")||"")){process.exit(0)}}}catch(e){}await new Promise(r=>setTimeout(r,3000))}process.exit(1)})()`, L.STAGING_URL.replace(/\/+$/, "")], { encoding: "utf8", timeout: 120000 });
   if (wait.status !== 0) throw new Error("אתר הבדיקה הועלה, אבל גיליון הסגנון שלו לא הוגש כ-CSS גם אחרי 90 שניות");
   console.log("  אתר הבדיקה עודכן (" + Math.round((Date.now() - started) / 1000) + " שניות)");
 }
