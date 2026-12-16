@@ -4333,6 +4333,21 @@ h3.disc-head::after { display: none !important; }
 .credits-page .pack.best { border-color: transparent; background: color-mix(in srgb, var(--accent) 5%, transparent); box-shadow: none; border-radius: var(--r-s); }
 .sp-tile { background: transparent; border-color: transparent; box-shadow: none; border-radius: 0; border-bottom: 1px solid color-mix(in srgb, var(--accent) 8%, transparent); }
 .sp-tile:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
+/* a private forum's quiet lock and faces (Moshe 16.12.2026): small, muted, in the ink of the page; no gold */
+.priv-mark { display: inline-flex; align-items: center; gap: 4px; margin-inline-end: 6px; color: var(--muted); font-size: .76rem; font-weight: 500; white-space: nowrap; vertical-align: baseline; }
+.priv-mark .ic { width: 12px; height: 12px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; opacity: .85; position: relative; top: 1px; }
+.priv-look-1 .priv-tx { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.priv-look-3 .where .priv-mark { margin-inline-start: 8px; margin-inline-end: 0; }
+.sp-faceline { display: flex; align-items: center; gap: 10px; width: 100%; grid-column: 1 / -1; grid-row: 1; min-height: 24px; margin-bottom: 4px; }
+.sp-faceline .spacer { flex: 1; }
+.sp-faceline .priv-mark { margin: 0; }
+.sp-faceline .tr-people { padding-inline-start: 0; }
+.priv-look-3 .sp-faceline { flex-direction: row; }
+.priv-look-3 .sp-faceline .priv-mark { order: -1; }
+.priv-look-3 .sp-faceline .spacer { order: 0; }
+.priv-look-3 .sp-faceline .tr-people { order: 1; }
+.sp-rows .sp-tile.forum-tile { grid-template-areas: "faces faces faces" "ic name meta" "ic snip meta"; }
+.sp-rows .sp-tile.forum-tile .sp-faceline { grid-area: faces; }
 .rsvp { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: transparent; box-shadow: none; border-radius: var(--r-s); }
 .tag-btn, .kind-chip, .pin-chip, .ml-add-btn { border: none !important; border-radius: var(--r-pill); color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -5455,6 +5470,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
   // Moshe chose option 2 (18.11.2026): on for everyone
   var FORUM_RECENT = true;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
+  // a private forum's quiet sign and faces (Moshe 16.12.2026): 1 = a lock alone, 2 = a lock with "מנוי סגור" in the top line, 3 = a head line (faces, then the words)
+  var PRIV_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.privLook) || 2;
+  document.documentElement.classList.add("priv-look-" + PRIV_LOOK);
   var RECENT_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.recentLook) || 2;   // Moshe chose 2: the small outlined "ההודעות האחרונות" beside "כתיבה חדשה"
   // TRACKS: group study tracks (update-91.sql). A circle or a private forum picks a masechet or a sefer and a pace; one shared progress bar
   // and the order of who gives the next shiur. Moshe 12.11.2026: a switch in ניהול, "מסלולי לימוד קבוצתיים" (state.tracksOn, the setting
@@ -9086,7 +9104,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      var tileEl = h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+      var tileEl = h("button", { class: "sp-tile" + (forum ? " forum-tile" : ""), type: "button", onclick: function () { go(s.id); } },
+        // a private forum's preview opens with its members, and its quiet lock (Moshe 16.12.2026)
+        forum ? h("span", { class: "sp-faceline" }, forumFaces(s, 6), h("span", { class: "spacer" }), privMark(s)) : null,
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : chatSign(s, "tile"),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
@@ -10644,7 +10664,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
           h("b", { text: user(x.p.author).name }),
           isNewItem ? h("span", { class: "new-chip", text: "חדש" }) : x.t && beforeJoin(x.t) ? h("span", { class: "before-chip" }, h("span", { class: "bj-ring", "aria-hidden": "true" }), "מלפני שבאת") : null,
           extra && awaitingMe(x) ? h("span", { class: "wait-chip", text: "ממתין לתשובה שלך" }) : null),
-        h("span", { class: "where", text: (x.t && !titled ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts) }),
+        h("span", { class: "where" }, x.t && PRIV_LOOK !== 3 ? privMark(x.s) : null, (x.t && !titled ? x.t.title + " · " : "") + spaceTitle(x.s) + " · " + ago(x.p.ts), x.t && PRIV_LOOK === 3 ? privMark(x.s) : null),
         isBlocked(x.p.author) ? h("span", { class: "where", text: "הודעה מחבר שחסמת" }) : bodyEl(snippet(x.p.text, 220)))));
   }
 
@@ -18653,6 +18673,23 @@ function renderThreadBody(s, t) {
       ids.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
       ids.length > 4 ? h("span", { class: "tr-more", text: "+" + (ids.length - 4) }) : null);
   }
+  // a discussion of a private forum shows a small quiet lock, "מנוי סגור" (Moshe 16.12.2026); one of an open forum shows nothing at all
+  function isPrivForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed; }
+  function privMark(s) {
+    if (!isPrivForum(s)) return null;
+    return h("span", { class: "priv-mark", title: "מנוי סגור" }, icon("lock"), h("span", { class: "priv-tx", text: "מנוי סגור" }));
+  }
+  // the members of a private forum as small circles (photo or letters, as everywhere), the first few and then "+N"; the member's own face last
+  function forumFaces(s, max) {
+    var ids = (s.members || []).filter(function (m) { return m !== state.me && blockLevel(m) !== "full"; });
+    if (s.members && s.members.indexOf(state.me) !== -1) ids.push(state.me);
+    if (!ids.length) return null;
+    max = max || 5;
+    var shown = ids.length > max ? ids.slice(0, max - 1) : ids, rest = ids.length - shown.length;
+    return h("span", { class: "tr-people forum-faces", title: ids.slice(0, 12).map(function (id) { return user(id).name; }).join(", ") + (ids.length > 12 ? " ועוד" : "") },
+      shown.map(function (id) { return avatar(id, "sm"); }),
+      rest > 0 ? h("span", { class: "tr-more", text: "+" + rest }) : null);
+  }
   function threadRow(t, q) {
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
@@ -18672,7 +18709,7 @@ function renderThreadBody(s, t) {
           threadPeople(t),
           h("span", { class: "counts" },
             h("span", { title: "תגובות" }, icon("msgs"), String(replies)))),
-        h("span", { class: "where", text: (s.public ? "" : spaceTitle(s) + " · ") + "נפתח ע\"י " + user(t.author).name + " · " + ago(t.ts) }),
+        h("span", { class: "where" }, PRIV_LOOK !== 3 ? privMark(s) : null, (s.public ? "" : spaceTitle(s) + " · ") + "נפתח ע\"י " + user(t.author).name + " · " + ago(t.ts), PRIV_LOOK === 3 ? privMark(s) : null),
         lastP && t.posts.length > 1 ? h("span", { class: "last-msg" },
           h("span", { class: "who", text: "הודעה אחרונה: " + user(lastP.author).name + " · " + ago(lastP.ts) }),
           h("span", { class: "txt", text: snippet(lastP.text, 260) })) : null,

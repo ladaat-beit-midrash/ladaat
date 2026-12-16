@@ -202,7 +202,9 @@
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
-      var tileEl = h("button", { class: "sp-tile", type: "button", onclick: function () { go(s.id); } },
+      var tileEl = h("button", { class: "sp-tile" + (forum ? " forum-tile" : ""), type: "button", onclick: function () { go(s.id); } },
+        // a private forum's preview opens with its members, and its quiet lock (Moshe 16.12.2026)
+        forum ? h("span", { class: "sp-faceline" }, forumFaces(s, 6), h("span", { class: "spacer" }), privMark(s)) : null,
         h("span", { class: "sp-top" },
           forum ? h("span", { class: "bell-ic" }, icon("people")) : chatSign(s, "tile"),
           h("span", { class: "sp-name", text: spaceTitle(s) }),
