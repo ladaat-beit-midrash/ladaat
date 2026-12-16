@@ -44,16 +44,25 @@ function deployStaging() {
   };
   run("בניית אתר הבדיקה (site\\tools\\staging\\build.js)", process.execPath, [path.join(ROOT, "site", "tools", "staging", "build.js")], ROOT);
   // 15.12.2026: Cloudflare sometimes fails the activation step (10013) and a later try passes: up to 3 tries, a minute apart
-  for (let i = 1; ; i++) {
-    try { run("העלאת אתר הבדיקה (wrangler)", process.execPath, [NPX_CLI, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], path.join(ROOT, "site")); break; }
-    catch (e) { if (i >= 3) throw e; console.log("  " + e.message.slice(0, 160) + ". ניסיון נוסף בעוד דקה"); spawnSync(process.execPath, ["-e", "setTimeout(()=>{},60000)"]); }
+  const upload = () => {
+    for (let i = 1; ; i++) {
+      try { run("העלאת אתר הבדיקה (wrangler)", process.execPath, [NPX_CLI, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], path.join(ROOT, "site")); return; }
+      catch (e) { if (i >= 3) throw e; console.log("  " + e.message.slice(0, 160) + ". ניסיון נוסף בעוד דקה"); spawnSync(process.execPath, ["-e", "setTimeout(()=>{},60000)"]); }
+    }
+  };
+  // right after the upload the page can already name the new style sheet while the sheet itself still answers 404 for a moment, and a test then
+  // reads a broken sheet (SecurityError on cssRules). Wait, up to 90 seconds, until the sheet the page names is served as CSS (wait-css.js, a file
+  // of its own: as a string here its regular expression lost its backslashes and it failed at once, 16.12.2026). If it is not served, one more upload
+  // and one more wait before the run is failed. The last thing seen is in the message
+  const waitCss = () => spawnSync(process.execPath, [path.join(__dirname, "wait-css.js"), L.STAGING_URL.replace(/\/+$/, ""), "90"], { encoding: "utf8", timeout: 150000 });
+  upload();
+  let wait = waitCss();
+  if (wait.status !== 0) {
+    console.log("  גיליון הסגנון לא הוגש אחרי ההעלאה (" + String(wait.stdout || wait.stderr).trim().slice(0, 160) + "). מעלים שוב פעם אחת");
+    upload();
+    wait = waitCss();
   }
-  // 15.12.2026: right after the upload the page can already name the new style sheet while the sheet itself still answers 404 for a moment,
-  // and a test then reads a broken sheet (SecurityError on cssRules). Wait, up to 90 seconds, until the sheet the page names is served as CSS
-  // 16.12.2026: the regex is inside a template literal, so every backslash is doubled. With single ones it became /app/kikar... and the inner
-  // script was a syntax error: it exited at once, and every deploy from 8e77c1b stopped here with "not served after 90 seconds"
-  const wait = spawnSync(process.execPath, ["-e", `(async()=>{const u=process.argv[1];for(let t=0;t<90;t+=3){try{const h=await (await fetch(u+"/?w="+Date.now())).text();const m=h.match(/app\\/kikar\\.[0-9a-f]+\\.css/);if(m){const r=await fetch(u+"/"+m[0]);if(r.ok&&/css/.test(r.headers.get("content-type")||"")){process.exit(0)}}}catch(e){}await new Promise(r=>setTimeout(r,3000))}process.exit(1)})()`, L.STAGING_URL.replace(/\/+$/, "")], { encoding: "utf8", timeout: 120000 });
-  if (wait.status !== 0) throw new Error("אתר הבדיקה הועלה, אבל גיליון הסגנון שלו לא הוגש כ-CSS גם אחרי 90 שניות");
+  if (wait.status !== 0) throw new Error("אתר הבדיקה הועלה פעמיים, אבל גיליון הסגנון שלו לא הוגש כ-CSS (" + String(wait.stdout || wait.stderr || wait.error).trim().slice(0, 200) + ")");
   console.log("  אתר הבדיקה עודכן (" + Math.round((Date.now() - started) / 1000) + " שניות)");
 }
 
@@ -69,6 +78,13 @@ async function stagingCurrent() {
     const d = spawnSync("git", ["diff", "--quiet", m[1], "HEAD", "--", ...STAGING_PARTS], { cwd: ROOT });
     return d.status === 0 ? m[1] : null;
   } catch (e) { return null; }
+}
+
+// the commit staging's page was built from (meta ladaat-build, staging/build.js); null when it cannot be read
+let STAMP0 = null;
+async function stagingStamp() {
+  try { const r = await fetch(L.STAGING_URL + "?v=" + Date.now(), { cache: "no-store" }); const m = /<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await r.text()); return m ? m[1] : null; }
+  catch (e) { return null; }
 }
 
 // before the tests: is staging's database answering at all? A busy or stuck staging (a load test, its REST layer down) is said as such,
@@ -166,6 +182,12 @@ async function main() {
     const same = await stagingCurrent();
     if (same) console.log("אתר הבדיקה כבר מריץ את אותו אתר (" + same.slice(0, 7) + ", ולא השתנה בו דבר עד ה-commit האחרון): לא מעלים שוב");
     else deployStaging();
+    // the stamp (16.12.2026): after an upload, staging's page must name exactly this commit; else someone's upload came in between
+    if (!same) {
+      const now = await stagingStamp(), head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+      if (now !== head) throw new Error("אחרי ההעלאה אתר הבדיקה מציג commit אחר (" + (now || "בלי חותמת").slice(0, 7) + ", היה צריך " + head.slice(0, 7) + "): מישהו העלה אליו באותו זמן");
+    }
+    STAMP0 = await stagingStamp();
   }
   await stagingAlive();
   console.log("בדיקות בדפדפן מול אתר הבדיקה:");
@@ -327,6 +349,8 @@ L.takeLock(LIMIT_MS).then(() => {
   });
 }).then(async () => {
   await L.close(); clearTimeout(guard);
+  // during the run: staging must still be the same build it was when the tests began (another upload under the tests' feet, 16.12.2026)
+  if (STAMP0) { const end = await stagingStamp(); if (end && end !== STAMP0) { console.error("\n✗ אתר הבדיקה הוחלף באמצע הריצה (" + STAMP0.slice(0, 7) + " ← " + end.slice(0, 7) + "): הבדיקות לא בודקות את מה שהעלית"); process.exit(1); } }
   const bad = results.filter((r) => !r.pass), secs = Math.round((Date.now() - started) / 1000);
   if (!results.length || bad.length) { console.error("\n✗ " + bad.length + " מתוך " + results.length + " בדיקות נכשלו (" + secs + " שניות). ההעלאה לאתר החי נעצרת."); process.exit(1); }
   console.log("\n✓ כל " + results.length + " הבדיקות עברו (" + secs + " שניות).");

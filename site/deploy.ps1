@@ -99,6 +99,9 @@ if ($FromHead) {
       & node (Join-Path $root "site/tools/e2e/predeploy.js") --wt $wt --gate-only
       if ($LASTEXITCODE -ne 0) { throw "the deploy stopped: see the message above" }
     } else { E2E }
+    # before the upload: does the live site hold a commit this one is not built on? (overwrite-guard.js, 16.12.2026) A stop here leaves the live site as it is
+    & node (Join-Path $root "site/tools/e2e/overwrite-guard.js") $wt
+    if ($LASTEXITCODE -ne 0) { throw "ההעלאה נעצרה: באתר החי יש עבודה שההעלאה הזו הייתה דורסת (ראה למעלה). למזג אותה, או: LADAAT_OVERWRITE_OK=1 אחרי שהמנהל קרא את הרשימה" }
     if ($NoUpload) { Write-Host "חזרה גנרלית (-NoUpload): הבדיקות עברו. ההעלאה והבדיקה שאחריה לא רצות."; return }
     & (Join-Path $wt "site/deploy.ps1") -E2EDone -GateDone
     if ($LASTEXITCODE -ne 0) { throw "ההעלאה לאתר החי נכשלה (ראה למעלה)" }

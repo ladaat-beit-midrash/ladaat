@@ -54,4 +54,7 @@ if (Test-Path (Join-Path $PSScriptRoot "_headers")) { Copy-Item (Join-Path $PSSc
 # lines; the pages keep only their HTML, and the service worker is told the two names (site\tools\page-split.js)
 & node (Join-Path $PSScriptRoot "tools/page-split.js") $out (Join-Path $root "kikar.html")
 if ($LASTEXITCODE -ne 0) { throw "splitting the page into its files failed" }
+# the commit this build is made from, into the live page only (site\tools\stamp.js, 16.12.2026): overwrite-guard.js and live-check.js read it
+& node (Join-Path $PSScriptRoot "tools/stamp.js") $out $root | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "stamping the build with its commit failed" }
 "built: " + (Join-Path $out "index.html")

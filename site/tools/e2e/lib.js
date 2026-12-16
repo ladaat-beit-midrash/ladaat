@@ -138,12 +138,17 @@ async function takeStagingLock(ms, what) {
   let api; try { api = require("../staging/api.js"); } catch (e) { return; }
   const who = (process.env.GITHUB_ACTIONS ? "github" : require("os").hostname()) + " " + process.pid + " " + Math.random().toString(36).slice(2, 8);
   const lit = (s) => "'" + String(s).replace(/'/g, "''") + "'";
-  const take = "insert into ci.lock (id, who, what, until) values (1, " + lit(who) + ", " + lit(what) + ", now() + interval '" + Math.ceil(ms / 1000 + 60) + " seconds') " +
-    "on conflict (id) do update set who = excluded.who, what = excluded.what, until = excluded.until where ci.lock.until < now() returning who";
+  // 16.12.2026: the row is a lease of 3 minutes that lock-watch.js (a process of its own, so a blocked run cannot starve it) renews every 30 seconds
+  // while this process lives, up to `ms`. Before, the lease was set once for the whole limit (up to 36 minutes): a run that was killed (a cancelled
+  // GitHub run never reaches its exit handler) kept the lock for all of it, and the next run waited 10 minutes for nobody. The same watcher deletes
+  // the row at once when this process is gone. CI_LOCK_TABLE is for the test of this (site/tools/tests/ci-lock.js) and never set otherwise
+  const TABLE = process.env.CI_LOCK_TABLE || "ci.lock", LEASE = 180;
+  const take = "insert into " + TABLE + " (id, who, what, until) values (1, " + lit(who) + ", " + lit(what) + ", now() + interval '" + LEASE + " seconds') " +
+    "on conflict (id) do update set who = excluded.who, what = excluded.what, until = excluded.until where " + TABLE + ".until < now() returning who";
   const started = Date.now();
   let said = false;
   try {
-    await api.sql(api.STAGING, "create schema if not exists ci; create table if not exists ci.lock (id int primary key, who text, what text, until timestamptz)");
+    await api.sql(api.STAGING, "create schema if not exists " + TABLE.split(".")[0] + "; create table if not exists " + TABLE + " (id int primary key, who text, what text, until timestamptz)");
     for (;;) {
       if ((await api.sql(api.STAGING, take)).length) break;
       if (Date.now() - started > 25 * 60 * 1000) throw Object.assign(new Error("אתר הבדיקה תפוס בידי ריצה אחרת (מחשב או GitHub) כבר 25 דקות"), { busy: true });
@@ -155,8 +160,12 @@ async function takeStagingLock(ms, what) {
     console.log("שים לב: אין נעילה על אתר הבדיקה עצמו (" + String(e.message).slice(0, 120) + "). ממשיכים עם הנעילה המקומית");
     return;
   }
+  try { require("child_process").spawn(process.execPath, [path.join(__dirname, "lock-watch.js"), who, String(process.pid), String(ms)], { detached: true, stdio: "ignore", windowsHide: true }).unref(); }
+  catch (e) { console.log("שים לב: שומר הנעילה לא הופעל (" + String(e.message).slice(0, 100) + "): הנעילה פגה אחרי 3 דקות"); }
   const release = "const a=require(process.argv[1]);a.sql(a.STAGING,process.argv[2]).catch(()=>{})";
-  process.on("exit", () => { try { require("child_process").spawnSync(process.execPath, ["-e", release, require.resolve("../staging/api.js"), "delete from ci.lock where who = " + lit(who)], { timeout: 20000 }); } catch (e) {} });
+  process.on("exit", () => { try { require("child_process").spawnSync(process.execPath, ["-e", release, require.resolve("../staging/api.js"), "delete from " + TABLE + " where who = " + lit(who)], { timeout: 20000 }); } catch (e) {} });
+  // a stop by a signal (Ctrl+C, a cancelled run) runs the exit handler above too
+  for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => process.exit(128));
 }
 
 async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
@@ -185,4 +194,4 @@ async function takeLock(LIMIT_MS = 5 * 60 * 1000) {
 }
 
 
-module.exports = { takeLock, closeOverlays, STAGING_URL, REF, SB, anonKey, member, session, rest, launch, close, pageAs };
+module.exports = { takeLock, takeStagingLock, closeOverlays, STAGING_URL, REF, SB, anonKey, member, session, rest, launch, close, pageAs };
