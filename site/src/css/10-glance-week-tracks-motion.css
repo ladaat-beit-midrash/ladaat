@@ -442,3 +442,12 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 .wd-q:hover, .wd-q:focus-visible { color: var(--accent); text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 .wd-by { display: none; font-size: .74rem; color: var(--muted); white-space: nowrap; }
 .home-grid .panel > h4.has-all .wd-strip + .home-all-recent { margin-inline-start: 0; }
+/* narrow screens: the heading and its button keep their line, and "נדון השבוע" takes a line of its own under them */
+@media (max-width: 760px) {
+  .home-grid .panel > h4.has-all { flex-wrap: wrap; row-gap: 6px; }
+  .home-grid .panel > h4.has-all::after { display: none; }
+  .home-grid .panel > h4.has-all .wd-strip { order: 3; flex: 1 1 100%; margin-inline-start: 0; }
+  .home-grid .panel > h4.has-all .wd-strip + .home-all-recent { margin-inline-start: auto; }
+  .wd-q { max-width: none; flex: 0 1 auto; }
+  .wd-by { display: inline; }
+}

@@ -3391,6 +3391,15 @@ html[data-lx-nav="read"]::view-transition-old(lx-main), html[data-lx-nav="read"]
 .wd-q:hover, .wd-q:focus-visible { color: var(--accent); text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
 .wd-by { display: none; font-size: .74rem; color: var(--muted); white-space: nowrap; }
 .home-grid .panel > h4.has-all .wd-strip + .home-all-recent { margin-inline-start: 0; }
+/* narrow screens: the heading and its button keep their line, and "נדון השבוע" takes a line of its own under them */
+@media (max-width: 760px) {
+  .home-grid .panel > h4.has-all { flex-wrap: wrap; row-gap: 6px; }
+  .home-grid .panel > h4.has-all::after { display: none; }
+  .home-grid .panel > h4.has-all .wd-strip { order: 3; flex: 1 1 100%; margin-inline-start: 0; }
+  .home-grid .panel > h4.has-all .wd-strip + .home-all-recent { margin-inline-start: auto; }
+  .wd-q { max-width: none; flex: 0 1 auto; }
+  .wd-by { display: inline; }
+}
 /* the paper: a cotton grain only (Moshe asked to remove the laid grid lines) */
 .mcard-face::before { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .33 0 0 0 0 .38 0 0 0 1.1 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"); }
