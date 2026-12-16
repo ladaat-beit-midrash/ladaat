@@ -197,7 +197,9 @@ async function main() {
         throw new Error("אחרי ההעלאה אתר הבדיקה מציג commit אחר (" + (now || "בלי חותמת").slice(0, 7) + ", היה צריך " + head.slice(0, 7) + "): מישהו העלה אליו באותו זמן" + holder);
       }
     }
-    STAMP0 = await stagingStamp();
+    // after our own upload the stamp to hold is HEAD itself: reading it again can hit an edge that still has the old page (16.12.2026, deploy
+    // 49820043872 read the commit before right after the check above passed, and then called HEAD "replaced in the middle")
+    STAMP0 = same ? await stagingStamp() : spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
   }
   await stagingAlive();
   console.log("בדיקות בדפדפן מול אתר הבדיקה:");
@@ -360,7 +362,7 @@ L.takeLock(LIMIT_MS).then(() => {
 }).then(async () => {
   await L.close(); clearTimeout(guard);
   // during the run: staging must still be the same build it was when the tests began (another upload under the tests' feet, 16.12.2026)
-  if (STAMP0) { const end = await stagingStamp(); if (end && end !== STAMP0) { console.error("\n✗ אתר הבדיקה הוחלף באמצע הריצה (" + STAMP0.slice(0, 7) + " ← " + end.slice(0, 7) + "): הבדיקות לא בודקות את מה שהעלית"); process.exit(1); } }
+  if (STAMP0) { let end = await stagingStamp(); for (let i = 0; end && end !== STAMP0 && i < 10; i++) { await new Promise((r) => setTimeout(r, 3000)); end = await stagingStamp(); } if (end && end !== STAMP0) { console.error("\n✗ אתר הבדיקה הוחלף באמצע הריצה (" + STAMP0.slice(0, 7) + " ← " + end.slice(0, 7) + "): הבדיקות לא בודקות את מה שהעלית"); process.exit(1); } }
   const bad = results.filter((r) => !r.pass), secs = Math.round((Date.now() - started) / 1000);
   if (!results.length || bad.length) { console.error("\n✗ " + bad.length + " מתוך " + results.length + " בדיקות נכשלו (" + secs + " שניות). ההעלאה לאתר החי נעצרת."); process.exit(1); }
   console.log("\n✓ כל " + results.length + " הבדיקות עברו (" + secs + " שניות).");
