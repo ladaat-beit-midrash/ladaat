@@ -22,6 +22,23 @@
       ids.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
       ids.length > 4 ? h("span", { class: "tr-more", text: "+" + (ids.length - 4) }) : null);
   }
+  // a discussion of a private forum shows a small quiet lock, "מנוי סגור" (Moshe 16.12.2026); one of an open forum shows nothing at all
+  function isPrivForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed; }
+  function privMark(s) {
+    if (!isPrivForum(s)) return null;
+    return h("span", { class: "priv-mark", title: "מנוי סגור" }, icon("lock"), h("span", { class: "priv-tx", text: "מנוי סגור" }));
+  }
+  // the members of a private forum as small circles (photo or letters, as everywhere), the first few and then "+N"; the member's own face last
+  function forumFaces(s, max) {
+    var ids = (s.members || []).filter(function (m) { return m !== state.me && blockLevel(m) !== "full"; });
+    if (s.members && s.members.indexOf(state.me) !== -1) ids.push(state.me);
+    if (!ids.length) return null;
+    max = max || 5;
+    var shown = ids.length > max ? ids.slice(0, max - 1) : ids, rest = ids.length - shown.length;
+    return h("span", { class: "tr-people forum-faces", title: ids.slice(0, 12).map(function (id) { return user(id).name; }).join(", ") + (ids.length > 12 ? " ועוד" : "") },
+      shown.map(function (id) { return avatar(id, "sm"); }),
+      rest > 0 ? h("span", { class: "tr-more", text: "+" + rest }) : null);
+  }
   function threadRow(t, q) {
     var s = space(t.spaceId), n = threadNew(t);
     var lastP = t.posts.filter(function (p) { return !p.deleted; }).slice(-1)[0];
@@ -41,7 +58,7 @@
           threadPeople(t),
           h("span", { class: "counts" },
             h("span", { title: "תגובות" }, icon("msgs"), String(replies)))),
-        h("span", { class: "where", text: (s.public ? "" : spaceTitle(s) + " · ") + "נפתח ע\"י " + user(t.author).name + " · " + ago(t.ts) }),
+        h("span", { class: "where" }, PRIV_LOOK !== 3 ? privMark(s) : null, (s.public ? "" : spaceTitle(s) + " · ") + "נפתח ע\"י " + user(t.author).name + " · " + ago(t.ts), PRIV_LOOK === 3 ? privMark(s) : null),
         lastP && t.posts.length > 1 ? h("span", { class: "last-msg" },
           h("span", { class: "who", text: "הודעה אחרונה: " + user(lastP.author).name + " · " + ago(lastP.ts) }),
           h("span", { class: "txt", text: snippet(lastP.text, 260) })) : null,
