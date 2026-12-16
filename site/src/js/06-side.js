@@ -455,8 +455,7 @@
       typeof chavTag === "function" ? chavTag(s) : null,   // "חברותא", in the member's own chat with עוזר AI only (23)
       h("span", { class: "spacer" }),
       h("div", { class: "tools" },
-        // "נדודים" (to an old discussion, at random) belongs to the general beit midrash only (Moshe 24.11.2026: it stood at the head of every forum)
-        s.kind === "forum" && s.id === "general" ? wanderBtn() : null,
+        // "נדודים" (to an old discussion, at random) moved to the personal page, beside "כל ההודעות האחרונות" (Moshe 16.12.2026); it no longer stands at the head of the beit midrash
         chorusStartBtn(s),
         aiOn(s) && (aiFeat("ask") || aiFeat("summary")) ? aiToggle(s.kind === "chat") : null,
         // the group's members, adding members, the side panel and deleting the forum wait in one ⋯, the last on the left (Moshe 24.11.2026:
