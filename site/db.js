@@ -817,6 +817,8 @@
       if (s.fixed) sp.fixed = true;
       if ("circle" in s) st.v57 = true;
       if (s.circle) sp.circle = key(s.circle);
+      if ("circle_sub" in s) st.v277 = true;   // update-277: a place inside a group
+      if (s.circle_sub) sp.sub = true;
       if (s.married_only) sp.married = true;
       if (s.kind === "chat") sp.messages = postsOf(chatPosts[s.id] || []);
       // recent mode: older history exists and can be asked for
@@ -1131,7 +1133,7 @@
       if (s.public) return;
       var dbId = spaceDbId(s.id);
       var srow = { id: dbId, kind: s.kind, is_public: false, name: s.name || "", owner: s.owner || me, created_at: ISO(s.created) };
-      if (st.v57) { srow.married_only = !!s.married; srow.circle = s.circle ? spaceDbId(s.circle) : null; }
+      if (st.v57) { srow.married_only = !!s.married; srow.circle = s.circle ? spaceDbId(s.circle) : null; if (st.v277) srow.circle_sub = !!(s.sub && s.circle); }
       if (!s.fixed) add("spaces", dbId, srow, s.owner === me ? "upsert" : "skip");
     });
     // the members in a second pass, once every space row is queued: a circle's forum members are copied to its chat
@@ -1140,7 +1142,7 @@
       if (s.public) return;
       var dbId = spaceDbId(s.id);
       // a circle's chat takes its members from the circle's forum, in the database (update-57.sql); writing them twice would be refused
-      if (!s.fixed && s.owner === me && !(s.circle && s.circle !== s.id)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
+      if (!s.fixed && s.owner === me && !(s.circle && s.circle !== s.id && !s.sub)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
       // after the rows it needs, in the same queue; the count makes inviting someone more a new request
       if (s.announce && s.owner === me) add("chat_opened", dbId, { s: dbId, n: s.members.length }, "rpc");
     });
@@ -2629,6 +2631,11 @@
     if (r.error) throw r.error;
     if (last) delete last["space_members|" + id + "|" + member];   // so adding them again is written again
   }
+  // an existing private forum moves into a group (update-277): its owner when he owns the group too, or the management
+  async function moveToCircle(spaceId, circleId) {
+    var r = await sb.rpc("move_space_to_circle", { s: spaceDbId(spaceId), c: spaceDbId(circleId) });
+    if (r.error) throw r.error;
+  }
   // who may be invited to a married place: for a married member the married members, for anyone else nobody
   // the member's own address for opening a discussion by mail (update-267); renew = true replaces it, and the old one stops working
   async function topicAddress(renew) {
@@ -2867,5 +2874,5 @@
       if (sr.married_only) return;
       try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: id } }); } catch (e) {}
     },
-    applicationMarital: applicationMarital, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, topicAddress: topicAddress, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, moveToCircle: moveToCircle, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, topicAddress: topicAddress, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
 })();

@@ -2963,6 +2963,18 @@ html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
 .sp-tile .unread-b { flex: none; }
 .sp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); max-width: 560px; }
 .sp-empty p { margin: 0; color: var(--muted); line-height: 1.7; }
+
+/* a group with places inside it (update-277, Moshe 17.12.2026): one quiet row that opens; the group's forum, chat and the places opened in it stand under it, a little in, on a hairline */
+#side .grp-head { display: flex; align-items: center; gap: 2px; }
+#side .grp-head > .navitem { flex: 1; min-width: 0; }
+#side .grp-chev { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 28px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--muted); cursor: pointer; }
+#side .grp-chev:hover, #side .grp-chev:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#side .grp-chev .chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); transition: transform .2s ease; }
+#side .grp.open > .grp-head .grp-chev .chev { transform: rotate(45deg); }
+#side .grp-list { margin: 1px 0 5px; margin-inline-start: 14px; padding: 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+#side .grp-list .navitem { font-size: .92em; }
+#side .grp-add { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0 1px; list-style: none; }
+@media (prefers-reduced-motion: reduce) { #side .grp-chev .chev { transition: none; } }
 /* GLANCE: "בית המדרש במבט", hairline status cards on a three-column grid; the week card leads, the map runs wide */
 .glance { display: flex; flex-direction: column; gap: 18px; }
 /* the management's own controls on each window: two quiet text buttons and, when editing, one hairline row */
@@ -6668,8 +6680,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // The database keeps their members in step; the page shows the circle as one place, with its forum and its chat
   function circlesOn() { return !LIVE || !!state.v57; }
   function circleForum(s) { return s && s.circle ? space(s.circle) : null; }
-  function circleChat(s) { var f = circleForum(s); return f ? state.spaces.find(function (x) { return x.circle === f.id && x.id !== f.id; }) : null; }
-  function circlePartner(s) { return !s || !s.circle ? null : s.circle === s.id ? circleChat(s) : circleForum(s); }
+  function circleChat(s) { var f = circleForum(s); return f ? state.spaces.find(function (x) { return x.circle === f.id && x.id !== f.id && !x.sub; }) : null; }
+  function circlePartner(s) { return !s || !s.circle || s.sub ? null : s.circle === s.id ? circleChat(s) : circleForum(s); }
+  // update-277: a group holds more places, forums and chats the owner opened inside it (s.sub, the same s.circle). Only its members see each
+  // one (space_members, as for every private place), so a member of the group who is not in a place does not have it in the list at all
+  function circleSubs(g) { return g ? state.spaces.filter(function (x) { return x.sub && x.circle === g.id && canSee(x); }) : []; }
+  function circleOf(s) { return s && s.circle ? space(s.circle) : null; }
   function myCircles() { return state.spaces.filter(function (s) { return s.circle && s.circle === s.id && canSee(s); }); }
   // the members of the circles the member opened: first in every list of people and in the feeds, and nobody else is hidden
   function favIds() {
@@ -9095,7 +9111,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // the member's groups, the one with the newest message first (in a circle, its forum and its chat together)
   function spaceLastTs(sp) {
     var m = sp.created || 0, c = sp.circle ? circlePartner(sp) : null;
-    [sp, c].forEach(function (x) {
+    [sp, c].concat(sp.circle && sp.circle === sp.id ? circleSubs(sp) : []).forEach(function (x) {
       if (!x) return;
       if (x.kind === "chat") (x.messages || []).forEach(function (p) { if (p.ts > m) m = p.ts; });
       else threadsOf(x.id).forEach(function (th) { m = Math.max(m, lastTs(th)); });
@@ -9242,6 +9258,27 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         icon("chat"), n ? h("span", { class: "cc-n", "data-ck": "nav:" + c.id, text: String(n) }) : null));
       return li;
     }
+    // a group with places inside it (update-277, Moshe 17.12.2026): one row that opens; inside it the group's own forum and chat, then the
+    // forums and chats opened in it, which this member is in (circleSubs). Closed, the row carries what is unread in all of them. The owner has
+    // two small buttons at the end of the list, "פורום חדש" and "צ'אט חדש", which open a place inside this group
+    function groupBlock(g) {
+      var c = circleChat(g), key = "grp-" + g.id, places = [g].concat(c && canSee(c) ? [c] : [], circleSubs(g));
+      var here = places.some(function (p) { return p.id === ui.space; }), open = !foldShut[key] && (here || foldOpen(key));
+      var total = places.reduce(function (a, p) { return a + (spaceNew(p) || 0); }, 0);
+      function toggle() { foldSave(key, !open); renderSide(); }
+      return h("li", { class: "grp" + (open ? " open" : "") },
+        h("div", { class: "grp-head" },
+          h("button", { class: "navitem grp-name" + (total && !open ? " has-new" : ""), type: "button", "aria-current": here && ui.space === g.id ? "true" : "false",
+            title: "פתיחת הקבוצה ״" + g.name + "״", onclick: function () { foldSave(key, true); go(g.id); } },
+            icon("people"), h("span", { class: "nm", text: g.name }), !open && total ? h("span", { class: "unread-b", title: total + " הודעות שלא נקראו", text: String(total) }) : null),
+          h("button", { class: "grp-chev", type: "button", "aria-expanded": open ? "true" : "false", title: open ? "סגירת הקבוצה" : "הצגת הפורומים והצ'אטים של הקבוצה",
+            "aria-label": open ? "סגירת הקבוצה ״" + g.name + "״" : "הצגת הפורומים והצ'אטים של ״" + g.name + "״", onclick: toggle }, h("span", { class: "chev", "aria-hidden": "true" }))),
+        open ? h("ul", { class: "navlist grp-list" },
+          places.map(function (p) { return item(p.id, icon(p.kind === "chat" ? "chat" : "msgs"), p === g ? "הפורום" : p === c ? "הצ'אט" : p.name, spaceNew(p)); }),
+          g.owner === state.me ? h("li", { class: "grp-add" },
+            h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש בתוך הקבוצה", onclick: function () { openModal({ kind: "forum", group: g.id }); } }, icon("plus"), "פורום חדש"),
+            h("button", { class: "side-add", type: "button", title: "פתיחת צ'אט פרטי חדש בתוך הקבוצה", onclick: function () { openModal({ kind: "chat", group: g.id }); } }, icon("plus"), "צ'אט חדש")) : null) : null);
+    }
     var hb = homeBadge();
 
     var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
@@ -9297,12 +9334,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           // unread count (Moshe 24.11.2026); then the private forums. "קבוצה חדשה" is the quiet last line
           myForums.length || (circlesOn() && myCircles().length)
             ? h("ul", { class: "navlist" },
-                circlesOn() ? byActivity(myCircles()).map(function (s) { var c = circleChat(s), to = c && canSee(c) ? c : s; return item(to.id, icon("people"), s.name, spaceNew(to)); }) : null,
+                circlesOn() ? byActivity(myCircles()).map(groupBlock) : null,
                 byActivity(myForums).map(function (s) { return item(s.id, icon("lock"), s.name, spaceNew(s)); }))
             : sideLine("פורום ללימוד משותף, רק עם מי שתזמין.", "פורום חדש", function () { openModal({ kind: "forum" }); }),
           circlesOn() ? h("button", { class: "fold-all", type: "button", title: "קבוצה קבועה משלך, עם פורום וצ'אט", onclick: function () { openModal({ kind: "circle" }); } }, "קבוצה חדשה") : null,
           SIDE_LINKS && myForums.length ? h("button", { class: "fold-all", type: "button", onclick: function () { go("__forums"); } }, "כל הפורומים הפרטיים") : null),
-        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }) || (circlesOn() && myCircles().some(function (s) { var c = circleChat(s); return s.id === ui.space || (c && c.id === ui.space); })),
+        ui.space === "__forums" || myForums.some(function (s) { return s.id === ui.space; }) || (circlesOn() && myCircles().some(function (s) { var c = circleChat(s); return s.id === ui.space || (c && c.id === ui.space) || circleSubs(s).some(function (x) { return x.id === ui.space; }); })),
         h("button", { class: "side-add", type: "button", title: "פתיחת פורום פרטי חדש", onclick: function () { openModal({ kind: "forum" }); } }, icon("plus"), "פורום חדש")),
       // the private chats are one line here, with how many messages wait unread in all of them (Moshe 24.11.2026: the list grew too long
       // for the side bar); it opens the page of all the chats, where the ones with unread messages stand first. "שיחה חדשה" stays beside it
@@ -9359,8 +9396,10 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 
   function spaceMore(s) {
     var items = [
-      s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), "חברי הקבוצה") : null,
-      !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle ? "צירוף חברים" : "הזמנת משתתפים") : null,
+      s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), s.sub ? (s.kind === "chat" ? "חברי הצ'אט" : "חברי הפורום") : "חברי הקבוצה") : null,
+      !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle && !s.sub ? "צירוף חברים" : "הזמנת משתתפים") : null,
+      // an existing private forum moves into a group (update-277): its owner, and the management
+      groupsFor(s).length ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "toGroup", id: s.id }); } }, icon("people"), "העברה לקבוצה…") : null,
       // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
       // deleting the forum: its opener while nobody else has written in it (delete_own_space, update-47), or the management (the quiet removal);
       // a window asks first (delForumModal, or the removal's own window)
@@ -9378,7 +9417,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function headFor(s) {
     // the general forum has no "פתוח לכל N החברים" chip any more (the simplification scan, 12.11.2026); a private place keeps its count
     var chip = s.public ? null
-      : h("span", { class: "chip lock" }, (s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
+      : h("span", { class: "chip lock" }, (s.sub ? "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״ · " + s.members.length + " משתתפים" : s.circle ? "קבוצה · " + s.members.length + " חברים" : "פרטי · " + s.members.length + " משתתפים"));
     var partner = circlePartner(s);
     return h("div", { class: "head" },
       h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "כל המרחבים"),
@@ -24490,7 +24529,7 @@ function renderThreadBody(s, t) {
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "mailAsk" ? mailAskModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "mailAsk" ? mailAskModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "toGroup" ? toGroupModal(m) : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     // a window that brings a message (Moshe 24.11.2026, offer ב of the mock-up): the frame of "בקשה קטנה", a fine blue line outside and a
     // gold hairline inside, a short gold line along the top, and ❦ under the title. Only the messages: never the tour, the guide, a form or a
     // delete confirmation
@@ -24958,7 +24997,8 @@ function renderThreadBody(s, t) {
 
   // an invitation is logged for the email and pops up the next time the invitee comes in
   function inviteText(s) {
-    if (s.circle) return me().name + " צירף אותך לקבוצה ״" + s.name + "״";
+    if (s.circle && !s.sub) return me().name + " צירף אותך לקבוצה ״" + s.name + "״";
+    if (s.sub) return me().name + " הזמין אותך " + (s.kind === "forum" ? "לפורום ״" : "לצ'אט ״") + s.name + "״ בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״";
     return s.kind === "forum" ? me().name + " הזמין אותך לפורום ״" + s.name + "״"
       : s.name ? me().name + " הזמין אותך לקבוצה ״" + s.name + "״" : me().name + " פתח איתך צ'אט פרטי";
   }
@@ -25003,20 +25043,24 @@ function renderThreadBody(s, t) {
 
   function peopleModal(m) {
     var s = space(ui.space), circle = m.kind === "circle";
+    // a new place inside a group (m.group), or inviting to one that is inside a group: only the group's members can be chosen, and in a new
+    // place all of them are ticked from the start (Moshe 17.12.2026); the group's owner takes any of them off
+    var grp = m.group ? space(m.group) : m.kind === "invite" && s && s.sub ? circleOf(s) : null;
     // the members of the member's own circles come first ("החבר'ה שלי"); everyone else follows, in the usual order
-    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me; }), function (u) { return u.id; });
+    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me && (!grp || grp.members.indexOf(u.id) !== -1); }), function (u) { return u.id; });
     var title, intro, cta;
     if (circle) { title = "קבוצה חדשה"; intro = "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. מי שתצרף יידע שהוא בקבוצה."; cta = "פתיחת הקבוצה"; }
+    else if (m.group && grp) { title = (m.kind === "forum" ? "פורום חדש" : "צ'אט חדש") + " בקבוצה ״" + grp.name + "״"; intro = "רק מי שתשאיר מסומן יראה את " + (m.kind === "forum" ? "הפורום" : "הצ'אט") + ". כל חברי הקבוצה מסומנים, ואפשר להוריד."; cta = m.kind === "forum" ? "פתיחת הפורום" : "פתיחת הצ'אט"; }
     else if (m.kind === "forum") { title = "פורום פרטי חדש"; intro = "בחר את מי להזמין. רק המוזמנים יראו את הפורום ואת השרשורים שבו."; cta = "פתיחת הפורום"; }
     else if (m.kind === "chat") { title = "צ'אט פרטי חדש"; intro = "בחר אדם אחד לשיחה פרטית, או כמה אנשים לקבוצה."; cta = "פתיחת הצ'אט"; }
-    else { title = s.circle ? "צירוף חברים לקבוצה" : "הזמנת משתתפים"; intro = (s.circle ? "החברים שתצרף יראו מיד את הפורום והצ'אט של " : "המוזמנים יראו מיד את כל התוכן ב") + "\"" + spaceTitle(s) + "\"."; cta = s.circle ? "צירוף" : "הזמנה"; }
+    else { var core0 = s.circle && !s.sub; title = core0 ? "צירוף חברים לקבוצה" : "הזמנת משתתפים"; intro = (core0 ? "החברים שתצרף יראו מיד את הפורום והצ'אט של " : "המוזמנים יראו מיד את כל התוכן ב") + "\"" + spaceTitle(s) + "\"."; cta = core0 ? "צירוף" : "הזמנה"; }
     var err = h("div", { class: "err", "aria-live": "polite" });
-    var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
+    var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.group ? (m.kind === "chat" ? "לדוגמה: שיחה על הפרשה" : "לדוגמה: עצות בענייני תשובה") : m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
     var labels = {};
     var picks = h("div", { class: "pick" }, others.filter(function (u) { return !isBlocked(u.id); }).map(function (u) {
       var already = m.kind === "invite" && s.members.indexOf(u.id) !== -1;
       return labels[u.id] = h("label", null,
-        h("input", { type: "checkbox", value: u.id, checked: already, disabled: already, id: "m-pick-" + u.id }),
+        h("input", { type: "checkbox", value: u.id, checked: already || !!m.group, disabled: already, id: "m-pick-" + u.id }),
         avatar(u.id), h("span", { text: u.name }));
     }));
     // a private chat with the AI representative (Moshe 18.11.2026): a quiet row after all the members, like theirs, that opens it at once
@@ -25027,7 +25071,7 @@ function renderThreadBody(s, t) {
       h("input", { type: "checkbox", tabindex: "-1", "aria-hidden": "true", disabled: true, style: "visibility:hidden" }),
       avatar(AI), h("span", { text: aiCfg().name }), h("small", { class: "where", text: " · שיחה פרטית" })));
     // a place for married members only: offered only to whom the database shows married content, and then only married members can be chosen
-    var marriedBox = m.kind !== "invite" && marriedOn() ? h("input", { type: "checkbox", id: "m-married", onchange: function () { onlyMarried(marriedBox.checked); } }) : null;
+    var marriedBox = m.kind !== "invite" && !m.group && marriedOn() ? h("input", { type: "checkbox", id: "m-married", onchange: function () { onlyMarried(marriedBox.checked); } }) : null;
     function onlyMarried(on) {
       loadMarriedPeers(function () {
         Object.keys(labels).forEach(function (id) {
@@ -25047,14 +25091,15 @@ function renderThreadBody(s, t) {
       var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).filter(function (i) { return !i.parentNode.hidden; }).map(function (i) { return i.value; });
       var name = nameIn ? nameIn.value.trim() : "";
       var married = !!(marriedBox && marriedBox.checked);
-      if ((m.kind === "forum" || circle) && !name) { err.textContent = circle ? "תן לקבוצה שם." : "תן לפורום שם."; return; }
+      if ((m.kind === "forum" || circle || m.group) && !name) { err.textContent = circle ? "תן לקבוצה שם." : m.kind === "chat" ? "תן לצ'אט שם." : "תן לפורום שם."; return; }
       if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחר לפחות אדם אחד להזמנה." : "בחר לפחות משתתף אחד."; return; }
       if (m.kind === "invite") {
         s.members = s.members.concat(chosen);
         var other = circlePartner(s); if (other) other.members = other.members.concat(chosen.filter(function (id) { return other.members.indexOf(id) === -1; }));
-        sendInvites(s.circle ? circleForum(s) : s, chosen);
+        var core = s.circle && !s.sub;
+        sendInvites(core ? circleForum(s) : s, chosen);
         save(); ui.modal = null; render();
-        toast((s.circle ? "צורפו " : "הוזמנו ") + chosen.length + (s.circle ? " חברים" : " משתתפים"));
+        toast((core ? "צורפו " : "הוזמנו ") + chosen.length + (core ? " חברים" : " משתתפים"));
         return;
       }
       var mem = [state.me].concat(chosen);
@@ -25070,6 +25115,7 @@ function renderThreadBody(s, t) {
         return;
       }
       var ns = { id: uid(m.kind === "forum" ? "f" : "c"), kind: m.kind, public: false, name: name, owner: state.me, members: mem, created: Date.now() };
+      if (m.group && grp) { ns.circle = grp.id; ns.sub = true; if (grp.married) ns.married = true; }   // inside the group (update-277)
       if (married) ns.married = true;
       if (m.kind === "chat") ns.messages = [];
       state.spaces.push(ns);
@@ -25079,7 +25125,7 @@ function renderThreadBody(s, t) {
     }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
       h("h3", { text: title }), h("p", { text: intro }),
-      nameIn ? h("label", { class: "field", for: "m-name" }, m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
+      nameIn ? h("label", { class: "field", for: "m-name" }, m.group ? (m.kind === "chat" ? "שם הצ'אט" : "שם הפורום") : m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
       h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
@@ -25092,17 +25138,21 @@ function renderThreadBody(s, t) {
 
   // the owner of a circle sees its members and may take one out; the database takes them out of the forum and the chat together
   function circleMembersModal() {
-    var s = space(ui.space), f = circleForum(s);
-    if (!f || f.owner !== state.me) return h("div", { class: "modal" }, h("p", { text: "הקבוצה לא נמצאה." }));
-    var err = h("div", { class: "err", "aria-live": "polite" });
+    var s = space(ui.space), sub = !!(s && s.sub), f = sub ? s : circleForum(s);
+    if (!f || f.owner !== state.me) return h("div", { class: "modal" }, h("p", { text: sub ? "המקום לא נמצא." : "הקבוצה לא נמצאה." }));
+    var err = h("div", { class: "err", "aria-live": "polite" }), what = f.kind === "chat" ? "הצ'אט" : "הפורום";
     function remove(id) {
-      function local() { [f, circleChat(f)].forEach(function (x) { if (x) x.members = x.members.filter(function (m) { return m !== id; }); }); save(); renderModal(); render(); toast(first(id) + " הוצא מהקבוצה"); }
+      // a place inside a group: the member leaves only it; from the group itself he leaves every place of the group (the database does the same)
+      function local() {
+        (sub ? [f] : [f, circleChat(f)].concat(circleSubs(f))).forEach(function (x) { if (x) x.members = x.members.filter(function (m) { return m !== id; }); });
+        save(); renderModal(); render(); toast(first(id) + (sub ? " הוצא מ" + what : " הוצא מהקבוצה"));
+      }
       if (!LIVE) { local(); return; }
       window.LADAAT_DB.circleRemove(f.id, id).then(local, function () { err.textContent = "ההסרה לא נשמרה. נסה שוב."; });
     }
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "חברי הקבוצה" },
-      h("h3", { text: "חברי הקבוצה ״" + f.name + "״" }),
-      h("p", { text: "מי שתוציא לא יראה עוד את הפורום ואת הצ'אט של הקבוצה. מה שכתב נשאר בהם." }),
+      h("h3", { text: sub ? "חברי " + what + " ״" + f.name + "״" : "חברי הקבוצה ״" + f.name + "״" }),
+      h("p", { text: sub ? "מי שתוציא לא יראה עוד את " + what + ". הוא נשאר בקבוצה. מה שכתב נשאר." : "מי שתוציא לא יראה עוד את הפורום ואת הצ'אט של הקבוצה, ולא את המקומות שבתוכה. מה שכתב נשאר בהם." }),
       h("ul", { class: "inner-admin" }, f.members.filter(function (id) { return id !== state.me; }).map(function (id) {
         return h("li", null, avatar(id, "sm"), h("b", { text: user(id).name }), h("span", { class: "spacer" }),
           h("button", { class: "act", type: "button", onclick: function () { remove(id); } }, "הוצאה מהקבוצה"));
@@ -25111,6 +25161,34 @@ function renderThreadBody(s, t) {
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "סגירה"),
         h("button", { class: "btn", type: "button", onclick: function () { ui.modal = { kind: "invite" }; renderModal(); } }, "+ צירוף חברים")));
+  }
+
+  // ---------- places inside a group (update-277, Moshe 17.12.2026) ----------
+  // the groups a private forum may move into: the forum's owner when he owns the group too, or the management; never into a group marked for
+  // the married when the forum is not. ok: every member of the forum is already in the group (nobody is added to a group by a move)
+  function groupsFor(s) {
+    if (!s || s.kind !== "forum" || s.public || s.fixed || s.circle || !circlesOn() || !(s.owner === state.me || isAdmin())) return [];
+    return state.spaces.filter(function (g) { return g.kind === "forum" && g.circle === g.id && !g.sub && !g.public && canSee(g) && g.id !== s.id && (isAdmin() || (g.owner === state.me && s.owner === state.me)) && (!g.married || s.married); })
+      .map(function (g) { var out = s.members.filter(function (m) { return g.members.indexOf(m) === -1; }); return { g: g, out: out }; });
+  }
+  function toGroupModal(m) {
+    var s = space(m.id), err = h("div", { class: "err", "aria-live": "polite" }), list = s ? groupsFor(s) : [];
+    if (!s || !list.length) return h("div", { class: "modal" }, h("p", { text: "אין קבוצה שאפשר להעביר אליה את הפורום." }));
+    function move(g) {
+      function local() { s.circle = g.id; s.sub = true; save(); ui.modal = null; render(); toast("הפורום עבר לקבוצה ״" + g.name + "״"); }
+      if (!LIVE) { local(); return; }
+      window.LADAAT_DB.moveToCircle(s.id, g.id).then(local, function (e) { err.textContent = e && /[א-ת]/.test(String(e.message || "")) ? e.message : "ההעברה לא נשמרה. נסה שוב."; });
+    }
+    return h("div", { class: "modal to-group", role: "dialog", "aria-modal": "true", "aria-label": "העברת הפורום לקבוצה" },
+      h("h3", { text: "העברת ״" + s.name + "״ לקבוצה" }),
+      h("p", { text: "הפורום יעמוד בתוך הקבוצה. מי שרואה אותו היום ימשיך לראות אותו, ואף אחד לא יצורף לקבוצה בגלל ההעברה." }),
+      h("ul", { class: "inner-admin to-group-list" }, list.map(function (x) {
+        return h("li", null, icon("people"), h("b", { text: x.g.name }), h("span", { class: "where", text: x.g.members.length + " חברים" }), h("span", { class: "spacer" }),
+          x.out.length ? h("span", { class: "where", title: x.out.map(function (id) { return user(id).name; }).join(", "), text: (x.out.length === 1 ? "חבר אחד בפורום אינו בקבוצה" : x.out.length + " חברים בפורום אינם בקבוצה") })
+            : h("button", { class: "btn", type: "button", onclick: function () { move(x.g); } }, "העברה לכאן"));
+      })),
+      err,
+      h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול")));
   }
 
   function aiSettings() {

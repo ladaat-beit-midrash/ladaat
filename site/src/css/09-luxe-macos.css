@@ -330,3 +330,15 @@ html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
 .sp-tile .unread-b { flex: none; }
 .sp-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); max-width: 560px; }
 .sp-empty p { margin: 0; color: var(--muted); line-height: 1.7; }
+
+/* a group with places inside it (update-277, Moshe 17.12.2026): one quiet row that opens; the group's forum, chat and the places opened in it stand under it, a little in, on a hairline */
+#side .grp-head { display: flex; align-items: center; gap: 2px; }
+#side .grp-head > .navitem { flex: 1; min-width: 0; }
+#side .grp-chev { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 28px; padding: 0; border: none; border-radius: var(--r-s); background: none; color: var(--muted); cursor: pointer; }
+#side .grp-chev:hover, #side .grp-chev:focus-visible { color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+#side .grp-chev .chev { width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(135deg); transition: transform .2s ease; }
+#side .grp.open > .grp-head .grp-chev .chev { transform: rotate(45deg); }
+#side .grp-list { margin: 1px 0 5px; margin-inline-start: 14px; padding: 0; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+#side .grp-list .navitem { font-size: .92em; }
+#side .grp-add { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0 1px; list-style: none; }
+@media (prefers-reduced-motion: reduce) { #side .grp-chev .chev { transition: none; } }

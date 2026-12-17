@@ -259,8 +259,12 @@
   // The database keeps their members in step; the page shows the circle as one place, with its forum and its chat
   function circlesOn() { return !LIVE || !!state.v57; }
   function circleForum(s) { return s && s.circle ? space(s.circle) : null; }
-  function circleChat(s) { var f = circleForum(s); return f ? state.spaces.find(function (x) { return x.circle === f.id && x.id !== f.id; }) : null; }
-  function circlePartner(s) { return !s || !s.circle ? null : s.circle === s.id ? circleChat(s) : circleForum(s); }
+  function circleChat(s) { var f = circleForum(s); return f ? state.spaces.find(function (x) { return x.circle === f.id && x.id !== f.id && !x.sub; }) : null; }
+  function circlePartner(s) { return !s || !s.circle || s.sub ? null : s.circle === s.id ? circleChat(s) : circleForum(s); }
+  // update-277: a group holds more places, forums and chats the owner opened inside it (s.sub, the same s.circle). Only its members see each
+  // one (space_members, as for every private place), so a member of the group who is not in a place does not have it in the list at all
+  function circleSubs(g) { return g ? state.spaces.filter(function (x) { return x.sub && x.circle === g.id && canSee(x); }) : []; }
+  function circleOf(s) { return s && s.circle ? space(s.circle) : null; }
   function myCircles() { return state.spaces.filter(function (s) { return s.circle && s.circle === s.id && canSee(s); }); }
   // the members of the circles the member opened: first in every list of people and in the feeds, and nobody else is hidden
   function favIds() {
