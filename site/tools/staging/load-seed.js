@@ -113,7 +113,7 @@ function build(measureIds) {
     return { i, id: measureIds && measureIds[i] || uid("m:" + i), name: MARK + name, email: "seed-" + String(i).padStart(3, "0") + DOMAIN, joined: NOW - (20 + rnd() * 190) * DAY };
   });
   for (const m of members) {
-    R.profiles.push({ id: m.id, name: m.name, email: m.email, bio: m.i < 3 ? "חבר לבדיקות עומס" : pick(BIO), is_admin: false, joined_at: iso(m.joined), learning_now: pick(LEARN),
+    R.profiles.push({ id: m.id, name: m.name, email: m.email, bio: m.i < 3 ? "חבר לבדיקות עומס" : pick(BIO), background: "לומד בקביעות, בבית המדרש ובחברותא.", is_admin: false, joined_at: iso(m.joined), learning_now: pick(LEARN),
       prefs: { ui: { toured: true, noTips: true, aboutSeen: true, aiToured: true }, ...(m.i < 3 ? { myDay: true } : {}) } });
     if (m.i >= 3) R.authUsers.push({ id: m.id, instance_id: "00000000-0000-0000-0000-000000000000", aud: "authenticated", role: "authenticated", email: m.email, email_confirmed_at: iso(m.joined), created_at: iso(m.joined), updated_at: iso(NOW), raw_app_meta_data: {}, raw_user_meta_data: {} });
   }
@@ -349,7 +349,7 @@ async function authAdmin(key, p, init = {}) {
   await insert("auth.users", ["id", "instance_id", "aud", "role", "email", "email_confirmed_at", "created_at", "updated_at", "raw_app_meta_data", "raw_user_meta_data"], R.authUsers);
   // the three made through the auth API already have their profile row (the sign-up trigger): it is replaced by the full one below
   await sql(STAGING, `begin; set local session_replication_role = replica; delete from public.profiles where id in (${mm.map((m) => q(m.id)).join(",")}); commit;`);
-  await insert("public.profiles", ["id", "name", "email", "bio", "is_admin", "joined_at", "learning_now", "prefs"], R.profiles);
+  await insert("public.profiles", ["id", "name", "email", "bio", "background", "is_admin", "joined_at", "learning_now", "prefs"], R.profiles);
   await insert("public.spaces", ["id", "kind", "is_public", "slug", "name", "owner", "fixed", "ai_enabled", "created_at"], R.spaces);
   await insert("public.space_members", ["space_id", "member_id", "added_at"], R.spaceMembers);
   await insert("public.threads", ["id", "space_id", "kind", "title", "author", "tags", "views", "created_at", "updated_at"], R.threads);
