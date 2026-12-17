@@ -22,7 +22,25 @@
       "Bash(ls*)",
       "Bash(mkdir*)",
       "Bash(wc*)",
-      "Bash(sleep*)"
+      "Bash(sleep*)",
+      "mcp__claude-code-remote__create_session",
+      "mcp__claude-code-remote__send_message",
+      "mcp__claude-code-remote__archive_session",
+      "mcp__claude-code-remote__list_sessions",
+      "mcp__claude-code-remote__get_session",
+      "mcp__claude-code-remote__list_events",
+      "mcp__claude-code-remote__set_session_title",
+      "mcp__claude-code-remote__send_later",
+      "mcp__claude-code-remote__subscribe_pr_activity",
+      "Bash(gh api*)",
+      "Bash(node -e *)",
+      "Bash(cat *)",
+      "Bash(grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(python3 *)",
+      "Bash(bash משרד/מנהל/*)",
+      "Bash(cd /home/user/ladaat*)"
     ]
   },
   "hooks": {
