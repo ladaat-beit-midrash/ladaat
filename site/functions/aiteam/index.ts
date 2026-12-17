@@ -148,6 +148,21 @@ Deno.serve(async (req) => {
     return json({ models: MODELS, openrouter: "any id ending in :free", cerebras_cap_usd: CEREBRAS_CAP_USD, gemini_daily: GEMINI_DAILY, spend });
   }
 
+  // speech to text for the office (Moshe 17.12.2026): one audio part (base64, up to ~20MB) to Groq's Whisper, Hebrew by default
+  if (q.action === "transcribe") {
+    const a = q as unknown as { audio?: string; name?: string; language?: string };
+    if (!a.audio) return json({ error: "no audio" }, 400);
+    const bin = Uint8Array.from(atob(a.audio), (c) => c.charCodeAt(0));
+    const fd = new FormData();
+    fd.append("file", new Blob([bin]), a.name || "part.mp3");
+    fd.append("model", "whisper-large-v3");
+    fd.append("language", a.language || "he");
+    fd.append("response_format", "text");
+    const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + env("GROQ_API_KEY") }, body: fd, signal: AbortSignal.timeout(140_000) });
+    const text = await r.text();
+    return json(r.ok ? { text } : { error: "groq " + r.status, detail: text.slice(0, 300) }, r.ok ? 200 : 502);
+  }
+
   // the ids each provider serves right now (costs nothing), to keep MODELS true
   if (q.action === "provider-models") {
     const get = async (url: string, headers: Record<string, string>) => {
