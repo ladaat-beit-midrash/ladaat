@@ -82,6 +82,7 @@ async function pageAs(role, opts = {}) {
   // which request failed (the console line itself does not say): kept beside the errors for the report
   page.failed = [];
   page.on("response", (r) => { if (r.status() >= 400) page.failed.push(r.status() + " " + r.request().method() + " " + r.url().replace(/^https:\/\/[^/]+/, "").split("?")[0]); });
+  if (opts.beforeGoto) await opts.beforeGoto(page);
   await page.goto(STAGING_URL + (opts.hash || ""), { waitUntil: "domcontentloaded" });
   // signed in = the side bar has its lists. Once in a few deploys the page stood for the whole minute and passed on a second try (the manager,
   // 14.12.2026): the wait is now 40 s, then one reload and 40 s more, and a page that still did not open says which screen it stood on

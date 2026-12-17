@@ -1095,6 +1095,13 @@
       edited_at: ISO(p.edited), deleted: !!p.deleted, deleted_by: p.deletedBy || null, created_at: ISO(p.ts),
       ...(hasV98 ? { mood: p.mood || null, heart: p.heart ? String(p.heart).slice(0, 240) : null } : {}) };
   }
+  // the simchas already shown: the page's list and the one the database holds, joined. A page that is old, or came from another device, wrote
+  // its own shorter list over it, and a greeting already answered came back (Moshe 17.12.2026)
+  function seenUnion(mine, me) {
+    var p = raw && raw.profiles && raw.profiles.get(me), theirs = (p && p.prefs && p.prefs.ui && p.prefs.ui.simchasSeen) || [], out = mine.slice();
+    theirs.forEach(function (x) { if (out.indexOf(x) === -1) out.push(x); });
+    return out;
+  }
   function rowsOf(st) {
     var me = st.me, isAdmin = !!(st.users.find(function (u) { return u.id === me; }) || {}).admin;
     var out = [];   // [table, id, row, how]  how: upsert | update | insertOnly
@@ -1106,7 +1113,7 @@
       var pr = Object.assign({}, st.prefs[u.id] || {});
       if (st.v44) delete pr.saved;   // bookmarks live in their own private table now
       if (u.id === me) pr.ui = { toured: !!st.toured[me], noTips: !!st.noTips[me], aboutSeen: !!st.aboutSeen[me], tips: st.tips[me] || {}, notesSeen: st.notesSeen[me] || null,
-        simchasSeen: (st.simchasSeen || {})[me] || [], aiToured: !!(st.aiToured || {})[me] };
+        simchasSeen: seenUnion((st.simchasSeen || {})[me] || [], me), aiToured: !!(st.aiToured || {})[me] };
       var row = { name: u.name, title: u.title || "", bio: u.bio || "", background: u.background || "", photo_url: u.photo || null, prefs: pr };
       // "לומד כעת" and leaving the rankings are each member's own; written only once the database has them (update-28)
       if (u.id === me && st.v28) { row.learning_now = String(u.learningNow || "").slice(0, 60); row.no_rank = !!u.noRank; }
@@ -1320,6 +1327,8 @@
     reaction: function (postId, emoji, on) {
       return { table: "reactions", id: postId + "|" + meNow + "|" + emoji, row: { post_id: postId, member_id: meNow, emoji: emoji }, how: on ? "insertOnly" : "delete" };
     },
+    // "ברוך הבא!" / "מזל טוב!" (simcha_wishes): the member's own wish, one row for each simcha
+    wish: function (simchaId) { return { table: "simcha_wishes", id: simchaId + "|" + meNow, row: { simcha_id: simchaId, member_id: meNow }, how: "insertOnly" }; },
     read: function (key, ms) {
       var dbk = key.replace(/^s:(.+)$/, function (_, id) { return "s:" + spaceDbId(id); });
       return { table: "reads", id: meNow + "|" + dbk, row: { member_id: meNow, key: dbk, read_at: ISO(ms) }, how: "upsert" };
