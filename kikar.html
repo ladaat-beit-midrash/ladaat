@@ -5372,6 +5372,11 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 .help-line .help-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .help-line .help-open:hover { color: var(--accent); }
 .help-line .score { font-family: var(--f-display); font-size: .84rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
+/* "צפייה בלבד" (update-275): one quiet line in place of the box for writing; the buttons that write are not shown. The database refuses the writes itself. */
+.ro-note { margin: 0; padding: 14px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+body.ro #pub, body.ro .side-add, body.ro .nav-ai, body.ro .nav-credits, body.ro .ai-toggle, body.ro .bug-flag, body.ro .follow-btn, body.ro .week-btn,
+body.ro .save-btn, body.ro .add-tag, body.ro .like-btn, body.ro .act-reply, body.ro .ml-add-btn, body.ro .lx-quote, body.ro .bub-reply, body.ro .bub-quote, body.ro .bub-more { display: none !important; }
+body.ro .react, body.ro .reactions .on { pointer-events: none; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -8281,6 +8286,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       state.me = null; document.getElementById("dock").replaceChildren(); renderGate(gate); renderModal(); return;
     }
     gate.hidden = true; gate.replaceChildren();
+    roSync();   // "צפייה בלבד" (update-275): a class on the page, so the write buttons stay hidden whatever draws them
     // drafts belong to the person and survive reloads: ui.drafts is their saved draft box
     state.drafts = state.drafts || {};
     ui.drafts = state.drafts[state.me] = state.drafts[state.me] || {};
@@ -10579,8 +10585,8 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
-    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
-      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__readonly" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__readonly" ? renderReadOnlyAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
     }
     if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
@@ -13724,7 +13730,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
     ui.pubSpace = sp.id; ui.newKind = kind || "thread"; ui.pubDest = null; ui.pubSub = null; (ui.pubSlots = ui.pubSlots || {})[sp.id] = slot;
     if (ui.space === "__publish") renderMain(); else go("__publish");
   }
-  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
+  function openPublish(sid, kind) { if (isReadOnly()) return; ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
   // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
   // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
   var PUB_DESTS = [["open", "בית המדרש", "book", "הפורום הפתוח לכולם"], ["chat", "הצ'אט", "chat", "הצ'אט הפתוח"], ["pforum", "פורום פרטי", "people", "לחבורה שלך"],
@@ -13780,6 +13786,7 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
       DRAFTS_LIST && myPref("drafts") && (dest === "open" || dest === "insp" || dest === "topic" || dest === "pforum") ? draftsPanel("general") : null);
   }
   function renderPublish() {
+    if (isReadOnly()) return h("div", { class: "main publish-page" }, h("div", { class: "panel" }, roNote()));
     if (navOn()) return renderPublishNav();
     var choices = state.spaces.filter(function (s) { return s.kind === "forum" && canSee(s); });
     var s = space(ui.pubSpace) && canSee(space(ui.pubSpace)) && space(ui.pubSpace).kind === "forum" ? space(ui.pubSpace) : space("general");
@@ -15524,24 +15531,25 @@ function renderThreadBody(s, t) {
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
     // Moshe 12.11.2026: "השב" and the like stand at rest; quoting and keeping (.sec) come up with the message under the pointer or in focus
+    var ro = isReadOnly();   // "צפייה בלבד" (update-275): no like, reply, quote, edit or saving; the copying and the unread mark stay
     return h("div", { class: "acts" },
       chips,
       // the like first, at the right, and "השב" after it (Moshe 22.11.2026)
-      p.author === state.me ? null : likeButton(p, likedMe),
-      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
+      p.author === state.me || ro ? null : likeButton(p, likedMe),
+      ro ? null : h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
       h("span", { class: "sec" },
-      h("button", { class: "act", type: "button",
+      ro ? null : h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
       // one's own message: "עריכה" in the row itself, beside "השב" and "ציטוט" (Israel 1.12.2026; Moshe approved, 6.12): there is no like
       // on one's own message, so the row is no longer. Editing another's message (the management) stays in ⋯
-      p.author === state.me && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
+      p.author === state.me && !p.pending && !ro ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
       // the simplification scan (12.11.2026): on hover only "השב", the like and the quote; link, saving, unread and editing wait in ⋯
       moreMenu(p, [
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
       p.pending ? null : h("button", { class: "act", type: "button", title: "העתקת ההודעה כטקסט נקי, עם שם הכותב והקישור אליה", onclick: function () { copyMessage(p); renderMain(); } }, icon("copy"), "העתקת הודעה"),
-      t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
-      t && !p.pending && p.author !== AI ? laterBtn(t, p) : null,
+      t && !p.pending && p.author !== AI && !ro ? saveBtn(t, p) : null,
+      t && !p.pending && p.author !== AI && !ro ? laterBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
         markUnread("t:" + t.id, p.ts - 1);
@@ -16252,6 +16260,7 @@ function renderThreadBody(s, t) {
   }
 
   function composer(s, t, inDock) {
+    if (isReadOnly()) return roNote();   // "צפייה בלבד" (update-275): one quiet line where the box would be
     var key = t ? t.id : s.id;
     var id = "reply-" + key;
     var rep = ui.reply[key];
@@ -19667,6 +19676,7 @@ function renderThreadBody(s, t) {
         K("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
         K("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", function () { go("__inner"); }),
         K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57),
+        K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
         K("מתי כל חבר היה באתר", "30 הימים האחרונים, יום אחר יום. מתעדכן בכל פתיחה", function () { presenceData = null; go("__presence"); }, 0, LIVE)]),
@@ -27222,6 +27232,48 @@ function renderThreadBody(s, t) {
     return h("div", { class: "row lock-offer" },
       h("span", { class: "sub", text: "במחשב משותף אפשר לנעול את לדעת בקוד, כך שרק אתה תיכנס כאן." }),
       h("button", { class: "act", type: "button", onclick: function () { ui.lockForm = "on"; ui.lockMsg = ""; renderMain(); setTimeout(function () { var r = document.getElementById("lock-pref"); if (r) r.scrollIntoView({ block: "center", behavior: STILL ? "instant" : "smooth" }); var i = document.querySelector("#lock-form input"); if (i) i.focus({ preventScroll: true }); }, 40); } }, "נעילה בקוד"));
+  }
+  // ---------- "צפייה בלבד" (update-275, Moshe 17.12.2026) ----------
+  // A member the management marked as view-only reads everything he may read and writes nothing: the database refuses every write of his
+  // (a trigger on each table, and the buckets), and עוזר AI and the purchase refuse him too. This part only keeps the page quiet about it: the
+  // write buttons are not shown (the class "ro" on the page, css/24-read-only.css), and where a box for writing would stand there is one quiet line.
+  // His own settings (preferences, photo) and "read" marks still work.
+  function isReadOnly() { var u = state && state.me ? user(state.me) : null; return !!(u && u.readOnly); }
+  function roNote() { return h("p", { class: "ro-note", text: "החשבון שלך פתוח לצפייה" }); }
+  // the buttons that have no class of their own to hide by are found by their words; the page draws and redraws them in many places, so one observer
+  // looks again at whatever changed (only while the member is view-only)
+  var RO_WORDS = /^[+＋]?\s*(כתיבה חדשה|פרסום תוכן חדש|פתיחת דיון|דיון חדש|מאמר חדש|כתיבת השראה|פורום חדש|שיחה חדשה|מפגש חדש|סקר חדש|בקשת חברותא|מציאת חברותא|חברותא חדשה|אני מחפש חברותא|פנייה בשיחה פרטית|✦ הכנת דף מקורות|הכנת דף מקורות|לכתיבה חדשה|קבוצה חדשה|פנייה להנהלה|שליחת פנייה|יצירת קבוצה|עזר לי|לא עזר|השב|לייק|בריונות|ישר-כוח|חיוך|וואו|עצוב)$/;
+  var roSeen = null, roQueued = false;
+  function roPass() {
+    roQueued = false;
+    if (!isReadOnly()) return;
+    Array.prototype.forEach.call(document.querySelectorAll("button:not([data-ro]), [role='button']:not([data-ro])"), function (b) {
+      if (RO_WORDS.test((b.textContent || "").replace(/\s+/g, " ").trim()) || RO_WORDS.test(b.getAttribute("aria-label") || "") || RO_WORDS.test(b.title || "")) { b.setAttribute("data-ro", "x"); b.hidden = true; b.style.display = "none"; }
+    });
+  }
+  function roLater() { if (!roQueued) { roQueued = true; (window.requestAnimationFrame || setTimeout)(roPass); } }
+  function roSync() {
+    var on = isReadOnly();
+    document.body.classList.toggle("ro", on);
+    if (on && !roSeen && window.MutationObserver) { roSeen = new MutationObserver(roLater); roSeen.observe(document.body, { childList: true, subtree: true }); }
+    if (on) roLater();
+  }
+  // the management: one switch beside every member
+  function renderReadOnlyAdmin() {
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "צפייה בלבד" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }));
+    var legend = h("p", { class: "legend", text: "חבר שמסומן כאן קורא כל מה שהיה רשאי לקרוא, ולא כותב: לא הודעות ותגובות, לא סימונים ומעקב, לא פורומים והזמנות, ולא בקשות לעוזר AI. ההגדרות האישיות שלו, התמונה וסימון ״נקרא״ ממשיכים לעבוד. הוא רואה שורה שקטה אחת: ״החשבון שלך פתוח לצפייה״. החסימה נעשית בשרת." });
+    return h("div", { class: "main" }, head, legend,
+      h("div", { class: "panel" }, h("ul", { class: "inner-admin" }, state.users.filter(function (u) { return !u.admin && !u.removed; }).map(function (u) {
+        var box = h("input", { type: "checkbox", checked: !!u.readOnly, "aria-label": "צפייה בלבד: " + u.name, onchange: function (e) {
+          u.readOnly = !!e.target.checked;
+          adminLog((u.readOnly ? "העביר לצפייה בלבד את " : "החזיר הרשאת כתיבה ל") + u.name);
+          save(); renderMain(); toast(u.readOnly ? u.name + " בצפייה בלבד" : u.name + " חוזר לכתוב");
+        } });
+        return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null, h("span", { class: "spacer" }),
+          h("label", { class: "pref", style: "padding:0" }, box, h("span", { text: "צפייה בלבד" })));
+      }))));
   }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {

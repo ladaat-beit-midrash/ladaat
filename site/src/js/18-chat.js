@@ -546,6 +546,7 @@
   }
 
   function composer(s, t, inDock) {
+    if (isReadOnly()) return roNote();   // "צפייה בלבד" (update-275): one quiet line where the box would be
     var key = t ? t.id : s.id;
     var id = "reply-" + key;
     var rep = ui.reply[key];

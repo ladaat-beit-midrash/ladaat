@@ -389,24 +389,25 @@
     var key = t ? t.id : s.id;
     var likedMe = (r["👍"] || []).indexOf(state.me) !== -1;
     // Moshe 12.11.2026: "השב" and the like stand at rest; quoting and keeping (.sec) come up with the message under the pointer or in focus
+    var ro = isReadOnly();   // "צפייה בלבד" (update-275): no like, reply, quote, edit or saving; the copying and the unread mark stay
     return h("div", { class: "acts" },
       chips,
       // the like first, at the right, and "השב" after it (Moshe 22.11.2026)
-      p.author === state.me ? null : likeButton(p, likedMe),
-      h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
+      p.author === state.me || ro ? null : likeButton(p, likedMe),
+      ro ? null : h("button", { class: "act act-reply", type: "button", onclick: function () { startReply(key, p, false); } }, icon("reply"), "השב"),
       h("span", { class: "sec" },
-      h("button", { class: "act", type: "button",
+      ro ? null : h("button", { class: "act", type: "button",
         onmousedown: function () { captureSel(p.id); },
         onclick: function () { startReply(key, p, true); } }, icon("quote"), "ציטוט"),
       // one's own message: "עריכה" in the row itself, beside "השב" and "ציטוט" (Israel 1.12.2026; Moshe approved, 6.12): there is no like
       // on one's own message, so the row is no longer. Editing another's message (the management) stays in ⋯
-      p.author === state.me && !p.pending ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
+      p.author === state.me && !p.pending && !ro ? h("button", { class: "act", type: "button", onclick: function () { ui.editing = p.id; ui.more = null; renderMain(); } }, icon("edit"), "עריכה") : null,
       // the simplification scan (12.11.2026): on hover only "השב", the like and the quote; link, saving, unread and editing wait in ⋯
       moreMenu(p, [
       h("button", { class: "act", type: "button", title: "העתקת קישור ישיר להודעה", onclick: function () { copyLink(p); renderMain(); } }, icon("link"), "קישור"),
       p.pending ? null : h("button", { class: "act", type: "button", title: "העתקת ההודעה כטקסט נקי, עם שם הכותב והקישור אליה", onclick: function () { copyMessage(p); renderMain(); } }, icon("copy"), "העתקת הודעה"),
-      t && !p.pending && p.author !== AI ? saveBtn(t, p) : null,
-      t && !p.pending && p.author !== AI ? laterBtn(t, p) : null,
+      t && !p.pending && p.author !== AI && !ro ? saveBtn(t, p) : null,
+      t && !p.pending && p.author !== AI && !ro ? laterBtn(t, p) : null,
       // "סימון כלא נקרא" on a message: it and what comes after it are unread again, and the discussion waits in "לא נקראו"
       t && !p.pending && p.author !== state.me ? h("button", { class: "act", type: "button", title: "ההודעה, וכל מה שאחריה, יחזרו ל״לא נקראו״ שבסרגל הצד", onclick: function () {
         markUnread("t:" + t.id, p.ts - 1);

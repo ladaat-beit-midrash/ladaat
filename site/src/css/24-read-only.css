@@ -1,0 +1,5 @@
+/* "צפייה בלבד" (update-275): one quiet line in place of the box for writing; the buttons that write are not shown. The database refuses the writes itself. */
+.ro-note { margin: 0; padding: 14px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+body.ro #pub, body.ro .side-add, body.ro .nav-ai, body.ro .nav-credits, body.ro .ai-toggle, body.ro .bug-flag, body.ro .follow-btn, body.ro .week-btn,
+body.ro .save-btn, body.ro .add-tag, body.ro .like-btn, body.ro .act-reply, body.ro .ml-add-btn, body.ro .lx-quote, body.ro .bub-reply, body.ro .bub-quote, body.ro .bub-more { display: none !important; }
+body.ro .react, body.ro .reactions .on { pointer-events: none; }
