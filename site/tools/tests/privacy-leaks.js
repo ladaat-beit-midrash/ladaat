@@ -412,7 +412,19 @@ async function hiddenAsker() {
   // an outside visitor: no table, no id
   const an = await fetch(L.SB + "/rest/v1/post_askers?select=*", { headers: { apikey: L.anonKey() } }).then((r) => r.text()).catch(() => "");
   if (an.includes(M) || an.includes(S)) leak("anon", "בלי לציין את שמי", "מבקר מבחוץ קיבל מזהה מ-post_askers");
-  return 5;
+  // the delete (ai_post_delete): the asker only (through post_askers) or management. asked_by is empty here, so "asked_by = me" is NULL, and NOT NULL
+  // let any member who sees the place delete the answer (found in the review of 17.12.2026); the same for an AI message that has no asker at all
+  const delBy = async (who, hidden) => {
+    const body = `do $$ declare r text; begin ${setup} ` + (hidden ? "" : `update posts set asked_hidden = false where id = '${P}'; delete from post_askers where post_id = '${P}'; `) +
+      `perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', 'authenticated')::text, true); set local role authenticated; ` +
+      `begin perform public.ai_post_delete('${P}'); r := 'DELETED'; exception when others then r := 'REFUSED'; end; raise exception 'RESULT=%', r; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT=") + 7).split("\\n")[0].trim() : "error: " + s.slice(0, 140); }
+  };
+  const dS = await delBy(S, true), dM = await delBy(M, true), dN = await delBy(S, false);
+  if (!dS.startsWith("REFUSED")) leak("single", "בלי לציין את שמי · מחיקה", "חבר זר מחק תשובה מוסתרת של אחר (" + dS.slice(0, 60) + ")");
+  if (!dM.startsWith("DELETED")) leak("staging", "בלי לציין את שמי · מחיקה", "המבקש לא מחק את התשובה שלו (" + dM.slice(0, 60) + ")");
+  if (!dN.startsWith("REFUSED")) leak("single", "בלי לציין את שמי · מחיקה", "חבר מחק הודעת AI שאין לה מבקש (" + dN.slice(0, 60) + ")");
+  return 8;
 }
 
 // ---------- 1f. "עד איפה כל אחד קרא" in a group chat (Moshe 27.11.2026, 18-chat.js readDots) ----------

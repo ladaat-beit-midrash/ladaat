@@ -1,5 +1,7 @@
 -- ביטול update-274: הפונקציות חוזרות לנוסח של 261, 251 ו-236, והטבלה והעמודה נמחקות.
 -- לפני הביטול: הודעות שנשמרו עם asked_by ריק יישארו בלי מבקש (אפשר לשחזר מ-post_askers לפני המחיקה).
+-- זהירות (ביקורת אבטחה 17.12): השורה הראשונה למטה מחזירה את asked_by של כל מי שביקש ״בלי לציין את שמי״, ואז הוא גלוי לכולם שוב.
+-- לביטול שלא חושף שמות: למחוק אותה לפני ההרצה (המבקשים המוסתרים לא יוכלו אז למחוק את התשובה שלהם). זו החלטה של משה.
 update public.posts p set asked_by = a.member_id from public.post_askers a where a.post_id = p.id and p.asked_by is null;
 create or replace function public.married_blocked_thread(t uuid) returns boolean
 language sql stable security definer set search_path = public as $$

@@ -1,7 +1,10 @@
+-- privacy-review: מחלקת אבטחה, 17.12.2026
 -- update-274: ״בלי לציין את שמי״ (משה, 16.12.2026), הסתרה אמיתית. לאתר הניסיון בלבד.
 -- הודעת עוזר AI שהמבקש ביקש שלא יצוין שמו נשמרת עם asked_by ריק ו-asked_hidden = true. המבקש נשמר בטבלה פרטית post_askers,
 -- שרק הוא עצמו קורא (RLS). הפונקציות שבדקו את asked_by קוראות גם משם: בדיקת הנשואים (251 ו-261) ומחיקת הודעת AI (236).
 -- כך השם לא מגיע לדפדפן של חבר אחר, והאיסור לערבב נשואים ושאינם נשואים לא נחלש.
+-- ביקורת אבטחה 17.12: ב-ai_post_delete התנאי ״asked_by = auth.uid()״ נותן NULL כש-asked_by ריק, ו-NOT NULL לא עוצר: כל חבר שרואה את המקום היה מוחק
+-- תשובה מוסתרת. עכשיו coalesce(..., false), והמחיקה רק למבקש (מ-post_askers) או למנהל.
 alter table public.posts add column if not exists asked_hidden boolean not null default false;
 
 create table if not exists public.post_askers (
@@ -54,14 +57,11 @@ begin
   select id, space_id, by_ai, asked_by into r from posts where id = p_id;
   if not found then return true; end if;   -- already gone
   if not r.by_ai then raise exception 'not an AI post' using errcode = '42501'; end if;
-  if not (r.asked_by = auth.uid() or exists (select 1 from post_askers a where a.post_id = p_id and a.member_id = auth.uid()) or public.is_admin()) then raise exception 'not yours' using errcode = '42501'; end if;
+  if not (coalesce(r.asked_by = auth.uid(), false) or exists (select 1 from post_askers a where a.post_id = p_id and a.member_id = auth.uid()) or coalesce(public.is_admin(), false)) then raise exception 'not yours' using errcode = '42501'; end if;
   if not public.can_see_space(r.space_id) then raise exception 'not your place' using errcode = '42501'; end if;
   delete from posts where id = p_id;
   return true;
 end $$;
-revoke all on function public.ai_post_delete(uuid) from public, anon;
-grant execute on function public.ai_post_delete(uuid) to authenticated;
-
 revoke all on function public.ai_post_delete(uuid) from public, anon;
 grant execute on function public.ai_post_delete(uuid) to authenticated;
 
