@@ -36,6 +36,11 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
   try {
     await repointLive();
   } catch (e) { results.push({ s: "live-refs", bad: 1, first: "pointing the functions at staging failed: " + e.message.slice(0, 100) }); }
+  // update-248 cannot run again on staging (profile_private's return type has moved on, so it stops before its grants), and the updates before it
+  // (85, 93...) give prefs and is_inner back to every member: privacy-leaks.js then reports 2 leaks that live does not have (17.12.2026). Its grants alone, again
+  try {
+    await sql(STAGING, "begin; revoke select on public.profiles from anon, authenticated; grant select (id, name, title, bio, background, photo_url, is_admin, joined_at, learning_now, no_rank, removed_at, removed_by) on public.profiles to anon, authenticated; commit;");
+  } catch (e) { results.push({ s: "profiles-grants", bad: 1, first: "restoring the profiles grants failed: " + e.message.slice(0, 100) }); }
   const failed = results.filter((x) => x.bad);
   const line = "- " + stamp + " · " + (failed.length ? "**נכשל** · " + failed.map((x) => x.s + ": " + x.first).join("; ") : "עבר") +
     " · " + SUITES.length + " חבילות (" + SUITES.join(", ") + "), ו-" + again.length + " עדכונים (57 ומעלה) הורצו שוב\n";
