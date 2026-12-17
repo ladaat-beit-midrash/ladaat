@@ -1975,6 +1975,8 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .bj-grid li button:hover { color: var(--accent); }
 .since-join { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; color: var(--muted); font-size: .82rem; }
 .since-join::before, .since-join::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* a discussion imported from outside (update-276): one quiet line under the title */
+.imp-note { margin: 2px 0 10px; color: var(--muted); font-size: .82rem; }
 
 /* "מתי כל חבר היה באתר" in the management (update-246) */
 .presence .pr-grid { display: grid; gap: 4px 3px; align-items: center; margin: 14px 0; overflow-x: auto; }
@@ -6835,9 +6837,11 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // "חדש" is only what was written since the member joined (update-245, Moshe 26.11.2026): what came before waits quietly in
   // "מה שנלמד לפני שהצטרפת" (beforeJoinPanel), with no count. A member who joined at the start feels no change
   function joinedTs() { var u = state && state.me ? me() : null; return (u && u.joined) || 0; }
-  function readTs(key) { return Math.max((state.reads[state.me] || {})[key] || 0, joinedTs()); }
+  // a discussion imported from outside (update-276) carries its original dates, from before the member joined: for it only the read mark counts
+  function importedKey(key) { var t = /^t:/.test(key) ? thread(key.slice(2)) : null; return !!(t && t.imported); }
+  function readTs(key) { var r = (state.reads[state.me] || {})[key] || 0; return importedKey(key) ? r : Math.max(r, joinedTs()); }
   // a discussion from before the member joined that he never opened
-  function beforeJoin(t) { var j = joinedTs(); return !!(j && t && t.ts < j && !(state.reads[state.me] || {})["t:" + t.id]); }
+  function beforeJoin(t) { var j = joinedTs(); return !!(j && t && !t.imported && t.ts < j && !(state.reads[state.me] || {})["t:" + t.id]); }
   function seenTs(key) { return Object.prototype.hasOwnProperty.call(ui.seen, key) ? ui.seen[key] : readTs(key); }
   function markRead(key) { var at = Date.now(); (state.reads[state.me] = state.reads[state.me] || {})[key] = at; saveDirect(function () { return [window.LADAAT_DB.rows.read(key, at)]; }); }
   // "סימון כלא נקרא": the read mark goes back to just before the message (ts), and leaving the page must not mark it read again (leaveRead)
@@ -14302,7 +14306,7 @@ function renderThreadBody(s, t) {
     }
     // a discussion that began before the member joined: a thin line where "since you joined" starts (update-245, Moshe 26.11.2026)
     var jts = newMember() ? joinedTs() : 0;
-    if (jts && t.ts < jts) {
+    if (jts && t.ts < jts && !t.imported) {
       var cut = list.findIndex(function (el) { var a = el && el.nodeType === 1 ? (/^post-/.test(el.id || "") ? el : el.querySelector && el.querySelector("article[id^=post-]")) : null, q = a && byId[a.id.slice(5)]; return q && q.ts > jts; });
       if (cut > 0) list.splice(cut, 0, h("div", { class: "since-join", role: "separator", text: "מאז שהצטרפת" }));
     }
@@ -14320,6 +14324,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "thread-title" },
         h("h2", { text: t.title }),
         behindEl(t),
+        t.imported ? h("p", { class: "imp-note", text: t.imported }) : null,
         h("div", { class: "row th-meta" },
           t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
           isArticle ? h("span", { class: "lbl", style: "color:var(--gilt)", text: "מאמר לדיון" }) : null,
