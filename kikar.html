@@ -9262,7 +9262,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     // forums and chats opened in it, which this member is in (circleSubs). Closed, the row carries what is unread in all of them. The owner has
     // two small buttons at the end of the list, "פורום חדש" and "צ'אט חדש", which open a place inside this group
     function groupBlock(g) {
-      var c = circleChat(g), key = "grp-" + g.id, places = [g].concat(c && canSee(c) ? [c] : [], circleSubs(g));
+      var c = circleChat(g), key = "grp-" + g.id, subs = circleSubs(g);
+      // the forums first (the group's own, then the ones opened in it), then the chats
+      var places = [g].concat(subs.filter(function (x) { return x.kind === "forum"; }), c && canSee(c) ? [c] : [], subs.filter(function (x) { return x.kind === "chat"; }));
       var here = places.some(function (p) { return p.id === ui.space; }), open = !foldShut[key] && (here || foldOpen(key));
       var total = places.reduce(function (a, p) { return a + (spaceNew(p) || 0); }, 0);
       function toggle() { foldSave(key, !open); renderSide(); }
