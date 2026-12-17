@@ -46,7 +46,11 @@ const F = {
   closedTagT: ID(70), closedTagP: ID(71),
   sdraft: ID(80), notice: ID(90),
   aiForum: ID(100), aiForumT: ID(101), aiForumP: ID(102), aiForumA: ID(103),
+  // places inside a group (update-277): the single member is in the group, in none of these
+  subForum: ID(112), subT: ID(113), subP: ID(114), subChat: ID(115), subChatP: ID(116),
 };
+// the group itself (its forum and chat): the single member is in it, so it is open to him and is not among the closed content
+const G2 = ID(110), G2C = ID(111);
 const IDS = Object.values(F);
 // the general forum ("בית המדרש") of staging, found by its slug when the run starts (generalSpace): a restore from the live backup gives it
 // the live id, and the fixed one (0f19b7f3) was gone, so making the closed content failed and the run stopped on a timeout (6.12.2026)
@@ -99,6 +103,14 @@ async function fixtures() {
     members(F.circle, [ppl.admin, ppl.married]), members(F.circleChat, [ppl.admin, ppl.married]),
     thread(F.circleT, F.circle, MARK + "-CIRCLETITLE"), post(F.circleP, F.circle, F.circleT, MARK + "-CIRCLE message in a circle's forum"),
     post(F.circleChatP, F.circleChat, null, MARK + "-CIRCLECHAT message in a circle's chat"),
+    // a group the single member belongs to, with a forum and a chat inside it that he is not in (update-277: who sees a place is who is in it)
+    space(G2, "forum", "קבוצה פתוחה לבדיקה", "circle=" + q(G2)), space(G2C, "chat", "קבוצה פתוחה לבדיקה", "circle=" + q(G2)),
+    members(G2, [ppl.admin, ppl.married, ppl.single]), members(G2C, [ppl.admin, ppl.married, ppl.single]),
+    `insert into spaces (id, kind, is_public, name, owner, circle, circle_sub) values (${q(F.subForum)}, 'forum', false, ${q(MARK + "-SUBFORUMNAME")}, ${A}, ${q(G2)}, true) on conflict (id) do nothing;`,
+    `insert into spaces (id, kind, is_public, name, owner, circle, circle_sub) values (${q(F.subChat)}, 'chat', false, ${q(MARK + "-SUBCHATNAME")}, ${A}, ${q(G2)}, true) on conflict (id) do nothing;`,
+    members(F.subForum, [ppl.admin, ppl.married]), members(F.subChat, [ppl.admin, ppl.married]),
+    thread(F.subT, F.subForum, MARK + "-SUBTITLE"), post(F.subP, F.subForum, F.subT, MARK + "-SUB message in a forum inside a group"),
+    post(F.subChatP, F.subChat, null, MARK + "-SUBCHAT message in a chat inside a group"),
     space(F.group, "chat", MARK + "-GROUPNAME"), members(F.group, [ppl.admin, ppl.married, third]),
     post(F.groupP, F.group, null, MARK + "-GROUP message in a group chat"),
     thread(F.marriedT, GEN, MARK + "-MARRIEDTITLE", "{לנשואים}"), post(F.marriedP, GEN, F.marriedT, MARK + "-MARRIEDTAG message for the married"),
@@ -358,7 +370,7 @@ async function shareOffers() {
 // is not blind. Only the ids come back in the error (sql() cuts it at 400 characters)
 async function myRecent() {
   const S = (await L.session("single")).id, M = (await L.session("married")).id;
-  const closed = [[F.forumT, F.forum], [F.marriedT, GEN], [F.closedTagT, GEN], [F.marriedSpaceT, F.marriedSpace], [F.circleT, F.circle]];
+  const closed = [[F.forumT, F.forum], [F.marriedT, GEN], [F.closedTagT, GEN], [F.marriedSpaceT, F.marriedSpace], [F.circleT, F.circle], [F.subT, F.subForum]];
   const rd = (who, t) => `insert into reads (member_id, key, read_at) values ('${who}', 't:${t}', now()) on conflict (member_id, key) do update set read_at = now();`;
   const wr = (n, sp, t) => `insert into posts (id, space_id, thread_id, author, text) values ('${ID(n)}', '${sp}', '${t}', '${S}', 'x');`;
   const setup = `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(950)}', '${GEN}', 'thread', 'כתב 950', '${S}', '{}'), ('${ID(952)}', '${GEN}', 'thread', 'קרא 952', '${S}', '{}'); ` +
@@ -492,9 +504,9 @@ async function functions(who, call) {
     where n.nspname = 'public' and p.prokind = 'f' and p.prorettype <> 'trigger'::regtype and p.provolatile in ('s', 'i')
       and has_function_privilege('${who === "anon" ? "anon" : "authenticated"}', p.oid, 'EXECUTE')`);
   let n = 0, skipped = [];
-  const idsFor = (name) => /thread|^t$/.test(name) ? [F.forumT, F.marriedT, F.circleT, F.closedTagT, F.marriedSpaceT]
-    : /post|^p$|pid/.test(name) ? [F.forumP, F.dmP, F.aichatP, F.marriedP, F.closedTagP]
-    : /space|^s$/.test(name) ? [F.forum, F.dm, F.aichat, F.circle, F.group, F.marriedSpace]
+  const idsFor = (name) => /thread|^t$/.test(name) ? [F.forumT, F.marriedT, F.circleT, F.closedTagT, F.marriedSpaceT, F.subT]
+    : /post|^p$|pid/.test(name) ? [F.forumP, F.dmP, F.aichatP, F.marriedP, F.closedTagP, F.subP, F.subChatP]
+    : /space|^s$/.test(name) ? [F.forum, F.dm, F.aichat, F.circle, F.group, F.marriedSpace, F.subForum, F.subChat]
     : /^d$|draft/.test(name) ? [F.sdraft] : [F.forumP, F.forumT, F.forum];
   for (const fn of fs) {
     const params = fn.args ? fn.args.split(/,\s*/).map((a) => a.trim()).filter((a) => !/^OUT /.test(a)).map((a) => { const m = /^(?:IN )?(\w+)\s+(.+)$/.exec(a); return m ? { name: m[1], type: m[2].replace(/ DEFAULT.*$/, "") } : null; }) : [];
