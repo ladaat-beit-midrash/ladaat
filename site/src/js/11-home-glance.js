@@ -573,9 +573,16 @@
             mine && n ? h("span", { class: "sim-wishers", text: "איחלו: " + s.wishes.map(function (id) { return user(id).name; }).join(", ") }) : null),
           mine ? null : done ? h("span", { class: "sim-done", text: "איחלת" }) :
             h("button", { class: "btn sm mazal-btn", type: "button", onclick: function () { wish(s); toast("האיחול נשלח"); renderMain(); } }, "מזל טוב!"),
-          s.by === state.me || isAdmin() ? armBtn("simcha-" + s.id, "הסרה", "ללחוץ שוב להסרה", function () {
-            state.simchas = state.simchas.filter(function (x) { return x.id !== s.id; }); save(); renderMain(); toast("הבשורה הוסרה");
-          }) : null);
+          // Moshe 18.12.2026 (flag ebda7dde): the removal behind three dots, not out in the row
+          s.by === state.me || isAdmin() ? h("span", { class: "sim-more" },
+            h("button", { class: "act sim-more-btn", type: "button", "aria-label": "אפשרויות", "aria-expanded": ui.simMore === s.id ? "true" : "false", onclick: function (e) {
+              e.stopPropagation(); ui.simMore = ui.simMore === s.id ? null : s.id; ui.armed = null; renderMain();
+              if (ui.simMore) setTimeout(function () { document.addEventListener("click", function off() { if (ui.simMore) { ui.simMore = null; renderMain(); } }, { once: true }); }, 0);
+            } }, icon("more")),
+            ui.simMore === s.id ? h("div", { class: "sim-menu", role: "menu", onclick: function (e) { e.stopPropagation(); } },
+              armBtn("simcha-" + s.id, "הסרה", "ללחוץ שוב להסרה", function () {
+                ui.simMore = null; state.simchas = state.simchas.filter(function (x) { return x.id !== s.id; }); save(); renderMain(); toast("הבשורה הוסרה");
+              })) : null) : null);
       })) : h("p", { class: "gl-empty", text: "אין בשורות בחודש האחרון. כשיש שמחה, אפשר לבשר עליה כאן." }));
   }
 
