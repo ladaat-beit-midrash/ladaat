@@ -22,7 +22,7 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
     const r = spawnSync(process.execPath, [path.join(__dirname, "sql-tests.js"), s], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
     const out = (r.stdout || "") + (r.stderr || "");
     const bad = (out.match(/^נכשל/gm) || []).length + (r.status && !/^נכשל/m.test(out) ? 1 : 0);
-    results.push({ s, bad, first: (out.split("\n").find((l) => /^נכשל/.test(l)) || (r.status ? out.trim().split("\n").pop() : "")).slice(0, 120) });
+    results.push({ s, bad, first: (() => { const ls = out.split("\n"), i = ls.findIndex((l) => /^נכשל/.test(l)); return (i >= 0 ? ls[i] + " " + (ls[i + 1] || "").trim() : (r.status ? out.trim().split("\n").pop() : "")).slice(0, 260); })() });
     console.log((bad ? "נכשל  " : "עובר  ") + s + (bad ? " · " + results[results.length - 1].first : ""));
   }
   const again = [];
