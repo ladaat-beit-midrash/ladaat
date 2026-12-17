@@ -5,8 +5,9 @@
 -- אפשר להריץ פעמיים. ביטול: update-85-revert.sql
 revoke execute on function public.application_status(text) from public, anon, authenticated;
 
+-- 18.12.2026: without is_inner and prefs, as update-248 left them: the weekly run installs 85 again after 248, and it reopened them on staging
 revoke select on public.profiles from anon, authenticated;
-grant select (id, name, title, bio, background, photo_url, is_admin, is_inner, prefs, joined_at, learning_now, no_rank, removed_at, removed_by)
+grant select (id, name, title, bio, background, photo_url, is_admin, joined_at, learning_now, no_rank, removed_at, removed_by)
   on public.profiles to anon, authenticated;
 
 select 'עדכון 85 הותקן' as status;
