@@ -163,6 +163,30 @@ Deno.serve(async (req) => {
     return json(r.ok ? { text } : { error: "groq " + r.status, detail: text.slice(0, 300) }, r.ok ? 200 : 502);
   }
 
+  // speech to text with speakers (Moshe 17.12.2026): one audio part (base64) to Gemini, with the speakers' names and the text so far
+  if (q.action === "transcribe-speakers") {
+    const a = q as unknown as { audio?: string; mime?: string; prompt?: string; model?: string };
+    if (!a.audio || !a.prompt) return json({ error: "no audio or prompt" }, 400);
+    const keys = ["", "_2", "_3", "_4", "_5", "_6"].map((s) => env("GEMINI_API_KEY" + s)).filter(Boolean);
+    const id = a.model === "pro" ? "gemini-pro-latest" : a.model === "flash" ? "gemini-3.8-flash" : MODELS.gemini.flash;
+    let last = "";
+    for (const key of keys.slice().reverse()) {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + id + ":generateContent", {
+        method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ inline_data: { mime_type: a.mime || "audio/mp3", data: a.audio } }, { text: a.prompt }] }],
+          generationConfig: { maxOutputTokens: 60000, temperature: 0 },
+          safetySettings: ["HARASSMENT", "HATE_SPEECH", "SEXUALLY_EXPLICIT", "DANGEROUS_CONTENT"].map((c) => ({ category: "HARM_CATEGORY_" + c, threshold: "BLOCK_ONLY_HIGH" })) }),
+        signal: AbortSignal.timeout(145_000),
+      });
+      const body = await r.json().catch(() => ({}));
+      const text = (body?.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || "").join("");
+      if (r.ok && text) return json({ text, model: id, finish: body?.candidates?.[0]?.finishReason });
+      last = r.status + " " + JSON.stringify(body).slice(0, 300);
+      if (r.status !== 429) break;
+    }
+    return json({ error: "gemini " + last }, 502);
+  }
+
   // the ids each provider serves right now (costs nothing), to keep MODELS true
   if (q.action === "provider-models") {
     const get = async (url: string, headers: Record<string, string>) => {
