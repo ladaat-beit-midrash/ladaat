@@ -5374,6 +5374,9 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 .help-line .score { font-family: var(--f-display); font-size: .84rem; color: var(--accent); margin-inline-start: 8px; padding: 0 8px; border-inline-start: 1px solid var(--gilt); }
 /* "צפייה בלבד" (update-275): one quiet line in place of the box for writing; the buttons that write are not shown. The database refuses the writes itself. */
 .ro-note { margin: 0; padding: 14px 16px; text-align: center; color: var(--muted); font-size: .9rem; }
+body.ro #pub, body.ro .side-add, body.ro .nav-ai, body.ro .nav-credits, body.ro .ai-toggle, body.ro .bug-flag, body.ro .follow-btn, body.ro .week-btn,
+body.ro .save-btn, body.ro .add-tag, body.ro .like-btn, body.ro .act-reply, body.ro .fab-ai { display: none !important; }
+body.ro .react, body.ro .reactions .on { pointer-events: none; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -27236,7 +27239,24 @@ function renderThreadBody(s, t) {
   // His own settings (preferences, photo) and "read" marks still work.
   function isReadOnly() { var u = state && state.me ? user(state.me) : null; return !!(u && u.readOnly); }
   function roNote() { return h("p", { class: "ro-note", text: "החשבון שלך פתוח לצפייה" }); }
-  function roSync() { document.body.classList.toggle("ro", isReadOnly()); }
+  // the buttons that have no class of their own to hide by are found by their words; the page draws and redraws them in many places, so one observer
+  // looks again at whatever changed (only while the member is view-only)
+  var RO_WORDS = /^[+＋]?\s*(כתיבה חדשה|פרסום תוכן חדש|פתיחת דיון|דיון חדש|מאמר חדש|כתיבת השראה|פורום חדש|שיחה חדשה|מפגש חדש|סקר חדש|בקשת חברותא|מציאת חברותא|חברותא חדשה|פנייה להנהלה|שליחת פנייה|יצירת קבוצה)$/;
+  var roSeen = null, roQueued = false;
+  function roPass() {
+    roQueued = false;
+    if (!isReadOnly()) return;
+    Array.prototype.forEach.call(document.querySelectorAll("button:not([data-ro]), [role='button']:not([data-ro])"), function (b) {
+      if (RO_WORDS.test((b.textContent || "").replace(/\s+/g, " ").trim()) || RO_WORDS.test(b.getAttribute("aria-label") || "") || RO_WORDS.test(b.title || "")) { b.setAttribute("data-ro", "x"); b.hidden = true; b.style.display = "none"; }
+    });
+  }
+  function roLater() { if (!roQueued) { roQueued = true; (window.requestAnimationFrame || setTimeout)(roPass); } }
+  function roSync() {
+    var on = isReadOnly();
+    document.body.classList.toggle("ro", on);
+    if (on && !roSeen && window.MutationObserver) { roSeen = new MutationObserver(roLater); roSeen.observe(document.body, { childList: true, subtree: true }); }
+    if (on) roLater();
+  }
   // the management: one switch beside every member
   function renderReadOnlyAdmin() {
     var head = h("div", { class: "head" },

@@ -5,7 +5,24 @@
   // His own settings (preferences, photo) and "read" marks still work.
   function isReadOnly() { var u = state && state.me ? user(state.me) : null; return !!(u && u.readOnly); }
   function roNote() { return h("p", { class: "ro-note", text: "החשבון שלך פתוח לצפייה" }); }
-  function roSync() { document.body.classList.toggle("ro", isReadOnly()); }
+  // the buttons that have no class of their own to hide by are found by their words; the page draws and redraws them in many places, so one observer
+  // looks again at whatever changed (only while the member is view-only)
+  var RO_WORDS = /^[+＋]?\s*(כתיבה חדשה|פרסום תוכן חדש|פתיחת דיון|דיון חדש|מאמר חדש|כתיבת השראה|פורום חדש|שיחה חדשה|מפגש חדש|סקר חדש|בקשת חברותא|מציאת חברותא|חברותא חדשה|פנייה להנהלה|שליחת פנייה|יצירת קבוצה)$/;
+  var roSeen = null, roQueued = false;
+  function roPass() {
+    roQueued = false;
+    if (!isReadOnly()) return;
+    Array.prototype.forEach.call(document.querySelectorAll("button:not([data-ro]), [role='button']:not([data-ro])"), function (b) {
+      if (RO_WORDS.test((b.textContent || "").replace(/\s+/g, " ").trim()) || RO_WORDS.test(b.getAttribute("aria-label") || "") || RO_WORDS.test(b.title || "")) { b.setAttribute("data-ro", "x"); b.hidden = true; b.style.display = "none"; }
+    });
+  }
+  function roLater() { if (!roQueued) { roQueued = true; (window.requestAnimationFrame || setTimeout)(roPass); } }
+  function roSync() {
+    var on = isReadOnly();
+    document.body.classList.toggle("ro", on);
+    if (on && !roSeen && window.MutationObserver) { roSeen = new MutationObserver(roLater); roSeen.observe(document.body, { childList: true, subtree: true }); }
+    if (on) roLater();
+  }
   // the management: one switch beside every member
   function renderReadOnlyAdmin() {
     var head = h("div", { class: "head" },
