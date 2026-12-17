@@ -99,7 +99,7 @@
     }
     // a simcha pops up once on each member's next visit (not on Shabbat and Yom Tov); seen once shown, whatever the member clicks
     // one simcha per visit at most; another waits for the next visit
-    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing && calmSlot()) { var sm = nextSimcha(); if (sm) { calmTake(); nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
+    if (!ui.modal && ui.tour == null && !nextSimcha.shown && !writing && calmSlot()) { var sm = nextSimcha(); if (sm) { calmTake(); nextSimcha.shown = true; state.simchasSeen = state.simchasSeen || {}; (state.simchasSeen[state.me] = state.simchasSeen[state.me] || []).push(sm.id); simchaSeenMark(sm.id); save(); ui.modal = { kind: "mazal", id: sm.id }; } }
     // once a month, a quiet question (Moshe 18.11.2026): "איזו הצעת ייעול יש לך לאתר?", after half a minute on the site; never on Shabbat or
     // Yom Tov, never in a new member's first days, never over writing or another window; once shown, not again that month (prefs.ideaAsk)
     if (!askIdea.t && askIdeaDue()) askIdea.t = setTimeout(function () {

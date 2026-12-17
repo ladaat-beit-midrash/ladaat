@@ -1318,6 +1318,8 @@
     reaction: function (postId, emoji, on) {
       return { table: "reactions", id: postId + "|" + meNow + "|" + emoji, row: { post_id: postId, member_id: meNow, emoji: emoji }, how: on ? "insertOnly" : "delete" };
     },
+    // "ברוך הבא!" / "מזל טוב!" (simcha_wishes): the member's own wish, one row for each simcha
+    wish: function (simchaId) { return { table: "simcha_wishes", id: simchaId + "|" + meNow, row: { simcha_id: simchaId, member_id: meNow }, how: "insertOnly" }; },
     read: function (key, ms) {
       var dbk = key.replace(/^s:(.+)$/, function (_, id) { return "s:" + spaceDbId(id); });
       return { table: "reads", id: meNow + "|" + dbk, row: { member_id: meNow, key: dbk, read_at: ISO(ms) }, how: "upsert" };

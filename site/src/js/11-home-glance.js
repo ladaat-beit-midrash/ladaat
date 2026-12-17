@@ -321,10 +321,26 @@
     if (!MAZAL_TOV || quietNow()) return null;
     var seen = (state.simchasSeen || {})[state.me] || [];
     return (state.simchas || []).find(function (s) {
-      return s.member !== state.me && s.by !== state.me && Date.now() - s.ts < 14 * DAY && seen.indexOf(s.id) === -1 && state.users.some(function (u) { return u.id === s.member; });
+      // not one the member already wished (a wish is an answer: it is not offered again), and not one this browser already showed (the
+      // database's copy of "seen" can be late, or not read, on a slow or filtered network: Moshe 17.12.2026, "ברוך הבא!" offered three times)
+      return s.member !== state.me && s.by !== state.me && Date.now() - s.ts < 14 * DAY && seen.indexOf(s.id) === -1 && (s.wishes || []).indexOf(state.me) === -1 && !simchaSeenHere(s.id) && state.users.some(function (u) { return u.id === s.member; });
     }) || null;
   }
-  function wish(s) { if ((s.wishes = s.wishes || []).indexOf(state.me) === -1) s.wishes.push(state.me); save(); }
+  // the simchas this browser already showed this member: kept here too, because the copy in the member's prefs is written after a delay
+  // and a page closed in that moment (or a read of the prefs that failed) forgot it
+  function simchaSeenKey() { return "ladaat-simchas-seen-" + state.me; }
+  function simchaSeenHere(id) { try { return JSON.parse(localStorage.getItem(simchaSeenKey()) || "[]").indexOf(id) !== -1; } catch (e) { return false; } }
+  function simchaSeenMark(id) { try { var a = JSON.parse(localStorage.getItem(simchaSeenKey()) || "[]"); if (a.indexOf(id) === -1) { a.push(id); localStorage.setItem(simchaSeenKey(), JSON.stringify(a.slice(-60))); } } catch (e) {} }
+  // the wish goes straight into the save queue (db.js rows.wish), not through the comparison of the whole state: that waits behind a write
+  // still on its way (the "seen" mark, a few moments before), and a page closed or reloaded in that wait lost the wish with no trace.
+  // s may be from a state the page has since replaced: the wish is written on the one the page holds now
+  function wish(s) {
+    var cur = (state.simchas || []).find(function (x) { return x.id === s.id; }) || s;
+    [cur, s].forEach(function (x) { if ((x.wishes = x.wishes || []).indexOf(state.me) === -1) x.wishes.push(state.me); });
+    simchaSeenMark(cur.id);
+    if (LIVE && window.LADAAT_DB.write && window.LADAAT_DB.write([window.LADAAT_DB.rows.wish(cur.id)])) saveLocal();
+    save();   // and the comparison, as a net
+  }
   // the welcome: three short steps, each skippable; closing the window at any point ends it
   function welcomeModal(m) {
     var steps = 3, dots = h("div", { class: "tour-dots", "aria-hidden": "true", style: "justify-content:center" }, [0, 1, 2].map(function (j) { return h("span", { class: j === m.step ? "on" : "" }); }));
