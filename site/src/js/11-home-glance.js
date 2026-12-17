@@ -315,6 +315,9 @@
     ["siyum", "סיום מסכת", "siyum", "לרגל סיום מסכת", "יישר כוח! יהי רצון שיזכה להתחיל מסכתות אחרות ולסיימן, ושלא תמוש התורה מפיו ומפי זרעו."],
     ["other", "שמחה אחרת", "other", "", ""]];
   function simchaLine(s) { return "לר׳ " + user(s.member).name + " " + (s.text || ""); }
+  var SIM_NAME = "{שם}";
+  // the head of a line on the card: "מזל טוב" before the name, unless the wording already says it (a blessing that opens with "ברכת מזל טוב")
+  function simchaHead(s, occasion) { return (/מזל טוב/.test(occasion) ? "" : "מזל טוב ") + "לר׳ " + user(s.member).name + " " + occasion; }
   // the occasion ("לרגל החתונה.") and the blessing after it, for the short line of the card; an older simcha is all occasion
   function simchaParts(s) { var t = s.text || "", i = t.search(/[.!?](\s|$)/); return i > 0 && i < t.length - 1 ? [t.slice(0, i + 1), t.slice(i + 1).trim()] : [t, ""]; }
   function nextSimcha() {
@@ -503,8 +506,12 @@
     var words = h("textarea", { id: "sim-text", rows: "4", maxlength: "1500", class: "sim-text" });
     var preview = h("p", { class: "mazal-line sim-preview" });
     var made = "";
+    // the wording kept for this kind (Moshe 17.12.2026): in the announcer's own prefs (prefs.simchaText[kind]), the beneficiary's name held as a token
+    function savedText(k) { var d = prefsOf(state.me).simchaText; return d && typeof d[k] === "string" ? d[k] : ""; }
+    function unname(t) { var n = user(who.value).name; return n ? t.split(n).join(SIM_NAME) : t; }
     function ready() {
-      var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), v = extra.value.trim();
+      var k = SIMCHA_KINDS.find(function (x) { return x[0] === kind.value; }), v = extra.value.trim(), sv = savedText(k[0]);
+      if (sv) return sv.split(SIM_NAME).join(user(who.value).name);
       if (k[0] === "other") return "";
       return (k[0] === "siyum" ? (v ? k[3] + " " + v : "לרגל סיום המסכת") : k[3]) + ". " + k[4];
     }
@@ -514,9 +521,21 @@
       extraBox.hidden = k !== "siyum";
       words.placeholder = k === "other" ? "על מה המזל טוב, וברכה. למשל: לרגל קבלת הסמיכה. יהי רצון שיזכה להורות הלכה לאמיתה." : "";
       if (fill && (!words.value.trim() || words.value === made || fill === "kind")) { made = ready(); words.value = made; }
-      preview.textContent = "מזל טוב לר׳ " + user(who.value).name + " " + phrase();
+      // the same line the members see under the title "מזל טוב" (simchaLine): the title is not said twice
+      preview.textContent = simchaLine({ member: who.value, text: phrase() });
+      var sv = savedText(k), cur = unname(phrase());
+      keep.textContent = sv && sv === cur ? "נשמר כנוסח קבוע לסוג הזה. לביטול" : "לשמור כנוסח קבוע לסוג הזה";
     }
-    kind.onchange = function () { sync("kind"); }; who.onchange = function () { sync(); }; extra.oninput = function () { sync(true); }; words.oninput = function () { sync(); };
+    var keep = h("button", { class: "btn quiet sm sim-keep", type: "button", onclick: function () {
+      var k = kind.value, p = prefsOf(state.me), cur = unname(phrase());
+      if (savedText(k) && savedText(k) === cur) { delete p.simchaText[k]; save(); toast("הנוסח הקבוע בוטל"); }
+      else {
+        if (cur.length < 3) { toast("כתוב קודם את הנוסח"); words.focus(); return; }
+        (p.simchaText = p.simchaText || {})[k] = cur; save(); toast("הנוסח נשמר לסוג הזה, בלי השם");
+      }
+      sync();
+    } });
+    kind.onchange = function () { sync("kind"); }; who.onchange = function () { sync(true); }; extra.oninput = function () { sync(true); }; words.oninput = function () { sync(); };
     setTimeout(function () { sync("kind"); }, 0);
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בשורה טובה", onsubmit: function (e) {
       e.preventDefault();
@@ -532,6 +551,7 @@
       extraBox,
       h("label", { class: "field", for: "sim-text" }, "הברכה (מוכנה, ואפשר לשנות ולהאריך)", words),
       preview,
+      h("div", { class: "sim-keep-row" }, keep),
       h("div", { class: "row end" }, h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"), h("button", { class: "btn", type: "submit" }, "פרסום הבשורה")));
   }
   function simchasCard() {
@@ -546,7 +566,7 @@
         return h("li", null,
           avatar(s.member, "sm"),
           h("div", { class: "sim-body" },
-            h("b", { text: "מזל טוב לר׳ " + user(s.member).name + " " + simchaParts(s)[0] }),
+            h("b", { text: simchaHead(s, simchaParts(s)[0]) }),
             simchaParts(s)[1] ? h("span", { class: "sim-wish", text: simchaParts(s)[1] }) : null,
             h("span", { class: "gl-post-meta", text: ago(s.ts) + (n ? " · " + n + " איחולים" : "") }),
             mine && n ? h("span", { class: "sim-wishers", text: "איחלו: " + s.wishes.map(function (id) { return user(id).name; }).join(", ") }) : null),
