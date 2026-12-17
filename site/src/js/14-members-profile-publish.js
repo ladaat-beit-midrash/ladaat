@@ -1028,7 +1028,7 @@
     ui.pubSpace = sp.id; ui.newKind = kind || "thread"; ui.pubDest = null; ui.pubSub = null; (ui.pubSlots = ui.pubSlots || {})[sp.id] = slot;
     if (ui.space === "__publish") renderMain(); else go("__publish");
   }
-  function openPublish(sid, kind) { ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
+  function openPublish(sid, kind) { if (isReadOnly()) return; ui.pubSpace = sid || "general"; ui.newKind = kind || "article"; ui.pubDest = null; ui.pubSub = null; if (ui.pubSlots) delete ui.pubSlots[ui.pubSpace]; go("__publish"); }
   // the navigation trial: where a writing goes is chosen by KIND, in one row of quiet tiles; only then, when needed, which private forum or chat (the member's own)
   // or which topic, and then the type where it applies (a discussion, an article; השראות is its own destination)
   var PUB_DESTS = [["open", "בית המדרש", "book", "הפורום הפתוח לכולם"], ["chat", "הצ'אט", "chat", "הצ'אט הפתוח"], ["pforum", "פורום פרטי", "people", "לחבורה שלך"],
@@ -1084,6 +1084,7 @@
       DRAFTS_LIST && myPref("drafts") && (dest === "open" || dest === "insp" || dest === "topic" || dest === "pforum") ? draftsPanel("general") : null);
   }
   function renderPublish() {
+    if (isReadOnly()) return h("div", { class: "main publish-page" }, h("div", { class: "panel" }, roNote()));
     if (navOn()) return renderPublishNav();
     var choices = state.spaces.filter(function (s) { return s.kind === "forum" && canSee(s); });
     var s = space(ui.pubSpace) && canSee(space(ui.pubSpace)) && space(ui.pubSpace).kind === "forum" ? space(ui.pubSpace) : space("general");

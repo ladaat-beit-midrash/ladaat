@@ -204,7 +204,7 @@
   var TABLES = defNames(function (d) { return d.read === "member"; }), ADMIN_TABLES = defNames(function (d) { return d.read === "admin"; });
   var OPTIONAL_TABLES = defSet(function (d) { return d.optional; }), DELETABLE = defSet(function (d) { return d.deletable; }), LIVE_TABLES = defNames(function (d) { return d.live; });
   var KEYS = {}; Object.keys(TABLE_DEFS).forEach(function (t) { KEYS[t] = TABLE_DEFS[t].key; });
-  var hasV28 = false, hasV44 = false, hasV98 = false;
+  var hasV28 = false, hasV44 = false, hasV98 = false, hasV275 = false;   // hasV275: profile_private() gives read_only (update-275, "צפייה בלבד")
   var raw = null, meNow = null, loading = 0, queued = [], pollTally = null;
 
   async function one(q) { var r = await q; if (r.error) throw r.error; return r.data || []; }
@@ -283,14 +283,14 @@
         priv = {};
         // nothing held: the profiles come without them, and the next saves leave prefs and is_inner alone (prefsHeld) until a read brings them
         if (!was || !was.size) prefsHeld = false;
-        else was.forEach(function (r) { priv[r.id] = { prefs: r.prefs, is_inner: r.is_inner }; });
+        else was.forEach(function (r) { priv[r.id] = { prefs: r.prefs, is_inner: r.is_inner, read_only: r.read_only }; });
       }
     } else { prefsHeld = true; priv = {}; (pv.data || []).forEach(function (x) { priv[x.id] = x; }); }
     var rows = await all(function () { return sb.from("profiles").select(priv ? PROFILE_COLS : PROFILE_COLS_OLD).order("id"); });
     var by = {}; (em.data || []).forEach(function (x) { by[x.id] = x.email; });
     rows.forEach(function (r) {
       if (by[r.id]) r.email = by[r.id];
-      if (priv) { var x = priv[r.id] || {}; r.prefs = x.prefs || {}; r.is_inner = !!x.is_inner; }
+      if (priv) { var x = priv[r.id] || {}; r.prefs = x.prefs || {}; r.is_inner = !!x.is_inner; if ("read_only" in x) r.read_only = !!x.read_only; }
     });
     return rows;
   }
@@ -772,7 +772,9 @@
     profiles.forEach(function (p) {
       st.users.push({ id: p.id, name: p.name, email: p.email, title: p.title || "", bio: p.bio || "", background: p.background || "",
         photo: p.photo_url || undefined, admin: p.is_admin, inner: p.is_inner, joined: T(p.joined_at),
-        learningNow: p.learning_now || "", noRank: !!p.no_rank, removed: p.removed_at ? T(p.removed_at) : undefined });
+        learningNow: p.learning_now || "", noRank: !!p.no_rank, removed: p.removed_at ? T(p.removed_at) : undefined, readOnly: !!p.read_only });
+      // update-275: the database has "צפייה בלבד"; only then is it written back (see rowsOf)
+      if ("read_only" in p) st.v275 = hasV275 = true;
       // the database already has update-28's columns: only then are they written back (see rowsOf) and listened to (see live)
       if ("learning_now" in p) st.v28 = hasV28 = true;
       var pr = p.prefs || {};
@@ -1108,7 +1110,7 @@
       var row = { name: u.name, title: u.title || "", bio: u.bio || "", background: u.background || "", photo_url: u.photo || null, prefs: pr };
       // "לומד כעת" and leaving the rankings are each member's own; written only once the database has them (update-28)
       if (u.id === me && st.v28) { row.learning_now = String(u.learningNow || "").slice(0, 60); row.no_rank = !!u.noRank; }
-      if (isAdmin) { row.is_inner = !!u.inner; row.is_admin = !!u.admin; }
+      if (isAdmin) { row.is_inner = !!u.inner; row.is_admin = !!u.admin; if (st.v275 || hasV275) row.read_only = !!u.readOnly; }
       // the private part was not read this time (update-248): written back empty it would erase the real one
       if (!prefsHeld) { delete row.prefs; delete row.is_inner; }
       add("profiles", u.id, row, "update");

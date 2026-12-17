@@ -1426,12 +1426,17 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(auth.replace(/^Bearer /, ""));
     const me = u?.user?.id;
     if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
-    const { data: prof } = await admin.from("profiles").select("id, is_admin").eq("id", me).is("removed_at", null).maybeSingle();   // a member the management removed is not served
+    // read_only (update-275): the column is read with the rest, and where the database does not have it yet (an older database) the row is read without it
+    let { data: prof, error: profErr } = await admin.from("profiles").select("id, is_admin, read_only").eq("id", me).is("removed_at", null).maybeSingle();   // a member the management removed is not served
+    if (profErr) ({ data: prof } = await admin.from("profiles").select("id, is_admin").eq("id", me).is("removed_at", null).maybeSingle());
     if (!prof) return reply({ error: "רק חברי בית המדרש יכולים להשתמש בעוזר" }, 403);
     // the member's own view of the database, so the access rules decide what they may send
     const asMe = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
 
     const body = await req.json();
+    // a member whose account is open for viewing only (update-275) asks עוזר AI for nothing: it would write in the forum or the chat, spend credits and keep his words.
+    // Only what reads stays: the questions under a discussion, "my day" and the state of the key
+    if (prof.read_only && !["iyun", "my_day", "key_status"].includes(body.action)) return reply({ error: "החשבון שלך פתוח לצפייה בלבד" }, 403);
     // the default texts of the instructions, for the editor in the AI settings (the management only)
     if (body.action === "prompts") return prof.is_admin ? reply({ defaults: PROMPTS }) : reply({ error: "הנהלת בית המדרש בלבד" }, 403);
     // the member's own Gemini key (update-221): checked with Google, kept in the Vault, and never sent back; the settings see only its last four

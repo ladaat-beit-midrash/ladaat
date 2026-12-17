@@ -43,6 +43,7 @@
       state.me = null; document.getElementById("dock").replaceChildren(); renderGate(gate); renderModal(); return;
     }
     gate.hidden = true; gate.replaceChildren();
+    roSync();   // "צפייה בלבד" (update-275): a class on the page, so the write buttons stay hidden whatever draws them
     // drafts belong to the person and survive reloads: ui.drafts is their saved draft box
     state.drafts = state.drafts || {};
     ui.drafts = state.drafts[state.me] = state.drafts[state.me] || {};

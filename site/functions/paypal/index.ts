@@ -51,8 +51,10 @@ Deno.serve(async (req) => {
     const { data: u } = await admin.auth.getUser(jwt);
     const me = u?.user?.id;
     if (!me) return reply({ error: "צריך להיות מחובר" }, 401);
-    const { data: prof } = await admin.from("profiles").select("id").eq("id", me).is("removed_at", null).maybeSingle();   // not for a removed member
+    let { data: prof, error: profErr } = await admin.from("profiles").select("id, read_only").eq("id", me).is("removed_at", null).maybeSingle();   // not for a removed member
+    if (profErr) ({ data: prof } = await admin.from("profiles").select("id").eq("id", me).is("removed_at", null).maybeSingle());   // a database without update-275
     if (!prof) return reply({ error: "רק חברי בית המדרש יכולים לקנות קרדיטים" }, 403);
+    if ((prof as any).read_only) return reply({ error: "החשבון שלך פתוח לצפייה בלבד" }, 403);   // update-275: a purchase is a write
 
     const body = await req.json();
     if (body.action === "create") {
