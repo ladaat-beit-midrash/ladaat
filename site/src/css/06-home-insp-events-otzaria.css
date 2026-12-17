@@ -260,6 +260,13 @@ body .mn-pill.sel-bubble button { border: 0; border-radius: 0; background: none;
 body .mn-pill.sel-bubble button:first-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; padding-inline-start: 16px; } body .mn-pill.sel-bubble button:last-child { border-radius: var(--r-pill) 0 0 var(--r-pill); padding-inline-end: 16px; }
 body .mn-pill.sel-bubble button:hover, body .mn-pill.sel-bubble button:focus-visible { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 body .mn-pill.sel-bubble .sb-sep { width: 1px; margin: 7px 0; background: var(--line); }
+/* the jump pill in a thread ("לתחילת הדיון · לסוף הדיון") in the same look as the selection bubble (Moshe 18.12.2026), not bold */
+body .lx-top-pill { padding: 0; align-items: stretch; border: 1px solid var(--line); background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: 0 1px 2px rgb(15 35 64 / .06), 0 8px 22px -12px rgb(15 35 64 / .3); }
+body .lx-top-pill .lx-pill-w { padding: 6px 14px; font: 400 .82rem var(--f-body); color: var(--accent); border-radius: 0; }
+body .lx-top-pill .lx-pill-w:first-child { border-radius: 0 var(--r-pill) var(--r-pill) 0; padding-inline-start: 16px; } body .lx-top-pill .lx-pill-w:last-child { border-radius: var(--r-pill) 0 0 var(--r-pill); padding-inline-end: 16px; }
+body .lx-top-pill .lx-pill-w:hover, body .lx-top-pill .lx-pill-w:focus-visible { text-decoration: none; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+body .lx-top-pill .lx-pill-dot { width: 1px; margin: 7px 0; padding: 0; overflow: hidden; color: transparent; opacity: 1; background: var(--line); }
 body .lx-quote { padding: 6px 14px; font: 600 .82rem var(--f-body); color: var(--accent); }
 /* the "מה פספסתי?" note (23-ai-aside: missed-pop, in the selected-quote note's frame): the site's paper, and the two answers together on the
    right, small and with a thin line, the first in the site's blue */
