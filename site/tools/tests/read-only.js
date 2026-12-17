@@ -29,7 +29,7 @@ for (const f of fs.readdirSync(path.join(SITE, "db")).filter((x) => /^update-\d+
 const db = read(SITE, "db.js");
 if (!/row\.read_only = !!u\.readOnly/.test(db)) fail("db.js לא שומר את read_only בידי ההנהלה");
 if (!/function composer\(s, t, inDock\) \{\r?\n\s*if \(isReadOnly\(\)\) return roNote\(\)/.test(read(SITE, "src", "js", "18-chat.js"))) fail("תיבת הכתיבה בצ'אט ובדיון לא מוחלפת בשורה שקטה");
-if (!/body\.classList\.toggle\("ro", isReadOnly\(\)\)/.test(read(SITE, "src", "js", "47-read-only.js"))) fail("הדף לא מסמן את מצב הצפייה בלבד");
+if (!/body\.classList\.toggle\("ro", on\)/.test(read(SITE, "src", "js", "47-read-only.js"))) fail("הדף לא מסמן את מצב הצפייה בלבד");
 
 (async () => {
   if (process.argv.includes("--api")) await api();
