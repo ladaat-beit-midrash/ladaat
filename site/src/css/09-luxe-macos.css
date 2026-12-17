@@ -342,3 +342,6 @@ html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
 #side .grp-list .navitem { font-size: .92em; }
 #side .grp-add { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 3px 0 1px; list-style: none; }
 @media (prefers-reduced-motion: reduce) { #side .grp-chev .chev { transition: none; } }
+#overlay .to-group-list li { display: flex; align-items: center; gap: 8px; }
+#overlay .to-group-list .btn { flex: none; white-space: nowrap; }
+#overlay .to-group-list b { min-width: 0; overflow-wrap: anywhere; }
