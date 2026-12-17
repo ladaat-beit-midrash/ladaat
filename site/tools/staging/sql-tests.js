@@ -284,8 +284,11 @@ const T54 = {
 
 const T61 = {
   "ההנהלה שומרת הצעת תגיות": async () => {
-    const r = await as(A, `update threads set tag_suggest = '{"tags":["כללי"]}' where id = (select id from threads order by created_at desc limit 1)`,
-      `select tag_suggest->'tags'->>0 t from threads order by created_at desc limit 1`);
+    // one thread of the test forum, chosen once: the newest thread anywhere was the load content's private groups (17.12.2026), where the
+    // update does not reach, and by created_at alone two threads of the same moment could be read apart (the load
+    // content on staging is inserted in one transaction, 17.12.2026), and the check read another thread than the one it updated
+    const r = await as(A, `create temp table t61 on commit drop as select id from threads where space_id = '${FORUM}' order by created_at desc, id limit 1; update threads set tag_suggest = '{"tags":["כללי"]}' where id = (select id from t61)`,
+      `select tag_suggest->'tags'->>0 t from threads where id = (select id from t61)`);
     return one(r).t === "כללי" || r.error || JSON.stringify(one(r));
   },
   "חבר אחר לא יכול לשים או לשנות הצעה, גם בדיון שלו": async () => {
