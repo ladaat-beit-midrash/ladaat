@@ -698,29 +698,34 @@
     var ta = h("textarea", { id: "aireq-" + key, rows: 2, placeholder: "מה לבקש? למשל: מה דעתך על המחלוקת? או: מה ידוע על תקופת הגאונים בבבל?",
       oninput: function () { ui.aiReqText[key] = ta.value; } });
     ta.value = ui.aiReqText[key] || "";
+    // ״בלי לציין את שמי״ (משה, 16.12.2026): quiet, off by default; when on, the line beside the answer says only ״לבקשת חבר״
+    ui.aiReqHide = ui.aiReqHide || {};
+    var hideBox = h("input", { type: "checkbox", checked: !!ui.aiReqHide[key], onchange: function (e) { ui.aiReqHide[key] = e.target.checked; e.target.parentNode.classList.toggle("on", e.target.checked); } });
+    var hideTag = h("label", { class: "tag-btn ai-req-hide" + (ui.aiReqHide[key] ? " on" : ""), title: "ליד התשובה יופיע ״לבקשת חבר״, בלי השם שלך" }, hideBox, "בלי לציין את שמי");
     if (ui.aiReqShown !== key) { ui.aiReqShown = key; setTimeout(function () { if (ta.isConnected) ta.focus(); }, 0); }
     function send() {
       var r = ta.value.trim(); if (!r) { ta.focus(); return; }
-      ui.aiReq[key] = false; delete ui.aiReqText[key]; ui.aiReqShown = null;
-      askPublic(s, t, r, rep ? rep.to : null);
+      var hide = !!ui.aiReqHide[key];
+      ui.aiReq[key] = false; delete ui.aiReqText[key]; delete ui.aiReqHide[key]; ui.aiReqShown = null;
+      askPublic(s, t, r, rep ? rep.to : null, undefined, hide);
       delete ui.reply[key];
     }
     ta.addEventListener("keydown", function (e) { if (ctrlEnterLine(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
     return h("div", { class: "ai-req" },
       h("b", { text: "בקשה מ" + aiCfg().name }),
       h("span", { class: "where", text: "עוזר AI יכתוב הודעה בשרשור בשמו, וליד ההודעה יופיע שאתה ביקשת. עלות: " + (triageOn("post") ? "חינם. אם הבקשה צריכה את המודל החזק, תישאל קודם." : freeAI("post") ? "חינם, ב-Gemini." : "כ-" + price("post") + " קרדיטים, לפי האורך בפועל.") + (rep ? " ההודעה תהיה תגובה ל" + user(rep.author).name + "." : "") }),
-      ta, triageOn("post") ? null : engineSeg(),
+      ta, h("div", { class: "row" }, hideTag), triageOn("post") ? null : engineSeg(),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: function () { ui.aiReq[key] = false; ui.aiReqShown = null; renderMain(); } }, "ביטול"),
         h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה לעוזר AI")));
   }
-  function askPublic(s, t, request, replyToId, ok) {
+  function askPublic(s, t, request, replyToId, ok, hide) {
     if (!needSample()) return;
-    if (!ok) return aiGate("post", [s], function (cs) { askPublic(s, t, request, replyToId, { consent: cs }); });
+    if (!ok) return aiGate("post", [s], function (cs) { askPublic(s, t, request, replyToId, { consent: cs }, hide); });
     // the whole discussion first: on the real site only the recent days are read at sign-in (config.js recentDays), so an older discussion
     // may hold only its last messages; the representative must know all of it (Yossi 19.11.2026)
     if (t && LIVE && window.LADAAT_DB.loadThread && window.LADAAT_DB.loadThread(t.id)) {
-      window.LADAAT_DB.threadLoaded(t.id).then(function () { askPublic(s, thread(t.id) || t, request, replyToId, ok); });
+      window.LADAAT_DB.threadLoaded(t.id).then(function () { askPublic(s, thread(t.id) || t, request, replyToId, ok, hide); });
       return;
     }
     // the voice messages of the recent conversation, by their kept texts (asked once, before the request is charged; Moshe 23.11.2026)
@@ -729,7 +734,7 @@
         var f = (p.files || []).find(function (x) { return x && x.voice && x.path; }); return f && !voiceSaved[f.path];
       }).map(function (p) { return p.id; });
       if (vids.length) {
-        var next = function () { askPublic(s, t, request, replyToId, Object.assign({}, ok, { voiced: true })); };
+        var next = function () { askPublic(s, t, request, replyToId, Object.assign({}, ok, { voiced: true }), hide); };
         window.LADAAT_DB.voiceTexts(vids).then(function (rows) { (rows || []).forEach(function (r) { voiceSaved[r.file] = r.text; }); next(); }, next);
         return;
       }
@@ -749,11 +754,13 @@
       // חברותא and a question on a photo, in his own chat with עוזר AI only (23: CHAV_NOTE, PHOTO_NOTE)
       (isAiChat(s) && chavOn(s) ? CHAV_NOTE + "\n\n" : "") +
       (isAiChat(s) && replyToId && (((s.messages || []).find(function (m) { return m.id === replyToId; }) || {}).files || []).some(function (f) { return f && /^image\//.test(f.type || ""); }) ? PHOTO_NOTE + "\n\n" : "") +
+      (hide ? "מי שביקש רוצה שלא יצוין שמו: אל תזכיר את שמו ואל תפנה אליו בשמו.\n\n" : "") +
       "הבקשה של " + aiName(state.me) + ": " + aiText(request) + "\n\nבצע את הבקשה עצמה, ישר, וכתוב רק את ההודעה שתתפרסם: בלי להסביר את הבקשה, בלי להעיר עליה ובלי לחזור עליה.";
     var post = { id: uid("p"), author: AI, text: "…", ts: Date.now(), reactions: {}, pending: true, askedBy: state.me, request: request };
+    if (hide) { post.askedHidden = true; delete post.request; }
     if (replyToId) post.replyTo = replyToId;
     // the server saves the post in the AI's name (update-14.sql); the browser only shows it
-    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null }, strong: ok.strong === true || undefined });
+    aiSend([s], ok.consent, { post: { id: post.id, space: s.id, thread: t ? t.id : null, replyTo: replyToId || null, hideAsker: hide ? true : undefined }, strong: ok.strong === true || undefined });
     // while it writes (Moshe 23.11.2026): no bubble, only "נציג ה-AI מקליד…", the same quiet line a member has in a chat; it is kept alive
     // until the answer comes. In a discussion, where there is no such line, one quiet word
     var typing = null;
@@ -774,9 +781,9 @@
       .catch(function (e) {
         done();
         refund("post"); save(); render();
-        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok);
+        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok, hide);
         else if (e && e.code === "voice_empty") toast(aiError(e));
-        else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail");
+        else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail", hide);
       });
   }
 
@@ -787,19 +794,20 @@
   // as its post (update-230, ai_fail_post: one of two fixed texts only, in reply to the member's own message). Never a passing note
   var AI_FAIL_TEXT = "לא הצלחתי לענות כרגע. אפשר לנסות שוב בעוד רגע.";
   var AI_CAP_TEXT = "המכסה היומית שלך נגמרה. עם מפתח AI אישי אין לך את המגבלה הזו: עוזר AI עונה לך דרכו קודם, כל עוד יש בו מכסה. החיבור קל מאוד, כמה לחיצות.";
-  function aiFailBubble(s, t, replyToId, kind) {
+  function aiFailBubble(s, t, replyToId, kind, hide) {
     var id = uid("p"), post = { id: id, author: AI, text: kind === "cap" ? AI_CAP_TEXT : AI_FAIL_TEXT, ts: Date.now(), reactions: {}, askedBy: state.me };
+    if (hide) post.askedHidden = true;   // only on this page: the saved copy (ai_fail_post) is written without the flag
     if (replyToId) post.replyTo = replyToId;
     var list = t ? (thread(t.id) || t).posts : (space(s.id) || s).messages;
     if (replyToId && list.some(function (x) { return x.author === AI && x.replyTo === replyToId && !x.pending; })) return;   // it was answered already
     list.push(post); render();
     if (LIVE && replyToId && window.LADAAT_DB.client) window.LADAAT_DB.client.rpc("ai_fail_post", { p_id: id, p_reply_to: replyToId, p_kind: kind === "cap" ? "cap" : "fail" }).then(function () {}, function () {});
   }
-  function askStrong(s, t, request, replyToId, ok) {
+  function askStrong(s, t, request, replyToId, ok, hide) {
     var old = document.querySelector(".ask-strong"); if (old) old.remove();
     var box = h("div", { class: "toast ask-strong", role: "status", style: "margin-bottom:58px" },
       "הבקשה הזו צריכה את המודל החזק: כ-" + price("post") + " קרדיטים. לכתוב? ",
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }); } }, "כן"),
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); askPublic(s, t, request, replyToId, { consent: ok.consent, strong: true }, hide); } }, "כן"),
       " ",
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { box.remove(); } }, "לא"));
     document.body.appendChild(box);

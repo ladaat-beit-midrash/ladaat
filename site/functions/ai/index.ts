@@ -2629,11 +2629,13 @@ Deno.serve(async (req) => {
       let text = raw.replace(/\s*\[(לא ברור|\?)\]/g, "").replace(/^#{1,6}\s*/gm, "").replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim();
       // התשובה מתייגת את מי ששאל (באג מיוסי, 18.11): ״@השם״ בראשה, ו-mentions, כמו תיוג של חבר. לא בשיחה הפרטית שלו עם הנציג
       const tagBack = kind === "post" && !ownRoom && !aiForumRoom;
+      // ״בלי לציין את שמי״ (משה, 16.12.2026): no ״@name״ in the answer and no mention (they would name the asker); the asker still gets the note
+      const hideAsker = p.hideAsker === true && !ownRoom && !aiForumRoom;
       let askerName = "";
       if (tagBack) {
         const { data: pr } = await admin.from("profiles").select("name").eq("id", me).maybeSingle();
         askerName = String(pr?.name || "").trim();
-        if (askerName && !text.includes("@" + askerName)) text = "@" + askerName + " " + text;
+        if (askerName && !hideAsker && !text.includes("@" + askerName)) text = "@" + askerName + " " + text;
       }
       // the discussion too must be one the member reads (a closed or married tag hides it from them; update-57)
       if (isId(p.thread)) {
@@ -2642,14 +2644,19 @@ Deno.serve(async (req) => {
       }
       // the member's own message may still be on its way when the answer is ready (it is a reply to it): a short wait, twice, and then the
       // answer goes in without the link to it rather than not at all
-      const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: me,
-        text, reply_to: isId(p.replyTo) ? p.replyTo : null, ...(tagBack && askerName ? { mentions: [me] } : {}) };
+      const row = { id: p.id, space_id: p.space, thread_id: isId(p.thread) ? p.thread : null, author: null, by_ai: true, asked_by: hideAsker ? null : me,
+        text, reply_to: isId(p.replyTo) ? p.replyTo : null, ...(tagBack && askerName && !hideAsker ? { mentions: [me] } : {}), ...(hideAsker ? { asked_hidden: true } : {}) };
       let { error: pe } = await admin.from("posts").insert(row);
       for (let i = 0; pe && pe.code === "23503" && row.reply_to && i < 3; i++) {
         if (i < 2) await wait(2500); else row.reply_to = null;
         ({ error: pe } = await admin.from("posts").insert(row));
       }
       if (pe) return reply({ error: "התשובה נכתבה אבל לא נשמרה בשרשור: " + pe.message }, 500);
+      // ״בלי לציין את שמי״ (update-274): the asker is kept apart, readable only by him and by the server's functions
+      if (hideAsker) {
+        const { error: ae } = await admin.from("post_askers").insert({ post_id: p.id, member_id: me });
+        if (ae) { await admin.from("posts").delete().eq("id", p.id); return reply({ error: "התשובה לא נשמרה: " + ae.message }, 500); }
+      }
       // ההתראה: ההודעות בשם ה-AI נכתבות בלי חבר מחובר, והטריגר של ההתראות (notes_on_post) מדלג עליהן, לכן היא נכתבת כאן
       if (tagBack && askerName) {
         let place = "";
