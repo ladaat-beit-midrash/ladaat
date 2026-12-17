@@ -1911,6 +1911,9 @@ html .modal.idea-modal textarea:focus, html .modal.idea-modal textarea:focus-vis
   background: transparent; color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 .idea-modal .row.end .btn[type=submit] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .idea-modal .row.end .btn:hover, .idea-modal .row.end .btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.mailask-modal { max-width: 420px; }
+.mailask-modal .legend { margin: 0 0 4px; line-height: 1.6; }
+.mailask-modal .row.end { flex-wrap: wrap; }
 /* the wording offer under a new discussion (29-attachments-polls-voice: ״עזור לי לנסח״): a small note of the site's paper with a thin line */
 .phrase-offer { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s);
   background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); font-size: .92rem; line-height: 1.6; }
@@ -8365,6 +8368,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       && !sharedAsked() && !document.getElementById("shared-ask") && sharedSlot()) { calmTake(); sharedAsk(); }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
+    // a one-time offer to bring back a mail the member switched off (prefs.mailAsk, see 11-home-glance); the visit's one window, never over writing
+    if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var mk = mailAskNext(); if (mk) { calmTake(); ui.modal = { kind: "mailAsk", key: mk }; } }
     renderTour();
     setTimeout(renderTip, 120);
     // "בקשה קטנה" stays as it is while it is on the screen: the page is drawn again many times at entry (the data comes in parts, live
@@ -11618,6 +11623,44 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       h("div", { class: "row end" },
         h("button", { class: "btn quiet sm", type: "button", onclick: closeModal }, "לא עכשיו"),
         h("button", { class: "btn btn-main sm", type: "submit" }, "שליחה")));
+  }
+  // a one-time offer to bring back a mail the member switched off (Moshe 15.12.2026): the management puts prefs.mailAsk = "weekly" or
+  // "daily" (or a list of both) on a member; after the entry one quiet window asks, and any click removes that key and saves through the
+  // usual prefs save. "weekly": prefs.weekly = true. "daily": prefs.freq = "day". A question whose answer is already so is dropped silently.
+  var MAIL_ASK = {
+    weekly: { q: "לקבל את הסיכום השבועי במייל?", note: "הוא כבוי אצלך כרגע. אפשר לשנות בכל עת ב״החשבון שלי״.", yes: "כן, לקבל", no: "לא, תודה", done: "הסיכום השבועי יגיע אליך" },
+    daily: { q: "לקבל את העדכונים במייל, במייל היומי?", note: "אפשר לשנות בכל עת ב״החשבון שלי״.", yes: "כן, לקבל", no: "לא, תודה", done: "העדכונים יגיעו אליך כל יום" }
+  };
+  function mailAskList(p) { var v = p.mailAsk, l = Array.isArray(v) ? v : v ? [v] : []; return l.filter(function (k, i) { return MAIL_ASK[k] && l.indexOf(k) === i; }); }
+  function mailAskSettle(p, key, yes) {
+    if (yes) { if (key === "weekly") p.weekly = true; else p.freq = "day"; }
+    var rest = mailAskList(p).filter(function (k) { return k !== key; });
+    if (rest.length) p.mailAsk = rest; else delete p.mailAsk;
+    delete p.mailAskLater;
+    save();
+  }
+  // "לא כעת": mailAsk stays, the day it was put off is kept (prefs.mailAskLater, ms), and the window comes again after 3 days
+  function mailAskLater(p) { p.mailAskLater = Date.now(); save(); }
+  function mailAskNext() {
+    if (!state || !state.me || DEMO_SITE || !prefsOf(state.me).mailAsk) return null;
+    var p = prefsOf(state.me);
+    if (p.mailAskLater && Date.now() - p.mailAskLater < 3 * DAY) return null;
+    var l = mailAskList(p), k = l[0];
+    while (k && ((k === "weekly" && p.weekly) || (k === "daily" && p.freq === "day"))) { mailAskSettle(p, k, false); l = mailAskList(p); k = l[0]; }
+    if (!k && p.mailAsk) { delete p.mailAsk; save(); }
+    return k || null;
+  }
+  function mailAskModal(m) {
+    var c = MAIL_ASK[m.key];
+    function answer(yes) { m.done = true; mailAskSettle(prefsOf(state.me), m.key, yes); closeModal(); if (yes) toast(c.done); }
+    function later() { mailAskLater(prefsOf(state.me)); m.done = true; closeModal(); }
+    return h("form", { class: "modal idea-modal mailask-modal", role: "dialog", "aria-modal": "true", "aria-label": "מייל", onsubmit: function (e) { e.preventDefault(); answer(true); } },
+      h("h3", { class: "idea-q", text: c.q }),
+      h("p", { class: "legend", text: c.note }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { answer(false); } }, c.no),
+        h("button", { class: "btn quiet sm mailask-later", type: "button", onclick: later }, "לא כעת"),
+        h("button", { class: "btn btn-main sm", type: "submit" }, c.yes)));
   }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
@@ -24298,6 +24341,7 @@ function renderThreadBody(s, t) {
   function closeModal() {
     if (ui.modal && ui.modal.kind === "profileNeeded") return;   // it closes only by saving (profileNeededModal)
     if (ui.modal && ui.modal.kind === "hush" && !prefsOf(state.me).hushOk) return;   // it closes only with "הבנתי" (hushModal)
+    if (ui.modal && ui.modal.kind === "mailAsk" && !ui.modal.done) mailAskLater(prefsOf(state.me));   // the X, Esc or a click outside is "לא כעת"
     // luxury layer: the window fades away instead of vanishing
     var ov = document.getElementById("overlay");
     if (FEATURES.luxe && !STILL && ov) { ov.removeAttribute("id"); ov.classList.add("lx-out"); setTimeout(function () { ov.remove(); }, 300); }
@@ -24388,7 +24432,7 @@ function renderThreadBody(s, t) {
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "mailAsk" ? mailAskModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     // a window that brings a message (Moshe 24.11.2026, offer ב of the mock-up): the frame of "בקשה קטנה", a fine blue line outside and a
     // gold hairline inside, a short gold line along the top, and ❦ under the title. Only the messages: never the tour, the guide, a form or a
     // delete confirmation

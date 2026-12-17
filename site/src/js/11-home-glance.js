@@ -424,6 +424,44 @@
         h("button", { class: "btn quiet sm", type: "button", onclick: closeModal }, "לא עכשיו"),
         h("button", { class: "btn btn-main sm", type: "submit" }, "שליחה")));
   }
+  // a one-time offer to bring back a mail the member switched off (Moshe 15.12.2026): the management puts prefs.mailAsk = "weekly" or
+  // "daily" (or a list of both) on a member; after the entry one quiet window asks, and any click removes that key and saves through the
+  // usual prefs save. "weekly": prefs.weekly = true. "daily": prefs.freq = "day". A question whose answer is already so is dropped silently.
+  var MAIL_ASK = {
+    weekly: { q: "לקבל את הסיכום השבועי במייל?", note: "הוא כבוי אצלך כרגע. אפשר לשנות בכל עת ב״החשבון שלי״.", yes: "כן, לקבל", no: "לא, תודה", done: "הסיכום השבועי יגיע אליך" },
+    daily: { q: "לקבל את העדכונים במייל, במייל היומי?", note: "אפשר לשנות בכל עת ב״החשבון שלי״.", yes: "כן, לקבל", no: "לא, תודה", done: "העדכונים יגיעו אליך כל יום" }
+  };
+  function mailAskList(p) { var v = p.mailAsk, l = Array.isArray(v) ? v : v ? [v] : []; return l.filter(function (k, i) { return MAIL_ASK[k] && l.indexOf(k) === i; }); }
+  function mailAskSettle(p, key, yes) {
+    if (yes) { if (key === "weekly") p.weekly = true; else p.freq = "day"; }
+    var rest = mailAskList(p).filter(function (k) { return k !== key; });
+    if (rest.length) p.mailAsk = rest; else delete p.mailAsk;
+    delete p.mailAskLater;
+    save();
+  }
+  // "לא כעת": mailAsk stays, the day it was put off is kept (prefs.mailAskLater, ms), and the window comes again after 3 days
+  function mailAskLater(p) { p.mailAskLater = Date.now(); save(); }
+  function mailAskNext() {
+    if (!state || !state.me || DEMO_SITE || !prefsOf(state.me).mailAsk) return null;
+    var p = prefsOf(state.me);
+    if (p.mailAskLater && Date.now() - p.mailAskLater < 3 * DAY) return null;
+    var l = mailAskList(p), k = l[0];
+    while (k && ((k === "weekly" && p.weekly) || (k === "daily" && p.freq === "day"))) { mailAskSettle(p, k, false); l = mailAskList(p); k = l[0]; }
+    if (!k && p.mailAsk) { delete p.mailAsk; save(); }
+    return k || null;
+  }
+  function mailAskModal(m) {
+    var c = MAIL_ASK[m.key];
+    function answer(yes) { m.done = true; mailAskSettle(prefsOf(state.me), m.key, yes); closeModal(); if (yes) toast(c.done); }
+    function later() { mailAskLater(prefsOf(state.me)); m.done = true; closeModal(); }
+    return h("form", { class: "modal idea-modal mailask-modal", role: "dialog", "aria-modal": "true", "aria-label": "מייל", onsubmit: function (e) { e.preventDefault(); answer(true); } },
+      h("h3", { class: "idea-q", text: c.q }),
+      h("p", { class: "legend", text: c.note }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { answer(false); } }, c.no),
+        h("button", { class: "btn quiet sm mailask-later", type: "button", onclick: later }, "לא כעת"),
+        h("button", { class: "btn btn-main sm", type: "submit" }, c.yes)));
+  }
   // the new member's side of "ברוך הבא": who welcomed him, shown again only when more have
   function welcomedModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; }), ids = s ? (s.wishes || []) : [];

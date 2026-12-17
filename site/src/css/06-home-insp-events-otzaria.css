@@ -238,6 +238,9 @@ html .modal.idea-modal textarea:focus, html .modal.idea-modal textarea:focus-vis
   background: transparent; color: var(--muted); border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 .idea-modal .row.end .btn[type=submit] { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
 .idea-modal .row.end .btn:hover, .idea-modal .row.end .btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.mailask-modal { max-width: 420px; }
+.mailask-modal .legend { margin: 0 0 4px; line-height: 1.6; }
+.mailask-modal .row.end { flex-wrap: wrap; }
 /* the wording offer under a new discussion (29-attachments-polls-voice: ״עזור לי לנסח״): a small note of the site's paper with a thin line */
 .phrase-offer { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-s);
   background: color-mix(in srgb, var(--leaf-soft) 35%, var(--surface)); font-size: .92rem; line-height: 1.6; }
