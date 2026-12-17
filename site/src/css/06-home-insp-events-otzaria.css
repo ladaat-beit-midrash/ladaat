@@ -302,6 +302,8 @@ body .missed-pop .qp-foot .btn:hover, body .missed-pop .qp-foot .btn:focus-visib
 .bj-grid li button:hover { color: var(--accent); }
 .since-join { display: flex; align-items: center; gap: 12px; margin: 8px 0 20px; color: var(--muted); font-size: .82rem; }
 .since-join::before, .since-join::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+/* a discussion imported from outside (update-276): one quiet line under the title */
+.imp-note { margin: 2px 0 10px; color: var(--muted); font-size: .82rem; }
 
 /* "מתי כל חבר היה באתר" in the management (update-246) */
 .presence .pr-grid { display: grid; gap: 4px 3px; align-items: center; margin: 14px 0; overflow-x: auto; }
