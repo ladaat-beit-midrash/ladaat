@@ -216,6 +216,10 @@ html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both
 .sim-text { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; font: inherit; }
 .mazal-modal .mazal-line, .sim-preview { white-space: pre-line; }
 .sim-wishers { font-size: .8rem; color: var(--ink); opacity: .8; }
+/* "לשמור כנוסח קבוע לסוג הזה" (Moshe 17.12.2026): a quiet word under the blessing, no frame and no fill, like the action row's neighbours */
+.sim-keep-row { margin: -4px 0 4px; }
+.sim-keep { border-color: transparent !important; background: none !important; box-shadow: none !important; color: var(--muted); padding-inline: 2px; font-size: .84rem; }
+.sim-keep:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .sim-done { font-size: .8rem; color: var(--muted); }
 .mazal-modal { text-align: center; align-items: center; gap: 8px; max-width: 440px; padding-top: 30px !important; }
 .mazal-rule { display: block; width: 72px; height: 1px; margin: 0 auto 4px; background: linear-gradient(90deg, transparent, var(--gilt), transparent); }
