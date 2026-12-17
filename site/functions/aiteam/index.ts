@@ -168,7 +168,7 @@ Deno.serve(async (req) => {
     const a = q as unknown as { audio?: string; mime?: string; prompt?: string; model?: string };
     if (!a.audio || !a.prompt) return json({ error: "no audio or prompt" }, 400);
     const keys = ["", "_2", "_3", "_4", "_5", "_6"].map((s) => env("GEMINI_API_KEY" + s)).filter(Boolean);
-    const id = a.model === "pro" ? "gemini-pro-latest" : a.model === "flash" ? "gemini-3.8-flash" : MODELS.gemini.flash;
+    const id = /^gemini-[a-z0-9.-]+$/.test(a.model || "") ? a.model! : a.model === "pro" ? "gemini-pro-latest" : a.model === "flash" ? "gemini-3.8-flash" : a.model === "f25" ? "gemini-2.5-flash" : MODELS.gemini.flash;
     let last = "";
     for (const key of keys.slice().reverse()) {
       const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + id + ":generateContent", {
