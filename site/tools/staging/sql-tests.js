@@ -488,12 +488,16 @@ async function reapplyAll(label) {
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ על פרויקט הבדיקה");
     bad += await runAll(T58);
+    // update-263 (later than 58) hangs touch_updated_at on settings and site_texts, so update-58-revert's "drop function" fails with 2BP01 on today's structure.
+    // The revert is meant to take off 58 alone: the two triggers of 263 come off first, and 263 is applied again after 58 is back (16.12.2026)
+    await sql(STAGING, "drop trigger if exists touch_updated_at on public.settings; drop trigger if exists touch_updated_at on public.site_texts;");
     await sql(STAGING, file("update-58-revert.sql"));
     const [left] = await sql(STAGING, `select (select count(*) from pg_proc where proname in ('threads_active_since','reactions_since','touch_updated_at','note_deleted'))::int funcs, (select count(*) from information_schema.columns where table_schema='public' and column_name='updated_at' and table_name in ('posts','threads','reactions','notifications'))::int cols, to_regclass('public.deleted_rows') is null and to_regclass('public.access_changes') is null and to_regnamespace('delta') is null no_table`);
     if (left.funcs || left.cols || !left.no_table) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
     await sql(STAGING, file("update-58.sql"));
     console.log("update-58 הורץ שוב (הקובץ בטוח להרצה חוזרת)");
     await sql(STAGING, file("update-58.sql"));
+    await sql(STAGING, file("update-263.sql"));
   } else if (which === "109") {
     // update-109: a recording's saved text goes when the recording leaves the message (an edit) or the message is deleted; others stay
     const P1 = "00000000-0000-4000-8000-00000000f109", P2 = "00000000-0000-4000-8000-00000000f110";
@@ -671,14 +675,16 @@ async function reapplyAll(label) {
     bad += await reapplyAll("כל העדכונים מ-57 ומעלה, שוב (בטוחים להרצה חוזרת)");
   }
   else if (which === "66") {
-    await sql(STAGING, file("update-66.sql"));
-    console.log("update-66 הורץ על פרויקט הבדיקה");
+    // update-66 alone brings back the first inactive_check (30/60 days, "warn"); the test is of the one that is live (update-129, which took over
+    // the thresholds and the "missed" letter), so 129 goes on top of 66, as on the live site (16.12.2026)
+    await sql(STAGING, file("update-66.sql")); await sql(STAGING, file("update-129.sql"));
+    console.log("update-66 ואחריו update-129 הורצו על פרויקט הבדיקה");
     bad += await runAll(T66);
     await sql(STAGING, file("update-66-revert.sql"));
     const [left] = await sql(STAGING, `select to_regclass('public.inactive_notes') is null no_table, (select count(*) from information_schema.columns where table_name = 'profiles' and column_name in ('removed_at', 'removed_by'))::int cols, (select count(*) from pg_proc where proname in ('inactive_check', 'member_decision'))::int fn`);
     if (!left.no_table || left.cols || left.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות " + JSON.stringify(left)); } else console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם");
-    await sql(STAGING, file("update-66.sql")); await sql(STAGING, file("update-66.sql"));
-    console.log("update-66 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    await sql(STAGING, file("update-66.sql")); await sql(STAGING, file("update-66.sql")); await sql(STAGING, file("update-129.sql"));
+    console.log("update-66 הורץ שוב, פעמיים (בטוח להרצה חוזרת), ואחריו update-129");
   }
   else if (which === "62") {
     await sql(STAGING, file("update-62.sql"));
