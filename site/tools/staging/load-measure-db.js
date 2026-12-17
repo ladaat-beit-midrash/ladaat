@@ -30,7 +30,7 @@ const walk = (n, f) => { f(n); (n.Plans || []).forEach((c) => walk(c, f)); };
     ["כניסה: saved_items", `select * from public.saved_items order by thread_id, post_id limit 1000`],
     ["כניסה: spaces", `select * from public.spaces limit 1000`],
     ["כניסה: space_members", `select * from public.space_members limit 1000`],
-    ["כניסה: profiles", `select * from public.profiles limit 1000`],
+    ["כניסה: profiles", `select id, name, title, bio, background, photo_url, is_admin, joined_at, learning_now, no_rank, removed_at, removed_by from public.profiles limit 1000`],
     ["דיון ארוך (300+ תגובות): כל ההודעות", `select * from public.posts where thread_id = ${q(longT)} order by created_at, id limit 1000`],
     ["דיון ארוך: הערות שוליים של ההודעות שלו", `select * from public.margin_notes where post_id in (select id from public.posts where thread_id = ${q(longT)})`],
     ["צ'אט עם היסטוריה ארוכה: 90 יום אחרונים", `select * from public.posts where space_id = ${q(longC)} and thread_id is null and created_at >= ${q(a90)} order by created_at, id limit 1000`],

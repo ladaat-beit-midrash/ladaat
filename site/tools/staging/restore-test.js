@@ -57,10 +57,14 @@ function note(line, ok) {
   const people = run([path.join(__dirname, "accounts.js"), "people"]);
   let guest = false; try { guest = JSON.parse(fs.readFileSync(acc, "utf8")).some((x) => x.role === "guest"); } catch (e) {}
   if (guest) run([path.join(__dirname, "accounts.js"), "guest"]);
+  // 4b. the lasting load content (load-seed.js, 17.12.2026) goes back too: the restore wiped it with everything else. This run already holds the staging lock,
+  // so the seeder is told not to take it again (E2E_LOCK_HELD, as predeploy.js does for its children). A failure here is noted, and does not fail the restore
+  const seeded = spawnSync(process.execPath, [path.join(__dirname, "load-seed.js")], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26, env: Object.assign({}, process.env, { E2E_LOCK_HELD: "1" }) });
+  const seed = seeded.status === 0 ? " · תוכן העומס נזרע מחדש" : " · תוכן העומס לא נזרע: " + String(seeded.stderr || seeded.stdout).trim().split("\n").pop().slice(0, 80);
   // 5. the line
   const ok = counted && !broken.length && load.status === 0;
   note("גיבוי " + name + (age > 2 ? " (בן " + Math.round(age) + " ימים!)" : "") + " · " +
     (counted ? "כל הטבלאות זהות בספירה לאתר החי בזמן הגיבוי" : "חסרות שורות: " + (missing || out.trim().slice(-120))) + " · " +
-    (broken.length ? "שלמות: " + broken.join(", ") : "שלמות תקינה (6 בדיקות)") + demo + (people.status ? " · חשבונות הבדיקה לא נוצרו" : ""), ok);
+    (broken.length ? "שלמות: " + broken.join(", ") : "שלמות תקינה (6 בדיקות)") + demo + (people.status ? " · חשבונות הבדיקה לא נוצרו" : "") + seed, ok);
   process.exit(ok ? 0 : 1);
 })().catch((e) => { note("הבדיקה עצמה נכשלה: " + e.message.slice(0, 160), false); process.exit(1); });
