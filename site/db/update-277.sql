@@ -108,6 +108,9 @@ revoke execute on function public.circle_sub_member_gate() from public, anon;
 drop trigger if exists circle_sub_member_gate on public.space_members;
 create trigger circle_sub_member_gate before insert on public.space_members for each row execute function public.circle_sub_member_gate();
 
+-- privacy: the note goes only to the member just added to space_members of that place (so the place is open to him), and the gate
+--   above (circle_sub_member_gate) lets in only members of the group: the two names in it are of places he is in. No other text.
+-- privacy-test: site/tools/tests/privacy-leaks.js, the group with a forum and a chat inside that the single test member is not in (this commit)
 -- 3. the invitation says what it is: a place inside a group is not "the group" ----------------------------------------------
 create or replace function public.notes_on_space_member() returns trigger
 language plpgsql security definer set search_path = public as $$
