@@ -395,7 +395,7 @@
   function mazalModal(m) {
     var s = (state.simchas || []).find(function (x) { return x.id === m.id; });
     if (!s) return h("div", { class: "modal" }, h("p", { text: "הבשורה כבר אינה כאן." }));
-    var done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
+    var done = (s.wishes || []).indexOf(state.me) !== -1 || s.member === state.me || s.by === state.me, n = (s.wishes || []).length;
     // a new member (update-131, Moshe 16.11.2026): the same quiet window, and the button sends him "ברוך הבא"
     if (s.kind === "welcome") return h("div", { class: "modal mazal-modal", role: "dialog", "aria-modal": "true", "aria-label": "חבר חדש בבית המדרש" },
       h("span", { class: "mazal-rule", "aria-hidden": "true" }),
@@ -565,7 +565,8 @@
         var mine = s.by === state.me || s.member === state.me, done = (s.wishes || []).indexOf(state.me) !== -1, n = (s.wishes || []).length;
         return h("li", null,
           avatar(s.member, "sm"),
-          h("div", { class: "sim-body" },
+          // Moshe 18.12.2026 (flag 9056f6cf): a click on the simcha opens the same window that pops up for it
+          h("div", { class: "sim-body", role: "button", tabindex: "0", title: "לפתיחת הבשורה", onclick: function (e) { if (e.target.closest("button")) return; ui.modal = { kind: "mazal", id: s.id }; render(); }, onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ui.modal = { kind: "mazal", id: s.id }; render(); } } },
             h("b", { text: simchaHead(s, simchaParts(s)[0]) }),
             simchaParts(s)[1] ? h("span", { class: "sim-wish", text: simchaParts(s)[1] }) : null,
             h("span", { class: "gl-post-meta", text: ago(s.ts) + (n ? " · " + n + " איחולים" : "") }),

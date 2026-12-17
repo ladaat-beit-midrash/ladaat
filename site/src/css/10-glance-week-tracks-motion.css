@@ -212,6 +212,9 @@ html.sw-still .panel.daf-card.turning::after { animation: daf-fade .6s ease both
 .sim-list li:first-child { border-top: none; }
 .sim-body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sim-body b { font-weight: 600; }
+.sim-body[role="button"] { cursor: pointer; border-radius: 6px; }
+.sim-body[role="button"]:hover b { color: var(--accent, inherit); }
+.sim-body[role="button"]:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 .sim-wish { color: var(--muted); font-size: .9rem; line-height: 1.55; white-space: pre-line; }
 .sim-text { width: 100%; min-height: 96px; resize: vertical; line-height: 1.6; font: inherit; }
 .mazal-modal .mazal-line, .sim-preview { white-space: pre-line; }
