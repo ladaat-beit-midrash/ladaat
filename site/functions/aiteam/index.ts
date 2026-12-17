@@ -150,12 +150,12 @@ Deno.serve(async (req) => {
 
   // speech to text for the office (Moshe 17.12.2026): one audio part (base64, up to ~20MB) to Groq's Whisper, Hebrew by default
   if (q.action === "transcribe") {
-    const a = q as unknown as { audio?: string; name?: string; language?: string };
+    const a = q as unknown as { audio?: string; name?: string; language?: string; model?: string };
     if (!a.audio) return json({ error: "no audio" }, 400);
     const bin = Uint8Array.from(atob(a.audio), (c) => c.charCodeAt(0));
     const fd = new FormData();
     fd.append("file", new Blob([bin]), a.name || "part.mp3");
-    fd.append("model", "whisper-large-v3");
+    fd.append("model", a.model === "turbo" ? "whisper-large-v3-turbo" : "whisper-large-v3");
     fd.append("language", a.language || "he");
     fd.append("response_format", "text");
     const r = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", { method: "POST", headers: { Authorization: "Bearer " + env("GROQ_API_KEY") }, body: fd, signal: AbortSignal.timeout(140_000) });
