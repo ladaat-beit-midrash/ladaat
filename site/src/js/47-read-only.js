@@ -7,7 +7,7 @@
   function roNote() { return h("p", { class: "ro-note", text: "החשבון שלך פתוח לצפייה" }); }
   // the buttons that have no class of their own to hide by are found by their words; the page draws and redraws them in many places, so one observer
   // looks again at whatever changed (only while the member is view-only)
-  var RO_WORDS = /^[+＋]?\s*(כתיבה חדשה|פרסום תוכן חדש|פתיחת דיון|דיון חדש|מאמר חדש|כתיבת השראה|פורום חדש|שיחה חדשה|מפגש חדש|סקר חדש|בקשת חברותא|מציאת חברותא|חברותא חדשה|פנייה להנהלה|שליחת פנייה|יצירת קבוצה)$/;
+  var RO_WORDS = /^[+＋]?\s*(כתיבה חדשה|פרסום תוכן חדש|פתיחת דיון|דיון חדש|מאמר חדש|כתיבת השראה|פורום חדש|שיחה חדשה|מפגש חדש|סקר חדש|בקשת חברותא|מציאת חברותא|חברותא חדשה|אני מחפש חברותא|פנייה בשיחה פרטית|✦ הכנת דף מקורות|הכנת דף מקורות|לכתיבה חדשה|קבוצה חדשה|פנייה להנהלה|שליחת פנייה|יצירת קבוצה|עזר לי|לא עזר|השב|לייק|בריונות|ישר-כוח|חיוך|וואו|עצוב)$/;
   var roSeen = null, roQueued = false;
   function roPass() {
     roQueued = false;
