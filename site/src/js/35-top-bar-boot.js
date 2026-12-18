@@ -105,6 +105,28 @@
     }
     // a chat or an open discussion is on the screen: when the live connection is blocked, the page reads every 5 seconds (site/db.js pollBeat)
     window.LADAAT_DB.inFront = function () { var sp = space(ui.space); return !!(state.me && (ui.dockOpen || (sp && sp.kind === "chat") || ui.thread)); };
+    // The waiting request (livewait, site/db.js) is narrower than inFront (Moshe 17.12.2026: "בעיקר לצ'אטים, וגם בתגובות שוליים. בפורום לא צריך";
+    // "רק שלא יבזבז קרדיטים"): only a chat on the screen, or a margin note being written, answered or edited; and only while the talk is live:
+    // a message there (or a margin note or reply on that discussion) in the last 3 minutes, or, in a private chat, another member of it on the site now.
+    window.LADAAT_DB.lwFront = function () {
+      if (!state.me) return false;
+      var now = Date.now(), LIVE_MS = 3 * 60000, chats = [], sp = space(ui.space), ds = ui.dockOpen ? space(ui.dockSpace || "lobby") : null;
+      if (sp && sp.kind === "chat") chats.push(sp);
+      if (ds && ds.kind === "chat" && canSee(ds) && chats.indexOf(ds) === -1) chats.push(ds);
+      for (var i = 0; i < chats.length; i++) {
+        var c = chats[i];
+        if ((c.messages || []).some(function (m) { return !m.deleted && m.ts > now - LIVE_MS; })) return true;
+        if (!c.public && (c.members || []).some(function (id) { return id !== state.me && ONLINE[id]; })) return true;
+      }
+      if (ui.thread && (ui.mnDraft || ui.mnReply || ui.mnEdit || ui.mnEditR)) {
+        var t = thread(ui.thread), ids = {};
+        (t ? t.posts : []).forEach(function (p) { ids[p.id] = true; });
+        return (state.margins || []).some(function (n) {
+          return ids[n.post] && (n.ts > now - LIVE_MS || (n.replies || []).some(function (r) { return r.ts > now - LIVE_MS; }));
+        });
+      }
+      return false;
+    };
     window.LADAAT_DB.onSaveState = showSaveState;
     // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
     // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back

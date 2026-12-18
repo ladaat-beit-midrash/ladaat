@@ -2170,7 +2170,9 @@
   // installed, a filter) turns the waiting off for a while and the beat reads as before. Every 5 minutes it also makes the usual full read.
   // config.js liveLongPoll: false turns it off.
   var LONGPOLL = cfg.liveLongPoll !== false, LW_FULL_MS = 5 * 60000, lwBusy = false, lwGen = 0, lwCtl = null, lwOffUntil = 0, lwFails = 0, lwFullAt = 0;
-  function lwWanted() { return LONGPOLL && polling() && !rtFull && POLL_FAST && RECENT_DAYS && !!meNow && !!raw && inFront() && Date.now() >= lwOffUntil && typeof fetch === "function" && typeof AbortController === "function"; }
+  // the narrower question for the waiting request (Moshe 17.12.2026): a chat or a margin note in front, and the talk live; the page answers window.LADAAT_DB.lwFront
+  function lwFront() { try { return !document.hidden && !!(window.LADAAT_DB.lwFront && window.LADAAT_DB.lwFront()); } catch (e) { return false; } }
+  function lwWanted() { return LONGPOLL && polling() && !rtFull && POLL_FAST && RECENT_DAYS && !!meNow && !!raw && lwFront() && Date.now() >= lwOffUntil && typeof fetch === "function" && typeof AbortController === "function"; }
   function lwPause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function lwStop() {
     if (!lwBusy) return;
@@ -2472,7 +2474,7 @@
         }
         // a connection that never came up: reading by the beat from its second failure (a filtered line fails at once, every time), or at once
         // in a browser whose network blocked it before (BLOCKED_KEY); it stops by itself the moment the connection does come up
-        if (!everLive && failsInRow < POLL_AFTER && (failsInRow >= 1 || blockedBefore() || (LONGPOLL && RECENT_DAYS && inFront()))) { failsInRow = POLL_AFTER; startPolling(); }
+        if (!everLive && failsInRow < POLL_AFTER && (failsInRow >= 1 || blockedBefore() || (LONGPOLL && RECENT_DAYS && lwFront()))) { failsInRow = POLL_AFTER; startPolling(); }
         healLive();
         // A channel that never came up, or failed twice in a row, is put away at once, and healLive alone tries again: one try at a time,
         // sooner at first, then by the beat with a try every few minutes, and at once when the network comes back or the page returns to
