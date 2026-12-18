@@ -2,11 +2,12 @@
 // (390x844, touch): opening "בית המדרש", scrolling its list to the end, opening a long discussion (300+ replies), opening a chat with a long history,
 // searching, and "היום שלי". Each is measured 3 times, each time in a fresh browser window with a fresh sign-in (a first visit, no cache), and averaged.
 // The staging lock is taken first, like every test. api.js refuses the live site; the page and the key are staging's.
-//   node site/tools/staging/load-measure.js [out.json] [--only=computer|phone]
+//   node site/tools/staging/load-measure.js [out.json] [--only=computer|phone] [--action=<part of an action name>]
 const fs = require("fs"), path = require("path");
 const L = require("../e2e/lib.js");
 const { STAGING, sql, ROOT } = require("./api");
 const OUT = process.argv.find((a, i) => i > 1 && !a.startsWith("--")) || null;
+const ACT = (process.argv.find((a) => a.startsWith("--action=")) || "").slice(9);
 const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
 const REPS = 3, WAIT = 60000;
 const accounts = JSON.parse(fs.readFileSync(path.join(ROOT, "site", "secrets-staging-load.json"), "utf8"));
@@ -55,7 +56,7 @@ const ACTIONS = {
   "חיפוש": { flag: true, prep: async (page) => { await ready(page, ROWS); await page.waitForTimeout(1500); },
     // the search box (Ctrl+K), the words, "חיפוש מלא": the time is until the results page stops changing
     run: async (page) => {
-      await page.keyboard.press("Control+k"); await page.locator("#search-q").waitFor({ timeout: WAIT }); await page.fill("#search-q", "מסילת ישרים");
+      await page.evaluate(() => document.getElementById("searchbtn").click()); await page.locator("#search-q").waitFor({ timeout: WAIT }); await page.fill("#search-q", "מסילת ישרים");
       const full = page.getByText("חיפוש מלא של").first(); await full.waitFor({ timeout: WAIT });
       const t0 = Date.now(); await full.click();
       let last = "", changed = Date.now(), n = 0;
@@ -83,6 +84,7 @@ const ACTIONS = {
   for (const view of Object.keys(VIEWS)) {
     if (ONLY && ((ONLY === "computer" && view !== "מחשב") || (ONLY === "phone" && view !== "טלפון"))) continue;
     for (const [name, act] of Object.entries(ACTIONS)) {
+      if (ACT && !name.includes(ACT)) continue;
       const times = [], notes = []; let err = null;
       for (let i = 0; i < REPS; i++) {
         const a = accounts[i % accounts.length];
