@@ -223,6 +223,24 @@
   var loadGen = 0;
   var complete = { threads: {}, chats: {}, lists: {}, cursor: {} }, missing = {}, pending = {};
   var DELTA_TABLES = { posts: 1, threads: 1, reactions: 1, notifications: 1 };
+  // ---------- the quiet background (ביצועים ב, 18.12.2026) ----------
+  // What the page reads for nobody in particular (the offline archive's 90 days, a forum's older discussions read by itself) must not compete with
+  // what the member opened: a long discussion took 6 seconds to come while the same connection was busy with the background. So:
+  //  - the discussion (or message, or chat position) the member opened is read first: a quiet background read waits while it is on its way (at most 6 seconds);
+  //  - the offline archive waits for the page to be calm: the sign-in's read is over, nothing the member opened is being read, nothing is being saved,
+  //    and no key, press, touch or scroll in the last two seconds. It checks again before each page it reads.
+  // Nothing is left out: the archive reads the same rows and the same columns (the text is what it exists to keep), only later.
+  var lastInput = 0;
+  if (typeof window !== "undefined" && window.addEventListener) ["keydown", "pointerdown", "touchstart", "wheel", "scroll"].forEach(function (ev) { window.addEventListener(ev, function () { lastInput = Date.now(); }, { passive: true, capture: true }); });
+  var OPENED_READS = /^(thread|chat-until|chat|topic) /;
+  function openedRead() { for (var k in pending) if (OPENED_READS.test(k)) return true; return false; }
+  function anyRead() { for (var k in pending) if (!/^chat-tail /.test(k)) return true; return false; }
+  function waitUntil(ok, maxMs) {
+    return new Promise(function (done) { var t0 = Date.now(); (function tick() { if (ok() || (maxMs && Date.now() - t0 > maxMs)) done(); else setTimeout(tick, 200); })(); });
+  }
+  function openedFirst() { return waitUntil(function () { return !openedRead(); }, 6000); }
+  function pageCalm() { return !!raw && !loading && !syncing && !flushing && !anyRead() && Date.now() - lastInput > 2000; }
+  function whenCalm() { return waitUntil(pageCalm, 0); }
   function afterRow(cols, row) {
     var lit = function (v) { return '"' + String(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; };
     return cols.map(function (c, i) {
@@ -230,9 +248,11 @@
       return eqs.length ? "and(" + eqs.concat(gt).join(",") + ")" : gt;
     }).join(",");
   }
-  async function keysetAll(make, cols) {
+  // gate (optional): a function that returns a promise; each next page waits for it (the offline archive gives way to the member between its pages)
+  async function keysetAll(make, cols, gate) {
     var out = [], last = null;
     for (;;) {
+      if (last && gate) await gate();
       var q = make();
       cols.forEach(function (c) { q = q.order(c); });
       if (last) q = q.or(afterRow(cols, last));
@@ -641,6 +661,8 @@
     var id = spaceDbId(spaceKey);
     if (!RECENT_DAYS || !raw || complete.lists[id]) return false;
     return onDemand("list " + id, async function () {
+      // the forum's list that comes by itself (quiet) gives way to a discussion the member opened meanwhile (ביצועים ב, 18.12.2026)
+      if (quiet) await openedFirst();
       // walks back from the start of the recent days, page after page; a discussion already here (pinned, or active again) just comes again
       var at = complete.cursor[id], q = sb.from("threads").select("*").eq("space_id", id);
       q = at ? q.or("created_at.lt." + JSON.stringify(at.created_at) + ",and(created_at.eq." + JSON.stringify(at.created_at) + ",id.lt." + at.id + ")") : q.lt("created_at", recentSince);
@@ -1633,10 +1655,11 @@
   }
   function archSoon() {
     if (!RECENT_DAYS || archT || archBusy || !offOn() || Date.now() - archLast < 600000) return;   // without recentDays the page already reads everything
-    // gently: 15 seconds after the sign-in, and then only at an idle moment of the browser, so the site itself never waits for it
+    // gently: 15 seconds after the sign-in, then only when the page is calm (whenCalm: nothing the member opened is being read, no key or press
+    // in the last two seconds; ביצועים ב, 18.12.2026), and then only at an idle moment of the browser, so the site itself never waits for it
     // a try that met no network does not count: the next read that reaches the server schedules it again (15.11.2026)
     var run = function () { archSync().catch(function (e) { archBusy = false; if (netErr(e)) archLast = 0; else logFail("offline archive", e); }); };
-    archT = setTimeout(function () { archT = null; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 30000 }); else run(); }, 15000);
+    archT = setTimeout(function () { whenCalm().then(function () { archT = null; if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 30000 }); else run(); }); }, 15000);
   }
   // how much room the browser gives: asked to keep this site's data (persist), and 30 days instead of 90 when under 150MB are free
   async function archRoom() {
@@ -1664,17 +1687,19 @@
     if (!whole && (await one(sb.from("access_changes").select("id").gt("at", a.syncAt).limit(1))).length) whole = true;
     ARCH_TABLES.forEach(function (t) { maps[t] = new Map(); if (!whole) (a.tables[t] || []).forEach(function (row) { maps[t].set(keyOf(t, row), row); }); });
     if (whole) {
-      var posts = await keysetAll(function () { return sb.from("posts").select("*").gte("created_at", since); }, ["created_at", "id"]);
-      var threads = await keysetAll(function () { return sb.rpc("threads_active_since", { since: since }); }, ["id"]);
-      var reacts = await keysetAll(function () { return sb.rpc("reactions_since", { since: since }); }, KEYS.reactions);
+      var posts = await keysetAll(function () { return sb.from("posts").select("*").gte("created_at", since); }, ["created_at", "id"], whenCalm);
+      await whenCalm();
+      var threads = await keysetAll(function () { return sb.rpc("threads_active_since", { since: since }); }, ["id"], whenCalm);
+      await whenCalm();
+      var reacts = await keysetAll(function () { return sb.rpc("reactions_since", { since: since }); }, KEYS.reactions, whenCalm);
       [["posts", posts], ["threads", threads], ["reactions", reacts]].forEach(function (x) { x[1].forEach(function (row) { maps[x[0]].set(keyOf(x[0], row), row); }); note(x[1]); });
     } else {
       mark = a.syncAt;
       for (var i = 0; i < ARCH_TABLES.length; i++) {
-        var t = ARCH_TABLES[i], rows = await keysetAll(function () { return sb.from(t).select("*").gt("updated_at", a.syncAt); }, ["updated_at"].concat(KEYS[t]));
+        var t = ARCH_TABLES[i], rows = await keysetAll(function () { return sb.from(t).select("*").gt("updated_at", a.syncAt); }, ["updated_at"].concat(KEYS[t]), whenCalm);
         rows.forEach(function (row) { maps[t].set(keyOf(t, row), row); }); note(rows);
       }
-      var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", a.syncAt); }, ["at", "id"]);
+      var gone = await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", a.syncAt); }, ["at", "id"], whenCalm);
       var byT = {}; gone.forEach(function (g) { if (maps[g.tbl]) (byT[g.tbl] = byT[g.tbl] || {})[g.h] = true; if (g.at > mark) mark = g.at; });
       for (var tb in byT) { var ks = Array.from(maps[tb].keys()); for (var j = 0; j < ks.length; j++) if (byT[tb][await fingerprint(ks[j])]) maps[tb].delete(ks[j]); }
     }

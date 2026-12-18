@@ -410,6 +410,69 @@ const T81 = {
   },
 };
 
+// update-278 (ביצועים ב): my_recent, private.glance_compute and search_posts without work for every row. The tests put the OLD functions (from the revert file, under
+// other names) beside the new ones inside one transaction, and compare what each member gets from both: the same answers for every member, so what
+// a member sees did not change. A member who may not read a closed place or discussion still gets nothing of it (T81 runs on the new search too)
+const OLD278 = () => file("update-278-revert.sql").split("\n").filter((l) => !/^--|^begin;|^commit;|^select '/.test(l)).join("\n")
+  .replace("public.my_recent()", "public.my_recent_old()").replace("private.glance_compute()", "private.glance_compute_old()").replace("public.search_posts(", "public.search_posts_old(")
+  + `;
+  grant execute on function public.my_recent_old(), public.search_posts_old(text, timestamptz, int), private.glance_compute_old() to authenticated;`;
+const WORDS278 = ["תפילה", "מסילת ישרים", "לימוד בחברותא", "והתפילה", "שבת", "עומס", "ל", "ש כ", "100%", "a_b", "x'y", "\\", "אחד שניים שלושה ארבעה חמישה שישה שבעה שמונה תשעה", "ועל התורה"];
+const lit278 = (w) => "'" + w.replace(/'/g, "''") + "'";
+async function same278(who, extra = "", post = "") {
+  const cmp = WORDS278.map((w, i) => `(array(select id from public.search_posts(${lit278(w)})) = array(select id from public.search_posts_old(${lit278(w)}))) w${i}`).join(", ")
+    + `, (array(select id from public.search_posts('שבת', now() - interval '30 days', 5)) = array(select id from public.search_posts_old('שבת', now() - interval '30 days', 5))) wb`;
+  const claims = `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';`;
+  try {
+    const rows = await sql(STAGING, `begin; ${FULL_PROFILE} ${OLD278()} ${extra} ${claims}
+      create temp table cmp on commit drop as select (public.my_recent()::text is not distinct from public.my_recent_old()::text) recent, ${cmp}; reset role; ${post} select * from cmp; rollback;`);
+    return rows[0] || {};
+  } catch (e) { return { error: e.message.slice(0, 200) }; }
+}
+const T278 = {
+  "my_recent והחיפוש: אותן תשובות לכל חבר (הנהלה, נשוי, רווק, שלושת חברי המדידה, וחברים נוספים)": async () => {
+    const ms = await sql(STAGING, `select id from public.profiles where removed_at is null and (id::text not like '5eed%' or id in (select id from public.profiles where email like 'seed-00%@load-seed.ladaat.invalid' or email in ('seed-010@load-seed.ladaat.invalid', 'seed-050@load-seed.ladaat.invalid', 'seed-120@load-seed.ladaat.invalid', 'seed-199@load-seed.ladaat.invalid'))) order by id`);
+    const bad = [];
+    for (const m of ms) { const r = await same278(m.id); if (r.error) return r.error; const diff = Object.entries(r).filter(([, v]) => v !== true).map(([k]) => k); if (diff.length) bad.push(m.id.slice(0, 8) + ": " + diff.join(",")); }
+    return bad.length === 0 || "שונה אצל " + bad.join("; ");
+  },
+  "glance_compute: אותו פלט כמו הגרסה הקודמת": async () => {
+    const r = await sql(STAGING, `begin; ${FULL_PROFILE} ${OLD278()} set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
+      create temp table g on commit drop as select (private.glance_compute() = private.glance_compute_old()) same, (private.glance_compute()->'all'->'totals'->>'posts')::int posts; reset role; select * from g; rollback;`).catch((e) => ({ error: e.message }));
+    const o = (r && r[0]) || {}; return (o.same === true && o.posts > 0) || r.error || JSON.stringify(o);
+  },
+  "טקסט של קובץ מצורף: נמצא רק כשהקובץ עדיין בהודעה, ומילה בטקסט ומילה בקובץ יחד נמצאות (כמו קודם)": async () => {
+    const P1 = "00000000-0000-4000-8000-0000000278a1", P2 = "00000000-0000-4000-8000-0000000278a2", P3 = "00000000-0000-4000-8000-0000000278a3";
+    const setup = `insert into posts (id, space_id, thread_id, author, text, files) values
+        ('${P1}', '${LOBBY}', null, '${A}', 'אלפתקפח בטקסט', '[{"path":"u/a1.txt"}]'),
+        ('${P2}', '${LOBBY}', null, '${A}', 'ללא מילה', '[{"path":"u/a2.txt"}]'),
+        ('${P3}', '${LOBBY}', null, '${A}', 'גימלתקפח', '[{"path":"u/a3.txt"}]');
+      insert into post_file_texts (post_id, path, body, author) values ('${P1}', 'u/a1.txt', 'בית דלתתקפח בקובץ', '${A}'), ('${P2}', 'u/a2.txt', 'הרתקפח רק בקובץ', '${A}'), ('${P3}', 'u/zz.txt', 'דלתתקפח של קובץ שכבר לא בהודעה', '${A}');
+      update posts set files = '[]' where id = '${P3}'`;
+    const q = [["אלפתקפח דלתתקפח", 1], ["הרתקפח", 1], ["דלתתקפח", 1], ["גימלתקפח", 1], ["ודלתתקפח", 1], ["אלפתקפח הרתקפח", 0], ["אלפתקפח", 1]];
+    const out = [];
+    for (const who of [A, B, C]) {
+      for (const [w, want] of q) {
+        const r = await sql(STAGING, `begin; ${FULL_PROFILE} ${OLD278()} ${setup}; set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';
+          create temp table c on commit drop as select (select count(*)::int from public.search_posts(${lit278(w)}) where id::text like '00000000-0000-4000-8000-0000000278a%') n, (array(select id from public.search_posts(${lit278(w)})) = array(select id from public.search_posts_old(${lit278(w)}))) same; reset role; select * from c; rollback;`).catch((e) => [{ error: e.message.slice(0, 160) }]);
+        const o = r[0] || {}; if (o.error) return o.error;
+        if (o.same !== true || o.n !== want) out.push(`${who.slice(-4)} ״${w}״ n=${o.n} רצוי ${want} זהה=${o.same}`);
+      }
+    }
+    return out.length === 0 || out.join("; ");
+  },
+  "הודעה שנמחקה לא נמצאת, ותבנית עם % _ ' \\ לא שוברת את החיפוש": async () => {
+    const P = "00000000-0000-4000-8000-0000000278b1";
+    const r = await as(B, `insert into posts (id, space_id, thread_id, author, text, deleted) values ('${P}', '${LOBBY}', null, '${B}', 'נמחקתקפט הודעה', true);
+        create temp table x on commit drop as select (select count(*)::int from search_posts('נמחקתקפט')) gone, (select count(*)::int from search_posts('%')) a, (select count(*)::int from search_posts('_ _')) b, (select count(*)::int from search_posts($q$a'; drop table posts; --$q$)) c`, "select * from x");
+    const o = one(r); return (o.gone === 0 && o.a >= 0 && o.c === 0) || r.error || JSON.stringify(o);
+  },
+  "החיפוש נשאר security invoker, ורק מי שנכנס מריץ אותו": async () => {
+    const [r] = await sql(STAGING, `select p.prosecdef sec, has_function_privilege('anon', 'public.search_posts(text,timestamptz,int)', 'execute') anon from pg_proc p where p.oid = 'public.search_posts(text,timestamptz,int)'::regprocedure`);
+    return (r.sec === false && r.anon === false) || JSON.stringify(r);
+  },
+};
+
 // update-82: the monthly summary of each closed forum, read only by those who may see that forum
 const MF = "00000000-0000-4000-8000-0000000082f1", PF = "00000000-0000-4000-8000-0000000082f2";
 const F82 = `insert into member_marital (member_id, married) values ('${C}', false) on conflict (member_id) do update set married = false;
@@ -699,6 +762,20 @@ async function reapplyAll(label) {
     await sql(STAGING, file("update-62.sql")); await sql(STAGING, file("update-62.sql"));
     console.log("update-62 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
   }
+  else if (which === "278") {
+    await sql(STAGING, file("update-278.sql"));
+    console.log("update-278 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T278);
+    bad += await runAll(T81);
+    await sql(STAGING, file("update-278-revert.sql"));
+    const [now] = await sql(STAGING, `select position('private.visible_spaces' in pg_get_functiondef('public.my_recent()'::regprocedure)) > 0 new_recent, position('execute' in pg_get_functiondef('public.search_posts(text,timestamptz,int)'::regprocedure)) > 0 new_search`);
+    if (now.new_recent || now.new_search) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את הגרסאות החדשות"); } else console.log("עובר  קובץ ההחזרה מחזיר את שלוש הפונקציות כמו שהיו");
+    console.log("אחרי ההחזרה, בדיקות החיפוש של update-81 על הגרסה הקודמת:");
+    bad += await runAll(T81);
+    await sql(STAGING, file("update-278.sql")); await sql(STAGING, file("update-278.sql"));
+    console.log("update-278 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll({ "אחרי ההתקנה השנייה: אותן תשובות כמו הגרסה הקודמת": async () => { const r = await same278(C); return Object.values(r).every((v) => v === true) || JSON.stringify(r); } });
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -718,7 +795,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

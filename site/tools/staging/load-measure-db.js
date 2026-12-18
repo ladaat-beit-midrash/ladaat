@@ -42,14 +42,16 @@ const walk = (n, f) => { f(n); (n.Plans || []).forEach((c) => walk(c, f)); };
     ["היום שלי: הודעות 7 ימים שמצביעות עליי או עונות לי", `select p.* from public.posts p where p.created_at >= now() - interval '7 days' and (${q(me.id)} = any(p.mentions) or p.reply_to in (select id from public.posts where author = ${q(me.id)})) limit 200`],
     ["היום שלי / בית: glance_stats", `select * from public.glance_stats()`],
     ["היום שלי: my_recent", `select * from public.my_recent()`],
+    // the cache of glance_stats (15 minutes) is emptied inside the transaction that is rolled back, so the full computation is what is timed (ביצועים ב, 18.12.2026)
+    ["glance_stats בלי המטמון (החישוב המלא)", `select * from public.glance_stats()`, "delete from private.glance_cache;"],
   ];
   const rows = [];
-  for (const [name, query] of cases) {
+  for (const [name, query, pre] of cases) {
     const times = [], plans = [];
     let err = null, nrows = null, slow = null;
     for (let i = 0; i < RUNS; i++) {
       try {
-        const out = await sql(STAGING, `begin; set local role authenticated; select set_config('request.jwt.claims', ${q(JSON.stringify({ sub: me.id, role: "authenticated" }))}, true); explain (analyze, buffers, format json) ${query}; rollback;`);
+        const out = await sql(STAGING, `begin; ${pre || ""} set local role authenticated; select set_config('request.jwt.claims', ${q(JSON.stringify({ sub: me.id, role: "authenticated" }))}, true); explain (analyze, buffers, format json) ${query}; rollback;`);
         // the API returns the rows of the last statement that returned rows: the plan
         const plan = (Array.isArray(out) ? out : []).map((r) => r["QUERY PLAN"]).find(Boolean);
         const p = Array.isArray(plan) ? plan[0] : plan;
