@@ -5419,6 +5419,12 @@ html:not(.bf-picking):not(.bf-writing) .app.ofm-peek > #side:hover { box-shadow:
 body.ro #pub, body.ro .side-add, body.ro .nav-ai, body.ro .nav-credits, body.ro .ai-toggle, body.ro .bug-flag, body.ro .follow-btn, body.ro .week-btn,
 body.ro .save-btn, body.ro .add-tag, body.ro .like-btn, body.ro .act-reply, body.ro .ml-add-btn, body.ro .lx-quote, body.ro .bub-reply, body.ro .bub-quote, body.ro .bub-more { display: none !important; }
 body.ro .react, body.ro .reactions .on { pointer-events: none; }
+/* "מוסתר" (update-279): the management's small mark beside a member the other members do not see. Quiet, no gold. */
+.members-cards > * { position: relative; }
+.hid-tag { position: absolute; top: 10px; inset-inline-end: 12px; font-size: .74rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 1px 9px; background: transparent; pointer-events: none; }
+.adm-adv.prefs-adv { margin-top: 18px; }
+.adm-adv > .adm-tiles { margin-top: 4px; }
+.adm-adv > .adm-sec { margin-top: 16px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -6460,8 +6466,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     state.threads.forEach(function (t) { var s = space(t.spaceId); if (s && s.public && !s.fixed && !threadHidden(t)) t.posts.forEach(function (p) { take(p, s, t); }); });
     return out;
   }
+  // "מוסתר" (update-279, Moshe 18.12.2026): a member the management marked as hidden is left out of the lists the other members see (the list of members,
+  // "באתר עכשיו", the @ list, the pickers of people). The management sees him, with a small mark; he himself is never told, and sees himself as always.
+  // u.hidden is set for a member only by the database: the management reads it from profile_private(), anyone else from hidden_ids() (ids, nothing more)
+  function hiddenFromMe(u) { return !!u && !!u.hidden && u.id !== state.me && !(state.me && me() && me().admin); }
   // who may appear in a ranking or on the map: a current member who did not ask to stay out ("לא להופיע בדירוגים")
-  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT; }   // Moshe's test account is never ranked
+  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT && !hiddenFromMe(u); }   // Moshe's test account is never ranked
   var state;
   if (LIVE) state = emptyState();
   // the demonstration site opens fresh every time
@@ -7981,7 +7991,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // one mark for "באתר עכשיו", in the gold of the "לדעת" mark: a fine gold underline under a member's name wherever it appears
   // (posts, chat, lists, mentions), and a gold dot with a slow halo in the corner of their business card. The member's own name counts too.
   // Every marked element carries data-pres, so the live presence toggles one class in place, with no redraw
-  function isHere(id) { return !!ONLINE[id] || (!!state && String(id) === String(state.me)); }
+  function isHere(id) { return (!!ONLINE[id] && !(state && state.users && hiddenFromMe(user(id)))) || (!!state && String(id) === String(state.me)); }
   function pdot(id, cls) {
     if (id === AI) return null;
     return h("i", { class: "pdot" + (cls ? " " + cls : "") + (isHere(id) ? " on" : ""), "data-pres": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
@@ -8038,7 +8048,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // how many other members are on the site now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב": a thin gold ring and the number):
   // not the member himself, not עוזר AI and not the test account; drawn in place as the presence changes, and nothing when nobody else is here
   function onlineList() {
-    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; });
+    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed && !hiddenFromMe(u); });
   }
   // the number counts the member himself too, once someone else is here (Yossi 15.12.2026, 8bd5452e: "יש שלש גם אותי, צריך לספור את כולם"); alone, still nothing
   function onlineCount() { var n = onlineList().length; return n ? n + 1 : 0; }
@@ -10019,7 +10029,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (loading) return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה" }, h("p", { class: "legend", text: "טוען…" }));
     m.pick = m.pick || (cur ? cur.share_with.slice() : []);
     var q = h("input", { type: "search", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: m.q || "", oninput: function () { m.q = this.value; renderModal(); var i = document.querySelector(".modal input[type=search]"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
-    var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
+    var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && !hiddenFromMe(u) && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
     function submit(e) {
       e.preventDefault();
       if (!m.pick.length) { err.textContent = "צריך לבחור חבר אחד או שניים."; return; }
@@ -10512,7 +10522,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     }
     if (ui.dockSwitch === "new") {
       var q = (ui.dockSwitchQ || "").trim().toLowerCase();
-      var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
+      var people = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !hiddenFromMe(u) && (!q || u.name.toLowerCase().indexOf(q) !== -1); })
         .sort(function (a, b) { return a.name.localeCompare(b.name, "he"); }).slice(0, 8);
       return h("div", { class: "dock-sw", role: "menu", "aria-label": "שיחה פרטית חדשה", onclick: stop, onkeydown: esc },
         h("button", { type: "button", class: "dock-sw-back", onclick: function (e) { e.stopPropagation(); ui.dockSwitch = "list"; renderDock(); } }, "חזרה"),
@@ -10664,8 +10674,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
-    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__readonly" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
-      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__readonly" ? renderReadOnlyAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__readonly" || ui.space === "__hiddenm" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__readonly" ? renderReadOnlyAdmin() : ui.space === "__hiddenm" ? renderHiddenMembersAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
     }
     if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
@@ -12726,7 +12736,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function audienceField(m, idp) {
     m.aud = m.aud || (m.invited && m.invited.length ? "some" : "all");
     m.picked = m.picked || (m.invited ? m.invited.slice() : []);
-    var others = state.users.filter(function (u) { return u.id !== state.me; });
+    var others = state.users.filter(function (u) { return u.id !== state.me && !hiddenFromMe(u); });
     return h("div", { class: "field" }, "למי מיועד",
       h("div", { class: "ct-types", role: "radiogroup", "aria-label": "למי מיועד" },
         [["all", "כלל החברים"], ["some", "חברים נבחרים"]].map(function (x) {
@@ -12874,7 +12884,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function renderMembers() {
     var likes = likesReceived();
     // a member the management removed (update-66) is no longer one of the members
-    var people = state.users.filter(function (u) { return !u.removed; }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
+    var people = state.users.filter(function (u) { return !u.removed && !hiddenFromMe(u); }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
     // three cards to a row, each as wide as a third of the area allows (460 x 263 is the card's full size)
     function fit(grid) {
       if (!grid.isConnected) return;
@@ -12885,6 +12895,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     }
     var grid = h("div", { class: "members members-cards" }, people.map(function (u) {
         var c = memberCard(u.id);
+        if (u.hidden && isAdmin()) c.appendChild(h("span", { class: "hid-tag", text: "מוסתר", title: "לא מופיע לשאר החברים" }));   // update-279
         c.classList.add("mcard-link"); c.setAttribute("tabindex", "0"); c.setAttribute("role", "link");
         c.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("a")) openProfile(u.id); });
         c.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === c) openProfile(u.id); });
@@ -13479,7 +13490,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
   function favoritesPanel() {
     var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
-    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !m[u.id] && !blockLevel(u.id); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !hiddenFromMe(u) && !m[u.id] && !blockLevel(u.id); });
     var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
     return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
       h("p", { class: "sub", text: "חברים שסימנת כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),
@@ -19101,7 +19112,7 @@ function renderThreadBody(s, t) {
         [h("option", { value: "" }, label)].concat(opts.map(function (o) { var op = h("option", { value: o[0] }, o[1]); if (f[key] === o[0]) op.selected = true; return op; })));
       return e;
     }
-    var people = state.users.filter(function (u) { return u.id !== AI && !u.removed; }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
+    var people = state.users.filter(function (u) { return u.id !== AI && !u.removed && !hiddenFromMe(u); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
     return h("div", { class: "search-filters", style: "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px" },
       sel("who", "כל החברים", people.map(function (u) { return [u.id, u.name]; })),
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),
@@ -19836,14 +19847,18 @@ function renderThreadBody(s, t) {
     // departments within departments (Moshe 19.11.2026): a few tiles at the top, one for each department; a click opens it, and a tool
     // with several parts opens once more. The open path is ui.adminPath, so a page opened from a department returns to it ("לניהול")
     function K(title, desc, onclick, count, show) { return show === false ? null : { title: title, desc: desc, onclick: onclick, count: count || 0 }; }
+    // "מתקדם" (Moshe 18.12.2026: "כל ההגדרות שלא צריך לניהול הכללי יהיו במתקדם, במקום פנימי יותר, שלא יראה עומס"): a setting touched now and then waits at the
+    // bottom of its department, in a closed part. Nothing is removed and nothing changes in what it does; it only moves
+    function A(k) { if (k) k.adv = true; return k; }
     function F(id, title, desc, kids, show) { return show === false ? null : { id: id, title: title, desc: desc, kids: kids.filter(Boolean) }; }
     var tree = [
       F("members", "חברים", "בקשות הצטרפות, הזמנות, החבורה הפנימית ומי שהפסיק לכתוב", [
         K("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", function () { go("__applications"); }, appsWaiting()),
         K("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
         K("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", function () { go("__inner"); }),
-        K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57),
-        K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275),
+        A(K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57)),
+        A(K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275)),
+        A(K("מוסתר", "חבר שלא מופיע לשאר החברים ברשימות. הוא ממשיך להשתמש באתר כרגיל", function () { go("__hiddenm"); }, 0, LIVE && !!state.v279)),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
         K("מתי כל חבר היה באתר", "30 הימים האחרונים, יום אחר יום. מתעדכן בכל פתיחה", function () { presenceData = null; go("__presence"); }, 0, LIVE)]),
@@ -19865,7 +19880,7 @@ function renderThreadBody(s, t) {
       F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
-        K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+        A(K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); })),
         // "עזר לי" / "לא עזר" (update-256, Moshe 27.11.2026): the weekly summary, under the page of עוזר AI (23, aiFbWeekEl)
         K("מה סימנו על עוזר AI השבוע", "עזר ולא עזר, ומה החברים כתבו שהיה חסר", function () { go("__ai"); setTimeout(function () { var x = document.getElementById("ai-fbw"); if (x) x.scrollIntoView({ block: "start" }); }, 300); }, 0, LIVE),
         K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
@@ -19879,7 +19894,7 @@ function renderThreadBody(s, t) {
       F("site", "אתר והגדרות", "השבוע בבית המדרש, הטקסטים, המתגים ויומן הפעולות", [
         K("השבוע בבית המדרש", "סיכום השבוע: מי הצטרף, מה נכתב, ומה תוקן", function () { go("__week"); toTop(); }),
         K("המשרד", "המחלקות שעובדות על האתר, המצב של כל אחת, ומשימה חדשה למחלקה", function () { OFFICE.at = 0; go("__office"); toTop(); }),
-        K("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); }),
+        A(K("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); })),
         K("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", function () { go("__log"); }),
         { switches: true }])
     ].filter(Boolean);
@@ -19899,7 +19914,13 @@ function renderThreadBody(s, t) {
         h("b", { text: t.title }), n ? h("span", { class: "adm-count", title: "מחכה להחלטה שלך", text: String(n) }) : null,
         h("span", { class: "adm-desc", text: t.desc }));
     }
-    var tiles = h("div", { class: "adm-tiles" }, cur.kids.filter(function (k) { return !k.switches; }).map(tile));
+    var tiles = h("div", { class: "adm-tiles" }, cur.kids.filter(function (k) { return !k.switches && !k.adv; }).map(tile));
+    // the closed part at the bottom of a department: the tiles marked advanced, and the switches of the site (only the department "אתר והגדרות" has them)
+    var advKids = cur.kids.filter(function (k) { return k.adv; }), advSw = cur.kids.some(function (k) { return k.switches; });
+    var advEl = advKids.length || advSw ? h("details", { class: "prefs-adv adm-adv", open: !!ui.admAdv, ontoggle: function (e) { ui.admAdv = e.target.open; } },
+      h("summary", null, "מתקדם", h("small", { text: advSw ? "מתגים והגדרות שנוגעים בהם לעיתים רחוקות" : "הגדרות שנוגעים בהן לעיתים רחוקות" })),
+      advKids.length ? h("div", { class: "adm-tiles" }, advKids.map(tile)) : null,
+      advSw ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null) : null;
     if (path.length) return h("div", { class: "main adm adm-home" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול"),
@@ -19909,7 +19930,7 @@ function renderThreadBody(s, t) {
         trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "·" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
       h("p", { class: "legend", text: cur.desc }),
       tiles,
-      cur.kids.some(function (k) { return k.switches; }) ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null);
+      advEl);
     var dec = adminDecisions();
     return h("div", { class: "main adm adm-home" },
       h("div", { class: "head" }, h("h2", { text: "ניהול" })),
@@ -20476,7 +20497,7 @@ function renderThreadBody(s, t) {
       function score(text) { var x = norm(text); if (!x || x.indexOf(n) === -1) return -1; return x.indexOf(n) === 0 ? 0 : x.indexOf(" " + n) !== -1 ? 1 : 2; }
       state.spaces.filter(canSee).forEach(function (sp) { var sc = score(spaceTitle(sp)); if (sc >= 0) hits.push({ sc: sc, o: 0, ic: sp.kind === "chat" ? "chat" : "book", label: spaceTitle(sp), where: sp.kind === "chat" ? "צ'אט" : "פורום", open: function () { go(sp.id); } }); });
       Object.keys(PAGE).forEach(function (id) { var sc = score(PAGE[id]); if (sc >= 0 && (id !== "__glance" || glanceVisible())) hits.push({ sc: sc, o: 1, ic: "eye", label: PAGE[id], where: "עמוד", open: function () { go(id); } }); });
-      state.users.forEach(function (u) { var sc = score(u.name); if (sc >= 0 && !u.removed && u.id !== AI) hits.push({ sc: sc, o: 2, ic: "people", label: u.name, where: "חבר", av: u.id, open: function () { goProfile(u.id); } }); });
+      state.users.forEach(function (u) { var sc = score(u.name); if (sc >= 0 && !u.removed && u.id !== AI && !hiddenFromMe(u)) hits.push({ sc: sc, o: 2, ic: "people", label: u.name, where: "חבר", av: u.id, open: function () { goProfile(u.id); } }); });
       visibleThreads().forEach(function (t) { var sc = score(t.title); if (sc >= 0) hits.push({ sc: sc, o: 3, ts: t.posts.length ? t.posts[t.posts.length - 1].ts : 0, ic: "msgs", label: t.title, where: spaceTitle(space(t.spaceId)), open: function () { go(t.spaceId, t.id); } }); });
       hits.sort(function (a, b) { return a.sc - b.sc || a.o - b.o || (b.ts || 0) - (a.ts || 0); });
       return hits.slice(0, 8);
@@ -21725,7 +21746,7 @@ function renderThreadBody(s, t) {
       // the member may tag himself too, and a name already tagged may be tagged again (Yossi 10.12.2026; Moshe 13.12): he comes last, so he never
       // pushes another out of the six; the notice still goes once to each, and never to himself (mentionedIds)
       items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return mentionable(id, s); }).map(user).filter(function (u) {
-        return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
+        return !hiddenFromMe(u) && (!q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; }));
       }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!items.length) { hide(); return; }
       at = pos - q.length - 1; act = 0; pop.hidden = false; paint();
@@ -25082,7 +25103,7 @@ function renderThreadBody(s, t) {
     // place all of them are ticked from the start (Moshe 17.12.2026); the group's owner takes any of them off
     var grp = m.group ? space(m.group) : m.kind === "invite" && s && s.sub ? circleOf(s) : null;
     // the members of the member's own circles come first ("החבר'ה שלי"); everyone else follows, in the usual order
-    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me && (!grp || grp.members.indexOf(u.id) !== -1); }), function (u) { return u.id; });
+    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me && !hiddenFromMe(u) && (!grp || grp.members.indexOf(u.id) !== -1); }), function (u) { return u.id; });
     var title, intro, cta;
     if (circle) { title = "קבוצה חדשה"; intro = "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. מי שתצרף יידע שהוא בקבוצה."; cta = "פתיחת הקבוצה"; }
     else if (m.group && grp) { title = (m.kind === "forum" ? "פורום חדש" : "צ'אט חדש") + " בקבוצה ״" + grp.name + "״"; intro = "רק מי שתשאיר מסומן יראה את " + (m.kind === "forum" ? "הפורום" : "הצ'אט") + ". כל חברי הקבוצה מסומנים, ואפשר להוריד."; cta = m.kind === "forum" ? "פתיחת הפורום" : "פתיחת הצ'אט"; }
@@ -27490,6 +27511,27 @@ function renderThreadBody(s, t) {
           h("label", { class: "pref", style: "padding:0" }, box, h("span", { text: "צפייה בלבד" })));
       }))));
   }
+  // ---------- "מוסתר" (update-279, Moshe 18.12.2026) ----------
+  // The management marks a member hidden: the other members do not see him in the list of members, in "באתר עכשיו", in the @ list or in the pickers of
+  // people. His messages stay as they were, with his name, and he uses the site as always (he is not told). The management sees him, with a small mark.
+  // It is separate from "צפייה בלבד" (47) and built the same way. The filter itself is hiddenFromMe (03a); the database keeps the flag away from
+  // other members (hidden_ids gives only ids, presence_beat leaves him out). This part is the management's switch, in "מתקדם".
+  function renderHiddenMembersAdmin() {
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { go("__admin"); } }, "לניהול"),
+      h("h2", { text: "מוסתר" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }));
+    var legend = h("p", { class: "legend", text: "חבר שמסומן כאן לא מופיע לשאר החברים: לא ברשימת החברים, לא ב״באתר עכשיו״, לא בתיוג ולא בבחירת משתתפים. ההודעות שכתב נשארות כמו שהיו, והוא ממשיך להשתמש באתר כרגיל, בלי לדעת שהוא מוסתר. ההנהלה ממשיכה לראות אותו, עם סימון קטן." });
+    return h("div", { class: "main" }, head, legend,
+      h("div", { class: "panel" }, h("ul", { class: "inner-admin" }, state.users.filter(function (u) { return !u.admin && !u.removed && u.id !== AI; }).map(function (u) {
+        var box = h("input", { type: "checkbox", checked: !!u.hidden, "aria-label": "מוסתר: " + u.name, onchange: function (e) {
+          u.hidden = !!e.target.checked;
+          adminLog((u.hidden ? "הסתיר מהחברים את " : "החזיר להופיע ברשימות את ") + u.name);
+          save(); renderMain(); toast(u.hidden ? u.name + " מוסתר מהחברים" : u.name + " מופיע שוב");
+        } });
+        return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null, h("span", { class: "spacer" }),
+          h("label", { class: "pref", style: "padding:0" }, box, h("span", { text: "מוסתר" })));
+      }))));
+  }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();
@@ -27608,7 +27650,7 @@ function renderThreadBody(s, t) {
       for (var i = 0; i < chats.length; i++) {
         var c = chats[i];
         if ((c.messages || []).some(function (m) { return !m.deleted && m.ts > now - LIVE_MS; })) return true;
-        if (!c.public && (c.members || []).some(function (id) { return id !== state.me && ONLINE[id]; })) return true;
+        if (!c.public && (c.members || []).some(function (id) { return id !== state.me && isHere(id); })) return true;
       }
       if (ui.thread && (ui.mnDraft || ui.mnReply || ui.mnEdit || ui.mnEditR)) {
         var t = thread(ui.thread), ids = {};

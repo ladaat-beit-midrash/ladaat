@@ -18,8 +18,12 @@
     state.threads.forEach(function (t) { var s = space(t.spaceId); if (s && s.public && !s.fixed && !threadHidden(t)) t.posts.forEach(function (p) { take(p, s, t); }); });
     return out;
   }
+  // "מוסתר" (update-279, Moshe 18.12.2026): a member the management marked as hidden is left out of the lists the other members see (the list of members,
+  // "באתר עכשיו", the @ list, the pickers of people). The management sees him, with a small mark; he himself is never told, and sees himself as always.
+  // u.hidden is set for a member only by the database: the management reads it from profile_private(), anyone else from hidden_ids() (ids, nothing more)
+  function hiddenFromMe(u) { return !!u && !!u.hidden && u.id !== state.me && !(state.me && me() && me().admin); }
   // who may appear in a ranking or on the map: a current member who did not ask to stay out ("לא להופיע בדירוגים")
-  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT; }   // Moshe's test account is never ranked
+  function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT && !hiddenFromMe(u); }   // Moshe's test account is never ranked
   var state;
   if (LIVE) state = emptyState();
   // the demonstration site opens fresh every time

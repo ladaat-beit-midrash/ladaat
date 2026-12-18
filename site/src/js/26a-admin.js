@@ -500,14 +500,18 @@
     // departments within departments (Moshe 19.11.2026): a few tiles at the top, one for each department; a click opens it, and a tool
     // with several parts opens once more. The open path is ui.adminPath, so a page opened from a department returns to it ("לניהול")
     function K(title, desc, onclick, count, show) { return show === false ? null : { title: title, desc: desc, onclick: onclick, count: count || 0 }; }
+    // "מתקדם" (Moshe 18.12.2026: "כל ההגדרות שלא צריך לניהול הכללי יהיו במתקדם, במקום פנימי יותר, שלא יראה עומס"): a setting touched now and then waits at the
+    // bottom of its department, in a closed part. Nothing is removed and nothing changes in what it does; it only moves
+    function A(k) { if (k) k.adv = true; return k; }
     function F(id, title, desc, kids, show) { return show === false ? null : { id: id, title: title, desc: desc, kids: kids.filter(Boolean) }; }
     var tree = [
       F("members", "חברים", "בקשות הצטרפות, הזמנות, החבורה הפנימית ומי שהפסיק לכתוב", [
         K("בקשות הצטרפות", "מבקשים חדשים, עם תשובות הממליצים", function () { go("__applications"); }, appsWaiting()),
         K("הזמנות להצטרפות", "שליחת הזמנה במייל. המוזמנים מצטרפים בלי ממליצים", function () { go("__invites"); }),
         K("החבורה הפנימית", "חברים בכוכב, עם צ'אט קבוע משלהם. הסימון לא גלוי לאיש", function () { go("__inner"); }),
-        K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57),
-        K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275),
+        A(K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57)),
+        A(K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275)),
+        A(K("מוסתר", "חבר שלא מופיע לשאר החברים ברשימות. הוא ממשיך להשתמש באתר כרגיל", function () { go("__hiddenm"); }, 0, LIVE && !!state.v279)),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
         K("מתי כל חבר היה באתר", "30 הימים האחרונים, יום אחר יום. מתעדכן בכל פתיחה", function () { presenceData = null; go("__presence"); }, 0, LIVE)]),
@@ -529,7 +533,7 @@
       F("ai", "עוזר AI", "היועץ, ההצעות, התגיות שעוזר AI מציע וההגדרות שלו", [
         K("יועץ ה-AI", "ההצעות של היועץ ושל עוזר AI, וסקירה עכשיו", function () { go("__advice"); }, (state.proposals || []).length + adviceNew().length),
         K("תגיות שהציע עוזר AI", "הצעות לסיווג שרשורים לפי נושא", function () { go("__mod"); }),
-        K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); }),
+        A(K("ניהול עוזר AI", "הפעלה וכיבוי, פרופיל, סגנון, הרשאות ומחירון", function () { openModal({ kind: "train", tab: "settings" }); })),
         // "עזר לי" / "לא עזר" (update-256, Moshe 27.11.2026): the weekly summary, under the page of עוזר AI (23, aiFbWeekEl)
         K("מה סימנו על עוזר AI השבוע", "עזר ולא עזר, ומה החברים כתבו שהיה חסר", function () { go("__ai"); setTimeout(function () { var x = document.getElementById("ai-fbw"); if (x) x.scrollIntoView({ block: "start" }); }, 300); }, 0, LIVE),
         K("מפתחות AI של החברים", "מי חיבר מפתח Gemini משלו, מי משתף, וכמה השתמשו בהם החודש", function () { aiKeysData = null; go("__aikeys"); }, 0, LIVE)], ai),
@@ -543,7 +547,7 @@
       F("site", "אתר והגדרות", "השבוע בבית המדרש, הטקסטים, המתגים ויומן הפעולות", [
         K("השבוע בבית המדרש", "סיכום השבוע: מי הצטרף, מה נכתב, ומה תוקן", function () { go("__week"); toTop(); }),
         K("המשרד", "המחלקות שעובדות על האתר, המצב של כל אחת, ומשימה חדשה למחלקה", function () { OFFICE.at = 0; go("__office"); toTop(); }),
-        K("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); }),
+        A(K("טקסטים באתר", "כל הטקסטים המסבירים בדף הכניסה ובאתר", function () { go("__texts"); })),
         K("יומן פעולות", "מה עשתה ההנהלה, מי ומתי", function () { go("__log"); }),
         { switches: true }])
     ].filter(Boolean);
@@ -563,7 +567,13 @@
         h("b", { text: t.title }), n ? h("span", { class: "adm-count", title: "מחכה להחלטה שלך", text: String(n) }) : null,
         h("span", { class: "adm-desc", text: t.desc }));
     }
-    var tiles = h("div", { class: "adm-tiles" }, cur.kids.filter(function (k) { return !k.switches; }).map(tile));
+    var tiles = h("div", { class: "adm-tiles" }, cur.kids.filter(function (k) { return !k.switches && !k.adv; }).map(tile));
+    // the closed part at the bottom of a department: the tiles marked advanced, and the switches of the site (only the department "אתר והגדרות" has them)
+    var advKids = cur.kids.filter(function (k) { return k.adv; }), advSw = cur.kids.some(function (k) { return k.switches; });
+    var advEl = advKids.length || advSw ? h("details", { class: "prefs-adv adm-adv", open: !!ui.admAdv, ontoggle: function (e) { ui.admAdv = e.target.open; } },
+      h("summary", null, "מתקדם", h("small", { text: advSw ? "מתגים והגדרות שנוגעים בהם לעיתים רחוקות" : "הגדרות שנוגעים בהן לעיתים רחוקות" })),
+      advKids.length ? h("div", { class: "adm-tiles" }, advKids.map(tile)) : null,
+      advSw ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null) : null;
     if (path.length) return h("div", { class: "main adm adm-home" },
       h("div", { class: "head" },
         h("button", { class: "back", type: "button", onclick: function () { open(path.slice(0, -1)); } }, path.length > 1 ? trail[trail.length - 2].title : "לניהול"),
@@ -573,7 +583,7 @@
         trail.map(function (f, k) { return [h("span", { "aria-hidden": "true", text: "·" }), h("button", { class: "act", type: "button", "aria-current": k === trail.length - 1 ? "true" : "false", onclick: function () { open(path.slice(0, k + 1)); } }, f.title)]; })),
       h("p", { class: "legend", text: cur.desc }),
       tiles,
-      cur.kids.some(function (k) { return k.switches; }) ? h("section", { class: "adm-sec" }, h("h3", { class: "adm-sub", text: "מתגים באתר" }), adminSwitches()) : null);
+      advEl);
     var dec = adminDecisions();
     return h("div", { class: "main adm adm-home" },
       h("div", { class: "head" }, h("h2", { text: "ניהול" })),

@@ -112,7 +112,7 @@
   function audienceField(m, idp) {
     m.aud = m.aud || (m.invited && m.invited.length ? "some" : "all");
     m.picked = m.picked || (m.invited ? m.invited.slice() : []);
-    var others = state.users.filter(function (u) { return u.id !== state.me; });
+    var others = state.users.filter(function (u) { return u.id !== state.me && !hiddenFromMe(u); });
     return h("div", { class: "field" }, "למי מיועד",
       h("div", { class: "ct-types", role: "radiogroup", "aria-label": "למי מיועד" },
         [["all", "כלל החברים"], ["some", "חברים נבחרים"]].map(function (x) {

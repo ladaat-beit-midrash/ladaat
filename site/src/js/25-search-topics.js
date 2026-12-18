@@ -254,7 +254,7 @@
         [h("option", { value: "" }, label)].concat(opts.map(function (o) { var op = h("option", { value: o[0] }, o[1]); if (f[key] === o[0]) op.selected = true; return op; })));
       return e;
     }
-    var people = state.users.filter(function (u) { return u.id !== AI && !u.removed; }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
+    var people = state.users.filter(function (u) { return u.id !== AI && !u.removed && !hiddenFromMe(u); }).sort(function (a, b) { return a.name.localeCompare(b.name, "he"); });
     return h("div", { class: "search-filters", style: "display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px" },
       sel("who", "כל החברים", people.map(function (u) { return [u.id, u.name]; })),
       sel("tag", "כל הנושאים", shownTags().map(function (g) { return [g, g]; })),

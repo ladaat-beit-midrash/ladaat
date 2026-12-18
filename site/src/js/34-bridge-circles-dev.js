@@ -91,7 +91,7 @@
     // place all of them are ticked from the start (Moshe 17.12.2026); the group's owner takes any of them off
     var grp = m.group ? space(m.group) : m.kind === "invite" && s && s.sub ? circleOf(s) : null;
     // the members of the member's own circles come first ("החבר'ה שלי"); everyone else follows, in the usual order
-    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me && (!grp || grp.members.indexOf(u.id) !== -1); }), function (u) { return u.id; });
+    var others = favFirst(state.users.filter(function (u) { return u.id !== state.me && !hiddenFromMe(u) && (!grp || grp.members.indexOf(u.id) !== -1); }), function (u) { return u.id; });
     var title, intro, cta;
     if (circle) { title = "קבוצה חדשה"; intro = "קבוצה קבועה משלך, עם פורום וצ'אט שרק חבריה רואים. מי שתצרף יידע שהוא בקבוצה."; cta = "פתיחת הקבוצה"; }
     else if (m.group && grp) { title = (m.kind === "forum" ? "פורום חדש" : "צ'אט חדש") + " בקבוצה ״" + grp.name + "״"; intro = "רק מי שתשאיר מסומן יראה את " + (m.kind === "forum" ? "הפורום" : "הצ'אט") + ". כל חברי הקבוצה מסומנים, ואפשר להוריד."; cta = m.kind === "forum" ? "פתיחת הפורום" : "פתיחת הצ'אט"; }

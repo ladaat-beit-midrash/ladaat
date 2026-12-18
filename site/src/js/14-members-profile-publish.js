@@ -11,7 +11,7 @@
   function renderMembers() {
     var likes = likesReceived();
     // a member the management removed (update-66) is no longer one of the members
-    var people = state.users.filter(function (u) { return !u.removed; }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
+    var people = state.users.filter(function (u) { return !u.removed && !hiddenFromMe(u); }).sort(function (a, b) { return (likes[b.id] || 0) - (likes[a.id] || 0) || a.name.localeCompare(b.name, "he"); });
     // three cards to a row, each as wide as a third of the area allows (460 x 263 is the card's full size)
     function fit(grid) {
       if (!grid.isConnected) return;
@@ -22,6 +22,7 @@
     }
     var grid = h("div", { class: "members members-cards" }, people.map(function (u) {
         var c = memberCard(u.id);
+        if (u.hidden && isAdmin()) c.appendChild(h("span", { class: "hid-tag", text: "מוסתר", title: "לא מופיע לשאר החברים" }));   // update-279
         c.classList.add("mcard-link"); c.setAttribute("tabindex", "0"); c.setAttribute("role", "link");
         c.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("a")) openProfile(u.id); });
         c.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target === c) openProfile(u.id); });
@@ -616,7 +617,7 @@
   // "מועדפים" in the personal settings: what favorites do, the list with a notice switch each, and a way to add one
   function favoritesPanel() {
     var m = favMap(), ids = Object.keys(m).filter(function (id) { return state.users.some(function (u) { return u.id === id; }); });
-    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !m[u.id] && !blockLevel(u.id); });
+    var addable = state.users.filter(function (u) { return u.id !== state.me && u.id !== AI && !u.removed && !hiddenFromMe(u) && !m[u.id] && !blockLevel(u.id); });
     var allOn = ids.length && ids.every(function (id) { return m[id].notify; });
     return h("div", { class: "panel prefs-panel", id: "fav-panel" }, h("h4", null, "מועדפים"),
       h("p", { class: "sub", text: "חברים שסימנת כמועדפים באים ראשונים ברשימות ובעדכונים: הדיונים שלהם והודעותיהם לפני כל השאר. אפשר גם לקבל התראה כשמועדף פותח דיון חדש או כותב בדיון, לכל מועדף בנפרד או לכולם. הרשימה פרטית. אפשר להוסיף גם בכוכב שבפרופיל של חבר." }),

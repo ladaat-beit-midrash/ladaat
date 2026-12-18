@@ -931,7 +931,7 @@
   // one mark for "באתר עכשיו", in the gold of the "לדעת" mark: a fine gold underline under a member's name wherever it appears
   // (posts, chat, lists, mentions), and a gold dot with a slow halo in the corner of their business card. The member's own name counts too.
   // Every marked element carries data-pres, so the live presence toggles one class in place, with no redraw
-  function isHere(id) { return !!ONLINE[id] || (!!state && String(id) === String(state.me)); }
+  function isHere(id) { return (!!ONLINE[id] && !(state && state.users && hiddenFromMe(user(id)))) || (!!state && String(id) === String(state.me)); }
   function pdot(id, cls) {
     if (id === AI) return null;
     return h("i", { class: "pdot" + (cls ? " " + cls : "") + (isHere(id) ? " on" : ""), "data-pres": id, title: "באתר עכשיו", "aria-label": "באתר עכשיו" });
@@ -988,7 +988,7 @@
   // how many other members are on the site now, beside "חברי בית המדרש" (Yossi 5.12.2026; Moshe chose "ב": a thin gold ring and the number):
   // not the member himself, not עוזר AI and not the test account; drawn in place as the presence changes, and nothing when nobody else is here
   function onlineList() {
-    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed; });
+    return state.users.filter(function (u) { return ONLINE[u.id] && u.id !== state.me && u.id !== AI && u.id !== TEST_ACCOUNT && !u.removed && !hiddenFromMe(u); });
   }
   // the number counts the member himself too, once someone else is here (Yossi 15.12.2026, 8bd5452e: "יש שלש גם אותי, צריך לספור את כולם"); alone, still nothing
   function onlineCount() { var n = onlineList().length; return n ? n + 1 : 0; }

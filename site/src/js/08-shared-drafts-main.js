@@ -28,7 +28,7 @@
     if (loading) return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "שיתוף הטיוטה" }, h("p", { class: "legend", text: "טוען…" }));
     m.pick = m.pick || (cur ? cur.share_with.slice() : []);
     var q = h("input", { type: "search", placeholder: "חיפוש חבר", "aria-label": "חיפוש חבר", value: m.q || "", oninput: function () { m.q = this.value; renderModal(); var i = document.querySelector(".modal input[type=search]"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } } });
-    var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
+    var people = state.users.filter(function (u) { return u.id !== state.me && !u.removed && !hiddenFromMe(u) && (!m.q || u.name.indexOf(m.q) !== -1); }).slice(0, 60);
     function submit(e) {
       e.preventDefault();
       if (!m.pick.length) { err.textContent = "צריך לבחור חבר אחד או שניים."; return; }

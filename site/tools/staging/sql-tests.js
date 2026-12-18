@@ -480,6 +480,38 @@ const F82 = `insert into member_marital (member_id, married) values ('${C}', fal
   insert into spaces (id, kind, is_public, name, owner, married_only) values ('${MF}', 'forum', false, 'כיסוי ראש', '${B}', true), ('${PF}', 'forum', false, 'חבורה', '${C}', false);
   insert into space_members (space_id, member_id) values ('${MF}', '${B}'), ('${PF}', '${C}'), ('${PF}', '${B}')`;
 // a discussion with n messages, alternating between two writers
+// update-279 ("מוסתר", ניהול א, 18.12.2026): B (the married member) is marked hidden; A is the management, C a single member.
+const H279 = (who, work, role = "authenticated") => sql(STAGING, `begin; ${FULL_PROFILE} update profiles set hidden = true where id = '${B}'; insert into presence_beats (member_id, at) values ('${B}', now()), ('${C}', now()) on conflict (member_id) do update set at = now();
+  select set_config('request.jwt.claims', '{"sub":"${who}","role":"${role}"}', true); set local role ${role}; create temp table o on commit drop as ${work}; reset role; select * from o; rollback;`).then((r) => (Array.isArray(r) && Array.isArray(r[0]) ? r[r.length - 1] : r)).catch((e) => ({ error: e.message.slice(0, 200) }));
+const T279 = {
+  "אחר מקבל את המוסתר ברשימת הסינון, והוא היחיד": async () => {
+    const r = await H279(C, `select x::text id from public.hidden_ids() x`); return (Array.isArray(r) && r.length === 1 && r[0].id === B) || JSON.stringify(r);
+  },
+  "המוסתר לא מקבל את עצמו ברשימה, ההנהלה מקבלת": async () => {
+    const m = await H279(B, `select x::text id from public.hidden_ids() x`), a = await H279(A, `select x::text id from public.hidden_ids() x`);
+    return (Array.isArray(m) && !m.some((x) => x.id) && Array.isArray(a) && a.some((x) => x.id === B)) || JSON.stringify([m, a]);
+  },
+  "״באתר עכשיו״: אחר לא מקבל את המוסתר, המוסתר מקבל את עצמו, ההנהלה מקבלת את כולם": async () => {
+    const c = await H279(C, `select x::text id from public.presence_beat() x`), b = await H279(B, `select x::text id from public.presence_beat() x`), a = await H279(A, `select x::text id from public.presence_beat() x`);
+    const has = (r, id) => Array.isArray(r) && r.some((x) => x.id === id);
+    return (!has(c, B) && has(c, C) && has(b, B) && has(a, B) && has(a, C)) || JSON.stringify([c, b, a]);
+  },
+  "הסימון: ההנהלה קוראת מ-profile_private, חבר אחר מקבל ריק, והעמודה עצמה סגורה": async () => {
+    const a = await H279(A, `select hidden from public.profile_private() where id = '${B}'`), c = await H279(C, `select hidden from public.profile_private() where id = '${B}'`);
+    const col = await H279(C, `select hidden from public.profiles where id = '${B}'`);
+    return (Array.isArray(a) && a[0] && a[0].hidden === true && Array.isArray(c) && c[0] && c[0].hidden === null && col.error && /permission denied/i.test(col.error)) || JSON.stringify([a, c, col]);
+  },
+  "חבר לא משנה את הסימון: לא של אחר (נשאר כמו שהיה), ולא של עצמו (נדחה)": async () => {
+    const run = (stmt, check) => sql(STAGING, `begin; ${FULL_PROFILE} update profiles set hidden = true where id = '${B}'; select set_config('request.jwt.claims', '{"sub":"${C}","role":"authenticated"}', true); set local role authenticated; ${stmt}; reset role; ${check}; rollback;`).catch((e) => ({ error: e.message }));
+    const x = await run(`update public.profiles set hidden = false where id = '${B}'`, `select hidden from public.profiles where id = '${B}'`);
+    const y = await run(`update public.profiles set hidden = true where id = '${C}'`, `select 1`);
+    const still = (Array.isArray(x) ? (Array.isArray(x[0]) ? x[x.length - 1] : x) : [])[0];
+    return (still && still.hidden === true && y.error && /רק הנהלת בית המדרש/.test(y.error)) || JSON.stringify([x, y]).slice(0, 300);
+  },
+  "מבקר מבחוץ לא מריץ את hidden_ids": async () => {
+    const r = await H279("00000000-0000-0000-0000-000000000000", `select 1 from public.hidden_ids()`, "anon"); return (r.error && /permission denied/i.test(r.error)) || JSON.stringify(r);
+  },
+};
 const TH82 = (sp, id, tags, n, w1, w2) => `insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-0000000082${id}', '${sp}', 'thread', 'דיון ${id}', '${w1}', '${tags}');
   insert into posts (space_id, thread_id, author, text) select '${sp}', '00000000-0000-4000-8000-0000000082${id}', case when i % 2 = 0 then '${w1}'::uuid else '${w2}'::uuid end, 'דברי תורה ' || i from generate_series(1, ${n}) i`;
 const W82 = `now() - interval '1 day', now() + interval '1 day'`;
@@ -777,6 +809,18 @@ async function reapplyAll(label) {
     console.log("update-278 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll({ "אחרי ההתקנה השנייה: אותן תשובות כמו הגרסה הקודמת": async () => { const r = await same278(C); return Object.values(r).every((v) => v === true) || JSON.stringify(r); } });
   }
+  else if (which === "279") {
+    await sql(STAGING, file("update-279.sql"));
+    console.log("update-279 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T279);
+    await sql(STAGING, file("update-279-revert.sql"));
+    const [now] = await sql(STAGING, `select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'hidden') col, to_regprocedure('public.hidden_ids()') is not null fn, position('hidden' in pg_get_functiondef('public.presence_beat()'::regprocedure)) > 0 beat, position('hidden' in pg_get_functiondef('public.profile_private()'::regprocedure)) > 0 priv, position('hidden' in pg_get_functiondef('public.guard_profile()'::regprocedure)) > 0 guard`);
+    if (now.col || now.fn || now.beat || now.priv || now.guard) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את הסימון: " + JSON.stringify(now)); } else console.log("עובר  קובץ ההחזרה מחזיר את הגרסאות הקודמות ומסיר את העמודה");
+
+    await sql(STAGING, file("update-279.sql")); await sql(STAGING, file("update-279.sql"));
+    console.log("update-279 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T279);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -796,7 +840,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

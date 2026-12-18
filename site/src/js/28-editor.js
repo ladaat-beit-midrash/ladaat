@@ -664,7 +664,7 @@
       // the member may tag himself too, and a name already tagged may be tagged again (Yossi 10.12.2026; Moshe 13.12): he comes last, so he never
       // pushes another out of the six; the notice still goes once to each, and never to himself (mentionedIds)
       items = (s ? members(s) : state.users.map(function (u) { return u.id; })).filter(function (id) { return mentionable(id, s); }).map(user).filter(function (u) {
-        return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
+        return !hiddenFromMe(u) && (!q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; }));
       }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!items.length) { hide(); return; }
       at = pos - q.length - 1; act = 0; pop.hidden = false; paint();

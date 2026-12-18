@@ -116,7 +116,7 @@
       for (var i = 0; i < chats.length; i++) {
         var c = chats[i];
         if ((c.messages || []).some(function (m) { return !m.deleted && m.ts > now - LIVE_MS; })) return true;
-        if (!c.public && (c.members || []).some(function (id) { return id !== state.me && ONLINE[id]; })) return true;
+        if (!c.public && (c.members || []).some(function (id) { return id !== state.me && isHere(id); })) return true;
       }
       if (ui.thread && (ui.mnDraft || ui.mnReply || ui.mnEdit || ui.mnEditR)) {
         var t = thread(ui.thread), ids = {};
