@@ -292,7 +292,7 @@
     // ביצועים ג (18.12.2026): the addresses, the private part and the rows used to come one after the other (three round trips, a second and
     // more on a slow line); they do not depend on each other, so they go out together. The rows are asked as most databases answer them (with
     // priv); a database without profile_private() (below) asks again for the old columns, as before
-    var emP = sb.rpc("member_emails"), pvP = sb.rpc("profile_private"), rowsP = all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
+    var emP = Promise.resolve(sb.rpc("member_emails")), pvP = Promise.resolve(sb.rpc("profile_private")), rowsP = all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
     rowsP.catch(function () {}); pvP.catch(function () {});
     var em = await emP;
     // only a database without the function reads the whole row: since update-85 a "*" read is refused ("permission denied for table
