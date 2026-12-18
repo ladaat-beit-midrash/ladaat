@@ -28,5 +28,16 @@ const block = (he, text) => "<source name=\"ספריא\" place=\"" + he + "\">\n
   t("32: אין סוגר פתוח", o, (body.match(/\(/g) || []).length === (body.match(/\)/g) || []).length);
   t("32: המקום בגוף הוא מה שנקרא, קי״ח:א׳", o, /קי״ח:א׳/.test(body) && !/קי״א/.test(body));
 }
+// f98b8f09 (פניות י״א, 15.12.2026): "כאן, במה אפשר לעזור?" with a heading and a link from the talk before. No material read: no heading at all;
+// material read that does not hold the link: no heading; the body names the place and it was read: the heading stays
+{
+  const a = "כאן, במה אפשר לעזור?\n\nמה שקראתי:\n" + L("חומת אנך על שמואל ב׳", "Chomat_Anakh_on_II_Samuel.1");
+  t("f98b8f09: בלי חומר שנקרא אין כותרת", fixSources(a, ""), !/מה שקראתי/.test(fixSources(a, "")));
+  const o2 = fixSources(a, block("שולחן ערוך, אורח חיים קי״ח:א׳", "מיהו אם אמר מלך"));
+  t("f98b8f09: חומר אחר שנקרא, בלי כותרת", o2, !/מה שקראתי|חומת/.test(o2));
+  const b = "המן נתלה (ספריא: חומת אנך על שמואל ב׳).\n\nמה שקראתי:\n" + L("ספריא: חומת אנך על שמואל ב׳", "Chomat_Anakh_on_II_Samuel.1");
+  const o3 = fixSources(b, block("ספריא: חומת אנך על שמואל ב׳", "המן נתלה על העץ"));
+  t("f98b8f09: מקור שנקרא ושהגוף מזכיר נשאר", o3, /מה שקראתי/.test(o3) && /Chomat_Anakh/.test(o3));
+}
 console.log(bad ? bad + " נכשלו" : "כל הבדיקות עברו");
 process.exit(bad ? 1 : 0);
