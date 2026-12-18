@@ -762,7 +762,9 @@ async function pages() {
   const inside = await L.rest("married", "posts?select=id&id=eq." + F.forumP);
   if (!(Array.isArray(inside.body) && inside.body.length)) { console.log("✗ התוכן הסגור לא נקרא גם אצל הנשוי: הבדיקה לא אמינה"); process.exit(1); }
   // and the routes really reach it: for the married member the site's search finds the closed forum's message by the probe word
-  const seenIn = await L.rest("married", "rpc/search_posts", { method: "POST", body: JSON.stringify({ q: MARK, before: null, lim: 50 }) });
+  // with the load content on staging (load-seed.js, 20,000 messages) the first search for a rare word can pass the database's time limit (500): asked again, up to 3 times, so the control is not blind for a slow moment
+  let seenIn = null;
+  for (let i = 0; i < 3; i++) { seenIn = await L.rest("married", "rpc/search_posts", { method: "POST", body: JSON.stringify({ q: MARK, before: null, lim: 50 }) }); if (seenIn.status < 500) break; await new Promise((r) => setTimeout(r, 3000)); }
   if (!hits(seenIn.body).length) { console.log("✗ החיפוש לא מוצא את התוכן הסגור גם אצל מי שרשאי: הבדיקה עיוורת (" + seenIn.status + ")"); process.exit(1); }
   console.log("  ביקורת: אצל הנשוי, שרשאי, החיפוש מוצא את התוכן הסגור (" + hits(seenIn.body).join("; ") + ")");
   const anonCall = async (p, init = {}) => { const r = await fetch(L.SB + "/rest/v1/" + p, { ...init, headers: { apikey: L.anonKey(), "Content-Type": "application/json" } }).catch(() => null); if (!r) return { ok: false }; const tx = await r.text(); let b; try { b = JSON.parse(tx); } catch { b = tx; } return { ok: r.ok, status: r.status, body: b }; };
