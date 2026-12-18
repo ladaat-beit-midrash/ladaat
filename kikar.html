@@ -9166,14 +9166,16 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
     }
     // the chats with unread messages first, then all the rest by their last message (Moshe 24.11.2026)
-    var list = (forum ? myForumsList() : myChatsList()).slice().sort(function (a, b) { return (forum ? 0 : (spaceNew(b) ? 1 : 0) - (spaceNew(a) ? 1 : 0)) || lastOf(b) - lastOf(a); });
+    // Moshe 18.12.2026 (flag 3632c133): the page shows the groups' forums too (the group itself and the forums opened in it), not only the sidebar
+    var mine = forum ? myForumsList().concat(state.spaces.filter(function (s) { return s.kind === "forum" && s.circle && canSee(s); })) : myChatsList();
+    var list = mine.slice().sort(function (a, b) { return (forum ? 0 : (spaceNew(b) ? 1 : 0) - (spaceNew(a) ? 1 : 0)) || lastOf(b) - lastOf(a); });
     var add = h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
     function tile(s) {
       var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
       if (forum) {
         var ts = threadsOf(s.id), latest = ts.slice().sort(function (a, b) { return lastTs(b) - lastTs(a); })[0];
         snip = latest ? "הדיון האחרון: " + latest.title : "עוד לא נפתח כאן דיון.";
-        meta = [s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
+        meta = [s.circle ? (s.circle === s.id ? "קבוצה" : "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״") : null, s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
       } else {
         var m = s.messages[s.messages.length - 1];
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
@@ -9188,7 +9190,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
         h("p", { class: "sp-snip", text: snip }),
         h("span", { class: "sp-meta" }, meta.filter(Boolean).map(function (x) { return h("span", { text: x }); })));
-      return h("div", { class: "sp-row" }, tileEl, forum ? forumRowMore(s) : null);
+      return h("div", { class: "sp-row" }, tileEl, forum && !(s.circle && s.circle === s.id) ? forumRowMore(s) : null);
     }
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("h2", { text: forum ? "פורומים פרטיים" : "שיחות פרטיות" }), h("span", { class: "spacer" }), add),
