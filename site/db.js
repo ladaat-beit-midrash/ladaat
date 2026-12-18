@@ -289,13 +289,18 @@
   var PROFILE_COLS = "id,name,title,bio,background,photo_url,is_admin,joined_at,learning_now,no_rank,removed_at,removed_by";
   var PROFILE_COLS_OLD = PROFILE_COLS + ",is_inner,prefs", prefsHeld = true;
   async function readProfiles() {
-    var em = await sb.rpc("member_emails");
+    // ביצועים ג (18.12.2026): the addresses, the private part and the rows used to come one after the other (three round trips, a second and
+    // more on a slow line); they do not depend on each other, so they go out together. The rows are asked as most databases answer them (with
+    // priv); a database without profile_private() (below) asks again for the old columns, as before
+    var emP = Promise.resolve(sb.rpc("member_emails")), pvP = Promise.resolve(sb.rpc("profile_private")), rowsP = all(function () { return sb.from("profiles").select(PROFILE_COLS).order("id"); });
+    rowsP.catch(function () {}); pvP.catch(function () {});
+    var em = await emP;
     // only a database without the function reads the whole row: since update-85 a "*" read is refused ("permission denied for table
     // profiles", 17.11.2026). Any other failure of the addresses: the profiles come without them this time
-    if (em.error && /^(PGRST202|42883)$/.test(String(em.error.code || ""))) return all(function () { return sb.from("profiles").select("*").order("id"); });
+    if (em.error && /^(PGRST202|42883)$/.test(String(em.error.code || ""))) { pvP.catch(function () {}); return all(function () { return sb.from("profiles").select("*").order("id"); }); }
     // the private part first. Before update-248 the function is missing and the two columns are read as before. Any other failure stops
     // this read: profiles without this member's own prefs would be written back over them on the next save
-    var priv = null, pv = await sb.rpc("profile_private");
+    var priv = null, pv = await pvP;
     // a passing failure keeps what the page already holds (the last read or this browser's copy)
     if (pv.error) {
       if (!/^(PGRST202|42883)$/.test(String(pv.error.code || ""))) {
@@ -306,7 +311,7 @@
         else was.forEach(function (r) { priv[r.id] = { prefs: r.prefs, is_inner: r.is_inner, read_only: r.read_only, hidden: r.hidden }; });
       }
     } else { prefsHeld = true; priv = {}; (pv.data || []).forEach(function (x) { priv[x.id] = x; }); }
-    var rows = await all(function () { return sb.from("profiles").select(priv ? PROFILE_COLS : PROFILE_COLS_OLD).order("id"); });
+    var rows = priv ? await rowsP : await all(function () { return sb.from("profiles").select(PROFILE_COLS_OLD).order("id"); });
     var by = {}; (em.data || []).forEach(function (x) { by[x.id] = x.email; });
     rows.forEach(function (r) {
       if (by[r.id]) r.email = by[r.id];
@@ -427,9 +432,13 @@
     // denied for table profiles", 26.11.2026) and fell through to the full read, which dropped the held history before it waited anyway
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     // update-274: the messages of עוזר AI this member asked for without his name; the table gives only his own rows
-    try { var pa = await sb.from("post_askers").select("post_id"); if (!pa.error) { myAsked = {}; (pa.data || []).forEach(function (x) { myAsked[x.post_id] = true; }); } } catch (e) { /* the table may not be there yet */ }
+    // ביצועים ג (18.12.2026): started here and not waited for; it is waited for before this function returns (it used to be a round trip of its own
+    // in front of everything else)
+    var askedP = (async function () {
+      try { var pa = await sb.from("post_askers").select("post_id"); if (!pa.error) { myAsked = {}; (pa.data || []).forEach(function (x) { myAsked[x.post_id] = true; }); } } catch (e) { /* the table may not be there yet */ }
+    })();
     if (RECENT_DAYS && raw && meNow === meId && !needFull && syncPoint && Date.now() - fullAt < 3600000) {
-      try { var d = await loadDelta(); if (d !== MUST_READ_ALL) return d; } catch (e) { logFail("load changes", e); }
+      try { var d = await loadDelta(); if (d !== MUST_READ_ALL) { await askedP; return d; } } catch (e) { logFail("load changes", e); }
     }
     // the older history this member already read on demand (a chat scrolled far up, a forum's older discussions) is kept through a full read
     // that only came back to the server (a reconnect, back online, an hour away): it was dropped, the side panel lost the message its
@@ -445,18 +454,34 @@
     // without this member's sign-in every read goes out as a visitor's and is refused: wait for the connection and the renewal instead
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
     needFull = false; fullAt = Date.now();
-    var mine = await one(sb.from("profiles").select(PROFILE_COLS).eq("id", meId));
-    if (!mine.length || mine[0].removed_at) return null;   // a member the management removed (update-66) is not let in
-    var names = TABLES.concat(mine[0].is_admin ? ADMIN_TABLES : []);
+    // ביצועים ג (18.12.2026): this member's own row and the member tables are read together (the row only says whether the management tables
+    // come too); until now the tables waited for the row, a round trip in front of the whole read. A member the management removed
+    // gets nothing from it. The management tables start with the rest when this browser last saw this member as management (the hint)
+    var adminKey = "ladaat-adm-" + meId, adminHint = false;
+    try { adminHint = localStorage.getItem(adminKey) === "1"; } catch (e) { /* no storage: the management tables come after the row, as before */ }
     loading++; if (loading === 1) queued = [];
     try {
+      var mineP = one(sb.from("profiles").select(PROFILE_COLS).eq("id", meId));
       // poll results (update-47.sql): per poll the number who voted, and per option only for the polls this member voted in. Null before that update.
       var tallyP = sb.rpc("poll_tally").then(function (x) {
         if (x.error || !x.data) return null;
         var m = {}; x.data.forEach(function (row) { m[row.post_id] = row.tally; }); return m;
       }, function () { return null; });
       var countsP = SMALL_DAYS ? serverUnread() : null;
-      var lists = await Promise.all(names.map(fetchTable));
+      var memberP = Promise.all(TABLES.map(fetchTable));
+      var adminP = adminHint ? Promise.all(ADMIN_TABLES.map(fetchTable)).then(function (x) { return { rows: x }; }, function (e) { return { err: e }; }) : null;
+      var quiet = function (p) { if (p) p.catch(function () {}); };
+      quiet(memberP); quiet(countsP); quiet(tallyP);
+      var mine = await mineP;
+      if (!mine.length || mine[0].removed_at) return null;   // a member the management removed (update-66) is not let in
+      try { if (!!mine[0].is_admin !== adminHint) localStorage.setItem(adminKey, mine[0].is_admin ? "1" : "0"); } catch (e) { /* no storage */ }
+      var lists = await memberP, adminLists = [];
+      if (mine[0].is_admin) {
+        var ad = adminP ? await adminP : null;
+        adminLists = ad && ad.rows ? ad.rows : await Promise.all(ADMIN_TABLES.map(fetchTable));
+      }
+      var names = TABLES.concat(mine[0].is_admin ? ADMIN_TABLES : []);
+      lists = lists.concat(adminLists);
       pollTally = await tallyP;
       if (countsP) await countsP;
       var r = {};
@@ -467,6 +492,7 @@
       if (held) keepHeld(r, held);
       raw = r;
     } finally { loading--; }
+    await askedP;
     // what arrived while the tables were being read goes in again, on top
     if (!loading) { var q = queued; queued = []; q.forEach(function (x) { if (x[4]) unpatch(x[0], x[1], x[2]); else patch(x[0], x[1], x[2], x[3]); }); }
     var prevSig = shownSig, st = build();   // build forgets the signature, so it is kept first
