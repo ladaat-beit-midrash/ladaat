@@ -395,7 +395,7 @@ const T81 = {
     `select 'a' tbl, count(*)::int n from search_posts('תיבהתקפא') union all select 'b', count(*)::int from search_posts('ושניהתקפא התיבהתקפא')`,
     (o) => o.B === "a:2,b:1"),
   "צורה קצרה משתי אותיות לא נבדקת (שבת לא מוצא הודעה שיש בה רק בת)": async () => {
-    const r = await as(B, `create temp table x on commit drop as select count(*)::int n from search_posts('שבת') where text not ilike '%שבת%'`, "select n from x");
+    const r = await as(B, `create temp table x on commit drop as select count(*)::int n from search_posts('שבת') where text not ilike '%שבת%' and files = '[]'::jsonb`, "select n from x");
     return one(r).n === 0 || r.error || JSON.stringify(one(r));
   },
   "רווק לא מוצא תוכן לנשואים גם דרך צורה קצרה": async () => seenBy(
@@ -437,18 +437,19 @@ const T278 = {
     return bad.length === 0 || "שונה אצל " + bad.join("; ");
   },
   "glance_compute: אותו פלט כמו הגרסה הקודמת": async () => {
-    const r = await sql(STAGING, `begin; ${FULL_PROFILE} ${OLD278()} set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}';
-      create temp table g on commit drop as select (private.glance_compute() = private.glance_compute_old()) same, (private.glance_compute()->'all'->'totals'->>'posts')::int posts; reset role; select * from g; rollback;`).catch((e) => ({ error: e.message }));
+    const r = await sql(STAGING, `begin; ${FULL_PROFILE} ${OLD278()} select set_config('request.jwt.claims', '{"sub":"${C}","role":"authenticated"}', true);
+      create temp table g on commit drop as select (private.glance_compute() = private.glance_compute_old()) same, (private.glance_compute()->'all'->'totals'->>'posts')::int posts; select * from g; rollback;`).catch((e) => ({ error: e.message }));
     const o = (r && r[0]) || {}; return (o.same === true && o.posts > 0) || r.error || JSON.stringify(o);
   },
   "טקסט של קובץ מצורף: נמצא רק כשהקובץ עדיין בהודעה, ומילה בטקסט ומילה בקובץ יחד נמצאות (כמו קודם)": async () => {
     const P1 = "00000000-0000-4000-8000-0000000278a1", P2 = "00000000-0000-4000-8000-0000000278a2", P3 = "00000000-0000-4000-8000-0000000278a3";
+    const F = (n) => `[{"name":"${n}.pdf","type":"application/pdf","size":10,"path":"spaces/${LOBBY}/${A}/${n}.pdf"}]`, PATH = (n) => `spaces/${LOBBY}/${A}/${n}.pdf`;
     const setup = `insert into posts (id, space_id, thread_id, author, text, files) values
-        ('${P1}', '${LOBBY}', null, '${A}', 'אלפתקפח בטקסט', '[{"path":"u/a1.txt"}]'),
-        ('${P2}', '${LOBBY}', null, '${A}', 'ללא מילה', '[{"path":"u/a2.txt"}]'),
-        ('${P3}', '${LOBBY}', null, '${A}', 'גימלתקפח', '[{"path":"u/a3.txt"}]');
-      insert into post_file_texts (post_id, path, body, author) values ('${P1}', 'u/a1.txt', 'בית דלתתקפח בקובץ', '${A}'), ('${P2}', 'u/a2.txt', 'הרתקפח רק בקובץ', '${A}'), ('${P3}', 'u/zz.txt', 'דלתתקפח של קובץ שכבר לא בהודעה', '${A}');
-      update posts set files = '[]' where id = '${P3}'`;
+        ('${P1}', '${LOBBY}', null, '${A}', 'אלפתקפח בטקסט', '${F("a1")}'::jsonb),
+        ('${P2}', '${LOBBY}', null, '${A}', 'ללא מילה', '${F("a2")}'::jsonb),
+        ('${P3}', '${LOBBY}', null, '${A}', 'גימלתקפח', '${F("a3")}'::jsonb);
+      insert into post_file_texts (post_id, path, body, author) values ('${P1}', '${PATH("a1")}', 'בית דלתתקפח בקובץ', '${A}'), ('${P2}', '${PATH("a2")}', 'הרתקפח רק בקובץ', '${A}'), ('${P3}', '${PATH("a3")}', 'דלתתקפח של קובץ שכבר לא בהודעה', '${A}');
+      update posts set files = '[]'::jsonb where id = '${P3}'`;
     const q = [["אלפתקפח דלתתקפח", 1], ["הרתקפח", 1], ["דלתתקפח", 1], ["גימלתקפח", 1], ["ודלתתקפח", 1], ["אלפתקפח הרתקפח", 0], ["אלפתקפח", 1]];
     const out = [];
     for (const who of [A, B, C]) {

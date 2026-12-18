@@ -48,7 +48,7 @@ const ACTIONS = {
   "פתיחת דיון ארוך (300+)": { flag: true, prep: async (page) => { await ready(page, ROWS); await page.waitForTimeout(1500); },
     // the first posts come at once from what the page already holds; the replies of the whole discussion come from the server: the time is until all of them are on the page
     run: async (page, ctx) => { const t0 = Date.now(); await page.evaluate((t) => { location.hash = "#t-" + t; }, ctx.longThread); await ready(page, () => document.querySelectorAll("#main article.post").length > 0); const first = Date.now() - t0;
-      await ready(page, () => /\b[3-9]\d\d תגובות/.test((document.getElementById("main") || {}).innerText || "")); const full = Date.now() - t0;
+      await ready(page, (n) => new RegExp("\\b" + (n - 1) + " תגובות").test((document.getElementById("main") || {}).innerText || ""), ctx.longN); const full = Date.now() - t0;
       const posts = await page.evaluate(() => document.querySelectorAll("#main article.post").length); return { ms: full, note: "הודעות ראשונות אחרי " + first + "ms, " + posts + " הודעות על המסך" }; } },
   "פתיחת צ'אט עם היסטוריה ארוכה": { flag: true, prep: async (page) => { await ready(page, ROWS); await page.waitForTimeout(1500); },
     run: async (page, ctx) => { const t0 = Date.now(); await page.evaluate((t) => { location.hash = "#m-" + t; }, ctx.chatPost); await ready(page, () => document.querySelectorAll(".bubble").length > 0); const first = Date.now() - t0;
@@ -74,7 +74,7 @@ const ACTIONS = {
 
 (async () => {
   await L.takeLock(40 * 60 * 1000);
-  const [x] = await sql(STAGING, `select (select thread_id from public.posts where thread_id::text like '5eed%' group by 1 order by count(*) desc limit 1) lt`);
+  const [x] = await sql(STAGING, `select t.thread_id lt, t.n from (select thread_id, count(*)::int n from public.posts where thread_id::text like '5eed%' group by 1 order by 2 desc limit 1) t`);
   const chatPost = {};
   for (const a of accounts) {
     const [c] = await sql(STAGING, `select p.id from public.posts p where p.space_id = (select p2.space_id from public.posts p2 join public.space_members sm on sm.space_id = p2.space_id and sm.member_id = ${"'" + a.id + "'"} where p2.thread_id is null and p2.space_id::text like '5eed%' group by 1 order by count(*) desc limit 1) order by p.created_at desc limit 1`);
@@ -92,7 +92,7 @@ const ACTIONS = {
           w = await openPage(view, a, act.flag);
           const t0 = Date.now(); await w.page.goto(L.STAGING_URL, { waitUntil: "domcontentloaded" });
           if (act.load) times.push(await act.load(w.page, t0));
-          else { await act.prep(w.page); const r = await act.run(w.page, { longThread: x.lt, chatPost: chatPost[a.id] }); times.push(r.ms); notes.push(r.note); }
+          else { await act.prep(w.page); const r = await act.run(w.page, { longThread: x.lt, longN: x.n, chatPost: chatPost[a.id] }); times.push(r.ms); notes.push(r.note); }
         } catch (e) { err = e.message.split("\n")[0].slice(0, 120); times.push(null); } finally { if (w) await w.ctx.close().catch(() => {}); }
       }
       const ok = times.filter((t) => t != null), avg = ok.length ? Math.round(ok.reduce((s, t) => s + t, 0) / ok.length) : null;
