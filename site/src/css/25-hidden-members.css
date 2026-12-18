@@ -1,0 +1,6 @@
+/* "מוסתר" (update-279): the management's small mark beside a member the other members do not see. Quiet, no gold. */
+.members-cards > * { position: relative; }
+.hid-tag { position: absolute; top: 10px; inset-inline-end: 12px; font-size: .74rem; color: var(--muted); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 1px 9px; background: transparent; pointer-events: none; }
+.adm-adv.prefs-adv { margin-top: 18px; }
+.adm-adv > .adm-tiles { margin-top: 4px; }
+.adm-adv > .adm-sec { margin-top: 16px; }

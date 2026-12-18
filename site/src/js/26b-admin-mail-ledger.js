@@ -435,7 +435,7 @@
       function score(text) { var x = norm(text); if (!x || x.indexOf(n) === -1) return -1; return x.indexOf(n) === 0 ? 0 : x.indexOf(" " + n) !== -1 ? 1 : 2; }
       state.spaces.filter(canSee).forEach(function (sp) { var sc = score(spaceTitle(sp)); if (sc >= 0) hits.push({ sc: sc, o: 0, ic: sp.kind === "chat" ? "chat" : "book", label: spaceTitle(sp), where: sp.kind === "chat" ? "צ'אט" : "פורום", open: function () { go(sp.id); } }); });
       Object.keys(PAGE).forEach(function (id) { var sc = score(PAGE[id]); if (sc >= 0 && (id !== "__glance" || glanceVisible())) hits.push({ sc: sc, o: 1, ic: "eye", label: PAGE[id], where: "עמוד", open: function () { go(id); } }); });
-      state.users.forEach(function (u) { var sc = score(u.name); if (sc >= 0 && !u.removed && u.id !== AI) hits.push({ sc: sc, o: 2, ic: "people", label: u.name, where: "חבר", av: u.id, open: function () { goProfile(u.id); } }); });
+      state.users.forEach(function (u) { var sc = score(u.name); if (sc >= 0 && !u.removed && u.id !== AI && !hiddenFromMe(u)) hits.push({ sc: sc, o: 2, ic: "people", label: u.name, where: "חבר", av: u.id, open: function () { goProfile(u.id); } }); });
       visibleThreads().forEach(function (t) { var sc = score(t.title); if (sc >= 0) hits.push({ sc: sc, o: 3, ts: t.posts.length ? t.posts[t.posts.length - 1].ts : 0, ic: "msgs", label: t.title, where: spaceTitle(space(t.spaceId)), open: function () { go(t.spaceId, t.id); } }); });
       hits.sort(function (a, b) { return a.sc - b.sc || a.o - b.o || (b.ts || 0) - (a.ts || 0); });
       return hits.slice(0, 8);

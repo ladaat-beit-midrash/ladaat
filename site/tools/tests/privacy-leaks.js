@@ -390,6 +390,47 @@ async function myRecent() {
   return 2;
 }
 
+// ---------- 1h. "מוסתר" (update-279, Moshe 18.12.2026) ----------
+// The management marks a member hidden. Another member (and an outside visitor) must get from the database no more than the ids needed to leave him
+// out of the lists: not the flag on the profile (the column is not readable, profile_private gives null), not the hidden member in "who is on the site
+// now" (presence_beat), not a way to mark anyone themselves. The hidden member himself is not told: his own id is not in the list, and he is in the beat.
+// The management gets everything. Each case runs in a transaction that is cancelled at the end.
+async function hiddenMember() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
+  const setup = `update public.profiles set hidden = true where id = '${M}'; insert into public.presence_beats (member_id, at) values ('${M}', now()) on conflict (member_id) do update set at = now();`;
+  const ask = async (who, role, work) => {
+    const body = `do $$ declare r text; n int; begin ${setup} perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', '${role}')::text, true); set local role ${role}; ${work} raise exception 'RESULT=%', r; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT="), s.indexOf("RESULT=") + 400).split("\\")[0] : "error: " + s.slice(0, 160); }
+  };
+  const ids = "select coalesce(string_agg(x::text, ','), '-') into r from public.hidden_ids() x;";
+  const beat = "select coalesce(string_agg(x::text, ','), '-') into r from public.presence_beat() x;";
+  const priv = "select coalesce(string_agg(coalesce(p.hidden::text, 'null'), ','), '-') into r from public.profile_private() p;";
+  const col = "begin select string_agg(p.hidden::text, ',') into r from public.profiles p; exception when insufficient_privilege then r := 'denied'; end;";
+  const set = "begin update public.profiles set hidden = false where id = '" + M + "'; get diagnostics n = row_count; r := case when n > 0 then 'wrote' else 'denied' end; exception when others then r := 'denied'; end;";
+  const own = "begin update public.profiles set hidden = true where id = '" + S + "'; r := 'wrote'; exception when others then r := 'denied'; end;";
+  // the controls: the management and the hidden member's own page work, so a silent answer is not a blind test
+  const adm = await ask(A, "authenticated", ids), admBeat = await ask(A, "authenticated", beat), admPriv = await ask(A, "authenticated", priv);
+  if (!adm.includes(M)) leak("staging", "מוסתר · ביקורת", "ההנהלה לא קיבלה את המוסתר מ-hidden_ids (" + adm.slice(0, 100) + "): הבדיקה עיוורת");
+  if (!admBeat.includes(M)) leak("staging", "מוסתר · ביקורת", "ההנהלה לא רואה את המוסתר ב״באתר עכשיו״ (" + admBeat.slice(0, 100) + ")");
+  if (!/true/.test(admPriv)) leak("staging", "מוסתר · ביקורת", "ההנהלה לא קיבלה את הסימון מ-profile_private (" + admPriv.slice(0, 100) + ")");
+  const mine = await ask(M, "authenticated", ids), mineBeat = await ask(M, "authenticated", beat);
+  if (mine.includes(M)) leak("married", "מוסתר", "החבר המוסתר מקבל את עצמו ברשימת המוסתרים: הוא יידע שהוא מוסתר");
+  if (!mineBeat.includes(M)) leak("married", "מוסתר", "החבר המוסתר לא רואה את עצמו ב״באתר עכשיו״ (" + mineBeat.slice(0, 100) + ")");
+  // the other member: ids only, no beat, no flag, no write
+  const idsS = await ask(S, "authenticated", ids), beatS = await ask(S, "authenticated", beat), privS = await ask(S, "authenticated", priv);
+  if (!idsS.includes(M)) leak("staging", "מוסתר · ביקורת", "חבר אחר לא מקבל את המוסתר מ-hidden_ids: הדף לא יכול לסנן (" + idsS.slice(0, 100) + ")");
+  if (idsS.replace(/^RESULT=/, "").replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "").replace(/[,\s-]/g, "")) leak("single", "hidden_ids", "מעבר למזהים: " + idsS.slice(0, 120));
+  if (beatS.includes(M)) leak("single", "presence_beat", "המוסתר מופיע ב״באתר עכשיו״ אצל חבר אחר");
+  if (/true/.test(privS)) leak("single", "profile_private", "הסימון ״מוסתר״ מגיע לחבר אחר");
+  const colS = await ask(S, "authenticated", col); if (!/denied/.test(colS)) leak("single", "profiles.hidden", "העמודה נקראת ישירות: " + colS.slice(0, 100));
+  const setS = await ask(S, "authenticated", set); if (!/denied/.test(setS)) leak("single", "profiles.hidden", "חבר יכול לשנות את הסימון של אחר: " + setS.slice(0, 100));
+  const ownS = await ask(S, "authenticated", own); if (!/denied/.test(ownS)) leak("single", "profiles.hidden", "חבר יכול להסתיר את עצמו: " + ownS.slice(0, 100));
+  // an outside visitor: nothing
+  const anonIds = await ask("00000000-0000-0000-0000-000000000000", "anon", ids.replace("into r", "into r"));
+  if (anonIds.includes(M) || /RESULT=.*[0-9a-f]{8}-/.test(anonIds)) leak("anon", "hidden_ids", "מבקר מבחוץ מקבל מזהים: " + anonIds.slice(0, 100));
+  return 12;
+}
+
 // ---------- 1g. "בלי לציין את שמי" (update-274, Moshe 16.12.2026) ----------
 // A message of עוזר AI asked for without a name has asked_by empty; the asker is only in post_askers, which only he reads. The single member
 // and an outside visitor must not receive the asker's id by any route; the asker must still see his own row; and the married guard must
@@ -755,6 +796,7 @@ async function pages() {
   if (!QUICK) console.log("  העברת שאלה לבית המדרש (update-269), רק למי שצריך לראות: " + (await shareOffers()) + " מקרים");
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  בלי לציין את שמי (update-274), המבקש לא מגיע לאחרים: " + (await hiddenAsker()) + " מקרים");
+  if (!QUICK) console.log("  חבר מוסתר (update-279), לאחרים רק מזהים לסינון: " + (await hiddenMember()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }
