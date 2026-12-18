@@ -437,6 +437,8 @@
     // "הגיעה": the other member came to the site after the message (his newest read anywhere, from the same "reads" rows), or is here now.
     // In the talk with the AI helper the message is "נקראה" once the helper answered after it (Moshe 22.11.2026)
     var partnerSeen = partner ? Object.keys(state.reads[partner] || {}).reduce(function (mx, k) { return Math.max(mx, +state.reads[partner][k] || 0); }, 0) : 0;
+    // a message of mine the partner has not read yet: the light read asks for his read time too (db.js, flag f6fa1055)
+    if (partner && s.messages.some(function (m) { return m.author === state.me && !m.pending && m.ts > partnerRead; })) window.LX_WANT_READS = Date.now();
     var aiAnswered = typeof isAiChat === "function" && isAiChat(s) ? (s.messages || []).reduce(function (mx, x) { return x.author === AI ? Math.max(mx, x.ts || 0) : mx; }, 0) : 0;
     // checks only in a talk between two (or with the AI helper); a chat of more than two shows the read circles only (Moshe 29.11.2026),
     // and a message on its way there keeps only the words of the queue ("שולח…", "לא נשלחה"), not its check (.no-ticks in 12)

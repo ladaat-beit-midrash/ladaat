@@ -2320,6 +2320,15 @@
     var changed = await Promise.all(big.map(function (t) {
       return keysetAll(function () { return sb.from(t).select("*").gt("updated_at", from); }, ["updated_at"].concat(KEYS[t]));
     }));
+    // a chat partner's read time, for the blue checks (flag f6fa1055, Moshe 18.12.2026): "reads" arrives only on the live connection, so with
+    // it blocked (a filter) the checks waited for a reload. Asked only while an open private chat has a message of mine not marked read yet
+    // (the chat sets LX_WANT_READS), a few rows by the reading rules, from a little before the sync point (read_at is the page's clock)
+    if (typeof window !== "undefined" && window.LX_WANT_READS && Date.now() - window.LX_WANT_READS < 600000) {
+      try {
+        var rd = await one(sb.from("reads").select("*").like("key", "s:%").neq("member_id", meNow).gt("read_at", ISO(Date.parse(from) - 120000)));
+        rd.forEach(function (row) { if (patch("reads", row)) { any = true; noteChange("reads", keyOf("reads", row)); } });
+      } catch (e) {}
+    }
     var gone = !ch || ch.gone ? await keysetAll(function () { return sb.from("deleted_rows").select("*").gt("at", from); }, ["at", "id"]) : [];
     big.forEach(function (t, i) {
       changed[i].forEach(function (row) { if (patch(t, row)) { any = true; noteChange(t, keyOf(t, row)); } });
