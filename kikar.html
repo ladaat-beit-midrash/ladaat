@@ -23581,7 +23581,9 @@ function renderThreadBody(s, t) {
     var read = false;
     // the Shabbat times first, so the AI's automatic tasks know whether to wait; at most two seconds, because with no network the
     // library holds every request while it tries to renew an expired sign-in, and the site must open from its copy at once (13.11.2026)
-    return Promise.race([loadQuiet(), new Promise(function (ok) { setTimeout(ok, 2000); })]).then(function () { return window.LADAAT_DB.load(id); }).then(function (st) {
+    // ביצועים ג (18.12.2026): the Shabbat times and the read of the page go out together (the times used to come first, up to two seconds
+    // in front of everything); the page is drawn once both are over, so the AI still knows the times before its first automatic task
+    return Promise.all([Promise.race([loadQuiet(), new Promise(function (ok) { setTimeout(ok, 2000); })]), window.LADAAT_DB.load(id)]).then(function (both) { return both[1]; }).then(function (st) {
       read = true;
       if (!st) { window.LADAAT_DB.signOut(); toast("החשבון הזה עוד לא פעיל. פנה להנהלת בית המדרש."); return; }
       state = st; window.LADAAT_DB.remember(state); loadLocal(); enterAs(id);
