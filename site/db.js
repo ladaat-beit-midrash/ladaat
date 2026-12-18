@@ -2157,6 +2157,7 @@
     var fast = POLL_FAST && RECENT_DAYS && syncPoint && inFront();
     // when the live connection was refused because the plan's places are full (rtFull), the light beat is every 10 seconds, not 5:
     // then it is the many, not one member behind a filter, who read by the beat
+    if (fast && longWait()) return;   // a request that waits holds the beat (livewait, below); its loop brings the beat back when it ends
     var gap = document.hidden ? POLL_MS * 2 : fast ? POLL_FAST * (rtFull ? 2 : 1) : POLL_MS;
     // A browser that knows its line blocks the connection fails at once, often before the page finished its first read (no sync point
     // yet, or the discussion not drawn): the beat then waited the slow 30 seconds, and the light beat began some 40 seconds into the visit
@@ -2176,6 +2177,60 @@
       pollBeat();
     }, gap * (0.8 + Math.random() * 0.4));
   }
+  // A request that waits (long poll; Moshe, 15.12.2026: a message should reach a member behind a filter as fast as everyone else). While the
+  // connection is down and a chat or an open discussion is in front, the page asks the server function livewait "anything new since my sync
+  // point?" as an ordinary HTTPS request. The server checks once a second, with the member's own sign-in (changes_since, so the reading rules
+  // apply as always), for up to 25 seconds, and answers only { changed: true/false }: no content. On true the page runs pollLight at once and
+  // asks again, so a message arrives about a second after it was written, not after the next 5-second beat. At most one such request is open
+  // for a page; a page in the background, a chat closed, a connection that came back (SUBSCRIBED), or a plan whose places are full (rtFull:
+  // many are reading, so no waiting requests) stops it, and the 5-second beat takes over. A request that fails (the function is not
+  // installed, a filter) turns the waiting off for a while and the beat reads as before. Every 5 minutes it also makes the usual full read.
+  // config.js liveLongPoll: false turns it off.
+  var LONGPOLL = cfg.liveLongPoll !== false, LW_FULL_MS = 5 * 60000, lwBusy = false, lwGen = 0, lwCtl = null, lwOffUntil = 0, lwFails = 0, lwFullAt = 0;
+  // the narrower question for the waiting request (Moshe 17.12.2026): a chat or a margin note in front, and the talk live; the page answers window.LADAAT_DB.lwFront
+  function lwFront() { try { return !document.hidden && !!(window.LADAAT_DB.lwFront && window.LADAAT_DB.lwFront()); } catch (e) { return false; } }
+  function lwWanted() { return LONGPOLL && polling() && !rtFull && POLL_FAST && RECENT_DAYS && !!meNow && !!raw && lwFront() && Date.now() >= lwOffUntil && typeof fetch === "function" && typeof AbortController === "function"; }
+  function lwPause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function lwStop() {
+    if (!lwBusy) return;
+    lwGen++; lwBusy = false;
+    if (lwCtl) { try { lwCtl.abort(); } catch (e) {} lwCtl = null; }
+  }
+  function longWait() {
+    if (lwBusy || !lwWanted() || !syncPoint) return false;
+    lwBusy = true; if (!lwFullAt) lwFullAt = Date.now(); var my = ++lwGen, idle = 0;
+    (async function () {
+      try {
+        while (my === lwGen && lwWanted()) {
+          if (!syncPoint) { if (++idle > 20) break; await lwPause(500); continue; }   // a full read is drawing: its new sync point is a moment away
+          idle = 0;
+          var ses = (await sb.auth.getSession()).data.session;
+          if (!ses || my !== lwGen) break;
+          var ctl = lwCtl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 35000), ans = null, from = syncPoint;
+          try {
+            var res = await guardedFetch(cfg.supabaseUrl + "/functions/v1/livewait", { method: "POST", signal: ctl.signal,
+              headers: { "Content-Type": "application/json", apikey: cfg.supabaseKey, Authorization: "Bearer " + ses.access_token }, body: JSON.stringify({ from: from }) });
+            if (!res.ok) throw new Error("livewait " + res.status);
+            ans = await res.json();
+          } finally { clearTimeout(timer); if (lwCtl === ctl) lwCtl = null; }
+          if (my !== lwGen) break;
+          lwFails = 0;
+          if (Date.now() - lwFullAt > LW_FULL_MS) { lwFullAt = Date.now(); onLive(true); }
+          else if (ans && ans.changed) {
+            await pollLight();
+            if (my === lwGen && syncPoint === from) await lwPause(POLL_FAST);   // it answered "changed" but the point did not move: never a tight loop
+          }
+        }
+      } catch (e) {
+        if (my === lwGen) { lwFails++; lwOffUntil = Date.now() + Math.min(5 * 60000, 30000 * lwFails); }
+      } finally {
+        if (my === lwGen) { lwBusy = false; lwCtl = null; pollBeat(); }
+      }
+    })();
+    return true;
+  }
+  // a chat opened while the slow beat was waiting: the waiting request starts within a second or two, not at the beat's next turn
+  if (typeof setInterval === "function") setInterval(function () { if (!lwBusy && lwWanted() && syncPoint) pollBeat(); }, 1500);   // the gate's checker runs this file without timers
   // The live connection can drop messages without saying so: the free plan sends at most 100 a second, and at 200 members writing once a
   // second a quarter were lost on staging. So, with the connection up, a page in front also reads what changed once a minute (light,
   // in place), and anything the connection dropped arrives within that minute. config.js liveNetSeconds; 0 turns it off.
@@ -2424,7 +2479,7 @@
     });
     channel.subscribe(function (status, err) {
       if (mine !== channel) return;   // an old connection closing after a new one was opened
-      if (status === "SUBSCRIBED") { if (storeGet(BLOCKED_KEY)) storeSet(BLOCKED_KEY, null); liveSince = Date.now(); mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
+      if (status === "SUBSCRIBED") { if (storeGet(BLOCKED_KEY)) storeSet(BLOCKED_KEY, null); liveSince = Date.now(); mineUp = true; mineFails = 0; netBeat(); clearTimeout(healT); clearTimeout(pollT); lwStop(); if (liveDown) poke(true); liveDown = false; rtFull = false; healTries = 0; everLive = true; failsInRow = 0; outageEnd(); tracked = false; if (!document.hidden) setPresent(true); }
       else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
         if (!meNow) return;
         // the channel's list of who is here is stale once it fell: the heartbeat's list stands alone until it is back
@@ -2436,7 +2491,7 @@
         }
         // a connection that never came up: reading by the beat from its second failure (a filtered line fails at once, every time), or at once
         // in a browser whose network blocked it before (BLOCKED_KEY); it stops by itself the moment the connection does come up
-        if (!everLive && failsInRow < POLL_AFTER && (failsInRow >= 1 || blockedBefore())) { failsInRow = POLL_AFTER; startPolling(); }
+        if (!everLive && failsInRow < POLL_AFTER && (failsInRow >= 1 || blockedBefore() || (LONGPOLL && RECENT_DAYS && lwFront()))) { failsInRow = POLL_AFTER; startPolling(); }
         healLive();
         // A channel that never came up, or failed twice in a row, is put away at once, and healLive alone tries again: one try at a time,
         // sooner at first, then by the beat with a try every few minutes, and at once when the network comes back or the page returns to
@@ -2486,9 +2541,11 @@
     if (document.hidden) {
       clearTimeout(trackT); trackT = setTimeout(function () { if (document.hidden) setPresent(false); }, AWAY_AFTER); hiddenAt = Date.now();
       clearTimeout(parkT); if (PARK_MS) parkT = setTimeout(park, PARK_MS);
+      if (lwBusy) { lwStop(); pollBeat(); }   // a page in the background holds no open request
       return;
     }
     clearTimeout(parkT);
+    if (polling()) pollBeat();   // back in front: the beat (and a waiting request, when a chat is in front) starts now, not at the slow beat's turn
     if (Date.now() - beatAt > 30000) beat();   // back in front: say so at once, also when the page reads by the beat
     if (unpark()) { hiddenAt = 0; return; }
     setPresent(true);
