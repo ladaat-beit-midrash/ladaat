@@ -554,7 +554,9 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .recent-line button:hover span:not(.rl-orn):not(.rl-arrow) { text-decoration: underline; text-underline-offset: 6px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .recent-line button:hover .rl-arrow { transform: translateX(-3px); opacity: 1; }
 /* the "אחרונות" view itself: the way back, its name and one quiet line */
-.recent-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 6px 0 14px; }
+.recent-head { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 2px 0 6px; }
+/* Moshe 18.12.2026 (flag 55f26afe, "יש פה מידי הרבה רווח"): the recent page sits closer: the tabs, the title and the count row */
+.recent-page .forum-tabs { margin-bottom: 8px; } .recent-page .panel { padding-top: 0; } .recent-page .rp-head { padding-top: 0; }
 .recent-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; color: var(--accent); }
 /* the member's work on his page: three quiet tabs in the panel's heading (Moshe 22.11.2026; 14-members-profile-publish: profileWorks) */
 .pf-tabs { display: inline-flex; gap: 14px; margin-inline-start: 14px; font-family: var(--f-body); font-size: .84rem; font-weight: 400; vertical-align: baseline; letter-spacing: 0; text-transform: none; }
