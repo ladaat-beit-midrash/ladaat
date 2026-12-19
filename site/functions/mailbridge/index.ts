@@ -303,6 +303,20 @@ function reactionPart(raw: string, depth = 0): { found: boolean; emoji: string |
   } catch { /* not valid JSON */ }
   return { found: true, emoji: null };
 }
+// the Content-Types of all the parts of a message, as a list (nested parts too): for the run's diagnostics only (no content, no addresses)
+function partTypes(raw: string, depth = 0): string[] {
+  const cut = raw.search(/\r?\n\r?\n/);
+  const head = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+  const body = cut < 0 ? "" : raw.slice(cut).replace(/^\r?\n\r?\n/, "");
+  const ct = (head.get("content-type") || ["text/plain"])[0], type = ct.split(";")[0].trim().toLowerCase().slice(0, 60);
+  const enc = ((head.get("content-transfer-encoding") || [""])[0] || "").trim().toLowerCase().slice(0, 20);
+  if (type.startsWith("multipart/") && depth < 4) {
+    const b = param(ct, "boundary");
+    const inner = b ? body.split("--" + b).slice(1).filter((x) => !x.startsWith("--")).flatMap((x) => partTypes(x.replace(/^\r?\n/, ""), depth + 1)) : [];
+    return [type, ...inner].slice(0, 20);
+  }
+  return [type + (enc && enc !== "7bit" ? "/" + enc : "")];
+}
 // the emoji as the site writes it: no skin tone, and the heart with its emoji presentation; exactly one emoji, else null
 function reactionEmoji(e: string): string | null {
   let t = e.trim().replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
@@ -402,7 +416,7 @@ Deno.serve(async (req) => {
   }
   const report: unknown[] = [];
   // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
-  const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailReactions: 0 };
+  const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as { types: string[]; reaction: boolean; emoji: boolean; size: number }[] };
   // an emoji reaction in Gmail on a bridge mail (update-282): judged like a reply, then marked on the post by bridge_react_in only (every check repeated there)
   async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }> {
     const v = judgeReaction(raw, GMAIL_USER);
@@ -604,14 +618,18 @@ Deno.serve(async (req) => {
           const ids = cand.map((c) => c.id).filter(Boolean);
           const seen = new Set<string>();
           if (ids.length) {
-            for (const t of ["bridge_seen", "site_inbox"]) for (const x of ((await sb.from(t).select("msg").in("msg", ids)).data || []) as { msg: string }[]) seen.add(x.msg);
+            // only bridge_seen: a reaction that an earlier run kept in site_inbox as an ordinary mail (the bridge was off then) is still a reaction, and was never marked
+            for (const x of ((await sb.from("bridge_seen").select("msg").in("msg", ids)).data || []) as { msg: string }[]) seen.add(x.msg);
+            scan.allMailSeen = cand.filter((c) => c.id && seen.has(c.id)).length;
           }
           for (const c of cand.filter((x) => !x.id || !seen.has(x.id)).slice(0, 20)) {
             const meta = await imap.fetchOne(String(c.uid), { uid: true, size: true }, { uid: true });
             if (!meta || (meta.size || 0) > MAX_RAW) continue;
             const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
             const raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
-            if (!raw || !reactionPart(raw).found) continue;   // a plain reply is the INBOX pass's work
+            const rp = raw ? reactionPart(raw) : { found: false, emoji: null };
+            scan.allMailInfo.push({ types: raw ? partTypes(raw) : ["(empty)"], reaction: rp.found, emoji: !!rp.emoji, size: meta.size || 0 });
+            if (!raw || !rp.found) continue;   // a plain reply is the INBOX pass's work
             const mid = c.id || "none:" + await sha(c.uid + raw.slice(0, 2000));
             const x = await handleReaction(raw, mid);
             if (x.retry) { report.push({ allMail: c.uid, error: x.reason }); continue; }
