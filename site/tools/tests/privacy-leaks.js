@@ -435,6 +435,43 @@ async function hiddenMember() {
 // A message of עוזר AI asked for without a name has asked_by empty; the asker is only in post_askers, which only he reads. The single member
 // and an outside visitor must not receive the asker's id by any route; the asker must still see his own row; and the married guard must
 // still count the asker (a single member who asked blocks a married reader), or the separation would be weaker than before.
+// ---------- 1h. "כתובת נוספת לכניסה" (update-281, Moshe 19.12.2026) ----------
+// The extra sign-in address of a member (here M's) is the management's alone: not the single member, not an outside visitor, and not M himself, by the table,
+// by the three management functions, by the server function, nor inside any row of profiles, profile_private() or member_emails(). The management does read it
+// (the control: a silent answer from the management would make the test blind).
+async function loginEmails() {
+  const S = (await L.session("single")).id, M = (await L.session("married")).id, A = (await L.session("admin")).id;
+  const MARK = "privleak-altlogin@example.test";
+  const setup = `insert into public.login_emails (member_id, email) values ('${M}', '${MARK}') on conflict (member_id) do update set email = '${MARK}';`;
+  const ask = async (who, role, work) => {
+    const body = `do $$ declare r text; begin ${setup} perform set_config('request.jwt.claims', json_build_object('sub', '${who}', 'role', '${role}')::text, true); set local role ${role}; ${work} raise exception 'RESULT=%', r; end $$;`;
+    try { await sql(STAGING, body); return "committed?!"; } catch (e) { const s = String(e); return s.includes("RESULT=") ? s.slice(s.indexOf("RESULT="), s.indexOf("RESULT=") + 400).split("\\")[0] : "error: " + s.slice(0, 160); }
+  };
+  const tryIt = (stmt) => `begin ${stmt} exception when others then r := coalesce(r, '') || 'denied:' || sqlerrm; end;`;
+  const routes = {
+    "הטבלה": tryIt("select string_agg(to_jsonb(l)::text, ',') into r from public.login_emails l;"),
+    "admin_login_emails": tryIt("select string_agg(to_jsonb(l)::text, ',') into r from public.admin_login_emails() l;"),
+    "admin_login_email_set": tryIt("perform public.admin_login_email_set('" + S + "', 'privleak-other@example.test'); r := 'wrote';"),
+    "admin_login_email_drop": tryIt("perform public.admin_login_email_drop('" + M + "'); r := 'wrote';"),
+    "alt_login_take": tryIt("select public.alt_login_take('" + MARK + "')::text into r;"),
+    "profiles": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.profiles p;"),
+    "profile_private": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.profile_private() p;"),
+    "member_emails": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.member_emails() p;"),
+  };
+  let n = 0;
+  // the control: the management reads it
+  const adm = await ask(A, "authenticated", routes.admin_login_emails);
+  if (!adm.includes(MARK)) leak("staging", "כתובת נוספת · ביקורת", "ההנהלה לא קוראת את הכתובת הנוספת (" + adm.slice(0, 100) + "): הבדיקה עיוורת");
+  for (const [who, role, name] of [[S, "authenticated", "single"], [M, "authenticated", "married"], ["00000000-0000-0000-0000-000000000000", "anon", "anon"]]) {
+    for (const [route, work] of Object.entries(routes)) {
+      const a = await ask(who, role, work); n++;
+      if (a.includes("privleak-") || a.includes(MARK)) leak(name, route, "הכתובת הנוספת מגיעה למי שאינו בהנהלה: " + a.slice(0, 120));
+      if (/wrote/.test(a)) leak(name, route, "מי שאינו בהנהלה כותב או מוחק כתובת נוספת: " + a.slice(0, 120));
+    }
+  }
+  return n;
+}
+
 async function hiddenAsker() {
   const S = (await L.session("single")).id, M = (await L.session("married")).id;
   const T = ID(980), P = ID(981);
@@ -797,6 +834,7 @@ async function pages() {
   if (!QUICK) console.log("  תיבת הדואר של האתר (update-260), רק להנהלה: " + (await siteInbox()) + " מקרים");
   if (!QUICK) console.log("  בלי לציין את שמי (update-274), המבקש לא מגיע לאחרים: " + (await hiddenAsker()) + " מקרים");
   if (!QUICK) console.log("  חבר מוסתר (update-279), לאחרים רק מזהים לסינון: " + (await hiddenMember()) + " מקרים");
+  if (!QUICK) console.log("  כתובת נוספת לכניסה (update-281), רק להנהלה: " + (await loginEmails()) + " מקרים");
   if (!QUICK) console.log("  עד איפה כל אחד קרא בצ'אט קבוצתי, רק לחברי הצ'אט: " + (await groupReads()) + " מקרים");
   if (!QUICK || process.argv.includes("--marks")) console.log("  סימון לנשואים בדיעבד, כשרווק השאיר עקבה (update-251): " + (await marriedMarks()) + " מקרים");
   if (process.argv.includes("--marks")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ אין סימון בדיעבד"); return; }
