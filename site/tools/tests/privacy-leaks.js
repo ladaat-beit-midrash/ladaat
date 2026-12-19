@@ -449,23 +449,23 @@ async function loginEmails() {
   };
   const tryIt = (stmt) => `begin ${stmt} exception when others then r := coalesce(r, '') || 'denied:' || sqlerrm; end;`;
   const routes = {
-    "הטבלה": tryIt("select string_agg(to_jsonb(l)::text, ',') into r from public.login_emails l;"),
-    "admin_login_emails": tryIt("select string_agg(to_jsonb(l)::text, ',') into r from public.admin_login_emails() l;"),
+    "הטבלה": tryIt("select (strpos(coalesce(string_agg(to_jsonb(l)::text, ','), ''), 'privleak-') > 0)::text into r from public.login_emails l;"),
+    "admin_login_emails": tryIt("select (strpos(coalesce(string_agg(to_jsonb(l)::text, ','), ''), 'privleak-') > 0)::text into r from public.admin_login_emails() l;"),
     "admin_login_email_set": tryIt("perform public.admin_login_email_set('" + S + "', 'privleak-other@example.test'); r := 'wrote';"),
     "admin_login_email_drop": tryIt("perform public.admin_login_email_drop('" + M + "'); r := 'wrote';"),
-    "alt_login_take": tryIt("select public.alt_login_take('" + MARK + "')::text into r;"),
-    "profiles": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.profiles p;"),
-    "profile_private": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.profile_private() p;"),
-    "member_emails": tryIt("select string_agg(to_jsonb(p)::text, ',') into r from public.member_emails() p;"),
+    "alt_login_take": tryIt("select (public.alt_login_take('" + MARK + "') is not null)::text into r;"),
+    "profiles": tryIt("select (strpos(coalesce(string_agg(to_jsonb(p)::text, ','), ''), 'privleak-') > 0)::text into r from public.profiles p;"),
+    "profile_private": tryIt("select (strpos(coalesce(string_agg(to_jsonb(p)::text, ','), ''), 'privleak-') > 0)::text into r from public.profile_private() p;"),
+    "member_emails": tryIt("select (strpos(coalesce(string_agg(to_jsonb(p)::text, ','), ''), 'privleak-') > 0)::text into r from public.member_emails() p;"),
   };
   let n = 0;
   // the control: the management reads it
   const adm = await ask(A, "authenticated", routes.admin_login_emails);
-  if (!adm.includes(MARK)) leak("staging", "כתובת נוספת · ביקורת", "ההנהלה לא קוראת את הכתובת הנוספת (" + adm.slice(0, 100) + "): הבדיקה עיוורת");
+  if (!/true/.test(adm)) leak("staging", "כתובת נוספת · ביקורת", "ההנהלה לא קוראת את הכתובת הנוספת (" + adm.slice(0, 100) + "): הבדיקה עיוורת");
   for (const [who, role, name] of [[S, "authenticated", "single"], [M, "authenticated", "married"], ["00000000-0000-0000-0000-000000000000", "anon", "anon"]]) {
     for (const [route, work] of Object.entries(routes)) {
       const a = await ask(who, role, work); n++;
-      if (a.includes("privleak-") || a.includes(MARK)) leak(name, route, "הכתובת הנוספת מגיעה למי שאינו בהנהלה: " + a.slice(0, 120));
+      if (/true/.test(a)) leak(name, route, "הכתובת הנוספת מגיעה למי שאינו בהנהלה: " + a.slice(0, 120));
       if (/wrote/.test(a)) leak(name, route, "מי שאינו בהנהלה כותב או מוחק כתובת נוספת: " + a.slice(0, 120));
     }
   }
