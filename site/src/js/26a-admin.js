@@ -420,7 +420,7 @@
     var writers = {}; posts.forEach(function (p) { writers[p.author] = 1; });
     return { from: new Date(since).toISOString(), to: new Date().toISOString(),
       new_members: state.users.filter(function (u) { return u.joined >= since; }).map(function (u) { return { id: u.id, name: u.name, joined: u.joined }; }),
-      members: state.users.length, posts: posts.length, writers: Object.keys(writers).length,
+      members: houseCount(), posts: posts.length, writers: Object.keys(writers).length,
       new_threads: state.threads.filter(function (t) { return t.ts >= since && (space(t.spaceId) || {}).public; }).length,
       lively: lively.sort(function (a, b) { return b.n - a.n; }).slice(0, 5),
       contacts_done: (state.contacts || []).filter(function (c) { return c.status === "done" && c.handledAt >= since; }).map(function (c) { return { type: c.type, subject: snippet(c.subject || c.text, 90), at: c.handledAt }; }),

@@ -34,7 +34,7 @@
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "חברי בית המדרש" }),
-        h("span", { class: "chip pub", text: people.length + " חברים" })),
+        h("span", { class: "chip pub", text: houseCount(people) + " חברים" })),
       grid);
   }
 

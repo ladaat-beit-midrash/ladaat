@@ -53,7 +53,7 @@
       "שרשורים בלי תגובה (יותר מיומיים): " + (st.unanswered.map(function (t) { return "[" + t.id + "] " + t.title + " (" + t.days + " ימים)"; }).join("; ") || "אין") + "\n\n" +
       "השרשורים הפעילים בשבועיים האחרונים: " + (st.popular.map(function (t) { return "[" + t.id + "] " + t.title + " (" + t.n + " הודעות" + (t.pinned ? ", נעוץ" : "") + (t.tags.length ? ", תגיות: " + t.tags.join("/") : "") + ")"; }).join("; ") || "אין") + "\n\n" +
       "שרשורים בלי תגית: " + (st.untagged.map(function (t) { return "[" + t.id + "] " + t.title; }).join("; ") || "אין") + "\n\n" +
-      "חברים שלא כתבו 3 שבועות: " + (inactiveLabels.join(", ") || "אין") + " (מתוך " + state.users.length + " חברים)\n\n" +
+      "חברים שלא כתבו 3 שבועות: " + (inactiveLabels.join(", ") || "אין") + " (מתוך " + houseCount() + " חברים)\n\n" +
       "הגדרות נוכחיות: allowPublic=" + !!aiCfg().allowPublic + ", auto:flag=" + aiAuto("flag") + ", auto:tags=" + aiAuto("tags") + ", auto:chazara=" + aiAuto("chazara") + "\n\n" +
       "שגיאות שהאתר נתקל בהן השבוע אצל חברים: " + (st.errors.map(function (e) { return e.message + " (" + e.n + " פעמים)"; }).join("; ") || "אין");
     var mask = Object.assign({}, aiMask || {}), byLabel = {};

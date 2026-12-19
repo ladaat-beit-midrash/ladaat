@@ -148,7 +148,7 @@
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),
-      s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
+      s.id === "lobby" ? h("span", { class: "where", text: houseCount() + " חברים" })
         : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
       dockSwitchMenu(s));
     head.__sig = head.outerHTML; head.__s = s; fab.__sig = fab.outerHTML;
