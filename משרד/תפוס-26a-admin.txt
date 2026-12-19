@@ -1,2 +1,0 @@
-ניהול ב (כניסה בכתובת נוספת)
-{"who":"ניהול ב (כניסה בכתובת נוספת)","at":1797712962897,"head":"4f20eb72fd3bc889699833724933fbc20b3a6808","files":{"site/src/js/26a-admin.js":{"head":"b1aeb6ca7b2e844bd0d9a729c840133de47c587a","dirty":false}}}

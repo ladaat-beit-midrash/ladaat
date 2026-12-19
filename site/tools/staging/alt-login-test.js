@@ -59,14 +59,20 @@ const shot = async (page, name) => { await page.waitForTimeout(500); await page.
   };
   const sayAlt = await visitor(ALT, "4-כניסה-כתובת-נוספת-שכחתי-סיסמה"), sayNone = await visitor(NONE, "5-כניסה-כתובת-לא-רשומה-שכחתי-סיסמה");
   ok("התשובה בדף הכניסה זהה לכתובת רשומה ולכתובת שאינה רשומה", sayAlt === sayNone && /אם הכתובת רשומה/.test(sayAlt), JSON.stringify([sayAlt, sayNone]));
-  // 3. the database: only the registered address took a place and was stamped
-  await sleep(6000);
-  const [r2] = await sql(STAGING, `select (select last_sent is not null from public.login_emails where email = '${ALT}') stamped, (select count(*) from public.login_emails where email = '${NONE}')::int none_rows,
-      coalesce((select n from public.mail_count where day = (now() at time zone 'Asia/Jerusalem')::date), 0)::int mails,
-      (select count(*) from public.client_errors where message like '[mail] altlogin%' and created_at > now() - interval '3 minutes')::int failed`);
-  ok("הכתובת הנוספת נרשמה כנשלחה, ולכתובת לא רשומה לא נוצר דבר", r2.stamped === true && r2.none_rows === 0);
-  ok("נלקח מקום אחד במכסה של מיילי היום", r2.mails === before.mails + 1, JSON.stringify([before.mails, r2.mails]));
-  console.log("       (שליחת המייל עצמה: " + (r2.failed ? "נכשלה, נרשמה ב-client_errors" : "לא נרשמה כשלון") + ")");
+  // 3. the mail function itself. Staging has no mail account (GMAIL_USER / RESEND_API_KEY are the site's own secrets), so it answers 500 before it
+  // looks at the address: then the sending is NOT tested here (the database half is: sql-tests.js 281), and it is said so. With a mail account:
+  // only the registered address is stamped and takes one place in the day's mails
+  await sleep(4000);
+  const fn = await fetch(L.SB + "/functions/v1/mail", { method: "POST", headers: { apikey: L.anonKey(), "Content-Type": "application/json" }, body: JSON.stringify({ mode: "altlogin", email: NONE }) });
+  const fnText = (await fn.text()).slice(0, 80);
+  if (fn.status === 500 && /no mail account/.test(fnText)) console.log("       לא נבדק: באתר הניסיון אין חשבון מייל, והפונקציה עונה לפני שהיא בודקת את הכתובת (" + fnText + ")");
+  else {
+    ok("הפונקציה עונה תמיד אותו דבר (200, ok)", fn.status === 200 && /"ok":\s*true/.test(fnText), fn.status + " " + fnText);
+    const [r2] = await sql(STAGING, `select (select last_sent is not null from public.login_emails where email = '${ALT}') stamped, (select count(*) from public.login_emails where email = '${NONE}')::int none_rows,
+        coalesce((select n from public.mail_count where day = (now() at time zone 'Asia/Jerusalem')::date), 0)::int mails`);
+    ok("הכתובת הנוספת נרשמה כנשלחה, ולכתובת לא רשומה לא נוצר דבר", r2.stamped === true && r2.none_rows === 0);
+    ok("נלקח מקום אחד במכסה של מיילי היום", r2.mails === before.mails + 1, JSON.stringify([before.mails, r2.mails]));
+  }
   // 4. the link signs in to the member's own account, and makes no other
   const b = await L.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: "he-IL" }); const lp = await ctx.newPage();
   await lp.goto(L.STAGING_URL + "?li=" + mint(S.id, 3600), { waitUntil: "domcontentloaded" });

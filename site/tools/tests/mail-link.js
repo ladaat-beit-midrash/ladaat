@@ -18,6 +18,8 @@ ok("אסימון שפג תוקפו נדחה", (await checkToken(old + "." + awai
 const other = b64u(enc.encode(JSON.stringify({ m, e: 9999999999, p: "else" })));
 ok("אסימון למטרה אחרת נדחה", (await checkToken(other + "." + await sign(other))) === null);
 ok("זבל נדחה בלי שגיאה", (await checkToken("x.y")) === null && (await checkToken("")) === null && (await checkToken("a".repeat(700))) === null);
+const short = await loginToken(m, 3600), sp = JSON.parse(new TextDecoder().decode(unb64u(short.split(".")[0])));
+ok("אסימון כניסה מכתובת נוספת (update-281) תקף שעה אחת, לא שבוע, ועדיין של אותו חבר", (await checkToken(short)) === m && sp.e - Math.floor(Date.now() / 1000) <= 3600 && sp.e - Math.floor(Date.now() / 1000) > 3500);
 ok("מזהה שאינו של חבר לא מקבל אסימון", (await loginToken("not-an-id")) === "");
 const mail = await personal({ html: '<a href="' + SITE + '#t-1">x</a><img src="' + SITE + 'media/a.jpg"><a href="' + SITE + '">y</a>', text: "see " + SITE + "#n-2\\n" + SITE }, m);
 ok("קישורי הדפים מקבלים את האסימון, והתמונות לא", (mail.html.match(/\\?li=/g) || []).length === 2 && mail.html.includes(SITE + "media/a.jpg") && (mail.text.match(/\\?li=/g) || []).length === 2);
