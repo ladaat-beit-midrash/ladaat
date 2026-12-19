@@ -311,7 +311,7 @@ function reactionLetter(r: ReactRow) {
   const text = [line + ":", quote, "", SITE].filter((x, i) => x || i === 2).join("\n");
   return { from: `"${who} · לדעת" <${GMAIL_USER}>`, to: [r.email], subject: "Re: " + r.subject, html, text, inReplyTo: r.msgid, references: r.msgid,
     // nodemailer writes text/plain first, then these in order: the reaction, then the html fallback (Google: the reaction goes before the last part)
-    alternatives: [{ contentType: "text/vnd.google.email-reaction+json; charset=utf-8", content: JSON.stringify({ emoji: r.emoji, version: 1 }) },
+    alternatives: [{ contentType: "text/vnd.google.email-reaction+json; charset=utf-8", contentTransferEncoding: "base64", content: JSON.stringify({ emoji: r.emoji, version: 1 }) },   // base64: a plain standard encoding for the UTF-8 emoji
       { contentType: "text/html; charset=utf-8", content: html }] };
 }
 // </reaction>
@@ -533,7 +533,7 @@ Deno.serve(async (req) => {
 
   // sends each email; returns the indexes of the ones that were refused
   async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string; inReplyTo?: string; references?: string; messageId?: string;
-    alternatives?: { contentType: string; content: string }[] }[]) {
+    alternatives?: { contentType: string; content: string; contentTransferEncoding?: string }[] }[]) {
     const bad: number[] = [];
     let why = "";
     if (gmail) {

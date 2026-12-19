@@ -122,7 +122,7 @@ await t('react: the reaction mail goes out with no Reply-To, answers the one mai
   const raw = await new Promise((ok, no) => nodemailer.createTransport({ streamTransport: true, buffer: true, newline: '\r\n' })
     .sendMail({ from: r.from, to: r.to[0], subject: r.subject, text: r.text, alternatives: r.alternatives, inReplyTo: r.inReplyTo, references: r.references }, (e, i) => e ? no(e) : ok(i.message.toString('utf8'))));
   const hd = head(raw);
-  assert.equal(hd.has('reply-to'), false); assert.equal(hd.get('in-reply-to')[0], '<bridge.m.1@ladaat.bridge>'); assert.ok(raw.includes('text/vnd.google.email-reaction+json'));
+  assert.equal(hd.has('reply-to'), false); assert.equal(hd.get('in-reply-to')[0], '<bridge.m.1@ladaat.bridge>'); assert.ok(raw.includes("text/vnd.google.email-reaction+json")); assert.ok(/Content-Type: text\/vnd.google.email-reaction\+json[^]*?Content-Transfer-Encoding: base64/.test(raw));
 });
 await t('weekly mail: "השבוע בבית המדרש" stands first, above the week\'s discussions; an updates mail never shows it', async () => {
   const who = { member_id: 'm', email: 'a@b.c', name: 'משה', title: '', prev: null };
