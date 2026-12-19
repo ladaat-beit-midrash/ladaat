@@ -416,7 +416,7 @@ Deno.serve(async (req) => {
   }
   const report: unknown[] = [];
   // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
-  const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as { types: string[]; reaction: boolean; emoji: boolean; size: number }[] };
+  const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as Record<string, unknown>[], events: [] as unknown[] };
   // an emoji reaction in Gmail on a bridge mail (update-282): judged like a reply, then marked on the post by bridge_react_in only (every check repeated there)
   async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }> {
     const v = judgeReaction(raw, GMAIL_USER);
@@ -610,32 +610,48 @@ Deno.serve(async (req) => {
           const me = GMAIL_USER.toLowerCase();
           const found = (await imap.search({ since: new Date(Date.now() - 4 * 86400_000), header: { "in-reply-to": "bridge.m." } }, { uid: true })) || [];
           scan.allMail = found.length;
-          const cand: { uid: number; id: string }[] = [];
+          const cand: { uid: number; id: string; mine: boolean; at: string }[] = [];
           if (found.length) for await (const m of imap.fetch(found.slice(-100), { uid: true, envelope: true }, { uid: true })) {
-            if ((m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) continue;   // the site's own mail (the reactions it sends)
-            cand.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) });
+            // the site's own mail (the reactions it sends) is listed for the diagnostics, never handled
+            cand.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), at: m.envelope?.date ? new Date(m.envelope.date).toISOString() : "",
+              mine: (m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me) });
           }
           const ids = cand.map((c) => c.id).filter(Boolean);
           const seen = new Set<string>();
           if (ids.length) {
             // only bridge_seen: a reaction that an earlier run kept in site_inbox as an ordinary mail (the bridge was off then) is still a reaction, and was never marked
             for (const x of ((await sb.from("bridge_seen").select("msg").in("msg", ids)).data || []) as { msg: string }[]) seen.add(x.msg);
-            scan.allMailSeen = cand.filter((c) => c.id && seen.has(c.id)).length;
+            scan.allMailSeen = cand.filter((c) => !c.mine && c.id && seen.has(c.id)).length;
           }
-          for (const c of cand.filter((x) => !x.id || !seen.has(x.id)).slice(0, 20)) {
+          // every mail found is described (the newest 10): what it is made of, who sent it (site or not), whether it was handled before, and what the judging says. No content, no addresses.
+          for (const c of cand.slice(-10).reverse()) {
+            const info: Record<string, unknown> = { at: c.at, mine: c.mine, seen: !!c.id && seen.has(c.id) };
             const meta = await imap.fetchOne(String(c.uid), { uid: true, size: true }, { uid: true });
-            if (!meta || (meta.size || 0) > MAX_RAW) continue;
-            const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
-            const raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
-            const rp = raw ? reactionPart(raw) : { found: false, emoji: null };
-            scan.allMailInfo.push({ types: raw ? partTypes(raw) : ["(empty)"], reaction: rp.found, emoji: !!rp.emoji, size: meta.size || 0 });
-            if (!raw || !rp.found) continue;   // a plain reply is the INBOX pass's work
+            info.size = meta?.size || 0;
+            let raw = "";
+            if (meta && (meta.size || 0) <= MAX_RAW) {
+              const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
+              raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+            }
+            if (raw) {
+              const rp = reactionPart(raw), v = judgeReaction(raw, GMAIL_USER);
+              info.types = partTypes(raw); info.reaction = rp.found; info.emoji = rp.emoji;
+              info.verdict = v.skip !== undefined ? v.skip : "ok";
+              const irt = v.skip === undefined ? v.irt : ((parseHeaders(raw.slice(0, Math.max(0, raw.search(/\r?\n\r?\n/)))).get("in-reply-to") || [""])[0] || "").slice(0, 120);
+              info.irt = irt;
+              if (irt) info.irtKnown = !!(await sb.from("bridge_mails").select("msgid").eq("msgid", irt).maybeSingle()).data;
+            }
+            scan.allMailInfo.push(info);
+            if (c.mine || info.seen || !raw || !info.reaction) continue;   // a plain reply is the INBOX pass's work
             const mid = c.id || "none:" + await sha(c.uid + raw.slice(0, 2000));
             const x = await handleReaction(raw, mid);
             if (x.retry) { report.push({ allMail: c.uid, error: x.reason }); continue; }
             scan.allMailReactions++;
             report.push({ uid: c.uid, allMail: true, reaction: true, ...x });
           }
+          // the last lines of the bridge's own log (kind, reason, time: no addresses), to see what the runs wrote
+          const ev = await sb.from("bridge_events").select("at, kind, reason").order("id", { ascending: false }).limit(6);
+          scan.events = (ev.data || []) as unknown[];
         } finally { lock2.release(); }
       } catch (e) { console.error("all mail", String(e)); report.push({ allMail: "error", error: String(e).slice(0, 200) }); }
     }
