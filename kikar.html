@@ -13446,12 +13446,14 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // extra decay]. Tool site/tools/bell-render.js cuts this block out of the source and writes the same sounds as WAV files, so what Moshe
   // hears in the folder is exactly what plays on the site. "today" is the old single bell, kept for the comparison.
   // BELL-SYNTH-BEGIN
-  var BELL_PEAK = 0.18, BELL_PICK = "ding-dong-1";
+  var BELL_PEAK = 0.18, BELL_PICK = "close-down";
   var BELL_PARTIALS = [[2.76, 0.16, 3.8], [5.4, 0.04, 9.8]];
   var BELL_SOUNDS = {
     "today": { tones: [{ f: 784, at: 0, len: 0.95, k: 4.2, gain: 1, p: BELL_PARTIALS, swell: 0.035, fade: 0.06 }] },
     "ding-dong-1": { tones: [{ f: 659.25, at: 0, len: 0.45, k: 7, gain: 1, p: BELL_PARTIALS }, { f: 523.25, at: 0.15, len: 0.65, k: 5, gain: 1, p: BELL_PARTIALS }] },
     "ding-dong-2": { tones: [{ f: 784, at: 0, len: 0.4, k: 8, gain: 1, p: BELL_PARTIALS }, { f: 1046.5, at: 0.12, len: 0.6, k: 5.5, gain: 0.9, p: BELL_PARTIALS }] },
+    // Moshe chose this one, 19.12.2026: "like 2, only the second tone goes down, closing": today's G5, then down a third to E5
+    "close-down": { tones: [{ f: 784, at: 0, len: 0.4, k: 8, gain: 1, p: BELL_PARTIALS }, { f: 659.25, at: 0.12, len: 0.6, k: 5.5, gain: 1, p: BELL_PARTIALS }] },
     "ding-dong-3": { tones: [{ f: 587.33, at: 0, len: 0.5, k: 6, gain: 1, p: [[2, 0.06, 3], [3, 0.03, 6]] }, { f: 392, at: 0.2, len: 0.75, k: 4, gain: 1, p: [[2, 0.06, 3], [3, 0.03, 6]] }] }
   };
   function bellSamples(sr, spec) {
