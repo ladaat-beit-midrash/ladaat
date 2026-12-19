@@ -598,9 +598,9 @@ const T280 = {
     const r = await scen280("", `insert into res select public.simcha_claim(${K280}); update simchas set text = 'לרגל החתונה. נערך.' where id = '${S280}'; insert into res select public.simcha_claim(${K280}); insert into res select public.simcha_claim(${K280})`);
     return (r.claimed === 1 && r.used === 1 && r.state === "sent") || JSON.stringify(r);
   },
-  "מי שביטל מיילים (״לא לשלוח״) לא מקבל": async () => {
+  "מי שביטל מיילים (״לא לשלוח״) כן מקבל (משה 19.12)": async () => {
     const r = await scen280("", `update profiles set prefs = jsonb_set(coalesce(prefs, '{}'::jsonb), '{freq}', '"off"') where id = '${B}'; insert into res select public.simcha_claim(${K280})`);
-    return (r.claimed === 0 && r.state === "skipped" && r.why === "optout" && !r.used) || JSON.stringify(r);
+    return (r.claimed === 1 && r.state === "sent" && r.used === 1) || JSON.stringify(r);
   },
   "חבר שהוסר לא מקבל": async () => {
     const r = await scen280("", `update profiles set removed_at = now() where id = '${B}'; insert into res select public.simcha_claim(${K280})`);

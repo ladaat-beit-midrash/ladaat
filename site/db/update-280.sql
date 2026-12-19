@@ -1,6 +1,7 @@
+-- (משה 19.12, ״לא נכון״ על ביטול מיילים: מזל טוב נשלח לבעל השמחה גם אם ביטל מיילים בהעדפות. שאר התנאים נשארים.)
 -- privacy: הטבלה simcha_mails סגורה לגמרי (RLS בלי כללים, בלי grant לאף תפקיד): רק פונקציות השרת פנימה, עם המפתח השמור (bridge_key_ok). simcha_claim מחזירה לשרת
 --   רק את כתובת המייל של בעל השמחה עצמו, את שמו ואת נוסח השמחה (שכל חבר ממילא רואה באתר). אין תוכן פרטי ואין נמען אחר. המייל הולך רק למי שהשמחה שלו, ולא לחבר
---   שהוסר, לחסום, לכתובת לא תקינה או למי שבחר בהעדפות ״לא לשלוח״. לא נשלח בשבת וחג (is_quiet) ולא מעבר למכסת היום (95, mail_count).
+--   שהוסר, לחסום או לכתובת לא תקינה. מי שבחר בהעדפות ״לא לשלוח״ כן מקבל. לא נשלח בשבת וחג (is_quiet) ולא מעבר למכסת היום (95, mail_count).
 -- privacy-test: site/tools/staging/sql-tests.js 280 (הרשאות: חבר, אורח ומנהל לא קוראים את הטבלה ולא מריצים את הפונקציות; מי שנבחר ומי שנדחה, ושבת)
 -- privacy-review: עדיין לא נסקר בידי ״אבטחה ופרטיות״. נכתב בידי עובד בענן, 19.12.2026.
 -- revert: update-280-revert.sql (מוריד את הטריגר, הפונקציות, התור ואת משימת ה-cron, ומשאיר את השמחות כמות שהן)
@@ -67,7 +68,6 @@ begin
       when r.queued_at < now() - interval '3 days' then 'stale'
       when r.removed_at is not null then 'removed'
       when r.banned then 'banned'
-      when coalesce(r.prefs->>'freq', 'day') = 'off' then 'optout'
       when r.email is null or r.email like '%.invalid' or r.email !~ '^[^[:space:]@<>]{1,64}@[^[:space:]@<>]{1,190}\.[^[:space:]@<>]{2,24}$' then 'noaddr'
       else null end;
     if skp is not null then
