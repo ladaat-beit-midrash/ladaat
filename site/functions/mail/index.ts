@@ -248,7 +248,7 @@ function bridgeLetters(r: BridgeRow) {
     + (u.more ? `<p style="margin:6px 0 0;font-family:${SANS};font-size:14px;color:${C.muted};text-align:right;">ההודעה ממשיכה בחלק הבא.</p>` : "") + `</div>`;
   const partHead = (i: number, n: number) => n > 1 ? para(`חלק ${i} מתוך ${n}`, C.muted) : "";
   const frame = (rows: string, head: string) => page(para(esc(intro)) + head + rows
-    + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום.", C.muted) + button(SITE, "לכניסה לבית המדרש"),
+    + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום. לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.", C.muted) + button(SITE, "לכניסה לבית המדרש"),
     "המייל נשלח לפי הגדרת הנהלת בית המדרש. תוכן שיחות פרטיות מגיע לתיבת המייל שלך. כל מי שיש לו גישה לתיבה הזאת יכול לקרוא אותו.");
   // the room a part leaves for posts, measured with the longest part heading it could carry
   const room = PART_BYTES - bytes(frame("", partHead(999, 999)));
@@ -289,7 +289,7 @@ function bridgeLetters(r: BridgeRow) {
     const html = frame(list.map(row).join(""), partHead(i + 1, n));
     const text = [intro, ...(n > 1 ? [`חלק ${i + 1} מתוך ${n}`] : []), "",
       ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}`),
-      "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", SITE].join("\n");
+      "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", "לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.", SITE].join("\n");
     // update-282: every mail has its own Message-ID, kept with the posts it carries (bridge_mails), so a mark can be an emoji reaction to the right mail
     // and a reaction in Gmail can be tied to the right post. The extra fields (ids, place) are not sent; mode "bridge" records them after the send.
     // update-283: no replyTo on purpose (a mail with one cannot be reacted to with an emoji in Gmail); a reply is tied to its place by In-Reply-To

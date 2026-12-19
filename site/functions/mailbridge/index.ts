@@ -172,7 +172,8 @@ function cleanBody(t: string): string {
 }
 
 // what to do with one raw message. Returns {skip: reason} to refuse, or {token, from, text}
-type Verdict = { skip: string; token: string | null; from: string | null } | { skip?: undefined; token: string; from: string; text: string };
+// emoji (update-284): the reply is only one of the site's nine marks (repeated or not), after the quote and the signature are cut; it becomes a mark, not a post
+type Verdict = { skip: string; token: string | null; from: string | null } | { skip?: undefined; token: string; from: string; text: string; emoji: string | null };
 // tokenOverride (update-283): a reply to a bridge mail that came to the site's own address (the bridge mails have no Reply-To): the database found the
 // member's token by the mail's In-Reply-To / References (bridge_reply_token). The sender checks below are the same; a plus address in the mail wins over it.
 function judge(raw: string, gmailUser: string, tokenOverride?: string): Verdict {
@@ -190,7 +191,19 @@ function judge(raw: string, gmailUser: string, tokenOverride?: string): Verdict 
   if (p.text === null) return no("אין טקסט פשוט במייל");
   const text = cleanBody(p.text);
   if (!text) return no("הודעה ריקה");
-  return { token: tk.token, from, text };
+  return { token: tk.token, from, text, emoji: emojiOnly(text) };
+}
+
+// the site's nine marks, as the site writes them (reactions.emoji; the same list as bridge_react_in)
+const SITE_MARKS = ["\u{1F44D}", "\u{1F64F}", "\u{1F4A1}", "\u2764\uFE0F", "\u{1F62E}", "\u{1F4AA}", "\u{1F60A}", "\u{1F622}", "\u{1F91D}"];
+// update-284: a reply made of one emoji only (cleaned text, so the quote and the signature are already gone). The same emoji may repeat ("👍👍"); skin tone is cut and a
+// plain heart becomes the heart with its emoji presentation, as in reactionEmoji. Any other emoji, a mix of two, or any letter or digit beside it: null (an ordinary reply).
+function emojiOnly(text: string): string | null {
+  const t = text.replace(/[\s\u200E\u200F]+/g, "").replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+  if (!t || t.length > 64) return null;
+  const seg = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)].map((x) => x.segment.replace(/\uFE0F/g, ""));
+  const e = seg[0] === "\u2764" ? "\u2764\uFE0F" : seg[0];
+  return seg.every((x) => x === seg[0]) && SITE_MARKS.includes(e) ? e : null;
 }
 
 // ---- a new discussion by mail (update-267): <site mailbox>+new<64 hex>@<domain>, the member's own address for opening a discussion ----
@@ -482,6 +495,17 @@ Deno.serve(async (req) => {
     if (r.error) return { ok: false, reason: r.error.message, retry: true };   // before update-282 is installed, or a failure: the next run tries again
     return r.data as { ok: boolean; reason?: string; post?: string };
   }
+  // update-284: the mark of an emoji-only reply. The mail answered is the first Message-ID (In-Reply-To, then References) that is a bridge mail; bridge_react_in with via 'reply'
+  // returns "not a bridge mail" for an unknown one without marking the message as seen, so the next id, or the plain post, can follow
+  async function replyMark(raw: string, msgId: string, from: string, emoji: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; plain?: boolean; post?: string }> {
+    for (const irt of replyRefs(raw).slice(0, 3)) {
+      const r = await sb.rpc("bridge_react_in", { key, msg: msgId, from_addr: from, irt, emoji, dry, via: "reply" });
+      if (r.error) return /Could not find the function|does not exist/i.test(r.error.message) ? { ok: false, plain: true } : { ok: false, reason: r.error.message, retry: true };
+      const d = r.data as { ok: boolean; reason?: string; post?: string };
+      if (d.reason !== "not a bridge mail") return d;
+    }
+    return { ok: false, plain: true };
+  }
   // a reply by mail (a personal address, or since update-283 an answer to a bridge mail): judged, then posted by bridge_post only, which repeats every check.
   // {retry: true} = nothing was decided (a database error): not marked, the next run tries again
   async function handleReply(raw: string, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean }> {
@@ -490,6 +514,13 @@ Deno.serve(async (req) => {
       // quiet about mail that was not meant for the bridge at all; the rest is written for the management
       if (!dry && v.token) await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
       return { ok: false, reason: v.skip };
+    }
+    // update-284: an answer made of one emoji only is a mark on the post, written by bridge_react_in (the same checks), and is not posted as a message.
+    // A mail that answers no bridge mail that is kept (an old one, sent before update-282), or a database without update-284, is posted as a plain reply, as before.
+    if (v.emoji) {
+      const x = await replyMark(raw, msgId, v.from, v.emoji);
+      if (x.retry) { report.push({ uid, error: x.reason }); return { ok: false, retry: true }; }
+      if (!x.plain) { report.push({ uid, from: v.from, mark: "reply", ...x }); return x; }
     }
     const r = await sb.rpc("bridge_post", { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text, dry });
     if (r.error) { report.push({ uid, error: r.error.message }); return { ok: false, retry: true }; }
@@ -559,7 +590,7 @@ Deno.serve(async (req) => {
               if (tr && !tr.error && typeof tr.data === "string" && tr.data) {
                 const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
                 const x = await handleReply(raw, mid, o.uid, tr.data);
-                if (!x.retry) { if (x.ok === false) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
+                if (!x.retry) { if (x.ok === false && !report.some((y) => (y as { uid: number }).uid === o.uid)) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
               }
             }
             const it = inboxText(raw), f = (o.env.from || [])[0] || {};
