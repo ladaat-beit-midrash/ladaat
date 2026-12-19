@@ -512,6 +512,7 @@
         A(K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57)),
         A(K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275)),
         A(K("מוסתר", "חבר שלא מופיע לשאר החברים ברשימות. הוא ממשיך להשתמש באתר כרגיל", function () { go("__hiddenm"); }, 0, LIVE && !!state.v279)),
+        A(K("כתובת נוספת לכניסה", "חבר שנכנס גם מכתובת מייל אחרת: אותו חשבון, והכתובת לא נחשפת לאיש", function () { loginMailData = null; go("__loginmail"); }, 0, LIVE)),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
         K("מתי כל חבר היה באתר", "30 הימים האחרונים, יום אחר יום. מתעדכן בכל פתיחה", function () { presenceData = null; go("__presence"); }, 0, LIVE)]),

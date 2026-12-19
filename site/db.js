@@ -2132,7 +2132,17 @@
     var out = navigator.onLine === false ? { error: true } : await sb.auth.signOut().catch(function (e) { return { error: e }; });
     return out && out.error ? sb.auth.signOut({ scope: "local" }) : out;
   }
-  async function resetPassword(email) { return authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); }
+  // "שכחתי סיסמה" does two things for whatever address was typed, and the page says the same words either way: the login service sends its reset link to a member's own address,
+  // and the mail function (update-281) sends a sign-in link to a member's extra address. Neither answer says whether the address is known to the site
+  async function resetPassword(email) {
+    var alt = sb.functions.invoke("mail", { body: { mode: "altlogin", email: email } }).then(function () {}, function () {});
+    var r = authHe(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }));
+    await alt; return r;
+  }
+  // the management's extra sign-in addresses (update-281); an error with code "none" means the update is not installed yet
+  async function loginEmails() { var r = await sb.rpc("admin_login_emails"); return r.error ? { error: r.error } : { rows: r.data || [] }; }
+  async function setLoginEmail(id, email) { return await sb.rpc("admin_login_email_set", { p_member: id, p_email: email }); }
+  async function dropLoginEmail(id) { return await sb.rpc("admin_login_email_drop", { p_member: id }); }
   // a new password for the signed-in member (after the reset email, or from the personal settings)
   // the members this member blocked (update-63.sql, private table); null while that update is not installed
   // [{ id, level }]: level is quiet, hide or full (update-64.sql); with only update 63 installed every block reads as hide
@@ -2989,7 +2999,7 @@
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
     lockOn: function () { return !!lockConf; }, lockOpen: vaultOpen, lockTry: lockTry, lockSet: lockSet, lockOff: lockOff, lockIdle: lockIdle, lockIdleMin: lockIdleMin,
     lockWipe: lockWipe, lockWho: function () { return lockConf && lockConf.who || null; }, lockLeft: function () { return lockConf ? { left: Math.max(0, 10 - (lockConf.fails || 0)), wait: Math.max(0, (lockConf.waitUntil || 0) - Date.now()) } : null }, vGet: vGet, vSet: vSet,
-    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
+    signIn: signIn, signUp: signUp, signOut: signOut, resetPassword: resetPassword, loginEmails: loginEmails, setLoginEmail: setLoginEmail, dropLoginEmail: dropLoginEmail, changePassword: changePassword, loadBlocks: loadBlocks, setBlock: setBlock, loadFavs: loadFavs, setFav: setFav, setFavNotifyAll: setFavNotifyAll, loadGifts: loadGifts, markGiftSeen: markGiftSeen, isRecovery: function () { return RECOVERY; }, resendConfirm: resendConfirm, applicationStatus: applicationStatus, apply: apply, live: live, onError: null, onPresence: null, onTyping: null,
     // a private chat's note goes only on that chat's own channel (update-162); the shared channel reaches every member online, so from it
     // "מקליד…" is never sent from a married place (update-59.sql)
     sendTyping: function (spaceKey) {

@@ -77,5 +77,6 @@ js/46-share-offer.js
 js/43-code-lock.js
 js/47-read-only.js
 js/48-hidden-members.js
+js/49-login-email.js
 js/35-top-bar-boot.js
 shell/end.html
