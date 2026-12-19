@@ -12,6 +12,9 @@
 // A plain reply to a bridge mail (update-283): the bridge mails carry no Reply-To (Gmail then allows an emoji reaction), so the reply comes to the site's own address,
 // and the member and the place are found by its In-Reply-To / References against bridge_mails (bridge_reply_token); the same checks, in bridge_post, as for a personal address.
 // Every other incoming mail (not a reply to an update) is kept once in site_inbox for the management (update-260): plain text only.
+// The Gmail API route (face check b, 19.12): a friend's emoji reaction may be visible only in the Gmail interface of the site's mailbox, not over IMAP. With the secrets GMAIL_OAUTH_CLIENT_ID,
+// GMAIL_OAUTH_CLIENT_SECRET and GMAIL_OAUTH_REFRESH_TOKEN (scope gmail.readonly) the function also reads the mailbox through the Gmail API and hands every reaction to the same handleReaction
+// (judgeReaction, then bridge_react_in: one record per Message-ID in bridge_seen, so IMAP and the API never mark twice). Without the three secrets that part is off and silent.
 // Called by hand: {key, probe:true} only logs in; {key, dry:true} judges the waiting mail and changes nothing.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { ImapFlow } from "npm:imapflow@1.0.164";
@@ -340,7 +343,7 @@ function reactionEmoji(e: string): string | null {
 }
 // what to do with a message that carries a reaction part. {skip: reason}, or {from, emoji, irt}. The same sender rules as a reply: one plain From address,
 // not an automatic mail, and Gmail's DKIM or SPF pass; the database then checks that the From is the member the mail reacted to was sent to.
-type ReactVerdict = { skip: string; from: string | null } | { skip?: undefined; from: string; emoji: string; irt: string };
+type ReactVerdict = { skip: string; from: string | null } | { skip?: undefined; from: string; emoji: string; irt: string; orig: string };
 function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
   const cut = raw.search(/\r?\n\r?\n/);
   const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
@@ -349,13 +352,165 @@ function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
   const rp = reactionPart(raw);
   if (!rp.found) return no("אין סימון במייל");
   if (!rp.emoji) return no("הסימון לא תקין");
+  // an emoji that is not one of the site's nine becomes the nearest one by a fixed table (MARK_CLOSE), or is not recorded (the caller writes the reason in the bridge log)
+  const mark = siteMark(rp.emoji);
+  if (!mark) return no("הסימון " + rp.emoji + " לא באתר, ואין סימון קרוב אליו");
   const auto = automatic(h, gmailUser); if (auto) return no(auto);
   if (!from) return no("כתובת השולח לא תקינה");
   const bad = authFailure(h, from); if (bad) return no(bad);
   const irt = h.get("in-reply-to") || [];
   const id = irt.length === 1 ? /^<[^<>\s]{3,300}>$/.exec(irt[0].trim()) : null;
   if (!id) return no("אין מייל יחיד שהסימון עונה עליו");
-  return { from, emoji: rp.emoji, irt: id[0] };
+  return { from, emoji: mark, irt: id[0], orig: rp.emoji };
+}
+// ---- Gmail API route (update-282 follow-up, "face check" b, 19.12): Gmail may show a friend's emoji reaction only in the Gmail interface of the site's mailbox, not over IMAP ----
+// A fixed, short table: an emoji that is not one of the site's nine marks becomes the nearest one, or nothing (then it is not recorded; the bridge log says so).
+// Kept deliberately modest: no kisses, no heart eyes, no thumbs down or anger. Skin tone and the emoji presentation selector are ignored when looking up.
+const MARK_CLOSE: [string, string[]][] = [
+  ["\u{1F44D}", ["\u{1F44C}", "\u2705", "\u2714", "\u{1F44F}", "\u{1F64C}", "\u{1F4AF}", "\u{1F525}", "\u{1F197}"]],
+  ["\u{1F64F}", ["\u{1F932}", "\u{1F647}"]],
+  ["\u{1F4A1}", ["\u{1F914}", "\u{1F9E0}", "\u2728", "\u{1F4DA}", "\u{1F4D6}", "\u{1F50E}", "\u{1F50D}"]],
+  ["\u2764\uFE0F", ["\u{1F9E1}", "\u{1F49B}", "\u{1F49A}", "\u{1F499}", "\u{1F49C}", "\u{1F90D}", "\u{1F5A4}", "\u{1F90E}", "\u{1F496}", "\u{1F497}", "\u{1F493}", "\u{1F49E}", "\u2665"]],
+  ["\u{1F62E}", ["\u{1F632}", "\u{1F62F}", "\u{1F92F}", "\u{1F631}", "\u{1F627}", "\u{1F626}", "\u{1F62E}\u200D\u{1F4A8}"]],
+  ["\u{1F4AA}", ["\u{1F9BE}", "\u270A", "\u{1F44A}", "\u{1F3C6}", "\u{1F947}"]],
+  ["\u{1F60A}", ["\u{1F642}", "\u{1F600}", "\u{1F603}", "\u{1F604}", "\u{1F601}", "\u{1F606}", "\u{1F605}", "\u{1F602}", "\u{1F923}", "\u263A", "\u{1F607}", "\u{1F643}", "\u{1FAE0}", "\u{1F60C}", "\u{1F917}"]],
+  ["\u{1F622}", ["\u{1F62D}", "\u{1F614}", "\u{1F61E}", "\u{1F61F}", "\u{1F625}", "\u{1F972}", "\u{1F494}", "\u{1F629}", "\u{1F62B}", "\u{1F63F}"]],
+  ["\u{1F91D}", ["\u{1FAF1}", "\u{1FAF2}", "\u{1F91C}", "\u{1F91B}"]],
+];
+const markKey = (e: string) => e.replace(/\uFE0F/g, "").replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+const MARK_MAP = new Map<string, string>();
+for (const [mark, close] of MARK_CLOSE) { MARK_MAP.set(markKey(mark), mark); for (const c of close) MARK_MAP.set(markKey(c), mark); }
+// the site's mark for one emoji (from reactionEmoji), or null when there is none near it
+function siteMark(e: string): string | null {
+  const k = markKey(e);
+  return MARK_MAP.get(k) ?? MARK_MAP.get(k.replace(/\u200D.*$/u, "")) ?? null;
+}
+
+// Gmail API body data (base64url) as a binary (latin1) string, the form the rest of this file reads raw mail in
+function b64urlBinary(s: string): string {
+  const t = String(s || "").replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
+  try { return atob(t + "=".repeat((4 - (t.length % 4)) % 4)); } catch { return ""; }
+}
+type GPart = { mimeType?: string; headers?: { name: string; value: string }[]; body?: { size?: number; data?: string; attachmentId?: string }; parts?: GPart[] };
+const ghdr = (p: { headers?: { name: string; value: string }[] } | undefined, name: string): string[] =>
+  ((p && p.headers) || []).filter((h) => String(h.name).toLowerCase() === name).map((h) => String(h.value));
+// the reaction part inside a message as the API shows it (format=full), at any depth
+function findReactionPart(p: GPart | undefined, depth = 0): GPart | null {
+  if (!p || depth > 6) return null;
+  if (String(p.mimeType || "").toLowerCase().startsWith("text/vnd.google.email-reaction+json")) return p;
+  for (const c of p.parts || []) { const r = findReactionPart(c, depth + 1); if (r) return r; }
+  return null;
+}
+// a raw message made of the top-level headers of an API message and its reaction part (json = the part's text), so that judgeReaction reads it as any other mail.
+// The headers are the ones Gmail itself wrote for this mailbox (Authentication-Results included).
+function rawFromPayload(payload: GPart, json: string): string {
+  const skip = /^(content-type|content-transfer-encoding|mime-version|content-disposition)$/i;
+  const head = (payload.headers || []).filter((h) => !skip.test(h.name)).map((h) => `${h.name}: ${String(h.value).replace(/[\r\n]+/g, " ")}`).join("\r\n");
+  const body = Array.from(new TextEncoder().encode(json), (b) => String.fromCharCode(b)).join("");
+  return head + "\r\nContent-Type: multipart/alternative; boundary=\"gx\"\r\n\r\n--gx\r\nContent-Type: text/vnd.google.email-reaction+json; charset=UTF-8\r\n\r\n" + body + "\r\n--gx--\r\n";
+}
+const firstId = (v: string | undefined) => ((v || "").match(/<[^<>\s]{3,300}>/) || [""])[0];
+
+// the Gmail API pass: finds the reactions in whatever form the API shows them, and hands each one to deps.handle (= handleReaction: judgeReaction, then bridge_react_in).
+// Forms covered (which one is real is not known, see the report): 1. messages.list q=in:anywhere with includeSpamTrash (spam and trash too), messages.get format=raw;
+// 2. the threads of the bridge mails sent (threads.list in:sent, threads.get): a reaction that sits in the thread but not in a label the search finds;
+// 3. history.list from the oldest sent bridge mail (messageAdded, labelAdded); 4. format=full when the raw message has no reaction part (the part read from the payload).
+// Silent and off without the three credentials. Nothing here posts anything: only deps.handle writes.
+type GHttp = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{ status: number; json: any }>;
+type GDeps = {
+  creds: { id: string; secret: string; refresh: string }; me: string; http: GHttp; days?: number; deadline?: number;
+  seenOf: (ids: string[]) => Promise<Set<string>>;
+  handle: (raw: string, msgId: string) => Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }>;
+};
+async function gmailReactionPass(d: GDeps): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = { on: false };
+  if (!d.creds.id || !d.creds.secret || !d.creds.refresh) return out;   // no secret: off and silent
+  out.on = true;
+  const days = d.days || 4, over = () => !!d.deadline && Date.now() > d.deadline;
+  const tk = await d.http("https://oauth2.googleapis.com/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: d.creds.id, client_secret: d.creds.secret, refresh_token: d.creds.refresh, grant_type: "refresh_token" }).toString() });
+  if (tk.status !== 200 || !tk.json || !tk.json.access_token) { out.error = "token: " + String(tk.json?.error || tk.status).slice(0, 60); return out; }
+  const auth = { Authorization: "Bearer " + tk.json.access_token };
+  const G = "https://gmail.googleapis.com/gmail/v1/users/me/";
+  const get = async (path: string) => { const r = await d.http(G + path, { headers: auth }); return r.status === 200 ? r.json : (out.apiErrors = ((out.apiErrors as number) || 0) + 1, null); };
+  const q = (s: string) => encodeURIComponent(s);
+  const MH = "metadataHeaders=Message-ID&metadataHeaders=In-Reply-To&metadataHeaders=From";
+  type Cand = { id: string; forms: Set<string>; headers?: { name: string; value: string }[]; historyId?: string };
+  const cands = new Map<string, Cand>();
+  const add = (id: string, form: string, headers?: Cand["headers"]) => {
+    if (!id) return; const c = cands.get(id) || { id, forms: new Set<string>() }; c.forms.add(form); if (headers) c.headers = headers; cands.set(id, c);
+  };
+  const isMine = (headers: Cand["headers"] | undefined) => (ghdr({ headers }, "from").join(" ").toLowerCase().match(/[a-z0-9._%+'-]+@[a-z0-9.-]+/g) || []).some((a) => a === d.me.toLowerCase());
+  const toBridge = (headers: Cand["headers"] | undefined) => ghdr({ headers }, "in-reply-to").some((v) => /<bridge\.m\./i.test(v));
+  const found: Record<string, number> = { list: 0, thread: 0, history: 0 };
+
+  // 1. everything of the last days, in every label, spam and trash included, not sent by the site itself
+  const l = await get(`messages?q=${q(`in:anywhere newer_than:${days}d -from:me`)}&includeSpamTrash=true&maxResults=100`);
+  for (const m of (l && l.messages) || []) { add(m.id, "list"); found.list++; }
+  // 2. the threads of the bridge mails that were sent: all the mail of the thread that answers a bridge mail
+  let oldestSent = "";
+  const tl = await get(`threads?q=${q(`in:sent newer_than:${days}d`)}&includeSpamTrash=true&maxResults=40`);
+  for (const t of ((tl && tl.threads) || []).slice(0, 40)) {
+    if (over()) break;
+    const th = await get(`threads/${t.id}?format=metadata&${MH}`);
+    for (const m of (th && th.messages) || []) {
+      const hs = (m.payload && m.payload.headers) || [];
+      if (isMine(hs)) { if (/<bridge\.m\./i.test(firstId(ghdr({ headers: hs }, "message-id")[0])) && m.historyId && (!oldestSent || BigInt(m.historyId) < BigInt(oldestSent))) oldestSent = m.historyId; continue; }
+      if (toBridge(hs)) { add(m.id, "thread", hs); found.thread++; }
+    }
+  }
+  // 3. what changed in the mailbox since the oldest bridge mail was sent: mail that arrived, or got a label, without being found above
+  if (oldestSent && !over()) {
+    let page = "";
+    for (let i = 0; i < 3; i++) {
+      const h = await get(`history?startHistoryId=${oldestSent}&historyTypes=messageAdded&historyTypes=labelAdded&maxResults=200${page ? "&pageToken=" + page : ""}`);
+      if (!h) break;
+      for (const x of h.history || []) for (const m of [...(x.messagesAdded || []), ...(x.labelsAdded || [])]) { add(m.message && m.message.id, "history"); found.history++; }
+      page = h.nextPageToken || ""; if (!page) break;
+    }
+  }
+  out.found = found; out.candidates = cands.size;
+
+  // which of them answer a bridge mail, and were not handled yet
+  const pend: { c: Cand; msgId: string }[] = [], info: Record<string, unknown>[] = [];
+  const list = [...cands.values()].slice(0, 120);
+  for (const c of list) {
+    if (over()) break;
+    let hs = c.headers;
+    if (!hs) { const m = await get(`messages/${c.id}?format=metadata&${MH}`); hs = (m && m.payload && m.payload.headers) || []; c.headers = hs; c.historyId = m && m.historyId; }
+    if (!hs.length || isMine(hs) || !toBridge(hs)) continue;
+    pend.push({ c, msgId: (firstId(ghdr({ headers: hs }, "message-id")[0]) || "gmail:" + c.id).slice(0, 200) });
+  }
+  out.answersBridge = pend.length;
+  const seen = pend.length ? await d.seenOf(pend.map((p) => p.msgId)) : new Set<string>();
+  let reactions = 0, handled = 0, plain = 0;
+  for (const { c, msgId } of pend.filter((p) => !seen.has(p.msgId)).slice(0, 40)) {
+    if (over()) break;
+    const row: Record<string, unknown> = { forms: [...c.forms] };
+    // the raw message first (what the mail really is); then, when it shows no reaction, the parsed payload
+    const rm = await get(`messages/${c.id}?format=raw`);
+    let raw = rm && rm.raw && (rm.sizeEstimate || 0) <= MAX_RAW ? b64urlBinary(rm.raw) : "";
+    let via = "raw";
+    if (!raw || !reactionPart(raw).found) {
+      const fm = await get(`messages/${c.id}?format=full`);
+      const part = fm && findReactionPart(fm.payload);
+      let json = "";
+      if (part && part.body) {
+        if (part.body.data) json = b64urlBinary(part.body.data);
+        else if (part.body.attachmentId) { const a = await get(`messages/${c.id}/attachments/${part.body.attachmentId}`); json = a && a.data ? b64urlBinary(a.data) : ""; }
+      }
+      row.types = raw ? partTypes(raw) : undefined;
+      if (part) { raw = rawFromPayload(fm.payload, decodeBytes(Uint8Array.from(json, (ch) => ch.charCodeAt(0) & 255), "utf-8")); via = "payload"; }
+    }
+    row.reaction = !!raw && reactionPart(raw).found; row.via = row.reaction ? via : undefined;
+    if (!row.reaction) { plain++; if (info.length < 10) info.push(row); continue; }   // an ordinary reply: the INBOX pass is its work
+    const x = await d.handle(raw, msgId);
+    row.ok = x.ok; row.reason = x.reason; if (info.length < 10) info.push(row);
+    if (x.retry) continue;
+    reactions++; if (x.ok) handled++;
+  }
+  out.reactions = reactions; out.marked = handled; out.plainReplies = plain; out.info = info;
+  return out;
 }
 // </core>
 
@@ -744,5 +899,22 @@ Deno.serve(async (req) => {
     console.error("bridge", String(e));
     return Response.json({ error: String(e), done: report }, { status: 500 });
   } finally { try { await imap.logout(); } catch { /* closed */ } }
-  return Response.json({ dry, handled: report.length, scan, report });
+  // the Gmail API route: after IMAP is closed, only when someone is bridged (and, outside dry runs, not in the quiet time: returned above). Any failure stays inside this block.
+  let gmailApi: Record<string, unknown> = { on: false };
+  if (bridged && !body.probe) {
+    try {
+      const creds = { id: Deno.env.get("GMAIL_OAUTH_CLIENT_ID") || "", secret: Deno.env.get("GMAIL_OAUTH_CLIENT_SECRET") || "", refresh: Deno.env.get("GMAIL_OAUTH_REFRESH_TOKEN") || "" };
+      gmailApi = await gmailReactionPass({
+        creds, me: GMAIL_USER, deadline: Date.now() + 50_000,
+        http: async (url, init) => { const r = await fetch(url, { ...init, signal: AbortSignal.timeout(15000) }); let json = null; try { json = await r.json(); } catch { /* not json */ } return { status: r.status, json }; },
+        seenOf: async (ids) => new Set((((await sb.from("bridge_seen").select("msg").in("msg", ids)).data || []) as { msg: string }[]).map((x) => x.msg)),
+        handle: async (raw, msgId) => { const x = await handleReaction(raw, msgId); report.push({ gmailApi: true, reaction: true, ok: x.ok, reason: x.reason, post: x.post }); return x; },
+      });
+      // a refused refresh token (revoked, or expired in a project left in "testing"): one line in the bridge log a day, for the management
+      if (!dry && /^token: (invalid_grant|invalid_client|unauthorized_client)/.test(String(gmailApi.error || ""))) {
+        await sb.rpc("bridge_log", { key, tok: null, msg: "gmail-oauth:" + new Date().toISOString().slice(0, 10), reason: "Gmail API: ההרשאה נדחתה (" + String(gmailApi.error).slice(7, 40) + "), צריך להנפיק refresh token מחדש", who: "" });
+      }
+    } catch (e) { console.error("gmail api", String(e)); gmailApi = { on: true, error: String(e).slice(0, 200) }; }
+  }
+  return Response.json({ dry, handled: report.length, scan, gmailApi, report });
 });

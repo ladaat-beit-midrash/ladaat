@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly, siteMark, MARK_MAP, b64urlBinary, findReactionPart, rawFromPayload, gmailReactionPass };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -238,5 +238,103 @@ t("emoji-only reply: one of the nine marks, alone or repeated, after the quote a
   // an ordinary reply carries emoji: null
   assert.equal(m.judge(plain(), ME, TOK).emoji, null);
 });
+// ---- the nearest mark (face check b, 19.12): a fixed short table ----
+t("marks: the nine stay, the near ones map, the rest are not recorded", () => {
+  const nine = ["\u{1F44D}", "\u{1F64F}", "\u{1F4A1}", "\u2764\uFE0F", "\u{1F62E}", "\u{1F4AA}", "\u{1F60A}", "\u{1F622}", "\u{1F91D}"];
+  for (const e of nine) assert.equal(m.siteMark(e), e, e);
+  assert.equal(m.siteMark("\u2764"), "\u2764\uFE0F");                        // the plain heart
+  assert.equal(m.siteMark("\u{1F44D}\u{1F3FD}"), "\u{1F44D}");              // skin tone
+  assert.equal(m.siteMark("\u{1FAE0}"), "\u{1F60A}");                        // the melting face (Moshe's test, 19.12)
+  assert.equal(m.siteMark("\u{1F44F}"), "\u{1F44D}"); assert.equal(m.siteMark("\u{1F4AF}"), "\u{1F44D}"); assert.equal(m.siteMark("\u{1F602}"), "\u{1F60A}");
+  assert.equal(m.siteMark("\u{1F49B}"), "\u2764\uFE0F"); assert.equal(m.siteMark("\u{1F92F}"), "\u{1F62E}"); assert.equal(m.siteMark("\u{1F62D}"), "\u{1F622}");
+  assert.equal(m.siteMark("\u{1F9BE}"), "\u{1F4AA}"); assert.equal(m.siteMark("\u{1F914}"), "\u{1F4A1}"); assert.equal(m.siteMark("\u{1F932}"), "\u{1F64F}");
+  assert.equal(m.siteMark("\u{1FAF1}\u{1F3FB}\u200D\u{1FAF2}\u{1F3FC}"), "\u{1F91D}");   // a handshake of two skin tones
+  for (const e of ["\u{1F44E}", "\u{1F621}", "\u{1F984}", "\u{1F618}", "\u{1F60D}", "\u{1F970}", "\u{1F595}", "\u{1F4A9}"]) assert.equal(m.siteMark(e), null, e);   // down, anger, a unicorn, kisses, heart eyes: nothing
+});
+const MSG = (id) => `<${id}@mail.gmail.com>`;
+const IRT = "<bridge.m.1@ladaat.bridge>";
+const gr = ({ id = "r1", emoji = "\u{1FAE0}", irt = IRT, from = "Moshe <moshe@gmail.com>", auth = AR(), withPart = true } = {}) =>
+  bin(`${auth}From: ${from}\r\nTo: ${ME}\r\nSubject: Re: x\r\nMessage-ID: ${MSG(id)}\r\nIn-Reply-To: ${irt}\r\nContent-Type: multipart/alternative; boundary="B"\r\n\r\n`
+    + `--B\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nMoshe reacted\r\n` + (withPart ? `--B\r\nContent-Type: text/vnd.google.email-reaction+json; charset=UTF-8\r\n\r\n${JSON.stringify({ emoji, version: 1 })}\r\n` : "") + `--B--\r\n`);
+t("a reaction with an emoji that is not one of the nine: the nearest mark, or not recorded", () => {
+  const v = m.judgeReaction(gr(), ME);
+  assert.equal(v.skip, undefined); assert.equal(v.emoji, "\u{1F60A}"); assert.equal(v.orig, "\u{1FAE0}");
+  assert.equal(m.judgeReaction(gr({ emoji: "\u{1F44D}" }), ME).emoji, "\u{1F44D}");
+  const no = m.judgeReaction(gr({ emoji: "\u{1F44E}" }), ME);
+  assert.match(no.skip, /לא באתר, ואין סימון קרוב/); assert.equal(no.from, "moshe@gmail.com");
+  assert.equal(m.judgeReaction(gr({ auth: "" }), ME).skip, "אין תוצאות אימות");     // the sender rules are as before
+});
+t("gmail api: payload helpers", () => {
+  assert.equal(m.b64urlBinary(Buffer.from("a-b_c?>>", "latin1").toString("base64url")), "a-b_c?>>");
+  const p = { mimeType: "multipart/mixed", parts: [{ mimeType: "text/plain" }, { mimeType: "multipart/alternative", parts: [{ mimeType: "text/vnd.google.email-reaction+json; charset=UTF-8", body: { data: "x" } }] }] };
+  assert.equal(m.findReactionPart(p).body.data, "x"); assert.equal(m.findReactionPart({ mimeType: "text/plain" }), null);
+  const raw = m.rawFromPayload({ headers: [{ name: "From", value: "Moshe <moshe@gmail.com>" }, { name: "Authentication-Results", value: AR().split("\r\n").slice(0, 3).join(" ").replace(/^Authentication-Results: /, "") }, { name: "In-Reply-To", value: IRT }, { name: "Content-Type", value: "multipart/mixed" }] }, '{"emoji":"\u{1FAE0}","version":1}');
+  const v = m.judgeReaction(raw, ME);
+  assert.equal(v.skip, undefined, v.skip); assert.equal(v.emoji, "\u{1F60A}"); assert.equal(v.irt, IRT);
+});
+await (async () => {
+  const b64 = (s) => Buffer.from(s, "latin1").toString("base64url");
+  const reactionPayload = (json, id) => ({ headers: [{ name: "From", value: "Moshe <moshe@gmail.com>" }, { name: "Authentication-Results", value: "mx.google.com; dkim=pass header.i=@gmail.com header.s=x header.b=a; spf=pass smtp.mailfrom=moshe@gmail.com" }, { name: "Message-ID", value: MSG(id) }, { name: "In-Reply-To", value: IRT }],
+    mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain", body: { data: b64("Moshe reacted") } }, { mimeType: "text/vnd.google.email-reaction+json; charset=UTF-8", body: { data: Buffer.from(json, "utf8").toString("base64url") } }] });
+  const hd = (id, irt = IRT, from = "Moshe <moshe@gmail.com>") => [{ name: "From", value: from }, { name: "Message-ID", value: MSG(id) }, { name: "In-Reply-To", value: irt }];
+  // the mailbox: a (list) reaction in spam; b (thread only) reaction; c (history only) reaction; d reaction in the payload only (the raw message has no part); e a plain reply; f an emoji with no near mark; g already handled; h the site's own mail
+  const box = {
+    a: { raw: gr({ id: "a", emoji: "\u{1FAE0}" }), hs: hd("a"), list: true, thread: "T1" },
+    b: { raw: gr({ id: "b", emoji: "\u{1F64F}" }), hs: hd("b"), thread: "T1" },
+    c: { raw: gr({ id: "c", emoji: "\u2764" }), hs: hd("c"), history: true },
+    d: { raw: gr({ id: "d", withPart: false }), hs: hd("d"), list: true, payload: reactionPayload('{"emoji":"\u{1F4A1}","version":1}', "d") },
+    e: { raw: gr({ id: "e", withPart: false }), hs: hd("e"), list: true },
+    f: { raw: gr({ id: "f", emoji: "\u{1F44E}" }), hs: hd("f"), list: true },
+    g: { raw: gr({ id: "g", emoji: "\u{1F44D}" }), hs: hd("g"), list: true },
+    h: { raw: gr({ id: "h" }), hs: hd("h", IRT, `"לדעת" <${ME}>`), thread: "T1" },
+    i: { raw: gr({ id: "i" }), hs: hd("i", "<other@x>"), list: true },
+  };
+  const calls = []; let tokenCalls = 0, rawFetches = 0;
+  const http = async (url, init) => {
+    if (url.startsWith("https://oauth2.googleapis.com/token")) { tokenCalls++; assert.match(init.body, /grant_type=refresh_token/); return { status: 200, json: { access_token: "AT" } }; }
+    assert.equal(init.headers.Authorization, "Bearer AT");
+    const u = new URL(url), p = u.pathname.replace("/gmail/v1/users/me/", "");
+    if (p === "messages") { assert.equal(u.searchParams.get("includeSpamTrash"), "true"); assert.match(u.searchParams.get("q"), /in:anywhere/); return { status: 200, json: { messages: Object.entries(box).filter(([, x]) => x.list).map(([id]) => ({ id })) } }; }
+    if (p === "threads") return { status: 200, json: { threads: [{ id: "T1" }] } };
+    if (p === "threads/T1") return { status: 200, json: { messages: [{ id: "sent1", historyId: "100", payload: { headers: [{ name: "From", value: `"לדעת" <${ME}>` }, { name: "Message-ID", value: "<bridge.m.1@ladaat.bridge>" }] } },
+      ...Object.entries(box).filter(([, x]) => x.thread).map(([id, x]) => ({ id, historyId: "120", payload: { headers: x.hs } }))] } };
+    if (p === "history") { assert.equal(u.searchParams.get("startHistoryId"), "100"); return { status: 200, json: { history: [{ messagesAdded: [{ message: { id: "c" } }] }] } }; }
+    const mm = /^messages\/(\w+)$/.exec(p); const x = mm && box[mm[1]];
+    if (!x) return { status: 404, json: {} };
+    const fmt = u.searchParams.get("format");
+    if (fmt === "metadata") return { status: 200, json: { id: mm[1], historyId: "130", payload: { headers: x.hs } } };
+    if (fmt === "raw") { rawFetches++; return { status: 200, json: { raw: Buffer.from(x.raw, "latin1").toString("base64url"), sizeEstimate: x.raw.length } }; }
+    if (fmt === "full") return { status: 200, json: { payload: x.payload || { headers: x.hs, mimeType: "multipart/alternative", parts: [{ mimeType: "text/plain" }] } } };
+    return { status: 400, json: {} };
+  };
+  const seenIds = new Set([MSG("g")]);
+  const deps = (over = {}) => ({ creds: { id: "i", secret: "s", refresh: "r" }, me: ME, http, seenOf: async (ids) => new Set(ids.filter((x) => seenIds.has(x))),
+    handle: async (raw, msgId) => { const v = m.judgeReaction(raw, ME); calls.push({ msgId, emoji: v.emoji, skip: v.skip }); return { ok: v.skip === undefined, reason: v.skip }; }, ...over });
+  t("gmail api: no secret, no work", () => {});
+  const off = await m.gmailReactionPass(deps({ creds: { id: "", secret: "", refresh: "" }, http: async () => { throw new Error("must not call"); } }));
+  assert.deepEqual(off, { on: false });
+  assert.deepEqual(await m.gmailReactionPass(deps({ creds: { id: "i", secret: "s", refresh: "" }, http: async () => { throw new Error("must not call"); } })), { on: false });
+  const r = await m.gmailReactionPass(deps());
+  const got = Object.fromEntries(calls.map((c) => [c.msgId, c]));
+  // every form: the list (a, d via payload), the thread (b), the history (c); the plain reply, the site's own mail, a mail that answers another mail and the handled one are not handed on
+  assert.deepEqual(Object.keys(got).sort(), [MSG("a"), MSG("b"), MSG("c"), MSG("d"), MSG("f")].sort());
+  assert.equal(got[MSG("a")].emoji, "\u{1F60A}"); assert.equal(got[MSG("b")].emoji, "\u{1F64F}"); assert.equal(got[MSG("c")].emoji, "\u2764\uFE0F"); assert.equal(got[MSG("d")].emoji, "\u{1F4A1}");
+  assert.match(got[MSG("f")].skip, /ואין סימון קרוב/);                  // handed on, and refused (and written to the bridge log) by the caller's handle
+  assert.equal(r.on, true); assert.equal(tokenCalls, 1); assert.equal(r.reactions, 5); assert.equal(r.marked, 4); assert.equal(r.plainReplies, 1);
+  assert.deepEqual(r.found, { list: 6, thread: 2, history: 1 });
+  assert.ok(r.info.some((x) => x.via === "payload"), "the payload fallback was used"); assert.ok(r.info.some((x) => (x.forms || []).includes("history")));
+  n++;
+  // a refused token: reported, nothing else is called
+  const bad = await m.gmailReactionPass(deps({ http: async () => ({ status: 400, json: { error: "invalid_grant" } }) }));
+  assert.equal(bad.error, "token: invalid_grant"); n++;
+  // the API failing in the middle: no throw, no reaction handed on
+  calls.length = 0;
+  const flaky = await m.gmailReactionPass(deps({ http: async (url, init) => url.includes("oauth2") ? { status: 200, json: { access_token: "AT" } } : { status: 500, json: {} } }));
+  assert.equal(calls.length, 0); assert.ok(flaky.apiErrors > 0); n++;
+  // a deadline already over: nothing is fetched beyond the lists
+  calls.length = 0; rawFetches = 0;
+  const late = await m.gmailReactionPass(deps({ deadline: Date.now() - 1 }));
+  assert.equal(calls.length, 0); assert.equal(rawFetches, 0); n++;
+})().catch((e) => { console.error("FAIL: gmail api pass\n", e.stack || e.message); process.exitCode = 1; });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
