@@ -740,6 +740,28 @@ const T282 = {
   },
 };
 
+const T283 = {
+  "הפונקציה קיימת": async () => {
+    const [x] = await sql(STAGING, `select to_regprocedure('public.bridge_reply_token(text,text[])') is not null a`);
+    return x.a || "חסרה";
+  },
+  "רק לשרת: חבר מחובר ואורח לא מריצים אותה": async () => {
+    const [x] = await sql(STAGING, `select has_function_privilege('authenticated', 'public.bridge_reply_token(text,text[])', 'execute') a, has_function_privilege('anon', 'public.bridge_reply_token(text,text[])', 'execute') b,
+      has_function_privilege('service_role', 'public.bridge_reply_token(text,text[])', 'execute') c`);
+    return (!x.a && !x.b && x.c) || JSON.stringify(x);
+  },
+  "מפתח לא נכון מסורב": async () => {
+    const r = await as(null, `select public.bridge_reply_token('x', array['<a@b>'])`, "select 1");
+    return (r.error && /bad key/.test(r.error)) || JSON.stringify(r);
+  },
+  "מזהה לא מוכר, רשימה ריקה או ארוכה מדי: null": async () => {
+    const [x] = await sql(STAGING, `select public.bridge_reply_token((select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key'), array['<not-a-bridge-mail@x>']) a,
+      public.bridge_reply_token((select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key'), array[]::text[]) b,
+      public.bridge_reply_token((select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key'), null) c`);
+    return (x.a === null && x.b === null && x.c === null) || JSON.stringify(x);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -1039,6 +1061,17 @@ async function reapplyAll(label) {
     await sql(STAGING, NOCRON(file("update-282.sql"))); await sql(STAGING, NOCRON(file("update-282.sql")));
     console.log("update-282 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T282);
+  }
+  else if (which === "283") {
+    await sql(STAGING, file("update-283.sql"));
+    console.log("update-283 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T283);
+    await sql(STAGING, file("update-283-revert.sql"));
+    const [gone] = await sql(STAGING, `select to_regprocedure('public.bridge_reply_token(text,text[])') is not null f, to_regprocedure('public.bridge_react_in(text,text,text,text,text,boolean)') is not null still`);
+    if (gone.f || !gone.still) { bad++; console.log("נכשל  קובץ ההחזרה: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה מחק את bridge_reply_token ולא נגע ב-update-282");
+    await sql(STAGING, file("update-283.sql")); await sql(STAGING, file("update-283.sql"));
+    console.log("update-283 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T283);
   }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),

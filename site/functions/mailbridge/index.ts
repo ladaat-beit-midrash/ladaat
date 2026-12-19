@@ -9,6 +9,8 @@
 // A new discussion by mail (update-267): mail to <mailbox>+new<token>@ (the member's own address, from the site's settings) opens a discussion
 // in the open forum through topic_post() only, with the same checks (token, exact From, DKIM/SPF, verified address, limits), and sends a
 // confirmation mail (mail, mode 'topic'). This part runs whether or not anyone is bridged.
+// A plain reply to a bridge mail (update-283): the bridge mails carry no Reply-To (Gmail then allows an emoji reaction), so the reply comes to the site's own address,
+// and the member and the place are found by its In-Reply-To / References against bridge_mails (bridge_reply_token); the same checks, in bridge_post, as for a personal address.
 // Every other incoming mail (not a reply to an update) is kept once in site_inbox for the management (update-260): plain text only.
 // Called by hand: {key, probe:true} only logs in; {key, dry:true} judges the waiting mail and changes nothing.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -114,8 +116,12 @@ function automatic(h: Headers, gmailUser: string): string | null {
   if (/^(bulk|junk|list|auto_reply)/.test(one("precedence"))) return "מייל המוני";
   for (const k of ["x-autoreply", "x-autorespond", "x-auto-response-suppress", "list-id", "list-unsubscribe"]) if (h.has(k)) return "מייל אוטומטי";
   if (/multipart\/report/.test(one("content-type")) || /^<>$/.test(one("return-path"))) return "הודעת החזרה";
-  const fr = (h.get("from") || []).join(" ").toLowerCase();
-  if (/mailer-daemon|postmaster|no-?reply/.test(fr) || fr.includes(gmailUser.toLowerCase())) return "שולח אוטומטי";
+  // the From addresses themselves, not the text: the site's mailbox l364412435@gmail.com is a piece of the address ml364412435@gmail.com (Moshe's own),
+  // and a plain "includes" refused his mail as an automatic one (19.12). Only the mailbox itself, or itself with a "+tag", is the site's own mail.
+  const me = gmailUser.toLowerCase(), [myLocal, myDomain] = me.split("@");
+  const addrs = [...(h.get("from") || []).join(" ").toLowerCase().matchAll(/[a-z0-9._%+'-]+@[a-z0-9.-]+/g)].map((x) => x[0]);
+  if (addrs.some((a) => /mailer-daemon|postmaster|no-?reply/.test(a.split("@")[0]))) return "שולח אוטומטי";
+  if (myLocal && addrs.some((a) => { const [l, d] = a.split("@"); return d === myDomain && l.split("+")[0] === myLocal; })) return "שולח אוטומטי";
   return null;
 }
 
@@ -167,10 +173,13 @@ function cleanBody(t: string): string {
 
 // what to do with one raw message. Returns {skip: reason} to refuse, or {token, from, text}
 type Verdict = { skip: string; token: string | null; from: string | null } | { skip?: undefined; token: string; from: string; text: string };
-function judge(raw: string, gmailUser: string): Verdict {
+// tokenOverride (update-283): a reply to a bridge mail that came to the site's own address (the bridge mails have no Reply-To): the database found the
+// member's token by the mail's In-Reply-To / References (bridge_reply_token). The sender checks below are the same; a plus address in the mail wins over it.
+function judge(raw: string, gmailUser: string, tokenOverride?: string): Verdict {
   const cut = raw.search(/\r?\n\r?\n/);
   const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
-  const tk = findToken(h, gmailUser);
+  let tk = findToken(h, gmailUser);
+  if (!tk.token && tokenOverride && TOKEN_RE.test(tokenOverride)) tk = { token: tokenOverride };
   const from = singleAddress(h.get("from"));
   const no = (skip: string): Verdict => ({ skip, token: tk.token, from });
   if (!tk.token) return no(tk.why!);
@@ -255,6 +264,15 @@ function inboxText(raw: string): { body: string; note: string | null } {
   t = t.split("\n").map((l) => l.replace(/\s+$/, "")).join("\n").replace(/^\n+|\n+$/g, "").replace(/\n{3,}/g, "\n\n");
   if (t.length > INBOX_TEXT) t = t.slice(0, INBOX_TEXT).replace(/\s+\S*$/, "") + " …";
   return { body: t, note: notes.length ? notes.join(" · ").slice(0, 200) : null };
+}
+
+// the Message-IDs a mail answers (update-283): In-Reply-To first, then References from the newest to the oldest; at most 20. A plain reply to a bridge mail
+// is tied to its place and member by these, against bridge_mails (bridge_reply_token), since the bridge mails carry no personal Reply-To address.
+function replyRefs(raw: string): string[] {
+  const cut = raw.search(/\r?\n\r?\n/);
+  const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+  const ids = (v: string[] | undefined) => (v || []).flatMap((x) => x.match(/<[^<>\s]{3,300}>/g) || []);
+  return [...new Set([...ids(h.get("in-reply-to")), ...ids(h.get("references")).reverse()])].slice(0, 20);
 }
 
 // ---- a Gmail emoji reaction on a bridge mail (update-282) ----
@@ -394,6 +412,27 @@ Deno.serve(async (req) => {
     if (r.error) return { ok: false, reason: r.error.message, retry: true };   // before update-282 is installed, or a failure: the next run tries again
     return r.data as { ok: boolean; reason?: string; post?: string };
   }
+  // a reply by mail (a personal address, or since update-283 an answer to a bridge mail): judged, then posted by bridge_post only, which repeats every check.
+  // {retry: true} = nothing was decided (a database error): not marked, the next run tries again
+  async function handleReply(raw: string, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean }> {
+    const v = judge(raw, GMAIL_USER, tok);
+    if (v.skip !== undefined) {
+      // quiet about mail that was not meant for the bridge at all; the rest is written for the management
+      if (!dry && v.token) await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
+      return { ok: false, reason: v.skip };
+    }
+    const r = await sb.rpc("bridge_post", { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text, dry });
+    if (r.error) { report.push({ uid, error: r.error.message }); return { ok: false, retry: true }; }
+    const outcome = r.data as { ok: boolean; reason?: string; ai?: boolean; post?: string };
+    report.push({ uid, from: v.from, ...outcome, ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
+    // the AI representative was tagged in the mail (update-159): site/functions/ai answers, server to server, with the service key
+    if (!dry && outcome.ok && outcome.ai && outcome.post) {
+      const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/ai", { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "bridge_ai", post: outcome.post }), signal: AbortSignal.timeout(90000) }).then((x) => x.body?.cancel()).catch((e) => console.error("bridge_ai", String(e)));
+    }
+    return outcome;
+  }
   try {
     const lock = await imap.getMailboxLock("INBOX");
     try {
@@ -439,6 +478,18 @@ Deno.serve(async (req) => {
               const x = await handleReaction(raw, mid);
               if (!x.retry) { report.push({ uid: o.uid, reaction: true, ...x }); continue; }
             }
+            // a plain reply to a bridge mail (update-283): the mail came to the site's own address, and the database finds the member and the place by the
+            // Message-IDs it answers. Posted by bridge_post with the same checks as a reply to a personal address. Before update-283 is installed, or when no
+            // id is a bridge mail, it stays an ordinary incoming mail (site_inbox), as before.
+            if (raw && bridged) {
+              const refs = replyRefs(raw);
+              const tr = refs.length ? await sb.rpc("bridge_reply_token", { key, refs }) : null;
+              if (tr && !tr.error && typeof tr.data === "string" && tr.data) {
+                const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
+                const x = await handleReply(raw, mid, o.uid, tr.data);
+                if (!x.retry) { if (x.ok === false) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
+              }
+            }
             const it = inboxText(raw), f = (o.env.from || [])[0] || {};
             const clip = (s: unknown, n: number) => String(s || "").replace(/[\u0000-\u001F\u007F‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
             rows.push({ msg: o.id || "none:" + await sha(o.uid + raw.slice(0, 2000)), from_addr: clip(f.address, 320), from_name: clip(f.name, 200), subject: clip(o.env.subject, 300),
@@ -476,23 +527,9 @@ Deno.serve(async (req) => {
           outcome = o;
           report.push({ uid: m.uid, reaction: true, ...o });
         } else {
-          const v = judge(raw, GMAIL_USER);
-          if (v.skip !== undefined) {
-            outcome = { ok: false, reason: v.skip };
-            // quiet about mail that was not meant for the bridge at all; the rest is written for the management
-            if (!dry && v.token) await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
-          } else {
-            const r = await sb.rpc("bridge_post", { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text, dry });
-            if (r.error) { report.push({ uid: m.uid, error: r.error.message }); continue; }   // not marked: the next run tries again
-            outcome = r.data;
-            report.push({ uid: m.uid, from: v.from, ...outcome, ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
-            // the AI representative was tagged in the mail (update-159): site/functions/ai answers, server to server, with the service key
-            if (!dry && outcome.ok && outcome.ai && outcome.post) {
-              const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-              await fetch(Deno.env.get("SUPABASE_URL") + "/functions/v1/ai", { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
-                body: JSON.stringify({ kind: "bridge_ai", post: outcome.post }), signal: AbortSignal.timeout(90000) }).then((x) => x.body?.cancel()).catch((e) => console.error("bridge_ai", String(e)));
-            }
-          }
+          const o = await handleReply(raw, msgId, m.uid);
+          if (o.retry) continue;   // not marked: the next run tries again
+          outcome = o;
         }
         if (outcome.ok === false && !report.some((x) => (x as { uid: number }).uid === m.uid)) report.push({ uid: m.uid, ok: false, reason: outcome.reason });
         if (!dry) await imap.messageFlagsAdd(String(m.uid), ["\\Seen"], { uid: true });

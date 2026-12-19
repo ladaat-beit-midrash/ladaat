@@ -209,7 +209,8 @@ function invitation(inv: Invite) {
   return { from: FROM, to: [inv.email], subject: inv.subject || "הזמנה אישית לבית המדרש ״לדעת״", html, text: inv.note };
 }
 
-// ---- the mail bridge (update-40): new posts of a space, emailed to a bridged member, with a personal Reply-To ----
+// ---- the mail bridge (update-40): new posts of a space, emailed to a bridged member. Since update-283 with NO Reply-To: Gmail refuses an emoji reaction on a mail that has one,
+// so a plain reply goes to the site's own address (From) and the mail bridge finds the discussion and the member by In-Reply-To / References (bridge_reply_token) ----
 type BridgePost = { id?: string; by: string; text: string; at: string };
 type BridgeRow = { member_id: string; email: string; name: string; prev: string; space_id: string; space_name: string; space_kind: string;
   thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[] };
@@ -219,10 +220,6 @@ const plain = (t: string) => String(t ?? "")
   .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, "$1").replace(/\{\{([^|{}\n]+)\|[^{}\n]+\}\}/g, "$1")
   .replace(/\|\|((?:(?!\|\|)[\s\S])+?)\|\|/g, "$1").replace(/\*\*([^*\n]+)\*\*/g, "$1").replace(/__([^_\n]+)__/g, "$1").replace(/(?<![*\w])\*([^*\n]+)\*(?![*\w])/g, "$1");
 const stamp = (iso: string) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-function replyAddress(token: string) {
-  const [local, domain] = GMAIL_USER.split("@");
-  return `${local}+${token}@${domain || "gmail.com"}`;
-}
 // <bridge-thread> one place (a discussion, or a chat) is one email conversation: the same subject every time, with no counts or dates,
 // and every email answers the same root Message-ID, so the mailbox groups them and the member's replies continue it
 function bridgeThread(r: { space_id: string; thread_id: string | null; thread_title: string | null; space_name: string; space_kind: string }) {
@@ -234,7 +231,7 @@ function bridgeThread(r: { space_id: string; thread_id: string | null; thread_ti
 // <bridge-parts> a bridged member may have no other way to the site, so nothing is cut: every post, in full (Moshe, 11.2026).
 // Gmail clips a message whose HTML passes about 102KB, so the HTML is measured as sent (UTF-8 bytes, styles included) and the
 // posts are packed into parts of at most PART_BYTES: "חלק 1 מתוך 2"..., each post whole inside one part. Only a post that alone
-// does not fit is cut across parts, between words, with "המשך בחלק הבא". Every part keeps the subject, the Reply-To and the threading.
+// does not fit is cut across parts, between words, with "המשך בחלק הבא". Every part keeps the subject and the threading, and has no Reply-To (update-283).
 const PART_BYTES = 90_000;   // under Gmail's ~102KB, with room for the personal links that personal() puts in later
 const bytes = (s: string) => enc.encode(s).length;
 type BridgeUnit = { id?: string; by: string; at: string; text: string; cont: boolean; more: boolean };
@@ -295,7 +292,8 @@ function bridgeLetters(r: BridgeRow) {
       "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", SITE].join("\n");
     // update-282: every mail has its own Message-ID, kept with the posts it carries (bridge_mails), so a mark can be an emoji reaction to the right mail
     // and a reaction in Gmail can be tied to the right post. The extra fields (ids, place) are not sent; mode "bridge" records them after the send.
-    return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references,
+    // update-283: no replyTo on purpose (a mail with one cannot be reacted to with an emoji in Gmail); a reply is tied to its place by In-Reply-To
+    return { from: FROM, to: [r.email], subject, html, text, inReplyTo, references,
       messageId: `<bridge.m.${crypto.randomUUID()}@ladaat.bridge>`, ids: [...new Set(list.map((u) => u.id).filter((x): x is string => !!x))] };
   });
 }

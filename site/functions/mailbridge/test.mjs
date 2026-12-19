@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -157,6 +157,49 @@ t("email reactions: Gmail's format is a mark, never a reply", () => {
   assert.equal(m.judgeReaction(rx({ irt: "In-Reply-To: <a@x> <b@x>\r\n" }), ME).skip, "אין מייל יחיד שהסימון עונה עליו");
   assert.equal(m.judgeReaction(rx({ irt: "In-Reply-To: <a@x>\r\nIn-Reply-To: <b@x>\r\n" }), ME).skip, "אין מייל יחיד שהסימון עונה עליו");
   assert.equal(m.judgeReaction(mail(), ME).skip, "אין סימון במייל");
+});
+// ---- a reply to a bridge mail with no Reply-To (update-283) ----
+t("automatic: the site's own mailbox is judged by the exact address, not by a piece of the text (Moshe's ml364412435 vs the site's l364412435, 19.12)", () => {
+  const SITE = "l364412435@gmail.com", MOSHE = "ml364412435@gmail.com";
+  const h = (from) => m.parseHeaders(`From: ${from}\r\n`);
+  assert.equal(m.automatic(h(`Moshe <${MOSHE}>`), SITE), null);                    // was "שולח אוטומטי": the site's address is a substring of his
+  assert.equal(m.automatic(h(MOSHE), SITE), null);
+  assert.equal(m.automatic(h(`"לדעת" <${SITE}>`), SITE), "שולח אוטומטי");           // the site's own mail
+  assert.equal(m.automatic(h(`לדעת <L364412435+abc@GMAIL.com>`), SITE), "שולח אוטומטי");   // itself with a +tag, any case
+  assert.equal(m.automatic(h(`x <l364412435@gmail.com.evil.org>`), SITE), null);   // another domain is another sender (the From check and DKIM decide)
+  assert.equal(m.automatic(h(`x <al364412435@gmail.com>`), SITE), null);
+  assert.equal(m.automatic(h(`Mail Delivery <mailer-daemon@googlemail.com>`), SITE), "שולח אוטומטי");
+  assert.equal(m.automatic(h(`<noreply@x.org>`), SITE), "שולח אוטומטי");
+  assert.equal(m.automatic(h(`Reply Team <moshe@x.org>`), SITE), null);            // the words in a display name decide nothing
+  // the whole mail from Moshe is read, as a reply to a bridge mail
+  const raw = bin(`Delivered-To: ${SITE}\r\n${AR()}From: Moshe <${MOSHE}>\r\nTo: "לדעת" <${SITE}>\r\nSubject: Re: x\r\nMessage-ID: <9@x>\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nשלום`)
+    .replace("moshe@gmail.com", MOSHE);
+  const v = m.judge(raw, SITE, TOK);
+  assert.equal(v.skip, undefined, v.skip); assert.equal(v.from, MOSHE); assert.equal(v.token, TOK);
+});
+t("replyRefs and judge with a token found by the database", () => {
+  const hdr = (x) => bin(`${x}From: a@b.org\r\n\r\nbody`);
+  assert.deepEqual(m.replyRefs(hdr("")), []);
+  assert.deepEqual(m.replyRefs(hdr("In-Reply-To: <c@x>\r\nReferences: <a@x> <b@x> <c@x>\r\n")), ["<c@x>", "<b@x>", "<a@x>"]);   // the answered mail first, then the newest
+  assert.deepEqual(m.replyRefs(hdr("References: <a@x>\r\n  <b@x>\r\n")), ["<b@x>", "<a@x>"]);                                       // a folded header
+  assert.equal(m.replyRefs(hdr("References: " + Array.from({ length: 50 }, (_, i) => `<m${i}@x>`).join(" ") + "\r\n")).length, 20);
+  assert.deepEqual(m.replyRefs(hdr("In-Reply-To: not an id <>\r\n")), []);
+  // a mail to the site's plain address: no token of its own, so it needs the database's; with it, every sender rule is the same as for a personal address
+  const plain = (o = {}) => mail({ to: `"לדעת" <${ME}>`, ...o });
+  assert.equal(m.judge(plain(), ME).skip, "אין כתובת אישית");
+  const v = m.judge(plain(), ME, TOK);
+  assert.equal(v.skip, undefined); assert.equal(v.token, TOK); assert.equal(v.from, "moshe@gmail.com"); assert.equal(v.text, "שלום וברכה\nתודה");
+  assert.equal(m.judge(plain({ auth: "" }), ME, TOK).skip, "אין תוצאות אימות");
+  assert.equal(m.judge(plain({ auth: "Authentication-Results: mx.google.com; dkim=fail; spf=fail smtp.mailfrom=moshe@gmail.com\r\n" }), ME, TOK).skip, "האימות נכשל");
+  assert.equal(m.judge(plain({ from: "a@b.org, c@d.org" }), ME, TOK).skip, "כתובת השולח לא תקינה");
+  assert.equal(m.judge(plain({ extra: "Auto-Submitted: auto-replied\r\n" }), ME, TOK).skip, "מענה אוטומטי");
+  assert.equal(m.judge(plain({ extra: "Precedence: bulk\r\n" }), ME, TOK).skip, "מייל המוני");
+  assert.equal(m.judge(plain({ body: "> רק ציטוט" }), ME, TOK).skip, "הודעה ריקה");
+  assert.equal(m.judge(plain({ from: `"לדעת" <${ME}>` }), ME, TOK).skip, "שולח אוטומטי");        // the site's own mail never comes back in
+  assert.equal(m.judge(plain(), ME, "not-a-token").skip, "אין כתובת אישית");                       // a malformed token is not used
+  // an old mail (a personal address in To) keeps working as before, and its own token wins over the database's
+  const other = "c".repeat(64);
+  assert.equal(m.judge(mail(), ME, other).token, TOK);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });

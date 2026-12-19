@@ -21,7 +21,7 @@ const ME = "site.ladaat@gmail.com", TOK = "b".repeat(32) + "0123456789abcdef".re
 const S = "11111111-1111-4111-8111-111111111111", T = "22222222-2222-4222-8222-222222222222", C2 = "33333333-3333-4333-8333-333333333333";
 const row = (o) => ({ space_id: S, thread_id: T, thread_title: "מהו כבוד התורה", space_name: "בית המדרש", space_kind: "forum", ...o });
 const build = (o) => new Promise((ok, no) => nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "\r\n" })
-  .sendMail({ from: `"לדעת" <${ME}>`, to: "moshe@gmail.com", subject: o.subject, text: "x", replyTo: `site.ladaat+${TOK}@gmail.com`,
+  .sendMail({ from: `"לדעת" <${ME}>`, to: "moshe@gmail.com", subject: o.subject, text: "x", ...(o.replyTo ? { replyTo: o.replyTo } : {}),
     inReplyTo: o.inReplyTo, references: o.references }, (e, info) => e ? no(e) : ok(info.message.toString("utf8"))));
 const head = (raw) => parseHeaders(raw.slice(0, raw.search(/\r?\n\r?\n/)));
 
@@ -40,7 +40,7 @@ await t("another discussion, and a chat, each have their own root", async () => 
   assert.equal(c.subject, "צ׳אט פרטי · לדעת"); assert.match(c.inReplyTo, /\.chat@ladaat\.bridge>$/);
 });
 await t(`nodemailer ${pin} writes In-Reply-To and References, a fresh Message-ID each time, and keeps the Reply-To token`, async () => {
-  const x = bridgeThread(row({})), r1 = head(await build(x)), r2 = head(await build(x));
+  const x = { ...bridgeThread(row({})), replyTo: `site.ladaat+${TOK}@gmail.com` }, r1 = head(await build(x)), r2 = head(await build(x));
   for (const h of [r1, r2]) {
     assert.equal(h.get("in-reply-to")[0], x.inReplyTo);
     assert.equal(h.get("references")[0], x.references);
@@ -50,7 +50,7 @@ await t(`nodemailer ${pin} writes In-Reply-To and References, a fresh Message-ID
   assert.equal(r1.get("subject")[0], r2.get("subject")[0]);
 });
 await t("a member's reply to it (as Gmail writes one) is still matched by mailbridge to the right member and place", async () => {
-  const x = bridgeThread(row({})), sent = head(await build(x));
+  const x = { ...bridgeThread(row({})), replyTo: `site.ladaat+${TOK}@gmail.com` }, sent = head(await build(x));   // an OLD mail, sent before update-283, with its personal Reply-To
   const reply = `To: "לדעת" <site.ladaat+${TOK}@gmail.com>\r\nDelivered-To: ${ME}\r\nFrom: Moshe <moshe@gmail.com>\r\nSubject: Re: ${sent.get("subject")[0]}\r\n`
     + `In-Reply-To: ${sent.get("message-id")[0]}\r\nReferences: ${x.references} ${sent.get("message-id")[0]}\r\n\r\nתודה`;
   assert.equal(findToken(parseHeaders(reply.slice(0, reply.indexOf("\r\n\r\n"))), ME).token, TOK);
@@ -58,7 +58,7 @@ await t("a member's reply to it (as Gmail writes one) is still matched by mailbr
 // ---- long messages (Moshe, 11.2026): the whole function, loaded with stand-ins for Deno and its imports
 const whole = stripTypeScriptTypes(src.replace(/^import .*$/gm, ''), { mode: 'strip' }).replace('Deno.serve(', '(() => {})(');
 const env = { GMAIL_USER: ME };
-const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
+const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, reactionLetter, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
 const bytesOf = (s) => Buffer.byteLength(s, 'utf8');
 const words = (n) => Array.from({ length: n }, (_, i) => 'מילה' + (i % 97)).join(' ');
 const brow = (posts) => ({ member_id: 'm', email: 'moshe@gmail.com', name: 'משה', prev: '2026-11-01', space_id: S, space_name: 'בית המדרש', space_kind: 'forum', thread_id: T, thread_title: 'מהו כבוד התורה', token: TOK, posts });
@@ -94,7 +94,7 @@ await t('bridge: 40 posts that pass 102KB are split into parts under the limit, 
   ms.forEach((m, i) => {
     assert.ok(bytesOf(m.html) <= fx.PART_BYTES, 'part ' + (i + 1) + ' ' + bytesOf(m.html));
     assert.ok(m.html.includes('חלק ' + (i + 1) + ' מתוך ' + ms.length));
-    assert.equal(m.subject, ms[0].subject); assert.equal(m.inReplyTo, ms[0].inReplyTo); assert.match(m.replyTo, new RegExp(TOK));
+    assert.equal(m.subject, ms[0].subject); assert.equal(m.inReplyTo, ms[0].inReplyTo); assert.equal(m.replyTo, undefined);
   });
   console.log('   40 posts -> ' + ms.length + ' parts, ' + ms.map((m) => Math.round(bytesOf(m.html) / 1024) + 'KB').join(' / '));
 });
@@ -112,9 +112,17 @@ await t('bridge: one post larger than a part is cut between words across parts w
   assert.equal(back, big);
   console.log('   ' + Math.round(bytesOf(big) / 1024) + 'KB post -> ' + ms.length + ' parts, ' + ms.map((m) => Math.round(bytesOf(m.html) / 1024) + 'KB').join(' / '));
 });
-await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To, References and the Reply-To token', async () => {
+await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To and References and has NO Reply-To (update-283: Gmail allows an emoji reaction only without one)', async () => {
   const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
-  for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.match(hd.get('reply-to')[0], new RegExp(TOK)); }
+  for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.equal(hd.has('reply-to'), false); assert.ok(!hd.get('from')[0].includes('+')); }
+});
+await t('react: the reaction mail goes out with no Reply-To, answers the one mail, and carries the reaction part', async () => {
+  const r = fx.reactionLetter({ post_id: 'p', reactor: 'a', recipient: 'b', emoji: '👍', msgid: '<bridge.m.1@ladaat.bridge>', subject: 'מהו כבוד התורה · לדעת', email: 'moshe@gmail.com', reactor_name: 'דוד', author_name: 'לוי', snippet: 'שלום' });
+  assert.equal(r.replyTo, undefined);
+  const raw = await new Promise((ok, no) => nodemailer.createTransport({ streamTransport: true, buffer: true, newline: '\r\n' })
+    .sendMail({ from: r.from, to: r.to[0], subject: r.subject, text: r.text, alternatives: r.alternatives, inReplyTo: r.inReplyTo, references: r.references }, (e, i) => e ? no(e) : ok(i.message.toString('utf8'))));
+  const hd = head(raw);
+  assert.equal(hd.has('reply-to'), false); assert.equal(hd.get('in-reply-to')[0], '<bridge.m.1@ladaat.bridge>'); assert.ok(raw.includes('text/vnd.google.email-reaction+json'));
 });
 await t('weekly mail: "השבוע בבית המדרש" stands first, above the week\'s discussions; an updates mail never shows it', async () => {
   const who = { member_id: 'm', email: 'a@b.c', name: 'משה', title: '', prev: null };
