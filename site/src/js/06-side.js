@@ -193,12 +193,12 @@
     var mine = forum ? myForumsList().concat(state.spaces.filter(function (s) { return s.kind === "forum" && s.circle && canSee(s); })) : myChatsList();
     var list = mine.slice().sort(function (a, b) { return (forum ? 0 : (spaceNew(b) ? 1 : 0) - (spaceNew(a) ? 1 : 0)) || lastOf(b) - lastOf(a); });
     var add = h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פורום חדש" : "שיחה חדשה");
-    function tile(s) {
+    function tile(s, inGroup) {
       var n = spaceNew(s), when = lastOf(s), others = s.members.filter(function (m) { return m !== state.me; }), snip, meta;
       if (forum) {
         var ts = threadsOf(s.id), latest = ts.slice().sort(function (a, b) { return lastTs(b) - lastTs(a); })[0];
         snip = latest ? "הדיון האחרון: " + latest.title : "עוד לא נפתח כאן דיון.";
-        meta = [s.circle ? (s.circle === s.id ? "קבוצה" : "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״") : null, s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
+        meta = [s.circle && !inGroup ? (s.circle === s.id ? "קבוצה" : "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״") : null, s.members.length + " חברים", ts.length + (ts.length === 1 ? " דיון" : " דיונים"), when ? "פעילות אחרונה " + ago(when) : null];
       } else {
         var m = s.messages[s.messages.length - 1];
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
@@ -215,10 +215,25 @@
         h("span", { class: "sp-meta" }, meta.filter(Boolean).map(function (x) { return h("span", { text: x }); })));
       return h("div", { class: "sp-row" }, tileEl, forum && !(s.circle && s.circle === s.id) ? forumRowMore(s) : null);
     }
+    // Moshe 19.12.2026 (flag 7ab545b1, "זה לא מסודר למשבצות לפי קבוצות"): the private forums first, then a block for each group, its name
+    // at the head and its own forums and chats under it (the group's forum first). Inside a block the tile does not say "בקבוצה" again
+    function forumBlocks(all) {
+      var loose = all.filter(function (s) { return !s.circle; }), groups = {}, order = [];
+      all.forEach(function (s) { if (!s.circle) return; if (!groups[s.circle]) { groups[s.circle] = []; order.push(s.circle); } groups[s.circle].push(s); });
+      return h("div", { class: "sp-blocks" },
+        loose.length ? h("div", { class: "sp-grid sp-rows" }, loose.map(tile)) : null,
+        order.map(function (c) {
+          var xs = groups[c].sort(function (a, b) { return (b.id === c ? 1 : 0) - (a.id === c ? 1 : 0) || lastOf(b) - lastOf(a); }), g = space(c) || xs[0];
+          return h("section", { class: "sp-group", "aria-label": "הקבוצה " + (g.name || "") },
+            h("div", { class: "sp-group-head" }, h("span", { class: "bell-ic" }, icon("people")), h("h3", { text: g.name || "קבוצה" }),
+              h("span", { class: "sp-group-n", text: (g.members || []).length + " חברים" })),
+            h("div", { class: "sp-grid sp-rows" }, xs.map(function (x) { return tile(x, true); })));
+        }));
+    }
     return h("div", { class: "main" },
       h("div", { class: "head" }, h("h2", { text: forum ? "פורומים פרטיים" : "שיחות פרטיות" }), h("span", { class: "spacer" }), add),
       list.length ? h("p", { class: "legend", text: forum ? "כל הפורומים הפרטיים שאתה חבר בהם. רק המוזמנים רואים כל פורום." : "כל השיחות הפרטיות שלך. רק המשתתפים רואים כל שיחה." }) : null,
-      list.length ? h("div", { class: "sp-grid sp-rows" }, list.map(tile)) :
+      list.length ? (forum ? forumBlocks(list) : h("div", { class: "sp-grid sp-rows" }, list.map(tile))) :
         h("div", { class: "sp-empty" },
           h("p", { text: forum ? "עוד אין לך פורום פרטי. פורום פרטי הוא מקום לחבורת לימוד: פותחים אותו ומזמינים אליו את מי שרוצים." : "עוד אין לך שיחות פרטיות. אפשר לפתוח שיחה עם חבר אחד או עם כמה חברים יחד." }),
           h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openModal({ kind: kind }); } }, icon("plus"), forum ? "פתיחת פורום ראשון" : "פתיחת שיחה ראשונה")));

@@ -641,3 +641,10 @@ html.sw-still .heart-add.heart-invite { animation: none; }
 .iyun .iy-head { display: flex; align-items: center; font-size: .8rem; letter-spacing: .05em; font-weight: 600; color: var(--gilt); margin-bottom: 4px; }
 .iyun .iy-head .act { color: var(--muted); font-weight: 400; letter-spacing: 0; font-size: .8rem; }
 .iyun p { margin: 3px 0; font-size: .98rem; font-style: italic; line-height: 1.7; color: color-mix(in srgb, var(--ink) 70%, var(--bg)); }
+
+/* the private forums page in blocks by group (Moshe 19.12.2026, flag 7ab545b1) */
+.sp-blocks { display: flex; flex-direction: column; gap: 22px; }
+.sp-group { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px 6px; }
+.sp-group-head { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.sp-group-head h3 { margin: 0; font-family: var(--f-display); font-weight: 600; font-size: 1.12rem; color: var(--accent); }
+.sp-group-n { margin-inline-start: auto; font-size: .8rem; color: var(--muted); }
