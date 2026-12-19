@@ -512,6 +512,82 @@ const T279 = {
     const r = await H279("00000000-0000-0000-0000-000000000000", `select 1 from public.hidden_ids()`, "anon"); return (r.error && /permission denied/i.test(r.error)) || JSON.stringify(r);
   },
 };
+// update-281 (כתובת נוספת לכניסה): the table is closed to every member, the three management functions refuse a member and an outside visitor, the server function
+// answers only for a registered address of an active member outside the management, and an address that is no one's opens nothing. Each case rolls back.
+const E281 = "alt.test.281@example.com", NOQUIET = "delete from quiet_windows";
+const take281 = (e) => `public.alt_login_take('${e}')`;
+const T281 = {
+  "חבר לא קורא את הטבלה, גם לא את השורה שלו": async () => {
+    const r = await as(C, `insert into public.login_emails (member_id, email) values ('${C}', '${E281}')`, "select 1");
+    const r2 = await sql(STAGING, `begin; ${FULL_PROFILE} set local role authenticated; set local "request.jwt.claims" = '{"sub":"${C}","role":"authenticated"}'; select * from public.login_emails; rollback`).then(() => "read ok", (e) => e.message);
+    return (r.error && /permission denied/i.test(r.error) && /permission denied/i.test(r2)) || JSON.stringify([r.error, r2]);
+  },
+  "חבר ומבקר מבחוץ לא מריצים אף אחת מארבע הפונקציות": async () => {
+    const calls = [`select * from public.admin_login_emails()`, `select public.admin_login_email_set('${C}', '${E281}')`, `select public.admin_login_email_drop('${C}')`, `select ${take281(E281)}`];
+    const out = [];
+    for (const c of calls) {
+      const m = await as(C, c, "select 1");
+      const a = await sql(STAGING, `begin; set local role anon; ${c}; rollback`).then(() => "ran", (e) => e.message);
+      out.push(m.error && /permission denied|רק הנהלת/i.test(m.error) && /permission denied/i.test(a));
+    }
+    return out.every(Boolean) || JSON.stringify(out);
+  },
+  "ההנהלה מוסיפה: הכתובת נשמרת באותיות קטנות, ביומן הפעולות אין כתובת": async () => {
+    const r = await as(A, `select public.admin_login_email_set('${C}', '  ${E281.toUpperCase()} ')`,
+      `select (select count(*) from public.login_emails where email = '${E281}')::int n, (select count(*) from public.admin_log where text like 'הוסיף כתובת נוספת%' and created_at >= now())::int logged, (select count(*) from public.admin_log where text like '%@%' and created_at >= now())::int leak`);
+    const o = one(r); return (o.n === 1 && o.logged === 1 && o.leak === 0) || r.error || JSON.stringify(o);
+  },
+  "ההנהלה קוראת את הרשימה ומסירה": async () => {
+    const r = await as(A, `select public.admin_login_email_set('${C}', '${E281}'); create temp table l on commit drop as select * from public.admin_login_emails(); select public.admin_login_email_drop('${C}'); create temp table l2 on commit drop as select * from public.admin_login_emails()`,
+      `select (select count(*) from l where member_id = '${C}' and email = '${E281}')::int listed, (select count(*) from l2)::int after`);
+    const o = one(r); return (o.listed === 1 && o.after === 0) || r.error || JSON.stringify(o);
+  },
+  "הוספה נדחית: כתובת של חבר, חשבון הנהלה, כתובת לא תקינה, וכתובת שכבר נוספה לאחר": async () => {
+    const [b] = await sql(STAGING, `select email from public.profiles where id = '${B}'`);
+    const tries = [
+      [`select public.admin_login_email_set('${C}', '${b.email}')`, /כבר שייכת לחבר/],
+      [`select public.admin_login_email_set('${A}', '${E281}')`, /בהנהלה|לא נמצא/],
+      [`select public.admin_login_email_set('${C}', 'not-an-address')`, /לא תקינה/],
+      [`select public.admin_login_email_set('${B}', '${E281}'); select public.admin_login_email_set('${C}', '${E281}')`, /כבר נוספה לחבר אחר/],
+      [`select public.admin_login_email_set('${C}', '${E281}'); select public.admin_login_email_set('${C}', '${E281}')`, null],
+    ];
+    const got = [];
+    for (const [q, re] of tries) { const r = await as(A, q, "select 1"); got.push(re ? !!(r.error && re.test(r.error)) : !r.error); }
+    return got.every(Boolean) || JSON.stringify(got);
+  },
+  "השרת: כתובת רשומה מחזירה את החבר ולוקחת מקום אחד במכסה, כתובת לא רשומה לא מחזירה ולא לוקחת": async () => {
+    const r = await as(null, `${NOQUIET}; insert into public.mail_count (day, n) values ((now() at time zone 'Asia/Jerusalem')::date, 0) on conflict (day) do update set n = 0;
+        insert into public.login_emails (member_id, email) values ('${C}', '${E281}');
+        create temp table a on commit drop as select ${take281("nobody.281@example.com")} m;
+        create temp table b on commit drop as select ${take281(E281.toUpperCase())} m`,
+      `select (select m::text from b) known, (select m from a) unknown, (select n from public.mail_count where day = (now() at time zone 'Asia/Jerusalem')::date)::int used`);
+    const o = one(r); return (o.known === C && o.unknown === null && o.used === 1) || r.error || JSON.stringify(o);
+  },
+  "השרת: פעם בדקה לכתובת, ועשר ביום": async () => {
+    const r = await as(null, `${NOQUIET}; insert into public.login_emails (member_id, email) values ('${C}', '${E281}');
+        create temp table a on commit drop as select ${take281(E281)} m;
+        create temp table b on commit drop as select ${take281(E281)} m;
+        update public.login_emails set last_sent = now() - interval '2 minutes', sent_day = (now() at time zone 'Asia/Jerusalem')::date, sent_n = 10;
+        create temp table c on commit drop as select ${take281(E281)} m`,
+      `select (select m::text from a) first, (select m from b) again, (select m from c) tenth`);
+    const o = one(r); return (o.first === C && o.again === null && o.tenth === null) || r.error || JSON.stringify(o);
+  },
+  "השרת: שבת וחג, מכסה מלאה, חבר שהוסר וחשבון הנהלה לא מקבלים": async () => {
+    const day = `(now() at time zone 'Asia/Jerusalem')::date`;
+    const base = `${NOQUIET}; insert into public.login_emails (member_id, email) values ('${C}', '${E281}')`;
+    const quiet = await as(null, `${NOQUIET}; insert into public.quiet_windows (starts, ends, kind) values (now() - interval '1 hour', now() + interval '1 hour', 'shabbat'); insert into public.login_emails (member_id, email) values ('${C}', '${E281}'); create temp table q on commit drop as select ${take281(E281)} m`, "select m from q");
+    const full = await as(null, `${base}; insert into public.mail_count (day, n) values (${day}, 95) on conflict (day) do update set n = 95; create temp table q on commit drop as select ${take281(E281)} m`, "select m from q");
+    const gone = await as(null, `${base}; update public.profiles set removed_at = now() where id = '${C}'; create temp table q on commit drop as select ${take281(E281)} m`, "select m from q");
+    const adm = await as(null, `${NOQUIET}; insert into public.login_emails (member_id, email) values ('${A}', '${E281}'); create temp table q on commit drop as select ${take281(E281)} m`, "select m from q");
+    const rs = [quiet, full, gone, adm].map((x) => x.error ? x.error : one(x).m === null);
+    return rs.every((x) => x === true) || JSON.stringify(rs);
+  },
+  "השרת: כתובת שהפכה לכתובת של חבר לא פותחת דבר": async () => {
+    const [b] = await sql(STAGING, `select email from public.profiles where id = '${B}'`);
+    const r = await as(null, `${NOQUIET}; insert into public.login_emails (member_id, email) values ('${C}', '${b.email}'); create temp table q on commit drop as select ${take281(b.email)} m`, "select m from q");
+    return (r.error ? r.error : one(r).m === null) || JSON.stringify(r);
+  },
+};
 const TH82 = (sp, id, tags, n, w1, w2) => `insert into threads (id, space_id, kind, title, author, tags) values ('00000000-0000-4000-8000-0000000082${id}', '${sp}', 'thread', 'דיון ${id}', '${w1}', '${tags}');
   insert into posts (space_id, thread_id, author, text) select '${sp}', '00000000-0000-4000-8000-0000000082${id}', case when i % 2 = 0 then '${w1}'::uuid else '${w2}'::uuid end, 'דברי תורה ' || i from generate_series(1, ${n}) i`;
 const W82 = `now() - interval '1 day', now() + interval '1 day'`;
@@ -911,6 +987,17 @@ async function reapplyAll(label) {
     console.log("update-280 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T280);
   }
+  else if (which === "281") {
+    await sql(STAGING, file("update-281.sql"));
+    console.log("update-281 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T281);
+    await sql(STAGING, file("update-281-revert.sql"));
+    const [now] = await sql(STAGING, `select to_regclass('public.login_emails') is not null tbl, (select count(*) from pg_proc where proname in ('admin_login_emails', 'admin_login_email_set', 'admin_login_email_drop', 'alt_login_take'))::int fn`);
+    if (now.tbl || now.fn) { bad++; console.log("נכשל  קובץ ההחזרה השאיר שאריות: " + JSON.stringify(now)); } else console.log("עובר  קובץ ההחזרה מסיר את הטבלה ואת ארבע הפונקציות");
+    await sql(STAGING, file("update-281.sql")); await sql(STAGING, file("update-281.sql"));
+    console.log("update-281 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T281);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -930,7 +1017,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

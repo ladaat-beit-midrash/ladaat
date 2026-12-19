@@ -10726,8 +10726,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (ui.space === "__guard") { if (isGuard()) { main.replaceChildren(renderGuard()); return; } ui.space = "__home"; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__articles") { main.replaceChildren(renderArticles()); return; }
     if (ui.space === "__publish") { main.replaceChildren(renderPublish()); return; }
-    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__readonly" || ui.space === "__hiddenm" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
-      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__readonly" ? renderReadOnlyAdmin() : ui.space === "__hiddenm" ? renderHiddenMembersAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
+    if (ui.space === "__admin" || ui.space === "__texts" || ui.space === "__applications" || ui.space === "__ledger" || ui.space === "__tags" || ui.space === "__inner" || ui.space === "__marital" || ui.space === "__readonly" || ui.space === "__hiddenm" || ui.space === "__loginmail" || ui.space === "__log" || ui.space === "__inbox" || ui.space === "__invites" || ui.space === "__spaces" || ui.space === "__peek" || ui.space === "__advice" || ui.space === "__hidden" || ui.space === "__bridge" || ui.space === "__bugs" || ui.space === "__lines") {
+      if (isAdmin()) { main.replaceChildren(ui.space === "__admin" ? renderAdmin() : ui.space === "__advice" ? renderAdvice() : ui.space === "__hidden" ? renderHidden() : ui.space === "__bridge" ? renderBridge() : ui.space === "__bugs" ? renderBugs() : ui.space === "__lines" ? renderLinesAdmin() : ui.space === "__texts" ? renderTexts() : ui.space === "__ledger" ? renderLedger() : ui.space === "__tags" ? renderTagAdmin() : ui.space === "__inner" ? renderInnerAdmin() : ui.space === "__marital" ? renderMaritalAdmin() : ui.space === "__readonly" ? renderReadOnlyAdmin() : ui.space === "__hiddenm" ? renderHiddenMembersAdmin() : ui.space === "__loginmail" ? renderLoginEmailsAdmin() : ui.space === "__log" ? renderAdminLog() : ui.space === "__inbox" ? renderInbox() : ui.space === "__invites" ? renderInvites() : ui.space === "__spaces" ? renderSpacesAdmin() : ui.space === "__peek" ? renderPeek() : renderApplications()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
     }
     if (ui.space === "__events") { main.replaceChildren(renderEvents()); return; }
@@ -19918,6 +19918,7 @@ function renderThreadBody(s, t) {
         A(K("נשואים", "מי רואה תוכן לנשואים בלבד. הסימון שמור בצד", function () { maritalMap = null; go("__marital"); }, 0, LIVE && !!state.v57)),
         A(K("צפייה בלבד", "חבר שרואה את בית המדרש ולא כותב. החסימה בשרת", function () { go("__readonly"); }, 0, LIVE && !!state.v275)),
         A(K("מוסתר", "חבר שלא מופיע לשאר החברים ברשימות. הוא ממשיך להשתמש באתר כרגיל", function () { go("__hiddenm"); }, 0, LIVE && !!state.v279)),
+        A(K("כתובת נוספת לכניסה", "חבר שנכנס גם מכתובת מייל אחרת: אותו חשבון, והכתובת לא נחשפת לאיש", function () { loginMailData = null; go("__loginmail"); }, 0, LIVE)),
         K("חברים שהפסיקו לכתוב", "מכתב חם אחרי " + inactiveDays().warn + " ימים, ושאלה אחרי " + inactiveDays().alert, function () { go("__inactive"); }, 0, LIVE && !!state.inactiveCfg),
         K("מבנה הרשת", "מפת הקשרים בין החברים והמרחבים, בלי תוכן פרטי", function () { go("__network"); }),
         K("מתי כל חבר היה באתר", "30 הימים האחרונים, יום אחר יום. מתעדכן בכל פתיחה", function () { presenceData = null; go("__presence"); }, 0, LIVE)]),
@@ -24242,7 +24243,7 @@ function renderThreadBody(s, t) {
               if (!LIVE) { toast("במערכת האמיתית יישלח למייל קישור לבחירת סיסמה חדשה."); return; }
               var em = loginIn.value.trim().toLowerCase();
               if (!validEmail(em)) { lerr.textContent = "כתוב קודם את כתובת המייל, ואז לחץ ״שכחתי סיסמה״."; loginIn.focus(); return; }
-              window.LADAAT_DB.resetPassword(em).then(function (r) { toast(r && r.error && r.error.code === "slow" ? r.error.he : "אם הכתובת רשומה, נשלח אליה קישור לבחירת סיסמה חדשה."); });
+              window.LADAAT_DB.resetPassword(em).then(function (r) { toast(r && r.error && r.error.code === "slow" ? r.error.he : "אם הכתובת רשומה, נשלח אליה קישור."); });
             } }, "שכחתי סיסמה"),
             h("p", { class: "small-note", text: T("gate.loginNote") })),
           myApp ? null : h("div", { class: "join-cta" },
@@ -27591,6 +27592,51 @@ function renderThreadBody(s, t) {
         } });
         return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), u.title ? h("span", { class: "where", text: u.title }) : null, h("span", { class: "spacer" }),
           h("label", { class: "pref", style: "padding:0" }, box, h("span", { text: "מוסתר" })));
+      }))));
+  }
+  // ---------- "כתובת נוספת לכניסה" (update-281, Moshe 19.12.2026) ----------
+  // The management gives a member a second address to sign in from ("תן לו כניסה גם ממייל זה"). The same account and the same profile: whoever types
+  // that address on the sign-in page and presses "שכחתי סיסמה" gets a sign-in link at it (mail function, mode altlogin). The address is the management's
+  // alone to see: no member sees it, not even its member, and the site sends no other mail to it. The database holds it (login_emails, closed to
+  // every member); this part is the management's list, in "מתקדם" of "חברים". A management member is not on it: management signs in with a password only.
+  var loginMailData = null;
+  function loadLoginMail() {
+    loginMailData = { loading: true, by: {} };
+    window.LADAAT_DB.loginEmails().then(function (r) {
+      loginMailData = r.error ? { error: true, by: {} } : { by: r.rows.reduce(function (m, x) { m[x.member_id] = x.email; return m; }, {}) };
+      if (ui.space === "__loginmail") renderMain();
+    });
+  }
+  function renderLoginEmailsAdmin() {
+    if (!loginMailData) loadLoginMail();
+    var head = h("div", { class: "head" },
+      h("button", { class: "back", type: "button", onclick: function () { loginMailData = null; go("__admin"); } }, "לניהול"),
+      h("h2", { text: "כתובת נוספת לכניסה" }), h("span", { class: "chip lock", text: "גלוי רק להנהלת בית המדרש" }));
+    var legend = h("p", { class: "legend", text: "חבר שנכנס גם מכתובת אחרת: כותבים כאן את הכתובת הנוספת שלו. מי שמקליד אותה בדף הכניסה ולוחץ ״שכחתי סיסמה״ מקבל אליה קישור כניסה לחשבון של החבר, בלי חשבון שני. הכתובת לא מוצגת לאף חבר, ואין שולחים אליה שום מייל אחר של האתר." });
+    if (loginMailData.loading) return h("div", { class: "main" }, head, legend, h("p", { class: "legend", text: "טוען…" }));
+    if (loginMailData.error) return h("div", { class: "main" }, head, legend, h("p", { class: "legend", text: "ההוספה עוד לא הותקנה במסד של האתר. אחרי שהמנהל יתקין את עדכון 281 היא תופיע כאן." }));
+    return h("div", { class: "main" }, head, legend,
+      h("div", { class: "panel" }, h("ul", { class: "inner-admin" }, state.users.filter(function (u) { return !u.admin && !u.removed && u.id !== AI; }).map(function (u) {
+        var have = loginMailData.by[u.id];
+        var inp = h("input", { type: "email", dir: "ltr", placeholder: "כתובת נוספת", autocomplete: "off", "aria-label": "כתובת נוספת לכניסה: " + u.name, style: "width:15em;max-width:100%" });
+        var go1 = function () {
+          var v = inp.value.trim().toLowerCase();
+          if (!validEmail(v)) { toast("כתובת המייל לא תקינה."); inp.focus(); return; }
+          window.LADAAT_DB.setLoginEmail(u.id, v).then(function (r) {
+            if (r.error) { toast(String(r.error.message || "").replace(/^.*?:\s*/, "").slice(0, 120) || "לא נשמר."); return; }
+            toast("נוספה כתובת לכניסה ל" + u.name); loadLoginMail(); renderMain();
+          });
+        };
+        inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go1(); } });
+        return h("li", null, avatar(u.id, "sm"), h("b", { text: u.name }), h("span", { class: "spacer" }),
+          have ? [h("span", { class: "where", dir: "ltr", text: have }),
+            h("button", { class: "act", type: "button", onclick: function () {
+              window.LADAAT_DB.dropLoginEmail(u.id).then(function (r) {
+                if (r.error) { toast("לא הוסר."); return; }
+                toast("הכתובת הנוספת של " + u.name + " הוסרה"); loadLoginMail(); renderMain();
+              });
+            } }, "הסרה")]
+          : [inp, h("button", { class: "act", type: "button", onclick: go1 }, "הוספה")]);
       }))));
   }
   // ---------- top bar ----------

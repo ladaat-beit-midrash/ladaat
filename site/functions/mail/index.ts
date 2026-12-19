@@ -379,6 +379,14 @@ function simchaLetter(r: SimchaRow) {
     text: head + (wish ? "\n\n" + wish : "") + "\n\n" + SITE };
 }
 // </simcha-letter>
+// the sign-in mail for a member's extra address (update-281): a link that signs in to the member's own account, valid for an hour. No name in it
+// (a mistyped address must not learn who it is), and nothing else of the member
+function altLoginLetter(to: string, link: string) {
+  const head = "ביקשת להיכנס לבית המדרש ״לדעת״ מהכתובת הזו. הקישור למטה פותח את הכניסה, והוא תקף לשעה אחת.";
+  const tail = "אם לא ביקשת להיכנס, אפשר להתעלם מהמייל. בלי הקישור הזה איש אינו נכנס.";
+  const body = para(esc(head), C.ink, "right") + button(link, "כניסה לבית המדרש") + para(esc(tail), C.muted, "right");
+  return { from: FROM, to: [to], subject: "קישור כניסה · לדעת", html: page(body, "המייל נשלח מבית המדרש ״לדעת״, כי התבקשה כניסה מהכתובת הזו."), text: head + "\n" + link + "\n\n" + tail };
+}
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 // ---------- the personal link in every mail (Moshe, 10.11.2026) ----------
@@ -396,9 +404,9 @@ async function sign(data: string) {
   linkKey = linkKey || await crypto.subtle.importKey("raw", enc.encode(LINK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   return b64u(new Uint8Array(await crypto.subtle.sign("HMAC", linkKey, enc.encode(data))));
 }
-async function loginToken(member: string) {
+async function loginToken(member: string, secs = LINK_DAYS * 86400) {
   if (!LINK_SECRET || !/^[0-9a-f-]{36}$/i.test(member)) return "";
-  const p = b64u(enc.encode(JSON.stringify({ m: member, e: Math.floor(Date.now() / 1000) + LINK_DAYS * 86400, p: "mail" })));
+  const p = b64u(enc.encode(JSON.stringify({ m: member, e: Math.floor(Date.now() / 1000) + secs, p: "mail" })));
   return p + "." + await sign(p);
 }
 // the member it names, or null: a bad signature, an old token, another purpose
@@ -495,7 +503,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "simcha"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "simcha", "altlogin"].includes(mode)) return new Response("bad mode", { status: 400 });
   // "direct" is refused without the vault key before anything else is said
   if (mode === "direct") {
     const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
@@ -546,6 +554,27 @@ Deno.serve(async (req) => {
   }
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  // sign-in from a member's extra address (update-281, Moshe 19.12.2026), asked from the sign-in page by anyone. The answer is always the same,
+  // sent at once, whatever the address is: the work (look up, take a place in the day's mails, send) runs after it, so neither the words nor the
+  // time say whether the address is registered. alt_login_take (the database, service key only) answers only for a registered address of an active member
+  // outside the management, not on Shabbat or Yom Tov, once a minute and ten a day for the address; anything else is nothing, quietly.
+  if (mode === "altlogin") {
+    const to = String((body as { email?: unknown }).email ?? "").trim().toLowerCase();
+    const work = (async () => {
+      if (!LINK_SECRET || to.length > 254 || !EMAIL.test(to)) return;
+      const { data: member, error } = await sb.rpc("alt_login_take", { p_email: to });
+      if (error || !member) return;
+      const t = await loginToken(String(member), 3600);
+      if (!t) { await sb.rpc("notice_refund", { cnt: 1 }); return; }
+      const bad = await deliver([altLoginLetter(to, SITE + "?li=" + t)]);
+      if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
+    })().catch((e) => console.error("altlogin", String(e)));
+    // deno-lint-ignore no-explicit-any
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(work); else await work;
+    return reply({ ok: true });
+  }
 
   // the management's free-text notice. Allowed ONLY for a signed-in admin: the caller's JWT is checked here and profiles.is_admin is read from the database,
   // never taken from the page. The member addresses are looked up here from member ids; the free addresses are validated. All or nothing: if the

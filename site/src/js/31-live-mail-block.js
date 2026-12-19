@@ -433,7 +433,7 @@
               if (!LIVE) { toast("במערכת האמיתית יישלח למייל קישור לבחירת סיסמה חדשה."); return; }
               var em = loginIn.value.trim().toLowerCase();
               if (!validEmail(em)) { lerr.textContent = "כתוב קודם את כתובת המייל, ואז לחץ ״שכחתי סיסמה״."; loginIn.focus(); return; }
-              window.LADAAT_DB.resetPassword(em).then(function (r) { toast(r && r.error && r.error.code === "slow" ? r.error.he : "אם הכתובת רשומה, נשלח אליה קישור לבחירת סיסמה חדשה."); });
+              window.LADAAT_DB.resetPassword(em).then(function (r) { toast(r && r.error && r.error.code === "slow" ? r.error.he : "אם הכתובת רשומה, נשלח אליה קישור."); });
             } }, "שכחתי סיסמה"),
             h("p", { class: "small-note", text: T("gate.loginNote") })),
           myApp ? null : h("div", { class: "join-cta" },
