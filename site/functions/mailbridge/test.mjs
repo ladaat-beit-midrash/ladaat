@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -200,6 +200,11 @@ t("replyRefs and judge with a token found by the database", () => {
   // an old mail (a personal address in To) keeps working as before, and its own token wins over the database's
   const other = "c".repeat(64);
   assert.equal(m.judge(mail(), ME, other).token, TOK);
+});
+t("partTypes lists the parts of a message, nested and encoded", () => {
+  const raw = bin('From: a@b.org\r\nContent-Type: multipart/mixed; boundary="O"\r\n\r\n--O\r\nContent-Type: multipart/alternative; boundary="B"\r\n\r\n--B\r\nContent-Type: text/plain\r\n\r\nx\r\n--B\r\nContent-Type: text/vnd.google.email-reaction+json; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\neyJ9\r\n--B--\r\n--O--\r\n');
+  assert.deepEqual(m.partTypes(raw), ["multipart/mixed", "multipart/alternative", "text/plain", "text/vnd.google.email-reaction+json/base64"]);
+  assert.equal(m.reactionPart(raw).found, true);   // the same message, nested in mixed and base64: found (the JSON itself is bad here)
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
