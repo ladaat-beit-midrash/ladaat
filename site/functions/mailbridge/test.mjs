@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -128,6 +128,35 @@ t("a new discussion by mail (update-267)", () => {
   assert.equal(m.decodeHeader("=?windows-1255?Q?=F9=EC=E5=ED_=F8=E1?="), "שלום רב");
   assert.equal(m.topicTitle("RE: Fwd:  שאלה\u202E חשובה\n"), "שאלה חשובה");
   assert.ok(m.topicTitle("מילה ".repeat(100)).length <= 201);
+});
+// ---- a Gmail emoji reaction on a bridge mail (update-282) ----
+t("email reactions: Gmail's format is a mark, never a reply", () => {
+  const rx = ({ json = '{"emoji":"👍","version":1}', irt = "In-Reply-To: <bridge.m.1@ladaat.bridge>\r\n", from = "Moshe <moshe@gmail.com>", auth = AR(), enc = "", extra = "" } = {}) =>
+    bin(`${auth}From: ${from}\r\nTo: ${ME}\r\nSubject: Re: x\r\nMessage-ID: <r1@x>\r\n${irt}${extra}Content-Type: multipart/alternative; boundary="B"\r\n\r\n`
+      + `--B\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nMoshe reacted 👍\r\n--B\r\nContent-Type: text/vnd.google.email-reaction+json; charset=UTF-8\r\n${enc}\r\n${json}\r\n`
+      + `--B\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n<p>Moshe reacted</p>\r\n--B--\r\n`);
+  const v = m.judgeReaction(rx(), ME);
+  assert.equal(v.skip, undefined); assert.equal(v.emoji, "👍"); assert.equal(v.from, "moshe@gmail.com"); assert.equal(v.irt, "<bridge.m.1@ladaat.bridge>");
+  assert.equal(m.reactionPart(rx()).found, true);
+  assert.equal(m.reactionPart(mail()).found, false);                                   // a normal reply has none
+  // base64 (UTF-8) and a heart without its emoji presentation, a skin tone
+  const b64 = Buffer.from('{"emoji":"\u2764","version":1}', "utf8").toString("base64");
+  assert.equal(m.judgeReaction(rx({ json: b64, enc: "Content-Transfer-Encoding: base64\r\n" }), ME).emoji, "\u2764\uFE0F");
+  assert.equal(m.judgeReaction(rx({ json: '{"emoji":"👍🏽","version":1}' }), ME).emoji, "👍");
+  // invalid parts are found (so never posted as text) but refused
+  for (const json of ['{"emoji":"👍"}', '{"emoji":"","version":1}', '{"emoji":"👍👍","version":1}', '{"emoji":"a","version":1}', '{"emoji":"👍","version":2}', "not json"]) {
+    const r = m.judgeReaction(rx({ json }), ME);
+    assert.equal(m.reactionPart(rx({ json })).found, true, json); assert.equal(r.skip, "הסימון לא תקין", json);
+  }
+  // the sender rules of a reply: one plain address, DKIM or SPF, not automatic; and exactly one In-Reply-To
+  assert.equal(m.judgeReaction(rx({ auth: "Authentication-Results: mx.google.com; dkim=fail; spf=fail smtp.mailfrom=moshe@gmail.com\r\n" }), ME).skip, "האימות נכשל");
+  assert.equal(m.judgeReaction(rx({ auth: "" }), ME).skip, "אין תוצאות אימות");
+  assert.equal(m.judgeReaction(rx({ from: "a@b.org, c@d.org" }), ME).skip, "כתובת השולח לא תקינה");
+  assert.equal(m.judgeReaction(rx({ extra: "Auto-Submitted: auto-replied\r\n" }), ME).skip, "מענה אוטומטי");
+  assert.equal(m.judgeReaction(rx({ irt: "" }), ME).skip, "אין מייל יחיד שהסימון עונה עליו");
+  assert.equal(m.judgeReaction(rx({ irt: "In-Reply-To: <a@x> <b@x>\r\n" }), ME).skip, "אין מייל יחיד שהסימון עונה עליו");
+  assert.equal(m.judgeReaction(rx({ irt: "In-Reply-To: <a@x>\r\nIn-Reply-To: <b@x>\r\n" }), ME).skip, "אין מייל יחיד שהסימון עונה עליו");
+  assert.equal(m.judgeReaction(mail(), ME).skip, "אין סימון במייל");
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
