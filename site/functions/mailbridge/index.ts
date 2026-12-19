@@ -343,7 +343,7 @@ function reactionEmoji(e: string): string | null {
 }
 // what to do with a message that carries a reaction part. {skip: reason}, or {from, emoji, irt}. The same sender rules as a reply: one plain From address,
 // not an automatic mail, and Gmail's DKIM or SPF pass; the database then checks that the From is the member the mail reacted to was sent to.
-type ReactVerdict = { skip: string; from: string | null } | { skip?: undefined; from: string; emoji: string; irt: string; orig: string };
+type ReactVerdict = { skip: string; from: string | null } | { skip?: undefined; from: string; emoji: string | null; irt: string; orig: string };
 function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
   const cut = raw.search(/\r?\n\r?\n/);
   const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
@@ -352,9 +352,8 @@ function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
   const rp = reactionPart(raw);
   if (!rp.found) return no("אין סימון במייל");
   if (!rp.emoji) return no("הסימון לא תקין");
-  // an emoji that is not one of the site's nine becomes the nearest one by a fixed table (MARK_CLOSE), or is not recorded (the caller writes the reason in the bridge log)
+  // an emoji with no equal mark on the site (emoji null): the caller posts it as a reply, through bridge_post
   const mark = siteMark(rp.emoji);
-  if (!mark) return no("הסימון " + rp.emoji + " לא באתר, ואין סימון קרוב אליו");
   const auto = automatic(h, gmailUser); if (auto) return no(auto);
   if (!from) return no("כתובת השולח לא תקינה");
   const bad = authFailure(h, from); if (bad) return no(bad);
@@ -364,27 +363,12 @@ function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
   return { from, emoji: mark, irt: id[0], orig: rp.emoji };
 }
 // ---- Gmail API route (update-282 follow-up, "face check" b, 19.12): Gmail may show a friend's emoji reaction only in the Gmail interface of the site's mailbox, not over IMAP ----
-// A fixed, short table: an emoji that is not one of the site's nine marks becomes the nearest one, or nothing (then it is not recorded; the bridge log says so).
-// Kept deliberately modest: no kisses, no heart eyes, no thumbs down or anger. Skin tone and the emoji presentation selector are ignored when looking up.
-const MARK_CLOSE: [string, string[]][] = [
-  ["\u{1F44D}", ["\u{1F44C}", "\u2705", "\u2714", "\u{1F44F}", "\u{1F64C}", "\u{1F4AF}", "\u{1F525}", "\u{1F197}"]],
-  ["\u{1F64F}", ["\u{1F932}", "\u{1F647}"]],
-  ["\u{1F4A1}", ["\u{1F914}", "\u{1F9E0}", "\u2728", "\u{1F4DA}", "\u{1F4D6}", "\u{1F50E}", "\u{1F50D}"]],
-  ["\u2764\uFE0F", ["\u{1F9E1}", "\u{1F49B}", "\u{1F49A}", "\u{1F499}", "\u{1F49C}", "\u{1F90D}", "\u{1F5A4}", "\u{1F90E}", "\u{1F496}", "\u{1F497}", "\u{1F493}", "\u{1F49E}", "\u2665"]],
-  ["\u{1F62E}", ["\u{1F632}", "\u{1F62F}", "\u{1F92F}", "\u{1F631}", "\u{1F627}", "\u{1F626}", "\u{1F62E}\u200D\u{1F4A8}"]],
-  ["\u{1F4AA}", ["\u{1F9BE}", "\u270A", "\u{1F44A}", "\u{1F3C6}", "\u{1F947}"]],
-  ["\u{1F60A}", ["\u{1F642}", "\u{1F600}", "\u{1F603}", "\u{1F604}", "\u{1F601}", "\u{1F606}", "\u{1F605}", "\u{1F602}", "\u{1F923}", "\u263A", "\u{1F607}", "\u{1F643}", "\u{1FAE0}", "\u{1F60C}", "\u{1F917}"]],
-  ["\u{1F622}", ["\u{1F62D}", "\u{1F614}", "\u{1F61E}", "\u{1F61F}", "\u{1F625}", "\u{1F972}", "\u{1F494}", "\u{1F629}", "\u{1F62B}", "\u{1F63F}"]],
-  ["\u{1F91D}", ["\u{1FAF1}", "\u{1FAF2}", "\u{1F91C}", "\u{1F91B}"]],
-];
+// Strict (Moshe, 19.12): only an emoji that IS one of the site's nine marks becomes a mark. Skin tone and the emoji presentation selector are ignored (👍🏽 = 👍, ❤ = ❤️).
+// Any other emoji has no equal mark: it is posted as the member's reply (bridge_post) in the discussion of the mail he reacted to, the emoji itself being the text.
 const markKey = (e: string) => e.replace(/\uFE0F/g, "").replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
-const MARK_MAP = new Map<string, string>();
-for (const [mark, close] of MARK_CLOSE) { MARK_MAP.set(markKey(mark), mark); for (const c of close) MARK_MAP.set(markKey(c), mark); }
-// the site's mark for one emoji (from reactionEmoji), or null when there is none near it
-function siteMark(e: string): string | null {
-  const k = markKey(e);
-  return MARK_MAP.get(k) ?? MARK_MAP.get(k.replace(/\u200D.*$/u, "")) ?? null;
-}
+const MARK_MAP = new Map<string, string>(SITE_MARKS.map((x) => [markKey(x), x]));
+// the site's mark for one emoji (from reactionEmoji), or null when the site has no equal mark
+function siteMark(e: string): string | null { return MARK_MAP.get(markKey(e)) ?? null; }
 
 // Gmail API body data (base64url) as a binary (latin1) string, the form the rest of this file reads raw mail in
 function b64urlBinary(s: string): string {
@@ -640,11 +624,23 @@ Deno.serve(async (req) => {
   // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
   const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as Record<string, unknown>[], events: [] as unknown[] };
   // an emoji reaction in Gmail on a bridge mail (update-282): judged like a reply, then marked on the post by bridge_react_in only (every check repeated there)
-  async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }> {
+  async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string; asReply?: boolean }> {
     const v = judgeReaction(raw, GMAIL_USER);
     if (v.skip !== undefined) {
       if (!dry) await sb.rpc("bridge_log", { key, tok: null, msg: msgId, reason: "סימון: " + v.skip, who: v.from || "" });
       return { ok: false, reason: v.skip };
+    }
+    if (v.emoji === null) {
+      // no equal mark on the site: the emoji is the member's reply in the place of the mail he reacted to, by the same route and checks as a plain reply (bridge_post)
+      const tr = await sb.rpc("bridge_reply_token", { key, refs: [v.irt] });
+      if (tr.error) return { ok: false, reason: tr.error.message, retry: true };
+      if (typeof tr.data !== "string" || !tr.data) {
+        if (!dry) await sb.rpc("bridge_log", { key, tok: null, msg: msgId, reason: "סימון: לא מייל גשר", who: v.from });
+        return { ok: false, reason: "not a bridge mail" };
+      }
+      const p = await sb.rpc("bridge_post", { key, tok: tr.data, from_addr: v.from, msg: msgId, body: v.orig, dry });
+      if (p.error) return { ok: false, reason: p.error.message, retry: true };
+      return { ...(p.data as { ok: boolean; reason?: string; post?: string }), asReply: true };
     }
     const r = await sb.rpc("bridge_react_in", { key, msg: msgId, from_addr: v.from, irt: v.irt, emoji: v.emoji, dry });
     if (r.error) return { ok: false, reason: r.error.message, retry: true };   // before update-282 is installed, or a failure: the next run tries again
