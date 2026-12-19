@@ -327,7 +327,7 @@ function page(inner: string, foot: string) {
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${C.page};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.night}" background="${BG}" style="background:${C.night} url('${BG}') center center / cover no-repeat;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.night}" background="${BG}" style="background-color:${C.night};background-image:url('${BG}');background-position:center center;background-size:cover;background-repeat:no-repeat;">
 <tr><td class="scene" align="center" style="padding:48px 24px 44px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:680px;background:${C.page};border-radius:10px;box-shadow:0 30px 80px rgba(0,10,20,.45);">
 <tr><td style="padding:12px;">
