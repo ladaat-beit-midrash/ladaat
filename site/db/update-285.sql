@@ -1,4 +1,4 @@
--- לדעת · update 284: תשובת אימוג׳י בגשר המייל (משה, 20.12.2026: ״לבנות תשובת אימוג'י״, כי Gmail לא שולח תגובת אימוג׳י על מייל מתיבה של האתר)
+-- לדעת · update 285: תשובת אימוג׳י בגשר המייל (משה, 20.12.2026: ״לבנות תשובת אימוג'י״, כי Gmail לא שולח תגובת אימוג׳י על מייל מתיבה של האתר)
 -- privacy: אין פונקציה חדשה, אין טבלה, ואין שדה חדש. זו אותה bridge_react_in של update-282 עם פרמטר אחד נוסף (via), ובדיקותיה כולן נשארות כמות שהן: מפתח השרת, כתובת השולח היא כתובת החבר שהמייל נשלח אליו, הגשר דלוק, החבר עדיין רואה את ההודעה (bridge_sees, member_sees_space, thread_open_to), רק תשעת הסימונים, בלי כפול, ועד 30 בשעה. נשארת סגורה ל-anon ול-authenticated.
 -- privacy-test: site/functions/mailbridge/test.mjs (הקבוצה ״emoji-only reply״) ו-site/tools/staging/bridge-emoji-reply-test.js (באתר הניסיון: שולח זר, חבר שיצא מהגשר, מקום שהחבר לא רואה, סימון כפול, מייל לא מוכר, anon).
 -- (ממתין לסקירת ״אבטחה ופרטיות״: שינוי קטן ב-bridge_react_in, בלי הרשאה חדשה. אחריה מוסיפים כאן שורת privacy-review עם שם הסוקר והתאריך.)
@@ -8,7 +8,7 @@
 -- במייל שעליו ענו, כמו תגובת Gmail, ולא מתפרסמת כהודעה. mailbridge מזהה אותה, וקורא ל-bridge_react_in עם via = 'reply'.
 -- 1. via = 'reply': ביומן הגשר נרשם ״סימון מתשובה <אימוג׳י>״ (ושורת סירוב ״סימון מתשובה: <סיבה>״). הספירה של 30 בשעה נשארת לפי ״סימון ״, וסופרת את שני הסוגים יחד.
 -- 2. via = 'reply' ומייל שעליו ענו לא נשמר (נשלח לפני update-282, או עבר 60 יום): ״not a bridge mail״ בלי לסמן את ההודעה כנקלטה, כדי ש-mailbridge יפרסם אותה כתשובה רגילה, כמו עד עכשיו.
--- נשען על update-282. אפשר להריץ פעמיים. ביטול: update-284-revert.sql (מחזיר את bridge_react_in של 282; mailbridge הישן לא שולח via).
+-- נשען על update-282. אפשר להריץ פעמיים. ביטול: update-285-revert.sql (מחזיר את bridge_react_in של 282; mailbridge הישן לא שולח via).
 
 drop function if exists public.bridge_react_in(text, text, text, text, text, boolean);
 create or replace function public.bridge_react_in(key text, msg text, from_addr text, irt text, emoji text, dry boolean default false, via text default null)
@@ -80,4 +80,4 @@ end $$;
 revoke all on function public.bridge_react_in(text, text, text, text, text, boolean, text) from public, anon, authenticated;
 grant execute on function public.bridge_react_in(text, text, text, text, text, boolean, text) to service_role;
 
-select 'עדכון 284 הותקן' as status;
+select 'עדכון 285 הותקן' as status;

@@ -1,4 +1,4 @@
--- לדעת · update 284 revert: מחזיר את bridge_react_in לגרסת update-282 (בלי via). mailbridge שעולה אחרי הביטול חייב להיות בלי תשובת האימוג׳י, אחרת הוא יקרא עם via ויקבל שגיאה
+-- לדעת · update 285 revert: מחזיר את bridge_react_in לגרסת update-282 (בלי via). mailbridge שעולה אחרי הביטול חייב להיות בלי תשובת האימוג׳י, אחרת הוא יקרא עם via ויקבל שגיאה
 -- (שגיאה כזו מוחזרת כ״ללא התאמה״ ותשובת האימוג׳י תתפרסם כהודעה רגילה, כמו לפני העדכון).
 
 drop function if exists public.bridge_react_in(text, text, text, text, text, boolean, text);
@@ -68,4 +68,4 @@ end $$;
 revoke all on function public.bridge_react_in(text, text, text, text, text, boolean) from public, anon, authenticated;
 grant execute on function public.bridge_react_in(text, text, text, text, text, boolean) to service_role;
 
-select 'עדכון 284 בוטל' as status;
+select 'עדכון 285 בוטל' as status;

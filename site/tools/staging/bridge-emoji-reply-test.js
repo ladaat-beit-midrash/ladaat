@@ -1,5 +1,5 @@
-// תשובת אימוג׳י בגשר המייל (update-284, משה 20.12.2026): בדיקה באתר הניסיון בלבד. api.js מסרב לאתר החי.
-//   node site/tools/staging/bridge-emoji-reply-test.js           (--install מתקין קודם את update-284 באתר הניסיון)
+// תשובת אימוג׳י בגשר המייל (update-285, משה 20.12.2026): בדיקה באתר הניסיון בלבד. api.js מסרב לאתר החי.
+//   node site/tools/staging/bridge-emoji-reply-test.js           (--install מתקין קודם את update-285 באתר הניסיון)
 // מריץ את bridge_react_in עם via = 'reply', כמו ש-mailbridge קורא לה כשהתשובה היא אימוג׳י אחד, עם המפתח השמור מתוך ה-vault (לא מודפס):
 // 1. התשובה הופכת לסימון בשם החבר על ההודעה האחרונה במייל שעליו ענו, ומשאירה ביומן הגשר ״סימון מתשובה״. 2. שולח זר, חבר אחר, מייל שלא נשמר (בלי לסמן כנקלט),
 // סימון שלא באתר, כפול, כבר מסומן, גשר כבוי, מקום שהחבר לא רואה, יותר מ-30 בשעה, ו-dry: לא נכנסים או לא כותבים. 3. התראה לכותב כמו סימון באתר.
@@ -10,7 +10,7 @@ let bad = 0; const fail = (m) => { bad++; console.log("נכשל: " + m); }, ok =
 const KEY = "(select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key')";
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 (async () => {
-  if (process.argv.includes("--install")) { await sql(STAGING, fs.readFileSync(path.join(ROOT, "site", "db", "update-284.sql"), "utf8")); console.log("update-284 הותקן באתר הניסיון"); }
+  if (process.argv.includes("--install")) { await sql(STAGING, fs.readFileSync(path.join(ROOT, "site", "db", "update-285.sql"), "utf8")); console.log("update-285 הותקן באתר הניסיון"); }
   const [sp] = await sql(STAGING, `select id from spaces where kind = 'forum' and is_public and deleted_at is null order by created_at limit 1`);
   const people = await sql(STAGING, `select p.id, p.email, p.name from profiles p join auth.users u on u.id = p.id
     where p.email like '%.invalid' and p.removed_at is null and not p.is_admin and public.bridge_sees(p.id, ${q(sp.id)})
@@ -42,9 +42,9 @@ const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
     ok((await reply({ from: D.email })).reason === "השולח אינו כתובת החבר", "גם חבר אחר לא מסמן על מייל של B");
     const refused = await events("סימון מתשובה: השולח%");
     ok(refused.length >= 2 && refused.every((e) => e.kind === "refused"), "סירוב נרשם ביומן הגשר כ״סימון מתשובה: ...״");
-    const unk = `<${tag}.unknown.1@x>`, u = await reply({ irt: "<unknown-284@x>", msg: unk });
+    const unk = `<${tag}.unknown.1@x>`, u = await reply({ irt: "<unknown-285@x>", msg: unk });
     ok(u.reason === "not a bridge mail" && (await seen(unk)) === 0, "מייל שלא נשמר: ״not a bridge mail״, וההודעה לא סומנה כנקלטה (תפורסם כתשובה רגילה)");
-    const unk2 = `<${tag}.unknown.2@x>`, u2 = await reply({ irt: "<unknown-284@x>", msg: unk2, via: null });
+    const unk2 = `<${tag}.unknown.2@x>`, u2 = await reply({ irt: "<unknown-285@x>", msg: unk2, via: null });
     ok(u2.reason === "not a bridge mail" && (await seen(unk2)) === 1, "בלי via (תגובת Gmail) ההתנהגות של 282 נשארת: מסומן כנקלט");
     ok((await reply({ emoji: "🦄" })).reason === "הסימון לא קיים באתר", "אימוג׳י שלא באתר לא נכנס");
     const d = await reply({ dry: true });

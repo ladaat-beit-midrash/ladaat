@@ -762,10 +762,10 @@ const T283 = {
   },
 };
 
-// update-284: bridge_react_in gets a seventh argument, via ('reply' = an emoji-only reply). The behaviour with real rows is site/tools/staging/bridge-emoji-reply-test.js.
-const KEY284 = "(select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key')";
+// update-285: bridge_react_in gets a seventh argument, via ('reply' = an emoji-only reply). The behaviour with real rows is site/tools/staging/bridge-emoji-reply-test.js.
+const KEY285 = "(select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key')";
 const SIG7 = "public.bridge_react_in(text,text,text,text,text,boolean,text)", SIG6 = "public.bridge_react_in(text,text,text,text,text,boolean)";
-const T284 = {
+const T285 = {
   "הפונקציה עם via קיימת, והישנה (6 פרמטרים) אינה, כדי שלא תהיה כפילות": async () => {
     const [x] = await sql(STAGING, `select to_regprocedure('${SIG7}') is not null a, to_regprocedure('${SIG6}') is not null b`);
     return (x.a && !x.b) || JSON.stringify(x);
@@ -779,12 +779,12 @@ const T284 = {
     return (r.error && /bad key/.test(r.error)) || JSON.stringify(r);
   },
   "via = 'reply' על מייל שלא נשמר: ״not a bridge mail״ בלי לסמן את ההודעה כנקלטה (אפשר לפרסם אותה כתשובה רגילה)": async () => {
-    const r = await as(null, `create temp table r on commit drop as select public.bridge_react_in(${KEY284}, 'dbg-284-a', 'a@b.c', '<none-284@x>', '👍', false, 'reply') j`, "select j->>'reason' reason, (select count(*)::int from bridge_seen where msg = 'dbg-284-a') s from r");
+    const r = await as(null, `create temp table r on commit drop as select public.bridge_react_in(${KEY285}, 'dbg-285-a', 'a@b.c', '<none-285@x>', '👍', false, 'reply') j`, "select j->>'reason' reason, (select count(*)::int from bridge_seen where msg = 'dbg-285-a') s from r");
     const x = one(r);
     return (x.reason === "not a bridge mail" && x.s === 0) || JSON.stringify(r);
   },
   "בלי via (מייל סימון של Gmail) ההתנהגות של 282 נשארת: מסומן כנקלט": async () => {
-    const r = await as(null, `create temp table r on commit drop as select public.bridge_react_in(${KEY284}, 'dbg-284-b', 'a@b.c', '<none-284@x>', '👍') j`, "select j->>'reason' reason, (select count(*)::int from bridge_seen where msg = 'dbg-284-b') s from r");
+    const r = await as(null, `create temp table r on commit drop as select public.bridge_react_in(${KEY285}, 'dbg-285-b', 'a@b.c', '<none-285@x>', '👍') j`, "select j->>'reason' reason, (select count(*)::int from bridge_seen where msg = 'dbg-285-b') s from r");
     const x = one(r);
     return (x.reason === "not a bridge mail" && x.s === 1) || JSON.stringify(r);
   },
@@ -1101,16 +1101,16 @@ async function reapplyAll(label) {
     console.log("update-283 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T283);
   }
-  else if (which === "284") {
-    await sql(STAGING, file("update-284.sql"));
-    console.log("update-284 הורץ על פרויקט הבדיקה");
-    bad += await runAll(T284);
-    await sql(STAGING, file("update-284-revert.sql"));
+  else if (which === "285") {
+    await sql(STAGING, file("update-285.sql"));
+    console.log("update-285 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T285);
+    await sql(STAGING, file("update-285-revert.sql"));
     const [gone] = await sql(STAGING, `select to_regprocedure('${SIG7}') is not null a, to_regprocedure('${SIG6}') is not null b`);
     if (gone.a || !gone.b) { bad++; console.log("נכשל  קובץ ההחזרה: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה החזיר את bridge_react_in של update-282 (6 פרמטרים) והסיר את הגרסה עם via");
-    await sql(STAGING, file("update-284.sql")); await sql(STAGING, file("update-284.sql"));
-    console.log("update-284 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
-    bad += await runAll(T284);
+    await sql(STAGING, file("update-285.sql")); await sql(STAGING, file("update-285.sql"));
+    console.log("update-285 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T285);
   }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
@@ -1131,7 +1131,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 285, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
