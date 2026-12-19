@@ -368,6 +368,20 @@ function topicLetter(to: string, name: string, title: string, thread: string, re
   return { from: FROM, to: [to], subject: "נפתח דיון: " + title.slice(0, 120), html: page(body, "המייל נשלח מבית המדרש ״לדעת״, כי פתחת דיון במייל."),
     text: head + "\n" + title + "\n" + link + "\n\n" + tail, ...(ref ? { inReplyTo: ref, references: ref } : {}) };
 }
+// <simcha-letter> the mazal tov mail to the one whose simcha it is (update-280, Moshe 19.12.2026): the same words as the site's card (11-home-glance.js,
+// simchaHead and simchaParts): the head "מזל טוב לר׳ <name> <occasion>" (no second "מזל טוב" when the wording already says it), under it the blessing, then a button.
+type SimchaRow = { simcha_id: string; member_id: string; name: string; email: string; text: string };
+function simchaLetter(r: SimchaRow) {
+  const t = String(r.text ?? "").trim(), i = t.search(/[.!?](\s|$)/);
+  const [occasion, wish] = i > 0 && i < t.length - 1 ? [t.slice(0, i + 1), t.slice(i + 1).trim()] : [t, ""];
+  const name = String(r.name ?? "").replace(/\s+/g, " ").trim();
+  const head = ((/מזל טוב/.test(occasion) ? "" : "מזל טוב ") + "לר׳ " + name + " " + occasion).trim();
+  const body = label(head).replace("margin:4px 0 10px;", "margin:4px 0 14px;") + (wish ? para(esc(wish), C.ink, "right") : "") + button(SITE, "לכניסה לבית המדרש");
+  return { from: FROM, to: [String(r.email).trim().toLowerCase()], subject: head.replace(/[.!?]+$/, "").slice(0, 150),
+    html: page(body, "המייל נשלח כי פורסמה באתר בשורה טובה שלך. את המיילים אפשר לכבות בעמוד הפרופיל."),
+    text: head + (wish ? "\n\n" + wish : "") + "\n\n" + SITE };
+}
+// </simcha-letter>
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 // ---------- the personal link in every mail (Moshe, 10.11.2026) ----------
@@ -484,7 +498,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "simcha"].includes(mode)) return new Response("bad mode", { status: 400 });
   // "direct" is refused without the vault key before anything else is said
   if (mode === "direct") {
     const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
@@ -639,6 +653,19 @@ Deno.serve(async (req) => {
     const bad = await deliver([await personal(topicLetter(to, String(r.name || ""), String(r.title || ""), String(r.thread), /^<[^<>\s]{3,200}>$/.test(ref) ? ref : ""), String(r.member))]);
     if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
     return Response.json({ sent: bad.length ? 0 : 1 });
+  }
+
+  // a mazal tov to the one whose simcha was announced (update-280), asked by the database (mail_call) with the vault key. simcha_claim decides who
+  // (not on Shabbat or a holiday, not a member who chose "לא לשלוח" or was removed, inside the day's 95); a refused mail goes back to the queue
+  if (mode === "simcha") {
+    const { data, error } = await sb.rpc("simcha_claim", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const rows = (data || []) as SimchaRow[];
+    if (!rows.length) return Response.json({ sent: 0 });
+    const mails = await Promise.all(rows.map((r) => personal(simchaLetter(r), r.member_id)));
+    const bad = await deliver(mails);
+    for (const i of bad) await sb.rpc("simcha_unclaim", { key: body.key || "", sid: rows[i].simcha_id });
+    return Response.json({ sent: rows.length - bad.length, failed: bad.length });
   }
 
   if (mode === "bridge") {

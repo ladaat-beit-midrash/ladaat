@@ -58,7 +58,7 @@ await t("a member's reply to it (as Gmail writes one) is still matched by mailbr
 // ---- long messages (Moshe, 11.2026): the whole function, loaded with stand-ins for Deno and its imports
 const whole = stripTypeScriptTypes(src.replace(/^import .*$/gm, ''), { mode: 'strip' }).replace('Deno.serve(', '(() => {})(');
 const env = { GMAIL_USER: ME };
-const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
+const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
 const bytesOf = (s) => Buffer.byteLength(s, 'utf8');
 const words = (n) => Array.from({ length: n }, (_, i) => 'מילה' + (i % 97)).join(' ');
 const brow = (posts) => ({ member_id: 'm', email: 'moshe@gmail.com', name: 'משה', prev: '2026-11-01', space_id: S, space_name: 'בית המדרש', space_kind: 'forum', thread_id: T, thread_title: 'מהו כבוד התורה', token: TOK, posts });
@@ -127,5 +127,18 @@ await t('weekly mail: "השבוע בבית המדרש" stands first, above the w
   assert.doesNotMatch(up.html, /השבוע בבית המדרש/);
   const none = fx.letter(who, [{ ...who, kind: 'weekly', notes: null, hot: [] }], '');
   assert.doesNotMatch(none.html, /השבוע בבית המדרש/);
+});
+await t("simcha mail: the same head as the site card, no double מזל טוב, the blessing under it, one button, escaped", async () => {
+  const r = { simcha_id: "s", member_id: "m", name: "דודי אדלר", email: " Dudi@Example.com ", text: "לרגל האירוסין. יהי רצון <b>שיזכה</b>." };
+  const m = fx.simchaLetter(r);
+  assert.equal(m.subject, "מזל טוב לר׳ דודי אדלר לרגל האירוסין");
+  assert.deepEqual(m.to, ["dudi@example.com"]);
+  assert.ok(m.html.includes("מזל טוב לר׳ דודי אדלר לרגל האירוסין.") && m.html.includes("&lt;b&gt;") && !m.html.includes("<b>שיזכה"));
+  assert.equal((m.html.match(/לכניסה לבית המדרש/g) || []).length, 1);
+  assert.match(m.text, /^מזל טוב לר׳ דודי אדלר לרגל האירוסין\.\n\nיהי רצון/);
+  const dbl = fx.simchaLetter({ ...r, text: "ברכת מזל טוב לרגל החתונה!" });
+  assert.equal(dbl.subject, "לר׳ דודי אדלר ברכת מזל טוב לרגל החתונה");
+  const old = fx.simchaLetter({ ...r, text: "" });
+  assert.equal(old.subject, "מזל טוב לר׳ דודי אדלר");
 });
 console.log(process.exitCode ? "some failed" : `all ${n} passed`);
