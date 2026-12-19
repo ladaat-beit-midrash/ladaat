@@ -351,7 +351,7 @@ const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("POST only", { status: 405 });
-  let body: { key?: string; dry?: boolean; probe?: boolean; list?: boolean; q?: string; limit?: number; read?: number; folder?: string };
+  let body: { key?: string; dry?: boolean; probe?: boolean; diag?: boolean; since?: string; list?: boolean; q?: string; limit?: number; read?: number; folder?: string };
   try { body = await req.json(); } catch { return new Response("bad json", { status: 400 }); }
   if (!GMAIL_USER || !GMAIL_PASS) return new Response("no mail account: set GMAIL_USER and GMAIL_APP_PASSWORD", { status: 500 });
   const key = body.key || "", dry = !!body.dry;
@@ -411,6 +411,60 @@ Deno.serve(async (req) => {
       } finally { lock.release(); }
     } catch (e) {
       console.error("mailbox view", String(e));
+      return Response.json({ error: String(e) }, { status: 500 });
+    } finally { try { await imap.logout(); } catch { /* closed */ } }
+  }
+  // DIAGNOSTICS, read only (EXAMINE and BODY.PEEK: nothing changes), {key, diag:true, since:"2026-12-19T22:00:00Z"}: every mail that arrived from <since> on, in All Mail, INBOX, Spam and Trash,
+  // from any sender, one line each: time, which mailbox, whether the sender is a member of the bridge or the site itself (never the address), the parts' Content-Types, the Gmail labels,
+  // and what the mail answers (In-Reply-To and References only when they are bridge mail ids; any other id as its domain). No content, no addresses. Up to 40 mails per call.
+  if (body.diag) {
+    try {
+      const from = new Date(body.since || Date.now() - 6 * 3600_000);
+      if (isNaN(from.getTime())) return Response.json({ error: "bad since" }, { status: 400 });
+      const EXAMINE = { readOnly: true }, me = GMAIL_USER.toLowerCase();
+      const bm = await sb.from("mail_bridge").select("member_id").eq("enabled", true);
+      const memberMails = new Set<string>();
+      const ids = ((bm.data || []) as { member_id: string }[]).map((x) => x.member_id);
+      if (ids.length) for (const x of ((await sb.from("profiles").select("email").in("id", ids)).data || []) as { email: string }[]) memberMails.add(String(x.email || "").toLowerCase());
+      const boxes = ((await imap.list()) as { path: string; specialUse?: string }[]);
+      const pick = (use: string, fallback: string) => boxes.find((b) => b.specialUse === use)?.path || fallback;
+      const targets: [string, string][] = [["all", pick("\\All", "[Gmail]/All Mail")], ["inbox", "INBOX"], ["spam", pick("\\Junk", "[Gmail]/Spam")], ["trash", pick("\\Trash", "[Gmail]/Trash")]];
+      const idInfo = (v: string) => (/^<bridge\.m\./.test(v) ? v : v ? "(other)@" + (v.split("@")[1] || "?").replace(/[>\s].*$/, "").slice(0, 60) : "");
+      const out: Record<string, unknown>[] = []; let looked = 0;
+      for (const [name, path] of targets) {
+        let lock;
+        try { lock = await imap.getMailboxLock(path, EXAMINE); } catch (e) { out.push({ mailbox: name, error: String(e).slice(0, 100) }); continue; }
+        try {
+          const found = (await imap.search({ since: from }, { uid: true })) || [];
+          const list: { uid: number; at: number; mine: boolean; member: boolean; labels: string[]; flags: string[]; size: number }[] = [];
+          if (found.length) for await (const m of imap.fetch(found.slice(-80), { uid: true, envelope: true, internalDate: true, labels: true, flags: true, size: true }, { uid: true })) {
+            const at = new Date((m as { internalDate?: Date | string }).internalDate || m.envelope?.date || 0).getTime();
+            if (!(at >= from.getTime())) continue;
+            const f = ((m.envelope?.from || [])[0]?.address || "").toLowerCase();
+            list.push({ uid: m.uid, at, mine: f === me, member: memberMails.has(f), labels: [...(((m as { labels?: Set<string> }).labels) || [])].slice(0, 12).map(String), flags: [...((m.flags as Set<string>) || [])].slice(0, 8), size: m.size || 0 });
+          }
+          for (const c of list.sort((a, b) => a.at - b.at)) {
+            const row: Record<string, unknown> = { mailbox: name, at: new Date(c.at).toISOString(), site: c.mine, bridgeMember: c.member, labels: c.labels, flags: c.flags, size: c.size };
+            if (looked < 40 && c.size <= MAX_RAW) {
+              looked++;
+              const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
+              const raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+              if (raw) {
+                const cut = raw.search(/\r?\n\r?\n/), h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+                row.types = partTypes(raw); row.reaction = reactionPart(raw).found;
+                row.irt = idInfo(((h.get("in-reply-to") || [""])[0].match(/<[^<>\s]+>/) || [""])[0]);
+                row.refs = (h.get("references") || []).flatMap((x) => x.match(/<[^<>\s]+>/g) || []).map(idInfo).filter(Boolean).slice(-6);
+                row.msgid = idInfo(((h.get("message-id") || [""])[0].match(/<[^<>\s]+>/) || [""])[0]);
+                row.auto = automatic(h, GMAIL_USER) || undefined;
+              }
+            }
+            out.push(row);
+          }
+        } finally { lock.release(); }
+      }
+      return Response.json({ diag: true, since: from.toISOString(), count: out.length, mails: out });
+    } catch (e) {
+      console.error("diag", String(e));
       return Response.json({ error: String(e) }, { status: 500 });
     } finally { try { await imap.logout(); } catch { /* closed */ } }
   }
