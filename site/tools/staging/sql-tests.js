@@ -555,6 +555,85 @@ const T82 = {
   },
 };
 
+// ---------- update-280: the mazal tov mail to the one whose simcha it is (queue, who gets it, Shabbat, the day's count, a refused mail) ----------
+const K280 = "(select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key')", S280 = "00000000-0000-4000-8000-0000000f2801", W280 = "00000000-0000-4000-8000-0000000f2802";
+const TODAY280 = "(now() at time zone 'Asia/Jerusalem')::date";
+// one scenario, always rolled back: B has an address and no "לא לשלוח"; the day's count and the quiet windows are cleared; `setup` changes the world,
+// a simcha for B is announced by the management, then `after` runs (each claim in `after` is written as: insert into res select simcha_claim(...))
+const scen280 = (setup, after = "") => sql(STAGING, `begin; update profiles set email = 'sm280-b@example.com', prefs = coalesce(prefs, '{}'::jsonb) - 'freq' where id = '${B}';
+  delete from quiet_windows where now() between starts - interval '1 day' and ends + interval '1 day'; delete from mail_count where day = ${TODAY280}; delete from simchas where id in ('${S280}', '${W280}'); ${setup}
+  insert into simchas (id, member_id, kind, text, created_by) values ('${S280}', '${B}', 'wedding', 'לרגל החתונה. יהי רצון שיזכה לבנות בית נאמן בישראל.', '${A}');
+  create temp table res (c jsonb) on commit drop; ${after || `insert into res select public.simcha_claim(${K280})`};
+  select (select coalesce(sum(jsonb_array_length(c)), 0)::int from res) claimed, (select c->0->>'email' from res order by jsonb_array_length(c) desc limit 1) email,
+    (select c->0->>'name' from res order by jsonb_array_length(c) desc limit 1) name, (select state from simcha_mails where simcha_id = '${S280}') state, (select why from simcha_mails where simcha_id = '${S280}') why,
+    (select tries from simcha_mails where simcha_id = '${S280}') tries, (select n from mail_count where day = ${TODAY280}) used; rollback;`)
+  .then((r) => (Array.isArray(r) && Array.isArray(r[0]) ? r[r.length - 1][0] : r[0])).catch((e) => ({ error: e.message.slice(0, 250) }));
+const T280 = {
+  "הטבלה והפונקציות סגורות: חבר, מנהל ואורח לא קוראים ולא מריצים": async () => {
+    const out = [];
+    for (const [who, role] of [[C, "authenticated"], [A, "authenticated"], [null, "anon"]]) {
+      for (const stmt of ["select * from public.simcha_mails", `select public.simcha_claim(${K280})`, `select public.simcha_unclaim(${K280}, '${S280}')`]) {
+        const r = await sql(STAGING, `begin; ${who ? `select set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true);` : ""} set local role ${role}; ${stmt}; rollback;`).then(() => "פתוח").catch((e) => /permission denied/i.test(e.message) ? "סגור" : e.message.slice(0, 120));
+        out.push(r);
+      }
+    }
+    return out.every((x) => x === "סגור") || JSON.stringify(out);
+  },
+  "מפתח לא נכון נדחה": async () => {
+    const r = await sql(STAGING, `select public.simcha_claim('לא-המפתח')`).then(() => "עבר").catch((e) => e.message);
+    return /bad key/.test(r) || r.slice(0, 200);
+  },
+  "שמחה חדשה נכנסת לתור, ברכת הצטרפות (welcome) לא": async () => {
+    const r = await sql(STAGING, `begin; delete from simchas where id in ('${S280}', '${W280}');
+      insert into simchas (id, member_id, kind, text, created_by) values ('${S280}', '${B}', 'wedding', 'לרגל החתונה.', '${A}'), ('${W280}', '${C}', 'welcome', '', '${C}');
+      select (select count(*)::int from simcha_mails where simcha_id = '${S280}' and state = 'pending' and member_id = '${B}') q, (select count(*)::int from simcha_mails where simcha_id = '${W280}') w; rollback;`)
+      .then((x) => (Array.isArray(x[0]) ? x[x.length - 1][0] : x[0])).catch((e) => ({ error: e.message.slice(0, 200) }));
+    return (r.q === 1 && r.w === 0) || JSON.stringify(r);
+  },
+  "בעל השמחה מקבל מייל אחד לכתובת שלו, עם שמו ונוסח השמחה, וזה נספר במכסה": async () => {
+    const r = await scen280("");
+    return (r.claimed === 1 && r.email === "sm280-b@example.com" && r.name && r.state === "sent" && r.used === 1) || JSON.stringify(r);
+  },
+  "מייל אחד לשמחה: משיכה שנייה ועריכת השמחה לא שולחות שוב": async () => {
+    const r = await scen280("", `insert into res select public.simcha_claim(${K280}); update simchas set text = 'לרגל החתונה. נערך.' where id = '${S280}'; insert into res select public.simcha_claim(${K280}); insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 1 && r.used === 1 && r.state === "sent") || JSON.stringify(r);
+  },
+  "מי שביטל מיילים (״לא לשלוח״) לא מקבל": async () => {
+    const r = await scen280("", `update profiles set prefs = jsonb_set(coalesce(prefs, '{}'::jsonb), '{freq}', '"off"') where id = '${B}'; insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "skipped" && r.why === "optout" && !r.used) || JSON.stringify(r);
+  },
+  "חבר שהוסר לא מקבל": async () => {
+    const r = await scen280("", `update profiles set removed_at = now() where id = '${B}'; insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "skipped" && r.why === "removed") || JSON.stringify(r);
+  },
+  "כתובת לא תקינה (או .invalid) לא מקבלת": async () => {
+    const r = await scen280("", `update profiles set email = 'demo@ladaat.invalid' where id = '${B}'; insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "skipped" && r.why === "noaddr") || JSON.stringify(r);
+  },
+  "בשבת וחג לא נשלח, והשמחה נשארת בתור עד המוצאי": async () => {
+    const r = await scen280("", `insert into quiet_windows (starts, ends, kind) values (now() - interval '1 hour', now() + interval '1 hour', 'shabbat'); insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "pending" && !r.used) || JSON.stringify(r);
+  },
+  "מכסת היום מלאה: לא נשלח, נשארת בתור": async () => {
+    const r = await scen280("", `insert into mail_count (day, n) values (${TODAY280}, 95) on conflict (day) do update set n = 95; insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "pending" && r.used === 95) || JSON.stringify(r);
+  },
+  "שמחה ישנה מ-3 ימים בתור לא נשלחת": async () => {
+    const r = await scen280("", `update simcha_mails set queued_at = now() - interval '4 days' where simcha_id = '${S280}'; insert into res select public.simcha_claim(${K280})`);
+    return (r.claimed === 0 && r.state === "skipped" && r.why === "stale") || JSON.stringify(r);
+  },
+  "מייל שנדחה חוזר לתור והמכסה חוזרת; אחרי שלושה ניסיונות מדולג": async () => {
+    const one = await scen280("", `insert into res select public.simcha_claim(${K280}); select public.simcha_unclaim(${K280}, '${S280}')`);
+    const three = await scen280("", `insert into res select public.simcha_claim(${K280}); select public.simcha_unclaim(${K280}, '${S280}'); insert into res select public.simcha_claim(${K280}); select public.simcha_unclaim(${K280}, '${S280}'); insert into res select public.simcha_claim(${K280}); select public.simcha_unclaim(${K280}, '${S280}')`);
+    return (one.state === "pending" && one.tries === 1 && one.used === 0 && three.state === "skipped" && three.why === "failed" && three.used === 0) || JSON.stringify([one, three]);
+  },
+  "מחיקת השמחה לפני השליחה מוחקת את שורת התור": async () => {
+    const r = await sql(STAGING, `begin; delete from simchas where id = '${S280}'; insert into simchas (id, member_id, kind, text, created_by) values ('${S280}', '${B}', 'other', 'x.', '${A}'); delete from simchas where id = '${S280}';
+      select (select count(*)::int from simcha_mails where simcha_id = '${S280}') n; rollback;`).then((x) => (Array.isArray(x[0]) ? x[x.length - 1][0] : x[0])).catch((e) => ({ error: e.message.slice(0, 200) }));
+    return r.n === 0 || JSON.stringify(r);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -821,6 +900,17 @@ async function reapplyAll(label) {
     console.log("update-279 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T279);
   }
+  else if (which === "280") {
+    await sql(STAGING, file("update-280.sql"));
+    console.log("update-280 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T280);
+    await sql(STAGING, file("update-280-revert.sql"));
+    const [now] = await sql(STAGING, `select to_regclass('public.simcha_mails') is not null tbl, to_regprocedure('public.simcha_claim(text)') is not null fn, to_regprocedure('public.simcha_unclaim(text,uuid)') is not null fn2, exists (select 1 from pg_trigger where tgname = 'simcha_mail_queue' and not tgisinternal) trg`);
+    if (now.tbl || now.fn || now.fn2 || now.trg) { bad++; console.log("נכשל  קובץ ההחזרה השאיר: " + JSON.stringify(now)); } else console.log("עובר  קובץ ההחזרה מסיר את התור, הפונקציות והטריגר");
+    await sql(STAGING, file("update-280.sql")); await sql(STAGING, file("update-280.sql"));
+    console.log("update-280 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T280);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -840,7 +930,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
