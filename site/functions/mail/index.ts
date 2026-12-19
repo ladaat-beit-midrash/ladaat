@@ -683,7 +683,9 @@ Deno.serve(async (req) => {
     if (!r?.ok) return reply(r?.why === "quiet" ? { error: "עכשיו שבת או חג, ואין שולחים מיילים.", quiet: true } : { error: "המכסה של היום נגמרה", remaining: r?.room ?? 0 }, 409);
     if (dry) return reply({ ok: true, dry: true, remaining: r.room });
     const { data: mem } = await sb.from("profiles").select("id").eq("email", to).is("removed_at", null).maybeSingle();
-    const bad = await deliver([await personal(noticeLetter(to, subject, text, link), mem?.id)]);
+    // a member's extra sign-in address (update-281) gets the member's own link too, so the site opens signed in (Moshe 19.12.2026)
+    const { data: alt } = mem?.id ? { data: null } : await sb.from("login_emails").select("member_id").eq("email", to).maybeSingle();
+    const bad = await deliver([await personal(noticeLetter(to, subject, text, link), mem?.id || alt?.member_id)]);
     if (bad.length) await sb.rpc("notice_refund", { cnt: 1 });
     await sb.from("admin_log").insert({ by_member: ad.id, text: (bad.length ? "מייל ישיר נכשל" : "נשלח מייל ישיר") + " ל-" + to + ": ״" + subject.slice(0, 120) + "״" });
     return reply(bad.length ? { error: "השליחה נכשלה", sent: 0 } : { ok: true, sent: 1, remaining: r.room });
