@@ -302,10 +302,10 @@ function bridgeLetters(r: BridgeRow) {
 // <reaction> update-282: Gmail's emoji reaction (developers.google.com/workspace/gmail/reactions/format): a mail that answers the reacted mail (In-Reply-To = its
 // Message-ID, one id) with a MIME part text/vnd.google.email-reaction+json {"emoji":"👍","version":1}, between the text/plain and the text/html fallbacks
 // that other mail programs show. The reaction's sender is the site's mailbox; the reacting member's name is in the display name and in the fallback.
-type ReactRow = { post_id: string; reactor: string; recipient: string; emoji: string; msgid: string; subject: string; email: string; reactor_name: string; author_name: string; snippet: string };
+type ReactRow = { post_id: string; reactor: string; recipient: string; emoji: string; msgid: string; subject: string; email: string; reactor_name: string; author_name: string; snippet: string; own?: boolean };   // own (update-284): the mark is on the message the recipient wrote himself, by mail
 function reactionLetter(r: ReactRow) {
   const who = (r.reactor_name || "חבר").replace(/["<>\r\n]/g, " ").trim().slice(0, 60) || "חבר";
-  const line = `${who} סימן ${r.emoji} על ההודעה של ${r.author_name}`;
+  const line = r.own ? `${who} סימן ${r.emoji} על ההודעה שלך` : `${who} סימן ${r.emoji} על ההודעה של ${r.author_name}`;
   const quote = r.snippet ? `״${r.snippet}${r.snippet.length >= 120 ? "…" : ""}״` : "";
   const html = page(para(esc(line) + ":") + (quote ? para(esc(quote), C.muted) : "") + button(SITE, "לכניסה לבית המדרש"), "הסימון נשלח בגשר המייל של בית המדרש ״לדעת״.");
   const text = [line + ":", quote, "", SITE].filter((x, i) => x || i === 2).join("\n");

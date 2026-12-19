@@ -124,6 +124,18 @@ await t('react: the reaction mail goes out with no Reply-To, answers the one mai
   const hd = head(raw);
   assert.equal(hd.has('reply-to'), false); assert.equal(hd.get('in-reply-to')[0], '<bridge.m.1@ladaat.bridge>'); assert.ok(raw.includes('text/vnd.google.email-reaction+json'));
 });
+await t('react (update-284): a mark on the message the recipient wrote by mail says "על ההודעה שלך", no Reply-To, answers his own mail; an old row without own still reads as before', async () => {
+  const base = { post_id: 'p', reactor: 'a', recipient: 'b', emoji: '🙏', msgid: '<CAF-own-1@mail.gmail.com>', subject: 'מהו כבוד התורה', email: 'moshe@gmail.com', reactor_name: 'דוד', author_name: 'משה', snippet: 'שלום' };
+  const r = fx.reactionLetter({ ...base, own: true });
+  assert.match(r.text, /דוד סימן 🙏 על ההודעה שלך/); assert.doesNotMatch(r.text, /על ההודעה של(\s|$)/); assert.ok(r.html.includes('על ההודעה שלך'));
+  assert.equal(r.inReplyTo, '<CAF-own-1@mail.gmail.com>'); assert.equal(r.references, '<CAF-own-1@mail.gmail.com>'); assert.equal(r.replyTo, undefined);
+  assert.ok(r.alternatives[0].contentType.startsWith('text/vnd.google.email-reaction+json') && JSON.parse(r.alternatives[0].content).emoji === '🙏');
+  const raw = await new Promise((ok, no) => nodemailer.createTransport({ streamTransport: true, buffer: true, newline: '\r\n' })
+    .sendMail({ from: r.from, to: r.to[0], subject: r.subject, text: r.text, alternatives: r.alternatives, inReplyTo: r.inReplyTo, references: r.references }, (e, i) => e ? no(e) : ok(i.message.toString('utf8'))));
+  const hd = head(raw); assert.equal(hd.has('reply-to'), false); assert.equal(hd.get('in-reply-to')[0], '<CAF-own-1@mail.gmail.com>'); assert.ok(raw.includes('text/vnd.google.email-reaction+json'));
+  const old = fx.reactionLetter(base);   // the SQL of update-282, no own
+  assert.match(old.text, /על ההודעה של משה/);
+});
 await t('weekly mail: "השבוע בבית המדרש" stands first, above the week\'s discussions; an updates mail never shows it', async () => {
   const who = { member_id: 'm', email: 'a@b.c', name: 'משה', title: '', prev: null };
   const wk = fx.letter(who, [{ ...who, kind: 'weekly', notes: null, hot: [{ t: 't1', title: 'הלכות שבת', n: 4 }] }], 'השבוע עסקו הלומדים בהלכות שבת & ב"כבוד התורה".');
