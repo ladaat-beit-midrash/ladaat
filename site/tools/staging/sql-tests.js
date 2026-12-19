@@ -762,6 +762,29 @@ const T283 = {
   },
 };
 
+// update-284: the own-mail table and the two functions it touches. The behaviour (a real post by mail, a mark on it, the rules) is site/tools/staging/bridge-own-test.js.
+const T284 = {
+  "הטבלה קיימת וסגורה לחברים (RLS בלי כללים)": async () => {
+    const r = await sql(STAGING, `select c.relrowsecurity, (select count(*)::int from pg_policies p where p.tablename = c.relname) pol from pg_class c where c.relname = 'bridge_own_mails' and c.relnamespace = 'public'::regnamespace`);
+    return (r.length === 1 && r[0].relrowsecurity && r[0].pol === 0) || JSON.stringify(r);
+  },
+  "bridge_post ו-bridge_react_claim רק לשרת": async () => {
+    for (const f of ["bridge_post(text, text, text, text, text, boolean)", "bridge_react_claim(text)"]) {
+      const [x] = await sql(STAGING, `select has_function_privilege('authenticated', 'public.${f}', 'execute') a, has_function_privilege('anon', 'public.${f}', 'execute') b, has_function_privilege('service_role', 'public.${f}', 'execute') c`);
+      if (x.a || x.b || !x.c) return f + " " + JSON.stringify(x);
+    }
+    return true;
+  },
+  "מפתח לא נכון: bridge_react_claim ו-bridge_post מסרבות": async () => {
+    for (const c of ["public.bridge_react_claim('x')", "public.bridge_post('x', 't', 'a@b.c', '<a@b>', 'x')"]) { const r = await as(null, `select ${c}`, "select 1"); if (!r.error || !/bad key/.test(r.error)) return c + " " + JSON.stringify(r); }
+    return true;
+  },
+  "bridge_react_claim מחזירה את העמודה own, ו-bridge_post רושמת ל-bridge_own_mails": async () => {
+    const [x] = await sql(STAGING, `select pg_get_function_result('public.bridge_react_claim(text)'::regprocedure) like '%own boolean%' a, pg_get_functiondef('public.bridge_post(text,text,text,text,text,boolean)'::regprocedure) like '%bridge_own_mails%' b`);
+    return (x.a && x.b) || JSON.stringify(x);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -1051,6 +1074,7 @@ async function reapplyAll(label) {
     bad += await runAll(T281);
   }
   else if (which === "282") {
+    await sql(STAGING, NOCRON(file("update-284-revert.sql")));   // 284 (if it is on staging) changes bridge_react_claim's return type: 282 cannot be laid over it
     await sql(STAGING, NOCRON(file("update-282.sql")));
     console.log("update-282 הורץ על פרויקט הבדיקה");
     bad += await runAll(T282);
@@ -1072,6 +1096,21 @@ async function reapplyAll(label) {
     await sql(STAGING, file("update-283.sql")); await sql(STAGING, file("update-283.sql"));
     console.log("update-283 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T283);
+  }
+  else if (which === "284") {
+    // 284 stands on 282 (bridge_mails, bridge_react_sent), 283 is not needed. 282 is installed first, as the live site has it
+    await sql(STAGING, NOCRON(file("update-284-revert.sql")));   // a clean start: 282 cannot be laid over a staging that already holds 284
+    await sql(STAGING, NOCRON(file("update-282.sql")));
+    await sql(STAGING, NOCRON(file("update-284.sql")));
+    console.log("update-282 ו-284 הורצו על פרויקט הבדיקה");
+    bad += await runAll(T284);
+    await sql(STAGING, NOCRON(file("update-284-revert.sql")));
+    const [gone] = await sql(STAGING, `select to_regclass('public.bridge_own_mails') is not null t, pg_get_functiondef('public.bridge_post(text,text,text,text,text,boolean)'::regprocedure) like '%bridge_own_mails%' bp,
+      pg_get_function_result('public.bridge_react_claim(text)'::regprocedure) like '%own boolean%' own, to_regclass('public.bridge_mails') is not null still`);
+    if (gone.t || gone.bp || gone.own || !gone.still) { bad++; console.log("נכשל  קובץ ההחזרה לא החזיר: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה הסיר את הטבלה, החזיר את bridge_post ל-159 ואת bridge_react_claim ל-282, ולא נגע ב-bridge_mails");
+    await sql(STAGING, NOCRON(file("update-284.sql"))); await sql(STAGING, NOCRON(file("update-284.sql")));
+    console.log("update-284 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T284);
   }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
