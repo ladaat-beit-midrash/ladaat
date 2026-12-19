@@ -116,6 +116,13 @@ await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To and 
   const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
   for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.equal(hd.has('reply-to'), false); assert.ok(!hd.get('from')[0].includes('+')); }
 });
+await t('bridge: the footer tells how to mark a post by an emoji reply (update-284), in the html and in the text of every part', async () => {
+  const sentence = 'לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.';
+  const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
+  assert.ok(ms.length >= 2);
+  for (const m of ms) { assert.ok(m.html.includes(sentence)); assert.ok(m.text.includes(sentence)); assert.ok(m.html.indexOf('כדי להשיב') < m.html.indexOf(sentence)); }
+  assert.ok(fx.bridgeLetters(brow([post(10, 'לוי')]))[0].html.includes(sentence));
+});
 await t('react: the reaction mail goes out with no Reply-To, answers the one mail, and carries the reaction part', async () => {
   const r = fx.reactionLetter({ post_id: 'p', reactor: 'a', recipient: 'b', emoji: '👍', msgid: '<bridge.m.1@ladaat.bridge>', subject: 'מהו כבוד התורה · לדעת', email: 'moshe@gmail.com', reactor_name: 'דוד', author_name: 'לוי', snippet: 'שלום' });
   assert.equal(r.replyTo, undefined);

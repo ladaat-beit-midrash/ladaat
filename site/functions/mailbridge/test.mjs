@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, emojiOnly };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -200,6 +200,38 @@ t("replyRefs and judge with a token found by the database", () => {
   // an old mail (a personal address in To) keeps working as before, and its own token wins over the database's
   const other = "c".repeat(64);
   assert.equal(m.judge(mail(), ME, other).token, TOK);
+});
+// ---- a reply that is only an emoji (update-284) ----
+t("emoji-only reply: one of the nine marks, alone or repeated, after the quote and the signature are cut", () => {
+  const plain = (o = {}) => mail({ to: `"לדעת" <${ME}>`, ...o });
+  const em = (body, o = {}) => m.judge(plain({ body, ...o }), ME, TOK).emoji;
+  for (const e of ["\u{1F44D}", "\u{1F64F}", "\u{1F4A1}", "\u2764\uFE0F", "\u{1F62E}", "\u{1F4AA}", "\u{1F60A}", "\u{1F622}", "\u{1F91D}"]) assert.equal(em(e), e, e);
+  assert.equal(em("\u2764"), "\u2764\uFE0F");                                   // a plain heart is the heart with its emoji presentation
+  assert.equal(em("\u{1F44D}\u{1F3FD}"), "\u{1F44D}");                             // skin tone is cut
+  assert.equal(em("\u{1F44D}\u{1F44D}\u{1F44D}"), "\u{1F44D}");                       // a repeat of the same emoji
+  assert.equal(em("  \n\u{1F44D} \n\n"), "\u{1F44D}");                           // spaces and empty lines
+  assert.equal(em("\u{1F44D}\r\n\r\n-- \r\nמשה"), "\u{1F44D}");                     // a signature
+  assert.equal(em("\u{1F44D}\r\n\r\nOn Sat, Dec 20, 2026 at 9:00 AM לדעת <" + ME + "> wrote:\r\n> הודעה\r\n> עוד"), "\u{1F44D}");   // the quote (English)
+  assert.equal(em("\u2764\uFE0F\r\n\r\nבתאריך יום א׳ 20 בדצמ׳ 2026 ב-9:00 מאת לדעת <" + ME + "> כתב:\r\n> הודעה"), "\u2764\uFE0F");   // the quote (Hebrew)
+  assert.equal(em("\u{1F44D}\r\n\r\nנשלח מה-iPhone שלי"), "\u{1F44D}");
+  assert.equal(em("> הודעה מצוטטת\r\n\u{1F44D}"), "\u{1F44D}");                     // a line quoted above the reply
+  // not a mark: an emoji the site has not, two different ones, text beside it, and an ordinary reply, all posted as a reply as today
+  assert.equal(em("\u{1F984}"), null); assert.equal(em("\u{1F525}"), null); assert.equal(em("\u{1F44E}"), null);
+  assert.equal(em("\u{1F44D}\u2764\uFE0F"), null); assert.equal(em("\u{1F44D}\u{1F44D}\u{1F64F}"), null);
+  assert.equal(em("\u{1F44D} תודה"), null); assert.equal(em("תודה \u{1F44D}"), null); assert.equal(em("\u{1F44D}!"), null); assert.equal(em("1\u{1F44D}"), null);
+  assert.equal(em("שלום וברכה"), null); assert.equal(em("\u{1F44D}\n\u{1F4AA}\nתודה"), null);
+  assert.equal(em("\u{1F44D}".repeat(40)), null);                                  // too long to be one mark
+  // the emoji reply is judged like any reply: an unauthenticated or automatic sender is refused, and the site's own mail never comes back
+  assert.equal(m.judge(plain({ body: "\u{1F44D}", auth: "" }), ME, TOK).skip, "אין תוצאות אימות");
+  assert.equal(m.judge(plain({ body: "\u{1F44D}", extra: "Auto-Submitted: auto-replied\r\n" }), ME, TOK).skip, "מענה אוטומטי");
+  assert.equal(m.judge(plain({ body: "\u{1F44D}", from: `"לדעת" <${ME}>` }), ME, TOK).skip, "שולח אוטומטי");
+  // an old mail (a personal address): the same
+  assert.equal(m.judge(mail({ body: "\u{1F44D}" }), ME).emoji, "\u{1F44D}");
+  // base64 and quoted-printable bodies
+  assert.equal(m.judge(plain({ enc: "Content-Transfer-Encoding: base64\r\n", body: Buffer.from("\u{1F44D}", "utf8").toString("base64") }), ME, TOK).emoji, "\u{1F44D}");
+  assert.equal(m.judge(plain({ enc: "Content-Transfer-Encoding: quoted-printable\r\n", body: "=F0=9F=91=8D" }), ME, TOK).emoji, "\u{1F44D}");
+  // an ordinary reply carries emoji: null
+  assert.equal(m.judge(plain(), ME, TOK).emoji, null);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
