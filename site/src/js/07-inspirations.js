@@ -230,9 +230,32 @@
   // ---------- "נדון השבוע" (Moshe 15.12.2026, 28e28498, proposal ב): every member may propose an open discussion once a week, the numbers decide.
   // Kept by update-272 (week_proposals, only through week_propose and week_proposals). From WP_MIN different members the most proposed discussion
   // of the week stands on the personal page. The button is in the discussion's own line, before "שמירה"
-  var WP = { map: null, at: 0, busy: false }, WP_MIN = 3;
+  // e54f44a5 (Yossi 19.12.2026, "לא עובד אופליין"): with no connection a proposal waits in this page (WP.q: thread -> on/off, shown at once) and goes by itself
+  // when the connection returns; the call is the same either way, and it sets the state it names, so sending it late is harmless
+  var WP = { map: null, at: 0, busy: false, q: {}, flushing: false }, WP_MIN = 3;
+  function wpOffline() { return (typeof navigator !== "undefined" && navigator.onLine === false) || !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
+  function wpFlush() {
+    var ids = Object.keys(WP.q);
+    if (!ids.length || WP.flushing || wpOffline() || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    WP.flushing = true;
+    Promise.all(ids.map(function (id) {
+      var on = WP.q[id];
+      return window.LADAAT_DB.client.rpc("week_propose", { t: id, on_: on }).then(function (r) {
+        if (r && r.error) { if (WP.q[id] === on) delete WP.q[id]; return false; }   // refused by the database (a second one in the week...): not sent again
+        if (WP.q[id] === on) delete WP.q[id];
+        return true;
+      }, function () { return null; });
+    })).then(function (res) {
+      WP.flushing = false;
+      if (res.some(function (x) { return x === true; })) toast("ההצעה נשלחה");
+      else if (res.some(function (x) { return x === false; })) toast("ההצעה לא נשמרה");
+      wpLoad(true);
+    });
+  }
+  window.addEventListener("online", function () { setTimeout(wpFlush, 600); });
   function wpLoad(force) {
     if (!LIVE || !state.me || WP.busy || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    wpFlush();
     if (!force && WP.at && Date.now() - WP.at < 60000) return;
     WP.busy = true;
     window.LADAAT_DB.client.rpc("week_proposals").then(function (r) {
@@ -246,15 +269,16 @@
     var sp = space(t.spaceId);
     if (!LIVE || !state.me || t.kind === "inspiration" || !sp || !sp.public || sp.kind !== "forum" || t.deleted) return null;
     wpLoad(false);
-    var x = (WP.map || {})[t.id] || { n: 0, mine: false };
+    var x0 = (WP.map || {})[t.id] || { n: 0, mine: false }, qd = WP.q[t.id], x = qd === undefined || qd === x0.mine ? x0 : { n: Math.max(0, x0.n + (qd ? 1 : -1)), mine: qd };
     return h("button", { class: "act week-btn", type: "button", "aria-pressed": x.mine ? "true" : "false",
       title: "כל חבר מציע פעם אחת בשבוע. הדיון שהכי הרבה חברים הציעו, מ-" + WP_MIN + " מציעים ומעלה, עולה לדף האישי כ״נדון השבוע״",
       onclick: function () {
         var on = !x.mine;
+        if (wpOffline()) { WP.q[t.id] = on; toast("אין חיבור כרגע. ההצעה תישלח כשהחיבור יחזור."); renderMain(); return; }
         window.LADAAT_DB.client.rpc("week_propose", { t: t.id, on_: on }).then(function (r) {
           if (r && r.error) { toast("לא נשמר"); return; }
           toast(on ? "ההצעה נשמרה" : "ההצעה בוטלה"); wpLoad(true);
-        }, function () { toast("לא נשמר"); });
+        }, function () { WP.q[t.id] = on; toast("אין חיבור כרגע. ההצעה תישלח כשהחיבור יחזור."); renderMain(); });
       } }, icon("star"), x.mine ? "הצעת כנדון השבוע" : "הצעה לנדון השבוע", x.n ? h("span", { class: "wk-n", text: " · " + x.n }) : null);
   }
   function weekDiscussedStrip() {

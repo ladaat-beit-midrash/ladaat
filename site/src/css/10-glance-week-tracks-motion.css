@@ -65,6 +65,9 @@
   font-family: var(--f-display); font-size: 1.04rem; line-height: 1.75; color: var(--ink); }
 .cw-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .86rem; color: var(--muted); }
 .cw-n { color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-weight: 600; }
+.cw-item { display: flex; flex-direction: column; gap: 10px; }
+.cw-item + .cw-item { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--accent) 10%, transparent); }
+.cw-more { align-self: flex-start; }
 /* TRACKS (off by default): a group's study track at the top of its forum; the bar in blue, where the pace would have the group as a fine gold mark */
 .trk-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
 .trk { display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: var(--r-m);

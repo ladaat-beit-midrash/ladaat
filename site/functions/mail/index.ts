@@ -17,6 +17,8 @@ const FROM = GMAIL_USER ? `"לדעת" <${GMAIL_USER}>` : "לדעת <onboarding@r
 // the "לדעת" wordmark with the motto (an image, since mail clients don't load Suez One or Noto Rashi Hebrew)
 const C = { night: "#0c2230", page: "#ffffff", line: "#d3dde1", ink: "#14202b", muted: "#55636d", accent: "#17325c", orn: "#3d6a96" };
 const BG = SITE + "media/landscape-1.jpg?v=2", BRAND = SITE + "media/mail-brand.png?v=1";
+// the landscape as a strip at the head of the white page: Gmail drops a background image, a plain picture it shows (Moshe 19.12.2026)
+const BANNER = SITE + "media/mail-banner.jpg?v=1";
 const SERIF = "'Frank Ruhl Libre','David Libre','David','Times New Roman',serif";
 const SANS = "Assistant,'Segoe UI',Heebo,Arial,sans-serif";
 
@@ -321,15 +323,16 @@ function reportLetter(r: { email: string; name: string; data: Record<string, unk
 }
 
 // the entry page's landscape, the white page with its hairline frame, the wordmark, then the content
-function page(inner: string, foot: string) {
+function page(inner: string, foot: string, banner = false) {
   return `<!doctype html><html dir="rtl" lang="he"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
 <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:${C.page};">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.night}" background="${BG}" style="background:${C.night} url('${BG}') center center / cover no-repeat;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.night}" background="${BG}" style="background-color:${C.night};background-image:url('${BG}');background-position:center center;background-size:cover;background-repeat:no-repeat;">
 <tr><td class="scene" align="center" style="padding:48px 24px 44px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="rtl" style="max-width:680px;background:${C.page};border-radius:10px;box-shadow:0 30px 80px rgba(0,10,20,.45);">
+${banner ? `<tr><td style="padding:0;line-height:0;font-size:0;"><img src="${BANNER}" width="680" alt="" style="display:block;width:100%;max-width:680px;height:auto;border:0;border-radius:10px 10px 0 0;"></td></tr>` : ""}
 <tr><td style="padding:12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:6px;">
 <tr><td class="frame" style="padding:38px 48px 32px;text-align:right;direction:rtl;">
@@ -353,7 +356,7 @@ function noticeLetter(to: string, subject: string, text: string, link = "") {
     }
     return out + esc(line.slice(last));
   }).join("<br>"), C.ink, "justify")).join("");
-  return { from: FROM, to: [to], subject, html: page(body + (link ? button(link, "לצפייה") : ""), "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״."),
+  return { from: FROM, to: [to], subject, html: page(body + (link ? button(link, "לצפייה") : ""), "המייל נשלח מטעם הנהלת בית המדרש ״לדעת״.", true),
     text: String(text) + (link ? "\n\n" + link : "") };
 }
 // the confirmation of a discussion opened by mail (update-267): the title, and a link to it, as an answer to the member's own mail

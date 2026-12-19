@@ -169,7 +169,7 @@
         h("span", { class: "chip lock" }, "גלוי רק להנהלת בית המדרש")),
       h("p", { class: "muted", style: "margin:0" }, "כאן רואים מי חבר באיזה מרחב ועד כמה הוא פעיל. תוכן ההודעות במרחבים פרטיים לא מוצג כאן."),
       h("div", { class: "stats" },
-        stat(state.users.length, "חברים ברשת"),
+        stat(houseCount(), "חברים ברשת"),
         stat(active, "פעילים ב-30 הימים האחרונים"),
         stat(privCount, "פורומים וצ'אטים פרטיים"),
         stat(msgs30, "הודעות ב-30 הימים האחרונים")),

@@ -3052,6 +3052,9 @@ html #side .chats-line h3 .chats-link { padding-inline-start: 19px !important; }
   font-family: var(--f-display); font-size: 1.04rem; line-height: 1.75; color: var(--ink); }
 .cw-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .86rem; color: var(--muted); }
 .cw-n { color: color-mix(in srgb, var(--pres-gold) 72%, var(--ink)); font-weight: 600; }
+.cw-item { display: flex; flex-direction: column; gap: 10px; }
+.cw-item + .cw-item { padding-top: 14px; border-top: 1px solid color-mix(in srgb, var(--accent) 10%, transparent); }
+.cw-more { align-self: flex-start; }
 /* TRACKS (off by default): a group's study track at the top of its forum; the bar in blue, where the pace would have the group as a fine gold mark */
 .trk-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0 0 14px; }
 .trk { display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: var(--r-m);
@@ -6470,6 +6473,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // "באתר עכשיו", the @ list, the pickers of people). The management sees him, with a small mark; he himself is never told, and sees himself as always.
   // u.hidden is set for a member only by the database: the management reads it from profile_private(), anyone else from hidden_ids() (ids, nothing more)
   function hiddenFromMe(u) { return !!u && !!u.hidden && u.id !== state.me && !(state.me && me() && me().admin); }
+  // the number of members of the whole house (Moshe 19.12.2026): a hidden member is not counted, for anyone, the management too (who still see him in the list, with the mark).
+  // Only for the whole house: the count of one forum or group is not changed
+  function houseCount(list) { return (list || state.users).filter(function (u) { return !u.hidden; }).length; }
   // who may appear in a ranking or on the map: a current member who did not ask to stay out ("לא להופיע בדירוגים")
   function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT && !hiddenFromMe(u); }   // Moshe's test account is never ranked
   var state;
@@ -9815,9 +9821,32 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // ---------- "נדון השבוע" (Moshe 15.12.2026, 28e28498, proposal ב): every member may propose an open discussion once a week, the numbers decide.
   // Kept by update-272 (week_proposals, only through week_propose and week_proposals). From WP_MIN different members the most proposed discussion
   // of the week stands on the personal page. The button is in the discussion's own line, before "שמירה"
-  var WP = { map: null, at: 0, busy: false }, WP_MIN = 3;
+  // e54f44a5 (Yossi 19.12.2026, "לא עובד אופליין"): with no connection a proposal waits in this page (WP.q: thread -> on/off, shown at once) and goes by itself
+  // when the connection returns; the call is the same either way, and it sets the state it names, so sending it late is harmless
+  var WP = { map: null, at: 0, busy: false, q: {}, flushing: false }, WP_MIN = 3;
+  function wpOffline() { return (typeof navigator !== "undefined" && navigator.onLine === false) || !!(window.LADAAT_DB && window.LADAAT_DB.offline && window.LADAAT_DB.offline()); }
+  function wpFlush() {
+    var ids = Object.keys(WP.q);
+    if (!ids.length || WP.flushing || wpOffline() || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    WP.flushing = true;
+    Promise.all(ids.map(function (id) {
+      var on = WP.q[id];
+      return window.LADAAT_DB.client.rpc("week_propose", { t: id, on_: on }).then(function (r) {
+        if (r && r.error) { if (WP.q[id] === on) delete WP.q[id]; return false; }   // refused by the database (a second one in the week...): not sent again
+        if (WP.q[id] === on) delete WP.q[id];
+        return true;
+      }, function () { return null; });
+    })).then(function (res) {
+      WP.flushing = false;
+      if (res.some(function (x) { return x === true; })) toast("ההצעה נשלחה");
+      else if (res.some(function (x) { return x === false; })) toast("ההצעה לא נשמרה");
+      wpLoad(true);
+    });
+  }
+  window.addEventListener("online", function () { setTimeout(wpFlush, 600); });
   function wpLoad(force) {
     if (!LIVE || !state.me || WP.busy || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
+    wpFlush();
     if (!force && WP.at && Date.now() - WP.at < 60000) return;
     WP.busy = true;
     window.LADAAT_DB.client.rpc("week_proposals").then(function (r) {
@@ -9831,15 +9860,16 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var sp = space(t.spaceId);
     if (!LIVE || !state.me || t.kind === "inspiration" || !sp || !sp.public || sp.kind !== "forum" || t.deleted) return null;
     wpLoad(false);
-    var x = (WP.map || {})[t.id] || { n: 0, mine: false };
+    var x0 = (WP.map || {})[t.id] || { n: 0, mine: false }, qd = WP.q[t.id], x = qd === undefined || qd === x0.mine ? x0 : { n: Math.max(0, x0.n + (qd ? 1 : -1)), mine: qd };
     return h("button", { class: "act week-btn", type: "button", "aria-pressed": x.mine ? "true" : "false",
       title: "כל חבר מציע פעם אחת בשבוע. הדיון שהכי הרבה חברים הציעו, מ-" + WP_MIN + " מציעים ומעלה, עולה לדף האישי כ״נדון השבוע״",
       onclick: function () {
         var on = !x.mine;
+        if (wpOffline()) { WP.q[t.id] = on; toast("אין חיבור כרגע. ההצעה תישלח כשהחיבור יחזור."); renderMain(); return; }
         window.LADAAT_DB.client.rpc("week_propose", { t: t.id, on_: on }).then(function (r) {
           if (r && r.error) { toast("לא נשמר"); return; }
           toast(on ? "ההצעה נשמרה" : "ההצעה בוטלה"); wpLoad(true);
-        }, function () { toast("לא נשמר"); });
+        }, function () { WP.q[t.id] = on; toast("אין חיבור כרגע. ההצעה תישלח כשהחיבור יחזור."); renderMain(); });
       } }, icon("star"), x.mine ? "הצעת כנדון השבוע" : "הצעה לנדון השבוע", x.n ? h("span", { class: "wk-n", text: " · " + x.n }) : null);
   }
   function weekDiscussedStrip() {
@@ -10568,7 +10598,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),
-      s.id === "lobby" ? h("span", { class: "where", text: state.users.length + " חברים" })
+      s.id === "lobby" ? h("span", { class: "where", text: houseCount() + " חברים" })
         : h("button", { class: "dock-min", type: "button", title: "לפתוח את השיחה בחלון הראשי", onclick: function () { go(s.id); } }, "לחלון הראשי"),
       dockSwitchMenu(s));
     head.__sig = head.outerHTML; head.__s = s; fab.__sig = fab.outerHTML;
@@ -11883,26 +11913,33 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     return cards[Math.floor((v - 1) / 7) % cards.length];
   }
   function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
-  function weekChiddush(xs) {
+  // all of the week's marked messages, the most marked first (4c714524: more than one "חידוש השבוע" may stand); weekChiddush is the first of them
+  function weekChiddushAll(xs) {
     return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
-      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; })[0] || null;
+      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; });
   }
+  function weekChiddush(xs) { return weekChiddushAll(xs)[0] || null; }
   function chiddushSeal(p) { return CHIDDUSH_SEAL && !!p && !p.deleted && !p.pending && p.author !== AI && chiddushCount(p) >= CHIDDUSH_SEAL_MIN; }
   function sealTag(p) { return h("span", { class: "ch-tag", title: chiddushWord(chiddushCount(p)), text: "חידוש" }); }
   function chiddushWord(n) { return n === 1 ? "סימון ״חידוש״ אחד" : n + " סימוני ״חידוש״"; }
   function chiddushCard() {
-    var x = weekChiddush(glItems(glSince("week")));
-    if (!x) return null;
-    return h("section", { class: "cw-card", "aria-label": "חידוש השבוע" },
-      h("span", { class: "cw-kicker", text: "חידוש השבוע" }),
-      h("h3", { class: "cw-title", text: x.t.title }),
-      h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
-      h("div", { class: "cw-foot" },
-        h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
-        nameBtn(x.p.author),
-        h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
-        h("span", { class: "spacer" }),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+    var all = weekChiddushAll(glItems(glSince("week")));
+    if (!all.length) return null;
+    var CW_SHOW = 3, shown = ui.cwAll ? all : all.slice(0, CW_SHOW), word = all.length > 1 ? "חידושי השבוע" : "חידוש השבוע";
+    return h("section", { class: "cw-card", "aria-label": word },
+      h("span", { class: "cw-kicker", text: word }),
+      shown.map(function (x) {
+        return h("div", { class: "cw-item" },
+          h("h3", { class: "cw-title", text: x.t.title }),
+          h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
+          h("div", { class: "cw-foot" },
+            h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
+            nameBtn(x.p.author),
+            h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
+            h("span", { class: "spacer" }),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+      }),
+      all.length > CW_SHOW ? h("button", { class: "act cw-more", type: "button", onclick: function () { ui.cwAll = !ui.cwAll; renderMain(); } }, ui.cwAll ? "פחות" : "עוד " + (all.length - CW_SHOW)) : null);
   }
   // "במה עסקת לאחרונה" (Moshe 27.11.2026: "שיראה כמו 2, אבל בתוספת השורה הראשונה מהדמיה 1"): the member's own last two weeks, seen by him
   // alone. A fixed wording, no AI. On the site the numbers come from my_recent() (update-258: only his rows, only what is still open to him);
@@ -12907,7 +12944,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       h("div", { class: "head" },
         h("button", { class: "back mobile-back", type: "button", onclick: function () { ui.mobileMain = false; render(); } }, "תפריט"),
         h("h2", { text: "חברי בית המדרש" }),
-        h("span", { class: "chip pub", text: people.length + " חברים" })),
+        h("span", { class: "chip pub", text: houseCount(people) + " חברים" })),
       grid);
   }
 
@@ -16829,7 +16866,7 @@ function renderThreadBody(s, t) {
         h("span", { class: "chip lock" }, "גלוי רק להנהלת בית המדרש")),
       h("p", { class: "muted", style: "margin:0" }, "כאן רואים מי חבר באיזה מרחב ועד כמה הוא פעיל. תוכן ההודעות במרחבים פרטיים לא מוצג כאן."),
       h("div", { class: "stats" },
-        stat(state.users.length, "חברים ברשת"),
+        stat(houseCount(), "חברים ברשת"),
         stat(active, "פעילים ב-30 הימים האחרונים"),
         stat(privCount, "פורומים וצ'אטים פרטיים"),
         stat(msgs30, "הודעות ב-30 הימים האחרונים")),
@@ -17417,7 +17454,7 @@ function renderThreadBody(s, t) {
       "שרשורים בלי תגובה (יותר מיומיים): " + (st.unanswered.map(function (t) { return "[" + t.id + "] " + t.title + " (" + t.days + " ימים)"; }).join("; ") || "אין") + "\n\n" +
       "השרשורים הפעילים בשבועיים האחרונים: " + (st.popular.map(function (t) { return "[" + t.id + "] " + t.title + " (" + t.n + " הודעות" + (t.pinned ? ", נעוץ" : "") + (t.tags.length ? ", תגיות: " + t.tags.join("/") : "") + ")"; }).join("; ") || "אין") + "\n\n" +
       "שרשורים בלי תגית: " + (st.untagged.map(function (t) { return "[" + t.id + "] " + t.title; }).join("; ") || "אין") + "\n\n" +
-      "חברים שלא כתבו 3 שבועות: " + (inactiveLabels.join(", ") || "אין") + " (מתוך " + state.users.length + " חברים)\n\n" +
+      "חברים שלא כתבו 3 שבועות: " + (inactiveLabels.join(", ") || "אין") + " (מתוך " + houseCount() + " חברים)\n\n" +
       "הגדרות נוכחיות: allowPublic=" + !!aiCfg().allowPublic + ", auto:flag=" + aiAuto("flag") + ", auto:tags=" + aiAuto("tags") + ", auto:chazara=" + aiAuto("chazara") + "\n\n" +
       "שגיאות שהאתר נתקל בהן השבוע אצל חברים: " + (st.errors.map(function (e) { return e.message + " (" + e.n + " פעמים)"; }).join("; ") || "אין");
     var mask = Object.assign({}, aiMask || {}), byLabel = {};
@@ -19767,7 +19804,7 @@ function renderThreadBody(s, t) {
     var writers = {}; posts.forEach(function (p) { writers[p.author] = 1; });
     return { from: new Date(since).toISOString(), to: new Date().toISOString(),
       new_members: state.users.filter(function (u) { return u.joined >= since; }).map(function (u) { return { id: u.id, name: u.name, joined: u.joined }; }),
-      members: state.users.length, posts: posts.length, writers: Object.keys(writers).length,
+      members: houseCount(), posts: posts.length, writers: Object.keys(writers).length,
       new_threads: state.threads.filter(function (t) { return t.ts >= since && (space(t.spaceId) || {}).public; }).length,
       lively: lively.sort(function (a, b) { return b.n - a.n; }).slice(0, 5),
       contacts_done: (state.contacts || []).filter(function (c) { return c.status === "done" && c.handledAt >= since; }).map(function (c) { return { type: c.type, subject: snippet(c.subject || c.text, 90), at: c.handledAt }; }),
@@ -24243,8 +24280,8 @@ function renderThreadBody(s, t) {
     var perThread = {};
     week.forEach(function (x) { if (x.t) perThread[x.t.id] = (perThread[x.t.id] || 0) + 1; });
     var hot = Object.keys(perThread).map(function (tid) { return { t: thread(tid), n: perThread[tid] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
-    var best = CHIDDUSH_WEEK ? weekChiddush(glItems(since)) : null;
-    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot, best: best,
+    var bests = CHIDDUSH_WEEK ? weekChiddushAll(glItems(since)) : [];
+    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot, bests: bests,
       wrote: mine.filter(function (x) { return x.p.ts >= since; }).length };
   }
 
@@ -24471,9 +24508,9 @@ function renderThreadBody(s, t) {
             h("ul", { class: "mail-list" }, weekNotes.slice(0, 12).map(function (n) { return h("li", null, mailA(n.text, function () { openNote(n); })); }))) : null,
           d.active.length ? h("div", null, h("b", null, "הפורומים והשיחות הפעילים השבוע"),
             h("ul", { class: "mail-list" }, d.active.slice(0, 6).map(function (x) { return h("li", null, mailA(spaceTitle(x.s) + " · " + x.n + " הודעות", function () { go(x.s.id); })); }))) : null,
-          d.best ? h("div", null, h("b", null, "חידוש השבוע"),
-            h("ul", { class: "mail-list" }, h("li", null, mailA(d.best.t.title + " · " + user(d.best.p.author).name + ": " + snippet(d.best.p.text, 90) + " (" + chiddushWord(chiddushCount(d.best.p)) + ")",
-              function () { go(d.best.s.id, d.best.t.id, d.best.p.id); })))) : null,
+          d.bests.length ? h("div", null, h("b", null, d.bests.length > 1 ? "חידושי השבוע" : "חידוש השבוע"),
+            h("ul", { class: "mail-list" }, d.bests.map(function (b) { return h("li", null, mailA(b.t.title + " · " + user(b.p.author).name + ": " + snippet(b.p.text, 90) + " (" + chiddushWord(chiddushCount(b.p)) + ")",
+              function () { go(b.s.id, b.t.id, b.p.id); })); }))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
             h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + (x.n === 1 ? "הודעה חדשה" : x.n + " הודעות חדשות"), function () { go(x.t.spaceId, x.t.id); })); }))) : null,
           h("p", { class: "legend", text: "הלייקים נספרים על ההודעות שכתבת בחודש האחרון, וכל סימון נחשב לייק (גם ״יישר כח״, שנספר גם בתודות). המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));

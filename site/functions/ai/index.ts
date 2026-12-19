@@ -4361,10 +4361,11 @@ async function siteStats(admin: any, full: boolean): Promise<string> {
   const SITE = "https://divine-sunset-7d29.ml364412435.workers.dev/", TEST = "לדעת את השם";
   const now = Date.now(), d7 = new Date(now - 7 * 86400000).toISOString(), d30 = new Date(now - 30 * 86400000).toISOString();
   const [{ data: ppl }, { data: sps }, { data: cats }] = await Promise.all([
-    admin.from("profiles").select("id, name, joined_at, removed_at").limit(5000),
+    admin.from("profiles").select("id, name, joined_at, removed_at, hidden, no_rank").limit(5000),
     admin.from("spaces").select("id, kind, is_public, married_only, deleted_at").limit(5000),
     admin.from("categories").select("name, restricted, married_only")]);
-  const members = (ppl || []).filter((p: any) => !p.removed_at && String(p.name || "").trim() !== TEST);
+  // a hidden member (update-279) is not counted in the number of members, for anyone (Moshe 19.12.2026)
+  const members = (ppl || []).filter((p: any) => !p.removed_at && !p.hidden && String(p.name || "").trim() !== TEST);
   const fresh = members.filter((p: any) => p.joined_at && p.joined_at >= d30);
   const closedTag = new Set((cats || []).filter((x: any) => x.restricted || x.married_only).map((x: any) => x.name));
   const openIds = (sps || []).filter((s: any) => s.kind === "forum" && s.is_public === true && !s.married_only && !s.deleted_at).map((s: any) => s.id);
@@ -4378,6 +4379,28 @@ async function siteStats(admin: any, full: boolean): Promise<string> {
   const newT = ths.filter((t: any) => t.created_at >= d7).sort((x: any, y: any) => (x.created_at < y.created_at ? 1 : -1));
   const { data: wk } = openIds.length ? await admin.from("posts").select("thread_id").in("space_id", openIds).gte("created_at", d7).or("deleted.is.null,deleted.eq.false").is("hidden_at", null).limit(20000) : { data: [] };
   const wkPosts = (wk || []).filter((p: any) => p.thread_id && openSet.has(p.thread_id)).length;
+  // "חידושי השבוע": every open message of the last week that members marked "חידוש" (💡), the most marked first; the author's own mark is not counted
+  // (4c714524: the assistant named one only, though several stood)
+  let chid = "";
+  try {
+    const { data: rx } = openIds.length ? await admin.from("reactions").select("post_id, member_id").eq("emoji", "💡").limit(20000) : { data: [] };
+    const cnt: Record<string, string[]> = {};
+    (rx || []).forEach((r: any) => { (cnt[String(r.post_id)] = cnt[String(r.post_id)] || []).push(String(r.member_id)); });
+    const pids = Object.keys(cnt);
+    let ps: any[] = [];
+    for (let i = 0; i < pids.length; i += 200) {
+      const { data } = await admin.from("posts").select("id, thread_id, author, by_ai, deleted, hidden_at, created_at").in("id", pids.slice(i, i + 200)).gte("created_at", d7);
+      ps = ps.concat(data || []);
+    }
+    const byId: Record<string, any> = {}; (ppl || []).forEach((p: any) => { byId[String(p.id)] = p; });
+    const win = ps.filter((p: any) => openSet.has(p.thread_id) && !p.deleted && !p.hidden_at && !p.by_ai && byId[String(p.author)] && !byId[String(p.author)].removed_at && !byId[String(p.author)].hidden && !byId[String(p.author)].no_rank
+      && String(byId[String(p.author)].name || "").trim() !== TEST)
+      .map((p: any) => ({ p, n: cnt[String(p.id)].filter((m) => m !== String(p.author)).length })).filter((x) => x.n > 0)
+      .sort((x, y) => y.n - x.n || (x.p.created_at < y.p.created_at ? 1 : -1)).slice(0, 10);
+    const tt: Record<string, string> = {}; ths.forEach((t: any) => { tt[String(t.id)] = String(t.title || "דיון"); });
+    if (win.length) chid = "\n• חידושי השבוע, כל ההודעות שחברים סימנו בהן ״חידוש״ בשבוע האחרון (" + win.length + ", הכי מסומנת קודם), ויש להציג את כולן ולא רק אחת:\n" +
+      win.map((x) => "  - [" + tt[String(x.p.thread_id)].slice(0, 90).replace(/[\[\]]/g, "") + "](" + SITE + "#t-" + x.p.thread_id + ") · " + (byId[String(x.p.author)].name || "חבר") + " · " + x.n + " סימונים").join("\n");
+  } catch { chid = ""; }
   const last = ths.slice().sort((x: any, y: any) => (x.created_at < y.created_at ? 1 : -1)).slice(0, 5);
   let out = "נתוני האתר (בפורומים הפתוחים לכל החברים):\n" +
     "• חברים רשומים: " + members.length + "\n" +
@@ -4385,7 +4408,7 @@ async function siteStats(admin: any, full: boolean): Promise<string> {
     "• דיונים: " + ths.length + ", מתוכם " + newT.length + " נפתחו בשבוע האחרון\n" +
     "• הודעות בשבוע האחרון: " + wkPosts + "\n" +
     "• הדיונים האחרונים שנפתחו (שם, קישור, ועל מה הם):\n" + last.map((t: any) => "  - [" + String(t.title || "דיון").slice(0, 90).replace(/[\[\]]/g, "") + "](" + SITE + "#t-" + t.id + ")" +
-      (t.abstract ? ": " + String(t.abstract).replace(/\s+/g, " ").slice(0, 200) : "")).join("\n");
+      (t.abstract ? ": " + String(t.abstract).replace(/\s+/g, " ").slice(0, 200) : "")).join("\n") + chid;
   if (full) {
     const active = new Set<string>();
     const { data: aw } = await admin.from("posts").select("author").gte("created_at", d7).not("author", "is", null).limit(20000);

@@ -493,8 +493,8 @@
     var perThread = {};
     week.forEach(function (x) { if (x.t) perThread[x.t.id] = (perThread[x.t.id] || 0) + 1; });
     var hot = Object.keys(perThread).map(function (tid) { return { t: thread(tid), n: perThread[tid] }; }).sort(function (a, b) { return b.n - a.n; }).slice(0, 3);
-    var best = CHIDDUSH_WEEK ? weekChiddush(glItems(since)) : null;
-    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot, best: best,
+    var bests = CHIDDUSH_WEEK ? weekChiddushAll(glItems(since)) : [];
+    return { likes: likes, thanks: thanks, tagged: tagged, replies: replies, waiting: waiting, active: active, hot: hot, bests: bests,
       wrote: mine.filter(function (x) { return x.p.ts >= since; }).length };
   }
 
@@ -721,9 +721,9 @@
             h("ul", { class: "mail-list" }, weekNotes.slice(0, 12).map(function (n) { return h("li", null, mailA(n.text, function () { openNote(n); })); }))) : null,
           d.active.length ? h("div", null, h("b", null, "הפורומים והשיחות הפעילים השבוע"),
             h("ul", { class: "mail-list" }, d.active.slice(0, 6).map(function (x) { return h("li", null, mailA(spaceTitle(x.s) + " · " + x.n + " הודעות", function () { go(x.s.id); })); }))) : null,
-          d.best ? h("div", null, h("b", null, "חידוש השבוע"),
-            h("ul", { class: "mail-list" }, h("li", null, mailA(d.best.t.title + " · " + user(d.best.p.author).name + ": " + snippet(d.best.p.text, 90) + " (" + chiddushWord(chiddushCount(d.best.p)) + ")",
-              function () { go(d.best.s.id, d.best.t.id, d.best.p.id); })))) : null,
+          d.bests.length ? h("div", null, h("b", null, d.bests.length > 1 ? "חידושי השבוע" : "חידוש השבוע"),
+            h("ul", { class: "mail-list" }, d.bests.map(function (b) { return h("li", null, mailA(b.t.title + " · " + user(b.p.author).name + ": " + snippet(b.p.text, 90) + " (" + chiddushWord(chiddushCount(b.p)) + ")",
+              function () { go(b.s.id, b.t.id, b.p.id); })); }))) : null,
           d.hot.length ? h("div", null, h("b", null, "הדיונים החמים"),
             h("ul", { class: "mail-list" }, d.hot.map(function (x) { return h("li", null, mailA(x.t.title + " · " + (x.n === 1 ? "הודעה חדשה" : x.n + " הודעות חדשות"), function () { go(x.t.spaceId, x.t.id); })); }))) : null,
           h("p", { class: "legend", text: "הלייקים נספרים על ההודעות שכתבת בחודש האחרון, וכל סימון נחשב לייק (גם ״יישר כח״, שנספר גם בתודות). המייל כולל רק מרחבים שאתה חבר בהם. לביטול: ״הגדרות אישיות״, בחלק ״התראות במייל״." })));

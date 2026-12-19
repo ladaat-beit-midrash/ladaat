@@ -22,6 +22,9 @@
   // "באתר עכשיו", the @ list, the pickers of people). The management sees him, with a small mark; he himself is never told, and sees himself as always.
   // u.hidden is set for a member only by the database: the management reads it from profile_private(), anyone else from hidden_ids() (ids, nothing more)
   function hiddenFromMe(u) { return !!u && !!u.hidden && u.id !== state.me && !(state.me && me() && me().admin); }
+  // the number of members of the whole house (Moshe 19.12.2026): a hidden member is not counted, for anyone, the management too (who still see him in the list, with the mark).
+  // Only for the whole house: the count of one forum or group is not changed
+  function houseCount(list) { return (list || state.users).filter(function (u) { return !u.hidden; }).length; }
   // who may appear in a ranking or on the map: a current member who did not ask to stay out ("לא להופיע בדירוגים")
   function rankable(id) { var u = state.users.find(function (x) { return x.id === id; }); return !!u && !u.noRank && id !== TEST_ACCOUNT && !hiddenFromMe(u); }   // Moshe's test account is never ranked
   var state;

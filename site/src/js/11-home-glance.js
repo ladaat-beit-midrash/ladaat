@@ -599,26 +599,33 @@
     return cards[Math.floor((v - 1) / 7) % cards.length];
   }
   function chiddushCount(p) { return ((p.reactions || {})["💡"] || []).filter(function (who) { return who !== p.author; }).length; }
-  function weekChiddush(xs) {
+  // all of the week's marked messages, the most marked first (4c714524: more than one "חידוש השבוע" may stand); weekChiddush is the first of them
+  function weekChiddushAll(xs) {
     return xs.filter(function (x) { return x.t && !x.p.deleted && x.p.author !== AI && rankable(x.p.author) && chiddushCount(x.p) > 0; })
-      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; })[0] || null;
+      .sort(function (a, b) { return chiddushCount(b.p) - chiddushCount(a.p) || b.p.ts - a.p.ts; });
   }
+  function weekChiddush(xs) { return weekChiddushAll(xs)[0] || null; }
   function chiddushSeal(p) { return CHIDDUSH_SEAL && !!p && !p.deleted && !p.pending && p.author !== AI && chiddushCount(p) >= CHIDDUSH_SEAL_MIN; }
   function sealTag(p) { return h("span", { class: "ch-tag", title: chiddushWord(chiddushCount(p)), text: "חידוש" }); }
   function chiddushWord(n) { return n === 1 ? "סימון ״חידוש״ אחד" : n + " סימוני ״חידוש״"; }
   function chiddushCard() {
-    var x = weekChiddush(glItems(glSince("week")));
-    if (!x) return null;
-    return h("section", { class: "cw-card", "aria-label": "חידוש השבוע" },
-      h("span", { class: "cw-kicker", text: "חידוש השבוע" }),
-      h("h3", { class: "cw-title", text: x.t.title }),
-      h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
-      h("div", { class: "cw-foot" },
-        h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
-        nameBtn(x.p.author),
-        h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
-        h("span", { class: "spacer" }),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+    var all = weekChiddushAll(glItems(glSince("week")));
+    if (!all.length) return null;
+    var CW_SHOW = 3, shown = ui.cwAll ? all : all.slice(0, CW_SHOW), word = all.length > 1 ? "חידושי השבוע" : "חידוש השבוע";
+    return h("section", { class: "cw-card", "aria-label": word },
+      h("span", { class: "cw-kicker", text: word }),
+      shown.map(function (x) {
+        return h("div", { class: "cw-item" },
+          h("h3", { class: "cw-title", text: x.t.title }),
+          h("blockquote", { class: "cw-quote", text: snippet(x.p.text || "", 320) }),
+          h("div", { class: "cw-foot" },
+            h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(x.p.author); } }, avatar(x.p.author, "sm")),
+            nameBtn(x.p.author),
+            h("span", { class: "cw-n", text: chiddushWord(chiddushCount(x.p)) }),
+            h("span", { class: "spacer" }),
+            h("button", { class: "btn quiet sm", type: "button", onclick: function () { go(x.s.id, x.t.id, x.p.id); } }, "לקריאה בדיון")));
+      }),
+      all.length > CW_SHOW ? h("button", { class: "act cw-more", type: "button", onclick: function () { ui.cwAll = !ui.cwAll; renderMain(); } }, ui.cwAll ? "פחות" : "עוד " + (all.length - CW_SHOW)) : null);
   }
   // "במה עסקת לאחרונה" (Moshe 27.11.2026: "שיראה כמו 2, אבל בתוספת השורה הראשונה מהדמיה 1"): the member's own last two weeks, seen by him
   // alone. A fixed wording, no AI. On the site the numbers come from my_recent() (update-258: only his rows, only what is still open to him);
