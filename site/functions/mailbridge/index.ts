@@ -401,6 +401,8 @@ Deno.serve(async (req) => {
     } finally { try { await imap.logout(); } catch { /* closed */ } }
   }
   const report: unknown[] = [];
+  // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
+  const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailReactions: 0 };
   // an emoji reaction in Gmail on a bridge mail (update-282): judged like a reply, then marked on the post by bridge_react_in only (every check repeated there)
   async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }> {
     const v = judgeReaction(raw, GMAIL_USER);
@@ -442,6 +444,7 @@ Deno.serve(async (req) => {
       // read or unread makes no difference (someone may have opened it in Gmail): what was handled is known from bridge_seen.
       const plus = GMAIL_USER.split("@")[0].toLowerCase() + "+";
       const recent = (await imap.search({ since }, { uid: true })) || [];
+      scan.inbox = recent.length;
       const cands: { uid: number; id: string }[] = [], topics: { uid: number; id: string }[] = [];
       const topicPlus = new RegExp("^" + plus.replace(/[.+]/g, "\\$&") + "new[0-9a-f]{64}@");
       // the mailbox's own address, for the members' "new discussion" addresses (update-267; quietly skipped before it is installed)
@@ -455,6 +458,7 @@ Deno.serve(async (req) => {
         else if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) }); }
         else if (!(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) others.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), env: m.envelope || {} });
       }
+      scan.bridgeMail = cands.length + topics.length; scan.other = others.length;
       // every other mail, once, into site_inbox (update-260). Gmail's own read/unread is left as it is (the source is fetched with PEEK)
       if (others.length) {
         const oids = others.map((o) => o.id).filter(Boolean);
@@ -581,9 +585,45 @@ Deno.serve(async (req) => {
         }
       }
     } finally { lock.release(); }
+    // update-283 (the live check, 20.12): a Gmail reaction may not reach INBOX at all. Gmail shows it as a mark on the mail it answers, not as a mail of its own, so it can sit
+    // in "All Mail" without the INBOX label, and the INBOX pass above never sees it. So the reactions are also looked for in All Mail: only mail that answers a bridge mail
+    // (In-Reply-To holds "bridge.m."), not from the site's own mailbox, handled once (bridge_seen) exactly like a reaction found in INBOX.
+    if (bridged && !body.probe) {
+      try {
+        const allPath = ((await imap.list()) as { path: string; specialUse?: string }[]).find((b) => b.specialUse === "\\All")?.path || "[Gmail]/All Mail";
+        const lock2 = await imap.getMailboxLock(allPath);
+        try {
+          const me = GMAIL_USER.toLowerCase();
+          const found = (await imap.search({ since: new Date(Date.now() - 4 * 86400_000), header: { "in-reply-to": "bridge.m." } }, { uid: true })) || [];
+          scan.allMail = found.length;
+          const cand: { uid: number; id: string }[] = [];
+          if (found.length) for await (const m of imap.fetch(found.slice(-100), { uid: true, envelope: true }, { uid: true })) {
+            if ((m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) continue;   // the site's own mail (the reactions it sends)
+            cand.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) });
+          }
+          const ids = cand.map((c) => c.id).filter(Boolean);
+          const seen = new Set<string>();
+          if (ids.length) {
+            for (const t of ["bridge_seen", "site_inbox"]) for (const x of ((await sb.from(t).select("msg").in("msg", ids)).data || []) as { msg: string }[]) seen.add(x.msg);
+          }
+          for (const c of cand.filter((x) => !x.id || !seen.has(x.id)).slice(0, 20)) {
+            const meta = await imap.fetchOne(String(c.uid), { uid: true, size: true }, { uid: true });
+            if (!meta || (meta.size || 0) > MAX_RAW) continue;
+            const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
+            const raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+            if (!raw || !reactionPart(raw).found) continue;   // a plain reply is the INBOX pass's work
+            const mid = c.id || "none:" + await sha(c.uid + raw.slice(0, 2000));
+            const x = await handleReaction(raw, mid);
+            if (x.retry) { report.push({ allMail: c.uid, error: x.reason }); continue; }
+            scan.allMailReactions++;
+            report.push({ uid: c.uid, allMail: true, reaction: true, ...x });
+          }
+        } finally { lock2.release(); }
+      } catch (e) { console.error("all mail", String(e)); report.push({ allMail: "error", error: String(e).slice(0, 200) }); }
+    }
   } catch (e) {
     console.error("bridge", String(e));
     return Response.json({ error: String(e), done: report }, { status: 500 });
   } finally { try { await imap.logout(); } catch { /* closed */ } }
-  return Response.json({ dry, handled: report.length, report });
+  return Response.json({ dry, handled: report.length, scan, report });
 });
