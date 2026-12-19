@@ -13439,17 +13439,45 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // a soft bell for a new message or a tag (Moshe 20.11.2026, sound 1 of the three he heard): the same updates as the desktop notice,
   // not for what arrives in the discussion or chat the member has open in front of him, not in the Shabbat and Yom Tov quiet hours,
   // at most once in 6 seconds, and never at the page's first load. The member turns it off in the personal settings ("sound").
-  // The bell is drawn in code (Web Audio): a fundamental of 784Hz and two quiet inharmonic partials, fading within a second.
+  // The bell is drawn in code (Web Audio), two short soft tones one after the other, a "ding-dong" (Moshe 19.12.2026: "צליל שמורכב משתי צלילים
+  // כמו שיש להודעה מקלוד"). Each tone is a sine with quiet partials, a soft swell-in and an exponential fade; the whole is at most a second and
+  // its peak is .18, never louder than the single bell it replaces. BELL_SOUNDS holds the candidates; BELL_PICK names the one that plays (one
+  // word to switch). Tone: f = Hz, at = start (s), len = length (s), k = decay (exp(-k*t)), gain = relative loudness, p = partials [ratio, amp,
+  // extra decay]. Tool site/tools/bell-render.js cuts this block out of the source and writes the same sounds as WAV files, so what Moshe
+  // hears in the folder is exactly what plays on the site. "today" is the old single bell, kept for the comparison.
+  // BELL-SYNTH-BEGIN
+  var BELL_PEAK = 0.18, BELL_PICK = "ding-dong-1";
+  var BELL_PARTIALS = [[2.76, 0.16, 3.8], [5.4, 0.04, 9.8]];
+  var BELL_SOUNDS = {
+    "today": { tones: [{ f: 784, at: 0, len: 0.95, k: 4.2, gain: 1, p: BELL_PARTIALS, swell: 0.035, fade: 0.06 }] },
+    "ding-dong-1": { tones: [{ f: 659.25, at: 0, len: 0.45, k: 7, gain: 1, p: BELL_PARTIALS }, { f: 523.25, at: 0.15, len: 0.65, k: 5, gain: 1, p: BELL_PARTIALS }] },
+    "ding-dong-2": { tones: [{ f: 784, at: 0, len: 0.4, k: 8, gain: 1, p: BELL_PARTIALS }, { f: 1046.5, at: 0.12, len: 0.6, k: 5.5, gain: 0.9, p: BELL_PARTIALS }] },
+    "ding-dong-3": { tones: [{ f: 587.33, at: 0, len: 0.5, k: 6, gain: 1, p: [[2, 0.06, 3], [3, 0.03, 6]] }, { f: 392, at: 0.2, len: 0.75, k: 4, gain: 1, p: [[2, 0.06, 3], [3, 0.03, 6]] }] }
+  };
+  function bellSamples(sr, spec) {
+    var P = 2 * Math.PI, end = 0, i, j, q, t, v;
+    spec.tones.forEach(function (o) { end = Math.max(end, o.at + o.len); });
+    var n = Math.round(sr * end), d = new Float32Array(n), peak = 0;
+    spec.tones.forEach(function (o) {
+      var s0 = Math.round(sr * o.at), m = Math.round(sr * o.len), sw = o.swell || 0.025, fd = o.fade || 0.05;
+      for (i = 0; i < m && s0 + i < n; i++) {
+        t = i / sr; var w = Math.min(1, t / sw); v = Math.sin(P * o.f * t) * Math.exp(-t * o.k);
+        for (j = 0; j < o.p.length; j++) { q = o.p[j]; v += q[1] * Math.sin(P * o.f * q[0] * t) * Math.exp(-t * (o.k + q[2])); }
+        d[s0 + i] += o.gain * w * w * (3 - 2 * w) * v * Math.min(1, (m - i) / (sr * fd));
+      }
+    });
+    for (i = 0; i < n; i++) peak = Math.max(peak, Math.abs(d[i]));
+    for (i = 0; i < n; i++) d[i] = d[i] / peak * BELL_PEAK;
+    return d;
+  }
+  // BELL-SYNTH-END
   var bellBase = null, bellLast = 0, bellCtx = null, bellBuf = null;
   function bellPlay() {
     var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     bellCtx = bellCtx || new AC();
     if (!bellBuf) {
-      var sr = bellCtx.sampleRate, n = Math.round(sr * 0.95), b = bellCtx.createBuffer(1, n, sr), d = b.getChannelData(0), peak = 0, i, t, P = 2 * Math.PI;
-      // softer (Yossi 21.11.2026: "הצפצוף חזק מידי, זה אמור להיות משהו יותר ענוג"): it swells in over 35ms instead of striking, the bright
-      // partials are quieter, and the whole is about a third as loud as before (peak .18, was .55)
-      for (i = 0; i < n; i++) { t = i / sr; var sw = Math.min(1, t / 0.035); d[i] = sw * sw * (3 - 2 * sw) * (Math.sin(P * 784 * t) * Math.exp(-t * 4.2) + 0.16 * Math.sin(P * 784 * 2.76 * t) * Math.exp(-t * 8) + 0.04 * Math.sin(P * 784 * 5.4 * t) * Math.exp(-t * 14)); peak = Math.max(peak, Math.abs(d[i])); }
-      for (i = 0; i < n; i++) d[i] = d[i] / peak * 0.18 * Math.min(1, (n - i) / (sr * 0.06));
+      var spec = BELL_SOUNDS[BELL_PICK] || BELL_SOUNDS["ding-dong-1"], smp = bellSamples(bellCtx.sampleRate, spec), b = bellCtx.createBuffer(1, smp.length, bellCtx.sampleRate);
+      if (b.copyToChannel) b.copyToChannel(smp, 0); else b.getChannelData(0).set(smp);
       bellBuf = b;
     }
     var go = function () { var src = bellCtx.createBufferSource(); src.buffer = bellBuf; src.connect(bellCtx.destination); src.start(); };
