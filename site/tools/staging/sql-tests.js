@@ -555,6 +555,37 @@ const T82 = {
   },
 };
 
+// update-282: the structure and the doors of the mark-by-mail functions. The behaviour (out and in, with real rows) is site/tools/staging/bridge-react-test.js.
+// staging has no pg_cron: the schedule line of the update and the unschedule line of the revert are left out here
+const NOCRON = (t) => t.replace(/select cron\.schedule[\s\S]*?\$\$\);/, "").replace(/^select cron\.unschedule.*$/m, "");
+const F282 = ["bridge_mail_note(text, jsonb)", "bridge_react_claim(text)", "bridge_react_unclaim(text, jsonb)", "bridge_react_in(text, text, text, text, text, boolean)"];
+const T282 = {
+  "הטבלאות והפונקציות קיימות": async () => {
+    const [x] = await sql(STAGING, `select to_regclass('public.bridge_mails') is not null a, to_regclass('public.bridge_react_sent') is not null b, ${F282.map((f) => `to_regprocedure('public.${f}') is not null`).join(" and ")} c`);
+    return (x.a && x.b && x.c) || JSON.stringify(x);
+  },
+  "הטבלאות סגורות לחברים (RLS בלי כללים)": async () => {
+    const r = await sql(STAGING, `select c.relname, c.relrowsecurity, (select count(*)::int from pg_policies p where p.tablename = c.relname) pol from pg_class c where c.relname in ('bridge_mails', 'bridge_react_sent') and c.relnamespace = 'public'::regnamespace`);
+    return (r.length === 2 && r.every((x) => x.relrowsecurity && x.pol === 0)) || JSON.stringify(r);
+  },
+  "הפונקציות רק לשרת: חבר מחובר לא מריץ אף אחת": async () => {
+    for (const f of F282) {
+      const [x] = await sql(STAGING, `select has_function_privilege('authenticated', 'public.${f}', 'execute') a, has_function_privilege('anon', 'public.${f}', 'execute') b, has_function_privilege('service_role', 'public.${f}', 'execute') c`);
+      if (x.a || x.b || !x.c) return f + " " + JSON.stringify(x);
+    }
+    return true;
+  },
+  "מפתח לא נכון: כל הפונקציות מסרבות": async () => {
+    const calls = ["public.bridge_mail_note('x', '[]'::jsonb)", "public.bridge_react_claim('x')", "public.bridge_react_unclaim('x', '[]'::jsonb)", "public.bridge_react_in('x', 'm', 'a@b.c', '<a@b>', '👍')"];
+    for (const c of calls) { const r = await as(null, `select ${c}`, "select 1"); if (!r.error || !/bad key/.test(r.error)) return c + " " + JSON.stringify(r); }
+    return true;
+  },
+  "bridge_claim מחזירה גם את מזהה ההודעה": async () => {
+    const [x] = await sql(STAGING, `select pg_get_functiondef('public.bridge_claim(text)'::regprocedure) like '%''id'', po.id%' ok`);
+    return x.ok || "אין id";
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -821,6 +852,18 @@ async function reapplyAll(label) {
     console.log("update-279 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T279);
   }
+  else if (which === "282") {
+    await sql(STAGING, NOCRON(file("update-282.sql")));
+    console.log("update-282 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T282);
+    await sql(STAGING, NOCRON(file("update-282-revert.sql")));
+    const [gone] = await sql(STAGING, `select to_regclass('public.bridge_mails') is not null t1, to_regclass('public.bridge_react_sent') is not null t2, to_regprocedure('public.bridge_react_in(text, text, text, text, text, boolean)') is not null f,
+      pg_get_functiondef('public.bridge_claim(text)'::regprocedure) like '%''id'', po.id%' has_id`);
+    if (gone.t1 || gone.t2 || gone.f || gone.has_id) { bad++; console.log("נכשל  קובץ ההחזרה לא החזיר: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה הסיר את הטבלאות והפונקציות, ו-bridge_claim חזרה לנוסח של update-75");
+    await sql(STAGING, NOCRON(file("update-282.sql"))); await sql(STAGING, NOCRON(file("update-282.sql")));
+    console.log("update-282 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T282);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -840,7 +883,7 @@ async function reapplyAll(label) {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 282, או order");
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

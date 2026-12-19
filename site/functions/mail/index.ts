@@ -212,7 +212,7 @@ function invitation(inv: Invite) {
 }
 
 // ---- the mail bridge (update-40): new posts of a space, emailed to a bridged member, with a personal Reply-To ----
-type BridgePost = { by: string; text: string; at: string };
+type BridgePost = { id?: string; by: string; text: string; at: string };
 type BridgeRow = { member_id: string; email: string; name: string; prev: string; space_id: string; space_name: string; space_kind: string;
   thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[] };
 // a post's writing marks (## heading, **bold**, __underline__, *italic*, ||hidden||, [word](link), {{word|note}}, "> " quotes, list dashes) are not shown raw in mail
@@ -239,7 +239,7 @@ function bridgeThread(r: { space_id: string; thread_id: string | null; thread_ti
 // does not fit is cut across parts, between words, with "המשך בחלק הבא". Every part keeps the subject, the Reply-To and the threading.
 const PART_BYTES = 90_000;   // under Gmail's ~102KB, with room for the personal links that personal() puts in later
 const bytes = (s: string) => enc.encode(s).length;
-type BridgeUnit = { by: string; at: string; text: string; cont: boolean; more: boolean };
+type BridgeUnit = { id?: string; by: string; at: string; text: string; cont: boolean; more: boolean };
 function bridgeLetters(r: BridgeRow) {
   const where = r.thread_id ? `בפורום ״${r.space_name || "הפורום"}״, בשרשור ״${r.thread_title || ""}״`
     : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
@@ -261,7 +261,7 @@ function bridgeLetters(r: BridgeRow) {
   // each post is one unit, unless it alone is larger than a part: then it is cut between words into units that fit
   const units: BridgeUnit[] = [];
   for (const p of r.posts) {
-    const full = plain(p.text), one = { by: p.by, at: p.at, text: full, cont: false, more: false };
+    const full = plain(p.text), one = { id: p.id, by: p.by, at: p.at, text: full, cont: false, more: false };
     if (bytes(row(one)) <= room) { units.push(one); continue; }
     const words = full.split(/(?<=\s)/);
     const chunks: string[] = [];
@@ -276,7 +276,7 @@ function bridgeLetters(r: BridgeRow) {
       if (fits(cur + w)) cur += w; else { chunks.push(cur); cur = w; }
     }
     if (cur) chunks.push(cur);
-    chunks.forEach((c, i) => units.push({ by: p.by, at: p.at, text: c.trimEnd(), cont: i > 0, more: i < chunks.length - 1 }));
+    chunks.forEach((c, i) => units.push({ id: p.id, by: p.by, at: p.at, text: c.trimEnd(), cont: i > 0, more: i < chunks.length - 1 }));
   }
 
   // packing: a part takes posts while they fit; the next post opens a new part
@@ -295,10 +295,30 @@ function bridgeLetters(r: BridgeRow) {
     const text = [intro, ...(n > 1 ? [`חלק ${i + 1} מתוך ${n}`] : []), "",
       ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}`),
       "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", SITE].join("\n");
-    return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references };
+    // update-282: every mail has its own Message-ID, kept with the posts it carries (bridge_mails), so a mark can be an emoji reaction to the right mail
+    // and a reaction in Gmail can be tied to the right post. The extra fields (ids, place) are not sent; mode "bridge" records them after the send.
+    return { from: FROM, to: [r.email], subject, html, text, replyTo: replyAddress(r.token), inReplyTo, references,
+      messageId: `<bridge.m.${crypto.randomUUID()}@ladaat.bridge>`, ids: [...new Set(list.map((u) => u.id).filter((x): x is string => !!x))] };
   });
 }
 // </bridge-parts>
+
+// <reaction> update-282: Gmail's emoji reaction (developers.google.com/workspace/gmail/reactions/format): a mail that answers the reacted mail (In-Reply-To = its
+// Message-ID, one id) with a MIME part text/vnd.google.email-reaction+json {"emoji":"👍","version":1}, between the text/plain and the text/html fallbacks
+// that other mail programs show. The reaction's sender is the site's mailbox; the reacting member's name is in the display name and in the fallback.
+type ReactRow = { post_id: string; reactor: string; recipient: string; emoji: string; msgid: string; subject: string; email: string; reactor_name: string; author_name: string; snippet: string };
+function reactionLetter(r: ReactRow) {
+  const who = (r.reactor_name || "חבר").replace(/["<>\r\n]/g, " ").trim().slice(0, 60) || "חבר";
+  const line = `${who} סימן ${r.emoji} על ההודעה של ${r.author_name}`;
+  const quote = r.snippet ? `״${r.snippet}${r.snippet.length >= 120 ? "…" : ""}״` : "";
+  const html = page(para(esc(line) + ":") + (quote ? para(esc(quote), C.muted) : "") + button(SITE, "לכניסה לבית המדרש"), "הסימון נשלח בגשר המייל של בית המדרש ״לדעת״.");
+  const text = [line + ":", quote, "", SITE].filter((x, i) => x || i === 2).join("\n");
+  return { from: `"${who} · לדעת" <${GMAIL_USER}>`, to: [r.email], subject: "Re: " + r.subject, html, text, inReplyTo: r.msgid, references: r.msgid,
+    // nodemailer writes text/plain first, then these in order: the reaction, then the html fallback (Google: the reaction goes before the last part)
+    alternatives: [{ contentType: "text/vnd.google.email-reaction+json; charset=utf-8", content: JSON.stringify({ emoji: r.emoji, version: 1 }) },
+      { contentType: "text/html; charset=utf-8", content: html }] };
+}
+// </reaction>
 
 // the management's summary: the numbers of the site, in sections, as rows of label and value
 function reportLetter(r: { email: string; name: string; data: Record<string, unknown> }) {
@@ -484,7 +504,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "react"].includes(mode)) return new Response("bad mode", { status: 400 });
   // "direct" is refused without the vault key before anything else is said
   if (mode === "direct") {
     const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
@@ -495,7 +515,8 @@ Deno.serve(async (req) => {
   if (!gmail && !resendKey) return new Response("no mail account: set GMAIL_USER and GMAIL_APP_PASSWORD", { status: 500 });
 
   // sends each email; returns the indexes of the ones that were refused
-  async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string; inReplyTo?: string; references?: string }[]) {
+  async function deliver(mails: { from: string; to: string[]; subject: string; html: string; text: string; replyTo?: string; inReplyTo?: string; references?: string; messageId?: string;
+    alternatives?: { contentType: string; content: string }[] }[]) {
     const bad: number[] = [];
     let why = "";
     if (gmail) {
@@ -504,8 +525,9 @@ Deno.serve(async (req) => {
         auth: { user: GMAIL_USER, pass: GMAIL_PASS } });
       for (let i = 0; i < mails.length; i++) {
         const m = mails[i];
-        try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, html: m.html, text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}),
-          ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: m.references || m.inReplyTo } : {}) }); }
+        try { await smtp.sendMail({ from: m.from, to: m.to[0], subject: m.subject, ...(m.alternatives ? {} : { html: m.html }), text: m.text, ...(m.replyTo ? { replyTo: m.replyTo } : {}),
+          ...(m.inReplyTo ? { inReplyTo: m.inReplyTo, references: m.references || m.inReplyTo } : {}),
+          ...(m.messageId ? { messageId: m.messageId } : {}), ...(m.alternatives ? { alternatives: m.alternatives } : {}) }); }
         catch (e) { console.error("gmail", String(e)); bad.push(i); why = String(e); }
       }
       smtp.close();
@@ -516,7 +538,7 @@ Deno.serve(async (req) => {
           method: "POST",
           headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
           // Resend takes the threading as plain headers
-          body: JSON.stringify(mails.slice(i, i + 100).map(({ inReplyTo, references, ...m }) =>
+          body: JSON.stringify(mails.slice(i, i + 100).map(({ inReplyTo, references, messageId: _id, alternatives: _alt, ...m }) =>
             inReplyTo ? { ...m, headers: { "In-Reply-To": inReplyTo, "References": references || inReplyTo } } : m)),
         });
         if (!r.ok) { why = "resend " + r.status + " " + (await r.text()).slice(0, 120); console.error(why); for (let j = i; j < Math.min(i + 100, mails.length); j++) bad.push(j); }
@@ -652,12 +674,28 @@ Deno.serve(async (req) => {
     // bridge_claim counted one email per place: the extra parts are added to the day's count (update-75; quietly skipped without it)
     if (mails.length > rows.length) { const x = await sb.rpc("bridge_count_more", { key: body.key || "", n: mails.length - rows.length }); if (x.error) console.error("bridge_count_more", x.error.message); }
     const bad = await deliver(mails);
+    // update-282: the Message-ID and the posts of each mail that went out (quietly skipped before the update is installed)
+    const sentNote = mails.map((m, j) => ({ j, m })).filter((x) => !bad.includes(x.j) && x.m.ids.length).map(({ j, m }) => ({ msgid: m.messageId, member: rows[of[j]].member_id,
+      space: rows[of[j]].space_id, thread: rows[of[j]].thread_id || "", subject: m.subject, posts: m.ids }));
+    if (sentNote.length) { const x = await sb.rpc("bridge_mail_note", { key: body.key || "", rows: sentNote }); if (x.error) console.error("bridge_mail_note", x.error.message); }
     // a member with any refused email goes back to where he was, so the next run tries again (each place counted once, as it was claimed)
     const failedRows = [...new Set(bad.map((j) => of[j]))];
     const back = new Map<string, { prev: string; n: number }>();
     for (const i of failedRows) { const b = back.get(rows[i].member_id); back.set(rows[i].member_id, { prev: rows[i].prev, n: (b?.n || 0) + 1 }); }
     for (const [member, b] of back) await sb.rpc("bridge_unclaim", { key: body.key || "", member, prev: b.prev, emails: b.n });
     return Response.json({ sent: mails.length - bad.length, failed: bad.length, parts: mails.length - rows.length });
+  }
+
+  // update-282: a mark on a post that a bridged member got by mail, sent to him as a real Gmail emoji reaction on that same mail
+  if (mode === "react") {
+    if (!gmail) return new Response("reactions need the Gmail account", { status: 500 });
+    const { data, error } = await sb.rpc("bridge_react_claim", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const rows = (data || []) as ReactRow[];
+    const mails = rows.map(reactionLetter);
+    const bad = mails.length ? await deliver(mails) : [];
+    if (bad.length) await sb.rpc("bridge_react_unclaim", { key: body.key || "", rows: bad.map((i) => ({ post: rows[i].post_id, reactor: rows[i].reactor, emoji: rows[i].emoji, recipient: rows[i].recipient })) });
+    return Response.json({ sent: mails.length - bad.length, failed: bad.length });
   }
 
   if (mode === "report") {

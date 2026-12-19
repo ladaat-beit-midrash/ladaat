@@ -256,6 +256,62 @@ function inboxText(raw: string): { body: string; note: string | null } {
   if (t.length > INBOX_TEXT) t = t.slice(0, INBOX_TEXT).replace(/\s+\S*$/, "") + " …";
   return { body: t, note: notes.length ? notes.join(" · ").slice(0, 200) : null };
 }
+
+// ---- a Gmail emoji reaction on a bridge mail (update-282) ----
+// Gmail's format (developers.google.com/workspace/gmail/reactions/format): a MIME part text/vnd.google.email-reaction+json, {"emoji":"👍","version":1}, and an
+// In-Reply-To with the one Message-ID of the mail reacted to; text/plain and text/html parts come beside it for other programs. Such a mail is never a reply
+// to post: it is found before the text is read, and becomes a mark on the post (bridge_react_in), or nothing.
+// the reaction part of a message: {found, emoji}. found without emoji = a part that is not valid (never posted as text either)
+function reactionPart(raw: string, depth = 0): { found: boolean; emoji: string | null } {
+  const cut = raw.search(/\r?\n\r?\n/);
+  const head = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+  const body = cut < 0 ? "" : raw.slice(cut).replace(/^\r?\n\r?\n/, "");
+  const ct = (head.get("content-type") || ["text/plain"])[0], type = ct.split(";")[0].trim().toLowerCase();
+  if (type.startsWith("multipart/") && depth < 4) {
+    const b = param(ct, "boundary");
+    if (!b) return { found: false, emoji: null };
+    let found = false, emoji: string | null = null;
+    for (const p of body.split("--" + b).slice(1).filter((x) => !x.startsWith("--"))) {
+      const r = reactionPart(p.replace(/^\r?\n/, ""), depth + 1);
+      if (r.found) { found = true; if (emoji === null) emoji = r.emoji; }
+    }
+    return { found, emoji };
+  }
+  if (type !== "text/vnd.google.email-reaction+json") return { found: false, emoji: null };
+  if ((head.get("content-disposition") || [""])[0].toLowerCase().startsWith("attachment")) return { found: false, emoji: null };
+  try {
+    const j = JSON.parse(decodeBytes(decodeTransfer(body, (head.get("content-transfer-encoding") || [""])[0]), param(ct, "charset")));
+    if (j && j.version === 1 && typeof j.emoji === "string") return { found: true, emoji: reactionEmoji(j.emoji) };
+  } catch { /* not valid JSON */ }
+  return { found: true, emoji: null };
+}
+// the emoji as the site writes it: no skin tone, and the heart with its emoji presentation; exactly one emoji, else null
+function reactionEmoji(e: string): string | null {
+  let t = e.trim().replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+  if (t === "\u2764") t = "\u2764\uFE0F";
+  if (!t || t.length > 32) return null;
+  const seg = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(t)];
+  return seg.length === 1 && /\p{Extended_Pictographic}/u.test(t) ? t : null;
+}
+// what to do with a message that carries a reaction part. {skip: reason}, or {from, emoji, irt}. The same sender rules as a reply: one plain From address,
+// not an automatic mail, and Gmail's DKIM or SPF pass; the database then checks that the From is the member the mail reacted to was sent to.
+type ReactVerdict = { skip: string; from: string | null } | { skip?: undefined; from: string; emoji: string; irt: string };
+function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
+  const cut = raw.search(/\r?\n\r?\n/);
+  const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
+  const from = singleAddress(h.get("from"));
+  const no = (skip: string): ReactVerdict => ({ skip, from });
+  const rp = reactionPart(raw);
+  if (!rp.found) return no("אין סימון במייל");
+  if (!rp.emoji) return no("הסימון לא תקין");
+  const auto = automatic(h, gmailUser); if (auto) return no(auto);
+  if (!from) return no("כתובת השולח לא תקינה");
+  const bad = authFailure(h, from); if (bad) return no(bad);
+  const irt = h.get("in-reply-to") || [];
+  const id = irt.length === 1 ? /^<[^<>\s]{3,300}>$/.exec(irt[0].trim()) : null;
+  if (!id) return no("אין מייל יחיד שהסימון עונה עליו");
+  return { from, emoji: rp.emoji, irt: id[0] };
+}
 // </core>
 
 const GMAIL_USER = Deno.env.get("GMAIL_USER") || "", GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
@@ -327,6 +383,17 @@ Deno.serve(async (req) => {
     } finally { try { await imap.logout(); } catch { /* closed */ } }
   }
   const report: unknown[] = [];
+  // an emoji reaction in Gmail on a bridge mail (update-282): judged like a reply, then marked on the post by bridge_react_in only (every check repeated there)
+  async function handleReaction(raw: string, msgId: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; post?: string }> {
+    const v = judgeReaction(raw, GMAIL_USER);
+    if (v.skip !== undefined) {
+      if (!dry) await sb.rpc("bridge_log", { key, tok: null, msg: msgId, reason: "סימון: " + v.skip, who: v.from || "" });
+      return { ok: false, reason: v.skip };
+    }
+    const r = await sb.rpc("bridge_react_in", { key, msg: msgId, from_addr: v.from, irt: v.irt, emoji: v.emoji, dry });
+    if (r.error) return { ok: false, reason: r.error.message, retry: true };   // before update-282 is installed, or a failure: the next run tries again
+    return r.data as { ok: boolean; reason?: string; post?: string };
+  }
   try {
     const lock = await imap.getMailboxLock("INBOX");
     try {
@@ -356,6 +423,8 @@ Deno.serve(async (req) => {
         if (known.error) report.push({ inbox: "error", error: known.error.message });
         else {
           const have = new Set(((known.data || []) as { msg: string }[]).map((x) => x.msg));
+          // a reaction already handled (update-282) is in bridge_seen, not in site_inbox
+          if (oids.length) for (const x of ((await sb.from("bridge_seen").select("msg").in("msg", oids)).data || []) as { msg: string }[]) have.add(x.msg);
           const rows: Record<string, unknown>[] = [];
           for (const o of others.filter((x) => !x.id || !have.has(x.id)).slice(-30)) {
             const meta = await imap.fetchOne(String(o.uid), { uid: true, size: true }, { uid: true });
@@ -363,6 +432,12 @@ Deno.serve(async (req) => {
             if (meta && (meta.size || 0) <= MAX_RAW) {
               const one = await imap.fetchOne(String(o.uid), { source: true }, { uid: true });
               raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
+            }
+            // a Gmail reaction on a bridge mail comes to the site's own address (not to a personal one): handled here, and kept out of the inbox (update-282)
+            if (raw && bridged && reactionPart(raw).found) {
+              const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
+              const x = await handleReaction(raw, mid);
+              if (!x.retry) { report.push({ uid: o.uid, reaction: true, ...x }); continue; }
             }
             const it = inboxText(raw), f = (o.env.from || [])[0] || {};
             const clip = (s: unknown, n: number) => String(s || "").replace(/[\u0000-\u001F\u007F‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
@@ -394,6 +469,12 @@ Deno.serve(async (req) => {
         if (!raw) {
           outcome = { ok: false, reason: "המייל גדול מדי" };
           if (!dry) await sb.rpc("bridge_log", { key, tok: null, msg: msgId || "big:" + m.uid, reason: outcome.reason, who: "" });
+        } else if (reactionPart(raw).found) {
+          // an emoji reaction (update-282), never a text reply
+          const o = await handleReaction(raw, msgId);
+          if (o.retry) { report.push({ uid: m.uid, error: o.reason }); continue; }   // not marked: the next run tries again
+          outcome = o;
+          report.push({ uid: m.uid, reaction: true, ...o });
         } else {
           const v = judge(raw, GMAIL_USER);
           if (v.skip !== undefined) {
