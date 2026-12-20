@@ -12,7 +12,9 @@
 <meta name="theme-color" content="#23405e">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap">
+<!-- the fonts do not hold the page (20.12.2026, filtered connections): the sheet applies when it arrives; the page and its script never wait for it. Same address as sw.js FONTS -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap"></noscript>
 <style>
 /* Layout: desktop-first, academic and clean. Deep blue for structure, a living green for accents, white paper for reading.
    Side rail of spaces, a wide reading column with reply trees, an optional AI helper column, and a floating chat. */
@@ -6028,6 +6030,21 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           var look = function () { reg.update().catch(function () {}); };
           document.addEventListener("visibilitychange", function () { if (!document.hidden) look(); });
           setInterval(look, 30 * 60000);
+        }).catch(function () {});
+        // ביצועים (20.12.2026): the service worker keeps the fonts, the PDF viewer and the big icon for use without a network only after the member is in
+        // and the page's own downloads have been quiet for 4 seconds (at the latest 3 minutes after the page opened), so they never share a slow line with the
+        // first sign-in and the first read (sw.js keepMore)
+        navigator.serviceWorker.ready.then(function (r) {
+          var done = false, t = null, po = null, wait = null;
+          var go = function () { if (done) return; done = true; clearTimeout(t); clearInterval(wait); try { if (po) po.disconnect(); } catch (x) {} try { if (r.active) r.active.postMessage({ type: "ladaat-keep-more" }); } catch (x) {} };
+          var bump = function () { clearTimeout(t); t = setTimeout(go, 4000); };
+          wait = setInterval(function () {
+            if (!(state && state.me)) return;
+            clearInterval(wait); wait = null;
+            try { po = new PerformanceObserver(bump); po.observe({ type: "resource" }); } catch (x) {}
+            bump();
+          }, 500);
+          setTimeout(go, 180000);
         }).catch(function () {});
       } catch (e) {}
     });
@@ -26715,7 +26732,7 @@ function renderThreadBody(s, t) {
   function officeHealthFetch(c) {
     Promise.all([
       c.from("settings").select("value").eq("key", "office_health").maybeSingle(),
-      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString())
+      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%")
     ]).then(function (r) {
       OFFICE.health = { daily: r[0].error ? null : (r[0].data && r[0].data.value) || null, errors: r[1].error ? null : r[1].count || 0 };
       var el = document.querySelector(".ofm-health"); if (el) el.replaceWith(officeHealthLine());

@@ -2852,6 +2852,41 @@
     sb.from("client_errors").insert({ message: m, place: p }).then(function () {}, function () {});
   }
 
+  // ביצועים (20.12.2026, מהירות אצל מי שמשתמש בסינון): how long the site takes to open for a member, once a day per member, so the real numbers are
+  // known and not guessed. One row in client_errors, "[info] speed" (the bug scan, the health count and the site check skip [info] rows; the daily
+  // cleanup removes it with the rest after 60 days). Written by the member's own browser, only for a page that opened already signed in: the
+  // member (the row's own member_id) and numbers, nothing else: no address, no browser name, nothing the member read or wrote.
+  //   ready: from the start of the page until the member's content was there · dcl, load, fcp: the browser's own marks · js: the site's script,
+  //   milliseconds / KB over the network (0 KB = from the kept copy) · fonts: the fonts sheet, milliseconds (very long = a filter holds it)
+  (function speedNote() {
+    try {
+      var KEY = "ladaat-speed-day", day = new Date().toISOString().slice(0, 10);
+      if (!window.performance || !performance.getEntriesByType || storeGet(KEY) === day) return;
+      var su = storedUser(); if (!su || su.expired) return;
+      var tries = 0, t = setInterval(function () {
+        try {
+          if (++tries > 240) { clearInterval(t); return; }
+          if (!meNow) return;
+          clearInterval(t);
+          var ready = Math.round(performance.now());
+          setTimeout(function () {
+            try {
+              if (!meNow || storeGet(KEY) === day) return;
+              storeSet(KEY, day);
+              var nav = performance.getEntriesByType("navigation")[0] || {}, fcp = (performance.getEntriesByType("paint").filter(function (p) { return p.name === "first-contentful-paint"; })[0] || {}).startTime;
+              var js = performance.getEntriesByType("resource").filter(function (r) { return /\/app\/kikar\.[0-9a-f]+\.js/.test(r.name); })[0];
+              var fo = performance.getEntriesByType("resource").filter(function (r) { return r.name.indexOf("fonts.googleapis.com/css2") > 0; })[0];
+              var n = function (v) { return typeof v === "number" && v > 0 ? Math.round(v) : "-"; };
+              var place = ["ready " + ready, "dcl " + n(nav.domContentLoadedEventEnd), "load " + n(nav.loadEventEnd), "fcp " + n(fcp),
+                "js " + (js ? n(js.responseEnd - js.startTime) + "ms/" + Math.round((js.transferSize || 0) / 1024) + "KB" : "-"), "fonts " + (fo ? n(fo.responseEnd - fo.startTime) : "-"),
+                navigator.serviceWorker && navigator.serviceWorker.controller ? "sw" : "nosw", (navigator.connection && navigator.connection.effectiveType) || "-"].join(" · ");
+              sb.from("client_errors").insert({ message: "[info] speed", place: place.slice(0, 200) }).then(function () {}, function () {});
+            } catch (e) {}
+          }, 4000);
+        } catch (e) { clearInterval(t); }
+      }, 250);
+    } catch (e) {}
+  })();
   // a save, a read or a live connection the database refused or lost, kept for the bug helper (client_errors).
   // The same failure is written once a visit, at most 40 a visit; the error code (42501 = a rule refused it) stays in the text.
   var failSeen = {}, failCount = 0;
