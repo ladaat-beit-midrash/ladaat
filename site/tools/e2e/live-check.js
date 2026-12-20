@@ -22,7 +22,12 @@ const names = (html) => (html.match(/\/?app\/kikar\.[0-9a-f]+\.(js|css)/g) || []
   }
   // the stamp (stamp.js): the live page must name exactly the commit that was built, or what runs is not what went up (an upload of someone else came after)
   const head = require("child_process").spawnSync("git", ["-C", base, "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
-  const stamp = (/<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await (await fetch(LIVE + "?v=" + Date.now(), { cache: "no-store" })).text()) || [])[1];
+  // a page from an edge that has not caught up yet can still carry the previous stamp: ask again for up to 40 s
+  let stamp = "";
+  for (const t2 = Date.now(); ; await wait(2000)) {
+    stamp = (/<meta name="ladaat-build" content="([0-9a-f]{40})">/.exec(await (await fetch(LIVE + "?v=" + Date.now(), { cache: "no-store" })).text()) || [])[1];
+    if (stamp === head || Date.now() - t2 > 40000) break;
+  }
   if (stamp !== head) throw new Error("החותמת באתר החי (" + (stamp ? stamp.slice(0, 7) : "אין") + ") אינה ה-commit שעלה (" + head.slice(0, 7) + "): מישהו העלה אחרי, או שהחותמת לא נכנסה לבנייה");
   const cfg = await (await fetch(LIVE + "config.js?v=" + Date.now(), { cache: "no-store" })).text();
   const url = (/supabaseUrl:\s*"([^"]+)"/.exec(cfg) || [])[1], key = (/supabaseKey:\s*"([^"]+)"/.exec(cfg) || [])[1];
