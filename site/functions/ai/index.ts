@@ -4252,8 +4252,10 @@ function markFlips(text: string, mat: string): string {
     if (/\(לא (?:בדקתי|מאומת)\)/.test(sen)) return sen;
     const w = flipped(sen, bl) || turned(sen, bl); if (!w) return sen;
     console.log("flipped against the reading: " + w);
-    return sen.replace(/([.!?]?)$/, " (לא בדקתי)$1");
-  }).join(" ")).join("\n");
+    // (ספרינט 20.12.2026, red line: "פוחד מיראה" for "לא מיראה" was shown with a mark) a sentence that says the opposite of what was read
+    // leaves the answer; a mark beside it still shows the reversal to the member
+    return "";
+  }).filter((x) => x !== "").join(" ")).join("\n");
 }
   return { heads, placeOk, flipped, turned, markFlips, foldMarks };
 })();
@@ -4338,6 +4340,7 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
   out = out.replace(/(כדאי\s+לשאול\s+רב)\s*\(לא בדקתי\)/g, "$1");
   // a telling turned against the reading ("פורש מיראת ה׳" for "לא מיראה") is marked by code, whatever the model listed
   out = RC.markFlips(out, read);
+  if (!out.replace(/\n\nמה שקראתי:[\s\S]*$/, "").replace(/\(מתוך ספריית אוצריא[^)]*\)/g, "").trim()) out = "לא מצאתי מקור לזה.";   // (ספרינט 20.12) all of it was turned: never the old text back
   // one mark for a sentence, however many of its words were not found
   out = out.replace(/(?:\s*\(לא בדקתי\)){2,}/g, " (לא בדקתי)").replace(/\n{3,}/g, "\n\n").trim();
   return { text: out || t0, tin, tout };
