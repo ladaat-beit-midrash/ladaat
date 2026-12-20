@@ -1033,7 +1033,7 @@ function numberConflicts(answer: string, read: string): any[] {
   }
   return out;
 }
-  return { alignSegments, numberConflicts };
+  return { alignSegments, numberConflicts, numbers };
 })();
 function applyProof(text: string, fixes: any[], mat: string): string {
   const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
@@ -3683,6 +3683,162 @@ async function wikiRead(lang: string, q: string, ask = ""): Promise<{ title: str
     .map((p: any) => ({ title: String(p.title), url: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(p.title).replace(/ /g, "_")), text: String(p.extract).slice(0, 6000) }));
 }
 // ---------- בודק את עצמו (משה 27.11.2026, ״לא ממציאים״ הוא הקו האדום; המנהל: ״ג׳תקי״ט״ שהומצא בתשובה) ----------
+// READ_MARK_BEGIN
+// ---------- a mark only on what was not read (כנות ואימות, 20.12.2026; site/tools/staging/unchecked-mark-test.js) ----------
+// "(לא בדקתי)" is put by a model's list, or beside a place written another way, so it landed on sentences that were read, in another spelling
+// (יעזוב / שיעזוב, שלשה / 3, הקב״ה, "פרק ב הלכה ב" / "ב׳:ב׳"). heads(): the places whose words do say this sentence. Strict, so that a claim that
+// is not there keeps its mark: every content word of the sentence (not most of them: one changed word is the whole ruling) stands in one short
+// run of one source, in about the same order; a "לא", a ruling word, "אלא" and a number stand before the same words in both; a sage is named in
+// that run or is its book's author; and a place said beside the claim is the place of that very source. In doubt: the mark stays.
+// flipped(): the other way, a sentence that tells as so what the source says only with "לא" ("פורש מיראת ה׳" for "לא מיראה"): it is marked
+const RC = (() => {
+const fin = (w: string) => w.replace(/ך/g, "כ").replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ף/g, "פ").replace(/ץ/g, "צ");
+const ABBR: [RegExp, string][] = [[/הקב״ה/g, "הקדוש ברוך הוא"], [/אעפ״י|אע״פ/g, "אף על פי"], [/יוה״כ|יו״כ/g, "יום הכפורים"], [/בהמ״ז/g, "ברכת המזון"], [/ר״ח/g, "ראש חודש"], [/ק״ש/g, "קריאת שמע"], [/(?<![א-ת])ב״ד/g, "בית דין"], [/יו״ט/g, "יום טוב"], [/עכו״ם/g, "עובדי כוכבים"]];
+const plain = (s: any): string => { let t = HN.holyNorm(String(s || "").replace(/<[^>]+>/g, " ").replace(/&(?:[a-z]+|#\d+);/gi, " ").replace(/["“”„]/g, "״").replace(/['’]/g, "׳"));
+  for (const [re, to] of ABBR) t = t.replace(re, to);
+  return t.replace(/(?<![א-ת])([ושבלכמה]{1,2})״(?=[א-ת]{2,}\s[^״\n]*״)/g, "$1 ").replace(/א-לוה/g, "אלוה").replace(/(?<![א-ת])([ושהבלמכ]{0,2})כוח(?![א-ת])/g, "$1כח").replace(/[־–-]/g, " ").replace(/(?<![א-ת])ו(?:כו|גו)(?:׳|(?![א-ת]))/g, " ").replace(/(?<![א-ת])([ושבלכמ]{0,2})(?:ה׳|השם)(?![א-ת])/g, "$1יהוה"); };
+const NEG = /^[ושהכ]{0,2}(?:לא|אינ|אינו|אינה|אינמ|איננ|איני|אינכ|בלי|ללא)$|^ו?אל$/;
+const ONLY = /^[ושה]{0,2}(?:אלא|רק|בלבד|חוצ|מלבד|זולת)$/;
+const RULE: [RegExp, string][] = [[/^(?:מו?תר(?:ת|ימ|ות)?|היתר)$/, "מותר"], [/^(?:אסור(?:ה|ימ|ות)?|איסור)$/, "אסור"], [/^(?:חיי?ב(?:ת|ימ|ינ|ות)?|חובה)$/, "חייב"], [/^(?:צריכ(?:ה|ימ|ינ|ות)?)$/, "צריך"],
+  [/^פטור(?:ה|ימ|ינ|ות)?$/, "פטור"], [/^כשר(?:ה|ימ|ות)?$/, "כשר"], [/^פסול(?:ה|ימ|ות)?$/, "פסול"], [/^טהור(?:ה|ימ|ות)?$/, "טהור"], [/^טמא(?:ה|ימ|ות)?$/, "טמא"], [/^(?:רשאי|יכול)(?:ת|ימ)?$/, "רשאי"], [/^זכאי$/, "זכאי"]];
+// what no source has to say: the words that join, and the answer's own telling ("הרמב״ם כותב ש…")
+const FUNC = /^[ושכהבלמ]{0,2}(?:של|את|אשר|הוא|היא|המ|הנ|זה|זו|זאת|זהו|אמ|כי|גמ|אפ|או|על|אל|ידי|לו|לה|להמ|בו|בה|בהמ|ממנו|עמ|מי|מה|מהי|מהו|יש|כאשר|כדי|כנ|כלומר|דהיינו|פי|לפי|כתב|כותב|כותבת|אומר|אומרת|מביא|מבאר|מסביר|פוסק|פסק|מגדיר|לשונו|דבריו|שמ|כאנ|היינו|עצמו|להיות|הרי|אותו|אותה|אותמ|ש|ב|ל|מ|כ|ו|ה)$/;
+const TITLE = /^[ושבלכמ]?(?:רבי|רב|הרב|ר׳|רבנ|רבנו|רבינו)$/;
+const GEMS: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ל: 30, מ: 40, נ: 50, ס: 60, ע: 70, פ: 80, צ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
+// the letters of a place ("קפ״ח", "ב׳", "ב") as a number, only in the order of a number
+const gemOf = (x: string): number => { const l = fin(x.replace(/[״׳]/g, "")); if (/^\d{1,4}$/.test(l)) return +l; if (!/^[א-ת]{1,4}$/.test(l)) return 0; const v = [...l].map((c) => GEMS[c] || 0);
+  if (!/^ט[וז]$/.test(l)) for (let i = 1; i < v.length; i++) if (v[i] >= v[i - 1] && v[i] !== 400) return 0; return v.reduce((a, b) => a + b, 0); };
+// the forms of one word: without its letters of use, its ending, and its mothers of reading (חבירו / חברו)
+function forms(w: string): Set<string> {
+  const out = new Set<string>([w]), hs = [w];
+  for (let i = 1; i <= 3 && i < w.length - 2 && /[ושהבלמכ]/.test(w[i - 1]); i++) hs.push(w.slice(i));
+  for (const h of [...hs]) if (h.length >= 4 && /^[ינתמ]/.test(h)) hs.push(h.slice(1));
+  for (const h of hs) for (const e of [h, h.replace(/(?:יהמ|יהנ|ותיו|ות|ימ|ינ|יו|ו|ה|ת|מ|נ)$/, "")]) { if (e.length < 3) continue; out.add(e); const k = e[0] + e.slice(1).replace(/[וי]/g, ""); if (k.length >= 3) out.add(k); }
+  return out;
+}
+type Tok = { w: string; f: Set<string>; op: string; func: boolean; name: boolean; stop: boolean };
+function toks(s: string): Tok[] {
+  const raw = s.match(/[א-ת]+(?:[״׳][א-ת]+)*׳?|\d+|[.:;?!]/g) || [], out: Tok[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const r = raw[i]; if (/^[.:;?!]$/.test(r)) { if (out.length) out[out.length - 1].stop = true; continue; }
+    const w = fin(r.replace(/[״׳]/g, "")); let num = SEG.numbers(r)[0] || 0;
+    if (num && num < 10 && /^עשרה?$/.test(raw[i + 1] || "")) { num += 10; i++; }
+    const op = NEG.test(w) ? "לא" : ONLY.test(w) ? "אלא" : num ? "#" + num : RULE.find(([re]) => re.test(w) || re.test(w.replace(/^[ושה]/, "")))?.[1] || "";
+    const prev = out[out.length - 1];
+    out.push({ w, f: forms(w), op, func: !op && FUNC.test(w), name: !num && (/״/.test(r) || TITLE.test(r) || TITLE.test(fin(r)) || (!!prev && !prev.stop && TITLE.test(prev.w))), stop: false });
+  }
+  return out;
+}
+const bareName = (w: string) => w.replace(/^[ושבלכמ]?ה?(?=[א-ת]{3})/, "");
+const same = (a: Tok, b: Tok): boolean => a.op || b.op ? a.op === b.op : a.name ? a.w === b.w || bareName(a.w) === bareName(b.w) : a.w === b.w || [...a.f].some((x) => b.f.has(x));
+// the sources of the reading: the name of each place, and its words ("מקום: …", "[ספריא: …]", <source place="…">; the library's, named at its end)
+type Blk = { head: string; text: string; t: Tok[] };
+function blocks(mat: string): Blk[] {
+  const tail = (mat.match(/\(מתוך ספריית אוצריא: ([^)\n]+)\)/) || [])[1] || "", out: Blk[] = [];
+  for (const p of mat.split(/\n\s*\n|<\/source>|(?=<source )/)) {
+    if (!p.trim()) continue;
+    const m = p.match(/^\s*מקום:\s*([^\n]+)/) || p.match(/^\s*\[(?:ספריא|אוצריא|ויקיפדיה):\s*([^\]\n]+)\]/) || p.match(/^\s*<source [^>]*place="([^"\n]+)"[^>]*>/) || p.match(/^\s*\[\d+\]\s*([^\n]+)/);
+    const text = plain((m ? p.slice((m.index || 0) + m[0].length) : p).split("\n").filter((l) => !/^\s*(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l)).join("\n")), last = out[out.length - 1];
+    if (!m && last) last.text += "\n" + text; else out.push({ head: plain(m ? m[1] : tail), text, t: [] });
+  }
+  // a verse's reference is no word of the source: "(שמות לב לא)" holds no "לא"
+  for (const b of out) b.t = toks(b.text.replace(/\(([^()]{2,28})\)/g, (m, p) => gemOf(p.trim().split(/[\s,:]+/).pop() || "") ? " " : m));
+  return out;
+}
+const UNIT = "(?:פרק|הלכה|סימן|סי׳|סעיף|ס״ק|דף|משנה|פסוק)", UNIT_W = new RegExp("^" + UNIT + "$");
+const PLACE_RE = new RegExp("(?<![א-ת])[ושבל]{0,2}ה?" + UNIT + "\\s+(?!(?:זו|זה|לא|לו|לה|כל|את)(?![א-ת]))([א-ת]{1,4}(?:[״׳][א-ת]?)?|\\d{1,3})(?![א-ת״׳])", "g");
+const headNums = (h: string): number[] => { const a = h.split(/[\s,:.()]+/).filter(Boolean), out: number[] = []; for (let i = a.length - 1; i >= 0; i--) { if (UNIT_W.test(a[i])) continue; const g = /[״׳\d]/.test(a[i]) || a[i].length <= 2 || UNIT_W.test(a[i - 1] || "") ? gemOf(a[i]) : 0; if (!g) break; out.unshift(g); } return out; };
+const AUTHOR: [RegExp, string[]][] = [[/משנה תורה|מורה נבוכים/, ["רמבמ"]], [/שולחן ערוך/, ["שוע", "מחבר"]], [/משנה ברורה/, ["משנב"]]];
+const authorsOf = (head: string) => AUTHOR.filter(([re]) => re.test(head)).flatMap(([, a]) => a);
+// a place written in the answer is the place of this source: its numbers open the source's own (or are its last one), its book's words are its name's
+function placeOk(p: string, head0: string): boolean {
+  const P = plain(p), head = plain(head0), hn = headNums(head), nums = [...P.matchAll(PLACE_RE)].map((m) => gemOf(m[1])), pn = nums.length ? nums : headNums(P);
+  const hw = " " + fin(head.replace(/[״׳,:()]/g, (c) => /[,:()]/.test(c) ? " " : "").replace(/\s+/g, " ")) + " ", auth = authorsOf(head);
+  const words = P.replace(PLACE_RE, " ").split(/[\s,:.()]+/).filter((w) => w && !UNIT_W.test(w) && !((/[״׳\d]/.test(w) || w.length <= 2) && pn.includes(gemOf(w)))).map((w) => fin(w.replace(/[״׳]/g, "")));
+  if (!words.every((w) => [w, w.replace(/^[ושבל]/, ""), w.replace(/^[ושבל]?ה/, "")].some((x) => x.length > 1 && (hw.includes(" " + x + " ") || auth.includes(x))))) return false;
+  if (!pn.length || pn.length > hn.length || pn.some((n) => !n)) return false;
+  return pn.every((n, i) => hn[i] === n) || (nums.length === 1 && !/פרק|סימן|דף/.test(P) && hn[hn.length - 1] === nums[0]);
+}
+const flatW = (x: string) => fin(x.replace(/[״׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim());
+function inBlock(sentence: string, b: Blk): boolean {
+  let s = plain(sentence), ok = true;
+  // the places: one in parentheses (the source's own verse reference, or this source's place), and one said in the sentence
+  s = s.replace(/\(([^()]*)\)/g, (_m, p) => { if (/[א-ת\d]/.test(p) && !(" " + flatW(b.text) + " ").includes(" " + flatW(p) + " ") && !placeOk(p, b.head)) ok = false; return " "; });
+  if (!ok) return false;
+  // the book's own name ("הלכות תשובה"), said whole, and the place's numbers beside it
+  for (const n of b.head.split(/[,:]/).map((x) => x.trim().split(" ").filter((w) => !/[״׳]/.test(w)).join(" ")).filter((x) => x.split(" ").length >= 2 && !UNIT_W.test(x.split(" ")[0]))) s = s.replace(new RegExp("(?<![א-ת])[ושבלמ]{0,2}" + n + "(?![א-ת])", "g"), " ");
+  const said = [...s.matchAll(PLACE_RE)].map((m) => m[0].replace(/^[ושבל]{0,2}ה?(?=(?:פרק|הלכה|סימן|סעיף|דף|משנה|פסוק)\s)/, ""));
+  if (said.length) { if (!placeOk(said.join(" "), b.head)) return false; s = s.replace(PLACE_RE, " "); }
+  const auth = authorsOf(b.head), headN = flatW(b.head).split(" ");
+  const A = toks(s).filter((t) => !t.func && !(t.name && [t.w, bareName(t.w)].some((x) => auth.includes(x) || (x.length > 2 && headN.includes(x))))), S = b.t, n = A.length;
+  if (A.filter((t) => !t.op).length < 3 || n > 60) return false;   // too little said to be recognised
+  const at = A.map((a) => S.flatMap((x, j) => same(a, x) ? [j] : []));
+  if (at.some((x) => !x.length)) return false;   // a content word that is nowhere in this source
+  const W = Math.max(14, n * 2 + 8);
+  for (const i of [...new Set(at.flat())].sort((x, y) => x - y)) {
+    const pos = at.map((x) => x.filter((j) => j >= i && j < i + W));
+    if (pos.some((x) => !x.length)) continue;
+    // the longest part of the sentence said in the source's order; the rest, each at its nearest place
+    const ends: { c: [number, number][]; j: number }[][] = [];
+    pos.forEach((ps, k) => ends.push(ps.map((j) => { let c: [number, number][] = []; for (const es of ends) for (const e of es) if (e.j < j && e.c.length > c.length) c = e.c; return { c: [...c, [k, j] as [number, number]], j }; })));
+    const map = new Map<number, number>(ends.flat().reduce((a, e) => e.c.length > a.length ? e.c : a, [] as [number, number][]));
+    if (map.size / n < 0.7) continue;
+    A.forEach((_, k) => { if (!map.has(k)) { const near = map.get(k - 1) ?? map.get(k + 1) ?? i; map.set(k, [...pos[k]].sort((x, y) => Math.abs(x - near) - Math.abs(y - near))[0]); } });
+    const used = new Set(map.values());
+    // what stands before a word and turns it ("לא", a ruling, "אלא", a number), back to the word before it that the sentence says too
+    const mine = (k: number): string => { const o: string[] = []; for (let x = k - 1; x >= 0 && A[x].op; x--) o.push(A[x].op); return o.sort().join(); };
+    const theirs = (j: number): string => { const o: string[] = []; for (let x = j - 1, c = 0; x >= 0 && c < 7 && !S[x].stop; x--, c++) { if (S[x].op) o.push(S[x].op); else if (used.has(x)) break; } return o.sort().join(); };
+    // "אין הטבילה מועלת" told as "הטבילה אינה מועלת": the same "לא", on two words side by side
+    const shift = (x: number) => x >= 0 && !A[x].op && A[x + 1]?.op === "לא" && !!A[x + 2] && !A[x + 2].op && !mine(x) && theirs(map.get(x)!) === "לא" && !theirs(map.get(x + 2)!) && /אינ$/.test(S[map.get(x)! - 1]?.w || "") && map.get(x + 2) === map.get(x)! + 1;
+    if (!A.every((a, k) => a.op || mine(k) === theirs(map.get(k)!) || shift(k) || shift(k - 2))) continue;
+    // an operator at the sentence's end ("… פטור") has no word after it: it stands right after the same word in the source
+    const L = n - 1, gap = map.get(L)! - (map.get(L - 1) ?? -99);
+    if (!A[L].op || (gap > 0 && gap <= 3 && theirs(map.get(L)!) === mine(L))) return true;
+  }
+  return false;
+}
+const bareS = (s: string) => String(s || "").replace(/\s*\((?:לא בדקתי|לא מאומת)\)/g, "").trim();
+// the names of the sources whose words say the sentence ("" for a source with no name; none: not read, as far as code can tell)
+function heads(sentence: string, mat: string): string[] {
+  const s = bareS(sentence);
+  return s && mat ? blocks(String(mat)).filter((b) => inBlock(s, b)).map((b) => b.head) : [];
+}
+// a word that the reading says only with "לא" right before it ("לא מיראה"), told with no "לא", in a sentence on that same passage (two more of
+// its words within twenty). Not where the telling is another way of the same: "לא X אלא Y", "רק אם", "עד ש", "אסור", "נמנע"
+const TURN = /^[ושהכ]{0,2}(?:נמנע|להימנע|ימנע|במקומ|בניגוד|חלילה|מבלי|בלא|למרות)$/;
+function flipped(sentence: string, mat: string | Blk[]): string {
+  const s = plain(bareS(sentence)).replace(/\([^()]*\)/g, " "), A = toks(s); if (/(?<![א-ת])(?:רק אם|רק כש|אלא אם|עד ש)/.test(s)) return "";
+  const bl = typeof mat === "string" ? blocks(mat) : mat;
+  for (let k = 0; k < A.length; k++) {
+    const a = A[k]; if (a.op || a.func || a.name || a.w.length < 3) continue;
+    if (A.slice(Math.max(0, k - 6), k).some((x) => x.op === "לא" || x.op === "אסור" || x.op === "פטור" || TURN.test(x.w)) || A.slice(Math.max(0, k - 2), k).some((x) => /^[וש]?(?:אמ|הימ)$/.test(x.w))) continue;
+    let hit = false, plainToo = false;
+    for (const b of bl) for (let j = 0; j < b.t.length && !plainToo; j++) {
+      if (!same(a, b.t[j])) continue;
+      let x = j - 1; while (x >= 0 && !b.t[x].stop && b.t[x].op && b.t[x].op !== "לא") x--;
+      // "אם לא נזכר" is a case, not a denial; "אל" may be only "to"
+      if (x < 0 || b.t[x].stop || b.t[x].op !== "לא" || /^ו?אל$/.test(b.t[x].w) || b.t.slice(Math.max(0, x - 2), x).some((y) => /^[ושד]?(?:אמ|הימ|מי)$/.test(y.w))) { plainToo = true; break; }
+      if (b.t.slice(j + 1, j + 7).some((y) => y.op === "אלא") || b.t.slice(j + 1, j + 9).some((y) => y.w === "עד")) { plainToo = true; break; }
+      const win = b.t.slice(Math.max(0, j - 20), j + 21);
+      if (A.filter((y, q) => q !== k && !y.op && !y.func && win.some((z) => z !== b.t[j] && same(y, z))).length >= 2) hit = true;
+    }
+    if (hit && !plainToo) return a.w;
+  }
+  return "";
+}
+function markFlips(text: string, mat: string): string {
+  if (!String(mat || "").trim()) return text;
+  const bl = blocks(String(mat));
+  return String(text || "").split("\n").map((l) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא|למעשה, כדאי לשאול רב)/.test(l.trim()) ? l : l.split(/(?<=[.!?])\s+/).map((sen) => {
+    if (/\(לא (?:בדקתי|מאומת)\)/.test(sen)) return sen;
+    const w = flipped(sen, bl); if (!w) return sen;
+    console.log("flipped against the reading: " + w);
+    return sen.replace(/([.!?]?)$/, " (לא בדקתי)$1");
+  }).join(" ")).join("\n");
+}
+  return { heads, placeOk, flipped, markFlips };
+})();
+// READ_MARK_END
 // Before an answer is saved: every date, year, number, name and quote in it is checked against what was really read for it (the library's
 // words, Sefaria, the encyclopedia, the discussions). An answer that read nothing gets its reading here: Sefaria's search and the Hebrew
 // encyclopedia, with the member's words only. What is not found there leaves the answer, or is marked "(לא בדקתי)"; nothing is added
@@ -3706,7 +3862,7 @@ function yearCore(s: string): string {
 const UNVERIFIED_OK = /לא\s+מאומת|גם\s+(?:אם\s+)?(?:זה\s+)?לא\s+(?:מאומת|אמין|בטוח)|לא\s+משנה\s+אם|שמועות|גם\s+שמועה|בלי\s+מקור|לא\s+חייב\s+(?:מקור|אמין)/;
 async function selfCheck(text: string, q: string, mat: string, auth: string, opts: any, lenient = false): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   let t0 = String(text || "");
-  if (!t0.trim() || !FACT_RE.test(t0)) return { text: t0, tin: 0, tout: 0 };
+  if (!t0.trim() || !FACT_RE.test(t0)) return { text: RC.markFlips(t0, mat), tin: 0, tout: 0 };
   // an honest "not found" says nothing to check
   if (/^(?:לא מצאתי|חיפשתי ברשת, ולא מצאתי|פתחתי את|מצאתי את ״[^״]+״ באוצריא, אבל|ספריית אוצריא לא זמינה|לא הצלחתי)/.test(t0.trim())) return { text: t0, tin: 0, tout: 0 };
   let read = String(mat || "");
@@ -3750,6 +3906,9 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
       const miss = (parseJSON(r.text)?.missing || []).map((x: any) => String(x || "").trim())
         .filter((x: string) => x.length >= 3 && out.includes(x) && !readF.includes(flat(x)) && !qF.includes(flat(x))).slice(0, 8);
       for (const m of miss) {
+        // the sentence itself is in the reading, only spelled another way (כנות ואימות, 20.12.2026): the model's word alone puts no mark on it
+        const holds = out.split("\n").filter((l) => !keepLine(l)).flatMap((l) => l.split(/(?<=[.!?])\s+/)).filter((x) => x.includes(m));
+        if (holds.length && holds.every((x) => RC.heads(x, read).length)) { console.log("mark refused, read: " + m.slice(0, 60)); continue; }
         // the sentence that holds it gets the mark once, at its end
         out = out.replace(new RegExp("([^.!?\\n]*" + m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[^.!?\\n]*[.!?]?)(?!\\s*\\(לא בדקתי\\))"), (s) => s.replace(/([.!?]?)$/, " (לא בדקתי)$1"));
       }
@@ -3758,6 +3917,8 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
   // (ספרינט 20.12.2026: on staging "למעשה, כדאי לשאול רב (לא בדקתי)." twice) the fixed closing words of rule 3 are ours, not a claim:
   // a mark that landed on them leaves
   out = out.replace(/(כדאי\s+לשאול\s+רב)\s*\(לא בדקתי\)/g, "$1");
+  // a telling turned against the reading ("פורש מיראת ה׳" for "לא מיראה") is marked by code, whatever the model listed
+  out = RC.markFlips(out, read);
   // one mark for a sentence, however many of its words were not found
   out = out.replace(/(?:\s*\(לא בדקתי\)){2,}/g, " (לא בדקתי)").replace(/\n{3,}/g, "\n\n").trim();
   return { text: out || t0, tin, tout };
@@ -3916,6 +4077,11 @@ function fixSources(text: string, mat = "", halacha = false): string {
     const same = pb.length > 2 ? links.filter((k) => (" " + k.book + " ").includes(" " + pb + " ")) : [];
     const ok = (same.length ? same : links).filter((k) => inSource(sentence, segOf(k)));
     if (ok.length === 1) return "(" + ok[0].label + ")";
+    // (כנות ואימות, 20.12.2026) "(פרק ב, הלכה ב)" beside two places of one chapter, or after the sentence's stop, was marked though it was read:
+    // the claim's whole words are checked, and the place kept is the one it was said with, or the only one that says it
+    const before = body.slice(0, off).replace(/\s+$/, ""), claim = before.split(/\n|(?<=[.!?])\s+/).pop() || "";
+    const said = RC.heads(claim, mat).map(srcNorm), full = links.filter((k) => said.includes(k.n)), own = full.filter((k) => RC.placeOk(p, k.label));
+    if (own.length === 1 || full.length === 1) return "(" + (own.length === 1 ? own : full)[0].label + ")";
     return "(לא בדקתי)";   // the place leaves, and the claim it stood beside is marked there
   });
   body = body.replace(/(?:\s*\(לא בדקתי\)){2,}/g, " (לא בדקתי)").replace(/\s+([,.:;])/g, "$1").replace(/\s{2,}/g, " ");
