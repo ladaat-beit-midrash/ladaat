@@ -55,6 +55,24 @@ const SHAS = [
   const CL = [["משנה תורה, הלכות תשובה", "פרק הלכות תשובה פרק ב", "פרק ב"], ["משנה תורה, הלכות תשובה פרק", "הלכות תשובה פרק ב", "פרק ב"], ["רמבם", "פרק ב", "פרק ב"], ["שולחן ערוך", "סימן שח", "סימן שח"]];
   const clBad = CL.filter(([b, p, w]) => m.otzCleanPlace(b, p).place !== w);
   for (const [name, ok] of [["verse+commentator → " + (c1 ? c1.book + " " + c1.place : "null"), ok1], ["both commentators named → also=" + (c1 ? JSON.stringify(c1.also) : "null"), alsoOk], ["one commentator → also empty", !!c3 && c3.also.length === 0 && c3.book.replace(/["״]/g, "") === "רשי על ויקרא"], ["three commentators → 2 also", !!c4 && c4.also.length === 2], ["verse not found → null", c2 === null], ["otzCleanPlace " + CL.length + " cases", !clBad.length]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
+  // round 5: five known verses with a commentator's name
+  const VERSES = [
+    ["מה פירש אבן עזרא על ״וידבר אלהים את כל הדברים האלה לאמר״?", "אבן עזרא על שמות", "פרק כ"],
+    ["מה אומר ספורנו על ״שמע ישראל ה׳ אלהינו ה׳ אחד״?", "ספורנו על דברים", "פרק ו"],
+    ["מה פירש הרמב״ן על ״קדשים תהיו״?", "רמבן על ויקרא", "פרק יט"],
+    ["מה פירש הרמב״ן על ״ויאמר אלהים יהי אור״?", "רמבן על בראשית", "פרק א"],
+    ["מה פירש ספורנו על ״והאלהים נסה את אברהם״?", "ספורנו על בראשית", "פרק כב"],
+  ];
+  for (const [q, book, place] of VERSES) {
+    const r = await m.commentaryFromQuote(admin, q), ok = !!r && r.book.replace(/["״]/g, "") === book && r.place === place;
+    if (!ok) bad++;
+    console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.book + " " + r.place : "null") + (ok ? "" : " | expected " + book + " " + place));
+  }
+  // round 6 (live 142): the Ramban read from Sefaria holds the quote, so the writer gets the passage with the verse
+  const rb = await m.sefCommentRead(["רמב״ן"], "Leviticus 19:18");
+  const rbOk = rb.length === 1 && rb[0].text.replace(/[\u0591-\u05C7]/g, "").replace(/[־\-–]/g, " ").replace(/["״׳']/g, "").includes("ואהבת לרעך כמוך");
+  if (!rbOk) bad++;
+  console.log((rbOk ? "OK  " : "FAIL") + " | Ramban on Leviticus 19:18 holds the quote (" + (rb[0] ? rb[0].text.length : 0) + " chars)");
   // round 3: the commentators from Sefaria itself, when Otzaria does not hold them
   const sc = await m.sefCommentRead(["רש״י", "רמב״ן"], c1 ? c1.ref : "Leviticus 19:18");
   const sc0 = await m.sefCommentRead(["רש״י"], "Leviticus 99:99");
@@ -77,6 +95,6 @@ const SHAS = [
     console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.place : "null") + (ok ? "" : " | expected " + want));
   }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 17) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 23) + " passed");
   process.exit(bad ? 1 : 0);
 })();
