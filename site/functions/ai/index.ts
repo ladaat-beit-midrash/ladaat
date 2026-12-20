@@ -2275,7 +2275,13 @@ Deno.serve(async (req) => {
         // (the blind scan, 30.11.2026) the router left the book empty ("המשנה הראשונה במסכת ברכות") or added a part ("ליקוטי מוהרן חלק א"):
         // the tractate from the member's own words, and the book again without its part
         let ob = String(d?.otz?.book || "").trim(), op = String(d?.otz?.place || "").trim(), noRead = "";
-        if (/^(?:ש״?ס|שס|גמרא|תלמוד)$/.test(ob.replace(/"/g, "״"))) {
+        // (ספרינט 20.12, חלק 2) "איפה בגמרא כתוב ״…״": the quote's own place, found in Sefaria and verified; else the flow below
+        let sq0: Awaited<ReturnType<typeof shasFromQuote>> = null;
+        if (!ob || /^(?:ש״?ס|שס|גמרא|תלמוד|משנה)$/.test(ob.replace(/"/g, "״"))) {
+          sq0 = await shasFromQuote(admin, mineText).catch(() => null);
+          if (sq0) { dbgQ = "ציטוט: " + sq0.heRef; ob = sq0.book; op = sq0.place; }
+        }
+        if (!sq0 && /^(?:ש״?ס|שס|גמרא|תלמוד)$/.test(ob.replace(/"/g, "״"))) {
           const sq = String(d?.otz?.q || "").trim() || askSubject(mineText);
           dbgQ = "ש״ס: " + sq;
           const f = await shasFind(auth, sq).catch(() => null);
@@ -2308,7 +2314,7 @@ Deno.serve(async (req) => {
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
         const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
-        const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : "";
+        const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || "");
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
           : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
@@ -3394,6 +3400,39 @@ async function otzPlaceFromQuote(admin: any, q: string, title: string, search: (
     const hits = await search(admin, w, 8, path).catch(() => []);
     const hit = otzQuoteHit(title, quote, hits);
     if (hit) return { place: "פרק " + hit.chapter, heRef: hit.heRef, quote };
+  }
+  return null;
+}
+// (ספרינט 20.12, חלק 2) "איפה בגמרא כתוב ״אלו ואלו דברי אלהים חיים״": the quote in the Bavli (or the Mishna), in the shape shasFind gives (book, place).
+// A place only from a hit that is the Gemara or Mishna itself (never a commentary), whose own words hold the quote
+const shasQuoteScope = (q: string): { quote: string; paths: string[] } | null => {
+  const t = String(q || "");
+  if (!/(?:^|[\s(,])(?:ב)?(?:גמרא|ש["״]?ס|שס|תלמוד|משנה|מסכת)(?![א-ת])/.test(t) || !/(?:איפה|היכן|היכא|באיזה|באיזו|מנין|מניין|איזה|מקור|כתוב|נאמר|מופיע)/.test(t)) return null;
+  const quote = otzQuoteOf(t, "");
+  if (!quote || !/[״“"]/.test(t)) return null;   // only a quoted text: no guessing from the bare words of a question
+  const mish = /(?:^|[\s(,])(?:ב)?משנה(?![א-ת])/.test(t), gem = /(?:^|[\s(,])(?:ב)?(?:גמרא|ש["״]?ס|שס|תלמוד)(?![א-ת])/.test(t);
+  return { quote, paths: mish && !gem ? ["Mishnah"] : gem && !mish ? ["Talmud/Bavli"] : ["Talmud/Bavli", "Mishnah"] };
+};
+const shasQuoteHit = (quote: string, hits: { heRef: string; text: string }[]): { book: string; place: string; heRef: string } | null => {
+  const plain = (x: string) => String(x || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const qw = plain(quote);
+  if (qw.split(" ").length < 2) return null;
+  for (const h of hits) {
+    const he = String(h.heRef || "").replace(/["״׳']/g, "");
+    if (/(?:^|\s)על\s/.test(he) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
+    const mm = he.match(/^משנה\s+(.+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
+    if (mm) return { book: "משנה " + mm[1], place: "פרק " + mm[2] + " משנה " + mm[3], heRef: h.heRef };
+    const gm = he.match(/^(.+?)\s+([א-ת]{1,3})\s+([אב])(?::[א-ת]{1,3})?$/);
+    if (gm && !/^משנה\s/.test(he)) return { book: gm[1], place: gm[2] + (gm[3] === "ב" ? ":" : "."), heRef: h.heRef };
+  }
+  return null;
+};
+async function shasFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; heRef: string; quote: string } | null> {
+  const sc = shasQuoteScope(q);
+  if (!sc) return null;
+  for (const path of sc.paths) {
+    const hit = shasQuoteHit(sc.quote, await search(admin, sc.quote, 8, path, true).catch(() => []));
+    if (hit) return { ...hit, quote: sc.quote };
   }
   return null;
 }
@@ -4690,11 +4729,12 @@ async function refValid(admin: any, ref: string): Promise<boolean | null> {
 // the order of Sefaria's search by the page's weight (pagesheetrank), as an experiment, on when settings ai.sefSort === true (משה אישר 6.12.2026).
 // Taken from Sivan22/mcp-sefaria-server, search_texts (MIT, Copyright 2024 Sivan Ratson). Set for each request from the settings (sefSortOn)
 let sefSortOn = false;
-async function sefariaSearch(admin: any, words: string, size: number, path = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+async function sefariaSearch(admin: any, words: string, size: number, path = "", rank = false): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const sortOn = sefSortOn || rank;   // rank: the page-weight order for this call only (ספרינט 20.12: the famous place of a quote first)
   const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
-  const key = "sefaria:h:" + size + (path ? ":" + path : "") + (sefSortOn ? ":r" : "") + ":" + await qk(q);
-  const sortBy = sefSortOn ? { sort_fields: ["pagesheetrank"], sort_method: "score" } : {};   // the experiment (above, sefSortOn)
+  const key = "sefaria:h:" + size + (path ? ":" + path : "") + (sortOn ? ":r" : "") + ":" + await qk(q);
+  const sortBy = sortOn ? { sort_fields: ["pagesheetrank"], sort_method: "score" } : {};   // the experiment (above, sefSortOn)
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),

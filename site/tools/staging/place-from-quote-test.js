@@ -8,7 +8,7 @@ const block = src.slice(src.indexOf("// place-from-quote begin"), src.indexOf("/
 const ss = src.slice(src.indexOf("async function sefariaSearch("), src.indexOf("// a whole place from Sefaria, not the search's 400"));
 const pre = "const sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
 const tmp = path.join(os.tmpdir(), "place-from-quote-" + process.pid + ".mts");
-fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
+fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
 
 const CASES = [
@@ -20,6 +20,12 @@ const CASES = [
   ["מה פירש רש״י על ״שפופרת זהב מעופפת באוויר״?", "רשי על בראשית", null],
   ["מה כתוב במשנה: ״אלפים דובדבנים מרקדים בחצות״", "משנה ברכות", null],
 ];
+// part 2: "איפה בגמרא כתוב ״…״" → book + place as shasFind gives them (null = no place may be found)
+const SHAS = [
+  ["איפה בגמרא כתוב ״אלו ואלו דברי אלהים חיים״, ועל מה זה נאמר?", "עירובין", "יג:"],
+  ["איפה בגמרא כתוב ״אין מעבירין על המצות״?", "יומא", "לג."],
+  ["איפה בגמרא כתוב ״אלפים דובדבנים מרקדים בחצות״?", null, null],
+];
 (async () => {
   const m = await import(tmp);
   let bad = 0;
@@ -30,7 +36,13 @@ const CASES = [
     if (!ok) bad++;
     console.log((ok ? "OK  " : "FAIL") + " | " + q + " | quote=«" + quote + "» | " + (r ? r.heRef + " → " + r.place : "null") + (ok ? "" : " | expected " + want));
   }
+  for (const [q, book, place] of SHAS) {
+    const r = await m.shasFromQuote(admin, q);
+    const ok = book ? !!r && r.book === book && r.place === place : r === null;
+    if (!ok) bad++;
+    console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.book + " " + r.place : "null") + (ok ? "" : " | expected " + book + " " + place));
+  }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + CASES.length + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length) + " passed");
   process.exit(bad ? 1 : 0);
 })();
