@@ -5093,8 +5093,10 @@ const DAF_COMM: [RegExp, string][] = [[/(?:^|[^א-ת])[ובלמשה]{0,2}רש["�
 async function dafWithComm(auth: string, tr: string, key: string, q: string, read?: (path: string) => Promise<string>): Promise<{ mat: string; names: string[] } | null> {
   const who = DAF_COMM.filter(([re]) => re.test(q)).map(([, n]) => n + " על " + tr);
   if (!who.length || !BAVLI_TR.includes(tr) || !/^\d{1,3}[ab]$/.test(key)) return null;
+  // (צוות המחשב, 20.12.2026: 546, WORKER_RESOURCE_LIMIT, on "בריש זבחים… מה אומרים התוספות ורש״י?") the list of the books is read once, not once for each piece
+  const [B, cat] = read ? [null, null] : await Promise.all([otzBooks(), otzCatalog()]);
   const piece = read || (async (nm: string) => {
-    const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]), p = B && otzBookPath(B, cat, nm);
+    const p = B && otzBookPath(B, cat as any, nm);
     if (!p || p.split("/").pop() !== nm + ".txt") return "";
     const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
@@ -5103,7 +5105,7 @@ async function dafWithComm(auth: string, tr: string, key: string, q: string, rea
   });
   const core = sugyaWords(q).map((w) => w.replace(/^[שבלוהמ]+(?=[א-ת]{4,})/, "")).filter((w) => w.length > 3);
   const fit = (t: string, max: number) => {
-    const ls = t.replace(/[֑-ׇ]/g, "").split("\n").filter((l) => l.trim()).map((l, i) => ({ l, i, n: core.filter((w) => atlasN(l).includes(w)).length }));
+    const ls = t.replace(/[֑-ׇ]/g, "").split("\n").filter((l) => l.trim()).slice(0, 400).map((l, i) => { const a = atlasN(l); return { l, i, n: core.filter((w) => a.includes(w)).length }; });
     let left = max; const keep = new Set<number>();
     for (const x of [...ls].sort((a, b) => b.n - a.n || a.i - b.i)) if (x.l.length <= left) { keep.add(x.i); left -= x.l.length; }
     return ls.filter((x) => keep.has(x.i)).map((x) => x.l).join("\n");
