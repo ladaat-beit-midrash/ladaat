@@ -3625,6 +3625,9 @@ async function selfCheck(text: string, q: string, mat: string, auth: string, opt
       }
     } catch (e) { console.error("selfCheck names", (e as Error)?.message); }
   }
+  // (ספרינט 20.12.2026: on staging "למעשה, כדאי לשאול רב (לא בדקתי)." twice) the fixed closing words of rule 3 are ours, not a claim:
+  // a mark that landed on them leaves
+  out = out.replace(/(כדאי\s+לשאול\s+רב)\s*\(לא בדקתי\)/g, "$1");
   // one mark for a sentence, however many of its words were not found
   out = out.replace(/(?:\s*\(לא בדקתי\)){2,}/g, " (לא בדקתי)").replace(/\n{3,}/g, "\n\n").trim();
   return { text: out || t0, tin, tout };
