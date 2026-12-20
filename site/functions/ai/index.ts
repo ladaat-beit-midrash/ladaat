@@ -2083,6 +2083,13 @@ Deno.serve(async (req) => {
       if (["web", "answer", "strong"].includes(what) && !srcAsk && CONCEPT_CENTRAL.some(([re]) => re.test(mineText.replace(/[֑-ׇ"״'׳]/g, "")))) {
         what = "concept"; authorAsk = null; d = { ...d, concept: { q: askSubject(mineText) } };
       }
+      // (ספרינט 20.12, מחשבה) the difference between two things ("מה ההבדל בין הנפש הבהמית לנפש האלקית בתניא?"): one place of one book, guessed by the
+      // router, tells of one side only (on staging it even made up a book, ״אמרת טהור״). With no place of the member's own it is a concept, and both sides are read
+      const two = !talkFix && !noAnswer && !srcAsk && !HALACHA_ASK.test(mineText) ? sidesOf(mineText) : null;
+      const twoCentral = !!two && [two.a, two.b].some((x) => CONCEPT_CENTRAL.some(([re]) => re.test(sideKey(x))));
+      if (two && !authorAsk && !SIDE_PLACE.test(mineText) && !REF.parseRef(mineText)?.key && (what === "otz" || (twoCentral && ["web", "answer", "strong", "reason"].includes(what)))) {
+        console.log("two sides: " + two.a + " | " + two.b + " instead of " + what); what = "concept"; d = { ...d, concept: { q: askSubject(mineText) } };
+      }
       // (שכבה 3, the approved Gemara index) a term of the Gemara, with no daf written: its own page, never a search that brings a responsum
       {
         const pr0 = REF.parseRef(mineText);
@@ -2091,10 +2098,10 @@ Deno.serve(async (req) => {
         // ("עם הברכות" is not the tractate: a tractate counts only with "ב" before it, "בבבא קמא", or beside the words of the Gemara itself)
         const trN = pr0?.book && !/^משנה /.test(pr0.book) && !pr0.yer ? pr0.book : "";
         const onGemara = /(?:^|\s)[ובה]?(?:גמרא|תלמוד|ש״?ס|מסכת)(?=\s|[?.!,]|$)/.test(mineText) || (!!trN && new RegExp("(?:^|\\s)ו?ב" + trN + "(?=\\s|[?.!,:]|$)").test(mineText));
-        let hit = !srcAsk && !(pr0?.key) && onGemara && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what) ? libIndexHit(mineText, pr0?.book && !/^משנה /.test(pr0.book) ? pr0.book : "") : null;
+        let hit = !srcAsk && !twoCentral && !(pr0?.key) && onGemara && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what) ? libIndexHit(mineText, pr0?.book && !/^משנה /.test(pr0.book) ? pr0.book : "") : null;
         // (בודק א, מחשבה 7 on 194: לקו״א לג instead of שהיו״א ז) a question that names a book of the tables (the תניא, "בעל התניא") and its topic, with no
         // place: the central place of that topic in that book, from the approved index, never a place of the model's
-        if (!hit && !srcAsk && !(pr0?.key) && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
+        if (!hit && !srcAsk && !two && !(pr0?.key) && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
           const nb = libBookNamed(mineText), nbHe = nb ? LIBRARY.books[nb]?.he || "" : "";
           if (nbHe) { const h2 = libIndexHit(mineText, nbHe); if (h2) { hit = h2; console.log("index by the named book: " + nbHe + " " + h2.place); } }
         }
@@ -2166,13 +2173,19 @@ Deno.serve(async (req) => {
           s2 && s2 !== dbgQ ? conceptRead(auth, s2).catch(() => none0) : Promise.resolve(none0)]);
         // nothing found: once more, the member's own subject (ניתוב 4)
         if (!cc.material && !cs.material && cs2.material) { cs = cs2; dbgQ += " → " + s2; }
-        const cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
+        let cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
+        // two sides ("מה ההבדל בין X ל-Y"): each side with its own place
+        let twoNote = "";
+        if (two && !quoteAsk) {
+          const ts = await readTwoSides(admin, auth, two, cs).catch((e) => { console.error("two sides", (e as Error)?.message); return null; });
+          if (ts) { cr = { material: ts.material, links: ts.links }; twoNote = ts.note; dbgQ += " | שני צדדים: " + two.a + " [" + ts.found[0].join("; ") + "] / " + two.b + " [" + ts.found[1].join("; ") + "]"; }
+        }
         if (cr.material) {
           try {
             const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״.\n" +
               "• מקום שאינו מדבר על השאלה עצמה, אל תביא אותו, גם אם מופיעה בו אותה מילה. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n" +
               "• כשהמקומות חלוקים, כתוב שורה לכל שיטה, ״• לפי [מקום]: ״[ציטוט קצר]״״, ואל תכריע. שיטה אחת לבדה אינה ״התשובה״.\n" +
-              "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות.\n\n" + cr.material, false, { ...b, gate, writer: true });
+              "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות." + twoNote + "\n\n" + cr.material, false, { ...b, gate, writer: true });
             const t = dropFalseFix(String(r.text || "").trim());
             a = { text: a?.text || "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout };
             if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
@@ -3969,6 +3982,116 @@ const CONCEPT_CENTRAL: [RegExp, string[], RegExp][] = [
   [/יהרג\s*ו?אל\s*יעבור/, ["Pesachim 25b"], /יהרג ואל יעבור|תהרג/],
   [/פיקוח\s*נפש|וחי\s*בהם/, ["Yoma 85b"], /וחי בהם|פקוח נפש|ספק נפשות/],
 ];
+// TWO_SIDES_BEGIN (ספרינט 20.12; the unit test site/tools/staging/two-sides-test.js runs this very block)
+// "מה ההבדל בין הנפש הבהמית לנפש האלקית" read only the first side's place (תניא א) and never the other (תניא ב). A question on the difference
+// between two things is split to its two sides, and each side gets its own place. No clear second side, or two names of people (רש״י ותוספות,
+// a dispute and not two concepts): null, and everything goes on as before
+const sidePlain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+// (a word that is also a plain one, ״ראש״, ״רב״, ״בעל תשובה״, is not taken for a name; the atlas adds the names written with gershayim)
+const SIDE_NAME = /^ה?(?:שיטת\s+|דעת\s+|פירוש\s+|דברי\s+)?ה?(?:רשי|רשבם|רמבם|רמבן|תוס|תוספות|ריטבא|רשבא|ריף|רבי\s+\S+|רב\s+(?:הונא|חסדא|נחמן|יוסף|ששת|פפא|אשי|כהנא|יהודה)|שמואל|רבא|רבה|אביי|ריש\s+לקיש|בית\s+(?:שמאי|הלל)|בעשט|בעל\s+(?:התניא|שם\s+טוב|הטורים|המאור)|מהרל|רמחל|גרא|חבד|ברסלב|רמא|שולחן\s+ערוך|בבלי|ירושלמי)(?=\s|$)/;
+// where the question is asked, and not a part of the side ("…האלקית בתניא", "…לאנשים לפי הגמרא")
+const SIDE_TAIL = /\s+(?:ב?(?:לפי|עניין|ענין)|לשיטת|לדעת|על\s+פי|אליבא|אצל|כפי|כמו\s+ש|ב(?:תניא|זוהר|גמרא|תלמוד|משנה|תורה|חסידות|קבלה|הלכה|מחשבה|יהדות|רמבם|רשי|שער|ספר|מסכת|הלכות|פרק|דברי|משנת|תורת|שיטת|כתבי|נוגע|עצם))(?=\s|$).*$/;
+// a place the member wrote himself (a word that ends a sentence, "בתניא.", is not one)
+const SIDE_PLACE = /(?:^|\s)ב?(?:סימן|סי׳|סעיף|ס״ק|פרק|דף|הלכה)\s+[א-ת״׳"']{1,5}(?=[\s.:?!,]|$)|(?:^|\s)[א-ת]{1,3}:[א-ת]{1,2}(?=[\s?!.,]|$)|(?:^|\s)ב?[א-ת]{1,3}\.(?=\s*[?!,])/;
+function twoSides(q0: string, isName: (x: string) => boolean = () => false): { a: string; b: string } | null {
+  const q = sidePlain(String(q0 || "").split("\n").filter((l) => l.trim()).pop() || "").replace(/ל[-־–](?=[א-ת])/g, "ל").replace(/ו[-־–](?=[א-ת])/g, "ו").replace(/\s+/g, " ").trim();
+  if (q.length > 300) return null;   // a long message is not this question
+  const clean = (x: string) => x.replace(/^[\s,:–-]+|[\s,:–-]+$/g, "").replace(SIDE_TAIL, "").trim();
+  let a = "", b = "";
+  const m = q.match(/(?:^|\s)(?:[והבש]{0,3}(?:הבדל|הבדלים|הפרש|חילוק|חילוקים)(?:\s+\S+){0,3}?\s+ש?בין|ו?מה\s+בין)\s+([^?!.;]+)/);
+  if (m) {
+    const rest = m[1].split(/,\s*(?=ו?(?:מה|מהי|איך|האם|למה|מי|איפה|היכן)\s)/)[0].trim(), w = rest.split(" ");
+    const base = (x: string) => x.replace(/^ה(?=[א-ת]{2,})/, "");
+    let i = w.findIndex((x, k) => k > 0 && x === "לבין"), cut = 0;
+    if (i < 0) { i = w.findIndex((x, k) => k > 0 && x === "ובין"); }
+    if (i < 0) {
+      // the ל of "בין … ל…": one that opens with a word of the first side ("תורה לשמה לתורה שלא לשמה"), or else the first that is not a word of its own
+      const NOT = /^(?:לא|לו|לה|להם|לפי|לדעת|לשיטת|לעניין|לענין|לגבי|לפני|לאחר|לשם|לשמה|לשון|לכתחילה|לב|לבוש|לחם|לימוד|לילה|לידה)$/;
+      const c = w.map((x, k) => k).filter((k) => k > 0 && /^ל[א-ת]{2,}/.test(w[k]) && !NOT.test(w[k]));
+      i = c.find((k) => w.slice(0, k).some((x) => base(x) === base(w[k].slice(1)))) ?? c[0] ?? -1; cut = 1;
+    }
+    if (i < 0 && !/,/.test(rest)) { i = w.findIndex((x, k) => k > 0 && /^ו[א-ת]{2,}/.test(x) && !/^(?:ועד|וחומר|ומתן|וידוי|ועוד)$/.test(x)); cut = 1; }
+    if (i < 1) return null;
+    a = w.slice(0, i).join(" "); b = [w[i].slice(cut || w[i].length), ...w.slice(i + 1)].join(" ");
+  } else {
+    // "X לעומת Y", "X מול Y": only when that is the whole question
+    const v = q.replace(/[?!.]+$/, "").replace(/^(?:מה\s+(?:זה|הוא|היא)|מהו|מהי|הסבר|תסביר)(?:\s+לי)?\s+(?:את\s+)?/, "").match(/^([^?!.,;]+?)\s+(לעומת|מול)\s+([^?!.,;]+)$/);
+    if (!v || v[1].split(" ").length > (v[2] === "מול" ? 2 : 4) || /^(?:מה|למה|מדוע|איך|האם|מי|מתי|איפה|היכן|כמה)\s/.test(v[1])) return null;
+    a = v[1]; b = v[3];
+  }
+  a = clean(a); b = clean(b);
+  // "הנפש הבהמית לאלקית": the noun is said once, for both
+  const aw = a.split(" "), bw = b.split(" ");
+  if (aw.length === 2 && bw.length === 1) {
+    const def = /^ה[א-ת]{2,}/.test(aw[0]) && /^ה[א-ת]{2,}/.test(aw[1]);
+    if (def || (aw[1].slice(-2) === b.slice(-2) && /(?:ית|ים|ות|ני)$/.test(b))) b = aw[0] + " " + (def && !/^ה/.test(b) ? "ה" : "") + b;
+  }
+  if (a.length < 2 || b.length < 2 || a === b || aw.length > 7 || b.split(" ").length > 7) return null;
+  if (SIDE_NAME.test(a) || SIDE_NAME.test(b) || isName(a) || isName(b)) return null;
+  return { a, b };
+}
+// the spelling of the central table ("נפש אלקית", "נפש א־להית" → "נפש אלוקית"), to look a side up in it
+const sideKey = (x: string) => sidePlain(x).replace(/(^|\s)(ה?)א[-־]?לו?[קה]ית(?=\s|$)/g, "$1$2אלוקית");
+// the places of both sides in one list: up to three a side, in turn; the same place for both is written once, with the words of each
+type SideRead = { material: string; links: string };
+type SideBlock = { he: string; text: string; link: string; sides: number[] };
+function sideBlocks(x: SideRead): { he: string; text: string; link: string }[] {
+  const l = x.links.split("\n");
+  return x.material.split(/\n\n(?=מקום: )/).map((t, i) => ({ he: (t.match(/^מקום: (.+)/) || [])[1] || "", text: t.replace(/^מקום: .+\n?/, ""), link: l[i] || "" })).filter((y) => y.he && y.link);
+}
+function mergeSides(reads: SideRead[], cap = 3): SideBlock[] {
+  const bs = reads.map(sideBlocks), out: SideBlock[] = [];
+  for (let i = 0; i < cap; i++) bs.forEach((b, side) => {
+    const y = b[i]; if (!y) return;
+    const had = out.find((z) => z.link === y.link);
+    if (!had) { out.push({ ...y, sides: [side] }); return; }
+    if (!had.sides.includes(side)) had.sides.push(side);
+    const more = y.text.split("\n").filter((s) => !had.text.includes(s)); if (more.length) had.text += "\n" + more.join("\n");
+  });
+  return out;
+}
+// a text that speaks of a side: it holds its words (without the opening ה)
+function sideIn(side: string, text: string): boolean {
+  const t = sidePlain(text), w = sidePlain(side).split(" ").map((x) => x.replace(/^ה(?=[א-ת]{3,})/, "")).filter((x) => x.length > 1 && !/^(?:של|את|על|עם|לא|שלא|מי|זה)$/.test(x));
+  return w.length > 0 && w.every((x) => t.includes(x));
+}
+// what the writer is told: each side with its place, then the difference; a side with no place is said openly
+function twoSidesNote(two: { a: string; b: string }, found: string[][]): string {
+  const name = [two.a, two.b], none = name.filter((_, i) => !found[i].length);
+  return "\n• החבר שאל על ההבדל בין שני עניינים: ״" + two.a + "״ ו״" + two.b + "״. כתוב תחילה מה כתוב על ״" + two.a + "״, עם מקומו; אחר כך מה כתוב על ״" + two.b + "״, עם מקומו; ולבסוף במשפט אחד במה הם נבדלים, רק לפי מה שכתוב במקומות. אלה שני עניינים, לא שתי שיטות במחלוקת." +
+    name.map((n, i) => found[i].length ? "\n• המקום על ״" + n + "״: " + found[i].join("; ") + "." : "").join("") +
+    none.map((n) => "\n• על ״" + n + "״ לא נמצא מקום. כתוב קודם את מה שנמצא על הצד השני, ובסוף: ״על " + n + " לא מצאתי מקום, ולכן איני יודע לומר מה ההבדל״. אל תשלים מהזיכרון.").join("");
+}
+// TWO_SIDES_END
+let SIDE_PEOPLE: Map<string, string> | null = null;
+function sidesOf(q: string): { a: string; b: string } | null {
+  // a name of the atlas; one with gershayim only when it is written so in the question (״רא״ש״ and not ״ראש״, ״ר״ן״)
+  SIDE_PEOPLE ??= new Map(Object.keys(LIBRARY.atlas.alias).filter((x) => atlasN(x).replace(/^ה/, "") !== "נזיר").map((x) => [atlasN(x).replace(/^ה/, ""), x.replace(/^ה/, "")]));
+  const marks = q.replace(/[״”“]/g, '"');
+  return twoSides(q, (x) => { const n = SIDE_PEOPLE!.get(atlasN(x).replace(/^ה/, "")); return !!n && (!n.includes('"') || marks.includes(n)); });
+}
+// the reading of both sides: the central place of each (conceptCentral as it is, once a side), a search of its own for a side that has none,
+// and a place of the whole question only when it speaks of both. null: neither side was found, and the answer goes on as before
+async function readTwoSides(admin: any, auth: string, two: { a: string; b: string }, whole: SideRead): Promise<{ material: string; links: string; note: string; found: string[][] } | null> {
+  const name = [two.a, two.b], none: SideRead = { material: "", links: "" };
+  const reads = await Promise.all(name.map(async (n) => {
+    const c = await conceptCentral(admin, sideKey(n)).catch(() => none);
+    if (c.material) return c;
+    const own = sideBlocks(await conceptRead(auth, n).catch(() => none)).filter((y) => sideIn(n, y.text)).slice(0, 2);
+    return { material: own.map((y) => "מקום: " + y.he + "\n" + y.text).join("\n\n"), links: own.map((y) => y.link).join("\n") };
+  }));
+  const all = mergeSides(reads);
+  for (const y of sideBlocks(whole).filter((y) => name.every((n) => sideIn(n, y.text))).slice(0, 2)) {
+    const had = all.find((z) => z.link === y.link);
+    if (had) had.sides = [0, 1]; else all.push({ ...y, sides: [0, 1] });
+  }
+  // a side with no place of its own, and the other's place speaks of it
+  for (const i of [0, 1]) if (!all.some((y) => y.sides.includes(i))) all.filter((y) => sideIn(name[i], y.text)).forEach((y) => y.sides.push(i));
+  const found = [0, 1].map((i) => all.filter((y) => y.sides.includes(i)).map((y) => y.he));
+  console.log("two sides read: " + found.map((x) => x.length).join(" | "));
+  if (!all.length) return null;
+  return { material: all.map((y) => "מקום: " + y.he + "\n" + y.text).join("\n\n"), links: all.map((y) => y.link).join("\n"), note: twoSidesNote(two, found), found };
+}
 async function conceptCentral(admin: any, q: string): Promise<{ material: string; links: string }> {
   const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
   const row = CONCEPT_CENTRAL.find(([re]) => re.test(plain(q)));
