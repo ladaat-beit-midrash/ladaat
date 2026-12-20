@@ -870,6 +870,18 @@ async function reapplyAll(label) {
   console.log("עובר  " + label + " (" + ok + " עדכונים, ופונקציות ה-call מכוונות לאתר הניסיון)"); return 0;
 }
 
+// The suites below take OLD updates off with their reverts (57, 59, 62... drop can_see_space, sees_thread, circle_sync_*, unread_counts, search_posts and the rules
+// and grants that stand on them). weekly.js lays every update down again after ALL of its suites; a suite run alone, stopped on an error or cancelled by
+// a workflow left staging at the old structure, with the live site's uploads failing on login and privacy (found 20.12.2026). So a suite that reverts old updates
+// lays the updates down again itself, also when it fails, unless weekly.js (which does it once at its end) says LADAAT_NO_REAPPLY
+const REVERTS_OLD = new Set(["57", "58", "61", "62", "66", "81", "82", "86", "92", "93", "100", "107", "109", "118"]);
+async function heal() {
+  if (!REVERTS_OLD.has(which) || process.env.LADAAT_NO_REAPPLY) return 0;
+  const r = await reapplyAll("אחרי החבילה " + which + ": כל העדכונים מ-57 ומעלה הונחו שוב, כדי שאתר הניסיון לא יישאר במבנה ישן");
+  try { await sql(STAGING, "begin; revoke select on public.profiles from anon, authenticated; grant select (id, name, title, bio, background, photo_url, is_admin, joined_at, learning_now, no_rank, removed_at, removed_by) on public.profiles to anon, authenticated; commit;"); } catch (e) { console.log("נכשל  החזרת ההרשאות של profiles: " + e.message.slice(0, 100)); return r + 1; }
+  return r;
+}
+
 (async () => {
   let bad = 0;
   if (which === "58") {
@@ -1213,6 +1225,7 @@ async function reapplyAll(label) {
     bad += await runAll(T58);
   }
   else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, 285, או order");
+  bad += await heal();
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
-})().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });
+})().catch(async (e) => { console.error("נכשל:", e.message); await heal().catch(() => {}); process.exit(1); });
