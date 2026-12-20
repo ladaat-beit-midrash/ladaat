@@ -3609,10 +3609,10 @@ const otzCleanPlace = (ob: string, op: string): { book: string; place: string } 
 // and the commentator's book on that book, at that chapter. The first commentator named is the one read
 async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; ref: string; names: string[]; also: string[] } | null> {
   const t = String(q || "");
-  const cms = [...t.matchAll(/(?:^|[\s(,לו])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/g)].map((x) => x[1]).filter((x, i, ar) => ar.indexOf(x) === i);   // (סבב 2) every commentator named, in order
+  const cms = [...t.matchAll(/(?:^|[\s(,לוהבמ])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/g)].map((x) => x[1]).filter((x, i, ar) => ar.indexOf(x) === i);   // (סבב 2) every commentator named, in order
   const cm = cms.length ? [0, cms[0]] : null;
   if (!cm || !/[״“"]/.test(t)) return null;
-  const quote = otzQuoteOf(t, "");
+  const quote = otzQuoteOf(t, "").replace(/(^| )ה(?= |$)/g, "$1יהוה");   // the Name: ה׳ in the question, יהוה in the verse
   if (!quote) return null;
   const plain = (x: string) => String(x || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
   const qw = plain(quote);
