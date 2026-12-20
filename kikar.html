@@ -6031,14 +6031,20 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           document.addEventListener("visibilitychange", function () { if (!document.hidden) look(); });
           setInterval(look, 30 * 60000);
         }).catch(function () {});
-        // ביצועים (20.12.2026): the service worker keeps the fonts, the PDF viewer and the big icon for use without a network only when this page's own
-        // downloads have been quiet for 3 seconds (at the latest after 90), so they never share a slow line with the member's first sign-in (sw.js keepMore)
+        // ביצועים (20.12.2026): the service worker keeps the fonts, the PDF viewer and the big icon for use without a network only after the member is in
+        // and the page's own downloads have been quiet for 4 seconds (at the latest 3 minutes after the page opened), so they never share a slow line with the
+        // first sign-in and the first read (sw.js keepMore)
         navigator.serviceWorker.ready.then(function (r) {
-          var done = false, t = null, po = null;
-          var go = function () { if (done) return; done = true; clearTimeout(t); try { if (po) po.disconnect(); } catch (x) {} try { if (r.active) r.active.postMessage({ type: "ladaat-keep-more" }); } catch (x) {} };
-          var bump = function () { clearTimeout(t); t = setTimeout(go, 3000); };
-          try { po = new PerformanceObserver(bump); po.observe({ type: "resource" }); } catch (x) {}
-          bump(); setTimeout(go, 90000);
+          var done = false, t = null, po = null, wait = null;
+          var go = function () { if (done) return; done = true; clearTimeout(t); clearInterval(wait); try { if (po) po.disconnect(); } catch (x) {} try { if (r.active) r.active.postMessage({ type: "ladaat-keep-more" }); } catch (x) {} };
+          var bump = function () { clearTimeout(t); t = setTimeout(go, 4000); };
+          wait = setInterval(function () {
+            if (!(state && state.me)) return;
+            clearInterval(wait); wait = null;
+            try { po = new PerformanceObserver(bump); po.observe({ type: "resource" }); } catch (x) {}
+            bump();
+          }, 500);
+          setTimeout(go, 180000);
         }).catch(function () {});
       } catch (e) {}
     });
