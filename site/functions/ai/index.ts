@@ -3605,8 +3605,7 @@ async function sefCommentRead(names: string[], verseRef: string): Promise<{ name
   const out = await Promise.all(names.slice(0, 3).map(async (nm) => {
     const en = SEF_COMMENTATOR[String(nm).replace(/["״׳']/g, "")]; if (!en || !/^[A-Za-z ]+ \d+:\d+$/.test(verseRef)) return null;
     const ref = en + " on " + verseRef;
-    const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
-      headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+    const r = await sefariaGet("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew");
     const j = r?.ok ? await r.json().catch(() => ({})) : {};
     let t: any = j?.versions?.[0]?.text || "";
     if (Array.isArray(t)) t = t.flat(3).join(" ");
@@ -4526,8 +4525,7 @@ async function conceptCentral(admin: any, q: string): Promise<{ material: string
     let v: any = null;
     if (hit && Date.now() - new Date(hit.created_at).getTime() < 30 * 86400000) { try { v = JSON.parse(hit.text); } catch { v = null; } }
     if (!v) {
-      const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
-        headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+      const r = await sefariaGet("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew");
       const j = r?.ok ? await r.json().catch(() => null) : null;
       let t: any = j?.versions?.[0]?.text || "";
       const segs = (Array.isArray(t) ? t.flat(3) : [t]).map((x: any) => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -5501,12 +5499,24 @@ async function sefariaSearch(admin: any, words: string, size: number, path = "",
   return out;
 }
 // a whole place from Sefaria, not the search's 400 characters: the ruling is often at the end of the sif (the halacha worker, 30.11.2026: קפח:ו, קיז:ה)
+// SEF_GET_BEGIN (צוות המחשב, 20.12.2026) one request to Sefaria, and once more when it was busy (429, 5xx) or the line broke: a single 429 emptied a
+// sif that the table had already found, and the member got "לא מצאתי". It waits as long as Sefaria asks, four seconds at most
+async function sefariaGet(url: string): Promise<Response | null> {
+  const go = () => fetch(url, { signal: AbortSignal.timeout(12000), headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+  const r = await go();
+  if (r && r.status !== 429 && r.status < 500) return r;
+  const ask = Number(r?.headers.get("retry-after")) || 1.5;
+  await r?.body?.cancel().catch(() => {});
+  console.log("sefaria again: " + (r?.status || "no answer"));
+  await new Promise((ok) => setTimeout(ok, Math.min(4, Math.max(0.5, ask)) * 1000 + Math.random() * 400));
+  return await go();
+}
+// SEF_GET_END
 async function sefariaPlace(admin: any, ref: string): Promise<string> {
   const key = "sefaria-text:" + ref;
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 30 * 86400000) return hit.text;
-  const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
-    headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+  const r = await sefariaGet("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew");
   const j = r?.ok ? await r.json().catch(() => ({})) : {};
   let t: any = j?.versions?.[0]?.text || "";
   if (Array.isArray(t)) t = t.flat(3).join(" ");
