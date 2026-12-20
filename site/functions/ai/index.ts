@@ -2614,8 +2614,8 @@ Deno.serve(async (req) => {
         }
       }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
-      const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
-      if (marks >= 3) ckText = ckText.replace(/\s*\(לא בדקתי\)/g, "").replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1");
+      // (the mark of a sentence turned against the reading stays in its place: כנות ואימות, 20.12.2026)
+      ckText = RC.foldMarks(ckText, readMat);
       a = { ...a, text: ckText, tin: (a.tin || 0) + ck.tin, tout: (a.tout || 0) + ck.tout };
     }
     // the member's explicit form not kept (״שלמות והוראות״ ג): one more call that rewrites the body only, from the same answer and what was
@@ -2630,7 +2630,7 @@ Deno.serve(async (req) => {
             " בלי שום עובדה, שם, מקום או ציטוט שאינם בתשובה" + (readMat ? " או בלשון שב-<sources>" : "") + ". רק את התשובה עצמה." + (readMat ? "\n\n<sources>\n" + readMat.slice(0, 12000) + "\n</sources>" : ""), false, { ...b, gate });
           const t = dropFalseFix(dropOffer(String(r.text || "").trim()));
           a = { ...a, tin: a.tin + r.tin, tout: a.tout + r.tout };
-          if (t) { const nt = t + (foot ? "\n" + foot.replace(/^\n*/, "\n") : ""); a = { ...a, text: readMat ? verifyAgainst(nt, readMat) || a.text : nt }; }
+          if (t) { const nt = t + (foot ? "\n" + foot.replace(/^\n*/, "\n") : ""); a = { ...a, text: readMat ? RC.markFlips(verifyAgainst(nt, readMat) || a.text, readMat) : nt }; }
         } catch (e) { console.error("instr_retry", (e as Error)?.message); }
         mark("instr");
       }
@@ -3775,7 +3775,7 @@ const ONLY = /^[ושה]{0,2}(?:אלא|רק|בלבד|חוצ|מלבד|זולת)$/;
 const RULE: [RegExp, string][] = [[/^(?:מו?תר(?:ת|ימ|ות)?|היתר)$/, "מותר"], [/^(?:אסור(?:ה|ימ|ות)?|איסור)$/, "אסור"], [/^(?:חיי?ב(?:ת|ימ|ינ|ות)?|חובה)$/, "חייב"], [/^(?:צריכ(?:ה|ימ|ינ|ות)?)$/, "צריך"],
   [/^פטור(?:ה|ימ|ינ|ות)?$/, "פטור"], [/^כשר(?:ה|ימ|ות)?$/, "כשר"], [/^פסול(?:ה|ימ|ות)?$/, "פסול"], [/^טהור(?:ה|ימ|ות)?$/, "טהור"], [/^טמא(?:ה|ימ|ות)?$/, "טמא"], [/^(?:רשאי|יכול)(?:ת|ימ)?$/, "רשאי"], [/^זכאי$/, "זכאי"]];
 // what no source has to say: the words that join, and the answer's own telling ("הרמב״ם כותב ש…")
-const FUNC = /^[ושכהבלמ]{0,2}(?:של|את|אשר|הוא|היא|המ|הנ|זה|זו|זאת|זהו|אמ|כי|גמ|אפ|או|על|אל|ידי|לו|לה|להמ|בו|בה|בהמ|ממנו|עמ|מי|מה|מהי|מהו|יש|כאשר|כדי|כנ|כלומר|דהיינו|פי|לפי|כתב|כותב|כותבת|אומר|אומרת|מביא|מבאר|מסביר|פוסק|פסק|מגדיר|לשונו|דבריו|שמ|כאנ|היינו|עצמו|להיות|הרי|אותו|אותה|אותמ|ש|ב|ל|מ|כ|ו|ה)$/;
+const FUNC = /^[ושכהבלמ]{0,2}(?:של|את|אשר|הוא|היא|המ|הנ|זה|זו|זאת|זהו|אמ|כי|גמ|אפ|או|על|אל|ידי|לו|לה|להמ|בו|בה|בהמ|ממנו|עמ|מי|מה|מהי|מהו|יש|כאשר|כדי|כנ|כלומר|דהיינו|פי|לפי|כתב|כותב|כותבת|אומר|אומרת|מביא|מבאר|מסביר|פוסק|פסק|מגדיר|לשונו|דבריו|שמ|כאנ|ככ|היינו|עצמו|להיות|הרי|אותו|אותה|אותמ|ש|ב|ל|מ|כ|ו|ה)$/;
 const TITLE = /^[ושבלכמ]?(?:רבי|רב|הרב|ר׳|רבנ|רבנו|רבינו)$/;
 const GEMS: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ל: 30, מ: 40, נ: 50, ס: 60, ע: 70, פ: 80, צ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
 // the letters of a place ("קפ״ח", "ב׳", "ב") as a number, only in the order of a number
@@ -3833,20 +3833,24 @@ function placeOk(p: string, head0: string): boolean {
   return pn.every((n, i) => hn[i] === n) || (nums.length === 1 && !/פרק|סימן|דף/.test(P) && hn[hn.length - 1] === nums[0]);
 }
 const flatW = (x: string) => fin(x.replace(/[״׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim());
-function inBlock(sentence: string, b: Blk): boolean {
+// what a sentence claims, without its place, its book's name and its author; null: it is said of another place than this source
+function claimOf(sentence: string, b: Blk): Tok[] | null {
   let s = plain(sentence), ok = true;
   // the places: one in parentheses (the source's own verse reference, or this source's place), and one said in the sentence
   s = s.replace(/\(([^()]*)\)/g, (_m, p) => { if (/[א-ת\d]/.test(p) && !(" " + flatW(b.text) + " ").includes(" " + flatW(p) + " ") && !placeOk(p, b.head)) ok = false; return " "; });
-  if (!ok) return false;
+  if (!ok) return null;
   // the book's own name ("הלכות תשובה"), said whole, and the place's numbers beside it
   for (const n of b.head.split(/[,:]/).map((x) => x.trim().split(" ").filter((w) => !/[״׳]/.test(w)).join(" ")).filter((x) => x.split(" ").length >= 2 && !UNIT_W.test(x.split(" ")[0]))) s = s.replace(new RegExp("(?<![א-ת])[ושבלמ]{0,2}" + n + "(?![א-ת])", "g"), " ");
   const said = [...s.matchAll(PLACE_RE)].map((m) => m[0].replace(/^[ושבל]{0,2}ה?(?=(?:פרק|הלכה|סימן|סעיף|דף|משנה|פסוק)\s)/, ""));
-  if (said.length) { if (!placeOk(said.join(" "), b.head)) return false; s = s.replace(PLACE_RE, " "); }
+  if (said.length) { if (!placeOk(said.join(" "), b.head)) return null; s = s.replace(PLACE_RE, " "); }
   const auth = authorsOf(b.head), headN = flatW(b.head).split(" ");
-  const A = toks(s).filter((t) => !t.func && !(t.name && [t.w, bareName(t.w)].some((x) => auth.includes(x) || (x.length > 2 && headN.includes(x))))), S = b.t, n = A.length;
-  if (A.filter((t) => !t.op).length < 3 || n > 60) return false;   // too little said to be recognised
+  return toks(s).filter((t) => !t.func && !(t.name && [t.w, bareName(t.w)].some((x) => auth.includes(x) || (x.length > 2 && headN.includes(x)))));
+}
+// every short run of the source that holds all these words, in about their order: word of the sentence → word of the source
+function runs(A: Tok[], S: Tok[]): Map<number, number>[] {
+  const n = A.length, out: Map<number, number>[] = [];
   const at = A.map((a) => S.flatMap((x, j) => same(a, x) ? [j] : []));
-  if (at.some((x) => !x.length)) return false;   // a content word that is nowhere in this source
+  if (at.some((x) => !x.length)) return out;   // a content word that is nowhere in this source
   const W = Math.max(14, n * 2 + 8);
   for (const i of [...new Set(at.flat())].sort((x, y) => x - y)) {
     const pos = at.map((x) => x.filter((j) => j >= i && j < i + W));
@@ -3857,6 +3861,14 @@ function inBlock(sentence: string, b: Blk): boolean {
     const map = new Map<number, number>(ends.flat().reduce((a, e) => e.c.length > a.length ? e.c : a, [] as [number, number][]));
     if (map.size / n < 0.7) continue;
     A.forEach((_, k) => { if (!map.has(k)) { const near = map.get(k - 1) ?? map.get(k + 1) ?? i; map.set(k, [...pos[k]].sort((x, y) => Math.abs(x - near) - Math.abs(y - near))[0]); } });
+    out.push(map);
+  }
+  return out;
+}
+function inBlock(sentence: string, b: Blk): boolean {
+  const A = claimOf(sentence, b), S = b.t; if (!A) return false;
+  const n = A.length; if (A.filter((t) => !t.op).length < 3 || n > 60) return false;   // too little said to be recognised
+  for (const map of runs(A, S)) {
     const used = new Set(map.values());
     // what stands before a word and turns it ("לא", a ruling, "אלא", a number), back to the word before it that the sentence says too
     const mine = (k: number): string => { const o: string[] = []; for (let x = k - 1; x >= 0 && A[x].op; x--) o.push(A[x].op); return o.sort().join(); };
@@ -3899,17 +3911,67 @@ function flipped(sentence: string, mat: string | Blk[]): string {
   }
   return "";
 }
+// a ruling turned over: the rest of the sentence is in one run of one source, and the ruling there is the opposite (מותר / אסור, חייב / פטור, כשר / פסול,
+// טהור / טמא, צריך / אין צריך, חוזר / אינו חוזר). In doubt nothing is marked: a question, a "לא" more or less elsewhere (another case), both
+// rulings beside each other, a dispute, or any source that rules as the sentence does
+const AXIS: [RegExp, string, number][] = [[/^[ושה]?(?:מו?תר(?:ת|ימ|ינ|ות)?)$/, "היתר", 1], [/^[ושה]?(?:אסור(?:ה|ימ|ינ|ות)?)$/, "היתר", -1], [/^[ושה]?(?:חיי?ב(?:ת|ימ|ינ|ות)?)$/, "חיוב", 1], [/^[ושה]?(?:פטור(?:ה|ימ|ינ|ות)?)$/, "חיוב", -1],
+  [/^[ושה]?(?:כשר(?:ה|ימ|ינ|ות)?)$/, "כשרות", 1], [/^[ושה]?(?:פסול(?:ה|ימ|ינ|ות)?)$/, "כשרות", -1], [/^[ושה]?(?:טהור(?:ה|ימ|ינ|ות)?)$/, "טהרה", 1], [/^[ושה]?(?:טמא(?:ה|ימ|ינ|ות)?)$/, "טהרה", -1],
+  [/^[ושה]?(?:צריכ(?:ה|ימ|ינ|ות)?)$/, "צורך", 1], [/^[ושה]?(?:חוזר(?:ת|ימ|ינ|ות)?|[ילת]חזור|יחזיר)$/, "חזרה", 1]];
+type Rul = { j: number; ax: string; s: number; negs: number[] };
+function rulings(T: Tok[]): Rul[] {
+  return T.flatMap((t, j) => { const h = AXIS.find(([re]) => re.test(t.w)); if (!h) return [];
+    // "אינו חייב", "לא יהא מותר", "אין צריך לחזור": a "לא" before it, with only ruling or joining words between
+    const negs: number[] = []; let s = h[2]; for (let x = j - 1; x >= 0 && x >= j - 3 && !T[x].stop; x--) { if (T[x].op === "לא") { negs.push(x); s = -s; } else if (T[x].op === "פטור" && h[1] === "חזרה") s = -s; else if (!T[x].func && T[x].w !== "יהא" && T[x].w !== "יהיה" && T[x].op !== "צריכ" && T[x].op !== "צריך") break; }
+    return [{ j, ax: h[1], s, negs }]; });
+}
+const DISPUTE = /^[ודשה]?(?:מחלוקת|נחלקו|חולק|חולקימ|חולקינ|מתיר|מתירימ|מתירינ|אוסר|אוסרימ|אוסרינ|פוטר|פוטרימ|מחייב|מחייבימ|פוסלימ|מכשירימ|ויא|יא)$/;
+const looseOps = (T: Tok[], R: Rul[], from: number, to: number) => { const on = new Set(R.flatMap((r) => r.negs)); return [0, 1].map((q) => T.filter((t, j) => j >= from && j <= to && !on.has(j) && t.op === (q ? "אלא" : "לא")).length).join(); };
+function turned(sentence: string, mat: string | Blk[]): string {
+  const s = bareS(sentence); if (/[?]/.test(s) || /^\s*(?:האם|וכי|אילו|לכאורה)\s/.test(s)) return "";
+  const bl = typeof mat === "string" ? blocks(mat) : mat; let hit = "";
+  for (const b of bl) {
+    const all = claimOf(s, b); if (!all) continue;
+    const RA = rulings(all); if (!RA.length || all.some((t) => TURN.test(t.w) || DISPUTE.test(t.w))) continue;
+    const isR = new Set(RA.map((r) => r.j)), A = all.filter((t, k) => !isR.has(k) && (!t.op || t.op[0] === "#"));
+    if (A.filter((t) => !t.op).length < 3 || all.length > 60) continue;
+    for (const map of runs(A, b.t)) {
+      const v = [...map.values()], lo0 = Math.min(...v), hi0 = Math.max(...v); let lo = lo0, hi = hi0;
+      while (lo > 0 && lo > lo0 - 4 && !b.t[lo - 1].stop) lo--;
+      while (hi < b.t.length - 1 && hi < hi0 + 3 && !b.t[hi].stop) hi++;
+      const RS = rulings(b.t), near = RS.filter((r) => r.j >= lo && r.j <= hi);
+      if (b.t.slice(Math.max(0, lo0 - 12), hi0 + 13).some((t) => DISPUTE.test(t.w))) return "";
+      for (const ax of new Set(RA.map((r) => r.ax))) {
+        const mine = new Set(RA.filter((r) => r.ax === ax).map((r) => r.s)), its = new Set(near.filter((r) => r.ax === ax).map((r) => r.s));
+        if (mine.size !== 1 || !its.size) continue;
+        if (its.size > 1 || its.has([...mine][0])) return "";   // the source rules so too, here or in another place of it
+        if (looseOps(all, RA, 0, all.length) !== looseOps(b.t, RS, lo, hi0)) continue;
+        hit = all[RA.find((r) => r.ax === ax)!.j].w;
+      }
+    }
+  }
+  return hit;
+}
+// the marks of an answer with three and more become one line at its end; the mark of a sentence turned against the reading stays beside it
+function foldMarks(text: string, mat: string): string {
+  if ((String(text || "").match(/\(לא בדקתי\)/g) || []).length < 3) return text;
+  const bl = blocks(String(mat || "")); let folded = 0;
+  const out = text.split("\n").map((l) => l.split(/(?<=[.!?])(\s+)/).map((sen) => {
+    if (!/\(לא בדקתי\)/.test(sen) || flipped(sen, bl) || turned(sen, bl)) return sen;
+    folded++; return sen.replace(/\s*\(לא בדקתי\)/g, "");
+  }).join("")).join("\n");
+  return folded ? out.replace(/(\n\nמה שקראתי:|$)/, "\n\nחלק מהפרטים כאן לא נבדקו מול מקור (לא בדקתי)$1") : text;
+}
 function markFlips(text: string, mat: string): string {
   if (!String(mat || "").trim()) return text;
   const bl = blocks(String(mat));
   return String(text || "").split("\n").map((l) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא|למעשה, כדאי לשאול רב)/.test(l.trim()) ? l : l.split(/(?<=[.!?])\s+/).map((sen) => {
     if (/\(לא (?:בדקתי|מאומת)\)/.test(sen)) return sen;
-    const w = flipped(sen, bl); if (!w) return sen;
+    const w = flipped(sen, bl) || turned(sen, bl); if (!w) return sen;
     console.log("flipped against the reading: " + w);
     return sen.replace(/([.!?]?)$/, " (לא בדקתי)$1");
   }).join(" ")).join("\n");
 }
-  return { heads, placeOk, flipped, markFlips };
+  return { heads, placeOk, flipped, turned, markFlips, foldMarks };
 })();
 // READ_MARK_END
 // Before an answer is saved: every date, year, number, name and quote in it is checked against what was really read for it (the library's
