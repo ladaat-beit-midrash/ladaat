@@ -34,7 +34,7 @@ noscript p { color: var(--ink); }
 <main>
   <p class="brand" aria-hidden="true">לדעת</p>
   <h1 id="head">סימון הודעה</h1>
-  <p id="sub">אפשר לאשר את הסימון כאן, והוא יירשם באתר בשמך.</p>
+  <p id="sub"></p>
   <div id="out" role="status" aria-live="polite"></div>
   <p><button id="go" class="go" type="button" hidden>אישור הסימון</button></p>
   <noscript><p>כדי לאשר את הסימון צריך להפעיל JavaScript בדפדפן. אפשר גם להיכנס לאתר ולסמן שם.</p></noscript>
@@ -61,10 +61,10 @@ noscript p { color: var(--ink); }
     return;
   }
   var m = MARKS[e - 1];
-  head.textContent = "לסמן ״" + m[1] + "״ על ההודעה?";
+  head.textContent = "מסמן ״" + m[1] + "״ על ההודעה";
   var sym = document.createElement("span"); sym.className = "mark"; sym.textContent = " " + m[0];
   head.appendChild(sym);
-  go.hidden = false;
+  // no confirm step (Moshe, 20.12.2026: "למה זה דורש אישור? תבטל את זה"): the mark is sent as the page opens; the button shows only to try again
   go.addEventListener("click", function () {
     go.disabled = true; say("רושם את הסימון…");
     var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 20000);
@@ -90,9 +90,10 @@ noscript p { color: var(--ink); }
           limit: "סימנת הרבה הודעות בשעה האחרונה. אפשר לנסות שוב בעוד שעה."
         };
         if (words[code]) { head.textContent = "הסימון לא נרשם"; sub.textContent = ""; go.hidden = true; say(words[code]); return; }
-        go.disabled = false; say("הסימון לא נרשם. אפשר לנסות שוב.");
-      }, function () { clearTimeout(timer); go.disabled = false; say("הסימון לא נרשם. אפשר לנסות שוב."); });
+        go.disabled = false; go.hidden = false; go.textContent = "לנסות שוב"; say("הסימון לא נרשם. אפשר לנסות שוב.");
+      }, function () { clearTimeout(timer); go.disabled = false; go.hidden = false; go.textContent = "לנסות שוב"; say("הסימון לא נרשם. אפשר לנסות שוב."); });
   });
+  go.click();
 })();
 </script>
 </body>
