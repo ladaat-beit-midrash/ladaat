@@ -1,11 +1,12 @@
 // The proposed rows for CONCEPT_CENTRAL (עיון, 20.12.2026), checked against Sefaria itself. Reads only: no site, no database, no key.
-//   node site/tools/staging/concept-rows-test.js
+//   node site/tools/staging/concept-rows-test.js            (Sefaria slows us after a few refs in ten seconds: over a minute in all)
+//   node site/tools/staging/concept-rows-test.js --no-net   (the questions alone, at once)
 // 1. every ref of every row opens on Sefaria, the row's word regex is found in it, and so are the words quoted beside it in the md
-// 2. two questions per row reach that row first, and no row that was in index.ts before; ten ordinary questions reach none
+// 2. two questions per row reach that row first, and no row that was in index.ts before; eleven ordinary questions reach none
 // It keeps passing after the rows are pasted into index.ts (a pasted row is recognised by its own source).
 const fs = require("fs"), path = require("path");
 const ROOT = path.resolve(__dirname, "../../..");
-const md = fs.readFileSync(path.join(ROOT, "משרד/עוזר-AI/עיון/סוגיות-יסוד-20-12.md"), "utf8").replace(/\r/g, "");
+const md = fs.readFileSync(path.join(ROOT, "משרד/עוזר-AI/עיון/שורות-לטבלה-המרכזית-20-12.md"), "utf8").replace(/\r/g, "");
 const ts = fs.readFileSync(path.join(ROOT, "site/functions/ai/index.ts"), "utf8").replace(/\r/g, "");
 const plain = (x) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");   // as in conceptCentral
 const rowsOf = (src) => new Function("return [" + src + "\n]")();
@@ -45,11 +46,10 @@ const ASK = [
 const ORDINARY = [
   "אין לי ברירה אחרת, איך אני מתמודד עם זה?", "האם מותר לאכול גרעינים בגלל איסור ברירה בשבת?", "שמעתי חצי שיעור של הרב, איפה ההמשך?",
   "השיעור נמשך עד אחד בלילה?", "כמה גרמים במצה בליל הסדר?", "יש לי ספק אם ברכתי, מה לעשות?", "איך קובעים עתים לתורה בזמן קבוע?",
-  "אני עוסק במצוות כל היום ועדיין מרגיש ריק", "למה מניחים תפילין על ראשו משום מה?", "רוב האנשים פה לומדים דף יומי?",
+  "אני עוסק במצוות כל היום ועדיין מרגיש ריק", "למה מניחים תפילין על ראשו משום מה?", "רוב האנשים פה לומדים דף יומי?", "למה עדים זוממין נאמנים, ולא אומרים תרי ותרי?",
 ];
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const T0 = Date.now();
 let slow = 0, pauseTill = 0;
 async function segs(ref) {
   let why = "";
@@ -57,7 +57,7 @@ async function segs(ref) {
     while (Date.now() < pauseTill) await wait(200);
     try {
       const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000) });
-      if (r.status === 429) { slow++; why = "429"; if (process.env.SHOW) console.log("429", r.headers.get("retry-after"), Date.now() - T0); pauseTill = Date.now() + Math.min(10, Number(r.headers.get("retry-after")) || 4) * 1000; continue; }   // all the workers rest together
+      if (r.status === 429) { slow++; why = "429"; pauseTill = Date.now() + Math.min(12, Math.max(1, Number(r.headers.get("retry-after")) || 0)) * 1000; continue; }   // all the workers rest together
       if (!r.ok) { why = "HTTP " + r.status; break; }
       const t = (await r.json())?.versions?.[0]?.text || "";
       const out = (Array.isArray(t) ? t.flat(3) : [t]).map((x) => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
@@ -82,7 +82,7 @@ async function segs(ref) {
   const jobs = rows.flatMap(([, refs, word], i) => refs.map((ref) => ({ i, ref, word })));
   for (const j of jobs) if (!quotes.some((q) => q.ref === j.ref)) bad.push(j.ref + ": אין לו לשון ב-md");
   for (const q of quotes) if (!jobs.some((j) => j.ref === q.ref)) bad.push(q.ref + ": כתוב ב-md ואינו בשורות");
-  let n = 0, ok = 0;
+  let n = process.argv.includes("--no-net") ? jobs.length : 0, ok = 0;
   await Promise.all([0, 1, 2, 3].map(async () => {
     while (n < jobs.length) {
       const j = jobs[n++], { out, why } = await segs(j.ref);
@@ -96,5 +96,5 @@ async function segs(ref) {
   }));
   console.log("שורות: " + rows.length + " · מקומות שנפתחו ונמצאו: " + ok + " מתוך " + jobs.length + " · שאלות: " + ASK.flat().length + " · שאלות רגילות: " + ORDINARY.length +
     " · שורות קיימות: " + old.length + " · " + Math.round((Date.now() - t0) / 1000) + " שניות · האטות של ספריא: " + slow);
-  if (bad.length) { console.log("נכשל:\n" + bad.map((x) => "✗ " + x).join("\n")); process.exitCode = 1; } else console.log("הכול עבר");
+  if (bad.length) { console.log("נכשל:\n" + bad.map((x) => "✗ " + x).join("\n")); process.exitCode = 1; } else console.log(process.argv.includes("--no-net") ? "השאלות עברו, המקומות לא נבדקו" : "הכול עבר");
 })();
