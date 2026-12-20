@@ -88,6 +88,8 @@ function networkFirst(e, key, fallback) {
   e.respondWith(timed(fresh, 60000).then(function (r) {
     // a filter's page (NetFree, Etrog) answers a page with its own: kept only when it is the site's own answer
     if (r.ok && !r.redirected) put(SHELL, key, r);
+    // a redirected answer cannot serve a navigation (the browser shows ERR_FAILED, 20.12.2026: mark.html -> /mark): send the browser to the final address
+    if (r.redirected && e.request.mode === "navigate") return Response.redirect(r.url, 302);
     return r;
   }).catch(function () {
     return caches.open(SHELL).then(function (c) { return c.match(key).then(function (hit) { return hit || (fallback ? c.match(fallback) : null); }); })

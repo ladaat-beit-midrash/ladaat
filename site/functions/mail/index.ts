@@ -497,7 +497,7 @@ async function markTokens(r: { member_id: string; posts: { id?: string }[] }) {
   for (const p of r.posts) if (p.id && !mk[p.id]) { const t = await markToken(r.member_id, p.id); if (t) mk[p.id] = t; }
   return mk;
 }
-const markUrl = (t: string, e: number) => SITE + "mark.html?t=" + t + "&e=" + e;
+const markUrl = (t: string, e: number) => SITE + "mark?t=" + t + "&e=" + e;
 // </mark-link>
 
 // a call to the AI function, server to server, with the service key (only the functions hold it); null when it fails
