@@ -2492,7 +2492,7 @@ Deno.serve(async (req) => {
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
-          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso }, pkind === "postChat");
+          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso, alsoRef: cqRef }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
         // (ספרינט 20.12) a book without a place, but the question quotes the text: the place from Sefaria's search, and read as if the member wrote it
         const noPlaceM = oa.text.match(/^מצאתי את ״([^״]+)״ באוצריא, אבל לא הבנתי/);
@@ -3764,24 +3764,36 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
     if (at >= 0) { words = pw.slice(Math.max(0, at - 200), at + 400) + "\n\n" + words; focusNote = " צטט את הקטע הראשון בלשון כלשונו, ואז הסבר במשפט."; }
   }
   // (ספרינט 20.12, סבב 2) "לפי רש״י ורמב״ן": the other commentators named, on the same place; only one whose own words hold the quote is added
+  // (סבב 6, live 142: the Ramban "does not bring the verse") one not read from Otzaria is read from Sefaria; one not read at all is said to be unread, never "absent"
   let where0 = title, extraNote = "";
   if (opts?.also?.length && opts?.focus) {
     const plainF = (x: string) => x.replace(/[֑-ׇ]/g, "").replace(/[־\-–]/g, " ").replace(/["״׳']/g, "").replace(/\s+/g, " ");
-    const fq = plainF(String(opts.focus)).trim(), got: string[] = [], names: string[] = [];
+    const fq = plainF(String(opts.focus)).trim(), got: string[] = [], names: string[] = [], unread: string[] = [];
     for (const nm of (opts.also as string[]).slice(0, 2)) {
-      const p2 = otzBookPath(B, cat, nm); if (!p2 || p2 === path) continue;
-      try {
-        const r2 = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST",
-          headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "piece", path: "אוצריא/" + p2, ref }), signal: AbortSignal.timeout(20000) });
-        const t2 = plainF(String((await r2.json().catch(() => ({})))?.text || "")), at2 = t2.indexOf(fq);
-        if (at2 >= 0) { got.push("[" + p2.split("/").pop()!.replace(/\.txt$/, "") + "]\n" + t2.slice(Math.max(0, at2 - 100), at2 + 3500)); names.push(p2.split("/").pop()!.replace(/\.txt$/, "")); }
-      } catch { /* a commentator that was not read is not written */ }
+      const p2 = otzBookPath(B, cat, nm), short = String(nm).split(" על ")[0];
+      let ok = false;
+      if (p2 && p2 !== path) {
+        try {
+          const r2 = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST",
+            headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "piece", path: "אוצריא/" + p2, ref }), signal: AbortSignal.timeout(20000) });
+          const t2 = plainF(String((await r2.json().catch(() => ({})))?.text || "")), at2 = t2.indexOf(fq);
+          if (at2 >= 0) { const tt = p2.split("/").pop()!.replace(/\.txt$/, ""); got.push("[" + tt + "]\n" + t2.slice(Math.max(0, at2 - 100), at2 + 3500)); names.push(tt); ok = true; }
+        } catch { /* Sefaria, below */ }
+      }
+      if (!ok && opts?.alsoRef) {
+        const sc = await sefCommentRead([short], String(opts.alsoRef)).catch(() => []);
+        if (sc.length) { got.push("[" + short + " (ספריא), " + sc[0].ref + "]\n" + sc[0].text); names.push(short); ok = true; }
+      }
+      if (!ok) unread.push(short);
     }
     if (got.length) {
       words = "[" + title + "]\n" + words.slice(0, 5000) + "\n\n" + got.join("\n\n");
-      where0 = [title, ...names].join(" ו"); extraNote = " הקטעים מסומנים בשם הספר בסוגריים מרובעים: הצג את שיטת כל מפרש בשמו, זו לצד זו, ורק ממה שכתוב בקטעים; על מפרש שלשונו אינה כאן אל תכתוב דבר.";
+      where0 = [title, ...names].join(" ו");
+      extraNote = " הקטעים מסומנים בשם הספר בסוגריים מרובעים: הצג את שיטת כל מפרש בשמו, זו לצד זו, ורק ממה שכתוב בקטעים.";
     }
+    if (unread.length) extraNote += " " + unread.join(" ו") + " לא נקרא כאן: כתוב רק ״לא מצאתי את " + unread.join(" ו") + " על הפסוק בקטעים שקראתי״, ולעולם אל תכתוב שהמפרש אינו מביא את הפסוק או שאין לו דברים עליו.";
+    if (got.length) extraNote += " אם בקטע של מפרש אין דברים על הפסוק, כתוב ״לא מצאתי בקטע שקראתי״, ולא שהמפרש אינו מביא אותו.";
   }
   const where = where0 + ", " + place.trim();
   const ask = "\n\nלפניך לשון המקור עצמה, " + where + ", מתוך ספריית אוצריא. ענה על בקשת החבר מתוכה בלבד: מה כתוב שם, ומה זה אומר. " +

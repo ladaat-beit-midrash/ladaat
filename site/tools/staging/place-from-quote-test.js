@@ -68,6 +68,11 @@ const SHAS = [
     if (!ok) bad++;
     console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.book + " " + r.place : "null") + (ok ? "" : " | expected " + book + " " + place));
   }
+  // round 6 (live 142): the Ramban read from Sefaria holds the quote, so the writer gets the passage with the verse
+  const rb = await m.sefCommentRead(["רמב״ן"], "Leviticus 19:18");
+  const rbOk = rb.length === 1 && rb[0].text.replace(/[\u0591-\u05C7]/g, "").replace(/[־\-–]/g, " ").replace(/["״׳']/g, "").includes("ואהבת לרעך כמוך");
+  if (!rbOk) bad++;
+  console.log((rbOk ? "OK  " : "FAIL") + " | Ramban on Leviticus 19:18 holds the quote (" + (rb[0] ? rb[0].text.length : 0) + " chars)");
   // round 3: the commentators from Sefaria itself, when Otzaria does not hold them
   const sc = await m.sefCommentRead(["רש״י", "רמב״ן"], c1 ? c1.ref : "Leviticus 19:18");
   const sc0 = await m.sefCommentRead(["רש״י"], "Leviticus 99:99");
@@ -90,6 +95,6 @@ const SHAS = [
     console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.place : "null") + (ok ? "" : " | expected " + want));
   }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 22) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 23) + " passed");
   process.exit(bad ? 1 : 0);
 })();
