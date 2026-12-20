@@ -1976,7 +1976,7 @@ Deno.serve(async (req) => {
     }
     mark("setup");
     let routed = "";   // the decision's route, for the other model's rule after it
-    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "", cqAlso: string[] = [];   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
+    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "", cqAlso: string[] = [], cqRef = "", cqHe = "", cqNames: string[] = [];   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -2133,7 +2133,7 @@ Deno.serve(async (req) => {
       let cq: Awaited<ReturnType<typeof commentaryFromQuote>> = null;
       if (!srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
         cq = await commentaryFromQuote(admin, mineText).catch(() => null);
-        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; cqAlso = cq.also; dbgQ = "פסוק: " + cq.heRef; }
+        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; cqAlso = cq.also; cqRef = cq.ref; cqHe = cq.heRef; cqNames = cq.names; dbgQ = "פסוק: " + cq.heRef; }
       }
       const brought = (mineText.match(/״([^״\n]{8,160})״/) || [])[1] || "";
       if (!cq && brought && brought.trim().split(/\s+/).length >= 3 && !srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
@@ -2352,6 +2352,20 @@ Deno.serve(async (req) => {
             dbgQ += " → ציטוט: " + pq2.heRef;
             const oa2 = await otzAnswer(auth, ob, pq2.place, turns, oSys, { ...b, gate, writer: true, focus: pq2.quote }, pkind === "postChat");
             if (!/^(?:לא מצאתי|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי|פתחתי את)/.test(oa2.text)) oa = oa2;
+          }
+        }
+        // (ספרינט 20.12, סבב 3) the commentators on a quoted verse not read from Otzaria (no such book, an empty chapter): the same commentators on the verse, from Sefaria
+        if (cqRef && /^(?:לא מצאתי|פתחתי את|לא הצלחתי|ספריית אוצריא לא זמינה|מצאתי את ״[^״]+״ באוצריא, אבל)/.test(oa.text)) {
+          const cs = await sefCommentRead(cqNames, cqRef).catch(() => []);
+          if (cs.length) {
+            try {
+              const where = cs.map((c) => c.name).join(" ו") + " על " + cqHe;
+              const r = await PROVIDERS.gemini(turns, oSys + "\n\nלפניך לשון הפרשנים על הפסוק, מספריא. ענה על בקשת החבר מתוכם בלבד: מה כתוב שם, ומה זה אומר. ציטוט קצר מותר, במירכאות. אל תוסיף מקור אחר, ואל תמציא דבר שאינו כאן. " +
+                "הצג את שיטת כל פרשן בשמו, זו לצד זו, ורק ממה שכתוב בלשונו; על פרשן שלשונו אינה כאן אל תכתוב דבר. אם הלשון אינה עונה, כתוב רק: ״לא מצאתי את זה ב" + where + ".״. כתוב את המקום כך: " + where + "." +
+                (pkind === "postChat" ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "") + "\n\nהלשון:\n" + cs.map((c) => "[" + c.name + ", " + c.ref + "]\n" + c.text).join("\n\n"), false, { ...b, gate, writer: true });
+              const t = String(r.text || "").trim();
+              if (t) { oa = { text: t + "\n\n(מתוך ספריא: " + where + ")", tin: r.tin, tout: r.tout, mat: cs.map((c) => c.text).join("\n\n").slice(0, 12000) }; dbgQ += " → ספריא: " + cs.map((c) => c.ref).join(", "); }
+            } catch { /* the honest words below */ }
           }
         }
         // (ניתוב 1ב, 30.11.2026: the board's order, the library and then Sefaria) a book or place not found: Sefaria's search, before the honest words
@@ -3472,7 +3486,7 @@ const otzCleanPlace = (ob: string, op: string): { book: string; place: string } 
 };
 // (ספרינט 20.12, חלק 3) "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?": a verse quoted + a commentator named: the verse's place in Sefaria's Tanakh (verified),
 // and the commentator's book on that book, at that chapter. The first commentator named is the one read
-async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; also: string[] } | null> {
+async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; ref: string; names: string[]; also: string[] } | null> {
   const t = String(q || "");
   const cms = [...t.matchAll(/(?:^|[\s(,לו])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/g)].map((x) => x[1]).filter((x, i, ar) => ar.indexOf(x) === i);   // (סבב 2) every commentator named, in order
   const cm = cms.length ? [0, cms[0]] : null;
@@ -3485,9 +3499,26 @@ async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: st
   for (const h of await search(admin, quote, 8, "Tanakh", true).catch(() => [])) {
     if (!/^(?:I{1,2} )?[A-Za-z]+(?: [A-Za-z]+)* \d+:\d+$/.test(h.ref) || / on /.test(h.ref) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
     const m = String(h.heRef).replace(/["״׳']/g, "").match(/^([^,:]+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
-    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef, also: cms.slice(1).map((c) => c + " על " + m[1]) };
+    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef, ref: h.ref, names: cms, also: cms.slice(1).map((c) => c + " על " + m[1]) };
   }
   return null;
+}
+// (ספרינט 20.12, סבב 3) the commentators on a verse straight from Sefaria ("Rashi on Leviticus 19:18"), when Otzaria has no such book or the chapter is empty.
+// Only what Sefaria returned is kept: a commentator with no text there is not written
+const SEF_COMMENTATOR: Record<string, string> = { "רשי": "Rashi", "רמבן": "Ramban", "ראבע": "Ibn Ezra", "אבן עזרא": "Ibn Ezra", "ספורנו": "Sforno", "רשבם": "Rashbam", "אור החיים": "Or HaChaim", "רדק": "Radak", "מצודת דוד": "Metzudat David" };
+async function sefCommentRead(names: string[], verseRef: string): Promise<{ name: string; ref: string; text: string }[]> {
+  const out = await Promise.all(names.slice(0, 3).map(async (nm) => {
+    const en = SEF_COMMENTATOR[String(nm).replace(/["״׳']/g, "")]; if (!en || !/^[A-Za-z ]+ \d+:\d+$/.test(verseRef)) return null;
+    const ref = en + " on " + verseRef;
+    const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
+      headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => ({})) : {};
+    let t: any = j?.versions?.[0]?.text || "";
+    if (Array.isArray(t)) t = t.flat(3).join(" ");
+    t = String(t).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 4500);
+    return t.length > 20 ? { name: nm, ref, text: t } : null;
+  }));
+  return out.filter((x): x is { name: string; ref: string; text: string } => !!x);
 }
 // place-from-quote end
 // RAMBAM_HIL_BEGIN (צוות המחשב, 20.12.2026; site/tools/staging/rambam-hil-test.js runs this very block)
