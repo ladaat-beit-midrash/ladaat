@@ -2325,7 +2325,7 @@ Deno.serve(async (req) => {
         // the central index's own place (שכבה 3), when the member wrote none
         if (!refKey && d?.otz?.ref && /^\d{1,3}[ab]?$/.test(String(d.otz.ref))) { refKey = String(d.otz.ref); if (!op) op = "דף " + refKey.replace(/[ab]$/, "") + (/b$/.test(refKey) ? " עמוד ב" : /a$/.test(refKey) ? " עמוד א" : ""); }
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
-        const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
+        const hl = rambamHil(mineText); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ({ book: ob, place: op } = otzCleanPlace("משנה תורה, הלכות " + hl, op));
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
@@ -3476,6 +3476,15 @@ async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: st
   return null;
 }
 // place-from-quote end
+// RAMBAM_HIL_BEGIN (צוות המחשב, 20.12.2026; site/tools/staging/rambam-hil-test.js runs this very block)
+// "הרמב״ם בהלכות תשובה פרק ב": the name of the halachot ends before the place and before the words of the question ("תשובה פרק" was no book, and the library was never read)
+const rambamHil = (q: string): string => {
+  const stop = /^(?:פרק|פרקים|הלכה|הל|דף|סימן|סעיף|על|מה|מהי|מהו|מי|איך|כיצד|למה|מדוע|האם|לגבי|בענין|בעניין|כתב|כותב|אומר|אמר|פסק|פוסק|מביא|לפי|של|את|יש|לרמבם|ברמבם|הרמבם)$/;
+  const m = String(q || "").replace(/[֑-ׇ"״'׳]/g, "").match(/הלכות\s+([א-ת]+)(?:[ \t]+([א-ת]+))?/);
+  if (!m || stop.test(m[1])) return "";
+  return m[2] && !stop.test(m[2]) ? m[1] + " " + m[2] : m[1];
+};
+// RAMBAM_HIL_END
 async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
