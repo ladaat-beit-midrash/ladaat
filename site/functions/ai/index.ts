@@ -1091,6 +1091,25 @@ function fixQuoteTypos(text: string, mat: string): string {
   const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
   return String(text || "").split("\n").map((l) => srcLine(l) ? l : l.replace(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g, (_m, q) => "״" + fixQuote(q) + "״")).join("\n");
 }
+// broken words that need no dictionary (״לשון ורוח״, הצעות ט.1, 20.12.2026): (א) an HTML entity left inside a word ("המב&#;ה"): the word is joined
+// back, and when the reading has a word one letter longer that is not the joined one, that word of the reading is put in its place; (ב) a word
+// that ends in a letter that is not a final one ("האשמ", "ממשלתמ"): the final form, when the reading does not have the word as it is. A word
+// inside ״ ״ or a source line stays. Pure
+const FINAL_OF: Record<string, string> = { "כ": "ך", "מ": "ם", "נ": "ן", "פ": "ף", "צ": "ץ" };
+function fixBrokenWords(text: string, mat: string): string {
+  const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
+  const src = new Set(readF.split(/[^א-ת]+/).filter(Boolean));
+  const srcList = [...src];
+  const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
+  const oneLonger = (j: string): string => {
+    const c = srcList.filter((s) => s.length === j.length + 1 && !src.has(j) && [...s].some((_, k) => s.slice(0, k) + s.slice(k + 1) === j));
+    return c.length === 1 ? c[0] : j;
+  };
+  const fix = (p: string): string => p
+    .replace(/([א-ת]*)&#?[a-z0-9]*;([א-ת]*)/gi, (m, a, b) => (a || b) ? oneLonger(a + b) : " ")
+    .replace(/(?<![א-ת״"'׳])([א-ת]{2,}[כמנפצ])(?![א-ת״"'׳])/g, (m, w) => src.has(w) ? m : w.slice(0, -1) + FINAL_OF[w.slice(-1)]);
+  return String(text || "").split("\n").map((l) => srcLine(l) ? l : l.split(/(״[^״\n]*״)/).map((p) => p.startsWith("״") ? p : fix(p)).join("")).join("\n");
+}
 function applyProof(text: string, fixes: any[], mat: string): string {
   const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
   const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[)/.test(l.trim());
@@ -1106,7 +1125,7 @@ function applyProof(text: string, fixes: any[], mat: string): string {
       return parts.map((p) => !done && !/^(?:״|(?:רבי|הרב|רב|ר׳|בן|בעל|מהר״?ר)\s)/.test(p) && re.test(p) ? (done = true, p.replace(re, r)) : p).join("");
     }).join("\n");
   }
-  return fixQuoteTypos(out, mat);
+  return fixQuoteTypos(fixBrokenWords(out, mat), mat);
 }
 // one check of an answer against what was read (בודק ב, 30.11.2026: ״הקשר״ 4.2 and 10, ״מהירות״ 6 and ״כנות״'s quote check, made one): (א) a quote
 // between ״ ״ that is not in the reading loses its marks, so it is never shown as the source's words; (ב) a sentence that names a rav ("רבי/הרב
