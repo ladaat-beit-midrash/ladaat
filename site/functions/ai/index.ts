@@ -758,7 +758,11 @@ function unansweredParts(q: string, text: string): string[] {
   if (/לא מצאתי/.test(body) && body.length < 200) return [];
   const have = " " + atlasN(body) + " ";
   // the first part is the question itself and is usually echoed or quoted; only the parts after it are judged. A one-letter prefix (ב, ל, ה, ו, מ, ש, כ) is not held against the word
-  return askParts(q).slice(1).filter((p) => { const w = atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x)); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+  const ps = askParts(q), words = (p: string) => atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x));
+  const miss = ps.slice(1).filter((p) => { const w = words(p); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+  // the answer may be right in other words ("אשתו" and "רעייתו"): a sentence that has none of the first part's words is about another part. Only the parts left over are marked
+  const w0 = atlasN(ps[0] || "").split(" ").filter((x) => x.length >= 2 && !PART_STOP.has(x)), extra = body.split(/[.!?\n]+/).filter((x) => x.trim().length > 8 && !w0.some((y) => atlasN(x).includes(y))).length;
+  return miss.slice(0, Math.max(0, miss.length - extra));
 }
 // the member's instructions (לשון ורוח, 13.12.2026, הצעה-ASK_FORMS.md, f152a90; בודק א אישר): only at the start, after a mark, or after a verb of
 // answering ("תסביר לי בקצרה"), never "בקיצור שולחן ערוך", "מה מברכים לילד" or "אני מתחיל את הסעודה" (live: an instruction the member never gave)
@@ -768,7 +772,7 @@ const ASKR: Record<string, RegExp> = {
   two_sentences: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשני\s+משפטים(?!\s+(?:של|שונים))/,
   three_lines: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשלוש\s+שורות(?!\s+(?:של|הראשונות|האחרונות))/,
   short: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:בקצרה|בקיצור)(?!\s*(?:ש(?:ו״?ע|ו"ע|ולחן)|הלכות|של))/,
-  points: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?ב(?:שתי|שלוש|ארבע|חמש)\s+נקודות(?!\s+(?:שונות|של)(?=\s))/,
+  points: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?ב-?(?:שתי|שלוש|ארבע|חמש|[2-5])\s+נקודות(?!\s+(?:שונות|של)(?=\s))/,
   list_detailed: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה\s+מפורטת/,
   list: /(?:(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה(?!\s+מפורטת)|(?:^|[,:;.]\s*)כל\s+אחד\s+בשורה)/,
   table: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:ב|כ)טבלה/,
@@ -799,7 +803,7 @@ const ASK_FORMS: [RegExp, string][] = [
 ];
 function askNote(ask: string): string {
   const t = String(ask || "");
-  const lines = ASK_FORMS.filter(([re]) => re.test(t)).map(([, x]) => x.replace("$1", (t.match(/ב(שתי|שלוש|ארבע|חמש)\s+נקודות/) || [])[1] || ""));
+  const lines = ASK_FORMS.filter(([re]) => re.test(t)).map(([, x]) => x.replace("$1", (t.match(/ב-?(שתי|שלוש|ארבע|חמש|[2-5])\s+נקודות/) || [])[1] || ""));
   if (ASKR.long.test(t) && !ASKR.one_sentence.test(t) && !ASKR.short.test(t)) lines.push("החבר ביקש בהרחבה: כמה פסקאות, מכל מה שנקרא. לא לפתוח ב״בקצרה״. מה שאין לו מקור לא נכתב כדי למלא אורך.");
   return lines.length ? "הוראת החבר, גוברת על כל הוראת אורך וצורה למעלה:\n" + lines.join("\n") : "";
 }
@@ -815,8 +819,8 @@ function instructionCheck(text: string, ask: string): string | null {
   if (/^בקצרה/.test(body) && ASKR.long.test(ask)) return "בלי ״בקצרה״: החבר ביקש בהרחבה.";
   if (ASKR.table.test(ask) && !/^\s*\|.*\|\s*$/m.test(body)) return "טבלה.";
   if (ASKR.yes_no.test(ask) && !/^(?:כן|לא)(?=\s|[.,!]|$)/.test(body)) return "המילה הראשונה ״כן״ או ״לא״.";
-  const pts = ASKR.points.test(ask) ? (ask.match(/ב(שתי|שלוש|ארבע|חמש)\s+נקודות/) || [])[1] : "";
-  if (pts) { const want = ({ "שתי": 2, "שלוש": 3, "ארבע": 4, "חמש": 5 } as Record<string, number>)[pts]; const got = (body.match(/^\s*(?:[•\-*]|\d+[.)])\s/gm) || []).length;
+  const pts = ASKR.points.test(ask) ? (ask.match(/ב-?(שתי|שלוש|ארבע|חמש|[2-5])\s+נקודות/) || [])[1] : "";
+  if (pts) { const want = ({ "שתי": 2, "שלוש": 3, "ארבע": 4, "חמש": 5, "2": 2, "3": 3, "4": 4, "5": 5 } as Record<string, number>)[pts]; const got = (body.match(/^\s*(?:[•\-*]|\d+[.)])\s/gm) || []).length;
     if (got !== want) return "בדיוק " + want + " נקודות."; }
   if (ASKR.only_names.test(ask) && /[.:!?]|\s(?:הם|היא|הן|כתוב|מקור)\s/.test(body)) return "רק השמות, בלי שום מילה נוספת.";
   if (ASKR.only_sources.test(ask) && body.split(/\n+/).some((l) => l.split(/\s+/).length > 12)) return "רק מראי מקום, אחד בשורה.";
