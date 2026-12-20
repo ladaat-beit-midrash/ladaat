@@ -44,3 +44,4 @@ node_modules/
 # an old account's password, written in plain text (the account was removed in update-20)
 /site/db/update-5.sql
 /site/public-staging/
+site/tools/staging/halacha-find-cache.json
