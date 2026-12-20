@@ -21,6 +21,7 @@ p { margin: 0 0 20px; color: var(--muted); }
 button.go { display: inline-block; min-width: 150px; min-height: 44px; padding: 8px 26px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: background .2s ease; }
 button.go:hover { background: var(--blue-deep); }
 button.go:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button.go[hidden] { display: none; }
 button.go[disabled] { opacity: .65; cursor: default; }
 a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 #out { min-height: 1.75em; }
