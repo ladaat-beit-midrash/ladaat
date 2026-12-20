@@ -2194,6 +2194,10 @@ Deno.serve(async (req) => {
       // (צוות המחשב, 20.12.2026: "אכלתי גבינה. מתי אפשר לאכול בשר?" was answered from memory, and as if meat came first) a question the approved
       // table of halacha already places (routeHalacha) is never answered from memory or from the web: its own sif is read
       if (!talkFix && !noAnswer && !srcAsk && !authorAsk && !ownPlace && ["strong", "answer", "reason", "web"].includes(what) && !HAL_LOMDUT.test(mineText.replace(/[֑-ׇ"״'׳]/g, "")) && routeHalacha(mineText)) { console.log("halacha table: " + routeHalacha(mineText) + " instead of " + what); what = "halacha"; d = { ...d, halacha: { q: askSubject(mineText) } }; }
+      // (צוות המחשב, 20.12.2026) "הרמב״ם בהלכות תשובה פרק ב": he wrote the book and the chapter, so it is that chapter that is read, whatever the router chose
+      // (the same question went once to the library and once to "concept", and there "לא מצאתי מקור לזה")
+      const rp = !talkFix && !noAnswer && ["strong", "answer", "reason", "web", "concept", "halacha", "otz"].includes(what) ? rambamPlace(mineText) : null;
+      if (rp) { if (what !== "otz") console.log("rambam: " + rp.book + " " + rp.place + " instead of " + what); what = "otz"; authorAsk = null; d = { ...d, otz: { ...(d?.otz || {}), book: rp.book, place: rp.place } }; }
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (what === "otz") { const sp = splitBookPlace(String(d?.otz?.book ?? d?.book ?? ""), String(d?.otz?.place ?? d?.place ?? "")); d = { ...d, otz: { ...(d?.otz || {}), book: sp.book, place: sp.place } }; }
@@ -3749,6 +3753,15 @@ const rambamHil = (q: string): string => {
   if (!m || stop.test(m[1])) return "";
   return m[2] && !stop.test(m[2]) ? m[1] + " " + m[2] : m[1];
 };
+// the Rambam, "הלכות X" and a chapter (and a halacha), all three written by the member: the book and the place. Anything less: null
+function rambamPlace(q: string): { book: string; place: string } | null {
+  const t = String(q || "").replace(/[֑-ׇ]/g, "");
+  if (!/רמב(?:["״]|'')?ם|משנה\s+תורה|יד\s+החזקה/.test(t)) return null;
+  const hl = rambamHil(t); if (!hl) return null;
+  const m = t.slice(Math.max(0, t.indexOf(hl))).match(/^[^.?!]{0,60}?(?:^|\s)פרק\s+([א-ת]{1,2}(?:["״׳'][א-ת])?)["״׳']?(?=[\s,.:?!]|$)(?:[\s,]+הלכה\s+([א-ת]{1,2}(?:["״׳'][א-ת])?)["״׳']?(?=[\s,.:?!]|$))?/);
+  if (!m) return null;
+  return { book: "משנה תורה, הלכות " + hl, place: "פרק " + m[1].replace(/["״׳']/g, "") + (m[2] ? " הלכה " + m[2].replace(/["״׳']/g, "") : "") };
+}
 // RAMBAM_HIL_END
 async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
