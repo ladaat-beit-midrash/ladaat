@@ -1,4 +1,4 @@
-// "ספריית הבירורים" (update-287; Moshe 20.12.2026): the whole way in a browser, on STAGING only, with the test members.
+// "ספריית הבירורים" (update-289; Moshe 20.12.2026): the whole way in a browser, on STAGING only, with the test members.
 //   node site/tools/staging/beirur-test.js [תיקיית צילומים] [--sample <קובץ JSON של דיון>]
 // The page is served from site/public-staging (the last commit's build) on this computer, against the staging database. Nothing goes to any other place.
 //   1. A discussion of the open forum (the married member opened it; --sample gives its messages, from a live discussion read once, read only),

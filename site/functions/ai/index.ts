@@ -1439,7 +1439,7 @@ Deno.serve(async (req) => {
     if (prof.read_only && !["iyun", "my_day", "key_status"].includes(body.action)) return reply({ error: "החשבון שלך פתוח לצפייה בלבד" }, 403);
     // the default texts of the instructions, for the editor in the AI settings (the management only)
     if (body.action === "prompts") return prof.is_admin ? reply({ defaults: PROMPTS }) : reply({ error: "הנהלת בית המדרש בלבד" }, 403);
-    // "ספריית בירורים" (update-287; Moshe 20.12.2026): a draft of a summary for one discussion of an open forum, after its opener (or the management)
+    // "ספריית בירורים" (update-289; Moshe 20.12.2026): a draft of a summary for one discussion of an open forum, after its opener (or the management)
     // pressed "כן". The database says whether he may, and gives the discussion's own messages (beirur_draft_claim); the answer is checked here, in code,
     // and kept as a DRAFT only: a member reads nothing of it until the opener approves it
     if (body.action === "beirur") return await beirurDraft(admin, me, String(body.thread || ""));
@@ -4575,7 +4575,7 @@ async function guardAsk(admin: any, c: any, models: string[], system: string, in
   }
   throw err;
 }
-// ---------- "ספריית בירורים" (update-287; Moshe 20.12.2026) ----------
+// ---------- "ספריית בירורים" (update-289; Moshe 20.12.2026) ----------
 // The prompt, by משרד\עובדים\כללי-פרומפט.md: a role, the task, the rules (positive, each one a sentence, in the order of
 // weight), the form, and examples of the form. The material comes first in the user's message and the request last. The settings may replace it
 // (settings.ai.prompts.beirur), for the management's fine tuning without a new upload

@@ -1,4 +1,4 @@
--- update-287 (Moshe 20.12.2026: "ספריית בירורים. כשדיון מגיע למיצוי, העוזר מכין סיכום, והפותח מאשר אותו. הסיכום נכנס למדף לפי תחום:
+-- update-289 (Moshe 20.12.2026: "ספריית בירורים. כשדיון מגיע למיצוי, העוזר מכין סיכום, והפותח מאשר אותו. הסיכום נכנס למדף לפי תחום:
 -- הלכה, מחשבה ועבודת ה׳"). A discussion of the open forum that went quiet for some days, after at least three members and six messages,
 -- gets ONE quiet offer to its opener: "לסכם את הבירור לספרייה?" (in the bell, and in the discussion for him alone). An opener who is not
 -- active (21 days with no reading, or removed) is not asked: the offer goes to Moshe's account (beirur_owners). On "כן", the free Gemini
@@ -13,9 +13,9 @@
 --   beirur_offer_call()     the daily run (pg_cron), once a day at 11:00 Israel time, not on Shabbat and Yom Tov
 --   beirur_draft_claim / beirur_draft_save / beirur_draft_release   the server only (service_role: the function "ai", after it checked the member's own token)
 --   beirur_edit / beirur_approve / beirur_withdraw / beirur_decline / beirur_domain   the opener or the management, on a place that passes the rule
--- Off with settings.ai.features.beirur.on = false (or the whole AI off). Revert: update-287-revert.sql
+-- Off with settings.ai.features.beirur.on = false (or the whole AI off). Revert: update-289-revert.sql
 -- privacy: ההצעה נשלחת רק לפותח הדיון (או לחשבון של משה); הדיון נבחר רק אם beirur_place_ok (פורום פתוח, לא נשואים, תגית סגורה, חוג, מוצמד או נמחק), והמדף נקרא רק כשהכלל הזה מתקיים גם ברגע הקריאה (עוד member_sees_space ו-thread_open_to אינם נחוצים: אין כאן מקום פרטי כלל)
--- privacy-test: site/tools/tests/privacy-leaks.js, beirurim() (הצעה ומדף ממקומות סגורים, טיוטה של אחר, אורח), ובדיקות SQL 287 ב-site/tools/staging/sql-tests.js
+-- privacy-test: site/tools/tests/privacy-leaks.js, beirurim() (הצעה ומדף ממקומות סגורים, טיוטה של אחר, אורח), ובדיקות SQL 289 ב-site/tools/staging/sql-tests.js
 -- privacy-review: נכתב בענף claude/beirurim-library-1 (20.12); נבדק ב-sql-tests 287 וב-privacy-leaks.js (beirurim); ממתין לסקירת אבטחה ופרטיות לפני החי
 
 create table if not exists public.beirur_owners (

@@ -9504,7 +9504,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,
-          beiSideItem("tools"),   // "ספריית הבירורים" (50, update-287): only when there is something on the shelf, or for the management
+          beiSideItem("tools"),   // "ספריית הבירורים" (50, update-289): only when there is something on the shelf, or for the management
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
@@ -10812,7 +10812,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (ui.space === "__chavruta") { main.replaceChildren(renderChavruta()); return; }
     if (ui.space === "lobby") { ui.space = "__home"; ui.dockOpen = true; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__topics") { main.replaceChildren(renderTopic()); return; }
-    if (ui.space === "__beirurim") { main.replaceChildren(renderBeirurim()); return; }   // "ספריית הבירורים" (50, update-287)
+    if (ui.space === "__beirurim") { main.replaceChildren(renderBeirurim()); return; }   // "ספריית הבירורים" (50, update-289)
     if (ui.space === "__mod") {
       if (isAdmin()) { main.replaceChildren(renderMod()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;
@@ -14637,7 +14637,7 @@ function renderThreadBody(s, t) {
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         chorusPanel(s, t),   // "קול משותף" in a group (below, at the end of this part)
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעה של עוזר AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
-      beiThreadEl(s, t),   // "ספריית הבירורים": the offer to its opener, the draft, or the line where a summary stands (50, update-287)
+      beiThreadEl(s, t),   // "ספריית הבירורים": the offer to its opener, the draft, or the line where a summary stands (50, update-289)
       lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
           h("div", null, nameBtn(lead.author), h("div", { class: "where", text: (user(lead.author).title || "") + " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(lead.ts)
@@ -27750,7 +27750,7 @@ function renderThreadBody(s, t) {
       }))));
   }
   // ---------- "ספריית הבירורים" (Moshe 20.12.2026: "כשדיון מגיע למיצוי, העוזר מכין סיכום, והפותח מאשר אותו. הסיכום נכנס למדף לפי תחום";
-  // update-287, the function "ai" action beirur) ----------
+  // update-289, the function "ai" action beirur) ----------
   // A discussion of the open forum that went quiet for some days gets ONE quiet offer to its opener: "לסכם את הבירור לספרייה?" (the bell, and a
   // note at the top of the discussion for him alone; an opener who is not active is not asked, Moshe's account is). On "כן" עוזר AI writes a DRAFT from
   // what was written in that discussion only: the question, the views, the sources mentioned there, where the discussion reached. No ruling, no names.
@@ -27774,7 +27774,7 @@ function renderThreadBody(s, t) {
   function beiDomain(id) { return BEI_DOMAINS.find(function (d) { return d.id === id; }) || BEI_DOMAINS[1]; }
   function beiLoad(force, then) {
     if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client || BEI.busy) { if (then) then(); return; }
-    // once in two minutes at most; where the table is not there yet (the site before update-287) the page is quiet and asks again in ten minutes
+    // once in two minutes at most; where the table is not there yet (the site before update-289) the page is quiet and asks again in ten minutes
     if (!force && BEI.at && Date.now() - BEI.at < (BEI.off ? 600000 : 120000)) { if (then) then(); return; }
     BEI.busy = true; BEI.at = Date.now();
     window.LADAAT_DB.client.from("beirur_library").select("thread_id, space_id, state, offered_to, owner_route, domain, data, approved_at")

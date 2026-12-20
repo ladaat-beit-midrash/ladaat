@@ -1,5 +1,5 @@
   // ---------- "ספריית הבירורים" (Moshe 20.12.2026: "כשדיון מגיע למיצוי, העוזר מכין סיכום, והפותח מאשר אותו. הסיכום נכנס למדף לפי תחום";
-  // update-287, the function "ai" action beirur) ----------
+  // update-289, the function "ai" action beirur) ----------
   // A discussion of the open forum that went quiet for some days gets ONE quiet offer to its opener: "לסכם את הבירור לספרייה?" (the bell, and a
   // note at the top of the discussion for him alone; an opener who is not active is not asked, Moshe's account is). On "כן" עוזר AI writes a DRAFT from
   // what was written in that discussion only: the question, the views, the sources mentioned there, where the discussion reached. No ruling, no names.
@@ -23,7 +23,7 @@
   function beiDomain(id) { return BEI_DOMAINS.find(function (d) { return d.id === id; }) || BEI_DOMAINS[1]; }
   function beiLoad(force, then) {
     if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client || BEI.busy) { if (then) then(); return; }
-    // once in two minutes at most; where the table is not there yet (the site before update-287) the page is quiet and asks again in ten minutes
+    // once in two minutes at most; where the table is not there yet (the site before update-289) the page is quiet and asks again in ten minutes
     if (!force && BEI.at && Date.now() - BEI.at < (BEI.off ? 600000 : 120000)) { if (then) then(); return; }
     BEI.busy = true; BEI.at = Date.now();
     window.LADAAT_DB.client.from("beirur_library").select("thread_id, space_id, state, offered_to, owner_route, domain, data, approved_at")

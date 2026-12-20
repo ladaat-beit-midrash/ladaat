@@ -844,7 +844,7 @@ const T286 = {
   },
 };
 
-// update-287 ("ספריית בירורים", 20.12.2026): the offer, the draft, the approval, and who reads what. A is the management, B is married, C is single.
+// update-289 ("ספריית בירורים", 20.12.2026): the offer, the draft, the approval, and who reads what. A is the management, B is married, C is single.
 const th287 = (n) => "00000000-0000-4000-8000-0000028700" + String(n).padStart(2, "0");
 const D287 = `'{"title":"דיון בדיקה","question":"האם כך או כך?","methods":[{"name":"שיטה אחת","text":"כך כתוב."},{"name":"שיטה שנייה","text":"אחרת."}],"sources":["בראשית א"],"reached":"הדיון נשאר פתוח."}'::jsonb`;
 // the discussions that are on staging already are put down first, so that only the ones a test makes are offered
@@ -1376,15 +1376,15 @@ async function reapplyAll(label) {
     console.log("update-286 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T286);
   }
-  else if (which === "287") {
-    await sql(STAGING, file("update-287.sql"));
-    console.log("update-287 הורץ על פרויקט הבדיקה");
+  else if (which === "289") {
+    await sql(STAGING, file("update-289.sql"));
+    console.log("update-289 הורץ על פרויקט הבדיקה");
     bad += await runAll(T287);
-    await sql(STAGING, file("update-287-revert.sql"));
+    await sql(STAGING, file("update-289-revert.sql"));
     const [gone] = await sql(STAGING, `select to_regclass('public.beirur_library') is not null a, to_regclass('public.beirur_owners') is not null b, ${SIG287ALL.map((x) => `to_regprocedure('${x}') is not null`).join(" or ")} c`);
     if (gone.a || gone.b || gone.c) { bad++; console.log("נכשל  קובץ ההחזרה השאיר: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה הסיר את שתי הטבלאות ואת כל הפונקציות");
-    await sql(STAGING, file("update-287.sql")); await sql(STAGING, file("update-287.sql"));
-    console.log("update-287 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    await sql(STAGING, file("update-289.sql")); await sql(STAGING, file("update-289.sql"));
+    console.log("update-289 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T287);
   }
   else if (which === "order") {

@@ -239,7 +239,7 @@ async function unanswered() {
   return Object.keys(C).length;
 }
 
-// ---------- 1c-3. "ספריית הבירורים" (update-287; Moshe 20.12.2026) ----------
+// ---------- 1c-3. "ספריית הבירורים" (update-289; Moshe 20.12.2026) ----------
 // The offer and the shelf are only for discussions of an open forum. The married member's discussion stands in each closed place (and one open
 // control), with three writers and six messages, quiet for six days: only the open one may be OFFERED. Then a summary is planted as APPROVED in all
 // of them, and a draft in an open discussion of another member: the single member (in none of the closed places, and not the opener) may read only
@@ -872,7 +872,7 @@ async function pages() {
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
-  if (!QUICK) console.log("  ספריית בירורים (update-287), הצעה ומדף רק מדיון פתוח: " + (await beirurim()) + " מקרים");
+  if (!QUICK) console.log("  ספריית בירורים (update-289), הצעה ומדף רק מדיון פתוח: " + (await beirurim()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
   if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }

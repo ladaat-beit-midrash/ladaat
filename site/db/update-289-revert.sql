@@ -1,4 +1,4 @@
--- revert of update-287 ("ספריית בירורים"): the daily run, the functions and the tables. The discussions themselves are not touched;
+-- revert of update-289 ("ספריית בירורים"): the daily run, the functions and the tables. The discussions themselves are not touched;
 -- the summaries (drafts and approved) are deleted with the table.
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
