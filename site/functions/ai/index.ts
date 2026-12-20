@@ -746,25 +746,39 @@ function dropFalseFix(t: string): string {
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return out.replace(/[\s.!?״"…:]/g, "") ? out : AI_FIX_SELF_TEXT;
 }
+// (שלמות והוראות, 20.12.2026) a question in several parts ("מי כתב ומתי", "באיזה דף…, ומה היה שם אשתו?", "כמה פעמים ולמה"): the parts, at most 3
+const PART_STOP = new Set(["היה", "היתה", "הייתה", "היו", "שם", "של", "את", "על", "עם", "הוא", "היא", "זה", "זאת", "אשר", "כמו", "גם", "רק", "כל", "רבי", "רב", "מה", "מי", "איך", "מתי", "איפה", "היכן", "כמה", "למה", "מדוע", "באיזה", "באיזו", "איזה", "איזו", "כתוב", "כתב", "אמר", "פעמים", "אומר", "נאמר", "הדין", "דין", "הלכה", "ההלכה", "ההבדל", "לפי"]);
+function askParts(q: string): string[] {
+  const parts = String(q || "").replace(/\s+/g, " ").trim().split(/\s*[,?]?\s*ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|מדוע|באיזה|באיזו|איזה|איזו|מאיפה|מאין|היכן)(?=[\s?.!,]|$))/);
+  return parts.length >= 2 && parts.length <= 3 && parts[0].length > 8 ? parts.map((x) => x.replace(/^[\s,]+/, "").trim()) : [];
+}
+// the parts whose own words (3 letters or more, not a question word) are not in the answer; a part of a bare question word ("ולמה") cannot be told apart, so it is left
+function unansweredParts(q: string, text: string): string[] {
+  const body = String(text || "").replace(/\n*(?:מה שקראתי|מה עוד פתוח|\(מתוך)[\s\S]*$/, "");
+  if (/לא מצאתי/.test(body) && body.length < 200) return [];
+  const have = " " + atlasN(body) + " ";
+  // the first part is the question itself and is usually echoed or quoted; only the parts after it are judged. A one-letter prefix (ב, ל, ה, ו, מ, ש, כ) is not held against the word
+  return askParts(q).slice(1).filter((p) => { const w = atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x)); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+}
 // the member's instructions (לשון ורוח, 13.12.2026, הצעה-ASK_FORMS.md, f152a90; בודק א אישר): only at the start, after a mark, or after a verb of
 // answering ("תסביר לי בקצרה"), never "בקיצור שולחן ערוך", "מה מברכים לילד" or "אני מתחיל את הסעודה" (live: an instruction the member never gave)
 const ASKR: Record<string, RegExp> = {
-  long: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)|רשימה\s+(?:ארוכה|מלאה|מפורטת))(?!\s+של(?=\s))/,
-  one_sentence: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:במשפט\s+אחד|בשורה\s+אחת)(?!\s+(?:של|מן|מתוך)(?=\s))/,
-  two_sentences: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשני\s+משפטים(?!\s+(?:של|שונים))/,
-  three_lines: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשלוש\s+שורות(?!\s+(?:של|הראשונות|האחרונות))/,
-  short: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:בקצרה|בקיצור)(?!\s*(?:ש(?:ו״?ע|ו"ע|ולחן)|הלכות|של))/,
-  points: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?ב(?:שתי|שלוש|ארבע|חמש)\s+נקודות(?!\s+(?:שונות|של)(?=\s))/,
-  list_detailed: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה\s+מפורטת/,
-  list: /(?:(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה(?!\s+מפורטת)|(?:^|[,:;.]\s*)כל\s+אחד\s+בשורה)/,
-  table: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:ב|כ)טבלה/,
-  only_sources: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?(?:את\s+)?(?:ה)?(?:מקורות|מראי?\s+מקום)/,
-  only_names: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?(?:את\s+)?(?:ה)?שמות(?!\s+של\s+ה(?:מלאכות|ספרים)\s+ולא)/,
-  no_preface: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בלי\s+הקדמ(?:ה|ות)(?!\s+בלשון)/,
-  yes_no: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?כן\s+או\s+לא(?=\s*[,:;.?!]|\s*$)/,
+  long: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:תפרט|פרט\s+לי|באריכות|בהרחבה|לעומק|בכמה\s+פסקאות|כל\s+הדעות|תסביר\s+(?:לי\s+)?(?:יותר|בפירוט)|תשובה\s+(?:ארוכה|מלאה|מפורטת)|רשימה\s+(?:ארוכה|מלאה|מפורטת))(?!\s+של(?=\s))/,
+  one_sentence: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:במשפט\s+אחד|בשורה\s+אחת)(?!\s+(?:של|מן|מתוך)(?=\s))/,
+  two_sentences: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשני\s+משפטים(?!\s+(?:של|שונים))/,
+  three_lines: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בשלוש\s+שורות(?!\s+(?:של|הראשונות|האחרונות))/,
+  short: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:בקצרה|בקיצור)(?!\s*(?:ש(?:ו״?ע|ו"ע|ולחן)|הלכות|של))/,
+  points: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?ב(?:שתי|שלוש|ארבע|חמש)\s+נקודות(?!\s+(?:שונות|של)(?=\s))/,
+  list_detailed: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה\s+מפורטת/,
+  list: /(?:(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:כ|ב)?רשימה(?!\s+מפורטת)|(?:^|[,:;.]\s*)כל\s+אחד\s+בשורה)/,
+  table: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:ב|כ)טבלה/,
+  only_sources: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?(?:את\s+)?(?:ה)?(?:מקורות|מראי?\s+מקום)/,
+  only_names: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?(?:את\s+)?(?:ה)?שמות(?!\s+של\s+ה(?:מלאכות|ספרים)\s+ולא)/,
+  no_preface: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?בלי\s+הקדמ(?:ה|ות)(?!\s+בלשון)/,
+  yes_no: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:רק\s+)?כן\s+או\s+לא(?=\s*[,:;.?!]|\s*$)/,
   child: /כאילו\s+אני\s+(?:בן|ילד)|(?:תסביר|הסבר|תכתוב|תענה)(?:\s+(?:לי|את\s+זה))?\s+לילד/,
   beginner: /(?:^|\s)אני\s+(?:רק\s+)?מתחיל\s+ללמוד/,
-  scholar: /(?:^|[,:;.!?]\s*|(?:^|\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+לי)?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:בלשון\s+הלומדים|כמו\s+לבן\s+תורה|כמו\s+לתלמיד\s+חכם)/,
+  scholar: /(?:^|[,:;.!?]\s*|(?:^|(?<!פירוש|פירוש\sשל|המילה|הפועל)\s)(?:תן|תכתוב|כתוב|תענה|ענה|תסביר|הסבר|תסכם|סכם|תפרט|תעשה|תביא|תגיד|תציג|תעבור|עבור|תפתח|תראה|תלמד)(?:\s+(?:לי|אותי|אותנו))?(?:\s+(?:את\s+)?(?:זה|הכל|זאת))?\s+)(?:אבל\s+|רק\s+|ו)?(?:בלשון\s+הלומדים|כמו\s+לבן\s+תורה|כמו\s+לתלמיד\s+חכם)/,
 };
 // (״שלמות והוראות״, סבב 2, 30.11.2026, לפי בודק ג): the member's explicit form, length and audience, said last and exactly
 const ASK_FORMS: [RegExp, string][] = [
@@ -1976,7 +1990,7 @@ Deno.serve(async (req) => {
     }
     mark("setup");
     let routed = "";   // the decision's route, for the other model's rule after it
-    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "", cqAlso: string[] = [];   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
+    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "", cqAlso: string[] = [], cqRef = "", cqHe = "", cqNames: string[] = [];   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -2133,7 +2147,7 @@ Deno.serve(async (req) => {
       let cq: Awaited<ReturnType<typeof commentaryFromQuote>> = null;
       if (!srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
         cq = await commentaryFromQuote(admin, mineText).catch(() => null);
-        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; cqAlso = cq.also; dbgQ = "פסוק: " + cq.heRef; }
+        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; cqAlso = cq.also; cqRef = cq.ref; cqHe = cq.heRef; cqNames = cq.names; dbgQ = "פסוק: " + cq.heRef; }
       }
       const brought = (mineText.match(/״([^״\n]{8,160})״/) || [])[1] || "";
       if (!cq && brought && brought.trim().split(/\s+/).length >= 3 && !srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
@@ -2181,15 +2195,21 @@ Deno.serve(async (req) => {
           if (ts) { cr = { material: ts.material, links: ts.links }; twoNote = ts.note; dbgQ += " | שני צדדים: " + two.a + " [" + ts.found[0].join("; ") + "] / " + two.b + " [" + ts.found[1].join("; ") + "]"; }
         }
         if (cr.material) {
-          try {
+          // (ספרינט 20.12, סבב 3) a central place was read and the writer said "לא מצאתי" or failed (the light model after a 429): one more try, and then
+          // the modest answer from what was read (conceptModest), never "no source" over places that were read
+          for (let attempt = 0; attempt < (cc.material ? 2 : 1); attempt++) try {
             const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״.\n" +
               "• מקום שאינו מדבר על השאלה עצמה, אל תביא אותו, גם אם מופיעה בו אותה מילה. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n" +
               "• כשהמקומות חלוקים, כתוב שורה לכל שיטה, ״• לפי [מקום]: ״[ציטוט קצר]״״, ואל תכריע. שיטה אחת לבדה אינה ״התשובה״.\n" +
               "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות." + twoNote + "\n\n" + cr.material, false, { ...b, gate, writer: true });
             const t = dropFalseFix(String(r.text || "").trim());
             a = { text: a?.text || "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout };
-            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
+            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; break; }
           } catch (e) { console.error("concept", (e as Error)?.message); }
+          if (!readMat && cc.material && !twoNote && !quoteAsk) {
+            const modest = conceptModest(cc.material, CONCEPT_CENTRAL.find(([re]) => re.test(String(dbgQ + " " + mineText).replace(/[֑-ׇ"״'׳]/g, "")))?.[2]);
+            if (modest) { a = { text: modest + "\n\nמה שקראתי:\n" + cc.links, tin: a?.tin || 0, tout: a?.tout || 0 }; readMat = cc.material; console.log("concept modest answer"); }
+          }
         }
         // nothing read: the router's own words, without any place, book or quote in them (״מקורות״, 29.11.2026: "שבת קב עמוד א" from memory, wrong,
         // after "בלי מקור"); a sentence that names one leaves, and if nothing is left, only the honest words
@@ -2252,6 +2272,7 @@ Deno.serve(async (req) => {
         let wq = String(d?.web?.q || "").trim();
         dbgQ = wq;
         if (!wq || WEB_ONLY_ASK.test(wq) || WEB_ONLY_ASK.test(mineText)) wq = prevAsk(turns, mineText) || wq || mineText;
+        { const cw = cleanWebQuery(wq, mineText, prevAsk(turns, mineText) || ""); if (cw !== wq && wq && !WEB_ONLY_ASK.test(wq) && !WEB_ONLY_ASK.test(mineText)) { dbgQ += " → נוקה: " + cw; wq = cw; } }
         // the router drops the quote marks of an abbreviation the member wrote ("רמ״ד ואלי" → "רמד ואלי"): they are put back, so the
         // search knows it for an abbreviation (27.11: "רמד ואלי קבלה איטליה" found no article, about 1 in 4)
         for (const m of mineText.matchAll(/(?:^|[\s(])ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!:)]|$)/g)) {
@@ -2354,6 +2375,20 @@ Deno.serve(async (req) => {
             if (!/^(?:לא מצאתי|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי|פתחתי את)/.test(oa2.text)) oa = oa2;
           }
         }
+        // (ספרינט 20.12, סבב 3) the commentators on a quoted verse not read from Otzaria (no such book, an empty chapter): the same commentators on the verse, from Sefaria
+        if (cqRef && /^(?:לא מצאתי|פתחתי את|לא הצלחתי|ספריית אוצריא לא זמינה|מצאתי את ״[^״]+״ באוצריא, אבל)/.test(oa.text)) {
+          const cs = await sefCommentRead(cqNames, cqRef).catch(() => []);
+          if (cs.length) {
+            try {
+              const where = cs.map((c) => c.name).join(" ו") + " על " + cqHe;
+              const r = await PROVIDERS.gemini(turns, oSys + "\n\nלפניך לשון הפרשנים על הפסוק, מספריא. ענה על בקשת החבר מתוכם בלבד: מה כתוב שם, ומה זה אומר. ציטוט קצר מותר, במירכאות. אל תוסיף מקור אחר, ואל תמציא דבר שאינו כאן. " +
+                "הצג את שיטת כל פרשן בשמו, זו לצד זו, ורק ממה שכתוב בלשונו; על פרשן שלשונו אינה כאן אל תכתוב דבר. אם הלשון אינה עונה, כתוב רק: ״לא מצאתי את זה ב" + where + ".״. כתוב את המקום כך: " + where + "." +
+                (pkind === "postChat" ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "") + "\n\nהלשון:\n" + cs.map((c) => "[" + c.name + ", " + c.ref + "]\n" + c.text).join("\n\n"), false, { ...b, gate, writer: true });
+              const t = String(r.text || "").trim();
+              if (t) { oa = { text: t + "\n\n(מתוך ספריא: " + where + ")", tin: r.tin, tout: r.tout, mat: cs.map((c) => c.text).join("\n\n").slice(0, 12000) }; dbgQ += " → ספריא: " + cs.map((c) => c.ref).join(", "); }
+            } catch { /* the honest words below */ }
+          }
+        }
         // (ניתוב 1ב, 30.11.2026: the board's order, the library and then Sefaria) a book or place not found: Sefaria's search, before the honest words
         if (/^(?:לא מצאתי באוצריא ספר בשם|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי)/.test(oa.text)) {
           const q2 = (ob + " " + op + " " + askSubject(mineText)).replace(/\s+/g, " ").trim();
@@ -2384,7 +2419,7 @@ Deno.serve(async (req) => {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
         // הפורומים הסגורים שהשואל חבר בהם (update-220) נכנסים רק בשיחה הפרטית שלו עם הנציג (ownRoom), שרק הוא קורא (תיקון אבטחה, 23.11.2026)
-        const fq = String(d?.find?.q || "").trim() || mineText.slice(0, 200) || turns.map((t) => t.content).join(" ").slice(-200);
+        const fq0 = String(d?.find?.q || "").trim(), fq = (fq0 && cleanWebQuery(fq0, mineText, prevAsk(turns, mineText) || "")) || mineText.slice(0, 200) || turns.map((t) => t.content).join(" ").slice(-200);
         // a question on what was said (Moshe 23.11.2026, "באג חמור מאוד: אין לו גישה לתוכן האתר"): the answer itself, from the discussions found,
         // with a link to each. Only the open discussions' words go to the model; a closed forum of the asker's is a link, in his own chat only
         if (d?.find?.answer === true) {
@@ -2567,21 +2602,13 @@ Deno.serve(async (req) => {
       }
       // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
       { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && !answerLike(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
-      // (כנות ואימות, 13.12.2026, 28 on 194: "באיזה דף…, ומה היה שם אשתו של רבי חנינא?" and only the page answered) two questions in one message:
-      // a second part none of whose words is in the answer gets its own honest line
-      {
-        const parts = mineText.replace(/\s+/g, " ").split(/[,?]\s*ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|באיזה|באיזו)\s)/);
-        if (parts.length === 2 && parts[0].trim().length > 8) {
-          const STOP = new Set(["היה", "היתה", "הייתה", "היו", "שם", "של", "את", "על", "עם", "הוא", "היא", "זה", "זאת", "אשר", "כמו", "גם", "רק", "כל", "רבי", "רב", "מה", "מי", "איך", "מתי", "איפה", "היכן", "כמה", "למה", "באיזה", "באיזו", "כתוב", "כתב", "אמר"]);
-          const words = atlasN(parts[1]).split(" ").filter((w) => w.length >= 3 && !STOP.has(w));
-          const have = " " + atlasN(ckText) + " ";
-          if (words.length && !words.some((w) => have.includes(w))) {
-            const line = "על ״" + parts[1].trim().replace(/[?.!]+$/, "") + "״ לא מצאתי מקור.";
-            const at = ckText.search(/\n\n(?:מה שקראתי:|\(מתוך)/);
-            ckText = at >= 0 ? ckText.slice(0, at) + "\n\n" + line + ckText.slice(at) : ckText.replace(/\s*$/, "") + "\n\n" + line;
-            console.log("second part unanswered: a line added");
-          }
-        }
+      // (כנות ואימות, 13.12.2026, 28 on 194; שלמות והוראות, 20.12.2026: every part, not only a second one after a comma) a question in several parts:
+      // a part with words of its own, none of which is in the answer, gets its own honest line
+      for (const part of unansweredParts(mineText, ckText)) {
+        const line = "על ״" + part.replace(/[?.!,]+$/, "") + "״ לא מצאתי מקור.";
+        const at = ckText.search(/\n\n(?:מה שקראתי:|\(מתוך)/);
+        ckText = at >= 0 ? ckText.slice(0, at) + "\n\n" + line + ckText.slice(at) : ckText.replace(/\s*$/, "") + "\n\n" + line;
+        console.log("part unanswered: a line added");
       }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
@@ -3246,6 +3273,15 @@ async function otzCatalog(): Promise<any> {
 // the same resolver as the pages (03b-content-sources-profiles.js otzResolve, otzNorm; 21-otzaria.js libNum): keep the two alike
 const GEMS: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
 const otzNorm = (s: string) => String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`]/g, "").replace(/[־\-–,.:;()]/g, " ").replace(/\s+/g, " ").trim();
+// a word the router added to the search query that the member did not write (and is not in the question before it) goes out
+// ("רבן יוחנן בן זכאי יבנה ת…", "רמד ואלי קבלה איטליה"; routing proposal 3, 30.11.2026). If no word stays, the query is not changed.
+const cleanWebQuery = (wq: string, mine: string, prev = ""): string => {
+  const flat = (x: string) => otzNorm(x).replace(/[?!]/g, "").replace(/^[והבלמשכ](?=[א-ת]{3,})/, "");
+  const seen = otzNorm(mine + " " + prev).split(" ").map(flat).filter(Boolean);
+  const words = String(wq || "").split(/\s+/).filter(Boolean);
+  const kept = words.filter((w) => { const f = flat(w); return f.length > 1 && seen.some((x) => x === f || (f.length > 2 && (x.endsWith(f) || f.endsWith(x)) && x.length > 2)); });
+  return kept.length && kept.length < words.length ? kept.join(" ") : String(wq || "");
+};
 const libNum = (v: string) => { v = String(v || "").replace(/["'׳״\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : [...v].reduce((n, ch) => n + (GEMS[ch] || 0), 0); };
 // deno-lint-ignore no-explicit-any
 function otzResolve(cat: any, ref: string): any {
@@ -3472,7 +3508,7 @@ const otzCleanPlace = (ob: string, op: string): { book: string; place: string } 
 };
 // (ספרינט 20.12, חלק 3) "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?": a verse quoted + a commentator named: the verse's place in Sefaria's Tanakh (verified),
 // and the commentator's book on that book, at that chapter. The first commentator named is the one read
-async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; also: string[] } | null> {
+async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; ref: string; names: string[]; also: string[] } | null> {
   const t = String(q || "");
   const cms = [...t.matchAll(/(?:^|[\s(,לו])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/g)].map((x) => x[1]).filter((x, i, ar) => ar.indexOf(x) === i);   // (סבב 2) every commentator named, in order
   const cm = cms.length ? [0, cms[0]] : null;
@@ -3485,9 +3521,26 @@ async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: st
   for (const h of await search(admin, quote, 8, "Tanakh", true).catch(() => [])) {
     if (!/^(?:I{1,2} )?[A-Za-z]+(?: [A-Za-z]+)* \d+:\d+$/.test(h.ref) || / on /.test(h.ref) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
     const m = String(h.heRef).replace(/["״׳']/g, "").match(/^([^,:]+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
-    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef, also: cms.slice(1).map((c) => c + " על " + m[1]) };
+    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef, ref: h.ref, names: cms, also: cms.slice(1).map((c) => c + " על " + m[1]) };
   }
   return null;
+}
+// (ספרינט 20.12, סבב 3) the commentators on a verse straight from Sefaria ("Rashi on Leviticus 19:18"), when Otzaria has no such book or the chapter is empty.
+// Only what Sefaria returned is kept: a commentator with no text there is not written
+const SEF_COMMENTATOR: Record<string, string> = { "רשי": "Rashi", "רמבן": "Ramban", "ראבע": "Ibn Ezra", "אבן עזרא": "Ibn Ezra", "ספורנו": "Sforno", "רשבם": "Rashbam", "אור החיים": "Or HaChaim", "רדק": "Radak", "מצודת דוד": "Metzudat David" };
+async function sefCommentRead(names: string[], verseRef: string): Promise<{ name: string; ref: string; text: string }[]> {
+  const out = await Promise.all(names.slice(0, 3).map(async (nm) => {
+    const en = SEF_COMMENTATOR[String(nm).replace(/["״׳']/g, "")]; if (!en || !/^[A-Za-z ]+ \d+:\d+$/.test(verseRef)) return null;
+    const ref = en + " on " + verseRef;
+    const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
+      headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
+    const j = r?.ok ? await r.json().catch(() => ({})) : {};
+    let t: any = j?.versions?.[0]?.text || "";
+    if (Array.isArray(t)) t = t.flat(3).join(" ");
+    t = String(t).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 4500);
+    return t.length > 20 ? { name: nm, ref, text: t } : null;
+  }));
+  return out.filter((x): x is { name: string; ref: string; text: string } => !!x);
 }
 // place-from-quote end
 // RAMBAM_HIL_BEGIN (צוות המחשב, 20.12.2026; site/tools/staging/rambam-hil-test.js runs this very block)
@@ -3921,7 +3974,12 @@ function srcBook(raw: string): string {
   const first = tok.slice(i).findIndex((x) => /[׳'״":]/.test(x));
   return srcNorm((first < 0 ? tok : tok.slice(0, i + first)).join(" "));
 }
-const SRC_REF = /[׳'״":]|(?:^|\s)(?:דף|סימן|סעיף|פרק|הלכה)\s/;
+const SRC_REF = /[׳'״":]|(?:^|\s)(?:דף|סימן|סעיף|פרק|הלכה)\s|\s[א-ת]{1,4}\.\s*$/;
+// the side of the page a place names: "כא." / "ע״א" = a, "כא:" / "ע״ב" = b; "" when it names none. "בבא מציעא כא." and "בבא מציעא כא:" are
+// two places (srcNorm drops the mark), so a link to one never stands for the other
+const srcAmud = (s: string) => { const r = String(s || "").replace(/[֑-ׇ]/g, "").trim();
+  const m = r.match(/(?<![א-ת])ע(?:מוד\s*|["״'׳])([אב])(?![א-ת])/); if (m) return m[1] === "א" ? "a" : "b";
+  const e = r.match(/[א-ת"״׳']{1,6}([.:])\s*$/); return e ? (e[1] === "." ? "a" : "b") : ""; };
 function fixSources(text: string, mat = "", halacha = false): string {
   const t = String(text || ""), at = t.lastIndexOf("\nמה שקראתי:");
   if (at < 0) return t;
@@ -3953,7 +4011,7 @@ function fixSources(text: string, mat = "", halacha = false): string {
   body = body.replace(/\(([^()]{2,90})\)/g, (all, p, off) => {
     if (!SRC_REF.test(p) || /לא בדקתי|לא מאומת/.test(p)) return all;
     const np = srcNorm(p);
-    if (links.some((k) => k.n.includes(np) || np.startsWith(k.n))) return all;   // its own link (the name, or its end: "ט״ז:ב׳:א׳")
+    if (links.some((k) => (k.n.includes(np) || np.startsWith(k.n)) && !(srcAmud(p) && srcAmud(k.label) && srcAmud(p) !== srcAmud(k.label)))) return all;   // its own link (the name, or its end: "ט״ז:ב׳:א׳")
     const sentence = body.slice(Math.max(0, body.lastIndexOf(".", off) + 1), (body.indexOf(".", off) + 1 || body.length));
     const pb = srcBook(p);
     const same = pb.length > 2 ? links.filter((k) => (" " + k.book + " ").includes(" " + pb + " ")) : [];
@@ -4113,6 +4171,26 @@ async function readTwoSides(admin: any, auth: string, two: { a: string; b: strin
   if (!all.length) return null;
   return { material: all.map((y) => "מקום: " + y.he + "\n" + y.text).join("\n\n"), links: all.map((y) => y.link).join("\n"), note: twoSidesNote(two, found), found };
 }
+// CONCEPT_MODEST_BEGIN (ספרינט 20.12, סבב 3; the unit test site/tools/staging/concept-modest-test.js runs this very block)
+// the modest answer from the central places that were read, when the writer found nothing in them: a line for each place, its name and a short quote, as it
+// is written, from the paragraph that holds the subject's words (the third item of the table's row); no interpretation of ours
+function conceptModest(material: string, re?: RegExp): string {
+  const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+  const lines: string[] = [];
+  for (const blk of String(material || "").split(/\n\n(?=מקום: )/)) {
+    const m = blk.match(/^מקום: ([^\n]+)\n([\s\S]+)$/); if (!m) continue;
+    const paras = m[2].split("\n").map((x) => x.trim()).filter(Boolean); if (!paras.length) continue;
+    const para = (re && paras.find((x: string) => re.test(plain(x)))) || paras[0];
+    const at = re ? plain(para).search(re) : -1;
+    // a window of about 25 words around the subject's word, cut at word borders, from the paragraph's own words
+    const words = para.split(/\s+/); let from = 0;
+    if (at > 0) { let n = 0; for (let i = 0; i < words.length; i++) { n += plain(words[i]).length + 1; if (n > at) { from = Math.max(0, i - 8); break; } } }
+    const q = words.slice(from, from + 25).join(" ").replace(/\s+$/, "");
+    if (q.split(" ").length >= 3) lines.push("• " + m[1].replace(/[\[\]]/g, "") + ": ״" + q + (from + 25 < words.length ? "…" : "") + "״");
+  }
+  return lines.length ? "מצאתי את המקומות המרכזיים בעניין:\n" + lines.join("\n") : "";
+}
+// CONCEPT_MODEST_END
 async function conceptCentral(admin: any, q: string): Promise<{ material: string; links: string }> {
   const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
   const row = CONCEPT_CENTRAL.find(([re]) => re.test(plain(q)));
