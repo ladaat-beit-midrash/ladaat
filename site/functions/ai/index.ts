@@ -4664,14 +4664,8 @@ async function conceptCentral(admin: any, q: string): Promise<{ material: string
     let v: any = null;
     if (hit && Date.now() - new Date(hit.created_at).getTime() < 30 * 86400000) { try { v = JSON.parse(hit.text); } catch { v = null; } }
     if (!v) {
-      // (ספרינט 20.12, סבב 4) one more try after a short wait when Sefaria answers 429 or 5xx, or the request fails on the network
-      let j: any = null;
-      for (let attempt = 0; attempt < 2 && !j; attempt++) {
-        const r = await fetch("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew", { signal: AbortSignal.timeout(12000),
-          headers: { "User-Agent": "LadaatStudyHall/1.0 (beit midrash study assistant)" } }).catch(() => null);
-        j = r?.ok ? await r.json().catch(() => null) : null;
-        if (!j && attempt === 0 && (!r || r.status === 429 || r.status >= 500)) await wait(Math.min(3000, Math.max(1000, (Number(r?.headers.get("retry-after")) || 0) * 1000))); else if (!j) break;
-      }
+      const r = await sefariaGet("https://www.sefaria.org/api/v3/texts/" + encodeURIComponent(ref.replace(/ /g, "_")) + "?version=hebrew");
+      const j = r?.ok ? await r.json().catch(() => null) : null;
       let t: any = j?.versions?.[0]?.text || "";
       const segs = (Array.isArray(t) ? t.flat(3) : [t]).map((x: any) => String(x || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
       if (!segs.length) return null;
