@@ -746,6 +746,20 @@ function dropFalseFix(t: string): string {
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return out.replace(/[\s.!?״"…:]/g, "") ? out : AI_FIX_SELF_TEXT;
 }
+// (שלמות והוראות, 20.12.2026) a question in several parts ("מי כתב ומתי", "באיזה דף…, ומה היה שם אשתו?", "כמה פעמים ולמה"): the parts, at most 3
+const PART_STOP = new Set(["היה", "היתה", "הייתה", "היו", "שם", "של", "את", "על", "עם", "הוא", "היא", "זה", "זאת", "אשר", "כמו", "גם", "רק", "כל", "רבי", "רב", "מה", "מי", "איך", "מתי", "איפה", "היכן", "כמה", "למה", "מדוע", "באיזה", "באיזו", "איזה", "איזו", "כתוב", "כתב", "אמר", "פעמים", "אומר", "נאמר", "הדין", "דין", "הלכה", "ההלכה", "ההבדל", "לפי"]);
+function askParts(q: string): string[] {
+  const parts = String(q || "").replace(/\s+/g, " ").trim().split(/\s*[,?]?\s*ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|מדוע|באיזה|באיזו|איזה|איזו|מאיפה|מאין|היכן)(?=[\s?.!,]|$))/);
+  return parts.length >= 2 && parts.length <= 3 && parts[0].length > 8 ? parts.map((x) => x.replace(/^[\s,]+/, "").trim()) : [];
+}
+// the parts whose own words (3 letters or more, not a question word) are not in the answer; a part of a bare question word ("ולמה") cannot be told apart, so it is left
+function unansweredParts(q: string, text: string): string[] {
+  const body = String(text || "").replace(/\n*(?:מה שקראתי|מה עוד פתוח|\(מתוך)[\s\S]*$/, "");
+  if (/לא מצאתי/.test(body) && body.length < 200) return [];
+  const have = " " + atlasN(body) + " ";
+  // the first part is the question itself and is usually echoed or quoted; only the parts after it are judged. A one-letter prefix (ב, ל, ה, ו, מ, ש, כ) is not held against the word
+  return askParts(q).slice(1).filter((p) => { const w = atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x)); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+}
 // the member's instructions (לשון ורוח, 13.12.2026, הצעה-ASK_FORMS.md, f152a90; בודק א אישר): only at the start, after a mark, or after a verb of
 // answering ("תסביר לי בקצרה"), never "בקיצור שולחן ערוך", "מה מברכים לילד" or "אני מתחיל את הסעודה" (live: an instruction the member never gave)
 const ASKR: Record<string, RegExp> = {
@@ -2567,21 +2581,13 @@ Deno.serve(async (req) => {
       }
       // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
       { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && !answerLike(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
-      // (כנות ואימות, 13.12.2026, 28 on 194: "באיזה דף…, ומה היה שם אשתו של רבי חנינא?" and only the page answered) two questions in one message:
-      // a second part none of whose words is in the answer gets its own honest line
-      {
-        const parts = mineText.replace(/\s+/g, " ").split(/[,?]\s*ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|באיזה|באיזו)\s)/);
-        if (parts.length === 2 && parts[0].trim().length > 8) {
-          const STOP = new Set(["היה", "היתה", "הייתה", "היו", "שם", "של", "את", "על", "עם", "הוא", "היא", "זה", "זאת", "אשר", "כמו", "גם", "רק", "כל", "רבי", "רב", "מה", "מי", "איך", "מתי", "איפה", "היכן", "כמה", "למה", "באיזה", "באיזו", "כתוב", "כתב", "אמר"]);
-          const words = atlasN(parts[1]).split(" ").filter((w) => w.length >= 3 && !STOP.has(w));
-          const have = " " + atlasN(ckText) + " ";
-          if (words.length && !words.some((w) => have.includes(w))) {
-            const line = "על ״" + parts[1].trim().replace(/[?.!]+$/, "") + "״ לא מצאתי מקור.";
-            const at = ckText.search(/\n\n(?:מה שקראתי:|\(מתוך)/);
-            ckText = at >= 0 ? ckText.slice(0, at) + "\n\n" + line + ckText.slice(at) : ckText.replace(/\s*$/, "") + "\n\n" + line;
-            console.log("second part unanswered: a line added");
-          }
-        }
+      // (כנות ואימות, 13.12.2026, 28 on 194; שלמות והוראות, 20.12.2026: every part, not only a second one after a comma) a question in several parts:
+      // a part with words of its own, none of which is in the answer, gets its own honest line
+      for (const part of unansweredParts(mineText, ckText)) {
+        const line = "על ״" + part.replace(/[?.!,]+$/, "") + "״ לא מצאתי מקור.";
+        const at = ckText.search(/\n\n(?:מה שקראתי:|\(מתוך)/);
+        ckText = at >= 0 ? ckText.slice(0, at) + "\n\n" + line + ckText.slice(at) : ckText.replace(/\s*$/, "") + "\n\n" + line;
+        console.log("part unanswered: a line added");
       }
       // three marks or more (the side panel, 27.11.2026: "(– המידע לא אומת)" after every sentence, "מעייף"): one line at the end instead
       const marks = (ckText.match(/\(לא בדקתי\)/g) || []).length;
